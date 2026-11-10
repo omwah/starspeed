@@ -74,6 +74,26 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
             m.string_arrays.push_back(std::move(s));
         }
     }
+    if (const auto* arr = t["blob_table"].as_array()) {
+        for (const auto& node : *arr) {
+            const auto* e = node.as_table();
+            if (!e) return fail(errc::bad_format, "manifest: blob_table entries must be tables");
+            blob_table_spec b;
+            b.id = (*e)["id"].value_or(std::string{});
+            if (b.id.empty()) return fail(errc::bad_format, "manifest: blob_table entry without an id");
+            auto off = read_uint(*e, "offset", 0xFFFF, b.id);
+            auto cnt = read_uint(*e, "count", 65535, b.id);
+            auto stride = read_uint(*e, "stride", 4096, b.id);
+            if (!off) return std::unexpected(off.error());
+            if (!cnt) return std::unexpected(cnt.error());
+            if (!stride) return std::unexpected(stride.error());
+            if (*stride == 0) return fail(errc::bad_format, "manifest: blob_table '" + b.id + "' needs a stride");
+            b.offset = static_cast<std::uint16_t>(*off);
+            b.count = *cnt;
+            b.stride = *stride;
+            m.blob_tables.push_back(std::move(b));
+        }
+    }
     if (const auto* arr = t["table"].as_array()) {
         for (const auto& node : *arr) {
             const auto* e = node.as_table();
@@ -152,6 +172,18 @@ core::result<content::game_content> extract_content(const formats::program_image
             auto s = read_string(ptr, where);
             if (!s) return std::unexpected(s.error());
             out.strings.set(arr.id + "." + std::to_string(i), std::move(*s));
+        }
+    }
+
+    for (const auto& spec : manifest.blob_tables) {
+        const auto raw = prog.data(spec.offset, std::size_t{spec.count} * spec.stride);
+        if (raw.size() != std::size_t{spec.count} * spec.stride) {
+            return fail(errc::bad_format, "blob_table '" + spec.id + "' lies outside the data segment");
+        }
+        auto& rows = out.blobs[spec.id];
+        for (std::uint32_t r = 0; r < spec.count; ++r) {
+            const auto rec = raw.subspan(std::size_t{r} * spec.stride, spec.stride);
+            rows.emplace_back(rec.begin(), rec.end());
         }
     }
 

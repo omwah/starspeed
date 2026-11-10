@@ -150,3 +150,20 @@ TEST(shipped_manifest, is_reported_missing_for_builds_without_one) {
     EXPECT_EQ(m.error().code, errc::not_found);
     EXPECT_FALSE(import::shipped_manifest("no-such-build"));
 }
+
+TEST(extract_content, reads_blob_tables_as_raw_rows) {
+    auto img = make_image();
+    for (int i = 0; i < 12; ++i) img.bytes[16 + 0x80 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i + 1);
+    auto m = import::parse_import_manifest("build='b'\n[[blob_table]]\nid='rows'\noffset=0x80\ncount=3\nstride=4");
+    ASSERT_TRUE(m) << m.error().message;
+    auto c = import::extract_content(img, *m);
+    ASSERT_TRUE(c) << c.error().message;
+    const auto& rows = c->blobs.at("rows");
+    ASSERT_EQ(rows.size(), 3u);
+    EXPECT_EQ(rows[0], (std::vector<std::uint8_t>{1, 2, 3, 4}));
+    EXPECT_EQ(rows[2], (std::vector<std::uint8_t>{9, 10, 11, 12}));
+    auto far = import::parse_import_manifest("build='b'\n[[blob_table]]\nid='x'\noffset=0x1F0\ncount=9\nstride=8");
+    EXPECT_FALSE(import::extract_content(img, *far));
+    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[blob_table]]\nid='x'\noffset=0\ncount=1\nstride=0"));
+    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[blob_table]]\noffset=0\ncount=1\nstride=4"));
+}

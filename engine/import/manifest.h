@@ -37,6 +37,15 @@ struct table_spec {
     std::vector<field_spec> fields;
 };
 
+/// An array of fixed-size records kept as raw bytes (for tables whose columns are numerous or
+/// positional: price rows, grids). Row i is `blobs[id][i]`.
+struct blob_table_spec {
+    std::string id;
+    std::uint16_t offset = 0;
+    std::uint32_t count = 0;
+    std::uint32_t stride = 0;
+};
+
 /// Where a build keeps its data. A manifest holds only locations and layouts,
 /// never any of the game's data, so it can be shipped with the engine.
 ///
@@ -46,6 +55,12 @@ struct table_spec {
 ///     id = "race.name"        # strings race.name.0, race.name.1, ...
 ///     offset = 0x2EA          # data-segment offset of the pointer array
 ///     count = 17
+///
+///     [[blob_table]]          # records kept as raw bytes
+///     id = "trade.price"
+///     offset = 0x6950
+///     count = 17
+///     stride = 46
 ///
 ///     [[table]]
 ///     id = "race.record"
@@ -60,6 +75,7 @@ struct import_manifest {
     std::string build;
     std::vector<string_array_spec> string_arrays;
     std::vector<table_spec> tables;
+    std::vector<blob_table_spec> blob_tables;
 };
 
 core::result<import_manifest> parse_import_manifest(std::string_view toml_text);

@@ -1,0 +1,179 @@
+#include <gtest/gtest.h>
+
+#include "games/common/trade/trade.h"
+
+using namespace starspeed::games::trade;
+
+namespace {
+
+/// A race that sells items 0 (price 3) and 5 (price 2) and fuel (1), and buys items 1 (2), 2 (1),
+/// 17 (1) and the resource 19 (3).
+price_row make_row() {
+    price_row r;
+    r.sells[0] = 3, r.sells[5] = 2, r.sells[fuel_item] = 1, r.sells[20] = 2;
+    r.buys[1] = 2, r.buys[2] = 1, r.buys[17] = 1, r.buys[19] = 3;
+    return r;
+}
+
+holdings make_holdings() {
+    holdings h;
+    h.components[1] = 3;
+    h.components[2] = 1;
+    h.components[17] = 15;
+    h.resources[0] = 5;  // item 19
+    return h;
+}
+
+}  // namespace
+
+TEST(trade_price_row, reads_the_originals_46_byte_rows) {
+    std::vector<std::uint8_t> bytes(46, 0);
+    bytes[3] = 7;       // sells item 3
+    bytes[23 + 4] = 9;  // buys item 4
+    auto r = price_row::from_bytes(bytes);
+    ASSERT_TRUE(r);
+    EXPECT_EQ(r->sells[3], 7);
+    EXPECT_EQ(r->buys[4], 9);
+    EXPECT_FALSE(price_row::from_bytes(std::vector<std::uint8_t>(45)));
+}
+
+TEST(trade_holdings, counts_components_and_resources_by_item_number) {
+    holdings h = make_holdings();
+    EXPECT_EQ(h.count(17), 15);
+    EXPECT_EQ(h.count(19), 5);
+    EXPECT_EQ(h.count(fuel_item), 0);   // fuel is not held
+    EXPECT_EQ(h.count(99), 0);
+    h.add(19, -2);
+    h.add(0, 4);
+    h.add(18, 7);                       // ignored
+    EXPECT_EQ(h.count(19), 3);
+    EXPECT_EQ(h.count(0), 4);
+}
+
+TEST(trade_session, a_deal_needs_the_offer_to_be_worth_the_request) {
+    session s(make_row(), make_holdings(), 100);
+    EXPECT_EQ(s.offer(1), status::ok);          // pays 2
+    EXPECT_EQ(s.request(0), status::ok);        // costs 3
+    EXPECT_EQ(s.offered_value(category::components), 2);
+    EXPECT_EQ(s.requested_value(category::components), 3);
+    EXPECT_FALSE(s.acceptable(category::components));
+    EXPECT_FALSE(s.accept(category::components).accepted);
+    EXPECT_EQ(s.committed().count(0), 0);       // nothing changed
+
+    EXPECT_EQ(s.offer(2), status::ok);          // pays 1 more: 3 >= 3
+    EXPECT_TRUE(s.acceptable(category::components));
+    const deal d = s.accept(category::components);
+    ASSERT_TRUE(d.accepted);
+    EXPECT_EQ(d.given, (std::vector<int>{1, 2}));
+    EXPECT_EQ(d.received, (std::vector<int>{0}));
+    EXPECT_EQ(s.committed().count(1), 2);
+    EXPECT_EQ(s.committed().count(2), 0);
+    EXPECT_EQ(s.committed().count(0), 1);
+    EXPECT_TRUE(s.offered(category::components).empty());
+    EXPECT_TRUE(s.requested(category::components).empty());
+}
+
+TEST(trade_session, both_sides_must_be_non_empty) {
+    session s(make_row(), make_holdings(), 100);
+    EXPECT_FALSE(s.acceptable(category::components));
+    s.offer(1);
+    EXPECT_FALSE(s.acceptable(category::components));    // nothing requested
+    session t(make_row(), make_holdings(), 100);
+    t.request(0);
+    EXPECT_FALSE(t.acceptable(category::components));    // nothing offered
+}
+
+TEST(trade_session, offers_are_limited_by_what_the_player_has) {
+    session s(make_row(), make_holdings(), 100);
+    EXPECT_EQ(s.available(2), 1);
+    EXPECT_EQ(s.offer(2), status::ok);
+    EXPECT_EQ(s.available(2), 0);
+    EXPECT_EQ(s.offer(2), status::none_left);
+    EXPECT_EQ(s.offer(0), status::not_traded);            // the race does not buy item 0
+    EXPECT_EQ(s.offer(fuel_item), status::invalid_item);
+    EXPECT_EQ(s.offer(-1), status::invalid_item);
+    EXPECT_EQ(s.offer(40), status::invalid_item);
+    EXPECT_EQ(s.request(1), status::not_traded);          // and does not sell item 1
+    EXPECT_EQ(s.request(99), status::invalid_item);
+}
+
+TEST(trade_session, the_table_holds_twelve_components_and_eight_resources) {
+    holdings h;
+    h.components[17] = 100;
+    h.resources[0] = 100;
+    session s(make_row(), h, 100);
+    for (int i = 0; i < max_component_slots; ++i) EXPECT_EQ(s.offer(17), status::ok);
+    EXPECT_EQ(s.offer(17), status::table_full);
+    for (int i = 0; i < max_component_slots; ++i) EXPECT_EQ(s.request(0), status::ok);
+    EXPECT_EQ(s.request(0), status::table_full);
+    for (int i = 0; i < max_resource_slots; ++i) EXPECT_EQ(s.offer(19), status::ok);
+    EXPECT_EQ(s.offer(19), status::table_full);
+    for (int i = 0; i < max_resource_slots; ++i) EXPECT_EQ(s.request(20), status::ok);
+    EXPECT_EQ(s.request(20), status::table_full);
+    EXPECT_EQ(s.offered(category::components).size(), 12u);
+    EXPECT_EQ(s.requested(category::resources).size(), 8u);
+}
+
+TEST(trade_session, components_and_resources_are_separate_deals) {
+    session s(make_row(), make_holdings(), 100);
+    s.offer(19);                                   // resource: pays 3
+    s.request(20);                                 // resource: costs 2
+    s.offer(1);
+    s.request(0);                                  // components: 2 vs 3, not enough
+    EXPECT_TRUE(s.acceptable(category::resources));
+    EXPECT_FALSE(s.acceptable(category::components));
+    const deal d = s.accept(category::resources);
+    ASSERT_TRUE(d.accepted);
+    EXPECT_EQ(d.kind, category::resources);
+    EXPECT_EQ(s.committed().count(19), 4);
+    EXPECT_EQ(s.committed().count(20), 1);
+    EXPECT_EQ(s.offered(category::components).size(), 1u);   // the other table is untouched
+    s.cancel(category::components);
+    EXPECT_TRUE(s.offered(category::components).empty());
+    EXPECT_EQ(s.committed().count(1), 3);                    // nothing was lost by cancelling
+}
+
+TEST(trade_session, fuel_is_offered_only_below_a_full_tank_and_only_once) {
+    {
+        session full(make_row(), make_holdings(), full_fuel);
+        EXPECT_FALSE(full.race_sells(fuel_item));
+        EXPECT_EQ(full.request(fuel_item), status::fuel_unavailable);
+    }
+    session s(make_row(), make_holdings(), 120);
+    EXPECT_TRUE(s.race_sells(fuel_item));
+    EXPECT_EQ(s.request(fuel_item), status::ok);              // costs 1
+    EXPECT_FALSE(s.race_sells(fuel_item));                    // already on the table
+    EXPECT_EQ(s.request(fuel_item), status::fuel_unavailable);
+    EXPECT_EQ(s.requested_value(category::components), 1);
+    s.offer(17);                                              // pays 1
+    const deal d = s.accept(category::components);
+    ASSERT_TRUE(d.accepted);
+    EXPECT_TRUE(d.refilled_fuel);
+    EXPECT_EQ(s.fuel_level(), full_fuel);
+    EXPECT_EQ(s.committed().count(17), 14);
+    EXPECT_FALSE(s.race_sells(fuel_item));                    // the tank is full now
+
+    session none(price_row{}, make_holdings(), 120);
+    EXPECT_EQ(none.request(fuel_item), status::not_traded);   // this race sells none
+}
+
+TEST(trade_session, cancelling_returns_everything_and_changes_nothing) {
+    session s(make_row(), make_holdings(), 120);
+    s.offer(17), s.offer(1), s.request(fuel_item), s.request(5);
+    s.cancel(category::components);
+    EXPECT_TRUE(s.offered(category::components).empty());
+    EXPECT_TRUE(s.requested(category::components).empty());
+    EXPECT_EQ(s.available(17), 15);
+    EXPECT_EQ(s.fuel_level(), 120);
+    EXPECT_TRUE(s.race_sells(fuel_item));                     // fuel can be asked for again
+}
+
+TEST(trade_session, a_refused_deal_leaves_the_table_as_it_was) {
+    session s(make_row(), make_holdings(), 120);
+    s.offer(2);
+    s.request(0);
+    const auto before = s.offered(category::components);
+    EXPECT_FALSE(s.accept(category::components).accepted);
+    EXPECT_EQ(s.offered(category::components), before);
+    EXPECT_EQ(s.requested(category::components).size(), 1u);
+}

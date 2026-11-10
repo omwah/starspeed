@@ -36,3 +36,8 @@ add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save)
+
+add_library(starspeed_game_trade STATIC common/trade/trade.cpp)
+add_library(starspeed::game_trade ALIAS starspeed_game_trade)
+target_include_directories(starspeed_game_trade PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_trade PUBLIC starspeed::core)

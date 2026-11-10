@@ -47,6 +47,8 @@ struct data_table {
 struct game_content {
     string_table strings;
     std::map<std::string, data_table> tables;
+    /// Arrays of fixed-size records kept as raw bytes (price rows, grids): `blobs[id][row]`.
+    std::map<std::string, std::vector<std::vector<std::uint8_t>>> blobs;
 };
 
 }  // namespace starspeed::content

@@ -64,3 +64,30 @@ count = 5
 id = "menu.title"
 offset = 0x4A9E
 count = 5
+
+# Trade: one 46-byte price row per trading race (race number - 2). Bytes 0..22 are what the
+# race sells each item for (0 = not for sale), bytes 23..45 what it pays for the player's
+# items (0 = not bought). Items: 0..17 ship components, 18 fuel, 19..22 resources.
+[[blob_table]]
+id = "trade.price"
+offset = 0x6950
+count = 17
+stride = 46
+
+# For each of the 18 components, the (group, slot) of its count in the ship's 3 x 11 grid.
+[[table]]
+id = "trade.item_slot"
+offset = 0x692C
+count = 18
+stride = 2
+fields = [
+  { name = "group", type = "u8", offset = 0 },
+  { name = "slot", type = "u8", offset = 1 },
+]
+
+# The ship's 3 x 11 grid of 16-bit counts as the program starts (the starting holdings).
+[[blob_table]]
+id = "trade.start_grid"
+offset = 0x5E64
+count = 1
+stride = 66

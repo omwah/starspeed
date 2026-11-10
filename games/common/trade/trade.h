@@ -1,0 +1,118 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "core/error.h"
+
+namespace starspeed::games::trade {
+
+/// Items are numbered as the original does: 0..17 ship components, 18 fuel, 19..22 resources.
+/// Item 17, "(a line of the game)", is bought by every race and is in effect the currency.
+constexpr int component_count = 18;
+constexpr int fuel_item = 18;
+constexpr int first_resource = 19;
+constexpr int resource_count = 4;
+constexpr int item_count = 23;
+constexpr int currency_item = 17;
+
+/// The most items that may be on the table at once, per side and category.
+constexpr int max_component_slots = 12;
+constexpr int max_resource_slots = 8;
+
+/// A full fuel tank. A race offers fuel only while the tank is below this.
+constexpr int full_fuel = 500;
+
+enum class category { components, resources };
+
+constexpr category category_of(int item) { return item >= first_resource ? category::resources : category::components; }
+
+/// What one race sells and buys. Both are per-item prices; zero means "not traded".
+struct price_row {
+    std::array<std::uint8_t, item_count> sells{};  ///< what the race charges for its own item
+    std::array<std::uint8_t, item_count> buys{};   ///< what the race pays for the player's item
+
+    /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices.
+    static core::result<price_row> from_bytes(std::span<const std::uint8_t> row);
+};
+
+/// What the player owns.
+struct holdings {
+    std::array<std::int32_t, component_count> components{};
+    std::array<std::int32_t, resource_count> resources{};
+
+    std::int32_t count(int item) const;
+    void add(int item, std::int32_t delta);
+};
+
+enum class status {
+    ok,
+    invalid_item,    ///< no such item, or it cannot be traded this way (fuel cannot be offered)
+    not_traded,      ///< the race does not buy it (offer) or does not sell it (request)
+    none_left,       ///< the player has no more of it to offer
+    table_full,      ///< all slots of that side and category are in use
+    fuel_unavailable ///< the tank is full, or fuel is already on the table
+};
+
+/// The result of asking for a deal.
+struct deal {
+    bool accepted = false;
+    category kind = category::components;
+    std::vector<int> given;      ///< items the player handed over (one entry per unit)
+    std::vector<int> received;   ///< items the player took (one entry per unit)
+    bool refilled_fuel = false;  ///< fuel was among the items received
+};
+
+/// One visit to a race's trading table.
+///
+/// The player puts items on the table one unit at a time: `offer` for their own, `request` for the
+/// race's. Each offered unit adds what the race pays for it, each requested unit what the race
+/// charges. A deal is acceptable when the offer is worth at least what is requested and neither
+/// side is empty. Components and resources are separate deals with separate tables. Nothing
+/// changes in the player's holdings until a deal is accepted.
+class session {
+public:
+    session(const price_row& prices, const holdings& player, int fuel_level);
+
+    const price_row& prices() const { return prices_; }
+    /// The player's holdings as committed (before what is on the table).
+    const holdings& committed() const { return player_; }
+    int fuel_level() const { return fuel_; }
+
+    /// Units of `item` the player could still put on the table.
+    int available(int item) const;
+    bool race_sells(int item) const;
+    bool race_buys(int item) const;
+
+    status offer(int item);
+    status request(int item);
+
+    const std::vector<int>& offered(category c) const { return table(c).offered; }
+    const std::vector<int>& requested(category c) const { return table(c).requested; }
+    int offered_value(category c) const;
+    int requested_value(category c) const;
+    bool acceptable(category c) const;
+
+    /// Settles the deal for `c` if it is acceptable; otherwise nothing changes.
+    deal accept(category c);
+    /// Takes everything for `c` back off the table.
+    void cancel(category c);
+
+private:
+    struct side {
+        std::vector<int> offered;
+        std::vector<int> requested;
+    };
+    side& table(category c) { return c == category::components ? components_ : resources_; }
+    const side& table(category c) const { return c == category::components ? components_ : resources_; }
+    int offered_units(int item) const;
+
+    price_row prices_;
+    holdings player_;
+    int fuel_;
+    side components_, resources_;
+};
+
+}  // namespace starspeed::games::trade
