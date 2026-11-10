@@ -17,6 +17,7 @@
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "import/detect.h"
 #include "vfs/vfs.h"
 
 using namespace starspeed;
@@ -111,6 +112,22 @@ TEST_P(assets, every_file_decodes) {
     for (const auto& [k, n] : per_kind) std::cout << "  " << k << ": " << n << "\n";
     std::cout << "  decoded " << decoded << " files, " << empty << " empty\n";
     EXPECT_GT(decoded, 50);
+}
+
+TEST_P(assets, is_recognised_or_refused_clearly) {
+    auto src = vfs::directory_source::open(GetParam());
+    ASSERT_TRUE(src) << src.error().message;
+    vfs::vfs files;
+    files.mount("game", std::move(*src));
+    auto d = import::detect_game(files);
+    if (d) {
+        std::cout << "  recognised: " << d->build->id << "\n";
+        EXPECT_TRUE(files.exists(d->build->exe_name));
+    } else {
+        // Another release (for example the 1991 floppy version): refused, with a helpful message.
+        std::cout << "  refused: " << d.error().message;
+        EXPECT_NE(d.error().message.find("Supported releases"), std::string::npos);
+    }
 }
 
 INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),
