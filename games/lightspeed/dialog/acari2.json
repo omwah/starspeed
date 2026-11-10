@@ -8,6 +8,56 @@
   {
    "when": [
     {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
      "var": "race.8.treaty",
      "op": "!=",
      "value": 0
@@ -19,8 +69,28 @@
    "when": [
     {
      "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
      "op": ">",
      "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
     }
    ],
    "state": "s4"
@@ -28,9 +98,59 @@
   {
    "when": [
     {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
      "var": "race.3.standing",
      "op": ">",
      "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
     }
    ],
    "state": "s16"
@@ -39,8 +159,328 @@
    "when": [
     {
      "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
      "op": "<",
      "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s16"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
     }
    ],
    "state": "s2"
@@ -51,12 +491,479 @@
      "var": "race.8.standing",
      "op": "<",
      "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
     }
    ],
    "state": "s1"
   },
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s16"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">=",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s16"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "race.8.standing",
+     "op": "<",
+     "value": 4
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">",
+     "value": 18
+    },
+    {
+     "var": "race.8.standing",
+     "op": ">",
+     "value": 6
+    },
+    {
+     "var": "race.8.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
   }
  ],
  "states": {
@@ -94,6 +1001,12 @@
     },
     {
      "target": "s1"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
     }
    ],
    "remember": true
@@ -143,9 +1056,16 @@
     {
      "target": "s2"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
-  "s2_c1": {
+  "s2_c2": {
    "node": 2,
    "entry": 1,
    "music": 0,
@@ -190,6 +1110,13 @@
     {
      "target": "s2"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
   "s2": {
@@ -197,18 +1124,52 @@
     {
      "when": [
       {
-       "var": "race.8.treaty",
+       "var": "tune.shared",
        "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
        "value": 0
       }
      ],
      "target": "s2_c0"
     },
     {
-     "target": "s2_c1"
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s2_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s2_c2"
+    },
+    {
+     "target": "s2_c2"
     }
-   ],
-   "remember": true
+   ]
   },
   "s4_c0": {
    "node": 3,
@@ -255,9 +1216,16 @@
     {
      "target": "s4"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
    ]
   },
-  "s4_c1": {
+  "s4_c2": {
    "node": 4,
    "entry": 1,
    "music": 1,
@@ -302,6 +1270,13 @@
     {
      "target": "s4"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
    ]
   },
   "s4": {
@@ -309,18 +1284,52 @@
     {
      "when": [
       {
-       "var": "race.8.treaty",
+       "var": "tune.shared",
        "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
        "value": 0
       }
      ],
      "target": "s4_c0"
     },
     {
-     "target": "s4_c1"
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s4_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s4_c2"
+    },
+    {
+     "target": "s4_c2"
     }
-   ],
-   "remember": true
+   ]
   },
   "s6": {
    "node": 5,
@@ -356,6 +1365,12 @@
     },
     {
      "target": "s6"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
     }
    ],
    "remember": true
@@ -396,6 +1411,12 @@
      "target": "s7"
     }
    ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
+   ],
    "remember": true
   },
   "s8": {
@@ -432,6 +1453,12 @@
     },
     {
      "target": "s8"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
     }
    ],
    "remember": true
@@ -471,9 +1498,16 @@
     {
      "target": "s9"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
-  "s9_c1": {
+  "s9_c2": {
    "node": 9,
    "entry": 1,
    "music": 0,
@@ -508,6 +1542,13 @@
     {
      "target": "s9"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
   "s9": {
@@ -515,18 +1556,52 @@
     {
      "when": [
       {
-       "var": "race.8.treaty",
+       "var": "tune.shared",
        "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
        "value": 0
       }
      ],
      "target": "s9_c0"
     },
     {
-     "target": "s9_c1"
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s9_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s9_c2"
+    },
+    {
+     "target": "s9_c2"
     }
-   ],
-   "remember": true
+   ]
   },
   "s11": {
    "node": 10,
@@ -562,6 +1637,12 @@
     },
     {
      "target": "$previous"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
     }
    ]
   },
@@ -631,6 +1712,12 @@
      ]
     }
    ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
    "remember": true
   },
   "s13_c0": {
@@ -668,9 +1755,20 @@
     {
      "target": "s13"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "race.8.standing",
+     "add": 253
+    },
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
-  "s13_c1": {
+  "s13_c4": {
    "node": 13,
    "entry": 1,
    "music": 0,
@@ -705,6 +1803,17 @@
     {
      "target": "s13"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "race.8.standing",
+     "add": 253
+    },
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
    ]
   },
   "s13": {
@@ -712,18 +1821,147 @@
     {
      "when": [
       {
-       "var": "race.8.treaty",
+       "var": "race.8.standing",
        "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
        "value": 0
       }
      ],
      "target": "s13_c0"
     },
     {
-     "target": "s13_c1"
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s13_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s13_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s13_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s13_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s13_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s13_c4"
+    },
+    {
+     "target": "s13_c4"
     }
-   ],
-   "remember": true
+   ]
   },
   "s15": {
    "node": 14,
@@ -759,6 +1997,12 @@
     },
     {
      "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
     }
    ],
    "remember": true
@@ -798,9 +2042,16 @@
     {
      "target": "s16"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
    ]
   },
-  "s16_c1": {
+  "s16_c2": {
    "node": 16,
    "entry": 1,
    "music": 1,
@@ -835,6 +2086,13 @@
     {
      "target": "s16"
     }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
    ]
   },
   "s16": {
@@ -842,18 +2100,52 @@
     {
      "when": [
       {
-       "var": "race.8.treaty",
+       "var": "tune.shared",
        "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
        "value": 0
       }
      ],
      "target": "s16_c0"
     },
     {
-     "target": "s16_c1"
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s16_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.treaty",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s16_c2"
+    },
+    {
+     "target": "s16_c2"
     }
-   ],
-   "remember": true
+   ]
   },
   "s18": {
    "node": 17,
@@ -895,6 +2187,10 @@
     {
      "var": "race.8.treaty",
      "set": 1
+    },
+    {
+     "var": "tune.shared",
+     "set": 1
     }
    ],
    "remember": true
@@ -935,1115 +2231,3160 @@
      "target": "s19"
     }
    ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
+   ],
    "remember": true
   },
-  "s20": {
+  "s20_c0": {
    "node": 19,
    "entry": 1,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_6"
+     "target": "s20_c0_6"
     },
     {
-     "target": "s20_7"
+     "target": "s20_c0_7"
     },
     {
-     "target": "s20_8"
+     "target": "s20_c0_8"
     },
     {
-     "target": "s20_9"
+     "target": "s20_c0_9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
     }
    ]
   },
-  "s20_1": {
+  "s20_c0_1": {
    "node": 20,
    "entry": 1,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_10"
+     "target": "s20_c0_10"
     },
     {
-     "target": "s20_11"
+     "target": "s20_c0_11"
     },
     {
-     "target": "s20_12"
+     "target": "s20_c0_12"
     },
     {
-     "target": "s20_13"
+     "target": "s20_c0_13"
     }
    ]
   },
-  "s20_2": {
+  "s20_c0_2": {
    "node": 21,
    "entry": 2,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_14"
+     "target": "s20_c0_14"
     },
     {
-     "target": "s20_15"
+     "target": "s20_c0_15"
     },
     {
-     "target": "s20_16"
+     "target": "s20_c0_16"
     },
     {
-     "target": "s20_17"
+     "target": "s20_c0_17"
     }
    ]
   },
-  "s20_3": {
+  "s20_c0_3": {
    "node": 22,
    "entry": 3,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_18"
+     "target": "s20_c0_18"
     },
     {
-     "target": "s20_19"
+     "target": "s20_c0_19"
     },
     {
-     "target": "s20_20"
+     "target": "s20_c0_20"
     },
     {
-     "target": "s20_21"
+     "target": "s20_c0_21"
     }
    ]
   },
-  "s20_4": {
+  "s20_c0_4": {
    "node": 23,
    "entry": 4,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_22"
+     "target": "s20_c0_22"
     },
     {
-     "target": "s20_23"
+     "target": "s20_c0_23"
     },
     {
-     "target": "s20_24"
+     "target": "s20_c0_24"
     },
     {
-     "target": "s20_25"
+     "target": "s20_c0_25"
     }
    ]
   },
-  "s20_5": {
+  "s20_c0_5": {
    "node": 24,
    "entry": 5,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_26"
+     "target": "s20_c0_26"
     },
     {
-     "target": "s20_27"
+     "target": "s20_c0_27"
     },
     {
-     "target": "s20_28"
+     "target": "s20_c0_28"
     },
     {
-     "target": "s20_29"
+     "target": "s20_c0_29"
     }
    ]
   },
-  "s20_6": {
+  "s20_c0_6": {
    "node": 19,
    "entry": 7,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_6"
+     "target": "s20_c0_6"
     },
     {
-     "target": "s20_7"
+     "target": "s20_c0_7"
     },
     {
-     "target": "s20_8"
+     "target": "s20_c0_8"
     },
     {
-     "target": "s20_9"
+     "target": "s20_c0_9"
     }
    ]
   },
-  "s20_7": {
+  "s20_c0_7": {
    "node": 19,
    "entry": 8,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_6"
+     "target": "s20_c0_6"
     },
     {
-     "target": "s20_7"
+     "target": "s20_c0_7"
     },
     {
-     "target": "s20_8"
+     "target": "s20_c0_8"
     },
     {
-     "target": "s20_9"
+     "target": "s20_c0_9"
     }
    ]
   },
-  "s20_8": {
+  "s20_c0_8": {
    "node": 19,
    "entry": 9,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_6"
+     "target": "s20_c0_6"
     },
     {
-     "target": "s20_7"
+     "target": "s20_c0_7"
     },
     {
-     "target": "s20_8"
+     "target": "s20_c0_8"
     },
     {
-     "target": "s20_9"
+     "target": "s20_c0_9"
     }
    ]
   },
-  "s20_9": {
+  "s20_c0_9": {
    "node": 19,
    "entry": 10,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_6"
+     "target": "s20_c0_6"
     },
     {
-     "target": "s20_7"
+     "target": "s20_c0_7"
     },
     {
-     "target": "s20_8"
+     "target": "s20_c0_8"
     },
     {
-     "target": "s20_9"
+     "target": "s20_c0_9"
     }
    ]
   },
-  "s20_10": {
+  "s20_c0_10": {
    "node": 20,
    "entry": 7,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_10"
+     "target": "s20_c0_10"
     },
     {
-     "target": "s20_11"
+     "target": "s20_c0_11"
     },
     {
-     "target": "s20_12"
+     "target": "s20_c0_12"
     },
     {
-     "target": "s20_13"
+     "target": "s20_c0_13"
     }
    ]
   },
-  "s20_11": {
+  "s20_c0_11": {
    "node": 20,
    "entry": 8,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_10"
+     "target": "s20_c0_10"
     },
     {
-     "target": "s20_11"
+     "target": "s20_c0_11"
     },
     {
-     "target": "s20_12"
+     "target": "s20_c0_12"
     },
     {
-     "target": "s20_13"
+     "target": "s20_c0_13"
     }
    ]
   },
-  "s20_12": {
+  "s20_c0_12": {
    "node": 20,
    "entry": 9,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_10"
+     "target": "s20_c0_10"
     },
     {
-     "target": "s20_11"
+     "target": "s20_c0_11"
     },
     {
-     "target": "s20_12"
+     "target": "s20_c0_12"
     },
     {
-     "target": "s20_13"
+     "target": "s20_c0_13"
     }
    ]
   },
-  "s20_13": {
+  "s20_c0_13": {
    "node": 20,
    "entry": 10,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_10"
+     "target": "s20_c0_10"
     },
     {
-     "target": "s20_11"
+     "target": "s20_c0_11"
     },
     {
-     "target": "s20_12"
+     "target": "s20_c0_12"
     },
     {
-     "target": "s20_13"
+     "target": "s20_c0_13"
     }
    ]
   },
-  "s20_14": {
+  "s20_c0_14": {
    "node": 21,
    "entry": 7,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_14"
+     "target": "s20_c0_14"
     },
     {
-     "target": "s20_15"
+     "target": "s20_c0_15"
     },
     {
-     "target": "s20_16"
+     "target": "s20_c0_16"
     },
     {
-     "target": "s20_17"
+     "target": "s20_c0_17"
     }
    ]
   },
-  "s20_15": {
+  "s20_c0_15": {
    "node": 21,
    "entry": 8,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_14"
+     "target": "s20_c0_14"
     },
     {
-     "target": "s20_15"
+     "target": "s20_c0_15"
     },
     {
-     "target": "s20_16"
+     "target": "s20_c0_16"
     },
     {
-     "target": "s20_17"
+     "target": "s20_c0_17"
     }
    ]
   },
-  "s20_16": {
+  "s20_c0_16": {
    "node": 21,
    "entry": 9,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_14"
+     "target": "s20_c0_14"
     },
     {
-     "target": "s20_15"
+     "target": "s20_c0_15"
     },
     {
-     "target": "s20_16"
+     "target": "s20_c0_16"
     },
     {
-     "target": "s20_17"
+     "target": "s20_c0_17"
     }
    ]
   },
-  "s20_17": {
+  "s20_c0_17": {
    "node": 21,
    "entry": 10,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_14"
+     "target": "s20_c0_14"
     },
     {
-     "target": "s20_15"
+     "target": "s20_c0_15"
     },
     {
-     "target": "s20_16"
+     "target": "s20_c0_16"
     },
     {
-     "target": "s20_17"
+     "target": "s20_c0_17"
     }
    ]
   },
-  "s20_18": {
+  "s20_c0_18": {
    "node": 22,
    "entry": 7,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_18"
+     "target": "s20_c0_18"
     },
     {
-     "target": "s20_19"
+     "target": "s20_c0_19"
     },
     {
-     "target": "s20_20"
+     "target": "s20_c0_20"
     },
     {
-     "target": "s20_21"
+     "target": "s20_c0_21"
     }
    ]
   },
-  "s20_19": {
+  "s20_c0_19": {
    "node": 22,
    "entry": 8,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_18"
+     "target": "s20_c0_18"
     },
     {
-     "target": "s20_19"
+     "target": "s20_c0_19"
     },
     {
-     "target": "s20_20"
+     "target": "s20_c0_20"
     },
     {
-     "target": "s20_21"
+     "target": "s20_c0_21"
     }
    ]
   },
-  "s20_20": {
+  "s20_c0_20": {
    "node": 22,
    "entry": 9,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_18"
+     "target": "s20_c0_18"
     },
     {
-     "target": "s20_19"
+     "target": "s20_c0_19"
     },
     {
-     "target": "s20_20"
+     "target": "s20_c0_20"
     },
     {
-     "target": "s20_21"
+     "target": "s20_c0_21"
     }
    ]
   },
-  "s20_21": {
+  "s20_c0_21": {
    "node": 22,
    "entry": 10,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_18"
+     "target": "s20_c0_18"
     },
     {
-     "target": "s20_19"
+     "target": "s20_c0_19"
     },
     {
-     "target": "s20_20"
+     "target": "s20_c0_20"
     },
     {
-     "target": "s20_21"
+     "target": "s20_c0_21"
     }
    ]
   },
-  "s20_22": {
+  "s20_c0_22": {
    "node": 23,
    "entry": 7,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_22"
+     "target": "s20_c0_22"
     },
     {
-     "target": "s20_23"
+     "target": "s20_c0_23"
     },
     {
-     "target": "s20_24"
+     "target": "s20_c0_24"
     },
     {
-     "target": "s20_25"
+     "target": "s20_c0_25"
     }
    ]
   },
-  "s20_23": {
+  "s20_c0_23": {
    "node": 23,
    "entry": 8,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_22"
+     "target": "s20_c0_22"
     },
     {
-     "target": "s20_23"
+     "target": "s20_c0_23"
     },
     {
-     "target": "s20_24"
+     "target": "s20_c0_24"
     },
     {
-     "target": "s20_25"
+     "target": "s20_c0_25"
     }
    ]
   },
-  "s20_24": {
+  "s20_c0_24": {
    "node": 23,
    "entry": 9,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_22"
+     "target": "s20_c0_22"
     },
     {
-     "target": "s20_23"
+     "target": "s20_c0_23"
     },
     {
-     "target": "s20_24"
+     "target": "s20_c0_24"
     },
     {
-     "target": "s20_25"
+     "target": "s20_c0_25"
     }
    ]
   },
-  "s20_25": {
+  "s20_c0_25": {
    "node": 23,
    "entry": 10,
    "music": 1,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4"
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "$previous"
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
     },
     {
-     "target": "s20_22"
+     "target": "s20_c0_22"
     },
     {
-     "target": "s20_23"
+     "target": "s20_c0_23"
     },
     {
-     "target": "s20_24"
+     "target": "s20_c0_24"
     },
     {
-     "target": "s20_25"
+     "target": "s20_c0_25"
     }
    ]
   },
-  "s20_26": {
+  "s20_c0_26": {
    "node": 24,
    "entry": 7,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_26"
+     "target": "s20_c0_26"
     },
     {
-     "target": "s20_27"
+     "target": "s20_c0_27"
     },
     {
-     "target": "s20_28"
+     "target": "s20_c0_28"
     },
     {
-     "target": "s20_29"
+     "target": "s20_c0_29"
     }
    ]
   },
-  "s20_27": {
+  "s20_c0_27": {
    "node": 24,
    "entry": 8,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_26"
+     "target": "s20_c0_26"
     },
     {
-     "target": "s20_27"
+     "target": "s20_c0_27"
     },
     {
-     "target": "s20_28"
+     "target": "s20_c0_28"
     },
     {
-     "target": "s20_29"
+     "target": "s20_c0_29"
     }
    ]
   },
-  "s20_28": {
+  "s20_c0_28": {
    "node": 24,
    "entry": 9,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_26"
+     "target": "s20_c0_26"
     },
     {
-     "target": "s20_27"
+     "target": "s20_c0_27"
     },
     {
-     "target": "s20_28"
+     "target": "s20_c0_28"
     },
     {
-     "target": "s20_29"
+     "target": "s20_c0_29"
     }
    ]
   },
-  "s20_29": {
+  "s20_c0_29": {
    "node": 24,
    "entry": 10,
    "music": 0,
    "choices": [
     {
-     "target": "s20_1"
+     "target": "s20_c0_1"
     },
     {
-     "target": "s20_2"
+     "target": "s20_c0_2"
     },
     {
-     "target": "s20_3"
+     "target": "s20_c0_3"
     },
     {
-     "target": "s20_4"
+     "target": "s20_c0_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
     },
     {
-     "target": "s20_5"
+     "target": "s20_c0_5"
     },
     {
      "target": "$previous"
     },
     {
-     "target": "s20_26"
+     "target": "s20_c0_26"
     },
     {
-     "target": "s20_27"
+     "target": "s20_c0_27"
     },
     {
-     "target": "s20_28"
+     "target": "s20_c0_28"
     },
     {
-     "target": "s20_29"
+     "target": "s20_c0_29"
+    }
+   ]
+  },
+  "s20_c1": {
+   "node": 19,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_6"
+    },
+    {
+     "target": "s20_c1_7"
+    },
+    {
+     "target": "s20_c1_8"
+    },
+    {
+     "target": "s20_c1_9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ]
+  },
+  "s20_c1_1": {
+   "node": 20,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_10"
+    },
+    {
+     "target": "s20_c1_11"
+    },
+    {
+     "target": "s20_c1_12"
+    },
+    {
+     "target": "s20_c1_13"
+    }
+   ]
+  },
+  "s20_c1_2": {
+   "node": 21,
+   "entry": 2,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_14"
+    },
+    {
+     "target": "s20_c1_15"
+    },
+    {
+     "target": "s20_c1_16"
+    },
+    {
+     "target": "s20_c1_17"
+    }
+   ]
+  },
+  "s20_c1_3": {
+   "node": 22,
+   "entry": 3,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_18"
+    },
+    {
+     "target": "s20_c1_19"
+    },
+    {
+     "target": "s20_c1_20"
+    },
+    {
+     "target": "s20_c1_21"
+    }
+   ]
+  },
+  "s20_c1_4": {
+   "node": 23,
+   "entry": 4,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_22"
+    },
+    {
+     "target": "s20_c1_23"
+    },
+    {
+     "target": "s20_c1_24"
+    },
+    {
+     "target": "s20_c1_25"
+    }
+   ]
+  },
+  "s20_c1_5": {
+   "node": 24,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_26"
+    },
+    {
+     "target": "s20_c1_27"
+    },
+    {
+     "target": "s20_c1_28"
+    },
+    {
+     "target": "s20_c1_29"
+    }
+   ]
+  },
+  "s20_c1_6": {
+   "node": 19,
+   "entry": 7,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_6"
+    },
+    {
+     "target": "s20_c1_7"
+    },
+    {
+     "target": "s20_c1_8"
+    },
+    {
+     "target": "s20_c1_9"
+    }
+   ]
+  },
+  "s20_c1_7": {
+   "node": 19,
+   "entry": 8,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_6"
+    },
+    {
+     "target": "s20_c1_7"
+    },
+    {
+     "target": "s20_c1_8"
+    },
+    {
+     "target": "s20_c1_9"
+    }
+   ]
+  },
+  "s20_c1_8": {
+   "node": 19,
+   "entry": 9,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_6"
+    },
+    {
+     "target": "s20_c1_7"
+    },
+    {
+     "target": "s20_c1_8"
+    },
+    {
+     "target": "s20_c1_9"
+    }
+   ]
+  },
+  "s20_c1_9": {
+   "node": 19,
+   "entry": 10,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_6"
+    },
+    {
+     "target": "s20_c1_7"
+    },
+    {
+     "target": "s20_c1_8"
+    },
+    {
+     "target": "s20_c1_9"
+    }
+   ]
+  },
+  "s20_c1_10": {
+   "node": 20,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_10"
+    },
+    {
+     "target": "s20_c1_11"
+    },
+    {
+     "target": "s20_c1_12"
+    },
+    {
+     "target": "s20_c1_13"
+    }
+   ]
+  },
+  "s20_c1_11": {
+   "node": 20,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_10"
+    },
+    {
+     "target": "s20_c1_11"
+    },
+    {
+     "target": "s20_c1_12"
+    },
+    {
+     "target": "s20_c1_13"
+    }
+   ]
+  },
+  "s20_c1_12": {
+   "node": 20,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_10"
+    },
+    {
+     "target": "s20_c1_11"
+    },
+    {
+     "target": "s20_c1_12"
+    },
+    {
+     "target": "s20_c1_13"
+    }
+   ]
+  },
+  "s20_c1_13": {
+   "node": 20,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_10"
+    },
+    {
+     "target": "s20_c1_11"
+    },
+    {
+     "target": "s20_c1_12"
+    },
+    {
+     "target": "s20_c1_13"
+    }
+   ]
+  },
+  "s20_c1_14": {
+   "node": 21,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_14"
+    },
+    {
+     "target": "s20_c1_15"
+    },
+    {
+     "target": "s20_c1_16"
+    },
+    {
+     "target": "s20_c1_17"
+    }
+   ]
+  },
+  "s20_c1_15": {
+   "node": 21,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_14"
+    },
+    {
+     "target": "s20_c1_15"
+    },
+    {
+     "target": "s20_c1_16"
+    },
+    {
+     "target": "s20_c1_17"
+    }
+   ]
+  },
+  "s20_c1_16": {
+   "node": 21,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_14"
+    },
+    {
+     "target": "s20_c1_15"
+    },
+    {
+     "target": "s20_c1_16"
+    },
+    {
+     "target": "s20_c1_17"
+    }
+   ]
+  },
+  "s20_c1_17": {
+   "node": 21,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_14"
+    },
+    {
+     "target": "s20_c1_15"
+    },
+    {
+     "target": "s20_c1_16"
+    },
+    {
+     "target": "s20_c1_17"
+    }
+   ]
+  },
+  "s20_c1_18": {
+   "node": 22,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_18"
+    },
+    {
+     "target": "s20_c1_19"
+    },
+    {
+     "target": "s20_c1_20"
+    },
+    {
+     "target": "s20_c1_21"
+    }
+   ]
+  },
+  "s20_c1_19": {
+   "node": 22,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_18"
+    },
+    {
+     "target": "s20_c1_19"
+    },
+    {
+     "target": "s20_c1_20"
+    },
+    {
+     "target": "s20_c1_21"
+    }
+   ]
+  },
+  "s20_c1_20": {
+   "node": 22,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_18"
+    },
+    {
+     "target": "s20_c1_19"
+    },
+    {
+     "target": "s20_c1_20"
+    },
+    {
+     "target": "s20_c1_21"
+    }
+   ]
+  },
+  "s20_c1_21": {
+   "node": 22,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_18"
+    },
+    {
+     "target": "s20_c1_19"
+    },
+    {
+     "target": "s20_c1_20"
+    },
+    {
+     "target": "s20_c1_21"
+    }
+   ]
+  },
+  "s20_c1_22": {
+   "node": 23,
+   "entry": 7,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_22"
+    },
+    {
+     "target": "s20_c1_23"
+    },
+    {
+     "target": "s20_c1_24"
+    },
+    {
+     "target": "s20_c1_25"
+    }
+   ]
+  },
+  "s20_c1_23": {
+   "node": 23,
+   "entry": 8,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_22"
+    },
+    {
+     "target": "s20_c1_23"
+    },
+    {
+     "target": "s20_c1_24"
+    },
+    {
+     "target": "s20_c1_25"
+    }
+   ]
+  },
+  "s20_c1_24": {
+   "node": 23,
+   "entry": 9,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_22"
+    },
+    {
+     "target": "s20_c1_23"
+    },
+    {
+     "target": "s20_c1_24"
+    },
+    {
+     "target": "s20_c1_25"
+    }
+   ]
+  },
+  "s20_c1_25": {
+   "node": 23,
+   "entry": 10,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s20_c1_1",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_2",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_3",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_4"
+    },
+    {
+     "target": "s20_c1_5",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s20_c1_22"
+    },
+    {
+     "target": "s20_c1_23"
+    },
+    {
+     "target": "s20_c1_24"
+    },
+    {
+     "target": "s20_c1_25"
+    }
+   ]
+  },
+  "s20_c1_26": {
+   "node": 24,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_26"
+    },
+    {
+     "target": "s20_c1_27"
+    },
+    {
+     "target": "s20_c1_28"
+    },
+    {
+     "target": "s20_c1_29"
+    }
+   ]
+  },
+  "s20_c1_27": {
+   "node": 24,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_26"
+    },
+    {
+     "target": "s20_c1_27"
+    },
+    {
+     "target": "s20_c1_28"
+    },
+    {
+     "target": "s20_c1_29"
+    }
+   ]
+  },
+  "s20_c1_28": {
+   "node": 24,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_26"
+    },
+    {
+     "target": "s20_c1_27"
+    },
+    {
+     "target": "s20_c1_28"
+    },
+    {
+     "target": "s20_c1_29"
+    }
+   ]
+  },
+  "s20_c1_29": {
+   "node": 24,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20_c1_1"
+    },
+    {
+     "target": "s20_c1_2"
+    },
+    {
+     "target": "s20_c1_3"
+    },
+    {
+     "target": "s20_c1_4",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_5"
+    },
+    {
+     "target": "$previous",
+     "effects": [
+      {
+       "var": "tune.shared",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s20_c1_26"
+    },
+    {
+     "target": "s20_c1_27"
+    },
+    {
+     "target": "s20_c1_28"
+    },
+    {
+     "target": "s20_c1_29"
+    }
+   ]
+  },
+  "s20": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "tune.shared",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s20_c0"
+    },
+    {
+     "target": "s20_c1"
     }
    ]
   },
@@ -2073,5 +5414,15 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "race.8.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }

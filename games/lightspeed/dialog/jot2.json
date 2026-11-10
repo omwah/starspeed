@@ -9,856 +9,6 @@
    "when": [
     {
      "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
      "op": "!=",
      "value": 1
     },
@@ -875,7 +25,17 @@
     {
      "var": "race.15.standing",
      "op": "!=",
+     "value": 4
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
      "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 6
     }
    ],
    "state": "s5"
@@ -884,14 +44,29 @@
    "when": [
     {
      "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
+     "op": "==",
+     "value": 1
     },
     {
      "var": "race.15.standing",
      "op": "!=",
-     "value": 6
+     "value": 2
     },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 3
+    },
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
     {
      "var": "race.15.standing",
      "op": "==",
@@ -910,7 +85,52 @@
     {
      "var": "race.15.standing",
      "op": "!=",
+     "value": 4
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
      "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 6
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 3
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 4
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 6
     }
    ],
    "state": "s5"
@@ -919,16 +139,6 @@
    "when": [
     {
      "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
      "op": "==",
      "value": 1
     },
@@ -941,6 +151,11 @@
      "var": "race.15.standing",
      "op": "!=",
      "value": 3
+    },
+    {
+     "var": "race.15.standing",
+     "op": "!=",
+     "value": 4
     },
     {
      "var": "race.15.standing",
@@ -954,16 +169,6 @@
    "when": [
     {
      "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
      "op": "==",
      "value": 1
     },
@@ -976,11 +181,6 @@
      "var": "race.15.standing",
      "op": "==",
      "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
     }
    ],
    "state": "s10"
@@ -989,51 +189,6 @@
    "when": [
     {
      "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
      "op": "==",
      "value": 1
     },
@@ -1041,121 +196,6 @@
      "var": "race.15.standing",
      "op": "==",
      "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 5
-    }
-   ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 4
-    },
-    {
-     "var": "race.15.standing",
-     "op": "!=",
-     "value": 6
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.15.standing",
-     "op": "==",
-     "value": 5
     }
    ],
    "state": "s10"
@@ -1813,5 +853,15 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "race.15.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }

@@ -21,16 +21,18 @@ struct condition {
     std::string variable;
     op comparison = op::eq;
     std::int64_t value = 0;
-    std::string other; ///< if set, compared instead of `value`
+    std::string other;      ///< if set, compared instead of `value`
+    std::int64_t mask = -1; ///< the variable is ANDed with this before the comparison
 };
 
 /// A change to a variable made when a choice is taken or a node is entered.
 struct effect {
-    enum class kind { set, add, copy };
+    enum class kind { set, add, copy, clamp };
     std::string variable;
     kind what = kind::set;
-    std::int64_t value = 0;
-    std::string source; ///< for `copy`: the variable to copy from
+    std::int64_t value = 0; ///< for `set` and `add`; for `clamp`, the lowest value allowed
+    std::string source;     ///< for `copy`: the variable to copy from
+    std::int64_t high = 0;  ///< for `clamp`: the highest value allowed
 };
 
 /// One thing the player can say.
@@ -164,7 +166,16 @@ struct init_rule {
     std::vector<effect> effects;
 };
 
+/// Run once when the conversation ends: when the conditions hold, the effects apply and the actions
+/// run.
+struct end_rule {
+    std::vector<condition> when;
+    std::vector<effect> effects;
+    std::vector<std::string> actions;
+};
+
 struct conversation {
+    std::vector<end_rule> on_end;
     std::vector<init_rule> init;
     /// Variables the game must fill in before the conversation starts (counts taken over the
     /// world, such as `systems.free.2+3`).
@@ -221,6 +232,8 @@ private:
     void enter(const std::string& id);
     void run_actions(const std::vector<std::string>& actions);
     void refresh_derived();
+    void finish();
+    bool ended_ = false;
 
     const conversation* conv_;
     std::map<std::string, std::int64_t>* variables_;

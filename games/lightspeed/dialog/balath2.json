@@ -8,6 +8,26 @@
   {
    "when": [
     {
+     "var": "panels_broken",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "panels_mended",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "panels_broken",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "panels_mended",
      "op": "!=",
      "value": 0
@@ -21,12 +41,29 @@
      "var": "panels_broken",
      "op": "!=",
      "value": 0
+    },
+    {
+     "var": "panels_mended",
+     "op": "==",
+     "value": 0
     }
    ],
    "state": "s4"
   },
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "panels_broken",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "panels_mended",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s8"
   }
  ],
  "states": {
@@ -34,11 +71,12 @@
    "node": 0,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s3",
      "actions": [
-      "undecoded:s1.0"
+      "event:0"
      ]
     },
     {
@@ -75,11 +113,12 @@
    "node": 1,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s3",
      "actions": [
-      "undecoded:s2.0"
+      "event:0"
      ]
     },
     {
@@ -116,6 +155,7 @@
    "node": 2,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s5"
@@ -154,6 +194,7 @@
    "node": 3,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s9"
@@ -192,6 +233,7 @@
    "node": 4,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s9"
@@ -230,6 +272,7 @@
    "node": 5,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s9"
@@ -268,6 +311,7 @@
    "node": 6,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s9"
@@ -306,6 +350,7 @@
    "node": 7,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s97"
@@ -344,6 +389,7 @@
    "node": 8,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s10"
@@ -382,6 +428,7 @@
    "node": 9,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s6"
@@ -420,6 +467,7 @@
    "node": 10,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -457,6 +505,7 @@
    "node": 12,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -494,6 +543,7 @@
    "node": 13,
    "entry": 2,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -531,6 +581,7 @@
    "node": 14,
    "entry": 3,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -568,6 +619,7 @@
    "node": 15,
    "entry": 4,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -605,6 +657,7 @@
    "node": 16,
    "entry": 5,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -642,6 +695,7 @@
    "node": 17,
    "entry": 6,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -679,6 +733,7 @@
    "node": 11,
    "entry": 7,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -716,6 +771,7 @@
    "node": 10,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -753,6 +809,7 @@
    "node": 10,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -790,6 +847,7 @@
    "node": 12,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -827,6 +885,7 @@
    "node": 12,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -864,6 +923,7 @@
    "node": 13,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -901,6 +961,7 @@
    "node": 13,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -938,6 +999,7 @@
    "node": 14,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -975,6 +1037,7 @@
    "node": 14,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1012,6 +1075,7 @@
    "node": 15,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1049,6 +1113,7 @@
    "node": 15,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1086,6 +1151,7 @@
    "node": 16,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1123,6 +1189,7 @@
    "node": 16,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1160,6 +1227,7 @@
    "node": 17,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1197,6 +1265,7 @@
    "node": 17,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1234,6 +1303,7 @@
    "node": 18,
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1271,6 +1341,7 @@
    "node": 19,
    "entry": 2,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1308,6 +1379,7 @@
    "node": 20,
    "entry": 3,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1345,6 +1417,7 @@
    "node": 21,
    "entry": 4,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1382,6 +1455,7 @@
    "node": 22,
    "entry": 5,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1419,6 +1493,7 @@
    "node": 23,
    "entry": 6,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1456,6 +1531,7 @@
    "node": 10,
    "entry": 7,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_1"
@@ -1493,6 +1569,7 @@
    "node": 11,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1530,6 +1607,7 @@
    "node": 11,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1567,6 +1645,7 @@
    "node": 18,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1604,6 +1683,7 @@
    "node": 18,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1641,6 +1721,7 @@
    "node": 19,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1678,6 +1759,7 @@
    "node": 19,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1715,6 +1797,7 @@
    "node": 20,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1752,6 +1835,7 @@
    "node": 20,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1789,6 +1873,7 @@
    "node": 21,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1826,6 +1911,7 @@
    "node": 21,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1863,6 +1949,7 @@
    "node": 22,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1900,6 +1987,7 @@
    "node": 22,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1937,6 +2025,7 @@
    "node": 23,
    "entry": 9,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -1974,6 +2063,7 @@
    "node": 23,
    "entry": 10,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "s11_22"
@@ -2009,71 +2099,72 @@
   },
   "s25": {
    "node": 24,
+   "node_var": "race.11.f0f",
    "entry": 1,
    "music": 0,
+   "music_var": "tune.shared",
    "choices": [
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.0"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.1"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.2"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.3"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.4"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.5"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.6"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.7"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.8"
+      "event:0"
      ]
     },
     {
      "target": "$previous",
      "actions": [
-      "undecoded:s25.9"
+      "event:0"
      ]
     }
-   ],
-   "node_var": "race.11.f0f"
+   ]
   },
   "s97": {
    "switch": [
@@ -2091,5 +2182,19 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "race.11.contacts",
+     "add": 1
+    },
+    {
+     "var": "tune.shared",
+     "set": 0
+    }
+   ]
+  }
+ ]
 }

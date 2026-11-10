@@ -225,7 +225,8 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     ASSERT_TRUE(go_to(session, *game.value(), "BROODMASTER HOME"));
     session.tap("key:return"); // the system page
     ASSERT_EQ(session.screens().size(), 3u);
-    session.tap("key:return"); // TALK is not available yet, so the cursor starts on TRADE
+    session.tap("key:down"); // the cursor starts on TALK: move to TRADE
+    session.tap("key:return");
     ASSERT_EQ(session.screens().size(), 4u);
     shot(session, "9_trade");
 

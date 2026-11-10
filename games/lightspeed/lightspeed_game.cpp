@@ -205,6 +205,11 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
                                         std::map<std::string, std::int64_t>& vars) {
     constexpr std::string_view prefix = "systems.free.";
     for (const auto& name : conversation.world_inputs) {
+        if (name == "score.gain") {
+            // How far the player's score has moved on since the last conversation.
+            vars[name] = vars["score.total"] - vars["score.last"];
+            continue;
+        }
         if (!name.starts_with(prefix))
             continue;
         std::vector<int> races;
@@ -245,6 +250,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
                     get("fel.signed") != 0
                         ? 2
                         : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
+                return nullptr;
+            }
+            if (action == "mark_score") {
+                vars["score.last"] = vars["score.total"];
                 return nullptr;
             }
             if (action.starts_with("trade"))

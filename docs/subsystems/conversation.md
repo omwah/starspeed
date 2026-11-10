@@ -24,22 +24,30 @@ returns, such as the trade table.
 
 ## Lightspeed
 
-`games/lightspeed/dialog/` holds the Fel, Didin, Lutin, Stentor, Cicisbeo (both clusters), Acari, Automata, Balathide, Dacians, Halicot, Jot, Brood (cluster 2) and Vorticella conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
-on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade action, a fight
-(sets `hostile`) and the leave path.
+All 19 Lightspeed conversations are in `games/lightspeed/dialog/` (`races.json` lists them by cluster and
+race): Fel, Didin, Lutin and Stentor were transcribed by hand; the rest were produced by tooling that runs
+the original on a test harness. Each was compared with the original over about 2,500 seeded runs.
+
+The model grew a few features for them, all described in the JSON:
+
+- `start`, `init` and `on_end` rules. The first state and the start-up assignments are decided from the
+  values as given, then applied; `on_end` rules run once when the conversation finishes.
+- Conditions can compare a variable with a number or with another variable (`other`), and can test bits
+  (`mask`).
+- `derived` variables (an integer band of another value), `node_var` / `music_var` (the node or tune
+  follows a variable) and `clamp` effects (a standing is kept within its range).
+- `world_inputs`: counts the game takes over the cluster's systems (`systems.free.A+B`) and the score
+  gained since the last conversation (`score.gain`).
 
 ## Deviations and gaps
 
-- Band 0 (standing below 7) starts in `s5`; the original leaves stale state there, so this is a
-  documented choice, not a verified rule.
-- No score or visit counter is kept, and `race_events` only derives the treaty.
-- Copy protection is dropped.
-- The entry field is treated as pointer-hotspot metadata, so the menu always starts on option 0.
-- Stentor: the three `gift` actions (score, ship and relations updates the original makes when you accept their offer) and the contact counter are not modelled; the trace records that they happen.
-- Not converted yet: Brood (cluster 1), Athdalde, Dignee, Monad, Venge and the Hyperspeed races.
-  Brood cluster 2 chooses between four sub-menus by a flag byte that takes more than two values;
-  Athdalde starts by picking a random system with the game's generator.
-- Where the original reads the music variant from a memory byte the graph says `music_var`; where a
-  node number or an added amount follows a byte, `node_var` or `add`. `derived` defines a value computed
-  from another (an integer band), `world_inputs` lists counts the game takes over the cluster's
-  systems, and a condition may compare two variables with `other`.
+- The game-system updates a conversation triggers (colony and relations events, the end-of-conversation
+  update) are not modelled. The graphs name them as actions `event:N`, `undecoded:...` and `gift:N`, which the
+  game ignores for now. What each does is decoded in the relations and colonies work, not here.
+- Which system or race name the original inserts into the text (a random pick) is not reproduced; it never
+  affects which node comes next.
+- Where a standing is clamped before the first state is chosen, only the clamp itself is modelled, not the
+  clamped value inside the start-state test.
+- Stentor's three `gift` actions, the contact counter and Didin's second start menu (`didin.known`) are
+  also not wired to anything yet.
+- The Hyperspeed conversations (about fifty) are not converted.

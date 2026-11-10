@@ -1,5 +1,6 @@
 #include "games/common/dialog/dialog.h"
 
+#include <algorithm>
 #include <set>
 
 namespace starspeed::games::dialog {
@@ -41,6 +42,9 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
             fx.what = effect::kind::add, fx.value = e["add"].get<std::int64_t>();
         else if (e.contains("copy") && e["copy"].is_string())
             fx.what = effect::kind::copy, fx.source = e["copy"].get<std::string>();
+        else if (e.contains("clamp") && e["clamp"].is_array() && e["clamp"].size() == 2)
+            fx.what = effect::kind::clamp, fx.value = e["clamp"][0].get<std::int64_t>(),
+            fx.high = e["clamp"][1].get<std::int64_t>();
         else
             return fail(errc::bad_format,
                         "dialog: " + where +
@@ -135,7 +139,8 @@ core::result<graph> parse_graph(const json& doc) {
 
 bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars) {
     auto it = vars.find(c.variable);
-    const std::int64_t v = it == vars.end() ? 0 : it->second;
+    std::int64_t v = it == vars.end() ? 0 : it->second;
+    v &= c.mask;
     std::int64_t rhs = c.value;
     if (!c.other.empty()) {
         auto o = vars.find(c.other);
@@ -163,6 +168,8 @@ void apply(const effect& e, std::map<std::string, std::int64_t>& vars) {
         vars[e.variable] = e.value;
     else if (e.what == effect::kind::add)
         vars[e.variable] += e.value;
+    else if (e.what == effect::kind::clamp)
+        vars[e.variable] = std::clamp(vars[e.variable], e.value, e.high);
     else {
         auto it = vars.find(e.source);
         vars[e.variable] = it == vars.end() ? 0 : it->second;
@@ -243,6 +250,8 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
         if (!op)
             return std::unexpected(op.error());
         c.comparison = *op;
+        if (wj.contains("mask"))
+            c.mask = wj["mask"].get<std::int64_t>();
         if (wj.contains("other"))
             c.other = wj["other"].get<std::string>();
         else
@@ -277,6 +286,30 @@ core::result<conversation> parse_conversation(const json& doc) {
     if (!doc.contains("bin") || !doc["bin"].is_string())
         return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
     c.bin = doc["bin"].get<std::string>();
+    if (doc.contains("on_end")) {
+        if (!doc["on_end"].is_array())
+            return fail(errc::bad_format, "dialog: 'on_end' must be an array");
+        for (const auto& ej : doc["on_end"]) {
+            end_rule r;
+            if (ej.contains("when")) {
+                auto w = parse_conditions(ej["when"], "an on_end rule");
+                if (!w)
+                    return std::unexpected(w.error());
+                r.when = std::move(*w);
+            }
+            auto fx = parse_effects(ej.value("effects", json::array()), "an on_end rule");
+            if (!fx)
+                return std::unexpected(fx.error());
+            r.effects = std::move(*fx);
+            if (ej.contains("actions")) {
+                auto a = parse_strings(ej["actions"], "an on_end rule");
+                if (!a)
+                    return std::unexpected(a.error());
+                r.actions = std::move(*a);
+            }
+            c.on_end.push_back(std::move(r));
+        }
+    }
     if (doc.contains("init")) {
         if (!doc["init"].is_array())
             return fail(errc::bad_format, "dialog: 'init' must be an array");
@@ -436,24 +469,35 @@ conversation_runner::conversation_runner(const conversation& c,
     : conv_(&c), variables_(&variables), actions_(std::move(actions)) {
     run_actions(c.on_start_actions);
     refresh_derived();
-    for (const auto& r : c.init) {
+    // Both the first state and the start-up assignments are decided from the values as they stand
+    // now (the original's start-up code reads its inputs before changing them), and only then
+    // applied.
+    auto matches = [&](const std::vector<condition>& when) {
         bool ok = true;
-        for (const auto& w : r.when)
+        for (const auto& w : when)
             ok = ok && holds(w, *variables_);
-        if (ok)
-            for (const auto& e : r.effects)
-                apply(e, *variables_);
-    }
-    refresh_derived();
+        return ok;
+    };
+    const std::string* first = nullptr;
     for (const auto& r : c.start) {
-        bool ok = true;
-        for (const auto& w : r.when)
-            ok = ok && holds(w, *variables_);
-        if (ok) {
-            enter(r.state);
-            return;
+        if (matches(r.when)) {
+            first = &r.state;
+            break;
         }
     }
+    std::vector<const init_rule*> due;
+    for (const auto& r : c.init) {
+        if (matches(r.when))
+            due.push_back(&r);
+    }
+    for (const auto* r : due)
+        for (const auto& e : r->effects)
+            apply(e, *variables_);
+    refresh_derived();
+    if (first)
+        enter(*first);
+    else
+        finish();
 }
 
 void conversation_runner::run_actions(const std::vector<std::string>& actions) {
@@ -461,6 +505,22 @@ void conversation_runner::run_actions(const std::vector<std::string>& actions) {
         return;
     for (const auto& a : actions)
         actions_(a, *variables_);
+}
+
+void conversation_runner::finish() {
+    if (ended_)
+        return;
+    ended_ = true;
+    for (const auto& r : conv_->on_end) {
+        bool ok = true;
+        for (const auto& w : r.when)
+            ok = ok && holds(w, *variables_);
+        if (!ok)
+            continue;
+        for (const auto& e : r.effects)
+            apply(e, *variables_);
+        run_actions(r.actions);
+    }
 }
 
 void conversation_runner::refresh_derived() {
@@ -478,12 +538,14 @@ void conversation_runner::enter(const std::string& id) {
     for (int hops = 0; hops < 64; ++hops) {
         if (target == "$end" || target.empty()) {
             current_ = nullptr;
+            finish();
             return;
         }
         std::string resolved = target == "$previous" ? previous_ : target;
         const conv_state* st = conv_->find(resolved);
         if (!st || st->ends) {
             current_ = nullptr;
+            finish();
             return;
         }
         if (st->remember)
@@ -505,6 +567,7 @@ void conversation_runner::enter(const std::string& id) {
             }
             if (next.empty()) {
                 current_ = nullptr;
+                finish();
                 return;
             }
             target = next;
@@ -514,6 +577,7 @@ void conversation_runner::enter(const std::string& id) {
         return;
     }
     current_ = nullptr;
+    finish();
 }
 
 bool conversation_runner::choose(std::size_t n) {

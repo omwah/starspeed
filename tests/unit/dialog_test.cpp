@@ -272,14 +272,47 @@ TEST(conversation_runner, derived_variables_and_variable_comparisons_steer_the_s
     EXPECT_EQ(conversation_runner(*c, v).current()->id, "low"); // -1 / 6 truncates to 0
 }
 
-TEST(conversation_runner, init_rules_assign_before_the_start_state_is_chosen) {
+TEST(conversation_runner, init_rules_and_the_start_state_are_decided_from_the_values_as_given) {
     auto c = parse_conversation(json::parse(R"({"bin":"x",
-      "init": [ { "when": [ { "var": "free", "op": "==", "value": 0 } ], "effects": [ { "var": "stage", "set": 2 } ] } ],
+      "init": [ { "when": [ { "var": "free", "op": "==", "value": 0 } ], "effects": [ { "var": "stage", "set": 2 } ] },
+                { "when": [ { "var": "stage", "op": "==", "value": 0 } ], "effects": [ { "var": "level", "add": 5 } ] } ],
       "start": [ { "when": [ { "var": "stage", "op": "==", "value": 2 } ], "state": "late" }, { "state": "early" } ],
       "states": { "late": {"node":0}, "early": {"node":1} } })"));
     ASSERT_TRUE(c) << c.error().message;
     std::map<std::string, std::int64_t> v{{"free", 0}};
-    EXPECT_EQ(conversation_runner(*c, v).current()->id, "late");
-    v = {{"free", 3}};
+    // The start state is chosen before the assignments are applied, and every init rule is tested
+    // before any of them changes a value: stage is still 0 for both decisions.
     EXPECT_EQ(conversation_runner(*c, v).current()->id, "early");
+    EXPECT_EQ(v["stage"], 2);
+    EXPECT_EQ(v["level"], 5);
+}
+
+TEST(conversation_runner, end_rules_run_once_when_the_conversation_ends_and_masks_test_bits) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "on_end": [ { "when": [ { "var": "flags", "mask": 2, "op": "!=", "value": 0 } ], "actions": ["bit2"],
+                    "effects": [ { "var": "ended", "add": 1 } ] },
+                  { "when": [ { "var": "flags", "mask": 4, "op": "!=", "value": 0 } ], "actions": ["bit4"] } ],
+      "start": [ { "state": "a" } ],
+      "states": { "a": { "node": 0, "choices": [ { "target": "$end", "effects": [ { "var": "flags", "set": 3 } ] } ] } } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v;
+    std::vector<std::string> seen;
+    conversation_runner r(*c, v, [&](const std::string& a, auto&) { seen.push_back(a); });
+    EXPECT_TRUE(seen.empty());
+    ASSERT_TRUE(r.choose(0));
+    EXPECT_EQ(seen, std::vector<std::string>{"bit2"});
+    EXPECT_EQ(v["ended"], 1);
+}
+
+TEST(conversation_runner, clamp_effects_keep_a_variable_in_range) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "init": [ { "effects": [ { "var": "standing", "clamp": [1, 24] } ] } ],
+      "start": [ { "state": "a" } ], "states": { "a": {"node":0} } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v;
+    conversation_runner a(*c, v);
+    EXPECT_EQ(v["standing"], 1);
+    v["standing"] = 30;
+    conversation_runner b(*c, v);
+    EXPECT_EQ(v["standing"], 24);
 }

@@ -6,7 +6,254 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "!=",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 3
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "!=",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "!=",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "!=",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 0
+    }
+   ],
    "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "!=",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "==",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 3
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "==",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "==",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "==",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "!=",
+     "value": 5
+    },
+    {
+     "var": "race.3.standing.band6m1",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "video_mode",
+     "op": "==",
+     "other": "video_mode_code_3"
+    },
+    {
+     "var": "cicis_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
   }
  ],
  "states": {
@@ -45,7 +292,8 @@
     {
      "target": "s1"
     }
-   ]
+   ],
+   "remember": true
   },
   "s1_c1": {
    "node": 1,
@@ -82,7 +330,8 @@
     {
      "target": "s1"
     }
-   ]
+   ],
+   "remember": true
   },
   "s1": {
    "switch": [
@@ -90,7 +339,7 @@
      "when": [
       {
        "var": "race.3.treaty",
-       "op": "==",
+       "op": "<=",
        "value": 0
       }
      ],
@@ -99,8 +348,7 @@
     {
      "target": "s1_c1"
     }
-   ],
-   "remember": true
+   ]
   },
   "s2": {
    "node": 2,
@@ -260,7 +508,7 @@
    ],
    "remember": true
   },
-  "s6": {
+  "s6_c0": {
    "node": 6,
    "entry": 1,
    "music": 0,
@@ -298,6 +546,182 @@
    ],
    "remember": true
   },
+  "s6_c1": {
+   "node": 7,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s6_c2": {
+   "node": 8,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s6_c3": {
+   "node": 9,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s6": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": ">=",
+       "value": 2
+      },
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s6_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s6_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 4
+      }
+     ],
+     "target": "s6_c3"
+    },
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 1
+      }
+     ],
+     "target": "s6_c0"
+    },
+    {
+     "target": "s6_c0"
+    }
+   ]
+  },
   "s7_c0": {
    "node": 10,
    "entry": 1,
@@ -333,7 +757,8 @@
     {
      "target": "s7"
     }
-   ]
+   ],
+   "remember": true
   },
   "s7_c1": {
    "node": 11,
@@ -370,7 +795,8 @@
     {
      "target": "s7"
     }
-   ]
+   ],
+   "remember": true
   },
   "s7": {
    "switch": [
@@ -378,7 +804,7 @@
      "when": [
       {
        "var": "race.5.told_cicisbeo_of_fel",
-       "op": "==",
+       "op": "<=",
        "value": 0
       }
      ],
@@ -387,10 +813,9 @@
     {
      "target": "s7_c1"
     }
-   ],
-   "remember": true
+   ]
   },
-  "s8": {
+  "s8_c0": {
    "node": 12,
    "entry": 1,
    "music": 0,
@@ -427,6 +852,91 @@
     }
    ],
    "remember": true
+  },
+  "s8_c1": {
+   "node": 13,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ],
+   "remember": true
+  },
+  "s8": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s8_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 4
+      }
+     ],
+     "target": "s8_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "cicis_stage",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s8_c0"
+    },
+    {
+     "target": "s8_c0"
+    }
+   ]
   },
   "s9": {
    "node": 14,
@@ -1037,7 +1547,7 @@
      "when": [
       {
        "var": "race.5.told_cicisbeo_of_fel",
-       "op": "==",
+       "op": "<=",
        "value": 0
       }
      ],
@@ -1074,5 +1584,22 @@
   "s14": {
    "end": true
   }
- }
+ },
+ "derived": {
+  "race.3.standing.band6m1": {
+   "of": "race.3.standing",
+   "add": -1,
+   "div": 6
+  }
+ },
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }
