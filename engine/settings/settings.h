@@ -1,0 +1,56 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/error.h"
+#include "input/input.h"
+
+namespace starspeed::settings {
+
+/// User preferences, stored as TOML. This replaces the original's hardware
+/// setup menu and command-line switches (/GM /AA /K ...).
+///
+///     [video]
+///     scale = 3              # window size as a multiple of 320x200
+///     fullscreen = false
+///
+///     [audio]
+///     volume = 0.8           # 0.0 .. 1.0
+///     music = true
+///     effects = true
+///
+///     [simulation]
+///     tick_rate = 70         # ticks per second; 70 matches the original
+///
+///     [mods]
+///     enabled = ["my-mod"]   # load order is resolved from each mod's manifest
+///
+///     [bindings]             # overrides; unlisted actions keep the game's defaults
+///     fire = ["key:space", "pad:south"]
+struct settings {
+    struct {
+        int scale = 3;
+        bool fullscreen = false;
+    } video;
+    struct {
+        double volume = 0.8;
+        bool music = true;
+        bool effects = true;
+    } audio;
+    struct {
+        int tick_rate = 70;
+    } simulation;
+    std::vector<std::string> enabled_mods;
+    input::bindings binding_overrides;
+};
+
+/// Parses settings text. Missing keys keep their defaults; values of the
+/// wrong type or out of range are an error naming the key.
+core::result<settings> parse_settings(std::string_view toml_text);
+
+/// Writes settings as TOML (parses back to an equal value).
+std::string to_toml(const settings& s);
+
+}  // namespace starspeed::settings

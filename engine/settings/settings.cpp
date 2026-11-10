@@ -1,0 +1,115 @@
+#include "settings/settings.h"
+
+#include <sstream>
+#include <toml++/toml.hpp>
+
+namespace starspeed::settings {
+
+using core::errc;
+using core::fail;
+
+namespace {
+
+template <class T>
+core::result<void> read(const toml::table& t, std::string_view section, std::string_view key,
+                        T& out) {
+    const auto* sec = t[section].as_table();
+    if (!sec) return {};
+    const toml::node* node = sec->get(key);
+    if (!node) return {};
+    if constexpr (std::is_same_v<T, int>) {
+        if (auto v = node->value<std::int64_t>()) return out = static_cast<int>(*v), core::result<void>{};
+    } else if constexpr (std::is_same_v<T, double>) {
+        if (auto v = node->value<double>()) return out = *v, core::result<void>{};
+    } else if constexpr (std::is_same_v<T, bool>) {
+        if (auto v = node->value<bool>()) return out = *v, core::result<void>{};
+    }
+    return fail(errc::bad_format, "settings: [" + std::string(section) + "] " + std::string(key) +
+                                      " has the wrong type");
+}
+
+core::result<std::vector<std::string>> strings(const toml::array& arr, const std::string& where) {
+    std::vector<std::string> out;
+    for (const auto& item : arr) {
+        const auto* s = item.as_string();
+        if (!s) return fail(errc::bad_format, "settings: " + where + " must contain only strings");
+        out.push_back(s->get());
+    }
+    return out;
+}
+
+}  // namespace
+
+core::result<settings> parse_settings(std::string_view toml_text) {
+    toml::table t;
+    try {
+        t = toml::parse(toml_text);
+    } catch (const toml::parse_error& e) {
+        return fail(errc::bad_format, std::string("settings: ") + std::string(e.description()));
+    }
+
+    settings s;
+    core::result<void> r;
+    if (!(r = read(t, "video", "scale", s.video.scale))) return std::unexpected(r.error());
+    if (!(r = read(t, "video", "fullscreen", s.video.fullscreen))) return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "volume", s.audio.volume))) return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "music", s.audio.music))) return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "effects", s.audio.effects))) return std::unexpected(r.error());
+    if (!(r = read(t, "simulation", "tick_rate", s.simulation.tick_rate))) {
+        return std::unexpected(r.error());
+    }
+
+    if (s.video.scale < 1 || s.video.scale > 16) {
+        return fail(errc::invalid, "settings: [video] scale must be 1..16");
+    }
+    if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
+        return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
+    }
+    if (s.simulation.tick_rate < 1 || s.simulation.tick_rate > 1000) {
+        return fail(errc::invalid, "settings: [simulation] tick_rate must be 1..1000");
+    }
+
+    if (const auto* mods = t["mods"].as_table()) {
+        if (const auto* en = mods->get("enabled")) {
+            const auto* arr = en->as_array();
+            if (!arr) return fail(errc::bad_format, "settings: [mods] enabled must be an array");
+            auto list = strings(*arr, "[mods] enabled");
+            if (!list) return std::unexpected(list.error());
+            s.enabled_mods = std::move(*list);
+        }
+    }
+    if (const auto* b = t["bindings"].as_table()) {
+        for (const auto& [action, node] : *b) {
+            const auto* arr = node.as_array();
+            if (!arr) return fail(errc::bad_format, "settings: binding '" + std::string(action.str()) + "' must be an array");
+            auto list = strings(*arr, "binding '" + std::string(action.str()) + "'");
+            if (!list) return std::unexpected(list.error());
+            s.binding_overrides.set(std::string(action.str()), std::move(*list));
+        }
+    }
+    return s;
+}
+
+std::string to_toml(const settings& s) {
+    toml::table t;
+    t.insert("video", toml::table{{"scale", s.video.scale}, {"fullscreen", s.video.fullscreen}});
+    t.insert("audio", toml::table{{"volume", s.audio.volume},
+                                  {"music", s.audio.music},
+                                  {"effects", s.audio.effects}});
+    t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
+    toml::array mods;
+    for (const auto& m : s.enabled_mods) mods.push_back(m);
+    t.insert("mods", toml::table{{"enabled", std::move(mods)}});
+    toml::table b;
+    for (const auto& [action, codes] : s.binding_overrides.all()) {
+        toml::array arr;
+        for (const auto& c : codes) arr.push_back(c);
+        b.insert(action, std::move(arr));
+    }
+    t.insert("bindings", std::move(b));
+    std::ostringstream out;
+    out << t;
+    return out.str();
+}
+
+}  // namespace starspeed::settings

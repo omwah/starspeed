@@ -1,0 +1,67 @@
+#include "settings/settings.h"
+
+#include <gtest/gtest.h>
+
+using namespace starspeed::settings;
+
+TEST(settings, empty_text_gives_defaults) {
+    auto s = parse_settings("");
+    ASSERT_TRUE(s);
+    EXPECT_EQ(s->video.scale, 3);
+    EXPECT_EQ(s->simulation.tick_rate, 70);
+    EXPECT_TRUE(s->audio.music);
+    EXPECT_TRUE(s->enabled_mods.empty());
+}
+
+TEST(settings, parses_all_sections) {
+    auto s = parse_settings(R"(
+        [video]
+        scale = 4
+        fullscreen = true
+        [audio]
+        volume = 0.5
+        music = false
+        [simulation]
+        tick_rate = 60
+        [mods]
+        enabled = ["a", "b"]
+        [bindings]
+        fire = ["key:space", "pad:south"]
+    )");
+    ASSERT_TRUE(s) << s.error().message;
+    EXPECT_EQ(s->video.scale, 4);
+    EXPECT_TRUE(s->video.fullscreen);
+    EXPECT_DOUBLE_EQ(s->audio.volume, 0.5);
+    EXPECT_FALSE(s->audio.music);
+    EXPECT_TRUE(s->audio.effects);  // untouched default
+    EXPECT_EQ(s->simulation.tick_rate, 60);
+    EXPECT_EQ(s->enabled_mods, (std::vector<std::string>{"a", "b"}));
+    EXPECT_EQ(s->binding_overrides.codes("fire"),
+              (std::vector<std::string>{"key:space", "pad:south"}));
+}
+
+TEST(settings, rejects_bad_values) {
+    EXPECT_FALSE(parse_settings("[video]\nscale = 0"));
+    EXPECT_FALSE(parse_settings("[video]\nscale = 'big'"));
+    EXPECT_FALSE(parse_settings("[audio]\nvolume = 2.0"));
+    EXPECT_FALSE(parse_settings("[simulation]\ntick_rate = 0"));
+    EXPECT_FALSE(parse_settings("[mods]\nenabled = 'x'"));
+    EXPECT_FALSE(parse_settings("[bindings]\nfire = [1]"));
+    EXPECT_FALSE(parse_settings("not toml ="));
+}
+
+TEST(settings, round_trips) {
+    settings s;
+    s.video.scale = 5;
+    s.audio.volume = 0.25;
+    s.simulation.tick_rate = 35;
+    s.enabled_mods = {"x"};
+    s.binding_overrides.set("fire", {"mouse:left"});
+    auto back = parse_settings(to_toml(s));
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_EQ(back->video.scale, 5);
+    EXPECT_DOUBLE_EQ(back->audio.volume, 0.25);
+    EXPECT_EQ(back->simulation.tick_rate, 35);
+    EXPECT_EQ(back->enabled_mods, s.enabled_mods);
+    EXPECT_EQ(back->binding_overrides.codes("fire"), s.binding_overrides.codes("fire"));
+}
