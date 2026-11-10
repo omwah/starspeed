@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <fstream>
+#include <sstream>
 
 namespace starspeed::games::lightspeed {
 
@@ -198,6 +199,28 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         [this] { (void)save_game(); });
 }
 
+/// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
+/// systems owned by race A or B whose contact flag is still clear.
+void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation,
+                                        std::map<std::string, std::int64_t>& vars) {
+    constexpr std::string_view prefix = "systems.free.";
+    for (const auto& name : conversation.world_inputs) {
+        if (!name.starts_with(prefix))
+            continue;
+        std::vector<int> races;
+        std::stringstream parts(name.substr(prefix.size()));
+        for (std::string part; std::getline(parts, part, '+');)
+            races.push_back(std::stoi(part));
+        std::int64_t count = 0;
+        for (auto e : world_.view<star_system_info>()) {
+            const auto& s = world_.get<star_system_info>(e);
+            if (s.trailer[3] == 0 && std::find(races.begin(), races.end(), s.race) != races.end())
+                ++count;
+        }
+        vars[name] = count;
+    }
+}
+
 std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     const int key = current_cluster_ * 100 + race;
     auto it = conversations_.find(key);
@@ -205,6 +228,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
+    fill_world_inputs(*it->second, world_.get<variables>(player).values);
     return std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::race_name(strings_, race),

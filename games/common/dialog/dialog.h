@@ -14,12 +14,14 @@
 
 namespace starspeed::games::dialog {
 
-/// A test on a variable: `variable <op> value`. A missing variable counts as 0.
+/// A test on a variable: `variable <op> value`, or `variable <op> other` when `other` names a
+/// second variable. A missing variable counts as 0.
 struct condition {
     enum class op { eq, ne, lt, le, gt, ge };
     std::string variable;
     op comparison = op::eq;
     std::int64_t value = 0;
+    std::string other; ///< if set, compared instead of `value`
 };
 
 /// A change to a variable made when a choice is taken or a node is entered.
@@ -132,6 +134,7 @@ struct conv_state {
 
     int node = -1;         ///< the dialogue file's node shown here
     std::string node_var;  ///< if set, the node shown is `node` plus this variable's value
+    std::string music_var; ///< if set, the tune variant is `music` plus this variable's value
     int entry = 0;         ///< the option highlighted first
     int music = 0;         ///< the tune variant played while it is shown
     bool remember = false; ///< entering it records it as the "previous" menu state
@@ -146,7 +149,19 @@ struct start_rule {
     std::string state;
 };
 
+/// A variable computed from another: `(of + add) / div`, truncating toward zero (as the original's
+/// integer arithmetic does). Refreshed before conditions are tested.
+struct derived_var {
+    std::string of;
+    std::int64_t add = 0;
+    std::int64_t div = 1;
+};
+
 struct conversation {
+    /// Variables the game must fill in before the conversation starts (counts taken over the
+    /// world, such as `systems.free.2+3`).
+    std::vector<std::string> world_inputs;
+    std::map<std::string, derived_var> derived;
     std::string bin; ///< the dialogue file the nodes come from
     std::vector<std::string> on_start_actions;
     std::vector<start_rule> start; ///< the first rule whose conditions hold picks the first state
@@ -186,6 +201,8 @@ public:
     /// The dialogue-file node the current state shows (its `node`, plus its `node_var` if any), or
     /// -1.
     int node() const;
+    /// The tune variant for the current state (its `music`, plus its `music_var` if any).
+    int music() const;
     const std::string& previous() const { return previous_; }
     /// Takes option `n` of the current state's node. @return false if there is no such option.
     bool choose(std::size_t n);
@@ -195,6 +212,7 @@ public:
 private:
     void enter(const std::string& id);
     void run_actions(const std::vector<std::string>& actions);
+    void refresh_derived();
 
     const conversation* conv_;
     std::map<std::string, std::int64_t>* variables_;

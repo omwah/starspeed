@@ -47,6 +47,8 @@ private:
     std::shared_ptr<const content::image> backdrop();
     std::unique_ptr<ui::screen> make_chart();
     std::unique_ptr<ui::screen> make_conversation(int race);
+    void fill_world_inputs(const dialog::conversation& conversation,
+                           std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int race);
 
     const vfs::vfs* files_ = nullptr;

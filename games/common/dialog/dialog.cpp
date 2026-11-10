@@ -136,19 +136,24 @@ core::result<graph> parse_graph(const json& doc) {
 bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars) {
     auto it = vars.find(c.variable);
     const std::int64_t v = it == vars.end() ? 0 : it->second;
+    std::int64_t rhs = c.value;
+    if (!c.other.empty()) {
+        auto o = vars.find(c.other);
+        rhs = o == vars.end() ? 0 : o->second;
+    }
     switch (c.comparison) {
     case condition::op::eq:
-        return v == c.value;
+        return v == rhs;
     case condition::op::ne:
-        return v != c.value;
+        return v != rhs;
     case condition::op::lt:
-        return v < c.value;
+        return v < rhs;
     case condition::op::le:
-        return v <= c.value;
+        return v <= rhs;
     case condition::op::gt:
-        return v > c.value;
+        return v > rhs;
     case condition::op::ge:
-        return v >= c.value;
+        return v >= rhs;
     }
     return false;
 }
@@ -229,15 +234,19 @@ core::result<std::vector<condition>> parse_conditions(const json& j, const std::
         return fail(errc::bad_format, "dialog: " + where + ": 'when' must be an array");
     for (const auto& wj : j) {
         condition c;
-        if (!wj.is_object() || !wj.contains("var") || !wj.contains("op") || !wj.contains("value"))
+        if (!wj.is_object() || !wj.contains("var") || !wj.contains("op") ||
+            !(wj.contains("value") || wj.contains("other")))
             return fail(errc::bad_format,
-                        "dialog: " + where + ": a condition needs var, op and value");
+                        "dialog: " + where + ": a condition needs var, op and value (or other)");
         c.variable = wj["var"].get<std::string>();
         auto op = parse_op(wj["op"].get<std::string>());
         if (!op)
             return std::unexpected(op.error());
         c.comparison = *op;
-        c.value = wj["value"].get<std::int64_t>();
+        if (wj.contains("other"))
+            c.other = wj["other"].get<std::string>();
+        else
+            c.value = wj["value"].get<std::int64_t>();
         out.push_back(std::move(c));
     }
     return out;
@@ -268,6 +277,25 @@ core::result<conversation> parse_conversation(const json& doc) {
     if (!doc.contains("bin") || !doc["bin"].is_string())
         return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
     c.bin = doc["bin"].get<std::string>();
+    if (doc.contains("world_inputs")) {
+        auto w = parse_strings(doc["world_inputs"], "'world_inputs'");
+        if (!w)
+            return std::unexpected(w.error());
+        c.world_inputs = std::move(*w);
+    }
+    if (doc.contains("derived")) {
+        if (!doc["derived"].is_object())
+            return fail(errc::bad_format, "dialog: 'derived' must be an object");
+        for (const auto& [name, dj] : doc["derived"].items()) {
+            if (!dj.is_object() || !dj.contains("of"))
+                return fail(errc::bad_format, "dialog: derived '" + name + "' needs 'of'");
+            derived_var d;
+            d.of = dj["of"].get<std::string>();
+            d.add = dj.value("add", std::int64_t{0});
+            d.div = dj.value("div", std::int64_t{1});
+            c.derived[name] = d;
+        }
+    }
     if (doc.contains("on_start")) {
         auto a = parse_strings(doc["on_start"], "'on_start'");
         if (!a)
@@ -313,6 +341,7 @@ core::result<conversation> parse_conversation(const json& doc) {
         }
         st.node = sj.value("node", -1);
         st.node_var = sj.value("node_var", "");
+        st.music_var = sj.value("music_var", "");
         st.entry = sj.value("entry", 0);
         st.music = sj.value("music", 0);
         st.remember = sj.value("remember", false);
@@ -388,6 +417,7 @@ conversation_runner::conversation_runner(const conversation& c,
                                          action_fn actions)
     : conv_(&c), variables_(&variables), actions_(std::move(actions)) {
     run_actions(c.on_start_actions);
+    refresh_derived();
     for (const auto& r : c.start) {
         bool ok = true;
         for (const auto& w : r.when)
@@ -404,6 +434,14 @@ void conversation_runner::run_actions(const std::vector<std::string>& actions) {
         return;
     for (const auto& a : actions)
         actions_(a, *variables_);
+}
+
+void conversation_runner::refresh_derived() {
+    for (const auto& [name, d] : conv_->derived) {
+        auto it = variables_->find(d.of);
+        const std::int64_t base = it == variables_->end() ? 0 : it->second;
+        (*variables_)[name] = d.div == 0 ? 0 : (base + d.add) / d.div;
+    }
 }
 
 void conversation_runner::enter(const std::string& id) {
@@ -427,6 +465,7 @@ void conversation_runner::enter(const std::string& id) {
             apply(e, *variables_);
         run_actions(st->enter_actions);
         if (!st->branches.empty()) {
+            refresh_derived();
             std::string next;
             for (const auto& b : st->branches) {
                 bool ok = true;
@@ -474,6 +513,15 @@ int conversation_runner::node() const {
         return current_->node;
     auto it = variables_->find(current_->node_var);
     return current_->node + (it == variables_->end() ? 0 : static_cast<int>(it->second));
+}
+
+int conversation_runner::music() const {
+    if (!current_)
+        return 0;
+    if (current_->music_var.empty())
+        return current_->music;
+    auto it = variables_->find(current_->music_var);
+    return current_->music + (it == variables_->end() ? 0 : static_cast<int>(it->second));
 }
 
 std::vector<int> conversation_runner::nodes_used(const conversation& c) {

@@ -255,3 +255,19 @@ TEST(conversation_runner, a_switch_with_no_match_ends_the_conversation_and_loops
     std::map<std::string, std::int64_t> v2;
     EXPECT_TRUE(conversation_runner(*loop, v2).finished()); // gives up rather than spinning
 }
+
+TEST(conversation_runner, derived_variables_and_variable_comparisons_steer_the_start) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "derived": { "band": { "of": "level", "add": -1, "div": 6 } },
+      "start": [ { "when": [ { "var": "band", "op": "==", "value": 2 } ], "state": "high" },
+                 { "when": [ { "var": "a", "op": "<", "other": "b" } ], "state": "less" },
+                 { "state": "low" } ],
+      "states": { "high": {"node":0}, "less": {"node":1}, "low": {"node":2} } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v{{"level", 14}}; // (14 - 1) / 6 == 2
+    EXPECT_EQ(conversation_runner(*c, v).current()->id, "high");
+    v = {{"level", 3}, {"a", 1}, {"b", 5}}; // (3 - 1) / 6 == 0; a < b
+    EXPECT_EQ(conversation_runner(*c, v).current()->id, "less");
+    v = {{"level", 0}, {"a", 7}, {"b", 5}};
+    EXPECT_EQ(conversation_runner(*c, v).current()->id, "low"); // -1 / 6 truncates to 0
+}

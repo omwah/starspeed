@@ -6,5 +6,9 @@
  {"cluster": 1, "race": 7, "graph": "stentor", "bin": "stentor1.bin"},
  {"cluster": 2, "race": 3, "graph": "cicis2", "bin": "cicis2.bin"},
  {"cluster": 2, "race": 8, "graph": "acari2", "bin": "acari2.bin"},
- {"cluster": 2, "race": 11, "graph": "balath2", "bin": "balath2.bin"}
+ {"cluster": 2, "race": 10, "graph": "auto2", "bin": "auto2.bin"},
+ {"cluster": 2, "race": 11, "graph": "balath2", "bin": "balath2.bin"},
+ {"cluster": 2, "race": 12, "graph": "dacian2", "bin": "dacian2.bin"},
+ {"cluster": 2, "race": 14, "graph": "halicot2", "bin": "halicot2.bin"},
+ {"cluster": 2, "race": 18, "graph": "vort2", "bin": "vort2.bin"}
 ]

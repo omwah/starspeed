@@ -1,0 +1,3766 @@
+{
+ "_comment": "Structure only; texts come from the player's own dialogue file.",
+ "bin": "vort2.bin",
+ "on_start": [
+  "race_events"
+ ],
+ "start": [
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 2
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 2
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "!=",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "escape_cost.band6",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  }
+ ],
+ "states": {
+  "s1": {
+   "node": 0,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ],
+   "remember": true
+  },
+  "s2": {
+   "node": 1,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s3": {
+   "node": 2,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s4": {
+   "node": 3,
+   "entry": 1,
+   "music": 2,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 2
+    }
+   ],
+   "remember": true
+  },
+  "s5": {
+   "node": 4,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s6": {
+   "node": 5,
+   "entry": 1,
+   "music": 2,
+   "choices": [
+    {
+     "target": "s18"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 2
+    }
+   ],
+   "remember": true
+  },
+  "s7": {
+   "node": 6,
+   "entry": 1,
+   "music": 2,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "escape_cost",
+     "add": 6
+    },
+    {
+     "var": "tune.shared",
+     "set": 2
+    }
+   ],
+   "remember": true
+  },
+  "s8": {
+   "node": 7,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_1": {
+   "node": 8,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_2": {
+   "node": 9,
+   "entry": 2,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_3": {
+   "node": 10,
+   "entry": 3,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_4": {
+   "node": 11,
+   "entry": 4,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s8_5": {
+   "node": 7,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_6": {
+   "node": 7,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_7": {
+   "node": 7,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_8": {
+   "node": 7,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_9": {
+   "node": 7,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_5"
+    },
+    {
+     "target": "s8_6"
+    },
+    {
+     "target": "s8_7"
+    },
+    {
+     "target": "s8_8"
+    },
+    {
+     "target": "s8_9"
+    }
+   ]
+  },
+  "s8_10": {
+   "node": 8,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_11": {
+   "node": 8,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_12": {
+   "node": 8,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_13": {
+   "node": 8,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_14": {
+   "node": 8,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_10"
+    },
+    {
+     "target": "s8_11"
+    },
+    {
+     "target": "s8_12"
+    },
+    {
+     "target": "s8_13"
+    },
+    {
+     "target": "s8_14"
+    }
+   ]
+  },
+  "s8_15": {
+   "node": 9,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_16": {
+   "node": 9,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_17": {
+   "node": 9,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_18": {
+   "node": 9,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_19": {
+   "node": 9,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_15"
+    },
+    {
+     "target": "s8_16"
+    },
+    {
+     "target": "s8_17"
+    },
+    {
+     "target": "s8_18"
+    },
+    {
+     "target": "s8_19"
+    }
+   ]
+  },
+  "s8_20": {
+   "node": 10,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_21": {
+   "node": 10,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_22": {
+   "node": 10,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_23": {
+   "node": 10,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_24": {
+   "node": 10,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_20"
+    },
+    {
+     "target": "s8_21"
+    },
+    {
+     "target": "s8_22"
+    },
+    {
+     "target": "s8_23"
+    },
+    {
+     "target": "s8_24"
+    }
+   ]
+  },
+  "s8_25": {
+   "node": 11,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s8_26": {
+   "node": 11,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s8_27": {
+   "node": 11,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s8_28": {
+   "node": 11,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s8_29": {
+   "node": 11,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s8_1"
+    },
+    {
+     "target": "s8_2"
+    },
+    {
+     "target": "s8_3"
+    },
+    {
+     "target": "s8_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8_25"
+    },
+    {
+     "target": "s8_26"
+    },
+    {
+     "target": "s8_27"
+    },
+    {
+     "target": "s8_28"
+    },
+    {
+     "target": "s8_29"
+    }
+   ]
+  },
+  "s13": {
+   "node": 12,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_1": {
+   "node": 13,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_2": {
+   "node": 14,
+   "entry": 2,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_3": {
+   "node": 15,
+   "entry": 3,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_4": {
+   "node": 16,
+   "entry": 4,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s13_5": {
+   "node": 12,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_6": {
+   "node": 12,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_7": {
+   "node": 12,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_8": {
+   "node": 12,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_9": {
+   "node": 12,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_5"
+    },
+    {
+     "target": "s13_6"
+    },
+    {
+     "target": "s13_7"
+    },
+    {
+     "target": "s13_8"
+    },
+    {
+     "target": "s13_9"
+    }
+   ]
+  },
+  "s13_10": {
+   "node": 13,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_11": {
+   "node": 13,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_12": {
+   "node": 13,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_13": {
+   "node": 13,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_14": {
+   "node": 13,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_10"
+    },
+    {
+     "target": "s13_11"
+    },
+    {
+     "target": "s13_12"
+    },
+    {
+     "target": "s13_13"
+    },
+    {
+     "target": "s13_14"
+    }
+   ]
+  },
+  "s13_15": {
+   "node": 14,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_16": {
+   "node": 14,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_17": {
+   "node": 14,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_18": {
+   "node": 14,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_19": {
+   "node": 14,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_15"
+    },
+    {
+     "target": "s13_16"
+    },
+    {
+     "target": "s13_17"
+    },
+    {
+     "target": "s13_18"
+    },
+    {
+     "target": "s13_19"
+    }
+   ]
+  },
+  "s13_20": {
+   "node": 15,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_21": {
+   "node": 15,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_22": {
+   "node": 15,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_23": {
+   "node": 15,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_24": {
+   "node": 15,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_20"
+    },
+    {
+     "target": "s13_21"
+    },
+    {
+     "target": "s13_22"
+    },
+    {
+     "target": "s13_23"
+    },
+    {
+     "target": "s13_24"
+    }
+   ]
+  },
+  "s13_25": {
+   "node": 16,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s13_26": {
+   "node": 16,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s13_27": {
+   "node": 16,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s13_28": {
+   "node": 16,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s13_29": {
+   "node": 16,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13_1"
+    },
+    {
+     "target": "s13_2"
+    },
+    {
+     "target": "s13_3"
+    },
+    {
+     "target": "s13_4"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s13_25"
+    },
+    {
+     "target": "s13_26"
+    },
+    {
+     "target": "s13_27"
+    },
+    {
+     "target": "s13_28"
+    },
+    {
+     "target": "s13_29"
+    }
+   ]
+  },
+  "s18": {
+   "node": 17,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_1": {
+   "node": 18,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_2": {
+   "node": 19,
+   "entry": 2,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_3": {
+   "node": 20,
+   "entry": 3,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_4": {
+   "node": 17,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_5": {
+   "node": 17,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_6": {
+   "node": 17,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_7": {
+   "node": 17,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_8": {
+   "node": 17,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_9": {
+   "node": 17,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_4"
+    },
+    {
+     "target": "s18_5"
+    },
+    {
+     "target": "s18_6"
+    },
+    {
+     "target": "s18_7"
+    },
+    {
+     "target": "s18_8"
+    },
+    {
+     "target": "s18_9"
+    }
+   ]
+  },
+  "s18_10": {
+   "node": 18,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_11": {
+   "node": 18,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_12": {
+   "node": 18,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_13": {
+   "node": 18,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_14": {
+   "node": 18,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_15": {
+   "node": 18,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_10"
+    },
+    {
+     "target": "s18_11"
+    },
+    {
+     "target": "s18_12"
+    },
+    {
+     "target": "s18_13"
+    },
+    {
+     "target": "s18_14"
+    },
+    {
+     "target": "s18_15"
+    }
+   ]
+  },
+  "s18_16": {
+   "node": 19,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_17": {
+   "node": 19,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_18": {
+   "node": 19,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_19": {
+   "node": 19,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_20": {
+   "node": 19,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_21": {
+   "node": 19,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_16"
+    },
+    {
+     "target": "s18_17"
+    },
+    {
+     "target": "s18_18"
+    },
+    {
+     "target": "s18_19"
+    },
+    {
+     "target": "s18_20"
+    },
+    {
+     "target": "s18_21"
+    }
+   ]
+  },
+  "s18_22": {
+   "node": 20,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_23": {
+   "node": 20,
+   "entry": 6,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_24": {
+   "node": 20,
+   "entry": 7,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_25": {
+   "node": 20,
+   "entry": 8,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_26": {
+   "node": 20,
+   "entry": 9,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s18_27": {
+   "node": 20,
+   "entry": 10,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18_1"
+    },
+    {
+     "target": "s18_2"
+    },
+    {
+     "target": "s18_3"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s18_22"
+    },
+    {
+     "target": "s18_23"
+    },
+    {
+     "target": "s18_24"
+    },
+    {
+     "target": "s18_25"
+    },
+    {
+     "target": "s18_26"
+    },
+    {
+     "target": "s18_27"
+    }
+   ]
+  },
+  "s97": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hostile",
+     "set": 2
+    }
+   ]
+  },
+  "s98": {
+   "switch": [
+    {
+     "target": "$previous"
+    }
+   ],
+   "actions": [
+    "trade"
+   ]
+  },
+  "s99": {
+   "end": true
+  }
+ },
+ "derived": {
+  "escape_cost.band6": {
+   "of": "escape_cost",
+   "add": -1,
+   "div": 6
+  }
+ }
+}
