@@ -72,3 +72,24 @@ TEST(trig, the_table_block_must_be_long_enough) {
     std::array<std::uint16_t, 16> octants{};
     EXPECT_THROW(trig(std::vector<std::uint8_t>(100), octants), std::invalid_argument);
 }
+
+#include "games/common/space3d/matrix.h"
+
+TEST(matrix, the_identity_leaves_vectors_and_matrices_unchanged_to_within_rounding) {
+    const mat3 identity{{{32767, 0, 0}, {0, 32767, 0}, {0, 0, 32767}}};
+    const vec3 v{1000, -2000, 3000};
+    const auto r = transform(v, identity);
+    for (int i = 0; i < 3; ++i)
+        EXPECT_NEAR(r[i], v[i], 1);
+    const mat3 m{{{100, 200, 300}, {400, 500, 600}, {700, 800, 900}}};
+    const auto p = multiply(m, identity);
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            EXPECT_NEAR(p[i][j], m[i][j], 1);
+}
+
+TEST(matrix, transposing_twice_returns_the_matrix) {
+    const mat3 m{{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}};
+    EXPECT_EQ(transpose(transpose(m)), m);
+    EXPECT_EQ(transpose(m)[0][1], 4);
+}

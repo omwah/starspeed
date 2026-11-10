@@ -1,0 +1,22 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::space3d {
+
+/// A 3-component vector of 16-bit integers.
+using vec3 = std::array<std::int16_t, 3>;
+/// A 3x3 rotation matrix in Q15 (32767 is 1.0), row by row.
+using mat3 = std::array<vec3, 3>;
+
+/// `v * m` in Q15, with the full 32-bit products summed before the result is taken, as the
+/// original's Lightspeed build does (Hyperspeed's build rounds differently).
+vec3 transform(const vec3& v, const mat3& m);
+
+/// `a * b` in Q15; each result element is the high word of the doubled 32-bit sum of products.
+mat3 multiply(const mat3& a, const mat3& b);
+
+mat3 transpose(const mat3& m);
+
+} // namespace starspeed::games::space3d
