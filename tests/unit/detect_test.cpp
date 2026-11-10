@@ -54,3 +54,71 @@ TEST(known_builds, are_well_formed) {
         for (const auto& n : b.exe_names) EXPECT_EQ(n, vfs::normalise_path(n)) << b.id;  // lower case
     }
 }
+
+namespace {
+
+std::string hash_of(std::string_view s) {
+    return core::sha256_hex({reinterpret_cast<const std::uint8_t*>(s.data()), s.size()});
+}
+
+/// Two builds with the same program file and different overlay files, like the 1991 and second Hyperspeed.
+std::vector<import::known_build> twin_builds() {
+    return {
+        {import::game_id::hyperspeed, "floppy", "Twin (floppy)", {"twin.exe"}, hash_of("program"), "twin.ovl", hash_of("overlay-floppy")},
+        {import::game_id::hyperspeed, "gog", "Twin (second)", {"twin.exe", "alt.exe"}, hash_of("program"), "twin.ovl", hash_of("overlay-gog")},
+    };
+}
+
+vfs::vfs game_with(std::initializer_list<std::pair<const char*, const char*>> files) {
+    auto mem = std::make_unique<vfs::memory_source>();
+    for (auto [name, text] : files) mem->add(name, text);
+    vfs::vfs v;
+    v.mount("game", std::move(mem));
+    return v;
+}
+
+}  // namespace
+
+TEST(detect, tells_builds_that_share_a_program_file_apart_by_overlay) {
+    const auto builds = twin_builds();
+    auto floppy = import::detect_game(game_with({{"TWIN.EXE", "program"}, {"TWIN.OVL", "overlay-floppy"}}), builds);
+    ASSERT_TRUE(floppy) << floppy.error().message;
+    EXPECT_EQ(floppy->build->id, "floppy");
+    auto gog = import::detect_game(game_with({{"TWIN.EXE", "program"}, {"TWIN.OVL", "overlay-gog"}}), builds);
+    ASSERT_TRUE(gog) << gog.error().message;
+    EXPECT_EQ(gog->build->id, "gog");
+}
+
+TEST(detect, accepts_any_of_a_builds_program_names) {
+    const auto builds = twin_builds();
+    auto d = import::detect_game(game_with({{"alt.exe", "program"}, {"twin.ovl", "overlay-gog"}}), builds);
+    ASSERT_TRUE(d) << d.error().message;
+    EXPECT_EQ(d->build->id, "gog");
+    EXPECT_EQ(d->exe_name, "alt.exe");
+}
+
+TEST(detect, refuses_a_known_program_with_an_unknown_or_missing_overlay) {
+    const auto builds = twin_builds();
+    auto wrong = import::detect_game(game_with({{"twin.exe", "program"}, {"twin.ovl", "something else"}}), builds);
+    ASSERT_FALSE(wrong);
+    EXPECT_EQ(wrong.error().code, errc::unsupported);
+    EXPECT_NE(wrong.error().message.find("twin.ovl"), std::string::npos);
+    EXPECT_NE(wrong.error().message.find("Twin (floppy)"), std::string::npos);
+    EXPECT_NE(wrong.error().message.find("Twin (second)"), std::string::npos);
+
+    auto missing = import::detect_game(game_with({{"twin.exe", "program"}}), builds);
+    ASSERT_FALSE(missing);
+    EXPECT_NE(missing.error().message.find("missing"), std::string::npos);
+}
+
+TEST(known_builds, include_both_hyperspeed_releases_with_the_same_program_file) {
+    const import::known_build* floppy = nullptr;
+    const import::known_build* gog = nullptr;
+    for (const auto& b : import::known_builds()) {
+        if (b.id == "hyperspeed-1991") floppy = &b;
+        if (b.id == "hyperspeed-gog") gog = &b;
+    }
+    ASSERT_TRUE(floppy && gog);
+    EXPECT_EQ(floppy->exe_sha256, gog->exe_sha256);
+    EXPECT_NE(floppy->ovl_sha256, gog->ovl_sha256);
+}

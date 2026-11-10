@@ -14,10 +14,12 @@ const std::vector<known_build>& known_builds() {
         {game_id::lightspeed, "lightspeed-1990", "Lightspeed", {"lightspd.exe"},
          "5de6e9434fd68b3b3884314181d5e80c6f32c896b5ef3180f5a1c37dafd88f03", "lightspd.ovl",
          "04bd7945532dc0cc34703f01c848bb63193ae00cc402f4abc957ecfc792b592f"},
-        // The program bytes are the same in the 1991 floppy release (HYPER.EXE) and the second release
-        // (HYPERSPD.EXE), but their overlay files differ; only the second overlay is supported.
-        {game_id::hyperspeed, "hyperspeed-gog", "Hyperspeed",
-         {"hyperspd.exe", "hyper.exe"},
+        // Two copies of Hyperspeed share a program file, which one of them names HYPER.EXE and the other
+        // HYPERSPD.EXE; their overlay files differ, so the pair identifies the build.
+        {game_id::hyperspeed, "hyperspeed-1991", "Hyperspeed", {"hyper.exe", "hyperspd.exe"},
+         "658a366af21b6b6e19ffe44055f90511483319a5af974ba2b19bc621d4634d95", "hyperspd.ovl",
+         "7a4fcc2f16f5fb6fc3d124f8609ac990f481e98e93d05c5183741afe941690bf"},
+        {game_id::hyperspeed, "hyperspeed-gog", "Hyperspeed", {"hyperspd.exe", "hyper.exe"},
          "658a366af21b6b6e19ffe44055f90511483319a5af974ba2b19bc621d4634d95", "hyperspd.ovl",
          "f63f84f84bd8e150c4aa921cc8dbb7c5349acb0071611acb03c7896754331559"},
     };
@@ -27,9 +29,9 @@ const std::vector<known_build>& known_builds() {
 namespace {
 
 /// "<what was wrong>" followed by the list of supported releases.
-std::string with_supported_list(std::string problem) {
+std::string with_supported_list(std::string problem, std::span<const known_build> builds) {
     problem += "Supported releases:\n";
-    for (const auto& b : known_builds()) {
+    for (const auto& b : builds) {
         problem += "  " + b.description + " (" + b.exe_names.front() + " + " + b.ovl_name + ")\n";
     }
     return problem;
@@ -37,30 +39,35 @@ std::string with_supported_list(std::string problem) {
 
 }  // namespace
 
-core::result<detection> detect_game(const vfs::vfs& files) {
+core::result<detection> detect_game(const vfs::vfs& files) { return detect_game(files, known_builds()); }
+
+core::result<detection> detect_game(const vfs::vfs& files, std::span<const known_build> builds) {
+    // Builds can share a program file and differ only by overlay file, so a
+    // mismatch on one build is not final: remember it and try the others.
     std::string found;
-    for (const auto& build : known_builds()) {
+    auto note = [&](const std::string& line) {
+        if (found.find(line) == std::string::npos) found += line;
+    };
+    for (const auto& build : builds) {
         for (const auto& exe_name : build.exe_names) {
             if (!files.exists(exe_name)) continue;
             auto exe = files.read(exe_name);
             if (!exe) return std::unexpected(exe.error());
             const std::string hash = core::sha256_hex(*exe);
             if (hash != build.exe_sha256) {
-                found += "  " + exe_name + " (SHA-256 " + hash + ") is not a supported version\n";
+                note("  " + exe_name + " (SHA-256 " + hash + ") is not a supported version\n");
                 continue;
             }
             if (!files.exists(build.ovl_name)) {
-                return fail(errc::not_found, with_supported_list("Found " + exe_name + " of " + build.description +
-                                                                 ", but " + build.ovl_name + " is missing.\n"));
+                note("  " + exe_name + " is supported, but " + build.ovl_name + " is missing\n");
+                continue;
             }
             auto ovl = files.read(build.ovl_name);
             if (!ovl) return std::unexpected(ovl.error());
             const std::string ovl_hash = core::sha256_hex(*ovl);
             if (ovl_hash != build.ovl_sha256) {
-                return fail(errc::unsupported,
-                            with_supported_list("Found " + exe_name + " of " + build.description + ", but " +
-                                                build.ovl_name + " (SHA-256 " + ovl_hash +
-                                                ") is from a different release.\n"));
+                note("  " + build.ovl_name + " (SHA-256 " + ovl_hash + ") is not a supported version\n");
+                continue;
             }
             return detection{&build, exe_name};
         }
@@ -68,7 +75,7 @@ core::result<detection> detect_game(const vfs::vfs& files) {
 
     std::string problem = found.empty() ? "No Lightspeed or Hyperspeed program files were found here.\n"
                                         : "These game files are not a supported release:\n" + found;
-    return fail(found.empty() ? errc::not_found : errc::unsupported, with_supported_list(std::move(problem)));
+    return fail(found.empty() ? errc::not_found : errc::unsupported, with_supported_list(std::move(problem), builds));
 }
 
 }  // namespace starspeed::import

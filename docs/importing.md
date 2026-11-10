@@ -2,15 +2,18 @@
 
 ## What is supported
 
-| Release | Identified by |
-|---|---|
-| Lightspeed | SHA-256 of `lightspd.exe` and `lightspd.ovl` |
-| Hyperspeed (second release) | SHA-256 of `hyperspd.exe` (or `hyper.exe`) and `hyperspd.ovl` |
+| Release | Program file | Overlay file |
+|---|---|---|
+| Lightspeed | `lightspd.exe` | `lightspd.ovl` |
+| Hyperspeed | `hyper.exe` (or `hyperspd.exe`) | `hyperspd.ovl` |
+| Hyperspeed (second release) | `hyperspd.exe` (or `hyper.exe`) | `hyperspd.ovl` |
 
-Builds are recognised by hash, not by file name. Any other files are refused
-with a message that lists what was found and what is supported. (The 1991
-floppy release of Hyperspeed has the same program file as the second one but a
-different overlay file, and is not supported.)
+Builds are recognised by the SHA-256 of both files, not by file name. The two
+Hyperspeed releases have the same program file and different overlay files, so
+the overlay tells them apart. Anything else is refused with a message that
+lists what was found and what is supported. (The second release ships a
+zero-byte `BLEAK5.PIC`; the 1991 release has the full file. The engine treats
+empty files as missing.)
 
 ## Import manifests
 

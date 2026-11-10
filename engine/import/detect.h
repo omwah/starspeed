@@ -1,5 +1,6 @@
 #pragma once
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -40,5 +41,8 @@ struct detection {
 /// and which builds are supported, so the user can tell whether their copy
 /// is an unsupported release or the wrong folder.
 core::result<detection> detect_game(const vfs::vfs& files);
+
+/// The same, against an explicit list of builds (for tests).
+core::result<detection> detect_game(const vfs::vfs& files, std::span<const known_build> builds);
 
 }  // namespace starspeed::import

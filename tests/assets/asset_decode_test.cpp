@@ -125,7 +125,7 @@ TEST_P(assets, is_recognised_or_refused_clearly) {
         std::cout << "  recognised: " << d->build->id << "\n";
         EXPECT_TRUE(files.exists(d->exe_name));
     } else {
-        // Another release (for example the 1991 floppy version): refused, with a helpful message.
+        // An unsupported release: refused, with a helpful message.
         std::cout << "  refused: " << d.error().message;
         EXPECT_NE(d.error().message.find("Supported releases"), std::string::npos);
     }
