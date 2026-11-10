@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <map>
+#include <string>
+#include <vector>
+
 #include "games/common/dialog/dialog.h"
 
 using namespace starspeed::games::dialog;
@@ -117,9 +121,126 @@ TEST(dialog_conditions, compare_with_missing_variables_as_zero) {
     EXPECT_FALSE(holds({"a", condition::op::lt, 5}, v));
     EXPECT_TRUE(holds({"missing", condition::op::eq, 0}, v));
     EXPECT_TRUE(holds({"missing", condition::op::lt, 1}, v));
-    apply({"n", effect::kind::add, 3}, v);
-    apply({"n", effect::kind::add, -1}, v);
-    apply({"a", effect::kind::set, 9}, v);
+    apply({"n", effect::kind::add, 3, ""}, v);
+    apply({"n", effect::kind::add, -1, ""}, v);
+    apply({"a", effect::kind::set, 9, ""}, v);
     EXPECT_EQ(v["n"], 2);
     EXPECT_EQ(v["a"], 9);
+}
+
+// ------------------------------------------------------------------------------ conversations
+
+namespace {
+
+const char* kConversation = R"({
+  "bin": "x.bin",
+  "on_start": [ "prepare" ],
+  "start": [
+    { "when": [ { "var": "friend", "op": ">=", "value": 5 } ], "state": "warm" },
+    { "state": "cold" } ],
+  "states": {
+    "warm": { "node": 0, "entry": 1, "music": 2, "remember": true,
+              "choices": [ { "target": "ask" }, { "target": "$end" } ] },
+    "cold": { "node": 1, "remember": true, "on_enter": [ { "var": "met", "set": 1 } ],
+              "choices": [ { "target": "ask", "effects": [ { "var": "asked", "add": 1 } ], "actions": [ "note" ] },
+                           { "target": "$end" } ] },
+    "ask":  { "switch": [ { "when": [ { "var": "met", "op": "==", "value": 1 } ], "target": "topics" },
+                          { "target": "$previous" } ] },
+    "topics": { "node": 2, "choices": [ { "target": "topics2" }, { "target": "$previous" } ] },
+    "topics2": { "node": 3, "continue": "$previous", "on_enter": [ { "var": "copy_of_asked", "copy": "asked" } ] },
+    "done": { "end": true } } })";
+
+conversation load_conversation() {
+    auto c = parse_conversation(json::parse(kConversation));
+    EXPECT_TRUE(c) << (c ? "" : c.error().message);
+    return *c;
+}
+
+}  // namespace
+
+TEST(conversation, parses_states_start_rules_and_metadata) {
+    const auto c = load_conversation();
+    EXPECT_EQ(c.bin, "x.bin");
+    EXPECT_EQ(c.on_start_actions, std::vector<std::string>{"prepare"});
+    ASSERT_EQ(c.start.size(), 2u);
+    ASSERT_NE(c.find("warm"), nullptr);
+    EXPECT_EQ(c.find("warm")->node, 0);
+    EXPECT_EQ(c.find("warm")->entry, 1);
+    EXPECT_EQ(c.find("warm")->music, 2);
+    EXPECT_TRUE(c.find("warm")->remember);
+    EXPECT_EQ(c.find("ask")->branches.size(), 2u);
+    EXPECT_EQ(c.find("topics2")->continue_to, "$previous");
+    EXPECT_TRUE(c.find("done")->ends);
+    EXPECT_EQ(conversation_runner::nodes_used(c), (std::vector<int>{0, 1, 2, 3}));
+}
+
+TEST(conversation, rejects_broken_conversations) {
+    auto bad = [](const char* text) { return !parse_conversation(json::parse(text)); };
+    EXPECT_TRUE(bad("{}"));
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{}})"));                                   // unknown start state
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[],"states":{"a":{"node":0}}})"));                                  // no start rules
+    EXPECT_TRUE(bad(R"({"states":{"a":{"node":0}},"start":[{"state":"a"}]})"));                               // no bin
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{}}})"));                             // nothing in a state
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"choices":[{"target":"zz"}]}}})"));
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"switch":[{"target":"zz"}]}}})"));
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"switch":[{"target":"a"}]}}})"));
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"zz"}}})"));
+    EXPECT_FALSE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"$end"}}})"));
+}
+
+TEST(conversation_runner, picks_the_first_matching_start_rule_after_the_start_actions) {
+    const auto c = load_conversation();
+    std::map<std::string, std::int64_t> vars;
+    std::vector<std::string> actions;
+    auto record = [&](const std::string& a, std::map<std::string, std::int64_t>& v) {
+        actions.push_back(a);
+        if (a == "prepare") v["friend"] = 9;  // the start action runs before the rules are tried
+    };
+    conversation_runner warm(c, vars, record);
+    EXPECT_EQ(warm.current()->id, "warm");
+    EXPECT_EQ(actions, std::vector<std::string>{"prepare"});
+
+    std::map<std::string, std::int64_t> cool;
+    conversation_runner cold(c, cool);
+    EXPECT_EQ(cold.current()->id, "cold");
+    EXPECT_EQ(cool["met"], 1);                         // on_enter ran
+}
+
+TEST(conversation_runner, follows_choices_switches_and_the_previous_menu) {
+    const auto c = load_conversation();
+    std::map<std::string, std::int64_t> vars;
+    std::vector<std::string> actions;
+    conversation_runner r(c, vars, [&](const std::string& a, auto&) { actions.push_back(a); });
+    ASSERT_EQ(r.current()->id, "cold");
+    EXPECT_EQ(r.previous(), "cold");
+    ASSERT_TRUE(r.choose(0));                          // ask: effects and action, then the switch -> topics (met == 1)
+    EXPECT_EQ(vars["asked"], 1);
+    EXPECT_EQ(actions.back(), "note");
+    EXPECT_EQ(r.current()->id, "topics");
+    ASSERT_TRUE(r.choose(0));                          // topics2: its node is only read, any option continues
+    EXPECT_EQ(r.current()->id, "topics2");
+    EXPECT_EQ(vars["copy_of_asked"], 1);
+    ASSERT_TRUE(r.choose(5));                          // "continue" ignores which option: back to the remembered menu
+    EXPECT_EQ(r.current()->id, "cold");
+    EXPECT_FALSE(r.choose(9));                         // no such option
+    ASSERT_TRUE(r.choose(1));                          // $end
+    EXPECT_TRUE(r.finished());
+    EXPECT_FALSE(r.choose(0));
+}
+
+TEST(conversation_runner, a_switch_with_no_match_ends_the_conversation_and_loops_are_bounded) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x","start":[{"state":"a"}],"states":{
+        "a":{"switch":[{"when":[{"var":"v","op":"==","value":1}],"target":"b"}]},
+        "b":{"node":0,"choices":[{"target":"$end"}]}}})"));
+    ASSERT_TRUE(c);
+    std::map<std::string, std::int64_t> vars;
+    EXPECT_TRUE(conversation_runner(*c, vars).finished());
+    vars["v"] = 1;
+    EXPECT_EQ(conversation_runner(*c, vars).current()->id, "b");
+
+    auto loop = parse_conversation(json::parse(R"({"bin":"x","start":[{"state":"a"}],"states":{
+        "a":{"switch":[{"target":"b"}]},"b":{"switch":[{"target":"a"}]}}})"));
+    ASSERT_TRUE(loop);
+    std::map<std::string, std::int64_t> v2;
+    EXPECT_TRUE(conversation_runner(*loop, v2).finished());   // gives up rather than spinning
 }

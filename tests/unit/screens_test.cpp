@@ -377,3 +377,90 @@ TEST(starmap, select_puts_the_cursor_on_a_system) {
     EXPECT_TRUE(map->selected() == f.systems[3]);
     EXPECT_FALSE(map->select(entt::null));
 }
+
+// ------------------------------------------------------------ conversation screen
+
+namespace {
+
+std::shared_ptr<const formats::dialog_bin> make_bin() {
+    // Pool: "Hello,\rwanderer.", "ASK", "TRADE", "LEAVE", "Reply."
+    const std::string pool = std::string("Hello,\rwanderer.\0", 17) + std::string("ASK\0", 4) + std::string("TRADE\0", 6) +
+                             std::string("LEAVE\0", 6) + std::string("Reply.\0", 7);
+    auto put = [](std::vector<std::uint8_t>& f, int v) { f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8)); };
+    std::vector<std::uint8_t> f;
+    put(f, 2);
+    auto node = [&](std::vector<int> left, std::vector<int> right, int prose) {
+        const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
+        left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
+        for (int w : left) put(f, w);
+        for (int w : right) put(f, w);
+        put(f, prose), put(f, lc), put(f, rc);
+    };
+    node({17, 21}, {27}, 0);    // node 0: ASK, TRADE, LEAVE
+    node({}, {27}, 33);         // node 1: LEAVE, says "Reply."
+    put(f, static_cast<int>(pool.size() - 1));
+    f.insert(f.end(), pool.begin(), pool.end());
+    auto bin = formats::parse_dialog_bin(f);
+    EXPECT_TRUE(bin) << (bin ? "" : bin.error().message);
+    return std::make_shared<const formats::dialog_bin>(*bin);
+}
+
+std::shared_ptr<const dialog::conversation> make_conversation() {
+    auto c = dialog::parse_conversation(nlohmann::json::parse(R"({
+      "bin": "x.bin", "start": [ { "state": "menu" } ],
+      "states": {
+        "menu": { "node": 0, "remember": true, "choices": [ { "target": "reply", "effects": [ { "var": "asked", "add": 1 } ] },
+                                                           { "target": "market" }, { "target": "$end" } ] },
+        "reply": { "node": 1, "choices": [ { "target": "$previous" } ] },
+        "market": { "actions": [ "open_market" ], "switch": [ { "target": "$previous" } ] } } })"));
+    EXPECT_TRUE(c) << (c ? "" : c.error().message);
+    return std::make_shared<const dialog::conversation>(*c);
+}
+
+struct marker_screen final : ui::screen {
+    explicit marker_screen(int id) : id(id) {}
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::none(); }
+    void draw(ui::screen_context&) override {}
+    int id;
+};
+
+}  // namespace
+
+TEST(conversation_screen, shows_the_nodes_text_and_options_and_follows_the_graph) {
+    fixture f;
+    std::map<std::string, std::int64_t> vars;
+    f.s.screens().push(std::make_unique<screens::conversation_screen>(make_conversation(), make_bin(), vars, "WANDERER", nullptr));
+    auto* screen = dynamic_cast<screens::conversation_screen*>(f.s.screens().top());
+    ASSERT_NE(screen, nullptr);
+    EXPECT_EQ(screen->runner().current()->id, "menu");
+    const auto before = f.s.draw().pixels;
+    f.s.tap("key:return");                      // ASK
+    EXPECT_EQ(screen->runner().current()->id, "reply");
+    EXPECT_EQ(vars["asked"], 1);
+    EXPECT_NE(f.s.draw().pixels, before);
+    f.s.tap("key:return");                      // LEAVE is the only option: back to the remembered menu
+    EXPECT_EQ(screen->runner().current()->id, "menu");
+    f.s.tap("key:down");
+    f.s.tap("key:down");
+    f.s.tap("key:return");                      // LEAVE: the conversation ends
+    EXPECT_TRUE(f.s.screens().empty());
+}
+
+TEST(conversation_screen, an_action_can_open_another_screen) {
+    fixture f;
+    std::map<std::string, std::int64_t> vars;
+    std::vector<std::string> seen;
+    f.s.screens().push(std::make_unique<screens::conversation_screen>(
+        make_conversation(), make_bin(), vars, "WANDERER",
+        [&](const std::string& action, std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
+            seen.push_back(action);
+            return std::make_unique<marker_screen>(7);   // stands in for the trade table
+        }));
+    f.s.tap("key:down");
+    f.s.tap("key:return");                      // TRADE
+    EXPECT_EQ(seen, std::vector<std::string>{"open_market"});
+    ASSERT_EQ(f.s.screens().size(), 2u);        // the new screen is on top
+    auto* top = dynamic_cast<marker_screen*>(f.s.screens().top());
+    ASSERT_NE(top, nullptr);
+    EXPECT_EQ(top->id, 7);
+}

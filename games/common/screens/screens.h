@@ -9,6 +9,8 @@
 #include <entt/entt.hpp>
 
 #include "content/content.h"
+#include "formats/original/bin.h"
+#include "formats/original/dialog_bin.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -101,6 +103,34 @@ private:
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false;
     int owner_ = 0;
+};
+
+/// A conversation run from a scripted state machine over a race's dialogue file: the alien's words and
+/// the option labels are read from the file; the graph decides what each option does.
+class conversation_screen final : public screen {
+public:
+    /// Called when the conversation runs a named action; it may return a screen to open (the trade
+    /// table, say), which is pushed once the current choice has been handled.
+    using action_handler = std::function<std::unique_ptr<screen>(const std::string& action, std::map<std::string, std::int64_t>& variables)>;
+
+    conversation_screen(std::shared_ptr<const dialog::conversation> conversation, std::shared_ptr<const formats::dialog_bin> bin,
+                        std::map<std::string, std::int64_t>& variables, std::string speaker, action_handler actions);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    const dialog::conversation_runner& runner() const { return runner_; }
+
+private:
+    void rebuild_menu();
+    std::shared_ptr<const dialog::conversation> conversation_;
+    std::shared_ptr<const formats::dialog_bin> bin_;
+    std::string speaker_;
+    action_handler handler_;
+    std::unique_ptr<screen> pending_;
+    dialog::conversation_runner runner_;
+    ui::menu menu_;
+    std::size_t option_count_ = 0;
 };
 
 /// The trading table with one race: the player's items on the left, the race's on the right.

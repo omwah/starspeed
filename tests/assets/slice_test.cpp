@@ -107,15 +107,38 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     session.tap("key:return");                      // TALK
     ASSERT_EQ(session.screens().size(), 4u);
     shot(session, "5_dialog");
-    session.tap("key:return");                      // "(a line of the game)"
-    shot(session, "6_dialog_reply");
+    auto* talk = dynamic_cast<games::screens::conversation_screen*>(session.screens().top());
+    ASSERT_NE(talk, nullptr);
+    // A new game starts the Fel at standing 12, their second band: the state that offers information,
+    // trade, a treaty talk, leaving and a fight.
+    EXPECT_EQ(talk->runner().current()->id, "s2");
     const auto player = *game.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("sample.fel.peace_offers"), 1);
+    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel.treaty"), 0);   // not enough contact to sign
 
-    session.tap("key:return");                      // CONTINUE back to the greeting
+    session.tap("key:return");                      // INFORMATION: the topic list
+    EXPECT_EQ(talk->runner().current()->id, "hub_n");
+    shot(session, "6_dialog_info");
+    session.tap("key:return");                      // the first topic
+    EXPECT_EQ(talk->runner().current()->id, "tn0");
+    for (int i = 0; i < 6; ++i) session.tap("key:down");
+    session.tap("key:return");                      // the last option leaves the topics
+    EXPECT_EQ(talk->runner().current()->id, "s2");  // back at the menu it came from
+
     session.tap("key:down");
-    session.tap("key:down");                        // "leave"
+    session.tap("key:return");                      // TRADE: opens the trade table
+    EXPECT_EQ(session.screens().size(), 5u);
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().size(), 4u);
+    EXPECT_EQ(talk->runner().current()->id, "s2");  // and returns to the menu
+
+    session.tap("key:down");
+    session.tap("key:down");                        // (a line of the game): they do not know us well enough yet
     session.tap("key:return");
+    EXPECT_EQ(talk->runner().current()->id, "s5a");
+    shot(session, "6_dialog_treaty");
+    session.tap("key:down");
+    session.tap("key:down");
+    session.tap("key:return");                      // LEAVE
     EXPECT_EQ(session.screens().size(), 3u);        // the conversation ended: back on the system page
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 2u);        // the chart
@@ -136,7 +159,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_EQ(session2.screens().size(), 2u);
     EXPECT_EQ(game2.value()->world().view<games::star_system_info>().size(), 19u);
     const auto p2 = *game2.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("sample.fel.peace_offers"), 1);
+    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("fel.standing"), 12);
     shot(session2, "8_loaded");
 
     // Backing out of the chart and the title ends the game.

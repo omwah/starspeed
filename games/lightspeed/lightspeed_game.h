@@ -56,7 +56,8 @@ private:
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
-    std::map<int, std::shared_ptr<const dialog::graph>> conversations_;  // by race number
+    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_;  // by race number
+    std::map<int, std::shared_ptr<const formats::dialog_bin>> dialog_files_;      // the race's dialogue file
     std::vector<trade::price_row> prices_;       ///< one per race, from the program file (race number - 2)
     trade::holdings starting_goods_;              ///< what a new game's ship carries
     std::shared_ptr<const content::image> backdrop_;

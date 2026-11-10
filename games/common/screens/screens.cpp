@@ -419,4 +419,61 @@ void trade_screen::draw(screen_context& ctx) {
     draw_text(ctx, 10, 190, "ENTER PUT  A DEAL  C CLEAR  TAB SWITCH  ESC BACK", ctx.colors.dim);
 }
 
+
+// ------------------------------------------------------------------ conversation
+
+conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversation> conversation,
+                                         std::shared_ptr<const formats::dialog_bin> bin,
+                                         std::map<std::string, std::int64_t>& variables, std::string speaker, action_handler actions)
+    : conversation_(std::move(conversation)),
+      bin_(std::move(bin)),
+      speaker_(std::move(speaker)),
+      handler_(std::move(actions)),
+      runner_(*conversation_, variables, [this](const std::string& action, std::map<std::string, std::int64_t>& vars) {
+          if (!handler_) return;
+          if (auto next = handler_(action, vars)) pending_ = std::move(next);
+      }) {
+    rebuild_menu();
+}
+
+void conversation_screen::rebuild_menu() {
+    std::vector<ui::menu::item> items;
+    option_count_ = 0;
+    if (const auto* st = runner_.current(); st && st->node >= 0 && static_cast<std::size_t>(st->node) < bin_->nodes.size()) {
+        for (const auto& label : bin_->options(static_cast<std::size_t>(st->node))) items.push_back({formats::unwrap_text(label), true});
+        option_count_ = items.size();
+    }
+    if (items.empty()) items.push_back({"CONTINUE", true});
+    menu_.set_items(std::move(items));
+}
+
+screen_action conversation_screen::update(screen_context& ctx) {
+    if (runner_.finished()) return screen_action::pop();
+    if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
+        runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(menu_.selected()));
+        if (runner_.finished()) return screen_action::pop();
+        rebuild_menu();
+        if (pending_) return screen_action::push(std::move(pending_));
+    }
+    return screen_action::none();
+}
+
+void conversation_screen::draw(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    r.clear(0, ctx.colors.background);
+    draw_centered(ctx, 6, speaker_, ctx.colors.highlight);
+    ui::draw_frame(r, {}, {12, 16, 296, 80}, ctx.colors.frame);
+    if (const auto* st = runner_.current(); st && st->node >= 0 && static_cast<std::size_t>(st->node) < bin_->nodes.size()) {
+        const auto lines = ui::wrap_text(r, ctx.font, formats::unwrap_text(bin_->prose(static_cast<std::size_t>(st->node))), 280);
+        int y = 22;
+        for (const auto& line : lines) {
+            draw_text(ctx, 20, y, line, ctx.colors.text);
+            y += ctx.line_height;
+            if (y > 88) break;
+        }
+    }
+    ui::draw_frame(r, {}, {12, 102, 296, 90}, ctx.colors.frame);
+    menu_.draw(r, {}, ctx.font, ctx.colors, 20, 108, 276, ctx.line_height);
+}
+
 }  // namespace starspeed::games::screens

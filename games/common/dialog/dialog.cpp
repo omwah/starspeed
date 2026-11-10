@@ -29,7 +29,8 @@ core::result<std::vector<effect>> parse_effects(const json& j, const std::string
         fx.variable = e["var"].get<std::string>();
         if (e.contains("set") && e["set"].is_number_integer()) fx.what = effect::kind::set, fx.value = e["set"].get<std::int64_t>();
         else if (e.contains("add") && e["add"].is_number_integer()) fx.what = effect::kind::add, fx.value = e["add"].get<std::int64_t>();
-        else return fail(errc::bad_format, "dialog: " + where + ": an effect needs an integer 'set' or 'add'");
+        else if (e.contains("copy") && e["copy"].is_string()) fx.what = effect::kind::copy, fx.source = e["copy"].get<std::string>();
+        else return fail(errc::bad_format, "dialog: " + where + ": an effect needs an integer 'set' or 'add', or a 'copy' variable");
         out.push_back(std::move(fx));
     }
     return out;
@@ -114,7 +115,11 @@ bool holds(const condition& c, const std::map<std::string, std::int64_t>& vars) 
 
 void apply(const effect& e, std::map<std::string, std::int64_t>& vars) {
     if (e.what == effect::kind::set) vars[e.variable] = e.value;
-    else vars[e.variable] += e.value;
+    else if (e.what == effect::kind::add) vars[e.variable] += e.value;
+    else {
+        auto it = vars.find(e.source);
+        vars[e.variable] = it == vars.end() ? 0 : it->second;
+    }
 }
 
 runner::runner(const graph& g, std::map<std::string, std::int64_t>& variables) : graph_(&g), variables_(&variables) { enter(g.start); }
@@ -159,6 +164,216 @@ std::vector<std::string> runner::string_ids(const graph& g) {
         for (const auto& c : n.choices) ids.insert(c.text);
     }
     return {ids.begin(), ids.end()};
+}
+
+
+// ----------------------------------------------------------------------------------- conversations
+
+namespace {
+
+core::result<std::vector<condition>> parse_conditions(const json& j, const std::string& where) {
+    std::vector<condition> out;
+    if (!j.is_array()) return fail(errc::bad_format, "dialog: " + where + ": 'when' must be an array");
+    for (const auto& wj : j) {
+        condition c;
+        if (!wj.is_object() || !wj.contains("var") || !wj.contains("op") || !wj.contains("value")) return fail(errc::bad_format, "dialog: " + where + ": a condition needs var, op and value");
+        c.variable = wj["var"].get<std::string>();
+        auto op = parse_op(wj["op"].get<std::string>());
+        if (!op) return std::unexpected(op.error());
+        c.comparison = *op;
+        c.value = wj["value"].get<std::int64_t>();
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+core::result<std::vector<std::string>> parse_strings(const json& j, const std::string& where) {
+    std::vector<std::string> out;
+    if (!j.is_array()) return fail(errc::bad_format, "dialog: " + where + " must be an array of strings");
+    for (const auto& s : j) {
+        if (!s.is_string()) return fail(errc::bad_format, "dialog: " + where + " must be an array of strings");
+        out.push_back(s.get<std::string>());
+    }
+    return out;
+}
+
+bool valid_target(const conversation& c, const std::string& t) { return t.empty() || t == "$previous" || t == "$end" || c.find(t); }
+
+}  // namespace
+
+core::result<conversation> parse_conversation(const json& doc) {
+    conversation c;
+    if (!doc.is_object() || !doc.contains("states") || !doc["states"].is_object()) return fail(errc::bad_format, "dialog: a conversation needs a 'states' object");
+    if (!doc.contains("bin") || !doc["bin"].is_string()) return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
+    c.bin = doc["bin"].get<std::string>();
+    if (doc.contains("on_start")) {
+        auto a = parse_strings(doc["on_start"], "'on_start'");
+        if (!a) return std::unexpected(a.error());
+        c.on_start_actions = std::move(*a);
+    }
+    if (!doc.contains("start") || !doc["start"].is_array() || doc["start"].empty()) return fail(errc::bad_format, "dialog: a conversation needs a non-empty 'start' list");
+    for (const auto& rj : doc["start"]) {
+        start_rule r;
+        if (!rj.is_object() || !rj.contains("state") || !rj["state"].is_string()) return fail(errc::bad_format, "dialog: a start rule needs a 'state'");
+        r.state = rj["state"].get<std::string>();
+        if (rj.contains("when")) {
+            auto w = parse_conditions(rj["when"], "a start rule");
+            if (!w) return std::unexpected(w.error());
+            r.when = std::move(*w);
+        }
+        c.start.push_back(std::move(r));
+    }
+
+    for (const auto& [id, sj] : doc["states"].items()) {
+        conv_state st;
+        st.id = id;
+        if (!sj.is_object()) return fail(errc::bad_format, "dialog: state '" + id + "' must be an object");
+        st.ends = sj.value("end", false);
+        if (sj.contains("switch")) {
+            if (!sj["switch"].is_array()) return fail(errc::bad_format, "dialog: 'switch' in '" + id + "' must be an array");
+            for (const auto& bj : sj["switch"]) {
+                conv_state::branch b;
+                b.target = bj.value("target", "");
+                if (bj.contains("when")) {
+                    auto w = parse_conditions(bj["when"], "state '" + id + "'");
+                    if (!w) return std::unexpected(w.error());
+                    b.when = std::move(*w);
+                }
+                st.branches.push_back(std::move(b));
+            }
+        }
+        st.node = sj.value("node", -1);
+        st.entry = sj.value("entry", 0);
+        st.music = sj.value("music", 0);
+        st.remember = sj.value("remember", false);
+        st.continue_to = sj.value("continue", "");
+        if (sj.contains("on_enter")) {
+            auto fx = parse_effects(sj["on_enter"], "state '" + id + "'");
+            if (!fx) return std::unexpected(fx.error());
+            st.on_enter = std::move(*fx);
+        }
+        if (sj.contains("actions")) {
+            auto a = parse_strings(sj["actions"], "'actions' in '" + id + "'");
+            if (!a) return std::unexpected(a.error());
+            st.enter_actions = std::move(*a);
+        }
+        if (sj.contains("choices")) {
+            if (!sj["choices"].is_array()) return fail(errc::bad_format, "dialog: 'choices' in '" + id + "' must be an array");
+            for (const auto& cj : sj["choices"]) {
+                conv_choice ch;
+                ch.target = cj.value("target", "");
+                if (cj.contains("effects")) {
+                    auto fx = parse_effects(cj["effects"], "a choice in '" + id + "'");
+                    if (!fx) return std::unexpected(fx.error());
+                    ch.effects = std::move(*fx);
+                }
+                if (cj.contains("actions")) {
+                    auto a = parse_strings(cj["actions"], "'actions' of a choice in '" + id + "'");
+                    if (!a) return std::unexpected(a.error());
+                    ch.actions = std::move(*a);
+                }
+                st.choices.push_back(std::move(ch));
+            }
+        }
+        const bool has_node = st.node >= 0;
+        if (!st.ends && st.branches.empty() && !has_node) return fail(errc::bad_format, "dialog: state '" + id + "' has no node, switch or end");
+        if (!st.branches.empty() && (has_node || !st.choices.empty())) return fail(errc::bad_format, "dialog: state '" + id + "' mixes a switch with a node");
+        c.states[id] = std::move(st);
+    }
+
+    for (const auto& r : c.start) {
+        if (!c.find(r.state)) return fail(errc::bad_format, "dialog: a start rule names missing state '" + r.state + "'");
+    }
+    for (const auto& [id, st] : c.states) {
+        for (const auto& b : st.branches) {
+            if (b.target.empty() || !valid_target(c, b.target)) return fail(errc::bad_format, "dialog: state '" + id + "' switches to missing state '" + b.target + "'");
+        }
+        for (const auto& ch : st.choices) {
+            if (!valid_target(c, ch.target)) return fail(errc::bad_format, "dialog: state '" + id + "' has a choice leading to missing state '" + ch.target + "'");
+        }
+        if (!st.continue_to.empty() && !valid_target(c, st.continue_to)) return fail(errc::bad_format, "dialog: state '" + id + "' continues to missing state '" + st.continue_to + "'");
+    }
+    return c;
+}
+
+conversation_runner::conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables, action_fn actions)
+    : conv_(&c), variables_(&variables), actions_(std::move(actions)) {
+    run_actions(c.on_start_actions);
+    for (const auto& r : c.start) {
+        bool ok = true;
+        for (const auto& w : r.when) ok = ok && holds(w, *variables_);
+        if (ok) {
+            enter(r.state);
+            return;
+        }
+    }
+}
+
+void conversation_runner::run_actions(const std::vector<std::string>& actions) {
+    if (!actions_) return;
+    for (const auto& a : actions) actions_(a, *variables_);
+}
+
+void conversation_runner::enter(const std::string& id) {
+    // States that only branch are passed through; bound the walk so a bad graph cannot loop forever.
+    std::string target = id;
+    for (int hops = 0; hops < 64; ++hops) {
+        if (target == "$end" || target.empty()) {
+            current_ = nullptr;
+            return;
+        }
+        std::string resolved = target == "$previous" ? previous_ : target;
+        const conv_state* st = conv_->find(resolved);
+        if (!st || st->ends) {
+            current_ = nullptr;
+            return;
+        }
+        if (st->remember) previous_ = st->id;
+        for (const auto& e : st->on_enter) apply(e, *variables_);
+        run_actions(st->enter_actions);
+        if (!st->branches.empty()) {
+            std::string next;
+            for (const auto& b : st->branches) {
+                bool ok = true;
+                for (const auto& w : b.when) ok = ok && holds(w, *variables_);
+                if (ok) {
+                    next = b.target;
+                    break;
+                }
+            }
+            if (next.empty()) {
+                current_ = nullptr;
+                return;
+            }
+            target = next;
+            continue;
+        }
+        current_ = st;
+        return;
+    }
+    current_ = nullptr;
+}
+
+bool conversation_runner::choose(std::size_t n) {
+    if (!current_) return false;
+    if (!current_->continue_to.empty()) {
+        enter(current_->continue_to);
+        return true;
+    }
+    if (n >= current_->choices.size()) return false;
+    const conv_choice& ch = current_->choices[n];
+    for (const auto& e : ch.effects) apply(e, *variables_);
+    run_actions(ch.actions);
+    enter(ch.target);
+    return true;
+}
+
+std::vector<int> conversation_runner::nodes_used(const conversation& c) {
+    std::set<int> nodes;
+    for (const auto& [id, st] : c.states) {
+        if (st.node >= 0) nodes.insert(st.node);
+    }
+    return {nodes.begin(), nodes.end()};
 }
 
 }  // namespace starspeed::games::dialog

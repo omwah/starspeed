@@ -26,12 +26,6 @@ core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::stri
     return files.read(name);
 }
 
-/// The readable texts of a data file, as strings "<file>#<n>".
-void add_bin_text(content::string_table& strings, const std::string& file, core::byte_view data) {
-    const auto runs = formats::find_text_runs(data, 3);
-    for (std::size_t i = 0; i < runs.size(); ++i) strings.set(file + "#" + std::to_string(i), formats::unwrap_text(runs[i].text));
-}
-
 }  // namespace
 
 core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
@@ -81,13 +75,15 @@ core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty()) return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
 
-    // The texts of the sample conversation, and the conversation itself.
+    // The Fel's conversation: its dialogue file, and the state machine transcribed from the original.
     if (auto bin = files.read("fel1.bin")) {
-        add_bin_text(g->strings_, "fel1.bin", *bin);
+        auto parsed = formats::parse_dialog_bin(*bin);
+        if (!parsed) return fail(parsed.error().code, "fel1.bin: " + parsed.error().message);
+        g->dialog_files_[race_fel] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         const auto text = embedded_dialog("fel");
-        auto graph = dialog::parse_graph(nlohmann::json::parse(text, nullptr, false));
-        if (!graph) return fail(graph.error().code, "sample conversation: " + graph.error().message);
-        g->conversations_[race_fel] = std::make_shared<const dialog::graph>(std::move(*graph));
+        auto conversation = dialog::parse_conversation(nlohmann::json::parse(text, nullptr, false));
+        if (!conversation) return fail(conversation.error().code, "Fel conversation: " + conversation.error().message);
+        g->conversations_[race_fel] = std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
@@ -129,6 +125,12 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     const auto systems = spawn_cluster(world_, *cluster);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(player, trade::ship_cargo{starting_goods_, trade::full_fuel});
+    // The relations a new game starts with: the Fel stand at 12 (their second band) with no contacts.
+    auto& vars = world_.get<variables>(player).values;
+    vars["fel.standing"] = 12;
+    vars["fel.signed"] = 0;
+    vars["fel.contacts_a"] = 0;
+    vars["fel.contacts_b"] = 0;
     current_cluster_ = cluster_index;
     ticks_ = 0;
     return make_chart();
@@ -152,10 +154,21 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
 
 std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     auto it = conversations_.find(race);
-    if (it == conversations_.end()) return nullptr;
+    auto bin = dialog_files_.find(race);
+    if (it == conversations_.end() || bin == dialog_files_.end()) return nullptr;
     const auto player = ensure_player(world_);
-    return std::make_unique<screens::dialog_screen>(it->second, world_.get<variables>(player).values, strings_,
-                                                    screens::race_name(strings_, race));
+    return std::make_unique<screens::conversation_screen>(
+        it->second, bin->second, world_.get<variables>(player).values, screens::race_name(strings_, race),
+        [this, race](const std::string& action, std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
+            // The treaty state follows from the relations: signed, or enough contacts to be ready to sign.
+            if (action == "update_treaty:fel" || action == "race_events") {
+                auto get = [&](const char* name) { auto v = vars.find(name); return v == vars.end() ? 0 : v->second; };
+                vars["fel.treaty"] = get("fel.signed") != 0 ? 2 : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
+                return nullptr;
+            }
+            if (action == "trade:fel") return make_trade(race);
+            return nullptr;
+        });
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {

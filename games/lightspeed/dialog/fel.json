@@ -1,16 +1,682 @@
 {
-  "_comment": "A sample conversation with the Fel. It holds structure only: every text is a string id of the form <file>#<n>, the n-th readable text in that data file of the user's own game. The variable names are this engine's, not the original's.",
-  "start": "greeting",
-  "nodes": {
-    "greeting": {
-      "text": "fel1.bin#19",
-      "choices": [
-        { "text": "fel1.bin#4", "target": "peace", "effects": [ { "var": "sample.fel.peace_offers", "add": 1 } ] },
-        { "text": "fel1.bin#5", "target": "information" },
-        { "text": "fel1.bin#3" }
-      ]
+ "_comment": "The Fel's conversation, transcribed from the original's race overlay. Structure only: nodes are numbers in the dialogue file FEL1.BIN, whose texts are read from the player's own copy. Variable names are this engine's.",
+ "bin": "fel1.bin",
+ "on_start": [
+  "update_treaty:fel"
+ ],
+ "start": [
+  {
+   "when": [
+    {
+     "var": "fel.treaty",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "fel.standing",
+     "op": ">=",
+     "value": 7
     },
-    "peace": { "text": "fel1.bin#24", "next": "greeting" },
-    "information": { "text": "fel1.bin#27", "next": "greeting" }
+    {
+     "var": "fel.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "fel.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "fel.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "fel.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "fel.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "state": "s5"
   }
+ ],
+ "states": {
+  "s1": {
+   "node": 0,
+   "entry": 1,
+   "music": 1,
+   "remember": true,
+   "choices": [
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s2": {
+   "node": 1,
+   "entry": 1,
+   "music": 2,
+   "remember": true,
+   "choices": [
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s3": {
+   "node": 2,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "choices": [
+    {
+     "target": "s6"
+    },
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s4": {
+   "node": 3,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "choices": [
+    {
+     "target": "$end"
+    }
+   ]
+  },
+  "s5": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "fel.treaty",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s5a"
+    },
+    {
+     "when": [
+      {
+       "var": "fel.treaty",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "target": "s5b"
+    },
+    {
+     "target": "$end"
+    }
+   ]
+  },
+  "s5a": {
+   "node": 4,
+   "entry": 1,
+   "music": 2,
+   "remember": true,
+   "choices": [
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s5b": {
+   "node": 5,
+   "entry": 1,
+   "music": 1,
+   "remember": true,
+   "choices": [
+    {
+     "target": "s7",
+     "effects": [
+      {
+       "var": "fel.treaty",
+       "set": 2
+      },
+      {
+       "var": "fel.signed",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s6": {
+   "node": 6,
+   "entry": 1,
+   "music": 2,
+   "remember": true,
+   "choices": [
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s7": {
+   "node": 7,
+   "entry": 1,
+   "music": 1,
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "row.29.1",
+     "set": 1
+    },
+    {
+     "var": "row.29.0",
+     "set": 1
+    },
+    {
+     "var": "row.27.14",
+     "copy": "emptied_mark.0"
+    }
+   ],
+   "choices": [
+    {
+     "target": "info"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "fight"
+    }
+   ]
+  },
+  "s8": {
+   "node": 8,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "fel.standing",
+     "add": 6
+    }
+   ],
+   "actions": [
+    "race_events"
+   ],
+   "continue": "$end"
+  },
+  "info": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "fel.treaty",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "target": "hub_t"
+    },
+    {
+     "target": "hub_n"
+    }
+   ]
+  },
+  "trade": {
+   "actions": [
+    "trade:fel"
+   ],
+   "switch": [
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "fight": {
+   "on_enter": [
+    {
+     "var": "hostile",
+     "set": 2
+    }
+   ],
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ]
+  },
+  "done": {
+   "end": true
+  },
+  "tn0": {
+   "node": 10,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tn1": {
+   "node": 11,
+   "entry": 2,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tn2": {
+   "node": 12,
+   "entry": 3,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tn3": {
+   "node": 13,
+   "entry": 4,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tn4": {
+   "node": 14,
+   "entry": 5,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tn5": {
+   "node": 15,
+   "entry": 6,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "hub_n": {
+   "node": 9,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tn0"
+    },
+    {
+     "target": "tn1"
+    },
+    {
+     "target": "tn2"
+    },
+    {
+     "target": "tn3"
+    },
+    {
+     "target": "tn4"
+    },
+    {
+     "target": "tn5"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tt0": {
+   "node": 16,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tt1": {
+   "node": 17,
+   "entry": 2,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tt2": {
+   "node": 18,
+   "entry": 3,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tt3": {
+   "node": 19,
+   "entry": 4,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "tt4": {
+   "node": 20,
+   "entry": 5,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "hub_t": {
+   "node": 21,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "tt0"
+    },
+    {
+     "target": "tt1"
+    },
+    {
+     "target": "tt2"
+    },
+    {
+     "target": "tt3"
+    },
+    {
+     "target": "tt4"
+    },
+    {
+     "target": "$previous"
+    }
+   ]
+  }
+ }
 }

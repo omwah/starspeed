@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -24,10 +25,11 @@ struct condition {
 
 /// A change to a variable made when a choice is taken or a node is entered.
 struct effect {
-    enum class kind { set, add };
+    enum class kind { set, add, copy };
     std::string variable;
     kind what = kind::set;
     std::int64_t value = 0;
+    std::string source;  ///< for `copy`: the variable to copy from
 };
 
 /// One thing the player can say.
@@ -99,6 +101,100 @@ private:
     const graph* graph_;
     std::map<std::string, std::int64_t>* variables_;
     const node* current_ = nullptr;
+};
+
+
+// ---------------------------------------------------------------------------------------------
+// Scripted conversations
+//
+// The original's conversations are small state machines. Each state shows one numbered node of the
+// race's dialogue file (what the alien says, and a fixed list of options) and maps the option the
+// player picks to the next state, possibly changing some variables on the way. This model keeps that
+// shape and holds no text: the node's prose and option labels come from the dialogue file.
+// ---------------------------------------------------------------------------------------------
+
+/// Where a choice leads.
+struct conv_choice {
+    std::string target;                 ///< a state id, "$previous" (the last menu state), or "$end"
+    std::vector<effect> effects;
+    std::vector<std::string> actions;   ///< named game actions to run when this choice is taken
+};
+
+/// One of a conversation's states.
+struct conv_state {
+    std::string id;
+    bool ends = false;                  ///< entering this state ends the conversation
+    /// A state with no node of its own: goes to the first branch whose conditions hold.
+    struct branch {
+        std::vector<condition> when;
+        std::string target;
+    };
+    std::vector<branch> branches;
+
+    int node = -1;                      ///< the dialogue file's node shown here
+    int entry = 0;                      ///< the option highlighted first
+    int music = 0;                      ///< the tune variant played while it is shown
+    bool remember = false;              ///< entering it records it as the "previous" menu state
+    std::vector<effect> on_enter;
+    std::vector<std::string> enter_actions;
+    std::vector<conv_choice> choices;   ///< by option number: the left list, then the buttons
+    std::string continue_to;            ///< if set, any option leads here (the node is only read)
+};
+
+struct start_rule {
+    std::vector<condition> when;
+    std::string state;
+};
+
+struct conversation {
+    std::string bin;                    ///< the dialogue file the nodes come from
+    std::vector<std::string> on_start_actions;
+    std::vector<start_rule> start;      ///< the first rule whose conditions hold picks the first state
+    std::map<std::string, conv_state> states;
+
+    const conv_state* find(const std::string& id) const {
+        auto it = states.find(id);
+        return it == states.end() ? nullptr : &it->second;
+    }
+};
+
+///     { "bin": "fel1.bin",
+///       "on_start": [ "update_treaty:fel" ],
+///       "start": [ { "when": [ { "var": "fel.treaty", "op": "==", "value": 2 } ], "state": "greet" },
+///                  { "state": "negotiate" } ],
+///       "states": {
+///         "greet": { "node": 0, "entry": 1, "music": 1, "remember": true,
+///                    "choices": [ { "target": "info" }, { "target": "$end" } ] },
+///         "info":  { "switch": [ { "when": [ ... ], "target": "..." }, { "target": "..." } ] },
+///         "parting": { "node": 8, "continue": "$end", "on_enter": [ { "var": "x", "add": 6 } ] },
+///         "done": { "end": true } } }
+core::result<conversation> parse_conversation(const nlohmann::json& document);
+
+/// Walks a conversation. Variables live outside, as for `runner`; actions are game-defined.
+class conversation_runner {
+public:
+    using action_fn = std::function<void(const std::string& action, std::map<std::string, std::int64_t>& variables)>;
+
+    /// Starts the conversation: runs the start actions, picks the first state and enters it.
+    conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables, action_fn actions = nullptr);
+
+    bool finished() const { return current_ == nullptr; }
+    const conv_state* current() const { return current_; }
+    const std::string& previous() const { return previous_; }
+    /// Takes option `n` of the current state's node. @return false if there is no such option.
+    bool choose(std::size_t n);
+    /// Every state's node, so a caller can check the dialogue file has them.
+    static std::vector<int> nodes_used(const conversation& c);
+
+private:
+    void enter(const std::string& id);
+    void run_actions(const std::vector<std::string>& actions);
+
+    const conversation* conv_;
+    std::map<std::string, std::int64_t>* variables_;
+    action_fn actions_;
+    const conv_state* current_ = nullptr;
+    std::string previous_;  ///< the last state with `remember` set
 };
 
 }  // namespace starspeed::games::dialog
