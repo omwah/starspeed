@@ -214,7 +214,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                                          : ui::screen_action::none();
                        }});
     entries.push_back({label(3), false, nullptr}); // not in this slice
-    entries.push_back({label(4), false, nullptr});
+    entries.push_back({label(4), ship_assets_.has_value(), [this]() -> ui::screen_action {
+                           auto viewer = make_ship_view();
+                           return viewer ? ui::screen_action::push(std::move(viewer))
+                                         : ui::screen_action::none();
+                       }});
     return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop());
 }
 
