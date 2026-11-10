@@ -24,7 +24,7 @@ returns, such as the trade table.
 
 ## Lightspeed
 
-`games/lightspeed/dialog/fel.json` and `stentor.json` are the Fel and Stentor conversations (both compared with the original, over 2,500 seeded runs each). The Fel one The start state depends on the treaty and
+`games/lightspeed/dialog/` holds the Fel, Lutin and Stentor conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
 on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade action, a fight
 (sets `hostile`) and the leave path.
 
@@ -36,4 +36,4 @@ on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade 
 - Copy protection is dropped.
 - The entry field is treated as pointer-hotspot metadata, so the menu always starts on option 0.
 - Stentor: the three `gift` actions (score, ship and relations updates the original makes when you accept their offer) and the contact counter are not modelled; the trace records that they happen.
-- The other 17 Lightspeed races and the Hyperspeed races are not converted yet. Races with a `*1.BIN` file have the full conversation (Brood, Cicis, Didin, Fel, Lutin, Stentor); the rest only have `*2.BIN`.
+- The other 16 Lightspeed races and the Hyperspeed races are not converted yet. Races with a `*1.BIN` file have the full conversation (Brood, Cicis, Didin, Fel, Lutin, Stentor); the rest only have `*2.BIN`.
