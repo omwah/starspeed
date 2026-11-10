@@ -312,6 +312,7 @@ core::result<conversation> parse_conversation(const json& doc) {
             }
         }
         st.node = sj.value("node", -1);
+        st.node_var = sj.value("node_var", "");
         st.entry = sj.value("entry", 0);
         st.music = sj.value("music", 0);
         st.remember = sj.value("remember", false);
@@ -464,6 +465,15 @@ bool conversation_runner::choose(std::size_t n) {
     run_actions(ch.actions);
     enter(ch.target);
     return true;
+}
+
+int conversation_runner::node() const {
+    if (!current_ || current_->node < 0)
+        return -1;
+    if (current_->node_var.empty())
+        return current_->node;
+    auto it = variables_->find(current_->node_var);
+    return current_->node + (it == variables_->end() ? 0 : static_cast<int>(it->second));
 }
 
 std::vector<int> conversation_runner::nodes_used(const conversation& c) {

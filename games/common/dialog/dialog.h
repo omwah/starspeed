@@ -131,6 +131,7 @@ struct conv_state {
     std::vector<branch> branches;
 
     int node = -1;         ///< the dialogue file's node shown here
+    std::string node_var;  ///< if set, the node shown is `node` plus this variable's value
     int entry = 0;         ///< the option highlighted first
     int music = 0;         ///< the tune variant played while it is shown
     bool remember = false; ///< entering it records it as the "previous" menu state
@@ -182,6 +183,8 @@ public:
 
     bool finished() const { return current_ == nullptr; }
     const conv_state* current() const { return current_; }
+    /// The dialogue-file node the current state shows (its `node`, plus its `node_var` if any), or -1.
+    int node() const;
     const std::string& previous() const { return previous_; }
     /// Takes option `n` of the current state's node. @return false if there is no such option.
     bool choose(std::size_t n);

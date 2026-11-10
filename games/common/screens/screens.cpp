@@ -590,8 +590,8 @@ void conversation_screen::rebuild_menu() {
     std::vector<ui::menu::item> items;
     option_count_ = 0;
     if (const auto* st = runner_.current();
-        st && st->node >= 0 && static_cast<std::size_t>(st->node) < bin_->nodes.size()) {
-        for (const auto& label : bin_->options(static_cast<std::size_t>(st->node)))
+        st && runner_.node() >= 0 && static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
+        for (const auto& label : bin_->options(static_cast<std::size_t>(runner_.node())))
             items.push_back({formats::unwrap_text(label), true});
         option_count_ = items.size();
     }
@@ -620,9 +620,9 @@ void conversation_screen::draw(screen_context& ctx) {
     draw_centered(ctx, 6, speaker_, ctx.colors.highlight);
     ui::draw_frame(r, {}, {12, 16, 296, 80}, ctx.colors.frame);
     if (const auto* st = runner_.current();
-        st && st->node >= 0 && static_cast<std::size_t>(st->node) < bin_->nodes.size()) {
+        st && runner_.node() >= 0 && static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         const auto lines = ui::wrap_text(
-            r, ctx.font, formats::unwrap_text(bin_->prose(static_cast<std::size_t>(st->node))),
+            r, ctx.font, formats::unwrap_text(bin_->prose(static_cast<std::size_t>(runner_.node()))),
             280);
         int y = 22;
         for (const auto& line : lines) {

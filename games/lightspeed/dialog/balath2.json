@@ -34,7 +34,6 @@
    "node": 0,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s3",
@@ -69,13 +68,13 @@
     {
      "target": "s1"
     }
-   ]
+   ],
+   "remember": true
   },
   "s2": {
    "node": 1,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s3",
@@ -110,13 +109,13 @@
     {
      "target": "s2"
     }
-   ]
+   ],
+   "remember": true
   },
   "s3": {
    "node": 2,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s5"
@@ -148,13 +147,13 @@
     {
      "target": "s3"
     }
-   ]
+   ],
+   "remember": true
   },
   "s4": {
    "node": 3,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s9"
@@ -186,13 +185,13 @@
     {
      "target": "s4"
     }
-   ]
+   ],
+   "remember": true
   },
   "s5": {
    "node": 4,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s9"
@@ -224,13 +223,13 @@
     {
      "target": "s5"
     }
-   ]
+   ],
+   "remember": true
   },
   "s6": {
    "node": 5,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s9"
@@ -262,13 +261,13 @@
     {
      "target": "s6"
     }
-   ]
+   ],
+   "remember": true
   },
   "s7": {
    "node": 6,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s9"
@@ -300,13 +299,13 @@
     {
      "target": "s7"
     }
-   ]
+   ],
+   "remember": true
   },
   "s8": {
    "node": 7,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s97"
@@ -338,13 +337,13 @@
     {
      "target": "s97"
     }
-   ]
+   ],
+   "remember": true
   },
   "s9": {
    "node": 8,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s10"
@@ -376,13 +375,13 @@
     {
      "target": "s9"
     }
-   ]
+   ],
+   "remember": true
   },
   "s10": {
    "node": 9,
    "entry": 1,
    "music": 0,
-   "remember": true,
    "choices": [
     {
      "target": "s6"
@@ -414,7 +413,8 @@
     {
      "target": "s10"
     }
-   ]
+   ],
+   "remember": true
   },
   "s11": {
    "node": 10,
@@ -2072,7 +2072,8 @@
       "undecoded:s25.9"
      ]
     }
-   ]
+   ],
+   "node_var": "race.11.f0f"
   },
   "s97": {
    "switch": [

@@ -99,7 +99,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/races.json is not a list");
     for (const auto& entry : index) {
-        const int race = entry.value("race", 0);
+        const int race = entry.value("cluster", 1) * 100 + entry.value("race", 0);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
         auto bin = files.read(file);
@@ -199,8 +199,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
-    auto it = conversations_.find(race);
-    auto bin = dialog_files_.find(race);
+    const int key = current_cluster_ * 100 + race;
+    auto it = conversations_.find(key);
+    auto bin = dialog_files_.find(key);
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
