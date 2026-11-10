@@ -271,3 +271,15 @@ TEST(conversation_runner, derived_variables_and_variable_comparisons_steer_the_s
     v = {{"level", 0}, {"a", 7}, {"b", 5}};
     EXPECT_EQ(conversation_runner(*c, v).current()->id, "low"); // -1 / 6 truncates to 0
 }
+
+TEST(conversation_runner, init_rules_assign_before_the_start_state_is_chosen) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "init": [ { "when": [ { "var": "free", "op": "==", "value": 0 } ], "effects": [ { "var": "stage", "set": 2 } ] } ],
+      "start": [ { "when": [ { "var": "stage", "op": "==", "value": 2 } ], "state": "late" }, { "state": "early" } ],
+      "states": { "late": {"node":0}, "early": {"node":1} } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    std::map<std::string, std::int64_t> v{{"free", 0}};
+    EXPECT_EQ(conversation_runner(*c, v).current()->id, "late");
+    v = {{"free", 3}};
+    EXPECT_EQ(conversation_runner(*c, v).current()->id, "early");
+}

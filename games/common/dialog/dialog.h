@@ -157,7 +157,15 @@ struct derived_var {
     std::int64_t div = 1;
 };
 
+/// Assignments made before the first state is chosen: when every condition holds, the effects
+/// apply.
+struct init_rule {
+    std::vector<condition> when;
+    std::vector<effect> effects;
+};
+
 struct conversation {
+    std::vector<init_rule> init;
     /// Variables the game must fill in before the conversation starts (counts taken over the
     /// world, such as `systems.free.2+3`).
     std::vector<std::string> world_inputs;

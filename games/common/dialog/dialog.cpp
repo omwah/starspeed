@@ -277,6 +277,24 @@ core::result<conversation> parse_conversation(const json& doc) {
     if (!doc.contains("bin") || !doc["bin"].is_string())
         return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
     c.bin = doc["bin"].get<std::string>();
+    if (doc.contains("init")) {
+        if (!doc["init"].is_array())
+            return fail(errc::bad_format, "dialog: 'init' must be an array");
+        for (const auto& ij : doc["init"]) {
+            init_rule r;
+            if (ij.contains("when")) {
+                auto w = parse_conditions(ij["when"], "an init rule");
+                if (!w)
+                    return std::unexpected(w.error());
+                r.when = std::move(*w);
+            }
+            auto fx = parse_effects(ij.value("effects", json::array()), "an init rule");
+            if (!fx)
+                return std::unexpected(fx.error());
+            r.effects = std::move(*fx);
+            c.init.push_back(std::move(r));
+        }
+    }
     if (doc.contains("world_inputs")) {
         auto w = parse_strings(doc["world_inputs"], "'world_inputs'");
         if (!w)
@@ -417,6 +435,15 @@ conversation_runner::conversation_runner(const conversation& c,
                                          action_fn actions)
     : conv_(&c), variables_(&variables), actions_(std::move(actions)) {
     run_actions(c.on_start_actions);
+    refresh_derived();
+    for (const auto& r : c.init) {
+        bool ok = true;
+        for (const auto& w : r.when)
+            ok = ok && holds(w, *variables_);
+        if (ok)
+            for (const auto& e : r.effects)
+                apply(e, *variables_);
+    }
     refresh_derived();
     for (const auto& r : c.start) {
         bool ok = true;
