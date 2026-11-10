@@ -45,3 +45,15 @@ keeps the keyboard's step. A mouse needs relative motion in the input layer, whi
 `flight_screen` (FLY on a system page) flies the player's ship among a few of the ship catalog's small
 objects. The camera matrix is built from the ship's angles the way the original builds it, objects are
 placed relative to the ship with depth as a negative z, and far objects are drawn first.
+
+## What the player's ship models are
+
+Read from how the original uses them, not guessed from pictures:
+
+- **0, 1, 2**: whole ships. The original's ship gallery shows exactly these for the player's people.
+- **4 and 17**: shots. Which one is fired depends on the shooter's weapon: a shooter in the state the
+  original numbers 5 fires 4, anything else fires 17. Both fly at speed 500.
+- **5**: what a shot turns into when it hits something.
+- **6 to 12**: the seven frames of an explosion. A destroyed ship is replaced by an explosion object
+  whose model number is 6 plus its frame counter, drawn smaller or larger with distance.
+- **3, 13, 14, 15, 16**: not traced to a use yet. (The earlier ship viewer shows all of them.)
