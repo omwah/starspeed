@@ -1,0 +1,60 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+
+#include <entt/entt.hpp>
+
+#include "content/cluster.h"
+
+namespace starspeed::games {
+
+/// A star system (an entity with this component, plus `system_occupants` and `system_state`).
+struct star_system_info {
+    std::string name;
+    std::int16_t x = 0, y = 0, z = 0;
+    std::uint8_t race = 0;   ///< owning race (0 none, 1 the player's base)
+    std::uint8_t kind = 0xFF;  ///< 2 home, 1 colony, 0xFF empty
+    /// The rest of the original's per-system header and trailer, carried along unchanged.
+    std::array<std::uint8_t, 4> header_reserved{};
+    std::array<std::uint8_t, 3> header_fields{};
+    std::array<std::uint8_t, 6> trailer{};
+};
+
+/// What occupies each of a system's 11 slots: a race number, or 0xFF for nothing.
+struct system_occupants {
+    std::array<std::uint8_t, 11> slots{};
+};
+
+/// The original's 36 bytes of per-system state (meaning not decoded yet).
+struct system_state {
+    std::array<std::uint8_t, 36> bytes{};
+};
+
+/// Where the player is. Attached to the player entity.
+struct location {
+    entt::entity system = entt::null;
+};
+
+/// Named integer values the game and mods keep about the world: standing with each
+/// race, flags, counters. Attached to the player entity.
+struct variables {
+    std::map<std::string, std::int64_t> values;
+    std::int64_t get(const std::string& name, std::int64_t fallback = 0) const {
+        auto it = values.find(name);
+        return it == values.end() ? fallback : it->second;
+    }
+};
+
+/// Marks the player's entity.
+struct player_tag {};
+
+/// Builds the entities of a cluster in `registry`, one per system, in file order.
+std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content::cluster& cluster);
+
+/// The player entity, created on first use, standing at `start` (or nowhere).
+entt::entity ensure_player(entt::registry& registry, entt::entity start = entt::null);
+
+}  // namespace starspeed::games

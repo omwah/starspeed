@@ -1,0 +1,102 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+#include <entt/entt.hpp>
+#include <nlohmann/json.hpp>
+
+#include "core/error.h"
+
+namespace starspeed::save {
+
+using json = nlohmann::json;
+
+/// Translates between entities and their positions in a save file, so components
+/// that refer to other entities (a player's location) survive a save and load.
+struct entity_index {
+    std::map<entt::entity, std::int64_t> to_index;
+    std::vector<entt::entity> to_entity;
+    std::int64_t index_of(entt::entity e) const {
+        auto it = to_index.find(e);
+        return it == to_index.end() ? -1 : it->second;
+    }
+    entt::entity entity_at(std::int64_t i) const {
+        return i >= 0 && static_cast<std::size_t>(i) < to_entity.size() ? to_entity[static_cast<std::size_t>(i)] : entt::null;
+    }
+};
+
+/// How to write and read one component type. Extensions register serializers for
+/// their own components so that their data is saved with the game.
+class component_serializers {
+public:
+    template <class T>
+    void add(std::string name, std::function<json(const T&, const entity_index&)> to_json,
+             std::function<T(const json&, const entity_index&)> from_json) {
+        entry e;
+        e.has = [](const entt::registry& r, entt::entity en) { return r.all_of<T>(en); };
+        e.write = [to_json](const entt::registry& r, entt::entity en, const entity_index& idx) {
+            // EnTT keeps no storage for empty (tag) components, so `get` has nothing to return.
+            if constexpr (std::is_empty_v<T>) {
+                return to_json(T{}, idx);
+            } else {
+                return to_json(r.get<T>(en), idx);
+            }
+        };
+        e.read = [from_json](entt::registry& r, entt::entity en, const json& j, const entity_index& idx) {
+            r.emplace_or_replace<T>(en, from_json(j, idx));
+        };
+        entries_[std::move(name)] = std::move(e);
+    }
+
+    bool knows(const std::string& name) const { return entries_.contains(name); }
+
+private:
+    friend struct save_access;
+    struct entry {
+        std::function<bool(const entt::registry&, entt::entity)> has;
+        std::function<json(const entt::registry&, entt::entity, const entity_index&)> write;
+        std::function<void(entt::registry&, entt::entity, const json&, const entity_index&)> read;
+    };
+    std::map<std::string, entry> entries_;
+};
+
+/// Data of components this build has no serializer for (typically from a mod that is not
+/// loaded), kept as JSON so saving writes it back unchanged.
+struct unknown_components {
+    std::map<std::string, json> by_name;
+};
+
+/// A mod that was loaded when the game was saved.
+struct mod_record {
+    std::string id;
+    std::string version;
+};
+
+/// Everything in a save besides the entities.
+struct save_header {
+    std::string game;            ///< build id, e.g. "lightspeed-1990"
+    std::uint64_t tick = 0;
+    std::vector<mod_record> mods;
+};
+
+constexpr int save_format_version = 1;
+
+/// Writes the world as a JSON document: every entity with the components that have a registered
+/// serializer, plus the contents of `unknown_components` written back as they were read.
+json write_save(const entt::registry& registry, const component_serializers& serializers, const save_header& header);
+
+/// Rebuilds the world from a save document into the (empty) registry.
+/// Components this build has no serializer for are kept in `unknown_components`.
+/// @return the header, or an error for a file of the wrong kind or version.
+core::result<save_header> read_save(const json& document, const component_serializers& serializers, entt::registry& registry);
+
+/// Text convenience wrappers.
+std::string to_text(const json& document);
+core::result<json> parse_text(std::string_view text);
+
+}  // namespace starspeed::save

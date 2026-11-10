@@ -4,7 +4,8 @@
   "dependencies": [
     "gtest",
     "entt",
-    "tomlplusplus"
+    "tomlplusplus",
+    "nlohmann-json"
   ],
   "features": {
     "platform": { "description": "SDL3 window/audio/input", "dependencies": ["sdl3"] },

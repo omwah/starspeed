@@ -16,6 +16,9 @@ starspeed_dep(entt EnTT EnTT::EnTT https://github.com/skypjack/entt.git v3.14.0)
 starspeed_dep(tomlplusplus tomlplusplus tomlplusplus::tomlplusplus
               https://github.com/marzer/tomlplusplus.git v3.4.0)
 
+starspeed_dep(nlohmann_json nlohmann_json nlohmann_json::nlohmann_json
+              https://github.com/nlohmann/json.git v3.11.3)
+
 if(STARSPEED_BUILD_TESTS)
   find_package(GTest CONFIG QUIET GLOBAL)
   if(NOT TARGET GTest::gtest_main)
