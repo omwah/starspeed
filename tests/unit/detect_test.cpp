@@ -50,6 +50,7 @@ TEST(known_builds, are_well_formed) {
     for (const auto& b : import::known_builds()) {
         EXPECT_EQ(b.exe_sha256.size(), 64u) << b.id;
         EXPECT_EQ(b.ovl_sha256.size(), 64u) << b.id;
-        EXPECT_EQ(b.exe_name, vfs::normalise_path(b.exe_name)) << b.id;  // lower case
+        ASSERT_FALSE(b.exe_names.empty()) << b.id;
+        for (const auto& n : b.exe_names) EXPECT_EQ(n, vfs::normalise_path(n)) << b.id;  // lower case
     }
 }

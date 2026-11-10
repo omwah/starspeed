@@ -122,7 +122,7 @@ TEST_P(assets, is_recognised_or_refused_clearly) {
     auto d = import::detect_game(files);
     if (d) {
         std::cout << "  recognised: " << d->build->id << "\n";
-        EXPECT_TRUE(files.exists(d->build->exe_name));
+        EXPECT_TRUE(files.exists(d->exe_name));
     } else {
         // Another release (for example the 1991 floppy version): refused, with a helpful message.
         std::cout << "  refused: " << d.error().message;
