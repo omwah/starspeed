@@ -8,6 +8,7 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
+#include "formats/original/model.h"
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
@@ -128,6 +129,16 @@ TEST_P(assets, every_file_decodes) {
                 continue;
             }
             EXPECT_FALSE(out->empty());
+            if (path.ends_with("3d.zdt") || path == "title3d1.zdt") {
+                auto catalog = formats::parse_model_catalog(*out);
+                if (!catalog) {
+                    ADD_FAILURE() << path << ": " << catalog.error().message;
+                    continue;
+                }
+                EXPECT_FALSE(catalog->objects.empty());
+                for (const auto& object : catalog->objects)
+                    EXPECT_FALSE(object.detail.empty());
+            }
         } else if (ext == ".cat") {
             auto cat = formats::parse_cat(*data);
             if (!cat) {

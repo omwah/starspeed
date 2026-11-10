@@ -668,3 +668,82 @@ TEST(dialog_bin, a_third_button_reads_the_prose_word) {
     ASSERT_TRUE(bin) << bin.error().message;
     EXPECT_EQ(bin->nodes[1].right[2], bin->nodes[1].prose);
 }
+
+// ------------------------------------------------------------------------------ 3D models
+
+#include "formats/original/model.h"
+
+namespace {
+
+// A catalog with one object of two details: a triangle with one face (so its drawing list is found
+// through the face table), three edges and a polygon command.
+std::vector<std::uint8_t> make_model_catalog() {
+    std::vector<std::uint8_t> d;
+    auto w16 = [&](int v) {
+        d.push_back(static_cast<std::uint8_t>(v)), d.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    auto w32 = [&](std::int32_t v) { w16(v & 0xFFFF), w16((v >> 16) & 0xFFFF); };
+    w16(1);               // one object
+    w16(4);               // its detail table is at 4
+    w16(100), w16(12);    // near detail, model at 12
+    w16(0x8001), w16(12); // far detail uses the same model
+    // model at 12
+    w16(50);                              // radius
+    w16(1);                               // one part
+    w16(3);                               // three vertices
+    w16(1);                               // one face
+    w16(0), w16(0), w16(-32), w32(-1000); // normal and plane constant
+    d.push_back(3), d.push_back(0), d.push_back(1),
+        d.push_back(2); // the face needs vertices 0, 1, 2
+    w16(10), w16(0), w16(0);
+    w16(0), w16(10), w16(0);
+    w16(-10), w16(-10), w16(0);
+    w16(3); // three edges
+    w16(0 | 1 << 8), w16(1 | 2 << 8), w16(2 | 0 << 8);
+    const int table = static_cast<int>(d.size());
+    w16(table + 2); // the face's list is right after the table
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2),
+        d.push_back(7); // polygon of three edges, colour 7
+    d.push_back(0xFF);
+    return d;
+}
+
+} // namespace
+
+TEST(model_catalog, decodes_a_small_model) {
+    const auto bytes = make_model_catalog();
+    auto catalog = formats::parse_model_catalog(bytes);
+    ASSERT_TRUE(catalog) << catalog.error().message;
+    ASSERT_EQ(catalog->objects.size(), 1u);
+    ASSERT_EQ(catalog->objects[0].detail.size(), 2u);
+    const auto& m = catalog->objects[0].detail[0].body;
+    EXPECT_EQ(m.radius, 50);
+    EXPECT_EQ(m.part_count, 1);
+    ASSERT_EQ(m.faces.size(), 1u);
+    EXPECT_EQ(m.faces[0].nz, -32);
+    EXPECT_EQ(m.faces[0].distance, -1000);
+    EXPECT_EQ(m.faces[0].vertices, (std::vector<std::uint8_t>{0, 1, 2}));
+    ASSERT_EQ(m.vertices.size(), 3u);
+    EXPECT_EQ(m.vertices[2].x, -10);
+    ASSERT_EQ(m.edges.size(), 3u);
+    EXPECT_EQ(m.edges[1].a, 1);
+    EXPECT_EQ(m.edges[1].b, 2);
+    ASSERT_EQ(m.lists.size(), 1u);
+    ASSERT_EQ(m.lists[0].size(), 2u);
+    EXPECT_EQ(m.lists[0][0].what, formats::model_command::kind::polygon);
+    EXPECT_EQ(m.lists[0][0].color, 7);
+    EXPECT_EQ(m.lists[0][0].items, (std::vector<std::uint8_t>{0, 1, 2}));
+    EXPECT_EQ(m.lists[0][1].what, formats::model_command::kind::end);
+}
+
+TEST(model_catalog, picks_the_detail_by_distance_and_rejects_truncated_files) {
+    const auto bytes = make_model_catalog();
+    auto catalog = formats::parse_model_catalog(bytes);
+    ASSERT_TRUE(catalog);
+    const auto& object = catalog->objects[0];
+    EXPECT_EQ(formats::model_lod_for(object, 50).limit, 100);
+    EXPECT_EQ(formats::model_lod_for(object, 100).limit, 100); // up to and including the limit
+    EXPECT_EQ(formats::model_lod_for(object, 101).limit, 0x8001);
+    for (std::size_t cut : {std::size_t{0}, std::size_t{3}, std::size_t{20}, bytes.size() - 3})
+        EXPECT_FALSE(formats::parse_model_catalog(core::byte_view(bytes.data(), cut))) << cut;
+}
