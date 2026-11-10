@@ -1,0 +1,61 @@
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "audio/audio_source.h"
+#include "content/content.h"
+#include "core/error.h"
+#include "input/input.h"
+
+namespace starspeed::platform {
+
+struct platform_config {
+    std::string title = "starspeed";
+    int logical_width = 320;   ///< the coordinate space the game draws in
+    int logical_height = 200;
+    int scale = 3;             ///< initial window size as a multiple of the logical size
+    bool fullscreen = false;
+    int sample_rate = 44100;
+};
+
+/// The operating-system side of the game, on SDL3: one window showing the
+/// game's picture, keyboard / mouse / gamepad input, and an audio output.
+///
+/// This is the only code in the engine that includes SDL headers. The picture
+/// is scaled to fit the window with the logical aspect ratio preserved and
+/// nearest-neighbour sampling, so the 320x200 look stays crisp.
+class sdl_platform {
+public:
+    /// Initialises SDL and opens the window and audio device.
+    /// Set SDL_VIDEODRIVER=dummy / SDL_AUDIODRIVER=dummy for headless runs.
+    static core::result<std::unique_ptr<sdl_platform>> create(const platform_config& config);
+    ~sdl_platform();
+    sdl_platform(const sdl_platform&) = delete;
+    sdl_platform& operator=(const sdl_platform&) = delete;
+
+    /// Shows an image (any size; indexed images must carry a palette).
+    core::result<void> present(const content::image& frame);
+
+    /// Collects pending input into `out` (appending). Pointer positions are
+    /// in logical coordinates. @return false once the user asked to quit.
+    bool poll(std::vector<input::input_event>& out);
+
+    /// Sets (or, with nullptr, clears) the audio source. The source must
+    /// outlive its use here; clear it before destroying the source.
+    void set_audio_source(audio::audio_source* source);
+    void set_volume(double volume);
+
+    /// Wall-clock time since SDL started, in nanoseconds.
+    std::uint64_t now_ns() const;
+
+    struct impl;  ///< SDL state; defined in sdl_platform.cpp
+
+private:
+    sdl_platform();
+    std::unique_ptr<impl> impl_;
+};
+
+}  // namespace starspeed::platform

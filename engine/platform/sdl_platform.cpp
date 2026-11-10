@@ -1,0 +1,178 @@
+#include "platform/sdl_platform.h"
+
+#include <SDL3/SDL.h>
+
+#include <atomic>
+#include <map>
+#include <vector>
+
+#include "content/convert.h"
+#include "platform/codes.h"
+
+namespace starspeed::platform {
+
+using core::errc;
+using core::fail;
+
+struct sdl_platform::impl {
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    SDL_Texture* texture = nullptr;
+    int texture_w = 0, texture_h = 0;
+    SDL_AudioStream* audio = nullptr;
+    int sample_rate = 44100;
+    std::atomic<audio::audio_source*> source{nullptr};
+    std::atomic<float> volume{1.0f};
+    std::map<SDL_JoystickID, SDL_Gamepad*> pads;
+    std::vector<std::int16_t> scratch;
+};
+
+namespace {
+
+// Called by SDL on its audio thread whenever the device wants more data.
+void SDLCALL audio_callback(void* user, SDL_AudioStream* stream, int additional, int /*total*/) {
+    auto* p = static_cast<sdl_platform::impl*>(user);
+    if (additional <= 0) return;
+    const auto samples = static_cast<std::size_t>(additional) / sizeof(std::int16_t) & ~std::size_t{1};
+    if (samples == 0) return;
+    p->scratch.assign(samples, 0);
+    if (auto* src = p->source.load()) src->render(p->scratch, p->sample_rate);
+    const float vol = p->volume.load();
+    if (vol != 1.0f) {
+        for (auto& s : p->scratch) s = static_cast<std::int16_t>(static_cast<float>(s) * vol);
+    }
+    SDL_PutAudioStreamData(stream, p->scratch.data(),
+                           static_cast<int>(p->scratch.size() * sizeof(std::int16_t)));
+}
+
+}  // namespace
+
+sdl_platform::sdl_platform() : impl_(std::make_unique<impl>()) {}
+
+sdl_platform::~sdl_platform() {
+    if (impl_->audio) SDL_DestroyAudioStream(impl_->audio);  // stops the callback first
+    for (auto& [id, pad] : impl_->pads) SDL_CloseGamepad(pad);
+    if (impl_->texture) SDL_DestroyTexture(impl_->texture);
+    if (impl_->renderer) SDL_DestroyRenderer(impl_->renderer);
+    if (impl_->window) SDL_DestroyWindow(impl_->window);
+    SDL_Quit();
+}
+
+core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_config& c) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+        return fail(errc::io, std::string("SDL_Init: ") + SDL_GetError());
+    }
+    std::unique_ptr<sdl_platform> p(new sdl_platform);
+    auto& i = *p->impl_;
+    i.sample_rate = c.sample_rate;
+
+    SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
+    flags |= SDL_WINDOW_RESIZABLE;
+    i.window = SDL_CreateWindow(c.title.c_str(), c.logical_width * c.scale,
+                                c.logical_height * c.scale, flags);
+    if (!i.window) return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
+    i.renderer = SDL_CreateRenderer(i.window, nullptr);
+    if (!i.renderer) return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
+    SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+    SDL_AudioSpec spec{SDL_AUDIO_S16, 2, c.sample_rate};
+    i.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_callback,
+                                        p->impl_.get());
+    if (!i.audio) return fail(errc::io, std::string("SDL_OpenAudioDeviceStream: ") + SDL_GetError());
+    SDL_ResumeAudioStreamDevice(i.audio);
+    return p;
+}
+
+core::result<void> sdl_platform::present(const content::image& frame) {
+    auto rgba = content::to_rgba(frame);
+    if (!rgba) return std::unexpected(rgba.error());
+    auto& i = *impl_;
+    if (!i.texture || i.texture_w != rgba->width || i.texture_h != rgba->height) {
+        if (i.texture) SDL_DestroyTexture(i.texture);
+        i.texture = SDL_CreateTexture(i.renderer, SDL_PIXELFORMAT_RGBA32,
+                                      SDL_TEXTUREACCESS_STREAMING, rgba->width, rgba->height);
+        if (!i.texture) return fail(errc::io, std::string("SDL_CreateTexture: ") + SDL_GetError());
+        SDL_SetTextureScaleMode(i.texture, SDL_SCALEMODE_NEAREST);
+        i.texture_w = rgba->width;
+        i.texture_h = rgba->height;
+    }
+    SDL_UpdateTexture(i.texture, nullptr, rgba->pixels.data(), rgba->width * 4);
+    SDL_RenderClear(i.renderer);
+    SDL_RenderTexture(i.renderer, i.texture, nullptr, nullptr);
+    SDL_RenderPresent(i.renderer);
+    return {};
+}
+
+bool sdl_platform::poll(std::vector<input::input_event>& out) {
+    using input::input_event;
+    auto& i = *impl_;
+    bool keep_running = true;
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        switch (e.type) {
+        case SDL_EVENT_QUIT:
+            keep_running = false;
+            break;
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_KEY_UP:
+            if (!e.key.repeat) {
+                out.push_back({input_event::kind::button, make_code("key", SDL_GetKeyName(e.key.key)),
+                               e.type == SDL_EVENT_KEY_DOWN, 0, 0});
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP: {
+            const char* name = e.button.button == SDL_BUTTON_LEFT     ? "left"
+                               : e.button.button == SDL_BUTTON_RIGHT  ? "right"
+                               : e.button.button == SDL_BUTTON_MIDDLE ? "middle"
+                                                                      : "other";
+            out.push_back({input_event::kind::button, make_code("mouse", name),
+                           e.type == SDL_EVENT_MOUSE_BUTTON_DOWN, 0, 0});
+            break;
+        }
+        case SDL_EVENT_MOUSE_MOTION: {
+            float lx = 0, ly = 0;
+            SDL_RenderCoordinatesFromWindow(i.renderer, e.motion.x, e.motion.y, &lx, &ly);
+            out.push_back({input_event::kind::pointer, {}, false, static_cast<int>(lx),
+                           static_cast<int>(ly)});
+            break;
+        }
+        case SDL_EVENT_GAMEPAD_ADDED:
+            if (SDL_Gamepad* g = SDL_OpenGamepad(e.gdevice.which)) i.pads[e.gdevice.which] = g;
+            break;
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (auto it = i.pads.find(e.gdevice.which); it != i.pads.end()) {
+                SDL_CloseGamepad(it->second);
+                i.pads.erase(it);
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (const char* name = SDL_GetGamepadStringForButton(
+                    static_cast<SDL_GamepadButton>(e.gbutton.button))) {
+                out.push_back({input_event::kind::button, make_code("pad", name),
+                               e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN, 0, 0});
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return keep_running;
+}
+
+void sdl_platform::set_audio_source(audio::audio_source* source) {
+    impl_->source.store(source);
+    // The callback may be mid-render; locking the stream waits for it to finish.
+    SDL_LockAudioStream(impl_->audio);
+    SDL_UnlockAudioStream(impl_->audio);
+}
+
+void sdl_platform::set_volume(double volume) {
+    impl_->volume.store(static_cast<float>(volume < 0 ? 0 : volume > 1 ? 1 : volume));
+}
+
+std::uint64_t sdl_platform::now_ns() const { return SDL_GetTicksNS(); }
+
+}  // namespace starspeed::platform

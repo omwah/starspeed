@@ -1,0 +1,66 @@
+// Runs the SDL platform layer with SDL's dummy video and audio drivers, so it
+// works on machines with no display or sound card.
+#include <gtest/gtest.h>
+
+#include <atomic>
+#include <cstdlib>
+#include <thread>
+
+#include "platform/sdl_platform.h"
+
+using namespace starspeed;
+
+namespace {
+
+class silence final : public audio::audio_source {
+public:
+    void render(std::span<std::int16_t> frames, int) override {
+        rendered += frames.size();
+        for (auto& s : frames) s = 0;
+    }
+    std::atomic<std::size_t> rendered{0};
+};
+
+class platform_headless : public ::testing::Test {
+protected:
+    void SetUp() override {
+        setenv("SDL_VIDEODRIVER", "dummy", 1);
+        setenv("SDL_AUDIODRIVER", "dummy", 1);
+    }
+};
+
+}  // namespace
+
+TEST_F(platform_headless, opens_presents_and_polls) {
+    auto p = platform::sdl_platform::create({});
+    ASSERT_TRUE(p) << p.error().message;
+
+    content::image frame;
+    frame.width = 320;
+    frame.height = 200;
+    frame.pixels.assign(320 * 200, 7);
+    frame.pal = content::palette{};
+    EXPECT_TRUE((*p)->present(frame));
+
+    content::image bad;
+    bad.width = 2;
+    bad.height = 2;
+    EXPECT_FALSE((*p)->present(bad));  // wrong size and no palette
+
+    std::vector<input::input_event> events;
+    EXPECT_TRUE((*p)->poll(events));  // nothing asked to quit
+    EXPECT_GT((*p)->now_ns(), 0u);
+}
+
+TEST_F(platform_headless, pulls_audio_from_the_source) {
+    auto p = platform::sdl_platform::create({});
+    ASSERT_TRUE(p) << p.error().message;
+    silence src;
+    (*p)->set_audio_source(&src);
+    (*p)->set_volume(0.5);
+    for (int i = 0; i < 100 && src.rendered == 0; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    (*p)->set_audio_source(nullptr);
+    EXPECT_GT(src.rendered.load(), 0u);
+}
