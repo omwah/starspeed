@@ -110,6 +110,16 @@ std::pair<int, int> starmap_screen::project(const star_system_info& s) const {
     return {left + static_cast<int>(fx * (right - left)), bottom - static_cast<int>(fy * (bottom - top))};
 }
 
+bool starmap_screen::select(entt::entity system) {
+    for (std::size_t i = 0; i < systems_.size(); ++i) {
+        if (systems_[i] == system) {
+            selected_ = i;
+            return true;
+        }
+    }
+    return false;
+}
+
 void starmap_screen::move_cursor(int dx, int dy) {
     if (systems_.empty()) return;
     const auto [hx, hy] = project(env_.world.get<star_system_info>(systems_[selected_]));
@@ -173,13 +183,16 @@ void starmap_screen::draw(screen_context& ctx) {
 
 // ------------------------------------------------------------------ system
 
-system_screen::system_screen(environment env, entt::entity system, talk_factory talk)
-    : env_(env), system_(system), talk_(std::move(talk)) {
+system_screen::system_screen(environment env, entt::entity system, talk_factory talk, trade_factory trade)
+    : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)) {
     const auto& s = env_.world.get<star_system_info>(system_);
     owner_ = s.race;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
-    menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_}, {"LEAVE", true}});
-    menu_.select(can_talk_ ? 0 : 1);
+    can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
+    menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_},
+                     {"TRADE WITH " + race_name(env_.strings, owner_), can_trade_},
+                     {"LEAVE", true}});
+    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : 2);
 }
 
 screen_action system_screen::update(screen_context& ctx) {
@@ -189,7 +202,11 @@ screen_action system_screen::update(screen_context& ctx) {
         if (menu_.selected() == 0 && can_talk_) {
             if (auto next = talk_(owner_)) return screen_action::push(std::move(next));
         }
-        return screen_action::pop();
+        if (menu_.selected() == 1 && can_trade_) {
+            if (auto next = trade_(owner_)) return screen_action::push(std::move(next));
+        }
+        if (menu_.selected() == 2) return screen_action::pop();
+        return screen_action::none();
     case ui::menu::result::none: break;
     }
     return screen_action::none();
@@ -264,6 +281,142 @@ void dialog_screen::draw(screen_context& ctx) {
     }
     ui::draw_frame(r, {}, {12, 112, 296, 80}, ctx.colors.frame);
     menu_.draw(r, {}, ctx.font, ctx.colors, 20, 118, 276, ctx.line_height);
+}
+
+
+// ------------------------------------------------------------------- trade
+
+namespace {
+
+const char* status_message(trade::status st) {
+    switch (st) {
+    case trade::status::ok: return "";
+    case trade::status::invalid_item: return "NOT TRADABLE";
+    case trade::status::not_traded: return "THEY WILL NOT TRADE THAT";
+    case trade::status::none_left: return "NONE LEFT TO OFFER";
+    case trade::status::table_full: return "THE TABLE IS FULL";
+    case trade::status::fuel_unavailable: return "NO FUEL TO SPARE";
+    }
+    return "";
+}
+
+}  // namespace
+
+trade_screen::trade_screen(const content::string_table& strings, std::string race, const trade::price_row& prices,
+                           trade::ship_cargo& cargo, std::function<void(const trade::deal&)> on_deal)
+    : strings_(strings), race_(std::move(race)), cargo_(&cargo), session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)) {}
+
+std::string trade_screen::item_name(int item) const { return strings_.get("item.name." + std::to_string(item)); }
+
+std::vector<int> trade_screen::left_items() const {
+    std::vector<int> out;
+    const int first = category_ == trade::category::components ? 0 : trade::first_resource;
+    const int last = category_ == trade::category::components ? trade::component_count : trade::item_count;
+    for (int i = first; i < last; ++i) {
+        if (session_.race_buys(i) && session_.committed().count(i) > 0) out.push_back(i);
+    }
+    return out;
+}
+
+std::vector<int> trade_screen::right_items() const {
+    std::vector<int> out;
+    const int first = category_ == trade::category::components ? 0 : trade::first_resource;
+    const int last = category_ == trade::category::components ? trade::fuel_item + 1 : trade::item_count;
+    for (int i = first; i < last; ++i) {
+        if (session_.prices().sells[static_cast<std::size_t>(i)] != 0) out.push_back(i);
+    }
+    return out;
+}
+
+screen_action trade_screen::update(screen_context& ctx) {
+    const auto left = left_items();
+    const auto right = right_items();
+    if (!left.empty()) left_cursor_ = std::min(left_cursor_, left.size() - 1);
+    if (!right.empty()) right_cursor_ = std::min(right_cursor_, right.size() - 1);
+    auto& cursor = on_right_ ? right_cursor_ : left_cursor_;
+    const auto& list = on_right_ ? right : left;
+
+    if (ctx.input.pressed("ui.back")) return screen_action::pop();
+    if (ctx.input.pressed("ui.left")) on_right_ = false;
+    if (ctx.input.pressed("ui.right")) on_right_ = true;
+    if (ctx.input.pressed("ui.up") && cursor > 0) --cursor;
+    if (ctx.input.pressed("ui.down") && !list.empty() && cursor + 1 < list.size()) ++cursor;
+    if (ctx.input.pressed("trade.category")) {
+        category_ = category_ == trade::category::components ? trade::category::resources : trade::category::components;
+        left_cursor_ = right_cursor_ = 0;
+        message_.clear();
+    }
+    if (ctx.input.pressed("ui.select") && !list.empty()) {
+        const int item = list[cursor];
+        message_ = status_message(on_right_ ? session_.request(item) : session_.offer(item));
+    }
+    if (ctx.input.pressed("trade.cancel")) {
+        session_.cancel(category_);
+        message_ = "TABLE CLEARED";
+    }
+    if (ctx.input.pressed("trade.accept")) {
+        const auto d = session_.accept(category_);
+        if (d.accepted) {
+            cargo_->goods = session_.committed();
+            cargo_->fuel = session_.fuel_level();
+            message_ = d.refilled_fuel ? "DEAL DONE - TANK FILLED" : "DEAL DONE";
+            if (on_deal_) on_deal_(d);
+        } else {
+            message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
+        }
+    }
+    return screen_action::none();
+}
+
+void trade_screen::draw(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    r.clear(0, ctx.colors.background);
+    const bool comps = category_ == trade::category::components;
+    draw_centered(ctx, 4, "TRADE WITH " + race_ + (comps ? " - COMPONENTS" : " - RESOURCES"), ctx.colors.highlight);
+    ui::draw_frame(r, {}, {6, 14, 150, 110}, on_right_ ? ctx.colors.frame : ctx.colors.highlight);
+    ui::draw_frame(r, {}, {164, 14, 150, 110}, on_right_ ? ctx.colors.highlight : ctx.colors.frame);
+    draw_text(ctx, 10, 17, "YOU OFFER", ctx.colors.dim);
+    draw_text(ctx, 168, 17, "THEY SELL", ctx.colors.dim);
+
+    auto draw_list = [&](const std::vector<int>& items, std::size_t cursor, bool active, int x, bool selling) {
+        // Show a window of eight rows around the cursor.
+        const std::size_t first = cursor >= 8 ? cursor - 7 : 0;
+        for (std::size_t i = first; i < items.size() && i < first + 8; ++i) {
+            const int item = items[i];
+            const int y = 28 + static_cast<int>(i - first) * ctx.line_height;
+            std::string line = item_name(item);
+            if (line.size() > 17) line.resize(17);
+            const int price = selling ? session_.prices().sells[static_cast<std::size_t>(item)] : session_.prices().buys[static_cast<std::size_t>(item)];
+            const std::string tail = selling ? " " + std::to_string(price) : " x" + std::to_string(session_.available(item)) + " " + std::to_string(price);
+            const bool usable = selling ? session_.race_sells(item) : session_.available(item) > 0;
+            const bool here = active && i == cursor;
+            if (here) r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace}, {x - 2, y - 1, 146, ctx.line_height});
+            render::text_style st;
+            st.fg = here ? ctx.colors.highlight_text : usable ? ctx.colors.text : ctx.colors.dim;
+            r.draw_text({}, ctx.font, st, x, y, line);
+            r.draw_text({}, ctx.font, st, x + 150 - 8 - r.text_width(ctx.font, tail), y, tail);
+        }
+        if (items.empty()) draw_text(ctx, x, 28, "NOTHING", ctx.colors.dim);
+    };
+    draw_list(left_items(), left_cursor_, !on_right_, 10, false);
+    draw_list(right_items(), right_cursor_, on_right_, 168, true);
+
+    const int offered = session_.offered_value(category_), requested = session_.requested_value(category_);
+    draw_text(ctx, 10, 128, "ON THE TABLE:  YOU OFFER " + std::to_string(offered) + "   THEY ASK " + std::to_string(requested),
+              session_.acceptable(category_) ? ctx.colors.highlight : ctx.colors.text);
+    auto names = [&](const std::vector<int>& items) {
+        std::string out;
+        for (int item : items) out += (out.empty() ? "" : ", ") + item_name(item);
+        return out.empty() ? std::string("-") : out;
+    };
+    const auto offered_line = "GIVE: " + names(session_.offered(category_));
+    const auto requested_line = "GET: " + names(session_.requested(category_));
+    draw_text(ctx, 10, 140, offered_line.substr(0, 64), ctx.colors.dim);
+    draw_text(ctx, 10, 150, requested_line.substr(0, 64), ctx.colors.dim);
+    draw_text(ctx, 10, 166, "CASINGS: " + std::to_string(session_.available(trade::currency_item)) + "   FUEL: " + std::to_string(session_.fuel_level()),
+              ctx.colors.text);
+    draw_text(ctx, 10, 178, message_, ctx.colors.highlight);
+    draw_text(ctx, 10, 190, "ENTER PUT  A DEAL  C CLEAR  TAB SWITCH  ESC BACK", ctx.colors.dim);
 }
 
 }  // namespace starspeed::games::screens

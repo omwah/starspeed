@@ -20,5 +20,5 @@ target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation st
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
 
 add_executable(starspeed_slice_tests assets/slice_test.cpp)
-target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_lightspeed starspeed::formats GTest::gtest_main)
+target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_trade starspeed::game_lightspeed starspeed::formats GTest::gtest_main)
 gtest_discover_tests(starspeed_slice_tests DISCOVERY_MODE PRE_TEST)

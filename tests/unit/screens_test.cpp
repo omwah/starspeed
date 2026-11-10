@@ -240,3 +240,140 @@ TEST(session, tap_presses_for_exactly_one_tick) {
     auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
     EXPECT_TRUE(map->selected() == f.systems[1]);
 }
+
+// ------------------------------------------------------------------- trade
+
+namespace {
+
+trade::price_row sample_prices() {
+    trade::price_row r;
+    r.sells[0] = 3, r.sells[5] = 2, r.sells[trade::fuel_item] = 1, r.sells[20] = 2;
+    r.buys[1] = 2, r.buys[17] = 1, r.buys[19] = 3;
+    return r;
+}
+
+struct trade_fixture {
+    content::string_table strings;
+    trade::ship_cargo cargo;
+    session s{make_font(), ui::default_bindings()};
+    std::vector<trade::deal> deals;
+    trade_fixture() {
+        for (int i = 0; i < trade::item_count; ++i) strings.set("item.name." + std::to_string(i), "ITEM " + std::to_string(i));
+        cargo.goods.components[17] = 10;
+        cargo.goods.components[1] = 2;
+        cargo.goods.resources[0] = 4;
+        cargo.fuel = 100;
+        s.screens().push(std::make_unique<screens::trade_screen>(strings, "FEL", sample_prices(), cargo, [this](const trade::deal& d) { deals.push_back(d); }));
+    }
+    screens::trade_screen& screen() { return *dynamic_cast<screens::trade_screen*>(s.screens().top()); }
+};
+
+}  // namespace
+
+TEST(trade_screen, lists_what_can_be_traded_and_puts_items_on_the_table) {
+    trade_fixture f;
+    f.s.tap("key:return");                      // left list, first item the race buys and the player has: item 1
+    EXPECT_EQ(f.screen().session().offered(trade::category::components), (std::vector<int>{1}));
+    f.s.tap("key:down");
+    f.s.tap("key:return");                      // item 17
+    EXPECT_EQ(f.screen().session().offered(trade::category::components), (std::vector<int>{1, 17}));
+    f.s.tap("key:right");
+    f.s.tap("key:return");                      // the right list starts with item 0
+    EXPECT_EQ(f.screen().session().requested(trade::category::components), (std::vector<int>{0}));
+    EXPECT_EQ(f.screen().session().offered_value(trade::category::components), 3);
+}
+
+TEST(trade_screen, a_settled_deal_updates_the_cargo) {
+    trade_fixture f;
+    f.s.tap("key:right");
+    f.s.tap("key:return");                      // request item 0 (costs 3)
+    f.s.tap("key:left");
+    for (int i = 0; i < 3; ++i) {               // offer item 1 (pays 2), then two casings (1 each)
+        f.s.tap("key:return");
+        if (i == 0) f.s.tap("key:down");
+    }
+    f.s.tap("key:a");
+    ASSERT_EQ(f.deals.size(), 1u);
+    EXPECT_TRUE(f.deals[0].accepted);
+    EXPECT_EQ(f.cargo.goods.components[0], 1);
+    EXPECT_EQ(f.cargo.goods.components[1], 1);
+    EXPECT_EQ(f.cargo.goods.components[17], 8);
+    EXPECT_EQ(f.cargo.fuel, 100);
+}
+
+TEST(trade_screen, a_deal_that_is_not_worth_it_is_refused) {
+    trade_fixture f;
+    f.s.tap("key:right");
+    f.s.tap("key:return");                      // request item 0 (3) with nothing offered
+    f.s.tap("key:a");
+    EXPECT_TRUE(f.deals.empty());
+    EXPECT_EQ(f.cargo.goods.components[0], 0);
+    f.s.tap("key:c");                           // clearing the table empties it
+    EXPECT_TRUE(f.screen().session().requested(trade::category::components).empty());
+}
+
+TEST(trade_screen, tab_switches_to_resources_and_fuel_can_be_bought) {
+    trade_fixture f;
+    f.s.tap("key:tab");
+    f.s.tap("key:return");                      // offer resource 19 (pays 3)
+    f.s.tap("key:right");
+    f.s.tap("key:return");                      // request resource 20 (costs 2)
+    f.s.tap("key:a");
+    ASSERT_EQ(f.deals.size(), 1u);
+    EXPECT_EQ(f.cargo.goods.resources[0], 3);
+    EXPECT_EQ(f.cargo.goods.resources[1], 1);
+
+    f.s.tap("key:tab");                         // back to components: fuel is the last thing on the right
+    f.s.tap("key:right");
+    for (int i = 0; i < 6; ++i) f.s.tap("key:down");   // down to fuel
+    f.s.tap("key:return");
+    f.s.tap("key:left");
+    f.s.tap("key:return");                      // offer item 1 (pays 2, costs 1)
+    f.s.tap("key:a");
+    ASSERT_EQ(f.deals.size(), 2u);
+    EXPECT_TRUE(f.deals[1].refilled_fuel);
+    EXPECT_EQ(f.cargo.fuel, trade::full_fuel);
+}
+
+TEST(trade_screen, escape_leaves_without_committing_the_table) {
+    trade_fixture f;
+    f.s.tap("key:return");                      // an offer on the table
+    f.s.tap("key:escape");
+    EXPECT_TRUE(f.s.screens().empty());
+    EXPECT_EQ(f.cargo.goods.components[1], 2);
+}
+
+TEST(trade_screen, draws_without_trouble) {
+    trade_fixture f;
+    f.s.tap("key:return");
+    const auto& frame = f.s.draw();
+    EXPECT_TRUE(frame.valid());
+}
+
+TEST(system_screen, offers_trade_with_a_race_that_trades) {
+    fixture f;
+    f.s.screens().push(std::make_unique<screens::starmap_screen>(
+        f.env(), f.systems, [&f](entt::entity e) {
+            return std::make_unique<screens::system_screen>(
+                f.env(), e, nullptr, [](int race) -> std::unique_ptr<ui::screen> {
+                    if (race != 5) return nullptr;
+                    static content::string_table strings;
+                    static trade::ship_cargo cargo;
+                    return std::make_unique<screens::trade_screen>(strings, "FEL", sample_prices(), cargo);
+                });
+        }));
+    f.s.tap("key:right");                        // EAST: race 5
+    f.s.tap("key:return");
+    ASSERT_EQ(f.s.screens().size(), 2u);
+    f.s.tap("key:return");                       // the cursor starts on TRADE
+    EXPECT_EQ(f.s.screens().size(), 3u);
+}
+
+TEST(starmap, select_puts_the_cursor_on_a_system) {
+    fixture f;
+    f.s.screens().push(f.chart());
+    auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
+    EXPECT_TRUE(map->select(f.systems[3]));
+    EXPECT_TRUE(map->selected() == f.systems[3]);
+    EXPECT_FALSE(map->select(entt::null));
+}

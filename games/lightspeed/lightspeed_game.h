@@ -11,6 +11,7 @@
 #include "core/error.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
+#include "games/common/trade/trade_components.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -46,6 +47,7 @@ private:
     std::shared_ptr<const content::image> backdrop();
     std::unique_ptr<ui::screen> make_chart();
     std::unique_ptr<ui::screen> make_conversation(int race);
+    std::unique_ptr<ui::screen> make_trade(int race);
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
@@ -55,6 +57,8 @@ private:
     entt::registry world_;
     save::component_serializers serializers_;
     std::map<int, std::shared_ptr<const dialog::graph>> conversations_;  // by race number
+    std::vector<trade::price_row> prices_;       ///< one per race, from the program file (race number - 2)
+    trade::holdings starting_goods_;              ///< what a new game's ship carries
     std::shared_ptr<const content::image> backdrop_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;

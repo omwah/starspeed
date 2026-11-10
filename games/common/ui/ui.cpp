@@ -12,6 +12,9 @@ input::bindings default_bindings() {
     b.set("ui.right", {"key:right", "pad:dpad_right"});
     b.set("ui.select", {"key:return", "key:space", "pad:south", "mouse:left"});
     b.set("ui.back", {"key:escape", "pad:east", "mouse:right"});
+    b.set("trade.accept", {"key:a", "pad:north"});
+    b.set("trade.cancel", {"key:c", "pad:west"});
+    b.set("trade.category", {"key:tab", "pad:right_shoulder"});
     b.set("game.save", {"key:f5"});
     b.set("game.load", {"key:f9"});
     return b;

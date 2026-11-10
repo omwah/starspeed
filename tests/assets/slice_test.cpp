@@ -146,3 +146,88 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_TRUE(session2.screens().empty());
     fs::remove_all(save_dir);
 }
+
+namespace {
+
+/// Steers the chart cursor to a named system with the arrow keys (bounded).
+bool go_to(games::session& session, games::lightspeed::lightspeed_game& game, const std::string& name) {
+    auto& world = game.world();
+    entt::entity target = entt::null;
+    for (auto e : world.view<games::star_system_info>()) {
+        if (world.get<games::star_system_info>(e).name == name) target = e;
+    }
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    if (target == entt::null || !chart) return false;
+    return chart->select(target);
+}
+
+}  // namespace
+
+TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a_save) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty()) GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_trade_slice_test";
+    fs::remove_all(save_dir);
+
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");                       // enter the first cluster
+    const auto player = *game.value()->world().view<games::player_tag>().begin();
+    const auto& start = game.value()->world().get<games::trade::ship_cargo>(player);
+    EXPECT_EQ(start.goods.count(games::trade::currency_item), 15);   // the program's starting grid
+    EXPECT_EQ(start.fuel, games::trade::full_fuel);
+
+    ASSERT_TRUE(go_to(session, *game.value(), "BROODMASTER HOME"));
+    session.tap("key:return");                       // the system page
+    ASSERT_EQ(session.screens().size(), 3u);
+    session.tap("key:return");                       // TALK is not available yet, so the cursor starts on TRADE
+    ASSERT_EQ(session.screens().size(), 4u);
+    shot(session, "9_trade");
+
+    auto* table = dynamic_cast<games::screens::trade_screen*>(session.screens().top());
+    ASSERT_NE(table, nullptr);
+    // Ask for the first thing the Broodmasters sell; pay with data casings, one unit at a time.
+    session.tap("key:right");
+    session.tap("key:return");
+    ASSERT_EQ(table->session().requested(games::trade::category::components).size(), 1u);
+    const int wanted = table->session().requested(games::trade::category::components)[0];
+    const int price = table->session().prices().sells[static_cast<std::size_t>(wanted)];
+    ASSERT_GT(price, 0);
+    session.tap("key:left");
+    int pay = 0;
+    for (int i = 0; i < price + 3 && !table->session().acceptable(games::trade::category::components); ++i, ++pay) session.tap("key:return");
+    EXPECT_TRUE(table->session().acceptable(games::trade::category::components));
+    shot(session, "10_trade_offer");
+    session.tap("key:a");                            // settle the deal
+    shot(session, "11_trade_done");
+
+    const auto& cargo = game.value()->world().get<games::trade::ship_cargo>(player);
+    EXPECT_EQ(cargo.goods.count(wanted), 1);
+    EXPECT_EQ(cargo.goods.count(games::trade::currency_item), 15 - pay);
+    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("trade.deals"), 1);
+
+    // Leave, save, and load into a new game: the cargo is still there.
+    session.tap("key:escape");
+    session.tap("key:escape");
+    session.tap("key:f5");
+    auto game2 = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game2);
+    games::session session2(game2.value()->font(), games::ui::default_bindings());
+    session2.screens().push(game2.value()->make_title_screen());
+    session2.tap("key:down");
+    session2.tap("key:down");
+    session2.tap("key:return");
+    ASSERT_EQ(session2.screens().size(), 2u);
+    const auto p2 = *game2.value()->world().view<games::player_tag>().begin();
+    const auto& cargo2 = game2.value()->world().get<games::trade::ship_cargo>(p2);
+    EXPECT_EQ(cargo2.goods.count(wanted), 1);
+    EXPECT_EQ(cargo2.goods.count(games::trade::currency_item), 15 - pay);
+    fs::remove_all(save_dir);
+}

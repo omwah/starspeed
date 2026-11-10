@@ -21,7 +21,7 @@ target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed:
 add_library(starspeed_game_screens STATIC common/screens/screens.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog)
+target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade)
 
 add_library(starspeed_game_session STATIC common/session.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)
@@ -37,7 +37,7 @@ target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR
 target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save)
 
-add_library(starspeed_game_trade STATIC common/trade/trade.cpp)
+add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/trade_components.cpp)
 add_library(starspeed::game_trade ALIAS starspeed_game_trade)
 target_include_directories(starspeed_game_trade PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_trade PUBLIC starspeed::core)
+target_link_libraries(starspeed_game_trade PUBLIC starspeed::core starspeed::save)

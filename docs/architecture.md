@@ -41,12 +41,12 @@ M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in pla
 | `audio` | OPL2 synth on vendored ymfm, `sound_driver` interface |
 | `save` | versioned JSON saves with per-component serializers |
 | `platform` | SDL3 window, input events, gamepads, audio output |
-| `games/common` | animation interpreter, world components, UI toolkit, screens, dialog engine, session |
+| `games/common` | animation interpreter, world components, trade model, UI toolkit, screens, dialog engine, session |
 | `games/lightspeed` | the Lightspeed pack: manifest, sample conversation, game wiring |
 | `app/starspeed` | the launcher |
 
 Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
 
-Not done yet: trade and the rest of the game rules, the original sound sequencer, the 3D model
+Not done yet: flight, combat and the rest of the game rules, the original sound sequencer, the 3D model
 structure, dialogue record tables, original save files (M4), Hyperspeed (M5), data and script mods (M6),
 plugins (M7).

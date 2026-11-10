@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 
+#include <algorithm>
 #include <fstream>
 
 #include "formats/original/bin.h"
@@ -54,6 +55,24 @@ core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::
     if (!content) return std::unexpected(content.error());
     g->strings_ = std::move(content->strings);
 
+    // Trade: each race's price row, and the ship's starting cargo from the program's initial grid.
+    if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
+        for (const auto& row : it->second) {
+            auto parsed = trade::price_row::from_bytes(row);
+            if (!parsed) return std::unexpected(parsed.error());
+            g->prices_.push_back(*parsed);
+        }
+    }
+    if (auto grid = content->blobs.find("trade.start_grid"); grid != content->blobs.end() && !grid->second.empty()) {
+        const auto& bytes = grid->second[0];
+        const auto& slots = content->tables["trade.item_slot"];
+        for (std::size_t item = 0; item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size(); ++item) {
+            const auto group = static_cast<std::size_t>(slots.integer(item, "group")), slot = static_cast<std::size_t>(slots.integer(item, "slot"));
+            const std::size_t at = group * 22 + slot * 2;
+            if (at + 1 < bytes.size()) g->starting_goods_.components[item] = bytes[at] | bytes[at + 1] << 8;
+        }
+    }
+
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = read_file(files, "space.fnt");
     if (!fnt_bytes) return std::unexpected(fnt_bytes.error());
@@ -71,6 +90,7 @@ core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::
         g->conversations_[race_fel] = std::make_shared<const dialog::graph>(std::move(*graph));
     }
     g->serializers_ = world_serializers();
+    trade::add_cargo_serializer(g->serializers_);
     return g;
 }
 
@@ -107,7 +127,8 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     if (!cluster) return nullptr;
     world_.clear();
     const auto systems = spawn_cluster(world_, *cluster);
-    ensure_player(world_, systems.empty() ? entt::null : systems.front());
+    const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
+    world_.emplace_or_replace<trade::ship_cargo>(player, trade::ship_cargo{starting_goods_, trade::full_fuel});
     current_cluster_ = cluster_index;
     ticks_ = 0;
     return make_chart();
@@ -123,7 +144,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> {
             return std::make_unique<screens::system_screen>(screens::environment{world_, strings_}, system,
-                                                           [this](int race) { return make_conversation(race); });
+                                                           [this](int race) { return make_conversation(race); },
+                                                           [this](int race) { return make_trade(race); });
         },
         [this] { (void)save_game(); });
 }
@@ -134,6 +156,23 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     const auto player = ensure_player(world_);
     return std::make_unique<screens::dialog_screen>(it->second, world_.get<variables>(player).values, strings_,
                                                     screens::race_name(strings_, race));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
+    // A race's price row is indexed by its number less 2 (the first alien race is number 2).
+    const int row = race - 2;
+    if (row < 0 || static_cast<std::size_t>(row) >= prices_.size()) return nullptr;
+    const auto& prices = prices_[static_cast<std::size_t>(row)];
+    const bool trades = std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
+                        std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
+    if (!trades) return nullptr;
+    const auto player = ensure_player(world_);
+    if (!world_.all_of<trade::ship_cargo>(player)) world_.emplace<trade::ship_cargo>(player, trade::ship_cargo{starting_goods_, trade::full_fuel});
+    return std::make_unique<screens::trade_screen>(strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player),
+                                                  [this](const trade::deal&) {
+                                                      auto& vars = world_.get<variables>(ensure_player(world_)).values;
+                                                      ++vars["trade.deals"];
+                                                  });
 }
 
 core::result<void> lightspeed_game::save_game() {

@@ -10,6 +10,8 @@
 
 #include "content/content.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/trade/trade.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
 
 namespace starspeed::games {
@@ -63,6 +65,8 @@ public:
     void draw(screen_context& ctx) override;
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
+    /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this chart.
+    bool select(entt::entity system);
 
 private:
     void move_cursor(int dx, int dy);
@@ -82,7 +86,9 @@ class system_screen final : public screen {
 public:
     /// Makes the conversation screen for a race, or null if that race has nobody to talk to yet.
     using talk_factory = std::function<std::unique_ptr<screen>(int race)>;
-    system_screen(environment env, entt::entity system, talk_factory talk);
+    /// Makes the trading screen for a race, or null if that race does not trade.
+    using trade_factory = std::function<std::unique_ptr<screen>(int race)>;
+    system_screen(environment env, entt::entity system, talk_factory talk, trade_factory trade = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -91,9 +97,43 @@ private:
     environment env_;
     entt::entity system_;
     talk_factory talk_;
+    trade_factory trade_;
     ui::menu menu_;
-    bool can_talk_ = false;
+    bool can_talk_ = false, can_trade_ = false;
     int owner_ = 0;
+};
+
+/// The trading table with one race: the player's items on the left, the race's on the right.
+///
+/// Keys: Up/Down move in a list, Left/Right switch lists, Enter puts one unit on the table (an offer
+/// from the left list, a request from the right), A settles the deal, C clears the table, Tab switches
+/// between components and resources, Escape leaves.
+class trade_screen final : public screen {
+public:
+    /// @param cargo  the player's cargo, updated when a deal is settled
+    /// @param on_deal called after each settled deal
+    trade_screen(const content::string_table& strings, std::string race, const trade::price_row& prices, trade::ship_cargo& cargo,
+                 std::function<void(const trade::deal&)> on_deal = nullptr);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    const trade::session& session() const { return session_; }
+
+private:
+    std::vector<int> left_items() const;
+    std::vector<int> right_items() const;
+    std::string item_name(int item) const;
+
+    const content::string_table& strings_;
+    std::string race_;
+    trade::ship_cargo* cargo_;
+    trade::session session_;
+    std::function<void(const trade::deal&)> on_deal_;
+    trade::category category_ = trade::category::components;
+    bool on_right_ = false;
+    std::size_t left_cursor_ = 0, right_cursor_ = 0;
+    std::string message_;
 };
 
 /// Runs a conversation: shows what is said and offers the choices that are available.
