@@ -3,11 +3,14 @@
 #include "content/content.h"
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
+#include "formats/original/model.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
 
+#include <array>
 #include <entt/entt.hpp>
 #include <functional>
 #include <map>
@@ -92,8 +95,10 @@ public:
     using talk_factory = std::function<std::unique_ptr<screen>(int race)>;
     /// Makes the trading screen for a race, or null if that race does not trade.
     using trade_factory = std::function<std::unique_ptr<screen>(int race)>;
+    /// Makes the ship viewer, or null if there are no models.
+    using ship_factory = std::function<std::unique_ptr<screen>()>;
     system_screen(environment env, entt::entity system, talk_factory talk,
-                  trade_factory trade = nullptr);
+                  trade_factory trade = nullptr, ship_factory ships = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -103,6 +108,7 @@ private:
     entt::entity system_;
     talk_factory talk_;
     trade_factory trade_;
+    ship_factory ships_;
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
     int owner_ = 0;
@@ -140,6 +146,36 @@ private:
     dialog::conversation_runner runner_;
     ui::menu menu_;
     std::size_t option_count_ = 0;
+};
+
+/// A 3D ship on a black field, turned with the arrow keys; Enter shows the next object of the
+/// catalog.
+class ship_view_screen final : public screen {
+public:
+    struct assets {
+        std::shared_ptr<const formats::model_catalog> models;
+        std::shared_ptr<const space3d::trig> trig;
+        content::palette palette; ///< the whole 256-colour palette the ships are drawn with
+        std::array<std::uint8_t, 256> colours{}; ///< a model's colour number -> palette index
+        std::string title;
+    };
+    explicit ship_view_screen(assets a);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    std::size_t object() const { return object_; }
+    std::uint16_t yaw() const { return yaw_; }
+    std::uint16_t pitch() const { return pitch_; }
+
+private:
+    assets assets_;
+    std::size_t object_ = 0;
+    std::uint16_t yaw_ = 0x2000, pitch_ = 0x0800;
+    bool palette_set_ = false;
+    std::vector<content::rgb> saved_; ///< the entries the ship palette replaced
+    space3d::object_renderer renderer_;
+    std::vector<std::uint8_t> picture_;
 };
 
 /// The trading table with one race: the player's items on the left, the race's on the right.

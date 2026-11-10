@@ -2,6 +2,7 @@
 
 #include "content/cluster.h"
 #include "content/content.h"
+#include "content/tables.h"
 #include "core/error.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace starspeed::games::lightspeed {
 
@@ -47,9 +49,11 @@ private:
     std::shared_ptr<const content::image> backdrop();
     std::unique_ptr<ui::screen> make_chart();
     std::unique_ptr<ui::screen> make_conversation(int race);
+    void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int race);
+    std::unique_ptr<ui::screen> make_ship_view();
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
@@ -65,6 +69,8 @@ private:
         prices_;                     ///< one per race, from the program file (race number - 2)
     trade::holdings starting_goods_; ///< what a new game's ship carries
     std::shared_ptr<const content::image> backdrop_;
+    /// What the ship viewer needs; empty if the models or palette are missing.
+    std::optional<screens::ship_view_screen::assets> ship_assets_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;
 };

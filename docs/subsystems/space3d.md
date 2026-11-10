@@ -35,3 +35,12 @@ Deviations and gaps:
 - Outlined polygons (the original's optional outline mode) and models whose vertices are indices into a
   table the game provides are not drawn yet.
 - Only the VGA colour model is implemented (shaded ramps of 32 colours).
+
+## The ship viewer
+
+The system page has a VIEW SHIP entry that opens `ship_view_screen`: the player's ship catalog
+(`us3d.zdt`) drawn with its own palette (`pal3d.cat`, member `US3D.PAL`) and colour table. The arrows
+turn the model, Enter steps through the catalog, Esc returns. The colour table and the trigonometry
+tables come from the program file through the manifest (`ship.colours`, `math.*`). The viewer replaces
+the palette entries below 240 while it is open and puts them back on exit. Race-specific ship colours
+(`ship.race_colours`) are extracted but not used yet.

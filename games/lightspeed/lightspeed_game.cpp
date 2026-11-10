@@ -1,9 +1,11 @@
 #include "games/lightspeed/lightspeed_game.h"
 
 #include "formats/original/bin.h"
+#include "formats/original/cat.h"
 #include "formats/original/cluster.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
+#include "formats/original/packed.h"
 #include "formats/original/pic.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_save.h"
@@ -11,6 +13,7 @@
 #include "import/manifest.h"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <sstream>
 
@@ -118,10 +121,71 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
         g->conversations_[race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
+    g->load_ship_assets(*content);
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
     survey::add_mining_serializer(g->serializers_);
     return g;
+}
+
+/// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.
+/// Missing pieces just leave the ship viewer out.
+void lightspeed_game::load_ship_assets(const content::game_content& content) {
+    auto blob = [&](const char* id) -> const std::vector<core::byte_vector>* {
+        const auto it = content.blobs.find(id);
+        return it == content.blobs.end() ? nullptr : &it->second;
+    };
+    const auto* tables = blob("math.tables");
+    const auto* octants = blob("math.octants");
+    const auto* colours = blob("ship.colours");
+    if (!tables || !octants || !colours || octants->empty() || colours->empty())
+        return;
+    core::byte_vector table_bytes;
+    for (const auto& part : *tables)
+        table_bytes.insert(table_bytes.end(), part.begin(), part.end());
+    if (table_bytes.size() < 0x3C00 || (*octants)[0].size() < 32 || (*colours)[0].size() < 256)
+        return;
+    std::array<std::uint16_t, 16> octant_table{};
+    for (std::size_t i = 0; i < 16; ++i)
+        octant_table[i] =
+            static_cast<std::uint16_t>((*octants)[0][i * 2] | (*octants)[0][i * 2 + 1] << 8);
+
+    auto models_file = files_->read("us3d.zdt");
+    auto palettes_file = files_->read("pal3d.cat");
+    if (!models_file || !palettes_file)
+        return;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    auto members = formats::parse_cat(*palettes_file);
+    if (!catalog || !members)
+        return;
+    for (const auto& member : *members) {
+        std::string name = member.name;
+        for (auto& c : name)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name != "US3D.PAL")
+            continue;
+        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
+        if (!pic || !pic->palette)
+            return;
+        screens::ship_view_screen::assets a;
+        a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        a.trig = std::make_shared<const space3d::trig>(core::byte_view(table_bytes.data(), 0x3C00),
+                                                       octant_table);
+        a.palette = pic->palette->colors;
+        std::copy_n((*colours)[0].begin(), 256, a.colours.begin());
+        a.title = "SHIP";
+        ship_assets_ = std::move(a);
+        return;
+    }
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
+    if (!ship_assets_)
+        return nullptr;
+    return std::make_unique<screens::ship_view_screen>(*ship_assets_);
 }
 
 std::shared_ptr<const content::image> lightspeed_game::backdrop() {
@@ -194,7 +258,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
             return std::make_unique<screens::system_screen>(
                 screens::environment{world_, strings_}, system,
                 [this](int race) { return make_conversation(race); },
-                [this](int race) { return make_trade(race); });
+                [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); });
         },
         [this] { (void)save_game(); });
 }

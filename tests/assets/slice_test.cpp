@@ -151,6 +151,24 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     session.tap("key:down");
     session.tap("key:return");               // LEAVE
     EXPECT_EQ(session.screens().size(), 3u); // the conversation ended: back on the system page
+
+    // VIEW SHIP: the 3D viewer turns with the arrow keys and steps through the catalog.
+    session.tap("key:up"); // the cursor wraps from TALK to LEAVE...
+    session.tap("key:up"); // ...and up again to VIEW SHIP
+    session.tap("key:return");
+    auto* ships = dynamic_cast<games::screens::ship_view_screen*>(session.screens().top());
+    EXPECT_NE(ships, nullptr);
+    if (ships) {
+        const auto yaw = ships->yaw();
+        session.tap("key:right");
+        EXPECT_NE(ships->yaw(), yaw);
+        shot(session, "6_ship");
+        const auto first = ships->object();
+        session.tap("key:return");
+        EXPECT_NE(ships->object(), first);
+        session.tap("key:escape");
+    }
+    EXPECT_EQ(session.screens().size(), 3u);
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 2u); // the chart
 

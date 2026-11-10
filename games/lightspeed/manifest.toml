@@ -107,3 +107,17 @@ id = "math.octants"
 offset = 0x3932
 count = 1
 stride = 32
+
+# The colour table that turns a model's colour numbers into palette colours (256 bytes; the last 64 are
+# filled in per race), and the pair of colours each race contributes to it (a word per race).
+[[blob_table]]
+id = "ship.colours"
+offset = 0x155E
+count = 1
+stride = 256
+
+[[blob_table]]
+id = "ship.race_colours"
+offset = 0x166E
+count = 1
+stride = 40

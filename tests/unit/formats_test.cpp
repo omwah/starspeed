@@ -144,6 +144,18 @@ TEST(pic, reads_remap_tables_and_stops_at_unknown_tags) {
     EXPECT_FALSE(formats::load_pic_image(f));
 }
 
+TEST(pic, palette_only_files_may_end_with_an_empty_image_block) {
+    bytes f;
+    bytes pal{0, 1, 63, 0, 0, 0, 63, 0}; // colours 0..1
+    tagged_block(f, "M0", pal);
+    tagged_block(f, "X0", {0, 0, 0, 0});
+    auto pic = formats::parse_pic(f);
+    ASSERT_TRUE(pic);
+    ASSERT_TRUE(pic->palette);
+    EXPECT_EQ(pic->palette->last, 1);
+    EXPECT_FALSE(pic->image);
+}
+
 TEST(pic, tolerates_empty_and_rejects_corrupt_input) {
     auto empty = formats::parse_pic({});
     ASSERT_TRUE(empty);

@@ -68,6 +68,9 @@ core::result<pic_file> parse_pic(byte_view file) {
             std::array<std::uint8_t, 256> m;
             std::copy_n(body.begin() + 2, 256, m.begin());
             (t0 == 'E' ? pic.remap_e0 : pic.remap_c0) = m;
+        } else if (t0 == 'X' && body.size() == 4 && body[0] == 0 && body[1] == 0 && body[2] == 0 &&
+                   body[3] == 0) {
+            // A palette-only file (PAL3D.CAT's members) ends with an image block that has no body.
         } else if (t0 == 'X') {
             auto img = decode_image_block(body, t1 == '1');
             if (!img)

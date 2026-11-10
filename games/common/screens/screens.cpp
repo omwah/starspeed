@@ -223,8 +223,9 @@ void starmap_screen::draw(screen_context& ctx) {
 // ------------------------------------------------------------------ system
 
 system_screen::system_screen(environment env, entt::entity system, talk_factory talk,
-                             trade_factory trade)
-    : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)) {
+                             trade_factory trade, ship_factory ships)
+    : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)),
+      ships_(std::move(ships)) {
     const auto& s = env_.world.get<star_system_info>(system_);
     owner_ = s.race;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
@@ -233,8 +234,9 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
     menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_},
                      {"TRADE WITH " + race_name(env_.strings, owner_), can_trade_},
                      {"MINE A DEPOSIT", can_mine_},
+                     {"VIEW SHIP", ships_ != nullptr},
                      {"LEAVE", true}});
-    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 3);
+    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 4);
 }
 
 entt::entity system_screen::player() const {
@@ -297,7 +299,11 @@ screen_action system_screen::update(screen_context& ctx) {
             mine_next_deposit();
             return screen_action::none();
         }
-        if (menu_.selected() == 3)
+        if (menu_.selected() == 3 && ships_) {
+            if (auto next = ships_())
+                return screen_action::push(std::move(next));
+        }
+        if (menu_.selected() == 4)
             return screen_action::pop();
         return screen_action::none();
     case ui::menu::result::none:
@@ -636,6 +642,90 @@ void conversation_screen::draw(screen_context& ctx) {
     }
     ui::draw_frame(r, {}, {12, 102, 296, 90}, ctx.colors.frame);
     menu_.draw(r, {}, ctx.font, ctx.colors, 20, 108, 276, ctx.line_height);
+}
+
+} // namespace starspeed::games::screens
+
+// -------------------------------------------------------------------- ship view
+
+namespace starspeed::games::screens {
+
+namespace {
+constexpr int view_width = 320, view_height = 150;
+constexpr int first_ui_colour = 240; // the palette entries the screens' own text uses
+} // namespace
+
+ship_view_screen::ship_view_screen(assets a)
+    : assets_(std::move(a)), renderer_(*assets_.trig),
+      picture_(static_cast<std::size_t>(view_width) * view_height) {
+    renderer_.set_colours(assets_.colours);
+    renderer_.set_window({0, 0, view_width - 1, view_height - 1, view_width / 2, view_height / 2});
+    renderer_.set_view(space3d::mat3{{{32767, 0, 0}, {0, 32767, 0}, {0, 0, 32767}}}, 0x80, true);
+}
+
+screen_action ship_view_screen::update(screen_context& ctx) {
+    constexpr std::uint16_t step = 0x0100;
+    if (ctx.input.down("ui.left"))
+        yaw_ = static_cast<std::uint16_t>(yaw_ - step);
+    if (ctx.input.down("ui.right"))
+        yaw_ = static_cast<std::uint16_t>(yaw_ + step);
+    if (ctx.input.down("ui.up"))
+        pitch_ = static_cast<std::uint16_t>(pitch_ + step);
+    if (ctx.input.down("ui.down"))
+        pitch_ = static_cast<std::uint16_t>(pitch_ - step);
+    const auto count = assets_.models->objects.size();
+    if (ctx.input.pressed("ui.select") && count > 0) {
+        // Skip empty catalog records.
+        for (std::size_t tries = 0; tries < count; ++tries) {
+            object_ = (object_ + 1) % count;
+            if (!assets_.models->objects[object_].detail.empty())
+                break;
+        }
+    }
+    if (ctx.input.pressed("ui.back")) {
+        if (palette_set_) {
+            ctx.renderer.set_palette(0,
+                                     std::span<const content::rgb>(saved_.data(), saved_.size()));
+            palette_set_ = false;
+        }
+        return screen_action::pop();
+    }
+    return screen_action::none();
+}
+
+void ship_view_screen::draw(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    if (!palette_set_) {
+        // The ship palette takes over the entries below the ones the screens' text uses.
+        const auto& current = r.palette().colors;
+        saved_.assign(current.begin(), current.begin() + first_ui_colour);
+        r.set_palette(
+            0, std::span<const content::rgb>(assets_.palette.colors.data(), first_ui_colour));
+        palette_set_ = true;
+    }
+    r.clear(0, 0);
+    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    if (object_ < assets_.models->objects.size() &&
+        !assets_.models->objects[object_].detail.empty()) {
+        const auto& t = *assets_.trig;
+        const auto& object = assets_.models->objects[object_];
+        // Stand the ship at a distance that fits its radius.
+        const auto radius = object.detail.front().body.radius;
+        const std::int16_t distance = static_cast<std::int16_t>(-std::max<int>(radius * 3, 64));
+        const auto orientation = space3d::rotation_zyx(t, 0, pitch_, yaw_);
+        const std::array<std::int16_t, 32> animation{};
+        renderer_.draw({picture_.data(), view_width}, object, 0, 0, distance, orientation,
+                       animation);
+    }
+    content::image shot;
+    shot.width = view_width;
+    shot.height = view_height;
+    shot.pixels = picture_;
+    r.draw_sprite({}, 0, 0, shot);
+    ui::draw_frame(r, {}, {0, view_height, 320, 50}, ctx.colors.frame);
+    draw_text(ctx, 8, view_height + 8, assets_.title + " " + std::to_string(object_),
+              ctx.colors.highlight);
+    draw_text(ctx, 8, view_height + 22, "ARROWS TURN   ENTER NEXT   ESC BACK", ctx.colors.dim);
 }
 
 } // namespace starspeed::games::screens
