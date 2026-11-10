@@ -1,0 +1,65 @@
+#pragma once
+
+#include <map>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "core/bytes.h"
+#include "core/error.h"
+#include "import/detect.h"
+#include "vfs/vfs.h"
+
+namespace starspeed::import {
+
+/// Where an exported pack is written.
+class pack_writer {
+public:
+    virtual ~pack_writer() = default;
+    virtual core::result<void> write(const std::string& path, core::byte_view data) = 0;
+};
+
+/// Writes below a directory, creating folders as needed.
+class directory_writer final : public pack_writer {
+public:
+    explicit directory_writer(std::filesystem::path root) : root_(std::move(root)) {}
+    core::result<void> write(const std::string& path, core::byte_view data) override;
+
+private:
+    std::filesystem::path root_;
+};
+
+/// Collects the pack in memory (for tests).
+class memory_writer final : public pack_writer {
+public:
+    core::result<void> write(const std::string& path, core::byte_view data) override {
+        files[path].assign(data.begin(), data.end());
+        return {};
+    }
+    std::map<std::string, core::byte_vector> files;
+};
+
+struct export_report {
+    std::vector<std::string> written;
+    /// Files that were not converted, each with the reason.
+    std::vector<std::string> skipped;
+};
+
+/// Converts the user's game files into a modern content pack:
+///
+///     images/<name>.png                 pictures (.PIC), with their own palette
+///     animations/<name>/sprite_NN.png   animation frames (.PAN), bit depth in pan.toml
+///     animations/<name>/pan.toml        canvas size, palette range, cel table, sprite list
+///     animations/<name>/control.bin     the animation bytecode, unchanged
+///     fonts/<name>_N.png, .toml         glyph sheets and metrics (.FNT)
+///     models/<name>.bin                 unpacked 3D model data (format not converted yet)
+///     palettes/<member>.bin             palette catalog members (.CAT), unchanged
+///     text/strings.toml, tables/*.toml  text and tables read from the program file
+///     pack.toml                         what was exported and from which build
+///
+/// Files whose formats are not converted yet (sound, dialogue) are listed in
+/// the report. Individual files that fail to decode are reported, not fatal.
+core::result<export_report> export_pack(const vfs::vfs& game, const detection& build, pack_writer& out);
+
+}  // namespace starspeed::import
