@@ -5,6 +5,7 @@
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/pic.h"
+#include "games/common/survey/survey.h"
 #include "games/common/world/world_save.h"
 #include "games/lightspeed/embedded_dialogs.h"
 #include "import/manifest.h"
@@ -110,6 +111,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     }
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
+    survey::add_mining_serializer(g->serializers_);
     return g;
 }
 

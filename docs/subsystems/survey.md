@@ -28,3 +28,9 @@ original. `mining_hold` (pods and five stocks) is a player component and is save
 
 A comparison runs the original routine over 4,000 seeded situations and compares the
 refusal, pods, stocks and deposit byte; it is mutation-checked.
+
+## In the game
+
+The system page has a MINE A DEPOSIT entry when the ship is at that system. It mines the first
+deposit that is not yet mined and reports the result. There is no deposit cursor or 3D view yet, so
+"on the screen" is always true and the system's own flag is not checked on this page.

@@ -1,5 +1,6 @@
 #include "games/common/screens/screens.h"
 
+#include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
@@ -228,10 +229,55 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
     owner_ = s.race;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
     can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
+    can_mine_ = player() != entt::null && env_.world.get<location>(player()).system == system_;
     menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_},
                      {"TRADE WITH " + race_name(env_.strings, owner_), can_trade_},
+                     {"MINE A DEPOSIT", can_mine_},
                      {"LEAVE", true}});
-    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : 2);
+    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 3);
+}
+
+entt::entity system_screen::player() const {
+    for (auto p : env_.world.view<player_tag, location>())
+        return p;
+    return entt::null;
+}
+
+void system_screen::mine_next_deposit() {
+    const auto who = player();
+    if (who == entt::null)
+        return;
+    auto& hold = env_.world.get_or_emplace<survey::mining_hold>(who);
+    auto& deposits = env_.world.get<system_deposits>(system_);
+    // The ship picks the first deposit that has not been mined yet.
+    std::size_t slot = deposits.slots.size();
+    for (std::size_t i = 0; i < deposits.slots.size(); ++i) {
+        if (deposits.slots[i] != survey::no_deposit && !survey::is_mined(deposits.slots[i])) {
+            slot = i;
+            break;
+        }
+    }
+    survey::mining_site site{
+        true, true, true, slot < deposits.slots.size() ? deposits.slots[slot] : survey::no_deposit};
+    const auto result = survey::mine(hold, site);
+    if (slot < deposits.slots.size())
+        deposits.slots[slot] = site.deposit;
+    switch (result) {
+    case survey::mine_result::mined:
+        status_ = "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
+                  std::to_string(hold.pods) + " PODS LEFT";
+        break;
+    case survey::mine_result::no_pods:
+        status_ = "NO PODS LEFT";
+        break;
+    case survey::mine_result::no_deposit:
+    case survey::mine_result::already_mined:
+        status_ = "NOTHING LEFT TO MINE";
+        break;
+    default:
+        status_ = "CANNOT MINE HERE";
+        break;
+    }
 }
 
 screen_action system_screen::update(screen_context& ctx) {
@@ -247,7 +293,11 @@ screen_action system_screen::update(screen_context& ctx) {
             if (auto next = trade_(owner_))
                 return screen_action::push(std::move(next));
         }
-        if (menu_.selected() == 2)
+        if (menu_.selected() == 2 && can_mine_) {
+            mine_next_deposit();
+            return screen_action::none();
+        }
+        if (menu_.selected() == 3)
             return screen_action::pop();
         return screen_action::none();
     case ui::menu::result::none:
@@ -282,6 +332,8 @@ void system_screen::draw(screen_context& ctx) {
     }
     if (row == 0)
         draw_text(ctx, 26, 72, "NOTHING", ctx.colors.dim);
+    if (!status_.empty())
+        draw_text(ctx, 20, 132, status_, ctx.colors.highlight);
     menu_.draw(r, {}, ctx.font, ctx.colors, 30, 150, 120, ctx.line_height);
 }
 

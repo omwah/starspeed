@@ -104,8 +104,11 @@ private:
     talk_factory talk_;
     trade_factory trade_;
     ui::menu menu_;
-    bool can_talk_ = false, can_trade_ = false;
+    bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
     int owner_ = 0;
+    std::string status_;
+    entt::entity player() const;
+    void mine_next_deposit();
 };
 
 /// A conversation run from a scripted state machine over a race's dialogue file: the alien's words

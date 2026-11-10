@@ -2,6 +2,7 @@
 // conversation, driven through a session exactly as the launcher drives the real game.
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#include "games/common/survey/survey.h"
 #include "games/common/world/components.h"
 
 #include <gtest/gtest.h>
@@ -494,4 +495,40 @@ TEST(conversation_screen, an_action_can_open_another_screen) {
     auto* top = dynamic_cast<marker_screen*>(f.s.screens().top());
     ASSERT_NE(top, nullptr);
     EXPECT_EQ(top->id, 7);
+}
+
+// ------------------------------------------------------------ mining
+
+TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
+    fixture f;
+    auto& deposits = f.world.get<system_deposits>(f.systems[0]);
+    deposits.slots[1] = 2;
+    deposits.slots[4] = 0;
+    deposits.slots[6] = 3;
+    deposits.slots[8] = 1;
+    f.s.screens().push(std::make_unique<screens::system_screen>(
+        f.env(), f.systems[0], [](int) { return std::unique_ptr<ui::screen>(); }));
+    const auto player = *f.world.view<player_tag>().begin();
+    // Nobody to talk to or trade with here, so the cursor starts on MINE.
+    f.s.tap("key:return");
+    f.s.tap("key:return");
+    f.s.tap("key:return");
+    EXPECT_EQ(f.world.get<survey::mining_hold>(player).pods, 0);
+    EXPECT_EQ(deposits.slots[1], 0x12);
+    EXPECT_EQ(deposits.slots[4], 0x10);
+    EXPECT_EQ(deposits.slots[6], 0x13);
+    EXPECT_EQ(deposits.slots[8], 1); // no pod left for this one
+    EXPECT_EQ(f.world.get<survey::mining_hold>(player).stock[2], 1);
+    f.s.tap("key:return");
+    EXPECT_EQ(deposits.slots[8], 1);
+}
+
+TEST(system_screen, cannot_mine_a_system_the_ship_is_not_at) {
+    fixture f;
+    f.world.get<system_deposits>(f.systems[1]).slots[0] = 1;
+    f.s.screens().push(std::make_unique<screens::system_screen>(
+        f.env(), f.systems[1], [](int) { return std::unique_ptr<ui::screen>(); }));
+    f.s.tap("key:return"); // the cursor starts on LEAVE
+    EXPECT_TRUE(f.s.screens().empty());
+    EXPECT_EQ(f.world.get<system_deposits>(f.systems[1]).slots[0], 1);
 }
