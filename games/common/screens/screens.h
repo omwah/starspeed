@@ -190,6 +190,8 @@ public:
     struct assets {
         ship_view_screen::assets view;
         std::shared_ptr<const flight::flight_math> math;
+        /// The catalog entries to scatter around the ship (whole ships, not wreckage).
+        std::vector<std::size_t> scene_models;
     };
     explicit flight_screen(assets a);
 

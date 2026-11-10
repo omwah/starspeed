@@ -140,8 +140,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     const auto* colours = blob("ship.colours");
     if (!tables || !octants || !colours || octants->empty() || colours->empty())
         return;
-    if (const auto* sine = blob("flight.sine"); sine && !sine->empty() &&
-                                                   (*sine)[0].size() >= flight::flight_math::table_bytes)
+    if (const auto* sine = blob("flight.sine");
+        sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
@@ -189,7 +189,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
     return std::make_unique<screens::flight_screen>(
-        screens::flight_screen::assets{*ship_assets_, flight_math_});
+        screens::flight_screen::assets{*ship_assets_,
+                                       flight_math_,
+                                       // Whole ships in the player's catalog, picked by eye: the
+                                       // rest are wreckage, a rock and slivers (missiles, perhaps).
+                                       {0, 1, 2, 14, 15, 16}});
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {

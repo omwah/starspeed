@@ -740,8 +740,9 @@ void ship_view_screen::draw(screen_context& ctx) {
 namespace starspeed::games::screens {
 
 namespace {
-constexpr std::uint16_t key_turn = 0x2000;    // what one key press adds to a turn rate
-constexpr int ticks_per_frame = 5;            // the flight frame rate (70 Hz / 5) is a stand-in
+constexpr std::uint16_t key_turn = 0x2000; // what one key press adds to a turn rate
+constexpr int ticks_per_frame =
+    5; // timer ticks per flight frame: a stand-in for the original's count
 constexpr std::int16_t stand_in_top_speed = 100;
 } // namespace
 
@@ -759,13 +760,14 @@ flight_screen::flight_screen(assets a)
         seed = seed * 1103515245u + 12345u;
         return static_cast<int>((seed >> 16) & 0x7FFF);
     };
-    for (std::size_t i = 0; i < objects.size() && bodies_.size() < 12; ++i) {
-        // Skip the catalog's huge things (planets and terrain): this scene is small ships.
-        if (objects[i].detail.empty() || objects[i].detail.front().body.radius > 600)
-            continue;
-        bodies_.push_back({i, static_cast<std::int16_t>(next() % 2400 - 1200),
-                           static_cast<std::int16_t>(next() % 2400 + 200),
-                           static_cast<std::int16_t>(next() % 1200 - 600)});
+    for (int round = 0; round < 2; ++round) {
+        for (const auto model : assets_.scene_models) {
+            if (model >= objects.size() || objects[model].detail.empty())
+                continue;
+            bodies_.push_back({model, static_cast<std::int16_t>(next() % 2400 - 1200),
+                               static_cast<std::int16_t>(next() % 2400 + 200),
+                               static_cast<std::int16_t>(next() % 1200 - 600)});
+        }
     }
 }
 
@@ -773,7 +775,8 @@ screen_action flight_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (in.pressed("ui.back")) {
         if (palette_set_) {
-            ctx.renderer.set_palette(0, std::span<const content::rgb>(saved_.data(), saved_.size()));
+            ctx.renderer.set_palette(0,
+                                     std::span<const content::rgb>(saved_.data(), saved_.size()));
             palette_set_ = false;
         }
         return screen_action::pop();
@@ -802,11 +805,11 @@ screen_action flight_screen::update(screen_context& ctx) {
         flight::turn(attitude_, *assets_.math, rates);
     if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
-        flight::accelerate(ship_, throttle_.target, 1);
+        flight::accelerate(ship_, throttle_.target, ticks_per_frame);
         ship_.heading = attitude_.heading;
         ship_.pitch = attitude_.pitch;
         ship_.roll = attitude_.roll;
-        flight::advance(ship_, *assets_.math, 1);
+        flight::advance(ship_, *assets_.math, ticks_per_frame);
     }
     return screen_action::none();
 }
@@ -816,8 +819,8 @@ void flight_screen::draw(screen_context& ctx) {
     if (!palette_set_) {
         const auto& current = r.palette().colors;
         saved_.assign(current.begin(), current.begin() + first_ui_colour);
-        r.set_palette(0, std::span<const content::rgb>(assets_.view.palette.colors.data(),
-                                                       first_ui_colour));
+        r.set_palette(
+            0, std::span<const content::rgb>(assets_.view.palette.colors.data(), first_ui_colour));
         palette_set_ = true;
     }
     r.clear(0, 0);
@@ -826,9 +829,9 @@ void flight_screen::draw(screen_context& ctx) {
     // The camera turns as the ship does; objects are placed relative to the ship (x right, depth
     // as a negative z), far ones first so near ones cover them.
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    renderer_.set_view(space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch),
-                                             attitude_.roll),
-                       0x80, true);
+    renderer_.set_view(
+        space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch), attitude_.roll), 0x80,
+        true);
     const auto objects_orientation = space3d::rotation_zyx(t, 0, 0, 0);
     struct placed {
         const body* b;
@@ -837,7 +840,8 @@ void flight_screen::draw(screen_context& ctx) {
     };
     std::vector<placed> order;
     for (const auto& b : bodies_) {
-        const auto dx = static_cast<std::int16_t>(b.x - ship_.x), dy = static_cast<std::int16_t>(b.y - ship_.y),
+        const auto dx = static_cast<std::int16_t>(b.x - ship_.x),
+                   dy = static_cast<std::int16_t>(b.y - ship_.y),
                    dz = static_cast<std::int16_t>(b.z - ship_.z);
         order.push_back({&b, dx, dz, static_cast<std::int16_t>(-dy),
                          std::abs(dx) + std::abs(dy) + std::abs(dz)});
@@ -846,9 +850,8 @@ void flight_screen::draw(screen_context& ctx) {
               [](const placed& a, const placed& b) { return a.distance > b.distance; });
     const std::array<std::int16_t, 32> animation{};
     for (const auto& p : order)
-        renderer_.draw({picture_.data(), view_width},
-                       assets_.view.models->objects[p.b->model], p.x, p.y, p.z, objects_orientation,
-                       animation);
+        renderer_.draw({picture_.data(), view_width}, assets_.view.models->objects[p.b->model], p.x,
+                       p.y, p.z, objects_orientation, animation);
     content::image shot;
     shot.width = view_width;
     shot.height = view_height;
@@ -856,8 +859,9 @@ void flight_screen::draw(screen_context& ctx) {
     r.draw_sprite({}, 0, 0, shot);
     ui::draw_frame(r, {}, {0, view_height, 320, 50}, ctx.colors.frame);
     draw_text(ctx, 8, view_height + 6,
-              "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " + std::to_string(throttle_.target) +
-                  "  HEADING " + std::to_string(attitude_.heading * 360 / 65536),
+              "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " +
+                  std::to_string(throttle_.target) + "  HEADING " +
+                  std::to_string(attitude_.heading * 360 / 65536),
               ctx.colors.highlight);
     draw_text(ctx, 8, view_height + 18, "ARROWS TURN  SHIFT+ARROWS ROLL  F + = - THROTTLE",
               ctx.colors.dim);
