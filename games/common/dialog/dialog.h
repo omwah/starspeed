@@ -183,7 +183,8 @@ public:
 
     bool finished() const { return current_ == nullptr; }
     const conv_state* current() const { return current_; }
-    /// The dialogue-file node the current state shows (its `node`, plus its `node_var` if any), or -1.
+    /// The dialogue-file node the current state shows (its `node`, plus its `node_var` if any), or
+    /// -1.
     int node() const;
     const std::string& previous() const { return previous_; }
     /// Takes option `n` of the current state's node. @return false if there is no such option.
