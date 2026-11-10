@@ -6,18 +6,21 @@ namespace starspeed::sim {
 
 std::size_t schedule::index_of(std::string_view name) const {
     for (std::size_t i = 0; i < systems_.size(); ++i) {
-        if (systems_[i].name == name) return i;
+        if (systems_[i].name == name)
+            return i;
     }
     throw std::invalid_argument("schedule: unknown system '" + std::string(name) + "'");
 }
 
 void schedule::check_new(const std::string& name) const {
-    if (contains(name)) throw std::invalid_argument("schedule: duplicate system '" + name + "'");
+    if (contains(name))
+        throw std::invalid_argument("schedule: duplicate system '" + name + "'");
 }
 
 bool schedule::contains(std::string_view name) const {
     for (const auto& s : systems_) {
-        if (s.name == name) return true;
+        if (s.name == name)
+            return true;
     }
     return false;
 }
@@ -56,13 +59,15 @@ void schedule::remove(std::string_view name) {
 
 std::vector<std::string> schedule::names() const {
     std::vector<std::string> out;
-    for (const auto& s : systems_) out.push_back(s.name);
+    for (const auto& s : systems_)
+        out.push_back(s.name);
     return out;
 }
 
 void schedule::run(world& w) const {
     // Index loop: a system may legitimately add systems for later ticks.
-    for (std::size_t i = 0; i < systems_.size(); ++i) systems_[i].fn(w);
+    for (std::size_t i = 0; i < systems_.size(); ++i)
+        systems_[i].fn(w);
 }
 
-}  // namespace starspeed::sim
+} // namespace starspeed::sim

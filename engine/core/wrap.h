@@ -14,8 +14,7 @@ namespace starspeed::core {
 /// so this type does the arithmetic on the unsigned counterpart and converts
 /// back, giving two's-complement wrapping on every platform. Only operations
 /// that stay within the type are provided; widening is explicit (`widen`).
-template <std::integral T>
-class wrap {
+template <std::integral T> class wrap {
 public:
     using value_type = T;
     using unsigned_type = std::make_unsigned_t<T>;
@@ -51,4 +50,4 @@ using wrap_u16 = wrap<std::uint16_t>;
 using wrap_i32 = wrap<std::int32_t>;
 using wrap_u32 = wrap<std::uint32_t>;
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

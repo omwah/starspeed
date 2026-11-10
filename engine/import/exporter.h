@@ -1,15 +1,15 @@
 #pragma once
 
-#include <map>
-#include <filesystem>
-#include <memory>
-#include <string>
-#include <vector>
-
 #include "core/bytes.h"
 #include "core/error.h"
 #include "import/detect.h"
 #include "vfs/vfs.h"
+
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace starspeed::import {
 
@@ -60,6 +60,7 @@ struct export_report {
 ///
 /// Files whose formats are not converted yet (sound, dialogue) are listed in
 /// the report. Individual files that fail to decode are reported, not fatal.
-core::result<export_report> export_pack(const vfs::vfs& game, const detection& build, pack_writer& out);
+core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
+                                        pack_writer& out);
 
-}  // namespace starspeed::import
+} // namespace starspeed::import

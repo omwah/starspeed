@@ -1,7 +1,7 @@
-#include <gtest/gtest.h>
-
 #include "content/convert.h"
 #include "platform/codes.h"
+
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 

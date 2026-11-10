@@ -1,8 +1,8 @@
-#include <gtest/gtest.h>
-
 #include "ext/context.h"
 #include "ext/load_order.h"
 #include "ext/mod_manifest.h"
+
+#include <gtest/gtest.h>
 
 using namespace starspeed::ext;
 using starspeed::core::errc;
@@ -16,10 +16,11 @@ mod_manifest mod(std::string id, std::string ver = "1.0.0") {
 }
 std::vector<std::string> ids(const std::vector<mod_manifest>& v) {
     std::vector<std::string> out;
-    for (auto& m : v) out.push_back(m.id);
+    for (auto& m : v)
+        out.push_back(m.id);
     return out;
 }
-}  // namespace
+} // namespace
 
 TEST(version, parses_and_orders) {
     EXPECT_EQ(*parse_version("1"), (version{1, 0, 0}));
@@ -64,11 +65,11 @@ TEST(manifest, minimal_manifest_defaults_name_to_id) {
 
 TEST(manifest, rejects_bad_input) {
     EXPECT_EQ(parse_manifest("id = ").error().code, errc::bad_format);
-    EXPECT_FALSE(parse_manifest("version='1'\nkind='data'"));                // no id
-    EXPECT_FALSE(parse_manifest("id='Bad Id'\nversion='1'\nkind='data'"));   // bad id
-    EXPECT_FALSE(parse_manifest("id='x'\nkind='data'"));                     // no version
-    EXPECT_FALSE(parse_manifest("id='x'\nversion='1'"));                     // no kind
-    EXPECT_FALSE(parse_manifest("id='x'\nversion='1'\nkind='exe'"));         // unknown kind
+    EXPECT_FALSE(parse_manifest("version='1'\nkind='data'"));              // no id
+    EXPECT_FALSE(parse_manifest("id='Bad Id'\nversion='1'\nkind='data'")); // bad id
+    EXPECT_FALSE(parse_manifest("id='x'\nkind='data'"));                   // no version
+    EXPECT_FALSE(parse_manifest("id='x'\nversion='1'"));                   // no kind
+    EXPECT_FALSE(parse_manifest("id='x'\nversion='1'\nkind='exe'"));       // unknown kind
     EXPECT_FALSE(parse_manifest("id='x'\nversion='1'\nkind='data'\ndepends='y'"));
 }
 
@@ -132,8 +133,10 @@ struct shout final : greeter {
     std::string greet() const override { return in_->greet() + "!"; }
     std::unique_ptr<greeter> in_;
 };
-struct greeted { int n = 0; };
-}  // namespace
+struct greeted {
+    int n = 0;
+};
+} // namespace
 
 TEST(context, attributes_registrations_to_the_loading_mod) {
     registry r;

@@ -1,11 +1,11 @@
 #pragma once
 
+#include "core/error.h"
+
 #include <array>
 #include <cstdint>
 #include <span>
 #include <vector>
-
-#include "core/error.h"
 
 namespace starspeed::games::trade {
 
@@ -27,12 +27,14 @@ constexpr int full_fuel = 500;
 
 enum class category { components, resources };
 
-constexpr category category_of(int item) { return item >= first_resource ? category::resources : category::components; }
+constexpr category category_of(int item) {
+    return item >= first_resource ? category::resources : category::components;
+}
 
 /// What one race sells and buys. Both are per-item prices; zero means "not traded".
 struct price_row {
-    std::array<std::uint8_t, item_count> sells{};  ///< what the race charges for its own item
-    std::array<std::uint8_t, item_count> buys{};   ///< what the race pays for the player's item
+    std::array<std::uint8_t, item_count> sells{}; ///< what the race charges for its own item
+    std::array<std::uint8_t, item_count> buys{};  ///< what the race pays for the player's item
 
     /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices.
     static core::result<price_row> from_bytes(std::span<const std::uint8_t> row);
@@ -60,9 +62,9 @@ enum class status {
 struct deal {
     bool accepted = false;
     category kind = category::components;
-    std::vector<int> given;      ///< items the player handed over (one entry per unit)
-    std::vector<int> received;   ///< items the player took (one entry per unit)
-    bool refilled_fuel = false;  ///< fuel was among the items received
+    std::vector<int> given;     ///< items the player handed over (one entry per unit)
+    std::vector<int> received;  ///< items the player took (one entry per unit)
+    bool refilled_fuel = false; ///< fuel was among the items received
 };
 
 /// One visit to a race's trading table.
@@ -106,7 +108,9 @@ private:
         std::vector<int> requested;
     };
     side& table(category c) { return c == category::components ? components_ : resources_; }
-    const side& table(category c) const { return c == category::components ? components_ : resources_; }
+    const side& table(category c) const {
+        return c == category::components ? components_ : resources_;
+    }
     int offered_units(int item) const;
 
     price_row prices_;
@@ -115,4 +119,4 @@ private:
     side components_, resources_;
 };
 
-}  // namespace starspeed::games::trade
+} // namespace starspeed::games::trade

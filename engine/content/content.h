@@ -28,16 +28,14 @@ struct palette {
 
     /// Converts a VGA DAC triple (each 0..63) to 8 bits per channel.
     static constexpr rgb from_vga6(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-        auto up = [](std::uint8_t v) {
-            return static_cast<std::uint8_t>((v << 2) | (v >> 4));
-        };
+        auto up = [](std::uint8_t v) { return static_cast<std::uint8_t>((v << 2) | (v >> 4)); };
         return {up(r), up(g), up(b)};
     }
 };
 
 enum class pixel_format {
-    indexed8,  ///< one byte per pixel, an index into a palette
-    rgba8,     ///< four bytes per pixel: r, g, b, a
+    indexed8, ///< one byte per pixel, an index into a palette
+    rgba8,    ///< four bytes per pixel: r, g, b, a
 };
 
 /// A rectangular picture. Not limited to the original 320x200 / 256 colours.
@@ -45,8 +43,8 @@ struct image {
     int width = 0;
     int height = 0;
     pixel_format format = pixel_format::indexed8;
-    std::vector<std::uint8_t> pixels;      ///< row-major, top row first
-    std::optional<palette> pal;            ///< present for indexed8 images that carry one
+    std::vector<std::uint8_t> pixels; ///< row-major, top row first
+    std::optional<palette> pal;       ///< present for indexed8 images that carry one
     /// The colours of `pal` that the image actually defines (picture files carry half a palette).
     int pal_first = 0, pal_last = 255;
 
@@ -60,13 +58,13 @@ struct image {
 /// A bitmap font. Glyph shapes are 1 bit per pixel, so a font can be drawn in
 /// any colour and at any scale; a mod can supply one from a PNG strip.
 struct font {
-    int first_char = 0;       ///< code of the first glyph
+    int first_char = 0; ///< code of the first glyph
     int glyph_count = 0;
-    int height = 0;           ///< rows above the baseline
-    int descender = 0;        ///< extra rows below it
-    int spacing = 0;          ///< blank columns the original adds after each glyph
-    int fixed_width = 0;      ///< advance for every glyph, or 0 if proportional
-    std::vector<std::uint8_t> widths;  ///< per-glyph pixel width (proportional fonts)
+    int height = 0;                   ///< rows above the baseline
+    int descender = 0;                ///< extra rows below it
+    int spacing = 0;                  ///< blank columns the original adds after each glyph
+    int fixed_width = 0;              ///< advance for every glyph, or 0 if proportional
+    std::vector<std::uint8_t> widths; ///< per-glyph pixel width (proportional fonts)
     /// One bitmap per glyph: `rows()` rows of `row_bytes` bytes each, most
     /// significant bit leftmost.
     int row_bytes = 1;
@@ -76,7 +74,8 @@ struct font {
     bool has(int ch) const { return ch >= first_char && ch < first_char + glyph_count; }
     /// Horizontal advance of `ch` including spacing; 0 for characters not in the font.
     int advance(int ch) const {
-        if (!has(ch)) return 0;
+        if (!has(ch))
+            return 0;
         const int w = fixed_width ? fixed_width : widths[static_cast<std::size_t>(ch - first_char)];
         return w + spacing;
     }
@@ -100,11 +99,12 @@ public:
 
     /// Entries of `other` replace entries here with the same id.
     void merge(const string_table& other) {
-        for (const auto& [id, text] : other.strings_) strings_[id] = text;
+        for (const auto& [id, text] : other.strings_)
+            strings_[id] = text;
     }
 
 private:
     std::map<std::string, std::string> strings_;
 };
 
-}  // namespace starspeed::content
+} // namespace starspeed::content

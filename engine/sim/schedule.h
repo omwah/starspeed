@@ -45,10 +45,10 @@ private:
         std::string name;
         system_fn fn;
     };
-    std::size_t index_of(std::string_view name) const;  // throws if unknown
+    std::size_t index_of(std::string_view name) const; // throws if unknown
     void check_new(const std::string& name) const;
 
     std::vector<entry> systems_;
 };
 
-}  // namespace starspeed::sim
+} // namespace starspeed::sim

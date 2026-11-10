@@ -1,13 +1,13 @@
 #pragma once
 
-#include <map>
-#include <string>
-#include <vector>
-
 #include "core/error.h"
 #include "ext/context.h"
 #include "ext/mod_manifest.h"
 #include "vfs/vfs.h"
+
+#include <map>
+#include <string>
+#include <vector>
 
 namespace starspeed::ext {
 
@@ -38,4 +38,4 @@ private:
     std::vector<std::string> loaded_;
 };
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

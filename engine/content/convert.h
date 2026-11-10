@@ -9,10 +9,13 @@ namespace starspeed::content {
 /// `fallback` if they carry none; index 0 is opaque (the original has no
 /// transparency in its palettes).
 inline core::result<image> to_rgba(const image& src, const palette* fallback = nullptr) {
-    if (!src.valid()) return core::fail(core::errc::invalid, "image: pixel data does not match size");
-    if (src.format == pixel_format::rgba8) return src;
+    if (!src.valid())
+        return core::fail(core::errc::invalid, "image: pixel data does not match size");
+    if (src.format == pixel_format::rgba8)
+        return src;
     const palette* pal = src.pal ? &*src.pal : fallback;
-    if (!pal) return core::fail(core::errc::invalid, "image: indexed image has no palette");
+    if (!pal)
+        return core::fail(core::errc::invalid, "image: indexed image has no palette");
     image out;
     out.width = src.width;
     out.height = src.height;
@@ -25,4 +28,4 @@ inline core::result<image> to_rgba(const image& src, const palette* fallback = n
     return out;
 }
 
-}  // namespace starspeed::content
+} // namespace starspeed::content

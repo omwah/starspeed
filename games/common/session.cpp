@@ -27,4 +27,4 @@ const content::image& session::draw() {
     return renderer_.screen_image();
 }
 
-}  // namespace starspeed::games
+} // namespace starspeed::games

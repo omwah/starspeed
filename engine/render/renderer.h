@@ -1,11 +1,11 @@
 #pragma once
 
+#include "content/content.h"
+
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
-
-#include "content/content.h"
 
 namespace starspeed::render {
 
@@ -45,17 +45,17 @@ struct rect {
 struct text_style {
     color_index fg = 15;
     color_index background = 0;
-    bool opaque = false;       ///< fill each cell with `background`
-    bool descender_rows = false;  ///< also draw the font's descender rows
+    bool opaque = false;         ///< fill each cell with `background`
+    bool descender_rows = false; ///< also draw the font's descender rows
 };
 
 /// Which edges of the view text is clipped against (the original had a
 /// separate entry point for each combination).
 enum text_clip : unsigned {
     clip_none = 0,
-    clip_right = 1,     ///< fixed-width fonts: drop what would cross the right edge
-    clip_left = 2,      ///< fixed-width fonts: skip what lies left of the view
-    clip_vertical = 4,  ///< drop rows above or below the view
+    clip_right = 1,    ///< fixed-width fonts: drop what would cross the right edge
+    clip_left = 2,     ///< fixed-width fonts: skip what lies left of the view
+    clip_vertical = 4, ///< drop rows above or below the view
     clip_all = 7,
 };
 
@@ -89,15 +89,18 @@ public:
     /// Fills horizontal spans for rows y0..y1 (`left[y]..right[y]` inclusive)
     /// with the pen colour (always replacing).
     virtual void fill_spans(const view& v, color_index color, int y0, int y1,
-                            std::span<const std::uint16_t> left, std::span<const std::uint16_t> right) = 0;
+                            std::span<const std::uint16_t> left,
+                            std::span<const std::uint16_t> right) = 0;
     virtual void fill_rect(const view& v, const pen& p, const rect& r) = 0;
     virtual void replace_color(const view& v, const rect& r, color_index from, color_index to) = 0;
-    virtual void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx, int dy) = 0;
+    virtual void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
+                           int dy) = 0;
 
     // --- sprites: palette index 0 is transparent ---
     /// Draws an indexed image at (x, y) relative to the view origin, clipped to
     /// the view. Returns the part that was drawn (window-relative), if any.
-    virtual std::optional<rect> draw_sprite(const view& v, int x, int y, const content::image& sprite) = 0;
+    virtual std::optional<rect> draw_sprite(const view& v, int x, int y,
+                                            const content::image& sprite) = 0;
     /// Draws a sprite stretched to |w| x |h|; a negative width or height flips it.
     virtual std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
                                                    const content::image& sprite) = 0;
@@ -116,4 +119,4 @@ public:
     virtual const content::image& screen_image() = 0;
 };
 
-}  // namespace starspeed::render
+} // namespace starspeed::render

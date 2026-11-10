@@ -18,4 +18,4 @@ namespace starspeed::formats {
 /// encoder needs no compression library.
 core::result<core::byte_vector> encode_png(const content::image& image);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

@@ -1,13 +1,13 @@
 #pragma once
 
-#include <array>
-#include <optional>
-#include <vector>
-
 #include "content/content.h"
 #include "core/bytes.h"
 #include "core/error.h"
 #include "formats/original/pic.h"
+
+#include <array>
+#include <optional>
+#include <vector>
 
 namespace starspeed::formats {
 
@@ -28,13 +28,13 @@ struct pan_file {
     std::optional<palette_range> palette;
     std::optional<std::array<std::uint8_t, 256>> remap_e0, remap_c0;
     int min_x = 0, min_y = 0, max_x = 0, max_y = 0;
-    int background_type = 0;               ///< 0 preserve screen, 1 image, 2 fill
+    int background_type = 0; ///< 0 preserve screen, 1 image, 2 fill
     std::uint16_t background_fill = 0;
     std::optional<content::image> background;
-    std::array<std::uint16_t, 250> cel_table{};  ///< non-zero entries are cel ids, in sprite order
-    std::vector<content::image> sprites;   ///< in file order
-    std::vector<bool> sprite_four_bit;     ///< parallel to `sprites`
-    core::byte_vector control;             ///< animation bytecode
+    std::array<std::uint16_t, 250> cel_table{}; ///< non-zero entries are cel ids, in sprite order
+    std::vector<content::image> sprites;        ///< in file order
+    std::vector<bool> sprite_four_bit;          ///< parallel to `sprites`
+    core::byte_vector control;                  ///< animation bytecode
 
     int width() const { return max_x + 1; }
     int height() const { return max_y + 1; }
@@ -42,4 +42,4 @@ struct pan_file {
 
 core::result<pan_file> parse_pan(core::byte_view file);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

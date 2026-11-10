@@ -1,17 +1,18 @@
 #pragma once
 
-#include <memory>
-#include <vector>
-
 #include "content/content.h"
 #include "games/common/ui/screen.h"
 #include "input/input.h"
 #include "render/indexed_renderer.h"
 
+#include <memory>
+#include <vector>
+
 namespace starspeed::games {
 
 /// The running game as far as input and screens go, independent of any window or device: raw
-/// input events go in, a picture comes out. The launcher drives it from SDL; tests drive it directly.
+/// input events go in, a picture comes out. The launcher drives it from SDL; tests drive it
+/// directly.
 class session {
 public:
     session(content::font font, input::bindings bindings);
@@ -41,4 +42,4 @@ private:
     ui::screen_stack stack_;
 };
 
-}  // namespace starspeed::games
+} // namespace starspeed::games

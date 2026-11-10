@@ -1,8 +1,8 @@
 #include "audio/opl_synth.h"
 
-#include <algorithm>
-
 #include "ymfm_opl.h"
+
+#include <algorithm>
 
 namespace starspeed::audio {
 
@@ -11,10 +11,14 @@ struct opl_synth::chip {
     ymfm::ym3812 fm{intf};
 };
 
-opl_synth::opl_synth() : chip_(std::make_unique<chip>()) { chip_->fm.reset(); }
+opl_synth::opl_synth() : chip_(std::make_unique<chip>()) {
+    chip_->fm.reset();
+}
 opl_synth::~opl_synth() = default;
 
-std::uint32_t opl_synth::native_rate() const { return chip_->fm.sample_rate(clock_hz); }
+std::uint32_t opl_synth::native_rate() const {
+    return chip_->fm.sample_rate(clock_hz);
+}
 
 void opl_synth::reset() {
     std::lock_guard lock(mutex_);
@@ -33,9 +37,11 @@ void opl_synth::write(std::uint8_t reg, std::uint8_t value) {
 
 namespace {
 
-std::int16_t clip(std::int32_t s) { return static_cast<std::int16_t>(std::clamp(s, -32768, 32767)); }
+std::int16_t clip(std::int32_t s) {
+    return static_cast<std::int16_t>(std::clamp(s, -32768, 32767));
+}
 
-}  // namespace
+} // namespace
 
 void opl_synth::generate(std::span<std::int16_t> out) {
     std::lock_guard lock(mutex_);
@@ -54,19 +60,22 @@ void opl_synth::advance(std::chrono::nanoseconds elapsed, std::chrono::milliseco
     const std::int64_t unit = static_cast<std::int64_t>(clock_divider) * ns_per_second;
     const std::int64_t samples = carry_ns_samples_ / unit;
     carry_ns_samples_ -= samples * unit;
-    if (samples <= 0) return;
+    if (samples <= 0)
+        return;
 
     // Drop what has been consumed so the buffer does not grow without bound.
     if (read_pos_ > 0) {
         buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<std::ptrdiff_t>(read_pos_));
         read_pos_ = 0;
     }
-    const std::size_t limit = static_cast<std::size_t>(native_rate()) * static_cast<std::size_t>(max_buffered.count()) / 1000;
+    const std::size_t limit = static_cast<std::size_t>(native_rate()) *
+                              static_cast<std::size_t>(max_buffered.count()) / 1000;
     ymfm::ym3812::output_data data;
     for (std::int64_t i = 0; i < samples; ++i) {
         // The chip keeps running (so envelopes stay in time) even when output is dropped.
         chip_->fm.generate(&data, 1);
-        if (buffer_.size() < limit) buffer_.push_back(clip(data.data[0]));
+        if (buffer_.size() < limit)
+            buffer_.push_back(clip(data.data[0]));
     }
 }
 
@@ -88,8 +97,8 @@ void opl_synth::render(std::span<std::int16_t> frames, int sample_rate) {
             read_pos_ += whole;
             phase_ -= static_cast<double>(whole);
         }
-        frames[i] = frames[i + 1] = value;  // the AdLib is mono
+        frames[i] = frames[i + 1] = value; // the AdLib is mono
     }
 }
 
-}  // namespace starspeed::audio
+} // namespace starspeed::audio

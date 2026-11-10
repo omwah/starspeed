@@ -14,7 +14,7 @@ constexpr std::int64_t round_div(std::int64_t num, std::int64_t den) noexcept {
     return num >= 0 ? (num + half) / den : -((-num + half) / den);
 }
 
-}  // namespace
+} // namespace
 
 sim_clock::sim_clock(std::int64_t rate_hz) : rate_hz_(rate_hz) {
     if (rate_hz <= 0) {
@@ -31,4 +31,4 @@ std::int64_t sim_clock::scale(std::int64_t num, std::int64_t den) noexcept {
     return (ticks == 0 && num != 0) ? (num > 0 ? 1 : -1) : ticks;
 }
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

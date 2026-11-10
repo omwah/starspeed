@@ -1,8 +1,7 @@
-#include <gtest/gtest.h>
+#include "import/manifest.h"
 
 #include <cstring>
-
-#include "import/manifest.h"
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 using core::errc;
@@ -16,15 +15,19 @@ formats::program_image make_image() {
     img.bytes.assign(16 + 0x200, 0);
     auto put = [&](std::size_t off, std::initializer_list<int> v) {
         std::size_t i = 16 + off;
-        for (int x : v) img.bytes[i++] = static_cast<std::uint8_t>(x);
+        for (int x : v)
+            img.bytes[i++] = static_cast<std::uint8_t>(x);
     };
-    auto put_str = [&](std::size_t off, const char* s) { std::memcpy(&img.bytes[16 + off], s, std::strlen(s) + 1); };
+    auto put_str = [&](std::size_t off, const char* s) {
+        std::memcpy(&img.bytes[16 + off], s, std::strlen(s) + 1);
+    };
     put_str(0x100, "alpha");
     put_str(0x110, "beta");
     put_str(0x120, "gamma");
     // Pointer array at 0x10: three string pointers.
     put(0x10, {0x00, 0x01, 0x10, 0x01, 0x20, 0x01});
-    // Record array at 0x40: 2 records of 8 bytes: u8, i8, u16, i16(-2), name ptr? (2 bytes) -> 1+1+2+2 = 6, ptr at 6
+    // Record array at 0x40: 2 records of 8 bytes: u8, i8, u16, i16(-2), name ptr? (2 bytes) ->
+    // 1+1+2+2 = 6, ptr at 6
     put(0x40, {7, 0xFE, 0x34, 0x12, 0xFE, 0xFF, 0x10, 0x01});
     put(0x48, {9, 0x05, 0x00, 0x80, 0x01, 0x00, 0x20, 0x01});
     return img;
@@ -50,7 +53,7 @@ fields = [
 ]
 )";
 
-}  // namespace
+} // namespace
 
 TEST(import_manifest, parses_arrays_and_tables) {
     auto m = import::parse_import_manifest(kManifest);
@@ -67,14 +70,20 @@ TEST(import_manifest, parses_arrays_and_tables) {
 
 TEST(import_manifest, rejects_malformed_manifests) {
     EXPECT_FALSE(import::parse_import_manifest("build = "));
-    EXPECT_FALSE(import::parse_import_manifest("[[string_array]]\nid='x'\noffset=0\ncount=1"));  // no build
-    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[string_array]]\noffset=0\ncount=1"));  // no id
-    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[string_array]]\nid='x'\noffset=70000\ncount=1"));
+    EXPECT_FALSE(
+        import::parse_import_manifest("[[string_array]]\nid='x'\noffset=0\ncount=1")); // no build
+    EXPECT_FALSE(
+        import::parse_import_manifest("build='b'\n[[string_array]]\noffset=0\ncount=1")); // no id
     EXPECT_FALSE(import::parse_import_manifest(
-        "build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride=2\nfields=[{name='a',type='u32',offset=0}]"));  // too wide
+        "build='b'\n[[string_array]]\nid='x'\noffset=70000\ncount=1"));
+    EXPECT_FALSE(
+        import::parse_import_manifest("build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride="
+                                      "2\nfields=[{name='a',type='u32',offset=0}]")); // too wide
+    EXPECT_FALSE(
+        import::parse_import_manifest("build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride="
+                                      "4\nfields=[{name='a',type='float',offset=0}]"));
     EXPECT_FALSE(import::parse_import_manifest(
-        "build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride=4\nfields=[{name='a',type='float',offset=0}]"));
-    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride=4\nfields=[]"));
+        "build='b'\n[[table]]\nid='t'\noffset=0\ncount=1\nstride=4\nfields=[]"));
 }
 
 TEST(extract_content, reads_strings_and_records) {
@@ -101,7 +110,8 @@ TEST(extract_content, reads_strings_and_records) {
 
 TEST(extract_content, reads_wide_integers) {
     auto img = make_image();
-    img.bytes[16 + 0x60] = 0xFF, img.bytes[16 + 0x61] = 0xFF, img.bytes[16 + 0x62] = 0xFF, img.bytes[16 + 0x63] = 0xFF;
+    img.bytes[16 + 0x60] = 0xFF, img.bytes[16 + 0x61] = 0xFF, img.bytes[16 + 0x62] = 0xFF,
+                   img.bytes[16 + 0x63] = 0xFF;
     auto m = import::parse_import_manifest(
         "build='b'\n[[table]]\nid='w'\noffset=0x60\ncount=1\nstride=4\n"
         "fields=[{name='u',type='u32',offset=0},{name='i',type='i32',offset=0}]");
@@ -115,7 +125,8 @@ TEST(extract_content, reads_wide_integers) {
 TEST(extract_content, reports_entries_that_do_not_match_the_file) {
     auto img = make_image();
     // Outside the data segment.
-    auto far = import::parse_import_manifest("build='b'\n[[string_array]]\nid='x'\noffset=0x1F0\ncount=40");
+    auto far = import::parse_import_manifest(
+        "build='b'\n[[string_array]]\nid='x'\noffset=0x1F0\ncount=40");
     ASSERT_TRUE(far);
     auto r = import::extract_content(img, *far);
     ASSERT_FALSE(r);
@@ -153,8 +164,10 @@ TEST(shipped_manifest, is_reported_missing_for_builds_without_one) {
 
 TEST(extract_content, reads_blob_tables_as_raw_rows) {
     auto img = make_image();
-    for (int i = 0; i < 12; ++i) img.bytes[16 + 0x80 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i + 1);
-    auto m = import::parse_import_manifest("build='b'\n[[blob_table]]\nid='rows'\noffset=0x80\ncount=3\nstride=4");
+    for (int i = 0; i < 12; ++i)
+        img.bytes[16 + 0x80 + static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i + 1);
+    auto m = import::parse_import_manifest(
+        "build='b'\n[[blob_table]]\nid='rows'\noffset=0x80\ncount=3\nstride=4");
     ASSERT_TRUE(m) << m.error().message;
     auto c = import::extract_content(img, *m);
     ASSERT_TRUE(c) << c.error().message;
@@ -162,8 +175,11 @@ TEST(extract_content, reads_blob_tables_as_raw_rows) {
     ASSERT_EQ(rows.size(), 3u);
     EXPECT_EQ(rows[0], (std::vector<std::uint8_t>{1, 2, 3, 4}));
     EXPECT_EQ(rows[2], (std::vector<std::uint8_t>{9, 10, 11, 12}));
-    auto far = import::parse_import_manifest("build='b'\n[[blob_table]]\nid='x'\noffset=0x1F0\ncount=9\nstride=8");
+    auto far = import::parse_import_manifest(
+        "build='b'\n[[blob_table]]\nid='x'\noffset=0x1F0\ncount=9\nstride=8");
     EXPECT_FALSE(import::extract_content(img, *far));
-    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[blob_table]]\nid='x'\noffset=0\ncount=1\nstride=0"));
-    EXPECT_FALSE(import::parse_import_manifest("build='b'\n[[blob_table]]\noffset=0\ncount=1\nstride=4"));
+    EXPECT_FALSE(import::parse_import_manifest(
+        "build='b'\n[[blob_table]]\nid='x'\noffset=0\ncount=1\nstride=0"));
+    EXPECT_FALSE(
+        import::parse_import_manifest("build='b'\n[[blob_table]]\noffset=0\ncount=1\nstride=4"));
 }

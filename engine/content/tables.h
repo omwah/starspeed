@@ -1,12 +1,12 @@
 #pragma once
 
+#include "content/content.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
 #include <variant>
 #include <vector>
-
-#include "content/content.h"
 
 namespace starspeed::content {
 
@@ -22,14 +22,16 @@ struct data_table {
     /// Index of a column, or -1.
     int column(const std::string& name) const {
         for (std::size_t i = 0; i < columns.size(); ++i) {
-            if (columns[i] == name) return static_cast<int>(i);
+            if (columns[i] == name)
+                return static_cast<int>(i);
         }
         return -1;
     }
     /// The integer in `row`, `name`; 0 if the column is missing or holds text.
     std::int64_t integer(std::size_t row, const std::string& name) const {
         const int c = column(name);
-        if (c < 0 || row >= rows.size()) return 0;
+        if (c < 0 || row >= rows.size())
+            return 0;
         const auto* v = std::get_if<std::int64_t>(&rows[row][static_cast<std::size_t>(c)]);
         return v ? *v : 0;
     }
@@ -37,7 +39,8 @@ struct data_table {
     const std::string& text(std::size_t row, const std::string& name) const {
         static const std::string none;
         const int c = column(name);
-        if (c < 0 || row >= rows.size()) return none;
+        if (c < 0 || row >= rows.size())
+            return none;
         const auto* v = std::get_if<std::string>(&rows[row][static_cast<std::size_t>(c)]);
         return v ? *v : none;
     }
@@ -51,4 +54,4 @@ struct game_content {
     std::map<std::string, std::vector<std::vector<std::uint8_t>>> blobs;
 };
 
-}  // namespace starspeed::content
+} // namespace starspeed::content

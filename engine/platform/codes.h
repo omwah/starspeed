@@ -1,9 +1,9 @@
 #pragma once
 
+#include "input/input.h"
+
 #include <string>
 #include <string_view>
-
-#include "input/input.h"
 
 namespace starspeed::platform {
 
@@ -12,4 +12,4 @@ namespace starspeed::platform {
 /// make_code("key", "Left Shift") == "key:left_shift".
 input::input_code make_code(std::string_view device, std::string_view name);
 
-}  // namespace starspeed::platform
+} // namespace starspeed::platform

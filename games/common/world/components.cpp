@@ -24,7 +24,8 @@ std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content:
 
 entt::entity ensure_player(entt::registry& registry, entt::entity start) {
     auto view = registry.view<player_tag>();
-    if (!view.empty()) return *view.begin();
+    if (!view.empty())
+        return *view.begin();
     const auto e = registry.create();
     registry.emplace<player_tag>(e);
     registry.emplace<location>(e, location{start});
@@ -32,4 +33,4 @@ entt::entity ensure_player(entt::registry& registry, entt::entity start) {
     return e;
 }
 
-}  // namespace starspeed::games
+} // namespace starspeed::games

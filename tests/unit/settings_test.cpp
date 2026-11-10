@@ -33,7 +33,7 @@ TEST(settings, parses_all_sections) {
     EXPECT_TRUE(s->video.fullscreen);
     EXPECT_DOUBLE_EQ(s->audio.volume, 0.5);
     EXPECT_FALSE(s->audio.music);
-    EXPECT_TRUE(s->audio.effects);  // untouched default
+    EXPECT_TRUE(s->audio.effects); // untouched default
     EXPECT_EQ(s->simulation.tick_rate, 60);
     EXPECT_EQ(s->enabled_mods, (std::vector<std::string>{"a", "b"}));
     EXPECT_EQ(s->binding_overrides.codes("fire"),

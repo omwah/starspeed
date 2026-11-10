@@ -51,17 +51,21 @@ core::result<byte_vector> lzexe_decompress(byte_view data, std::size_t max_outpu
                 length = (hi & 7) + 2;
                 if (length == 2) {
                     const int n = byte();
-                    if (n == 0) return out;      // end of stream
-                    if (n == 1) continue;        // segment marker
+                    if (n == 0)
+                        return out; // end of stream
+                    if (n == 1)
+                        continue; // segment marker
                     length = n + 1;
                 }
             }
             if (static_cast<std::size_t>(distance) > out.size()) {
                 return fail(errc::bad_format, "packed: match reaches before the start");
             }
-            for (int i = 0; i < length; ++i) out.push_back(out[out.size() - distance]);
+            for (int i = 0; i < length; ++i)
+                out.push_back(out[out.size() - distance]);
         }
-        if (out.size() > max_output) return fail(errc::bad_format, "packed: output too large");
+        if (out.size() > max_output)
+            return fail(errc::bad_format, "packed: output too large");
     }
     return fail(errc::bad_format, "packed: stream ends without an end marker");
 }
@@ -71,12 +75,16 @@ core::result<byte_vector> unpack_data_file(byte_view file) {
     const std::size_t unpacked = r.u16();
     const std::size_t packed = r.u16();
     const std::size_t offset = r.u16();
-    if (!r.ok()) return fail(errc::bad_format, "packed: file shorter than its header");
+    if (!r.ok())
+        return fail(errc::bad_format, "packed: file shorter than its header");
     const byte_view payload = r.bytes(packed);
-    if (!r.ok()) return fail(errc::bad_format, "packed: payload is truncated");
-    if (offset == 0) return byte_vector(payload.begin(), payload.end());
+    if (!r.ok())
+        return fail(errc::bad_format, "packed: payload is truncated");
+    if (offset == 0)
+        return byte_vector(payload.begin(), payload.end());
     auto out = lzexe_decompress(payload);
-    if (!out) return out;
+    if (!out)
+        return out;
     if (out->size() != unpacked) {
         return fail(errc::bad_format, "packed: unpacked size " + std::to_string(out->size()) +
                                           " does not match header " + std::to_string(unpacked));
@@ -84,4 +92,4 @@ core::result<byte_vector> unpack_data_file(byte_view file) {
     return out;
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

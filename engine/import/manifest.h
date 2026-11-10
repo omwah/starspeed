@@ -1,13 +1,13 @@
 #pragma once
 
+#include "content/tables.h"
+#include "core/error.h"
+#include "formats/original/exe.h"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "content/tables.h"
-#include "core/error.h"
-#include "formats/original/exe.h"
 
 namespace starspeed::import {
 
@@ -17,7 +17,7 @@ enum class field_type { u8, i8, u16, i16, u32, i32, cstring_ptr };
 struct field_spec {
     std::string name;
     field_type type = field_type::u16;
-    std::uint32_t offset = 0;  ///< within the record
+    std::uint32_t offset = 0; ///< within the record
 };
 
 /// An array of near pointers (16-bit offsets in the data segment) to
@@ -90,4 +90,4 @@ core::result<import_manifest> shipped_manifest(std::string_view build_id);
 core::result<content::game_content> extract_content(const formats::program_image& prog,
                                                     const import_manifest& manifest);
 
-}  // namespace starspeed::import
+} // namespace starspeed::import

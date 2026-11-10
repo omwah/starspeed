@@ -22,7 +22,8 @@ std::vector<std::uint16_t> read_codes(byte_view data, int max_bits) {
     std::size_t pos = 0;
     for (;;) {
         while (nbits < width) {
-            if (pos >= data.size()) return codes;  // trailing partial code is padding
+            if (pos >= data.size())
+                return codes; // trailing partial code is padding
             bits |= static_cast<std::uint32_t>(data[pos++]) << nbits;
             nbits += 8;
         }
@@ -41,10 +42,11 @@ std::vector<std::uint16_t> read_codes(byte_view data, int max_bits) {
     }
 }
 
-}  // namespace
+} // namespace
 
 core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
-    if (max_bits < 9 || max_bits > 16) return fail(errc::bad_format, "lzw: bad code width");
+    if (max_bits < 9 || max_bits > 16)
+        return fail(errc::bad_format, "lzw: bad code width");
     const auto codes = read_codes(data, max_bits);
     const std::size_t dict_size = std::size_t{1} << max_bits;
 
@@ -53,7 +55,8 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
     constexpr std::uint16_t none = 0xFFFF;
     std::vector<std::uint16_t> prefix(dict_size, none), length(dict_size, 1);
     std::vector<std::uint8_t> suffix(dict_size), first(dict_size);
-    for (int i = 0; i < 256; ++i) suffix[i] = first[i] = static_cast<std::uint8_t>(i);
+    for (int i = 0; i < 256; ++i)
+        suffix[i] = first[i] = static_cast<std::uint8_t>(i);
 
     byte_vector out;
     out.reserve(data.size() * 4);
@@ -61,7 +64,8 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
         const std::size_t at = out.size();
         out.resize(at + length[code]);
         std::size_t p = out.size();
-        for (; code != none; code = prefix[code]) out[--p] = suffix[code];
+        for (; code != none; code = prefix[code])
+            out[--p] = suffix[code];
     };
 
     std::size_t i = 0;
@@ -73,9 +77,12 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
         while (next < dict_size && i + 1 < codes.size()) {
             const std::uint16_t k = codes[++i];
             std::uint8_t head;
-            if (k < next && k != 256) head = first[k];
-            else if (k == next) head = first[w];  // the string being defined right now
-            else return fail(errc::bad_format, "lzw: invalid code in stream");
+            if (k < next && k != 256)
+                head = first[k];
+            else if (k == next)
+                head = first[w]; // the string being defined right now
+            else
+                return fail(errc::bad_format, "lzw: invalid code in stream");
             prefix[next] = w;
             suffix[next] = head;
             first[next] = first[w];
@@ -90,16 +97,19 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
 }
 
 byte_vector expand_rle(byte_view data) {
-    if (data.empty()) return {};
-    byte_vector out(1, data[0]);  // the first byte is always literal
+    if (data.empty())
+        return {};
+    byte_vector out(1, data[0]); // the first byte is always literal
     out.reserve(data.size() * 2);
     for (std::size_t p = 1; p < data.size(); ++p) {
         if (data[p] != 0x90) {
             out.push_back(data[p]);
         } else if (p + 1 < data.size()) {
             const std::uint8_t n = data[++p];
-            if (n == 0) out.push_back(0x90);
-            else out.insert(out.end(), n - 1, out.back());
+            if (n == 0)
+                out.push_back(0x90);
+            else
+                out.insert(out.end(), n - 1, out.back());
         }
     }
     return out;
@@ -107,8 +117,9 @@ byte_vector expand_rle(byte_view data) {
 
 core::result<byte_vector> decode_lzw_rle(byte_view data, int max_bits) {
     auto lz = decode_lzw(data, max_bits);
-    if (!lz) return lz;
+    if (!lz)
+        return lz;
     return expand_rle(*lz);
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

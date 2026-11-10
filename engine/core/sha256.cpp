@@ -17,12 +17,15 @@ constexpr std::array<std::uint32_t, 64> k = {
     0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
 
-constexpr std::uint32_t rotr(std::uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
+constexpr std::uint32_t rotr(std::uint32_t x, int n) {
+    return (x >> n) | (x << (32 - n));
+}
 
 void compress(std::array<std::uint32_t, 8>& h, const std::uint8_t* block) {
     std::array<std::uint32_t, 64> w{};
     for (int i = 0; i < 16; ++i) {
-        w[i] = static_cast<std::uint32_t>(block[4 * i]) << 24 | static_cast<std::uint32_t>(block[4 * i + 1]) << 16 |
+        w[i] = static_cast<std::uint32_t>(block[4 * i]) << 24 |
+               static_cast<std::uint32_t>(block[4 * i + 1]) << 16 |
                static_cast<std::uint32_t>(block[4 * i + 2]) << 8 | block[4 * i + 3];
     }
     for (int i = 16; i < 64; ++i) {
@@ -43,30 +46,35 @@ void compress(std::array<std::uint32_t, 8>& h, const std::uint8_t* block) {
     h[0] += a, h[1] += b, h[2] += c, h[3] += d, h[4] += e, h[5] += f, h[6] += g, h[7] += hh;
 }
 
-}  // namespace
+} // namespace
 
 std::string sha256_hex(byte_view data) {
     std::array<std::uint32_t, 8> h = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
                                       0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
     std::size_t i = 0;
-    for (; i + 64 <= data.size(); i += 64) compress(h, data.data() + i);
+    for (; i + 64 <= data.size(); i += 64)
+        compress(h, data.data() + i);
 
     // Final block(s): the rest, 0x80, zero padding, and the bit length.
     std::array<std::uint8_t, 128> tail{};
     const std::size_t rest = data.size() - i;
-    for (std::size_t j = 0; j < rest; ++j) tail[j] = data[i + j];
+    for (std::size_t j = 0; j < rest; ++j)
+        tail[j] = data[i + j];
     tail[rest] = 0x80;
     const std::size_t blocks = rest + 1 + 8 <= 64 ? 1 : 2;
     const std::uint64_t bits = static_cast<std::uint64_t>(data.size()) * 8;
-    for (int j = 0; j < 8; ++j) tail[blocks * 64 - 1 - j] = static_cast<std::uint8_t>(bits >> (8 * j));
-    for (std::size_t b = 0; b < blocks; ++b) compress(h, tail.data() + 64 * b);
+    for (int j = 0; j < 8; ++j)
+        tail[blocks * 64 - 1 - j] = static_cast<std::uint8_t>(bits >> (8 * j));
+    for (std::size_t b = 0; b < blocks; ++b)
+        compress(h, tail.data() + 64 * b);
 
     static constexpr char digits[] = "0123456789abcdef";
     std::string out;
     for (std::uint32_t word : h) {
-        for (int shift = 28; shift >= 0; shift -= 4) out += digits[(word >> shift) & 0xF];
+        for (int shift = 28; shift >= 0; shift -= 4)
+            out += digits[(word >> shift) & 0xF];
     }
     return out;
 }
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

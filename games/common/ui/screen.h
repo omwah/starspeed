@@ -1,11 +1,11 @@
 #pragma once
 
-#include <memory>
-#include <vector>
-
 #include "games/common/ui/ui.h"
 #include "input/input.h"
 #include "render/renderer.h"
+
+#include <memory>
+#include <vector>
 
 namespace starspeed::games::ui {
 
@@ -15,13 +15,15 @@ class screen;
 struct screen_action {
     enum class kind { none, push, pop, replace, quit };
     kind what = kind::none;
-    std::unique_ptr<screen> next;  ///< for push and replace
+    std::unique_ptr<screen> next; ///< for push and replace
 
     static screen_action none() { return {}; }
     static screen_action pop() { return {kind::pop, nullptr}; }
     static screen_action quit() { return {kind::quit, nullptr}; }
     static screen_action push(std::unique_ptr<screen> s) { return {kind::push, std::move(s)}; }
-    static screen_action replace(std::unique_ptr<screen> s) { return {kind::replace, std::move(s)}; }
+    static screen_action replace(std::unique_ptr<screen> s) {
+        return {kind::replace, std::move(s)};
+    }
 };
 
 /// What a screen can use while it runs.
@@ -42,7 +44,8 @@ public:
     virtual void draw(screen_context& ctx) = 0;
 };
 
-/// The screens on display, topmost first to receive input. Only the top screen is updated and drawn.
+/// The screens on display, topmost first to receive input. Only the top screen is updated and
+/// drawn.
 class screen_stack {
 public:
     void push(std::unique_ptr<screen> s) { screens_.push_back(std::move(s)); }
@@ -59,4 +62,4 @@ private:
     std::vector<std::unique_ptr<screen>> screens_;
 };
 
-}  // namespace starspeed::games::ui
+} // namespace starspeed::games::ui

@@ -12,17 +12,21 @@ using core::fail;
 namespace {
 
 bool valid_id(std::string_view id) {
-    if (id.empty()) return false;
+    if (id.empty())
+        return false;
     for (char c : id) {
         const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
-        if (!ok) return false;
+        if (!ok)
+            return false;
     }
     return true;
 }
 
 std::string_view trim(std::string_view s) {
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.remove_prefix(1);
-    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.remove_suffix(1);
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front())))
+        s.remove_prefix(1);
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back())))
+        s.remove_suffix(1);
     return s;
 }
 
@@ -30,18 +34,21 @@ std::string_view trim(std::string_view s) {
 core::result<std::vector<std::string>> string_list(const toml::table& t, std::string_view key) {
     std::vector<std::string> out;
     const toml::node* node = t.get(key);
-    if (!node) return out;
+    if (!node)
+        return out;
     const auto* arr = node->as_array();
-    if (!arr) return fail(errc::bad_format, std::string(key) + " must be an array of strings");
+    if (!arr)
+        return fail(errc::bad_format, std::string(key) + " must be an array of strings");
     for (const auto& item : *arr) {
         const auto* s = item.as_string();
-        if (!s) return fail(errc::bad_format, std::string(key) + " must contain only strings");
+        if (!s)
+            return fail(errc::bad_format, std::string(key) + " must contain only strings");
         out.push_back(s->get());
     }
     return out;
 }
 
-}  // namespace
+} // namespace
 
 core::result<version> parse_version(std::string_view text) {
     version v;
@@ -54,8 +61,10 @@ core::result<version> parse_version(std::string_view text) {
         if (piece.empty() || ec != std::errc{} || end != piece.data() + piece.size()) {
             return fail(errc::bad_format, "bad version: '" + std::string(text) + "'");
         }
-        if (dot == std::string_view::npos) return v;
-        if (i == 2) break;
+        if (dot == std::string_view::npos)
+            return v;
+        if (i == 2)
+            break;
         text.remove_prefix(dot + 1);
     }
     return fail(errc::bad_format, "bad version (too many parts)");
@@ -83,42 +92,55 @@ core::result<mod_manifest> parse_manifest(std::string_view toml_text) {
     m.entry = t["entry"].value_or(std::string{});
 
     const auto ver = t["version"].value<std::string>();
-    if (!ver) return fail(errc::bad_format, "mod.toml: 'version' is required (e.g. \"1.0.0\")");
+    if (!ver)
+        return fail(errc::bad_format, "mod.toml: 'version' is required (e.g. \"1.0.0\")");
     auto parsed = parse_version(*ver);
-    if (!parsed) return std::unexpected(parsed.error());
+    if (!parsed)
+        return std::unexpected(parsed.error());
     m.ver = *parsed;
 
     const auto kind = t["kind"].value<std::string>();
-    if (!kind) return fail(errc::bad_format, "mod.toml: 'kind' is required");
-    if (*kind == "static") m.kind = mod_kind::static_module;
-    else if (*kind == "data") m.kind = mod_kind::data;
-    else if (*kind == "lua") m.kind = mod_kind::lua;
-    else if (*kind == "plugin") m.kind = mod_kind::plugin;
-    else return fail(errc::bad_format, "mod.toml: unknown kind '" + *kind + "'");
+    if (!kind)
+        return fail(errc::bad_format, "mod.toml: 'kind' is required");
+    if (*kind == "static")
+        m.kind = mod_kind::static_module;
+    else if (*kind == "data")
+        m.kind = mod_kind::data;
+    else if (*kind == "lua")
+        m.kind = mod_kind::lua;
+    else if (*kind == "plugin")
+        m.kind = mod_kind::plugin;
+    else
+        return fail(errc::bad_format, "mod.toml: unknown kind '" + *kind + "'");
 
     auto deps = string_list(t, "depends");
-    if (!deps) return std::unexpected(deps.error());
+    if (!deps)
+        return std::unexpected(deps.error());
     for (const auto& d : *deps) {
         mod_dependency dep;
         std::string_view spec = trim(d);
         if (const auto ge = spec.find(">="); ge != std::string_view::npos) {
             auto v = parse_version(spec.substr(ge + 2));
-            if (!v) return std::unexpected(v.error());
+            if (!v)
+                return std::unexpected(v.error());
             dep.minimum = *v;
             spec = trim(spec.substr(0, ge));
         }
-        if (!valid_id(spec)) return fail(errc::bad_format, "mod.toml: bad dependency '" + d + "'");
+        if (!valid_id(spec))
+            return fail(errc::bad_format, "mod.toml: bad dependency '" + d + "'");
         dep.id = std::string(spec);
         m.depends.push_back(std::move(dep));
     }
 
     auto after = string_list(t, "load_after");
-    if (!after) return std::unexpected(after.error());
+    if (!after)
+        return std::unexpected(after.error());
     m.load_after = std::move(*after);
     auto conflicts = string_list(t, "conflicts");
-    if (!conflicts) return std::unexpected(conflicts.error());
+    if (!conflicts)
+        return std::unexpected(conflicts.error());
     m.conflicts = std::move(*conflicts);
     return m;
 }
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

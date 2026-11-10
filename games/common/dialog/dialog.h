@@ -1,17 +1,16 @@
 #pragma once
 
+#include "content/content.h"
+#include "core/error.h"
+
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include <nlohmann/json.hpp>
-
-#include "content/content.h"
-#include "core/error.h"
 
 namespace starspeed::games::dialog {
 
@@ -29,21 +28,21 @@ struct effect {
     std::string variable;
     kind what = kind::set;
     std::int64_t value = 0;
-    std::string source;  ///< for `copy`: the variable to copy from
+    std::string source; ///< for `copy`: the variable to copy from
 };
 
 /// One thing the player can say.
 struct choice {
-    std::string text;     ///< a string id, resolved through the game's string table
-    std::string target;   ///< node to go to; empty ends the conversation
-    std::vector<condition> when;  ///< the choice is offered only if all hold
+    std::string text;            ///< a string id, resolved through the game's string table
+    std::string target;          ///< node to go to; empty ends the conversation
+    std::vector<condition> when; ///< the choice is offered only if all hold
     std::vector<effect> effects;
 };
 
 /// A point in a conversation: what the other party says and what the player can answer.
 struct node {
     std::string id;
-    std::string text;               ///< string id of what is said
+    std::string text; ///< string id of what is said
     std::vector<effect> on_enter;
     std::vector<choice> choices;
     /// A node with no choices continues here (or ends if empty) once read.
@@ -57,8 +56,9 @@ struct node {
 ///       "nodes": {
 ///         "greeting": { "text": "fel.greeting",
 ///                       "choices": [ { "text": "fel.peace", "target": "peace",
-///                                      "when": [ { "var": "standing.fel", "op": ">=", "value": 0 } ],
-///                                      "effects": [ { "var": "standing.fel", "add": 1 } ] } ] },
+///                                      "when": [ { "var": "standing.fel", "op": ">=", "value": 0 }
+///                                      ], "effects": [ { "var": "standing.fel", "add": 1 } ] } ]
+///                                      },
 ///         "peace": { "text": "fel.thanks" } } }
 class graph {
 public:
@@ -103,27 +103,26 @@ private:
     const node* current_ = nullptr;
 };
 
-
 // ---------------------------------------------------------------------------------------------
 // Scripted conversations
 //
 // The original's conversations are small state machines. Each state shows one numbered node of the
 // race's dialogue file (what the alien says, and a fixed list of options) and maps the option the
-// player picks to the next state, possibly changing some variables on the way. This model keeps that
-// shape and holds no text: the node's prose and option labels come from the dialogue file.
+// player picks to the next state, possibly changing some variables on the way. This model keeps
+// that shape and holds no text: the node's prose and option labels come from the dialogue file.
 // ---------------------------------------------------------------------------------------------
 
 /// Where a choice leads.
 struct conv_choice {
-    std::string target;                 ///< a state id, "$previous" (the last menu state), or "$end"
+    std::string target; ///< a state id, "$previous" (the last menu state), or "$end"
     std::vector<effect> effects;
-    std::vector<std::string> actions;   ///< named game actions to run when this choice is taken
+    std::vector<std::string> actions; ///< named game actions to run when this choice is taken
 };
 
 /// One of a conversation's states.
 struct conv_state {
     std::string id;
-    bool ends = false;                  ///< entering this state ends the conversation
+    bool ends = false; ///< entering this state ends the conversation
     /// A state with no node of its own: goes to the first branch whose conditions hold.
     struct branch {
         std::vector<condition> when;
@@ -131,14 +130,14 @@ struct conv_state {
     };
     std::vector<branch> branches;
 
-    int node = -1;                      ///< the dialogue file's node shown here
-    int entry = 0;                      ///< the option highlighted first
-    int music = 0;                      ///< the tune variant played while it is shown
-    bool remember = false;              ///< entering it records it as the "previous" menu state
+    int node = -1;         ///< the dialogue file's node shown here
+    int entry = 0;         ///< the option highlighted first
+    int music = 0;         ///< the tune variant played while it is shown
+    bool remember = false; ///< entering it records it as the "previous" menu state
     std::vector<effect> on_enter;
     std::vector<std::string> enter_actions;
-    std::vector<conv_choice> choices;   ///< by option number: the left list, then the buttons
-    std::string continue_to;            ///< if set, any option leads here (the node is only read)
+    std::vector<conv_choice> choices; ///< by option number: the left list, then the buttons
+    std::string continue_to;          ///< if set, any option leads here (the node is only read)
 };
 
 struct start_rule {
@@ -147,9 +146,9 @@ struct start_rule {
 };
 
 struct conversation {
-    std::string bin;                    ///< the dialogue file the nodes come from
+    std::string bin; ///< the dialogue file the nodes come from
     std::vector<std::string> on_start_actions;
-    std::vector<start_rule> start;      ///< the first rule whose conditions hold picks the first state
+    std::vector<start_rule> start; ///< the first rule whose conditions hold picks the first state
     std::map<std::string, conv_state> states;
 
     const conv_state* find(const std::string& id) const {
@@ -160,7 +159,8 @@ struct conversation {
 
 ///     { "bin": "fel1.bin",
 ///       "on_start": [ "update_treaty:fel" ],
-///       "start": [ { "when": [ { "var": "fel.treaty", "op": "==", "value": 2 } ], "state": "greet" },
+///       "start": [ { "when": [ { "var": "fel.treaty", "op": "==", "value": 2 } ], "state": "greet"
+///       },
 ///                  { "state": "negotiate" } ],
 ///       "states": {
 ///         "greet": { "node": 0, "entry": 1, "music": 1, "remember": true,
@@ -173,10 +173,12 @@ core::result<conversation> parse_conversation(const nlohmann::json& document);
 /// Walks a conversation. Variables live outside, as for `runner`; actions are game-defined.
 class conversation_runner {
 public:
-    using action_fn = std::function<void(const std::string& action, std::map<std::string, std::int64_t>& variables)>;
+    using action_fn = std::function<void(const std::string& action,
+                                         std::map<std::string, std::int64_t>& variables)>;
 
     /// Starts the conversation: runs the start actions, picks the first state and enters it.
-    conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables, action_fn actions = nullptr);
+    conversation_runner(const conversation& c, std::map<std::string, std::int64_t>& variables,
+                        action_fn actions = nullptr);
 
     bool finished() const { return current_ == nullptr; }
     const conv_state* current() const { return current_; }
@@ -194,7 +196,7 @@ private:
     std::map<std::string, std::int64_t>* variables_;
     action_fn actions_;
     const conv_state* current_ = nullptr;
-    std::string previous_;  ///< the last state with `remember` set
+    std::string previous_; ///< the last state with `remember` set
 };
 
-}  // namespace starspeed::games::dialog
+} // namespace starspeed::games::dialog

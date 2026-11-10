@@ -1,11 +1,11 @@
 #pragma once
 
+#include "core/error.h"
+#include "input/input.h"
+
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "core/error.h"
-#include "input/input.h"
 
 namespace starspeed::settings {
 
@@ -53,4 +53,4 @@ core::result<settings> parse_settings(std::string_view toml_text);
 /// Writes settings as TOML (parses back to an equal value).
 std::string to_toml(const settings& s);
 
-}  // namespace starspeed::settings
+} // namespace starspeed::settings

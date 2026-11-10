@@ -1,8 +1,5 @@
 #include "games/lightspeed/lightspeed_game.h"
 
-#include <algorithm>
-#include <fstream>
-
 #include "formats/original/bin.h"
 #include "formats/original/cluster.h"
 #include "formats/original/exe.h"
@@ -11,6 +8,9 @@
 #include "games/common/world/world_save.h"
 #include "games/lightspeed/embedded_dialogs.h"
 #include "import/manifest.h"
+
+#include <algorithm>
+#include <fstream>
 
 namespace starspeed::games::lightspeed {
 
@@ -26,12 +26,16 @@ core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::stri
     return files.read(name);
 }
 
-}  // namespace
+} // namespace
 
-core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
+core::result<std::unique_ptr<lightspeed_game>>
+lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
     auto detected = import::detect_game(files);
-    if (!detected) return std::unexpected(detected.error());
-    if (detected->build->id != "lightspeed-1990") return fail(errc::unsupported, "this is not Lightspeed; the pack for " + detected->build->description + " is not written yet");
+    if (!detected)
+        return std::unexpected(detected.error());
+    if (detected->build->id != "lightspeed-1990")
+        return fail(errc::unsupported, "this is not Lightspeed; the pack for " +
+                                           detected->build->description + " is not written yet");
 
     std::unique_ptr<lightspeed_game> g(new lightspeed_game);
     g->files_ = &files;
@@ -40,50 +44,69 @@ core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::
 
     // Text and tables from the program file.
     auto manifest = import::shipped_manifest(g->build_id_);
-    if (!manifest) return std::unexpected(manifest.error());
+    if (!manifest)
+        return std::unexpected(manifest.error());
     auto exe = files.read(detected->exe_name);
-    if (!exe) return std::unexpected(exe.error());
+    if (!exe)
+        return std::unexpected(exe.error());
     auto prog = formats::build_program_image(*exe);
-    if (!prog) return std::unexpected(prog.error());
+    if (!prog)
+        return std::unexpected(prog.error());
     auto content = import::extract_content(*prog, *manifest);
-    if (!content) return std::unexpected(content.error());
+    if (!content)
+        return std::unexpected(content.error());
     g->strings_ = std::move(content->strings);
 
     // Trade: each race's price row, and the ship's starting cargo from the program's initial grid.
     if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
         for (const auto& row : it->second) {
             auto parsed = trade::price_row::from_bytes(row);
-            if (!parsed) return std::unexpected(parsed.error());
+            if (!parsed)
+                return std::unexpected(parsed.error());
             g->prices_.push_back(*parsed);
         }
     }
-    if (auto grid = content->blobs.find("trade.start_grid"); grid != content->blobs.end() && !grid->second.empty()) {
+    if (auto grid = content->blobs.find("trade.start_grid");
+        grid != content->blobs.end() && !grid->second.empty()) {
         const auto& bytes = grid->second[0];
         const auto& slots = content->tables["trade.item_slot"];
-        for (std::size_t item = 0; item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size(); ++item) {
-            const auto group = static_cast<std::size_t>(slots.integer(item, "group")), slot = static_cast<std::size_t>(slots.integer(item, "slot"));
+        for (std::size_t item = 0;
+             item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size();
+             ++item) {
+            const auto group = static_cast<std::size_t>(slots.integer(item, "group")),
+                       slot = static_cast<std::size_t>(slots.integer(item, "slot"));
             const std::size_t at = group * 22 + slot * 2;
-            if (at + 1 < bytes.size()) g->starting_goods_.components[item] = bytes[at] | bytes[at + 1] << 8;
+            if (at + 1 < bytes.size())
+                g->starting_goods_.components[item] = bytes[at] | bytes[at + 1] << 8;
         }
     }
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = read_file(files, "space.fnt");
-    if (!fnt_bytes) return std::unexpected(fnt_bytes.error());
+    if (!fnt_bytes)
+        return std::unexpected(fnt_bytes.error());
     auto fonts = formats::parse_fnt(*fnt_bytes);
-    if (!fonts) return std::unexpected(fonts.error());
-    if (fonts->size() < 2 || (*fonts)[1].glyphs.empty()) return fail(errc::bad_format, "space.fnt has no usable font");
+    if (!fonts)
+        return std::unexpected(fonts.error());
+    if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
+        return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
 
-    // The Fel's conversation: its dialogue file, and the state machine transcribed from the original.
+    // The Fel's conversation: its dialogue file, and the state machine transcribed from the
+    // original.
     if (auto bin = files.read("fel1.bin")) {
         auto parsed = formats::parse_dialog_bin(*bin);
-        if (!parsed) return fail(parsed.error().code, "fel1.bin: " + parsed.error().message);
-        g->dialog_files_[race_fel] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        if (!parsed)
+            return fail(parsed.error().code, "fel1.bin: " + parsed.error().message);
+        g->dialog_files_[race_fel] =
+            std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         const auto text = embedded_dialog("fel");
         auto conversation = dialog::parse_conversation(nlohmann::json::parse(text, nullptr, false));
-        if (!conversation) return fail(conversation.error().code, "Fel conversation: " + conversation.error().message);
-        g->conversations_[race_fel] = std::make_shared<const dialog::conversation>(std::move(*conversation));
+        if (!conversation)
+            return fail(conversation.error().code,
+                        "Fel conversation: " + conversation.error().message);
+        g->conversations_[race_fel] =
+            std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
@@ -91,11 +114,13 @@ core::result<std::unique_ptr<lightspeed_game>> lightspeed_game::load(const vfs::
 }
 
 std::shared_ptr<const content::image> lightspeed_game::backdrop() {
-    if (backdrop_) return backdrop_;
+    if (backdrop_)
+        return backdrop_;
     // The title backdrop: the first terrain picture the program names.
     if (const auto* name = strings_.find("terrain.picture.1")) {
         if (auto bytes = files_->read(*name)) {
-            if (auto img = formats::load_pic_image(*bytes)) backdrop_ = std::make_shared<const content::image>(std::move(*img));
+            if (auto img = formats::load_pic_image(*bytes))
+                backdrop_ = std::make_shared<const content::image>(std::move(*img));
         }
     }
     return backdrop_;
@@ -104,13 +129,16 @@ std::shared_ptr<const content::image> lightspeed_game::backdrop() {
 std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
     std::vector<screens::title_screen::entry> entries;
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
-    entries.push_back({label(0), true, [this] { return ui::screen_action::push(start_new_game(1)); }});
-    entries.push_back({label(1), files_->exists("clust2.bin"), [this] { return ui::screen_action::push(start_new_game(2)); }});
+    entries.push_back(
+        {label(0), true, [this] { return ui::screen_action::push(start_new_game(1)); }});
+    entries.push_back({label(1), files_->exists("clust2.bin"),
+                       [this] { return ui::screen_action::push(start_new_game(2)); }});
     entries.push_back({label(2), has_save(), [this]() -> ui::screen_action {
                            auto loaded = load_game();
-                           return loaded ? ui::screen_action::push(std::move(*loaded)) : ui::screen_action::none();
+                           return loaded ? ui::screen_action::push(std::move(*loaded))
+                                         : ui::screen_action::none();
                        }});
-    entries.push_back({label(3), false, nullptr});  // not in this slice
+    entries.push_back({label(3), false, nullptr}); // not in this slice
     entries.push_back({label(4), false, nullptr});
     return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop());
 }
@@ -118,14 +146,18 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
 std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     const std::string file = "clust" + std::to_string(cluster_index) + ".bin";
     auto bytes = files_->read(file);
-    if (!bytes) return nullptr;
+    if (!bytes)
+        return nullptr;
     auto cluster = formats::parse_cluster(*bytes);
-    if (!cluster) return nullptr;
+    if (!cluster)
+        return nullptr;
     world_.clear();
     const auto systems = spawn_cluster(world_, *cluster);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
-    world_.emplace_or_replace<trade::ship_cargo>(player, trade::ship_cargo{starting_goods_, trade::full_fuel});
-    // The relations a new game starts with: the Fel stand at 12 (their second band) with no contacts.
+    world_.emplace_or_replace<trade::ship_cargo>(
+        player, trade::ship_cargo{starting_goods_, trade::full_fuel});
+    // The relations a new game starts with: the Fel stand at 12 (their second band) with no
+    // contacts.
     auto& vars = world_.get<variables>(player).values;
     vars["fel.standing"] = 12;
     vars["fel.signed"] = 0;
@@ -138,16 +170,20 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
 
 std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     std::vector<entt::entity> systems;
-    for (auto e : world_.view<star_system_info>()) systems.push_back(e);
+    for (auto e : world_.view<star_system_info>())
+        systems.push_back(e);
     // View order is newest first; the chart wants file order.
-    std::sort(systems.begin(), systems.end(), [](entt::entity a, entt::entity b) { return entt::to_integral(a) < entt::to_integral(b); });
+    std::sort(systems.begin(), systems.end(), [](entt::entity a, entt::entity b) {
+        return entt::to_integral(a) < entt::to_integral(b);
+    });
     screens::environment env{world_, strings_};
     return std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> {
-            return std::make_unique<screens::system_screen>(screens::environment{world_, strings_}, system,
-                                                           [this](int race) { return make_conversation(race); },
-                                                           [this](int race) { return make_trade(race); });
+            return std::make_unique<screens::system_screen>(
+                screens::environment{world_, strings_}, system,
+                [this](int race) { return make_conversation(race); },
+                [this](int race) { return make_trade(race); });
         },
         [this] { (void)save_game(); });
 }
@@ -155,18 +191,29 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
 std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     auto it = conversations_.find(race);
     auto bin = dialog_files_.find(race);
-    if (it == conversations_.end() || bin == dialog_files_.end()) return nullptr;
+    if (it == conversations_.end() || bin == dialog_files_.end())
+        return nullptr;
     const auto player = ensure_player(world_);
     return std::make_unique<screens::conversation_screen>(
-        it->second, bin->second, world_.get<variables>(player).values, screens::race_name(strings_, race),
-        [this, race](const std::string& action, std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
-            // The treaty state follows from the relations: signed, or enough contacts to be ready to sign.
+        it->second, bin->second, world_.get<variables>(player).values,
+        screens::race_name(strings_, race),
+        [this, race](const std::string& action,
+                     std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
+            // The treaty state follows from the relations: signed, or enough contacts to be ready
+            // to sign.
             if (action == "update_treaty:fel" || action == "race_events") {
-                auto get = [&](const char* name) { auto v = vars.find(name); return v == vars.end() ? 0 : v->second; };
-                vars["fel.treaty"] = get("fel.signed") != 0 ? 2 : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
+                auto get = [&](const char* name) {
+                    auto v = vars.find(name);
+                    return v == vars.end() ? 0 : v->second;
+                };
+                vars["fel.treaty"] =
+                    get("fel.signed") != 0
+                        ? 2
+                        : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
                 return nullptr;
             }
-            if (action == "trade:fel") return make_trade(race);
+            if (action == "trade:fel")
+                return make_trade(race);
             return nullptr;
         });
 }
@@ -174,18 +221,24 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
 std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
     // A race's price row is indexed by its number less 2 (the first alien race is number 2).
     const int row = race - 2;
-    if (row < 0 || static_cast<std::size_t>(row) >= prices_.size()) return nullptr;
+    if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
+        return nullptr;
     const auto& prices = prices_[static_cast<std::size_t>(row)];
-    const bool trades = std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
-                        std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
-    if (!trades) return nullptr;
+    const bool trades =
+        std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
+        std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
+    if (!trades)
+        return nullptr;
     const auto player = ensure_player(world_);
-    if (!world_.all_of<trade::ship_cargo>(player)) world_.emplace<trade::ship_cargo>(player, trade::ship_cargo{starting_goods_, trade::full_fuel});
-    return std::make_unique<screens::trade_screen>(strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player),
-                                                  [this](const trade::deal&) {
-                                                      auto& vars = world_.get<variables>(ensure_player(world_)).values;
-                                                      ++vars["trade.deals"];
-                                                  });
+    if (!world_.all_of<trade::ship_cargo>(player))
+        world_.emplace<trade::ship_cargo>(player,
+                                          trade::ship_cargo{starting_goods_, trade::full_fuel});
+    return std::make_unique<screens::trade_screen>(
+        strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player),
+        [this](const trade::deal&) {
+            auto& vars = world_.get<variables>(ensure_player(world_)).values;
+            ++vars["trade.deals"];
+        });
 }
 
 core::result<void> lightspeed_game::save_game() {
@@ -198,24 +251,29 @@ core::result<void> lightspeed_game::save_game() {
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(save_path(), std::ios::binary);
     out << save::to_text(doc);
-    if (!out) return fail(errc::io, "cannot write " + save_path().string());
+    if (!out)
+        return fail(errc::io, "cannot write " + save_path().string());
     return {};
 }
 
 core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() {
     std::ifstream in(save_path(), std::ios::binary);
-    if (!in) return fail(errc::not_found, "no saved game at " + save_path().string());
+    if (!in)
+        return fail(errc::not_found, "no saved game at " + save_path().string());
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     auto doc = save::parse_text(text);
-    if (!doc) return std::unexpected(doc.error());
+    if (!doc)
+        return std::unexpected(doc.error());
     entt::registry loaded;
     auto header = save::read_save(*doc, serializers_, loaded);
-    if (!header) return std::unexpected(header.error());
-    if (header->game != build_id_) return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
+    if (!header)
+        return std::unexpected(header.error());
+    if (header->game != build_id_)
+        return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);
     ticks_ = header->tick;
     return make_chart();
 }
 
-}  // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::lightspeed

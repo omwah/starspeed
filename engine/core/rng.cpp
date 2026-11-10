@@ -13,4 +13,4 @@ std::uint16_t msc_lcg::next15() {
     return static_cast<std::uint16_t>((state_ >> 16) & 0x7FFF);
 }
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

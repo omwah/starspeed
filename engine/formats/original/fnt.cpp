@@ -10,12 +10,15 @@ core::result<std::vector<content::font>> parse_fnt(core::byte_view file) {
     byte_reader dir(file);
     const std::size_t count = dir.u16();
     std::vector<std::size_t> offsets;
-    for (std::size_t i = 0; i < count; ++i) offsets.push_back(dir.u16());
-    if (!dir.ok()) return fail(errc::bad_format, "fnt: directory is truncated");
+    for (std::size_t i = 0; i < count; ++i)
+        offsets.push_back(dir.u16());
+    if (!dir.ok())
+        return fail(errc::bad_format, "fnt: directory is truncated");
 
     std::vector<content::font> fonts;
     for (std::size_t f = 0; f < count; ++f) {
-        if (offsets[f] < 8) return fail(errc::bad_format, "fnt: font offset inside the directory");
+        if (offsets[f] < 8)
+            return fail(errc::bad_format, "fnt: font offset inside the directory");
         byte_reader h(file);
         h.seek(offsets[f] - 8);
         const int first = h.u8(), last = h.u8(), bytes_per_row = h.u8(), fixed = h.u8();
@@ -41,11 +44,13 @@ core::result<std::vector<content::font>> parse_fnt(core::byte_view file) {
         const std::size_t span = static_cast<std::size_t>(font.glyph_count);
         if (fixed == 0) {
             const std::size_t table = offsets[f] - 8;
-            if (table < span) return fail(errc::bad_format, "fnt: width table is outside the file");
+            if (table < span)
+                return fail(errc::bad_format, "fnt: width table is outside the file");
             byte_reader w(file);
             w.seek(table - span);
             const auto widths = w.bytes(span);
-            if (!w.ok()) return fail(errc::bad_format, "fnt: width table is truncated");
+            if (!w.ok())
+                return fail(errc::bad_format, "fnt: width table is truncated");
             font.widths.assign(widths.begin(), widths.end());
         }
 
@@ -53,7 +58,8 @@ core::result<std::vector<content::font>> parse_fnt(core::byte_view file) {
         byte_reader g(file);
         g.seek(offsets[f]);
         const auto data = g.bytes(rows * span * static_cast<std::size_t>(bytes_per_row));
-        if (!g.ok()) return fail(errc::bad_format, "fnt: glyph data is truncated");
+        if (!g.ok())
+            return fail(errc::bad_format, "fnt: glyph data is truncated");
         font.glyphs.assign(span, std::vector<std::uint8_t>(rows * bytes_per_row));
         for (std::size_t row = 0; row < rows; ++row) {
             for (std::size_t c = 0; c < span; ++c) {
@@ -68,4 +74,4 @@ core::result<std::vector<content::font>> parse_fnt(core::byte_view file) {
     return fonts;
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

@@ -1,8 +1,8 @@
-#include <gtest/gtest.h>
-
 #include "fixtures/builders.h"
 #include "formats/modern/png.h"
 #include "import/exporter.h"
+
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 using namespace starspeed::fixtures;
@@ -17,7 +17,8 @@ std::uint32_t crc(const std::uint8_t* p, std::size_t n) {
     std::uint32_t c = 0xFFFFFFFFu;
     for (std::size_t i = 0; i < n; ++i) {
         c ^= p[i];
-        for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+        for (int k = 0; k < 8; ++k)
+            c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
     }
     return ~c;
 }
@@ -33,18 +34,20 @@ struct decoded_png {
 
 decoded_png read_png(const core::byte_vector& f) {
     decoded_png out;
-    EXPECT_EQ(core::byte_vector(f.begin(), f.begin() + 8), (core::byte_vector{0x89, 'P', 'N', 'G', 13, 10, 26, 10}));
+    EXPECT_EQ(core::byte_vector(f.begin(), f.begin() + 8),
+              (core::byte_vector{0x89, 'P', 'N', 'G', 13, 10, 26, 10}));
     core::byte_vector idat;
     for (std::size_t pos = 8; pos < f.size();) {
         const std::uint32_t len = be32(f, pos);
-        const std::string type(f.begin() + static_cast<long>(pos) + 4, f.begin() + static_cast<long>(pos) + 8);
+        const std::string type(f.begin() + static_cast<long>(pos) + 4,
+                               f.begin() + static_cast<long>(pos) + 8);
         EXPECT_EQ(be32(f, pos + 8 + len), crc(&f[pos + 4], 4 + len)) << type;
         const auto* data = &f[pos + 8];
         if (type == "IHDR") {
             out.width = be32(f, pos + 8);
             out.height = be32(f, pos + 12);
             out.color_type = data[9];
-            EXPECT_EQ(data[8], 8);  // bit depth
+            EXPECT_EQ(data[8], 8); // bit depth
         } else if (type == "PLTE") {
             out.palette.assign(data, data + len);
         } else if (type == "IDAT") {
@@ -58,14 +61,17 @@ decoded_png read_png(const core::byte_vector& f) {
     std::size_t p = 2;
     for (bool last = false; !last;) {
         last = idat[p] & 1;
-        EXPECT_EQ(idat[p] & 6, 0);  // stored
+        EXPECT_EQ(idat[p] & 6, 0); // stored
         const std::size_t n = idat[p + 1] | idat[p + 2] << 8;
-        EXPECT_EQ(static_cast<std::uint16_t>(idat[p + 3] | idat[p + 4] << 8), static_cast<std::uint16_t>(~n));
-        raw.insert(raw.end(), idat.begin() + static_cast<long>(p) + 5, idat.begin() + static_cast<long>(p + 5 + n));
+        EXPECT_EQ(static_cast<std::uint16_t>(idat[p + 3] | idat[p + 4] << 8),
+                  static_cast<std::uint16_t>(~n));
+        raw.insert(raw.end(), idat.begin() + static_cast<long>(p) + 5,
+                   idat.begin() + static_cast<long>(p + 5 + n));
         p += 5 + n;
     }
     std::uint32_t a = 1, b = 0;
-    for (auto v : raw) a = (a + v) % 65521, b = (b + a) % 65521;
+    for (auto v : raw)
+        a = (a + v) % 65521, b = (b + a) % 65521;
     EXPECT_EQ(be32(idat, p), (b << 16 | a));
     const int channels = out.color_type == 6 ? 4 : 1;
     const std::size_t row = out.width * channels;
@@ -82,11 +88,12 @@ content::image gradient(int w, int h, content::pixel_format fmt) {
     content::image i;
     i.width = w, i.height = h, i.format = fmt;
     i.pixels.resize(static_cast<std::size_t>(w) * h * i.bytes_per_pixel());
-    for (std::size_t k = 0; k < i.pixels.size(); ++k) i.pixels[k] = static_cast<std::uint8_t>(k * 7);
+    for (std::size_t k = 0; k < i.pixels.size(); ++k)
+        i.pixels[k] = static_cast<std::uint8_t>(k * 7);
     return i;
 }
 
-}  // namespace
+} // namespace
 
 TEST(png, writes_rgba) {
     const auto img = gradient(5, 3, content::pixel_format::rgba8);
@@ -120,7 +127,7 @@ TEST(png, writes_palette_and_grayscale) {
 }
 
 TEST(png, splits_large_images_into_several_stored_blocks) {
-    const auto img = gradient(400, 300, content::pixel_format::rgba8);  // 480 KB > 64 KB
+    const auto img = gradient(400, 300, content::pixel_format::rgba8); // 480 KB > 64 KB
     auto png = formats::encode_png(img);
     ASSERT_TRUE(png);
     EXPECT_EQ(read_png(*png).pixels, img.pixels);
@@ -130,7 +137,7 @@ TEST(png, rejects_bad_images) {
     EXPECT_FALSE(formats::encode_png({}));
     content::image bad;
     bad.width = 2, bad.height = 2;
-    EXPECT_FALSE(formats::encode_png(bad));  // no pixels
+    EXPECT_FALSE(formats::encode_png(bad)); // no pixels
 }
 
 namespace {
@@ -157,7 +164,7 @@ vfs::vfs make_game() {
     v.mount("game", std::move(mem));
     return v;
 }
-}  // namespace
+} // namespace
 
 TEST(export_pack, converts_each_kind_of_file) {
     const auto game = make_game();
@@ -176,7 +183,7 @@ TEST(export_pack, converts_each_kind_of_file) {
     EXPECT_TRUE(has("animations/big/background.png"));
     EXPECT_TRUE(has("fonts/text_1.png"));
     EXPECT_TRUE(has("fonts/text_1.toml"));
-    EXPECT_FALSE(has("fonts/text_2.png"));  // the empty slot
+    EXPECT_FALSE(has("fonts/text_2.png")); // the empty slot
     EXPECT_TRUE(has("palettes/A.PAL.bin"));
     EXPECT_TRUE(has("palettes/B.PAL.bin"));
     EXPECT_EQ(out.files["models/ship.bin"], bytes(300, 4));
@@ -191,7 +198,8 @@ TEST(export_pack, converts_each_kind_of_file) {
     // Nothing was invented for unsupported or broken files; each is reported.
     auto skipped_with = [&](const std::string& what) {
         for (const auto& s : report->skipped) {
-            if (s.find(what) != std::string::npos) return true;
+            if (s.find(what) != std::string::npos)
+                return true;
         }
         return false;
     };

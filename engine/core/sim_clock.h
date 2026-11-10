@@ -44,4 +44,4 @@ private:
     std::int64_t rate_hz_;
 };
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

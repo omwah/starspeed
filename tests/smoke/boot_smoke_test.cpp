@@ -2,12 +2,11 @@
 // (virtual file system, mod discovery, load order, static modules, services,
 // events, ECS, simulation) around a tiny stub game, and run it for a while.
 // Needs no game files and no display.
-#include <gtest/gtest.h>
-
-#include <chrono>
-
 #include "ext/mod_loader.h"
 #include "sim/simulation.h"
+
+#include <chrono>
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 using namespace std::chrono_literals;
@@ -15,7 +14,9 @@ using namespace std::chrono_literals;
 namespace {
 
 // --- a stub "game": ships that move, with an overridable speed policy ---
-struct position { int x = 0; };
+struct position {
+    int x = 0;
+};
 struct speed_policy {
     virtual ~speed_policy() = default;
     virtual int speed() const = 0;
@@ -28,7 +29,9 @@ struct boosted final : speed_policy {
     int speed() const override { return in_->speed() * 3; }
     std::unique_ptr<speed_policy> in_;
 };
-struct ship_moved { int x; };
+struct ship_moved {
+    int x;
+};
 
 void install_stub_game(ext::context& ctx, sim::schedule& sched) {
     ctx.provide<speed_policy>(std::make_unique<normal_speed>());
@@ -68,7 +71,8 @@ int run_for_one_second(bool with_boost_mod, int& moves_seen) {
     ext::mod_loader loader;
     loader.register_static("base", [&](ext::context& c) { install_stub_game(c, sched); });
     loader.register_static("boost", [](ext::context& c) {
-        c.decorate<speed_policy>([](auto base) { return std::make_unique<boosted>(std::move(base)); });
+        c.decorate<speed_policy>(
+            [](auto base) { return std::make_unique<boosted>(std::move(base)); });
     });
     auto loaded = loader.load(*mods, ctx);
     EXPECT_TRUE(loaded) << (loaded ? "" : loaded.error().message);
@@ -83,17 +87,17 @@ int run_for_one_second(bool with_boost_mod, int& moves_seen) {
     return world.ecs.get<position>(ship).x;
 }
 
-}  // namespace
+} // namespace
 
 TEST(boot_smoke, base_game_runs_one_second) {
     int moves = 0;
-    EXPECT_EQ(run_for_one_second(false, moves), 70);  // 70 ticks at speed 1
+    EXPECT_EQ(run_for_one_second(false, moves), 70); // 70 ticks at speed 1
     EXPECT_EQ(moves, 70);
 }
 
 TEST(boot_smoke, a_mod_changes_behaviour_without_touching_the_game) {
     int moves = 0;
-    EXPECT_EQ(run_for_one_second(true, moves), 210);  // 70 ticks at speed 1 * 3
+    EXPECT_EQ(run_for_one_second(true, moves), 210); // 70 ticks at speed 1 * 3
 }
 
 TEST(mod_loader, reports_problems) {
@@ -105,7 +109,7 @@ TEST(mod_loader, reports_problems) {
     ext::mod_manifest m;
     m.id = "x";
     m.kind = ext::mod_kind::static_module;
-    EXPECT_EQ(loader.load({m}, ctx).error().code, core::errc::not_found);  // not compiled in
+    EXPECT_EQ(loader.load({m}, ctx).error().code, core::errc::not_found); // not compiled in
 
     m.kind = ext::mod_kind::lua;
     EXPECT_EQ(loader.load({m}, ctx).error().code, core::errc::unsupported);

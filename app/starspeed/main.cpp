@@ -5,16 +5,6 @@
 //
 // The headless form feeds the listed keys to the game, one per tick, and writes the final
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
-#include <chrono>
-#include <cstdio>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <sstream>
-#include <thread>
-#include <string>
-#include <vector>
-
 #include "core/sim_clock.h"
 #include "formats/modern/png.h"
 #include "games/common/session.h"
@@ -22,6 +12,16 @@
 #include "settings/settings.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
 
 #ifdef STARSPEED_HAVE_SDL
 #include "platform/sdl_platform.h"
@@ -38,29 +38,35 @@ struct options {
     fs::path settings_file;
     fs::path shot;
     std::vector<std::string> keys;
-    int scale = 0;  // 0: from settings
+    int scale = 0; // 0: from settings
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> out;
     std::stringstream ss(s);
     for (std::string item; std::getline(ss, item, sep);) {
-        if (!item.empty()) out.push_back(item);
+        if (!item.empty())
+            out.push_back(item);
     }
     return out;
 }
 
 fs::path default_save_dir() {
-    if (const char* xdg = std::getenv("XDG_DATA_HOME")) return fs::path(xdg) / "starspeed";
-    if (const char* home = std::getenv("HOME")) return fs::path(home) / ".local" / "share" / "starspeed";
-    if (const char* appdata = std::getenv("APPDATA")) return fs::path(appdata) / "starspeed";
+    if (const char* xdg = std::getenv("XDG_DATA_HOME"))
+        return fs::path(xdg) / "starspeed";
+    if (const char* home = std::getenv("HOME"))
+        return fs::path(home) / ".local" / "share" / "starspeed";
+    if (const char* appdata = std::getenv("APPDATA"))
+        return fs::path(appdata) / "starspeed";
     return fs::path("saves");
 }
 
 int usage() {
-    std::fprintf(stderr,
-                 "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
-                 "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   (headless)\n");
+    std::fprintf(
+        stderr,
+        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
+        "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
+        "(headless)\n");
     return 2;
 }
 
@@ -69,19 +75,27 @@ bool parse_args(int argc, char** argv, options& o) {
         const std::string a = argv[i];
         auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
         const char* v = nullptr;
-        if (a == "--data" && (v = value())) o.data = v;
-        else if (a == "--save-dir" && (v = value())) o.save_dir = v;
-        else if (a == "--settings" && (v = value())) o.settings_file = v;
-        else if (a == "--shot" && (v = value())) o.shot = v;
-        else if (a == "--keys" && (v = value())) o.keys = split(v, ',');
-        else if (a == "--scale" && (v = value())) o.scale = std::atoi(v);
-        else return false;
+        if (a == "--data" && (v = value()))
+            o.data = v;
+        else if (a == "--save-dir" && (v = value()))
+            o.save_dir = v;
+        else if (a == "--settings" && (v = value()))
+            o.settings_file = v;
+        else if (a == "--shot" && (v = value()))
+            o.shot = v;
+        else if (a == "--keys" && (v = value()))
+            o.keys = split(v, ',');
+        else if (a == "--scale" && (v = value()))
+            o.scale = std::atoi(v);
+        else
+            return false;
     }
     return !o.data.empty();
 }
 
 int run_headless(games::session& session, const options& o) {
-    for (const auto& key : o.keys) session.tap(key);
+    for (const auto& key : o.keys)
+        session.tap(key);
     const auto& frame = session.draw();
     auto png = formats::encode_png(frame);
     if (!png) {
@@ -89,7 +103,8 @@ int run_headless(games::session& session, const options& o) {
         return 1;
     }
     std::ofstream out(o.shot, std::ios::binary);
-    out.write(reinterpret_cast<const char*>(png->data()), static_cast<std::streamsize>(png->size()));
+    out.write(reinterpret_cast<const char*>(png->data()),
+              static_cast<std::streamsize>(png->size()));
     if (!out) {
         std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
         return 1;
@@ -98,17 +113,20 @@ int run_headless(games::session& session, const options& o) {
     return 0;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     options o;
-    if (!parse_args(argc, argv, o)) return usage();
-    if (o.save_dir.empty()) o.save_dir = default_save_dir();
+    if (!parse_args(argc, argv, o))
+        return usage();
+    if (o.save_dir.empty())
+        o.save_dir = default_save_dir();
 
     settings::settings prefs;
     if (!o.settings_file.empty()) {
         std::ifstream in(o.settings_file);
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const std::string text((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
         auto parsed = settings::parse_settings(text);
         if (!parsed) {
             std::fprintf(stderr, "%s\n", parsed.error().message.c_str());
@@ -116,7 +134,8 @@ int main(int argc, char** argv) {
         }
         prefs = std::move(*parsed);
     }
-    if (o.scale > 0) prefs.video.scale = o.scale;
+    if (o.scale > 0)
+        prefs.video.scale = o.scale;
 
     auto source = vfs::directory_source::open(o.data);
     if (!source) {
@@ -136,7 +155,8 @@ int main(int argc, char** argv) {
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
 
-    if (!o.shot.empty()) return run_headless(session, o);
+    if (!o.shot.empty())
+        return run_headless(session, o);
 
 #ifdef STARSPEED_HAVE_SDL
     platform::platform_config pc;
@@ -161,8 +181,10 @@ int main(int argc, char** argv) {
     auto last = std::chrono::steady_clock::now();
     while (running) {
         pending.clear();
-        if (!(*plat)->poll(pending)) break;
-        for (const auto& e : pending) session.feed(e);
+        if (!(*plat)->poll(pending))
+            break;
+        for (const auto& e : pending)
+            session.feed(e);
 
         const auto now = std::chrono::steady_clock::now();
         simulation.advance(std::chrono::duration_cast<std::chrono::nanoseconds>(now - last));
@@ -176,7 +198,8 @@ int main(int argc, char** argv) {
     }
     return 0;
 #else
-    std::fprintf(stderr, "this build has no window support (SDL3 was not found); use --keys and --shot\n");
+    std::fprintf(stderr,
+                 "this build has no window support (SDL3 was not found); use --keys and --shot\n");
     return 1;
 #endif
 }

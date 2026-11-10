@@ -29,22 +29,28 @@ public:
 
     /// Moves to an absolute position. Seeking past the end fails the reader.
     void seek(std::size_t p) noexcept {
-        if (p > data_.size()) fail();
-        else pos_ = p;
+        if (p > data_.size())
+            fail();
+        else
+            pos_ = p;
     }
     void skip(std::size_t n) noexcept {
-        if (n > remaining()) fail();
-        else pos_ += n;
+        if (n > remaining())
+            fail();
+        else
+            pos_ += n;
     }
     /// Skips to the next even position (the formats pad blocks to words).
     void align2() noexcept { skip(pos_ & 1); }
 
     std::uint8_t u8() noexcept {
-        if (remaining() < 1) return fail();
+        if (remaining() < 1)
+            return fail();
         return data_[pos_++];
     }
     std::uint16_t u16() noexcept {
-        if (remaining() < 2) return fail();
+        if (remaining() < 2)
+            return fail();
         const auto v = static_cast<std::uint16_t>(data_[pos_] | data_[pos_ + 1] << 8);
         pos_ += 2;
         return v;
@@ -86,4 +92,4 @@ inline std::uint16_t peek_u16(byte_view d, std::size_t at) noexcept {
     return at + 2 <= d.size() ? static_cast<std::uint16_t>(d[at] | d[at + 1] << 8) : 0;
 }
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

@@ -1,18 +1,19 @@
-#include <gtest/gtest.h>
-
-#include <chrono>
-#include <string>
-
 #include "sim/schedule.h"
 #include "sim/simulation.h"
 #include "sim/world.h"
+
+#include <chrono>
+#include <gtest/gtest.h>
+#include <string>
 
 using namespace starspeed::sim;
 using namespace std::chrono_literals;
 
 namespace {
-struct counter { int n = 0; };
-}  // namespace
+struct counter {
+    int n = 0;
+};
+} // namespace
 
 TEST(schedule, runs_in_order_and_supports_anchors) {
     schedule s;
@@ -33,7 +34,11 @@ TEST(schedule, replace_wrap_remove) {
     s.add("a", [&](world&) { log += 'a'; });
     s.add("b", [&](world&) { log += 'b'; });
     s.wrap("a", [&](system_fn inner) {
-        return [&, inner](world& w) { log += '<'; inner(w); log += '>'; };
+        return [&, inner](world& w) {
+            log += '<';
+            inner(w);
+            log += '>';
+        };
     });
     s.replace("b", [&](world&) { log += 'B'; });
     world w;
@@ -115,7 +120,7 @@ TEST(simulation, caps_catch_up_after_a_stall) {
     starspeed::ext::event_bus bus;
     simulation sim(w, s, bus);
     EXPECT_EQ(sim.advance(10s, 8), 8);
-    EXPECT_EQ(sim.advance(0ns, 8), 0);  // backlog was dropped
+    EXPECT_EQ(sim.advance(0ns, 8), 0); // backlog was dropped
 }
 
 TEST(simulation, reports_fractional_progress) {

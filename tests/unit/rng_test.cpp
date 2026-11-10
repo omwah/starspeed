@@ -17,7 +17,8 @@ TEST(msc_lcg, matches_the_microsoft_c_sequence) {
 TEST(msc_lcg, is_reproducible_from_a_seed) {
     msc_lcg a(1234), b(1);
     b.seed(1234);
-    for (int i = 0; i < 100; ++i) EXPECT_EQ(a.next15(), b.next15());
+    for (int i = 0; i < 100; ++i)
+        EXPECT_EQ(a.next15(), b.next15());
 }
 
 TEST(rng, below_scales_by_shift) {
@@ -29,5 +30,6 @@ TEST(rng, below_scales_by_shift) {
 
 TEST(rng, below_stays_in_range) {
     msc_lcg r(99);
-    for (int i = 0; i < 10000; ++i) EXPECT_LT(r.below(7), 7);
+    for (int i = 0; i < 10000; ++i)
+        EXPECT_LT(r.below(7), 7);
 }

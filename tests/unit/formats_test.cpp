@@ -1,7 +1,3 @@
-#include <gtest/gtest.h>
-
-#include <random>
-
 #include "fixtures/builders.h"
 #include "formats/original/bin.h"
 #include "formats/original/cat.h"
@@ -12,6 +8,9 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 
+#include <gtest/gtest.h>
+#include <random>
+
 using namespace starspeed;
 using namespace starspeed::fixtures;
 using core::errc;
@@ -20,30 +19,33 @@ namespace {
 bytes random_bytes(std::size_t n, unsigned seed, int modulo = 256) {
     std::mt19937 rng(seed);
     bytes b(n);
-    for (auto& v : b) v = static_cast<std::uint8_t>(rng() % static_cast<unsigned>(modulo));
+    for (auto& v : b)
+        v = static_cast<std::uint8_t>(rng() % static_cast<unsigned>(modulo));
     return b;
 }
-}  // namespace
+} // namespace
 
 // ---------------------------------------------------------------- lzw / rle
 
 TEST(rle, expands_runs_and_escaped_marker) {
     EXPECT_EQ(formats::expand_rle(rle_encode({1, 2, 2, 2, 2, 2, 3})), (bytes{1, 2, 2, 2, 2, 2, 3}));
-    EXPECT_EQ(formats::expand_rle(bytes{7, 0x90, 4}), (bytes{7, 7, 7, 7}));   // 4 in total
+    EXPECT_EQ(formats::expand_rle(bytes{7, 0x90, 4}), (bytes{7, 7, 7, 7})); // 4 in total
     EXPECT_EQ(formats::expand_rle(bytes{7, 0x90, 1}), (bytes{7}));
-    EXPECT_EQ(formats::expand_rle(bytes{1, 0x90, 0x00}), (bytes{1, 0x90}));   // escaped marker
-    EXPECT_EQ(formats::expand_rle(bytes{0x90, 0x00}), (bytes{0x90, 0x00}));   // the first byte is always literal
+    EXPECT_EQ(formats::expand_rle(bytes{1, 0x90, 0x00}), (bytes{1, 0x90})); // escaped marker
+    EXPECT_EQ(formats::expand_rle(bytes{0x90, 0x00}),
+              (bytes{0x90, 0x00})); // the first byte is always literal
     EXPECT_TRUE(formats::expand_rle({}).empty());
 }
 
 TEST(rle, round_trips) {
     for (unsigned seed = 0; seed < 20; ++seed) {
-        bytes in = random_bytes(500, seed, seed % 2 ? 3 : 256);  // low modulo gives long runs
-        if (in[0] == 0x90) in[0] = 0;
+        bytes in = random_bytes(500, seed, seed % 2 ? 3 : 256); // low modulo gives long runs
+        if (in[0] == 0x90)
+            in[0] = 0;
         EXPECT_EQ(formats::expand_rle(rle_encode(in)), in) << "seed " << seed;
     }
     bytes marker(10, 0x90);
-    marker.insert(marker.begin(), 1);  // a stream cannot start with the escape byte
+    marker.insert(marker.begin(), 1); // a stream cannot start with the escape byte
     EXPECT_EQ(formats::expand_rle(rle_encode(marker)), marker);
 }
 
@@ -56,9 +58,11 @@ TEST_P(lzw_round_trip, restores_the_input) {
             const bytes in = random_bytes(n, static_cast<unsigned>(n + modulo), modulo);
             auto out = formats::decode_lzw(lzw_encode(in, bits), bits);
             ASSERT_TRUE(out) << out.error().message;
-            // A trailing zero code can come from the final partial byte; the data must be a prefix-exact match.
+            // A trailing zero code can come from the final partial byte; the data must be a
+            // prefix-exact match.
             ASSERT_GE(out->size(), in.size()) << "n=" << n << " modulo=" << modulo;
-            EXPECT_TRUE(std::equal(in.begin(), in.end(), out->begin())) << "n=" << n << " modulo=" << modulo;
+            EXPECT_TRUE(std::equal(in.begin(), in.end(), out->begin()))
+                << "n=" << n << " modulo=" << modulo;
         }
     }
 }
@@ -80,7 +84,7 @@ TEST(lzw, rejects_bad_streams) {
     w.put('x', 9), w.put(300, 9);
     EXPECT_EQ(formats::decode_lzw(w.finish(), 9).error().code, errc::bad_format);
     bit_writer z;
-    z.put('x', 9), z.put(256, 9);  // 256 is never a valid code
+    z.put('x', 9), z.put(256, 9); // 256 is never a valid code
     EXPECT_FALSE(formats::decode_lzw(z.finish(), 9));
 }
 
@@ -129,7 +133,7 @@ TEST(pic, reads_remap_tables_and_stops_at_unknown_tags) {
     bytes remap = identity_remap_body();
     remap[2 + 10] = 99;
     tagged_block(f, "C0", remap);
-    tagged_block(f, "ZZ", {1, 2, 3});          // unknown: ends the walk
+    tagged_block(f, "ZZ", {1, 2, 3}); // unknown: ends the walk
     tagged_block(f, "X0", image_block_body(2, 2, {1, 1, 1, 1}, 9));
     auto pic = formats::parse_pic(f);
     ASSERT_TRUE(pic);
@@ -147,7 +151,7 @@ TEST(pic, tolerates_empty_and_rejects_corrupt_input) {
     EXPECT_FALSE(formats::load_pic_image({}));
 
     bytes bad;
-    tagged_block(bad, "M0", {0, 9, 1, 2, 3});  // claims 10 colours, holds one
+    tagged_block(bad, "M0", {0, 9, 1, 2, 3}); // claims 10 colours, holds one
     EXPECT_EQ(formats::parse_pic(bad).error().code, errc::bad_format);
 
     bytes tiny;
@@ -156,13 +160,13 @@ TEST(pic, tolerates_empty_and_rejects_corrupt_input) {
 
     bytes truncated = make_pic(8, 6, random_bytes(48, 2));
     truncated.resize(truncated.size() - 5);
-    auto t = formats::parse_pic(truncated);  // truncated image data: must not crash
+    auto t = formats::parse_pic(truncated); // truncated image data: must not crash
     (void)t;
 }
 
 TEST(pic, short_pixel_streams_leave_the_rest_transparent) {
     bytes f;
-    tagged_block(f, "X0", image_block_body(4, 4, {9, 9, 9, 9}, 9));  // 4 of 16 pixels
+    tagged_block(f, "X0", image_block_body(4, 4, {9, 9, 9, 9}, 9)); // 4 of 16 pixels
     auto pic = formats::parse_pic(f);
     ASSERT_TRUE(pic);
     ASSERT_EQ(pic->image->pixels.size(), 16u);
@@ -205,7 +209,7 @@ TEST(pan, parses_an_inline_background_before_the_cel_table) {
     ASSERT_TRUE(pan) << pan.error().message;
     ASSERT_TRUE(pan->background);
     EXPECT_EQ(pan->background->pixels, s.bg_pixels);
-    EXPECT_EQ(pan->sprites.size(), 1u);  // the background is not counted as a sprite
+    EXPECT_EQ(pan->sprites.size(), 1u); // the background is not counted as a sprite
     EXPECT_EQ(pan->cel_table[0], 0x6000);
 }
 
@@ -225,7 +229,7 @@ TEST(pan, rejects_bad_files) {
     s.sprites = {bytes(16, 1)};
     s.control_paragraphs = bytes(32, 1);
     bytes f = make_pan(s);
-    f.resize(f.size() - 10);  // cut into the control data
+    f.resize(f.size() - 10); // cut into the control data
     EXPECT_FALSE(formats::parse_pan(f));
     f.resize(100);
     EXPECT_FALSE(formats::parse_pan(f));
@@ -246,7 +250,7 @@ TEST(fnt, parses_proportional_fonts_and_empty_slots) {
     EXPECT_EQ(f.spacing, 1);
     EXPECT_EQ(f.fixed_width, 0);
     EXPECT_EQ(f.widths, (std::vector<std::uint8_t>{3, 4, 5}));
-    EXPECT_EQ(f.advance('A'), 4);   // width 3 + spacing 1
+    EXPECT_EQ(f.advance('A'), 4); // width 3 + spacing 1
     EXPECT_EQ(f.advance('C'), 6);
     EXPECT_EQ(f.advance('Z'), 0);
     ASSERT_EQ(f.glyphs.size(), 3u);
@@ -301,8 +305,9 @@ TEST(packed, round_trips_assorted_data) {
 
 TEST(packed, uses_long_matches_over_nine_bytes) {
     bytes in;
-    for (int i = 0; i < 50; ++i) in.push_back(static_cast<std::uint8_t>(i));
-    in.insert(in.end(), in.begin(), in.end());  // a 50-byte repeat
+    for (int i = 0; i < 50; ++i)
+        in.push_back(static_cast<std::uint8_t>(i));
+    in.insert(in.end(), in.begin(), in.end()); // a 50-byte repeat
     auto out = formats::lzexe_decompress(lzexe_encode(in));
     ASSERT_TRUE(out);
     EXPECT_EQ(*out, in);
@@ -315,7 +320,7 @@ TEST(packed, rejects_corrupt_streams) {
     EXPECT_FALSE(formats::lzexe_decompress(s));
     // First flag 0, 0, then a match with nothing to copy from.
     EXPECT_FALSE(formats::lzexe_decompress(bytes{0x00, 0x00, 0x05, 0, 0, 0, 0}));
-    EXPECT_FALSE(formats::lzexe_decompress(lzexe_encode(bytes(1000, 1)), 10));  // output limit
+    EXPECT_FALSE(formats::lzexe_decompress(lzexe_encode(bytes(1000, 1)), 10)); // output limit
 }
 
 TEST(packed, data_files_unpack_and_check_the_header) {
@@ -329,7 +334,7 @@ TEST(packed, data_files_unpack_and_check_the_header) {
     EXPECT_EQ(*stored, content);
 
     bytes lying = make_packed_file(content);
-    lying[0] ^= 1;  // wrong unpacked size
+    lying[0] ^= 1; // wrong unpacked size
     EXPECT_FALSE(formats::unpack_data_file(lying));
     bytes truncated = make_packed_file(content);
     truncated.resize(truncated.size() - 4);
@@ -345,11 +350,12 @@ bytes sample_module() {
     m.resize(0x420, 0);
     return m;
 }
-}  // namespace
+} // namespace
 
 TEST(exe, parses_a_plain_mz) {
     const bytes module = sample_module();
-    auto img = formats::parse_exe(make_mz(module, {{0x10, 0x2}, {0x30, 0x4}}, 0x5, 0x6, 0x7, 0x100));
+    auto img =
+        formats::parse_exe(make_mz(module, {{0x10, 0x2}, {0x30, 0x4}}, 0x5, 0x6, 0x7, 0x100));
     ASSERT_TRUE(img) << img.error().message;
     EXPECT_EQ(img->module, module);
     EXPECT_EQ(img->cs, 5);
@@ -364,7 +370,8 @@ TEST(exe, parses_a_plain_mz) {
 
 TEST(exe, unpacks_lzexe_with_relocations) {
     const bytes module = sample_module();
-    const std::vector<std::pair<std::uint16_t, std::uint16_t>> relocs = {{0x1, 0x4}, {0x1, 0x8}, {0x20, 0x2}, {0x200, 0xE}, {0x2000, 0}};
+    const std::vector<std::pair<std::uint16_t, std::uint16_t>> relocs = {
+        {0x1, 0x4}, {0x1, 0x8}, {0x20, 0x2}, {0x200, 0xE}, {0x2000, 0}};
     auto img = formats::parse_exe(make_lzexe(module, relocs, 0x12, 0x34, 0x56, 0x200));
     ASSERT_TRUE(img) << img.error().message;
     EXPECT_TRUE(img->lzexe);
@@ -403,13 +410,15 @@ bytes module_with_overlay_table(std::uint16_t second_flags, std::uint16_t second
     // (the table reads seg@0, file_para@4, flags@6, paras@8, relocs@10)
     record(0, 0x300, 0x10, formats::overlay_in_ovl_file, 5, 2);
     record(1, second_seg, second_file_para, second_flags, 1, 0);
-    if (banner_in_module) std::memcpy(&m[0x208], "MS Run-Time Library", 19);
+    if (banner_in_module)
+        std::memcpy(&m[0x208], "MS Run-Time Library", 19);
     return m;
 }
-}  // namespace
+} // namespace
 
 TEST(exe, reads_the_overlay_table) {
-    auto img = formats::parse_exe(make_mz(module_with_overlay_table(0, 0, 0, true), {}, 1, 0, 0, 0));
+    auto img =
+        formats::parse_exe(make_mz(module_with_overlay_table(0, 0, 0, true), {}, 1, 0, 0, 0));
     ASSERT_TRUE(img);
     auto table = formats::read_overlay_table(*img);
     ASSERT_TRUE(table) << table.error().message;
@@ -439,7 +448,7 @@ TEST(exe, slices_overlay_code_out_of_an_ovl_file) {
     EXPECT_EQ(code->size(), 32u);
     EXPECT_EQ((*code)[0], 0xAB);
     ovl.resize(40);
-    EXPECT_EQ(formats::overlay_code(ovl, r)->size(), 8u);  // padding past the end is dropped
+    EXPECT_EQ(formats::overlay_code(ovl, r)->size(), 8u); // padding past the end is dropped
     ovl.resize(20);
     EXPECT_FALSE(formats::overlay_code(ovl, r));
 }
@@ -448,7 +457,7 @@ TEST(program_image, finds_dgroup_and_reads_data_in_the_module) {
     auto prog = formats::build_program_image(
         make_mz(module_with_overlay_table(0, 0, 0, true), {}, 1, 0, 0, 0));
     ASSERT_TRUE(prog) << prog.error().message;
-    EXPECT_EQ(prog->dgroup, 0x20);  // banner at 0x208, 8 bytes into the segment
+    EXPECT_EQ(prog->dgroup, 0x20); // banner at 0x208, 8 bytes into the segment
     EXPECT_EQ(prog->overlays.size(), 2u);
     EXPECT_EQ(prog->cstring(8), "MS Run-Time Library");
     EXPECT_EQ(prog->data(8, 2).size(), 2u);
@@ -461,7 +470,8 @@ TEST(program_image, places_a_block_appended_to_the_exe) {
     const bytes module_only = module_with_overlay_table(0, 0, 0, false);
     const std::size_t header = (0x1C + 15) / 16 * 16;
     const std::uint16_t tail_para = static_cast<std::uint16_t>((header + module_only.size()) / 16);
-    const bytes module = module_with_overlay_table(formats::overlay_in_ovl_file | formats::overlay_in_exe_tail, 0x120, tail_para, false);
+    const bytes module = module_with_overlay_table(
+        formats::overlay_in_ovl_file | formats::overlay_in_exe_tail, 0x120, tail_para, false);
 
     bytes tail(0x40, 0);
     std::memcpy(&tail[0x18], "MS Run-Time Library", 19);
@@ -473,7 +483,8 @@ TEST(program_image, places_a_block_appended_to_the_exe) {
 }
 
 TEST(program_image, reports_a_missing_runtime) {
-    auto prog = formats::build_program_image(make_mz(module_with_overlay_table(0, 0, 0, false), {}, 1, 0, 0, 0));
+    auto prog = formats::build_program_image(
+        make_mz(module_with_overlay_table(0, 0, 0, false), {}, 1, 0, 0, 0));
     ASSERT_FALSE(prog);
     EXPECT_EQ(prog.error().code, errc::not_found);
 }
@@ -507,17 +518,20 @@ content::cluster sample_cluster() {
     for (int i = 0; i < 3; ++i) {
         content::star_system s;
         s.name = i == 0 ? "HOME BASE" : "SYSTEM " + std::to_string(i);
-        s.x = static_cast<std::int16_t>(-20 * i), s.y = static_cast<std::int16_t>(15 * i), s.z = static_cast<std::int16_t>(100 + i);
+        s.x = static_cast<std::int16_t>(-20 * i), s.y = static_cast<std::int16_t>(15 * i),
+        s.z = static_cast<std::int16_t>(100 + i);
         s.race = static_cast<std::uint8_t>(i + 1);
         s.header_fields = {static_cast<std::uint8_t>(i), 0x0F, 7};
         s.trailer = {3, 0, 0, 0, 0, static_cast<std::uint8_t>(i == 2 ? 0xFF : 2)};
-        for (std::size_t k = 0; k < s.state.size(); ++k) s.state[k] = static_cast<std::uint8_t>(k + i);
-        for (std::size_t k = 0; k < s.deposits.size(); ++k) s.deposits[k] = k % 3 == 0 ? 0xFF : static_cast<std::uint8_t>(k);
+        for (std::size_t k = 0; k < s.state.size(); ++k)
+            s.state[k] = static_cast<std::uint8_t>(k + i);
+        for (std::size_t k = 0; k < s.deposits.size(); ++k)
+            s.deposits[k] = k % 3 == 0 ? 0xFF : static_cast<std::uint8_t>(k);
         c.systems.push_back(s);
     }
     return c;
 }
-}  // namespace
+} // namespace
 
 TEST(cluster, round_trips) {
     const auto original = sample_cluster();
@@ -536,7 +550,7 @@ TEST(cluster, round_trips) {
     EXPECT_EQ(parsed->systems[1].deposits[0], 0xFF);
     EXPECT_EQ(parsed->systems[1].deposits[4], 4);
     EXPECT_EQ(parsed->systems[2].state[5], 7);
-    EXPECT_EQ(formats::write_cluster(*parsed), file);  // byte-identical
+    EXPECT_EQ(formats::write_cluster(*parsed), file); // byte-identical
 }
 
 TEST(cluster, rejects_wrong_sizes) {
@@ -582,10 +596,12 @@ TEST(bin, unwrap_text_joins_the_originals_hard_line_breaks) {
 #include "formats/original/dialog_bin.h"
 
 namespace {
-/// A dialogue file with two nodes: node 0 has two left options and two buttons, node 1 only a button.
+/// A dialogue file with two nodes: node 0 has two left options and two buttons, node 1 only a
+/// button.
 bytes make_dialog_bin() {
-    const std::string pool = std::string("ASK\0", 4) + std::string("TRADE\0", 6) + std::string("LEAVE\0", 6) +
-                             std::string("Hello,\rtraveller.\0", 18) + std::string("Bye\0", 4);
+    const std::string pool = std::string("ASK\0", 4) + std::string("TRADE\0", 6) +
+                             std::string("LEAVE\0", 6) + std::string("Hello,\rtraveller.\0", 18) +
+                             std::string("Bye\0", 4);
     // offsets: ASK 0, TRADE 4, LEAVE 10, prose 16, Bye 34
     bytes f;
     put16(f, 2);
@@ -593,8 +609,10 @@ bytes make_dialog_bin() {
         std::vector<int> l(left), r(right);
         l.resize(6, 0xFFFF);
         r.resize(2, 0xFFFF);
-        for (int w : l) put16(f, static_cast<std::uint32_t>(w));
-        for (int w : r) put16(f, static_cast<std::uint32_t>(w));
+        for (int w : l)
+            put16(f, static_cast<std::uint32_t>(w));
+        for (int w : r)
+            put16(f, static_cast<std::uint32_t>(w));
         put16(f, static_cast<std::uint32_t>(prose));
         put16(f, static_cast<std::uint32_t>(left.size()));
         put16(f, static_cast<std::uint32_t>(right.size()));
@@ -605,14 +623,15 @@ bytes make_dialog_bin() {
     f.insert(f.end(), pool.begin(), pool.end());
     return f;
 }
-}  // namespace
+} // namespace
 
 TEST(dialog_bin, reads_nodes_options_and_texts) {
     auto bin = formats::parse_dialog_bin(make_dialog_bin());
     ASSERT_TRUE(bin) << bin.error().message;
     ASSERT_EQ(bin->nodes.size(), 2u);
     EXPECT_EQ(bin->prose(0), "Hello,\rtraveller.");
-    EXPECT_EQ(bin->options(0), (std::vector<std::string>{"ASK", "TRADE", "LEAVE", "Bye"}));  // left list, then buttons
+    EXPECT_EQ(bin->options(0), (std::vector<std::string>{"ASK", "TRADE", "LEAVE",
+                                                         "Bye"})); // left list, then buttons
     EXPECT_EQ(bin->option_count(0), 4u);
     EXPECT_EQ(bin->options(1), (std::vector<std::string>{"LEAVE"}));
     EXPECT_EQ(bin->text_at(formats::no_text), "");
@@ -625,25 +644,25 @@ TEST(dialog_bin, rejects_inconsistent_files) {
     auto f = make_dialog_bin();
     f.push_back(7);
     f.push_back(0);
-    EXPECT_FALSE(formats::parse_dialog_bin(f));          // extra data after the pool
+    EXPECT_FALSE(formats::parse_dialog_bin(f)); // extra data after the pool
     f = make_dialog_bin();
     f.resize(f.size() - 10);
-    EXPECT_FALSE(formats::parse_dialog_bin(f));          // truncated
+    EXPECT_FALSE(formats::parse_dialog_bin(f)); // truncated
     f = make_dialog_bin();
-    f[2 + 2 * 9] = 9;                                     // node 0 claims nine left options
+    f[2 + 2 * 9] = 9; // node 0 claims nine left options
     EXPECT_FALSE(formats::parse_dialog_bin(f));
     f = make_dialog_bin();
-    f[2] = 0xFF, f[3] = 0x7F;                             // an option offset far outside the pool
+    f[2] = 0xFF, f[3] = 0x7F; // an option offset far outside the pool
     EXPECT_FALSE(formats::parse_dialog_bin(f));
     f = make_dialog_bin();
-    f[2] = 0xFF, f[3] = 0xFF;                             // a counted option with no text
+    f[2] = 0xFF, f[3] = 0xFF; // a counted option with no text
     EXPECT_FALSE(formats::parse_dialog_bin(f));
 }
 
 TEST(dialog_bin, a_third_button_reads_the_prose_word) {
     auto f = make_dialog_bin();
     // Node 1: three buttons; the third is whatever the prose word (offset 16) points at.
-    f[2 + 22 + 2 * 7] = 4, f[2 + 22 + 2 * 7 + 1] = 0;  // the second button's text
+    f[2 + 22 + 2 * 7] = 4, f[2 + 22 + 2 * 7 + 1] = 0; // the second button's text
     f[2 + 22 + 2 * 10] = 3;
     auto bin = formats::parse_dialog_bin(f);
     ASSERT_TRUE(bin) << bin.error().message;

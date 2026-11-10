@@ -1,9 +1,9 @@
 #pragma once
 
-#include <vector>
-
 #include "core/error.h"
 #include "ext/mod_manifest.h"
+
+#include <vector>
 
 namespace starspeed::ext {
 
@@ -23,4 +23,4 @@ namespace starspeed::ext {
 ///         (missing dependency, conflict, dependency cycle, duplicate id).
 core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manifest> mods);
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

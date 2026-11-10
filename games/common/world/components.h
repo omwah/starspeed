@@ -1,13 +1,12 @@
 #pragma once
 
+#include "content/cluster.h"
+
 #include <array>
 #include <cstdint>
+#include <entt/entt.hpp>
 #include <map>
 #include <string>
-
-#include <entt/entt.hpp>
-
-#include "content/cluster.h"
 
 namespace starspeed::games {
 
@@ -15,8 +14,8 @@ namespace starspeed::games {
 struct star_system_info {
     std::string name;
     std::int16_t x = 0, y = 0, z = 0;
-    std::uint8_t race = 0;   ///< owning race (0 none, 1 the player's base)
-    std::uint8_t kind = 0xFF;  ///< 2 home, 1 colony, 0xFF empty
+    std::uint8_t race = 0;    ///< owning race (0 none, 1 the player's base)
+    std::uint8_t kind = 0xFF; ///< 2 home, 1 colony, 0xFF empty
     /// The rest of the original's per-system header and trailer, carried along unchanged.
     std::array<std::uint8_t, 4> header_reserved{};
     std::array<std::uint8_t, 3> header_fields{};
@@ -57,4 +56,4 @@ std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content:
 /// The player entity, created on first use, standing at `start` (or nowhere).
 entt::entity ensure_player(entt::registry& registry, entt::entity start = entt::null);
 
-}  // namespace starspeed::games
+} // namespace starspeed::games

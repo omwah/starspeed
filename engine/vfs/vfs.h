@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/error.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -7,8 +9,6 @@
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "core/error.h"
 
 namespace starspeed::vfs {
 
@@ -78,7 +78,7 @@ private:
         std::string name;
         std::unique_ptr<file_source> source;
     };
-    std::vector<mount_entry> mounts_;  // lowest priority first
+    std::vector<mount_entry> mounts_; // lowest priority first
 };
 
-}  // namespace starspeed::vfs
+} // namespace starspeed::vfs

@@ -1,8 +1,8 @@
 #include "import/manifest.h"
 
-#include <toml++/toml.hpp>
-
 #include "import/embedded_manifests.h"
+
+#include <toml++/toml.hpp>
 
 namespace starspeed::import {
 
@@ -12,25 +12,35 @@ using core::fail;
 namespace {
 
 core::result<field_type> parse_type(const std::string& s) {
-    if (s == "u8") return field_type::u8;
-    if (s == "i8") return field_type::i8;
-    if (s == "u16") return field_type::u16;
-    if (s == "i16") return field_type::i16;
-    if (s == "u32") return field_type::u32;
-    if (s == "i32") return field_type::i32;
-    if (s == "cstring_ptr") return field_type::cstring_ptr;
+    if (s == "u8")
+        return field_type::u8;
+    if (s == "i8")
+        return field_type::i8;
+    if (s == "u16")
+        return field_type::u16;
+    if (s == "i16")
+        return field_type::i16;
+    if (s == "u32")
+        return field_type::u32;
+    if (s == "i32")
+        return field_type::i32;
+    if (s == "cstring_ptr")
+        return field_type::cstring_ptr;
     return fail(errc::bad_format, "manifest: unknown field type '" + s + "'");
 }
 
 std::size_t type_size(field_type t) {
     switch (t) {
     case field_type::u8:
-    case field_type::i8: return 1;
+    case field_type::i8:
+        return 1;
     case field_type::u16:
     case field_type::i16:
-    case field_type::cstring_ptr: return 2;
+    case field_type::cstring_ptr:
+        return 2;
     case field_type::u32:
-    case field_type::i32: return 4;
+    case field_type::i32:
+        return 4;
     }
     return 0;
 }
@@ -40,12 +50,13 @@ core::result<std::uint32_t> read_uint(const toml::table& t, std::string_view key
                                       const std::string& where) {
     const auto v = t[key].value<std::int64_t>();
     if (!v || *v < 0 || *v > max) {
-        return fail(errc::bad_format, "manifest: " + where + ": '" + std::string(key) + "' is missing or out of range");
+        return fail(errc::bad_format, "manifest: " + where + ": '" + std::string(key) +
+                                          "' is missing or out of range");
     }
     return static_cast<std::uint32_t>(*v);
 }
 
-}  // namespace
+} // namespace
 
 core::result<import_manifest> parse_import_manifest(std::string_view toml_text) {
     toml::table t;
@@ -56,19 +67,24 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
     }
     import_manifest m;
     m.build = t["build"].value_or(std::string{});
-    if (m.build.empty()) return fail(errc::bad_format, "manifest: 'build' is required");
+    if (m.build.empty())
+        return fail(errc::bad_format, "manifest: 'build' is required");
 
     if (const auto* arr = t["string_array"].as_array()) {
         for (const auto& node : *arr) {
             const auto* e = node.as_table();
-            if (!e) return fail(errc::bad_format, "manifest: string_array entries must be tables");
+            if (!e)
+                return fail(errc::bad_format, "manifest: string_array entries must be tables");
             string_array_spec s;
             s.id = (*e)["id"].value_or(std::string{});
-            if (s.id.empty()) return fail(errc::bad_format, "manifest: string_array entry without an id");
+            if (s.id.empty())
+                return fail(errc::bad_format, "manifest: string_array entry without an id");
             auto off = read_uint(*e, "offset", 0xFFFF, s.id);
             auto cnt = read_uint(*e, "count", 65535, s.id);
-            if (!off) return std::unexpected(off.error());
-            if (!cnt) return std::unexpected(cnt.error());
+            if (!off)
+                return std::unexpected(off.error());
+            if (!cnt)
+                return std::unexpected(cnt.error());
             s.offset = static_cast<std::uint16_t>(*off);
             s.count = *cnt;
             m.string_arrays.push_back(std::move(s));
@@ -77,17 +93,23 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
     if (const auto* arr = t["blob_table"].as_array()) {
         for (const auto& node : *arr) {
             const auto* e = node.as_table();
-            if (!e) return fail(errc::bad_format, "manifest: blob_table entries must be tables");
+            if (!e)
+                return fail(errc::bad_format, "manifest: blob_table entries must be tables");
             blob_table_spec b;
             b.id = (*e)["id"].value_or(std::string{});
-            if (b.id.empty()) return fail(errc::bad_format, "manifest: blob_table entry without an id");
+            if (b.id.empty())
+                return fail(errc::bad_format, "manifest: blob_table entry without an id");
             auto off = read_uint(*e, "offset", 0xFFFF, b.id);
             auto cnt = read_uint(*e, "count", 65535, b.id);
             auto stride = read_uint(*e, "stride", 4096, b.id);
-            if (!off) return std::unexpected(off.error());
-            if (!cnt) return std::unexpected(cnt.error());
-            if (!stride) return std::unexpected(stride.error());
-            if (*stride == 0) return fail(errc::bad_format, "manifest: blob_table '" + b.id + "' needs a stride");
+            if (!off)
+                return std::unexpected(off.error());
+            if (!cnt)
+                return std::unexpected(cnt.error());
+            if (!stride)
+                return std::unexpected(stride.error());
+            if (*stride == 0)
+                return fail(errc::bad_format, "manifest: blob_table '" + b.id + "' needs a stride");
             b.offset = static_cast<std::uint16_t>(*off);
             b.count = *cnt;
             b.stride = *stride;
@@ -97,35 +119,48 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
     if (const auto* arr = t["table"].as_array()) {
         for (const auto& node : *arr) {
             const auto* e = node.as_table();
-            if (!e) return fail(errc::bad_format, "manifest: table entries must be tables");
+            if (!e)
+                return fail(errc::bad_format, "manifest: table entries must be tables");
             table_spec s;
             s.id = (*e)["id"].value_or(std::string{});
-            if (s.id.empty()) return fail(errc::bad_format, "manifest: table entry without an id");
+            if (s.id.empty())
+                return fail(errc::bad_format, "manifest: table entry without an id");
             auto off = read_uint(*e, "offset", 0xFFFF, s.id);
             auto cnt = read_uint(*e, "count", 65535, s.id);
             auto stride = read_uint(*e, "stride", 4096, s.id);
-            if (!off) return std::unexpected(off.error());
-            if (!cnt) return std::unexpected(cnt.error());
-            if (!stride) return std::unexpected(stride.error());
+            if (!off)
+                return std::unexpected(off.error());
+            if (!cnt)
+                return std::unexpected(cnt.error());
+            if (!stride)
+                return std::unexpected(stride.error());
             s.offset = static_cast<std::uint16_t>(*off);
             s.count = *cnt;
             s.stride = *stride;
             const auto* fields = (*e)["fields"].as_array();
-            if (!fields || fields->empty()) return fail(errc::bad_format, "manifest: table '" + s.id + "' has no fields");
+            if (!fields || fields->empty())
+                return fail(errc::bad_format, "manifest: table '" + s.id + "' has no fields");
             for (const auto& fn : *fields) {
                 const auto* f = fn.as_table();
-                if (!f) return fail(errc::bad_format, "manifest: table '" + s.id + "': fields must be tables");
+                if (!f)
+                    return fail(errc::bad_format,
+                                "manifest: table '" + s.id + "': fields must be tables");
                 field_spec fs;
                 fs.name = (*f)["name"].value_or(std::string{});
-                if (fs.name.empty()) return fail(errc::bad_format, "manifest: table '" + s.id + "': field without a name");
+                if (fs.name.empty())
+                    return fail(errc::bad_format,
+                                "manifest: table '" + s.id + "': field without a name");
                 auto type = parse_type((*f)["type"].value_or(std::string{}));
-                if (!type) return std::unexpected(type.error());
+                if (!type)
+                    return std::unexpected(type.error());
                 fs.type = *type;
                 auto foff = read_uint(*f, "offset", 4096, s.id + "." + fs.name);
-                if (!foff) return std::unexpected(foff.error());
+                if (!foff)
+                    return std::unexpected(foff.error());
                 fs.offset = *foff;
                 if (fs.offset + type_size(fs.type) > s.stride) {
-                    return fail(errc::bad_format, "manifest: table '" + s.id + "': field '" + fs.name + "' does not fit in the record");
+                    return fail(errc::bad_format, "manifest: table '" + s.id + "': field '" +
+                                                      fs.name + "' does not fit in the record");
                 }
                 s.fields.push_back(std::move(fs));
             }
@@ -138,11 +173,13 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
 core::result<import_manifest> shipped_manifest(std::string_view build_id) {
     const auto text = embedded_manifest_text(build_id);
     if (text.empty()) {
-        return fail(errc::not_found, "no import manifest has been written for build '" + std::string(build_id) + "' yet");
+        return fail(errc::not_found, "no import manifest has been written for build '" +
+                                         std::string(build_id) + "' yet");
     }
     auto m = parse_import_manifest(text);
     if (m && m->build != build_id) {
-        return fail(errc::bad_format, "shipped manifest for '" + std::string(build_id) + "' names build '" + m->build + "'");
+        return fail(errc::bad_format, "shipped manifest for '" + std::string(build_id) +
+                                          "' names build '" + m->build + "'");
     }
     return m;
 }
@@ -152,8 +189,10 @@ core::result<content::game_content> extract_content(const formats::program_image
     content::game_content out;
 
     // A NUL-terminated string at a data-segment offset, which must lie inside the image.
-    auto read_string = [&](std::uint16_t off, const std::string& where) -> core::result<std::string> {
-        if (prog.data(off, 1).empty()) return fail(errc::bad_format, where + ": string pointer outside the data segment");
+    auto read_string = [&](std::uint16_t off,
+                           const std::string& where) -> core::result<std::string> {
+        if (prog.data(off, 1).empty())
+            return fail(errc::bad_format, where + ": string pointer outside the data segment");
         const auto s = prog.cstring(off);
         if (prog.data(off, s.size() + 1).size() != s.size() + 1) {
             return fail(errc::bad_format, where + ": string is not terminated");
@@ -164,13 +203,15 @@ core::result<content::game_content> extract_content(const formats::program_image
     for (const auto& arr : manifest.string_arrays) {
         const auto table = prog.data(arr.offset, std::size_t{arr.count} * 2);
         if (table.size() != std::size_t{arr.count} * 2) {
-            return fail(errc::bad_format, "string_array '" + arr.id + "' lies outside the data segment");
+            return fail(errc::bad_format,
+                        "string_array '" + arr.id + "' lies outside the data segment");
         }
         for (std::uint32_t i = 0; i < arr.count; ++i) {
             const std::string where = "string_array '" + arr.id + "' entry " + std::to_string(i);
             const auto ptr = static_cast<std::uint16_t>(table[2 * i] | table[2 * i + 1] << 8);
             auto s = read_string(ptr, where);
-            if (!s) return std::unexpected(s.error());
+            if (!s)
+                return std::unexpected(s.error());
             out.strings.set(arr.id + "." + std::to_string(i), std::move(*s));
         }
     }
@@ -178,7 +219,8 @@ core::result<content::game_content> extract_content(const formats::program_image
     for (const auto& spec : manifest.blob_tables) {
         const auto raw = prog.data(spec.offset, std::size_t{spec.count} * spec.stride);
         if (raw.size() != std::size_t{spec.count} * spec.stride) {
-            return fail(errc::bad_format, "blob_table '" + spec.id + "' lies outside the data segment");
+            return fail(errc::bad_format,
+                        "blob_table '" + spec.id + "' lies outside the data segment");
         }
         auto& rows = out.blobs[spec.id];
         for (std::uint32_t r = 0; r < spec.count; ++r) {
@@ -193,27 +235,40 @@ core::result<content::game_content> extract_content(const formats::program_image
             return fail(errc::bad_format, "table '" + spec.id + "' lies outside the data segment");
         }
         content::data_table table;
-        for (const auto& f : spec.fields) table.columns.push_back(f.name);
+        for (const auto& f : spec.fields)
+            table.columns.push_back(f.name);
         for (std::uint32_t r = 0; r < spec.count; ++r) {
             const auto rec = raw.subspan(std::size_t{r} * spec.stride, spec.stride);
             std::vector<content::cell> row;
             for (const auto& f : spec.fields) {
                 const auto* p = rec.data() + f.offset;
                 switch (f.type) {
-                case field_type::u8: row.emplace_back(std::int64_t{p[0]}); break;
-                case field_type::i8: row.emplace_back(std::int64_t{static_cast<std::int8_t>(p[0])}); break;
-                case field_type::u16: row.emplace_back(std::int64_t{p[0] | p[1] << 8}); break;
-                case field_type::i16: row.emplace_back(std::int64_t{static_cast<std::int16_t>(p[0] | p[1] << 8)}); break;
+                case field_type::u8:
+                    row.emplace_back(std::int64_t{p[0]});
+                    break;
+                case field_type::i8:
+                    row.emplace_back(std::int64_t{static_cast<std::int8_t>(p[0])});
+                    break;
+                case field_type::u16:
+                    row.emplace_back(std::int64_t{p[0] | p[1] << 8});
+                    break;
+                case field_type::i16:
+                    row.emplace_back(std::int64_t{static_cast<std::int16_t>(p[0] | p[1] << 8)});
+                    break;
                 case field_type::u32:
-                    row.emplace_back(std::int64_t{static_cast<std::uint32_t>(p[0] | p[1] << 8 | p[2] << 16 | static_cast<std::uint32_t>(p[3]) << 24)});
+                    row.emplace_back(std::int64_t{static_cast<std::uint32_t>(
+                        p[0] | p[1] << 8 | p[2] << 16 | static_cast<std::uint32_t>(p[3]) << 24)});
                     break;
                 case field_type::i32:
-                    row.emplace_back(std::int64_t{static_cast<std::int32_t>(p[0] | p[1] << 8 | p[2] << 16 | static_cast<std::uint32_t>(p[3]) << 24)});
+                    row.emplace_back(std::int64_t{static_cast<std::int32_t>(
+                        p[0] | p[1] << 8 | p[2] << 16 | static_cast<std::uint32_t>(p[3]) << 24)});
                     break;
                 case field_type::cstring_ptr: {
                     const auto ptr = static_cast<std::uint16_t>(p[0] | p[1] << 8);
-                    auto s = read_string(ptr, "table '" + spec.id + "' row " + std::to_string(r) + " field '" + f.name + "'");
-                    if (!s) return std::unexpected(s.error());
+                    auto s = read_string(ptr, "table '" + spec.id + "' row " + std::to_string(r) +
+                                                  " field '" + f.name + "'");
+                    if (!s)
+                        return std::unexpected(s.error());
                     row.emplace_back(std::move(*s));
                     break;
                 }
@@ -226,4 +281,4 @@ core::result<content::game_content> extract_content(const formats::program_image
     return out;
 }
 
-}  // namespace starspeed::import
+} // namespace starspeed::import

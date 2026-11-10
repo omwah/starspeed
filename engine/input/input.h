@@ -17,9 +17,9 @@ using input_code = std::string;
 struct input_event {
     enum class kind { button, pointer };
     kind type = kind::button;
-    input_code code;       ///< for buttons
-    bool pressed = false;  ///< for buttons: true = went down, false = went up
-    int x = 0, y = 0;      ///< for pointers: position in the logical 320x200 space
+    input_code code;      ///< for buttons
+    bool pressed = false; ///< for buttons: true = went down, false = went up
+    int x = 0, y = 0;     ///< for pointers: position in the logical 320x200 space
 };
 
 /// Maps the game's named actions ("fire", "thrust", "menu.select") to inputs.
@@ -68,4 +68,4 @@ private:
     int x_ = 0, y_ = 0;
 };
 
-}  // namespace starspeed::input
+} // namespace starspeed::input

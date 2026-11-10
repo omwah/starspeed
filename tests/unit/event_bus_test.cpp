@@ -1,15 +1,19 @@
 #include "ext/event_bus.h"
 
 #include <gtest/gtest.h>
-
 #include <string>
 
 using starspeed::ext::event_bus;
 
 namespace {
-struct trade_completed { int units; };
-struct before_trade { int units; bool cancelled = false; };
-}  // namespace
+struct trade_completed {
+    int units;
+};
+struct before_trade {
+    int units;
+    bool cancelled = false;
+};
+} // namespace
 
 TEST(event_bus, delivers_to_subscribers) {
     event_bus bus;
@@ -71,10 +75,9 @@ TEST(event_bus, unsubscribe_removes_handler) {
 TEST(event_bus, handlers_may_subscribe_during_dispatch) {
     event_bus bus;
     int inner = 0;
-    bus.subscribe<trade_completed>([&](auto&) {
-        bus.subscribe<trade_completed>([&](auto&) { ++inner; });
-    });
-    bus.publish(trade_completed{});  // new handler is not called for this publish
+    bus.subscribe<trade_completed>(
+        [&](auto&) { bus.subscribe<trade_completed>([&](auto&) { ++inner; }); });
+    bus.publish(trade_completed{}); // new handler is not called for this publish
     EXPECT_EQ(inner, 0);
     bus.publish(trade_completed{});
     EXPECT_EQ(inner, 1);

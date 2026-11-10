@@ -20,4 +20,4 @@ core::result<content::cluster> parse_cluster(core::byte_view file);
 /// Writes a cluster back in the same layout (for saved games and tests).
 core::byte_vector write_cluster(const content::cluster& c);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

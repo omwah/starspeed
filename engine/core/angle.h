@@ -1,9 +1,9 @@
 #pragma once
 
+#include "core/wrap.h"
+
 #include <cstdint>
 #include <numbers>
-
-#include "core/wrap.h"
 
 namespace starspeed::core {
 
@@ -27,8 +27,12 @@ public:
     /// Signed view, in [-0x8000, 0x7FFF]: the shortest way round.
     constexpr std::int16_t signed_raw() const noexcept { return static_cast<std::int16_t>(raw()); }
 
-    friend constexpr angle16 operator+(angle16 a, angle16 b) noexcept { return angle16{a.v_ + b.v_}; }
-    friend constexpr angle16 operator-(angle16 a, angle16 b) noexcept { return angle16{a.v_ - b.v_}; }
+    friend constexpr angle16 operator+(angle16 a, angle16 b) noexcept {
+        return angle16{a.v_ + b.v_};
+    }
+    friend constexpr angle16 operator-(angle16 a, angle16 b) noexcept {
+        return angle16{a.v_ - b.v_};
+    }
     friend constexpr bool operator==(angle16, angle16) = default;
 
 private:
@@ -36,4 +40,4 @@ private:
     wrap_u16 v_;
 };
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

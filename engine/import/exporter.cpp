@@ -1,10 +1,5 @@
 #include "import/exporter.h"
 
-#include <filesystem>
-#include <fstream>
-#include <sstream>
-#include <toml++/toml.hpp>
-
 #include "formats/modern/png.h"
 #include "formats/original/cat.h"
 #include "formats/original/exe.h"
@@ -13,6 +8,11 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "import/manifest.h"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <toml++/toml.hpp>
 
 namespace starspeed::import {
 
@@ -23,10 +23,12 @@ core::result<void> directory_writer::write(const std::string& path, core::byte_v
     const auto full = root_ / path;
     std::error_code ec;
     std::filesystem::create_directories(full.parent_path(), ec);
-    if (ec) return fail(errc::io, "cannot create " + full.parent_path().string() + ": " + ec.message());
+    if (ec)
+        return fail(errc::io, "cannot create " + full.parent_path().string() + ": " + ec.message());
     std::ofstream f(full, std::ios::binary);
     f.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    if (!f) return fail(errc::io, "cannot write " + full.string());
+    if (!f)
+        return fail(errc::io, "cannot write " + full.string());
     return {};
 }
 
@@ -55,28 +57,36 @@ struct exporter {
     export_report report;
 
     void put(const std::string& path, core::byte_view data) {
-        if (auto r = out.write(path, data)) report.written.push_back(path);
-        else report.skipped.push_back(path + ": " + r.error().message);
+        if (auto r = out.write(path, data))
+            report.written.push_back(path);
+        else
+            report.skipped.push_back(path + ": " + r.error().message);
     }
     void put_text(const std::string& path, const std::string& text) {
         put(path, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
     }
     void put_png(const std::string& path, const content::image& img) {
         auto png = formats::encode_png(img);
-        if (png) put(path, *png);
-        else report.skipped.push_back(path + ": " + png.error().message);
+        if (png)
+            put(path, *png);
+        else
+            report.skipped.push_back(path + ": " + png.error().message);
     }
-    void skip(const std::string& file, const std::string& why) { report.skipped.push_back(file + ": " + why); }
+    void skip(const std::string& file, const std::string& why) {
+        report.skipped.push_back(file + ": " + why);
+    }
 
     void picture(const std::string& file, core::byte_view data) {
         auto img = formats::load_pic_image(data);
-        if (!img) return skip(file, img.error().message);
+        if (!img)
+            return skip(file, img.error().message);
         put_png("images/" + stem(file) + ".png", *img);
     }
 
     void animation(const std::string& file, core::byte_view data) {
         auto pan = formats::parse_pan(data);
-        if (!pan) return skip(file, pan.error().message);
+        if (!pan)
+            return skip(file, pan.error().message);
         const std::string dir = "animations/" + stem(file) + "/";
         toml::table t;
         t.insert("width", pan->width());
@@ -88,17 +98,20 @@ struct exporter {
         }
         toml::array cels;
         for (auto c : pan->cel_table) {
-            if (c) cels.push_back(static_cast<int>(c));
+            if (c)
+                cels.push_back(static_cast<int>(c));
         }
         t.insert("cel_ids", std::move(cels));
         toml::array depth;
-        for (std::size_t i = 0; i < pan->sprites.size(); ++i) depth.push_back(pan->sprite_four_bit[i] ? 4 : 8);
+        for (std::size_t i = 0; i < pan->sprites.size(); ++i)
+            depth.push_back(pan->sprite_four_bit[i] ? 4 : 8);
         t.insert("sprite_bits", std::move(depth));
         put_text(dir + "pan.toml", to_text(t));
         put(dir + "control.bin", pan->control);
 
         auto with_palette = [&](content::image img) {
-            if (pan->palette) img.pal = pan->palette->colors;
+            if (pan->palette)
+                img.pal = pan->palette->colors;
             return img;
         };
         for (std::size_t i = 0; i < pan->sprites.size(); ++i) {
@@ -106,15 +119,18 @@ struct exporter {
             std::snprintf(name, sizeof name, "sprite_%02zu.png", i);
             put_png(dir + name, with_palette(pan->sprites[i]));
         }
-        if (pan->background) put_png(dir + "background.png", with_palette(*pan->background));
+        if (pan->background)
+            put_png(dir + "background.png", with_palette(*pan->background));
     }
 
     void fonts(const std::string& file, core::byte_view data) {
         auto parsed = formats::parse_fnt(data);
-        if (!parsed) return skip(file, parsed.error().message);
+        if (!parsed)
+            return skip(file, parsed.error().message);
         for (std::size_t n = 0; n < parsed->size(); ++n) {
             const auto& f = (*parsed)[n];
-            if (f.glyphs.empty()) continue;  // an empty slot
+            if (f.glyphs.empty())
+                continue; // an empty slot
             // One cell per glyph, laid out in a single row.
             int cell_w = 8 * f.row_bytes;
             content::image sheet;
@@ -124,8 +140,12 @@ struct exporter {
             for (int g = 0; g < f.glyph_count; ++g) {
                 for (int y = 0; y < f.rows(); ++y) {
                     for (int x = 0; x < cell_w; ++x) {
-                        const auto byte = f.glyphs[static_cast<std::size_t>(g)][static_cast<std::size_t>(y * f.row_bytes + x / 8)];
-                        if (byte & (0x80 >> (x % 8))) sheet.pixels[static_cast<std::size_t>(y) * sheet.width + g * cell_w + x] = 1;
+                        const auto byte =
+                            f.glyphs[static_cast<std::size_t>(g)]
+                                    [static_cast<std::size_t>(y * f.row_bytes + x / 8)];
+                        if (byte & (0x80 >> (x % 8)))
+                            sheet.pixels[static_cast<std::size_t>(y) * sheet.width + g * cell_w +
+                                         x] = 1;
                     }
                 }
             }
@@ -143,7 +163,8 @@ struct exporter {
             t.insert("spacing", f.spacing);
             t.insert("fixed_width", f.fixed_width);
             toml::array widths;
-            for (auto w : f.widths) widths.push_back(static_cast<int>(w));
+            for (auto w : f.widths)
+                widths.push_back(static_cast<int>(w));
             t.insert("widths", std::move(widths));
             put_text(base + ".toml", to_text(t));
         }
@@ -151,31 +172,39 @@ struct exporter {
 
     void model(const std::string& file, core::byte_view data) {
         auto raw = formats::unpack_data_file(data);
-        if (!raw) return skip(file, raw.error().message);
+        if (!raw)
+            return skip(file, raw.error().message);
         put("models/" + stem(file) + ".bin", *raw);
     }
 
     void catalog(const std::string& file, core::byte_view data) {
         auto cat = formats::parse_cat(data);
-        if (!cat) return skip(file, cat.error().message);
-        for (const auto& e : *cat) put("palettes/" + e.name + ".bin", formats::cat_member(data, e));
+        if (!cat)
+            return skip(file, cat.error().message);
+        for (const auto& e : *cat)
+            put("palettes/" + e.name + ".bin", formats::cat_member(data, e));
     }
 
     void program_text(const detection& build) {
         auto manifest = shipped_manifest(build.build->id);
-        if (!manifest) return skip(build.exe_name, manifest.error().message);
+        if (!manifest)
+            return skip(build.exe_name, manifest.error().message);
         auto exe = game.read(build.exe_name);
-        if (!exe) return skip(build.exe_name, exe.error().message);
+        if (!exe)
+            return skip(build.exe_name, exe.error().message);
         auto prog = formats::build_program_image(*exe);
-        if (!prog) return skip(build.exe_name, prog.error().message);
+        if (!prog)
+            return skip(build.exe_name, prog.error().message);
         auto content = extract_content(*prog, *manifest);
-        if (!content) return skip(build.exe_name, content.error().message);
+        if (!content)
+            return skip(build.exe_name, content.error().message);
 
         // Strings: only ids the manifest declares, in id order.
         toml::table strings;
         for (const auto& a : manifest->string_arrays) {
             toml::array list;
-            for (std::uint32_t i = 0; i < a.count; ++i) list.push_back(content->strings.get(a.id + "." + std::to_string(i)));
+            for (std::uint32_t i = 0; i < a.count; ++i)
+                list.push_back(content->strings.get(a.id + "." + std::to_string(i)));
             strings.insert(a.id, std::move(list));
         }
         put_text("text/strings.toml", to_text(strings));
@@ -184,8 +213,10 @@ struct exporter {
             for (const auto& row : table.rows) {
                 toml::table r;
                 for (std::size_t c = 0; c < table.columns.size(); ++c) {
-                    if (const auto* n = std::get_if<std::int64_t>(&row[c])) r.insert(table.columns[c], *n);
-                    else r.insert(table.columns[c], std::get<std::string>(row[c]));
+                    if (const auto* n = std::get_if<std::int64_t>(&row[c]))
+                        r.insert(table.columns[c], *n);
+                    else
+                        r.insert(table.columns[c], std::get<std::string>(row[c]));
                 }
                 rows.push_back(std::move(r));
             }
@@ -196,9 +227,10 @@ struct exporter {
     }
 };
 
-}  // namespace
+} // namespace
 
-core::result<export_report> export_pack(const vfs::vfs& game, const detection& build, pack_writer& out) {
+core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
+                                        pack_writer& out) {
     exporter ex{game, out, {}};
     for (const auto& path : game.list()) {
         const std::string ext = extension(path);
@@ -211,13 +243,20 @@ core::result<export_report> export_pack(const vfs::vfs& game, const detection& b
             ex.skip(path, "the file is empty");
             continue;
         }
-        if (ext == ".pic") ex.picture(path, *data);
-        else if (ext == ".pan") ex.animation(path, *data);
-        else if (ext == ".fnt") ex.fonts(path, *data);
-        else if (ext == ".zdt") ex.model(path, *data);
-        else if (ext == ".cat") ex.catalog(path, *data);
-        else if (ext == ".bin") ex.skip(path, "dialogue data is not converted yet");
-        else if (ext == ".lt" || ext == ".rol" || ext == ".bnk") ex.skip(path, "sound data is not converted yet");
+        if (ext == ".pic")
+            ex.picture(path, *data);
+        else if (ext == ".pan")
+            ex.animation(path, *data);
+        else if (ext == ".fnt")
+            ex.fonts(path, *data);
+        else if (ext == ".zdt")
+            ex.model(path, *data);
+        else if (ext == ".cat")
+            ex.catalog(path, *data);
+        else if (ext == ".bin")
+            ex.skip(path, "dialogue data is not converted yet");
+        else if (ext == ".lt" || ext == ".rol" || ext == ".bnk")
+            ex.skip(path, "sound data is not converted yet");
     }
     ex.program_text(build);
 
@@ -230,4 +269,4 @@ core::result<export_report> export_pack(const vfs::vfs& game, const detection& b
     return ex.report;
 }
 
-}  // namespace starspeed::import
+} // namespace starspeed::import

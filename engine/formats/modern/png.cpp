@@ -15,18 +15,21 @@ std::uint32_t crc32(const byte_vector& data, std::size_t from) {
         std::array<std::uint32_t, 256> t{};
         for (std::uint32_t i = 0; i < 256; ++i) {
             std::uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            for (int k = 0; k < 8; ++k)
+                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
             t[i] = c;
         }
         return t;
     }();
     std::uint32_t c = 0xFFFFFFFFu;
-    for (std::size_t i = from; i < data.size(); ++i) c = table[(c ^ data[i]) & 0xFF] ^ (c >> 8);
+    for (std::size_t i = from; i < data.size(); ++i)
+        c = table[(c ^ data[i]) & 0xFF] ^ (c >> 8);
     return c ^ 0xFFFFFFFFu;
 }
 
 void put_be32(byte_vector& b, std::uint32_t v) {
-    for (int s = 24; s >= 0; s -= 8) b.push_back(static_cast<std::uint8_t>(v >> s));
+    for (int s = 24; s >= 0; s -= 8)
+        b.push_back(static_cast<std::uint8_t>(v >> s));
 }
 
 /// Appends a chunk: length, type, data, CRC over type and data.
@@ -55,14 +58,15 @@ byte_vector zlib_stored(const byte_vector& raw) {
         z.push_back(static_cast<std::uint8_t>(n >> 8));
         z.push_back(static_cast<std::uint8_t>(~n));
         z.push_back(static_cast<std::uint8_t>(~n >> 8));
-        z.insert(z.end(), raw.begin() + static_cast<std::ptrdiff_t>(pos), raw.begin() + static_cast<std::ptrdiff_t>(pos + n));
+        z.insert(z.end(), raw.begin() + static_cast<std::ptrdiff_t>(pos),
+                 raw.begin() + static_cast<std::ptrdiff_t>(pos + n));
         pos += n;
     } while (pos < raw.size());
     put_be32(z, (b << 16) | a);
     return z;
 }
 
-}  // namespace
+} // namespace
 
 core::result<byte_vector> encode_png(const content::image& img) {
     if (!img.valid() || img.width <= 0 || img.height <= 0) {
@@ -87,7 +91,8 @@ core::result<byte_vector> encode_png(const content::image& img) {
 
     if (color_type == 3) {
         byte_vector plte;
-        for (const auto& c : img.pal->colors) plte.insert(plte.end(), {c.r, c.g, c.b});
+        for (const auto& c : img.pal->colors)
+            plte.insert(plte.end(), {c.r, c.g, c.b});
         chunk(out, "PLTE", plte);
     }
 
@@ -95,7 +100,7 @@ core::result<byte_vector> encode_png(const content::image& img) {
     byte_vector raw;
     raw.reserve((row_bytes + 1) * static_cast<std::size_t>(img.height));
     for (int y = 0; y < img.height; ++y) {
-        raw.push_back(0);  // filter type: none
+        raw.push_back(0); // filter type: none
         const auto row = img.pixels.begin() + static_cast<std::ptrdiff_t>(y * row_bytes);
         raw.insert(raw.end(), row, row + static_cast<std::ptrdiff_t>(row_bytes));
     }
@@ -104,4 +109,4 @@ core::result<byte_vector> encode_png(const content::image& img) {
     return out;
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

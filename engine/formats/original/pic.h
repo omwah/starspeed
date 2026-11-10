@@ -1,11 +1,11 @@
 #pragma once
 
-#include <array>
-#include <optional>
-
 #include "content/content.h"
 #include "core/bytes.h"
 #include "core/error.h"
+
+#include <array>
+#include <optional>
 
 namespace starspeed::formats {
 
@@ -15,7 +15,7 @@ namespace starspeed::formats {
 struct palette_range {
     int first = 0;
     int last = -1;
-    content::palette colors;  ///< only entries first..last are meaningful
+    content::palette colors; ///< only entries first..last are meaningful
 };
 
 /// A decoded `.PIC` file. Everything is optional because files differ:
@@ -42,4 +42,4 @@ core::result<pic_file> parse_pic(core::byte_view file);
 /// scaled to 8-bit) attached. Fails if the file has no image.
 core::result<content::image> load_pic_image(core::byte_view file);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

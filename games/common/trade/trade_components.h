@@ -14,4 +14,4 @@ struct ship_cargo {
 /// Saves and loads `ship_cargo` (register these with the other component serializers).
 void add_cargo_serializer(save::component_serializers& serializers);
 
-}  // namespace starspeed::games::trade
+} // namespace starspeed::games::trade

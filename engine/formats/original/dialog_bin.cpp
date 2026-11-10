@@ -6,61 +6,77 @@ using core::errc;
 using core::fail;
 
 std::string dialog_bin::text_at(std::uint16_t offset) const {
-    if (offset == no_text || offset >= pool.size()) return {};
+    if (offset == no_text || offset >= pool.size())
+        return {};
     std::string out;
-    for (std::size_t i = offset; i < pool.size() && pool[i] != 0; ++i) out += static_cast<char>(pool[i]);
+    for (std::size_t i = offset; i < pool.size() && pool[i] != 0; ++i)
+        out += static_cast<char>(pool[i]);
     return out;
 }
 
 std::vector<std::string> dialog_bin::options(std::size_t n) const {
     const auto& node = nodes.at(n);
     std::vector<std::string> out;
-    for (std::size_t i = 0; i < node.left_count; ++i) out.push_back(text_at(node.left[i]));
-    for (std::size_t i = 0; i < node.right_count; ++i) out.push_back(text_at(node.right[i]));
+    for (std::size_t i = 0; i < node.left_count; ++i)
+        out.push_back(text_at(node.left[i]));
+    for (std::size_t i = 0; i < node.right_count; ++i)
+        out.push_back(text_at(node.right[i]));
     return out;
 }
 
 core::result<dialog_bin> parse_dialog_bin(core::byte_view file) {
     core::byte_reader r(file);
     const std::size_t count = r.u16();
-    if (!r.ok()) return fail(errc::bad_format, "dialogue: file is too short");
+    if (!r.ok())
+        return fail(errc::bad_format, "dialogue: file is too short");
     dialog_bin bin;
     bin.nodes.resize(count);
     for (auto& n : bin.nodes) {
-        for (auto& w : n.left) w = r.u16();
+        for (auto& w : n.left)
+            w = r.u16();
         n.right[0] = r.u16();
         n.right[1] = r.u16();
         n.prose = r.u16();
-        n.right[2] = n.prose;  // a third button reads the same word
+        n.right[2] = n.prose; // a third button reads the same word
         n.left_count = r.u16();
         n.right_count = r.u16();
     }
     const std::size_t pool_size = r.u16();
     const auto pool = r.bytes(pool_size);
-    if (!r.ok()) return fail(errc::bad_format, "dialogue: node table or text pool is truncated");
+    if (!r.ok())
+        return fail(errc::bad_format, "dialogue: node table or text pool is truncated");
     // The last text's terminator follows the pool; nothing else may.
-    if (r.remaining() > 1 || (r.remaining() == 1 && r.u8() != 0)) return fail(errc::bad_format, "dialogue: data after the text pool");
+    if (r.remaining() > 1 || (r.remaining() == 1 && r.u8() != 0))
+        return fail(errc::bad_format, "dialogue: data after the text pool");
     bin.pool.assign(pool.begin(), pool.end());
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto& n = bin.nodes[i];
         const std::string where = "dialogue: node " + std::to_string(i);
-        if (n.left_count > n.left.size() || n.right_count > n.right.size()) return fail(errc::bad_format, where + " has too many options");
+        if (n.left_count > n.left.size() || n.right_count > n.right.size())
+            return fail(errc::bad_format, where + " has too many options");
         auto check = [&](std::uint16_t off, const char* what) -> core::result<void> {
-            if (off != no_text && off >= pool_size) return fail(errc::bad_format, where + ": " + what + " points outside the text pool");
+            if (off != no_text && off >= pool_size)
+                return fail(errc::bad_format,
+                            where + ": " + what + " points outside the text pool");
             return {};
         };
         for (std::size_t k = 0; k < n.left_count; ++k) {
-            if (n.left[k] == no_text) return fail(errc::bad_format, where + ": a counted option has no text");
-            if (auto c = check(n.left[k], "an option"); !c) return std::unexpected(c.error());
+            if (n.left[k] == no_text)
+                return fail(errc::bad_format, where + ": a counted option has no text");
+            if (auto c = check(n.left[k], "an option"); !c)
+                return std::unexpected(c.error());
         }
         for (std::size_t k = 0; k < n.right_count; ++k) {
-            if (n.right[k] == no_text) return fail(errc::bad_format, where + ": a counted button has no text");
-            if (auto c = check(n.right[k], "a button"); !c) return std::unexpected(c.error());
+            if (n.right[k] == no_text)
+                return fail(errc::bad_format, where + ": a counted button has no text");
+            if (auto c = check(n.right[k], "a button"); !c)
+                return std::unexpected(c.error());
         }
-        if (auto c = check(n.prose, "the prose"); !c) return std::unexpected(c.error());
+        if (auto c = check(n.prose, "the prose"); !c)
+            return std::unexpected(c.error());
     }
     return bin;
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

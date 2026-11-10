@@ -1,13 +1,13 @@
 #pragma once
 
+#include "audio/audio_source.h"
+
 #include <chrono>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <span>
 #include <vector>
-
-#include "audio/audio_source.h"
 
 namespace starspeed::audio {
 
@@ -60,7 +60,7 @@ private:
     struct chip;
     std::unique_ptr<chip> chip_;
     mutable std::mutex mutex_;
-    std::vector<std::int16_t> buffer_;  // pending native samples
+    std::vector<std::int16_t> buffer_; // pending native samples
     std::size_t read_pos_ = 0;
     double phase_ = 0;                  // fractional position between buffer samples
     std::int64_t carry_ns_samples_ = 0; // sub-sample remainder of `advance`, in ns * clock units
@@ -88,4 +88,4 @@ public:
     void tick() override {}
 };
 
-}  // namespace starspeed::audio
+} // namespace starspeed::audio

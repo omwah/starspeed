@@ -1,10 +1,9 @@
 #pragma once
 
-#include <cstdint>
-
-#include <entt/entt.hpp>
-
 #include "core/sim_clock.h"
+
+#include <cstdint>
+#include <entt/entt.hpp>
 
 namespace starspeed::sim {
 
@@ -28,4 +27,4 @@ private:
     std::uint64_t tick_ = 0;
 };
 
-}  // namespace starspeed::sim
+} // namespace starspeed::sim

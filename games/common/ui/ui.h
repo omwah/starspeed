@@ -1,13 +1,13 @@
 #pragma once
 
+#include "content/content.h"
+#include "input/input.h"
+#include "render/renderer.h"
+
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "content/content.h"
-#include "input/input.h"
-#include "render/renderer.h"
 
 namespace starspeed::games::ui {
 
@@ -35,7 +35,8 @@ void install_ui_palette(render::renderer& r);
 /// Breaks `text` into lines no wider than `max_width` pixels in `font`. Lines break at spaces;
 /// a word wider than the line is split by character; '\n' forces a break. Colour codes
 /// (bytes with the high bit set) take no width.
-std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font, std::string_view text, int max_width);
+std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font,
+                                   std::string_view text, int max_width);
 
 /// A vertical list of choices.
 ///
@@ -58,8 +59,8 @@ public:
     result handle(const input::input_state& in);
 
     /// Draws the items from (x, y), one per `line_height`, within `width`.
-    void draw(render::renderer& r, const render::view& v, const content::font& font, const theme& t, int x, int y,
-              int width, int line_height) const;
+    void draw(render::renderer& r, const render::view& v, const content::font& font, const theme& t,
+              int x, int y, int width, int line_height) const;
 
 private:
     void move(int direction);
@@ -68,6 +69,7 @@ private:
 };
 
 /// Draws a one-pixel frame.
-void draw_frame(render::renderer& r, const render::view& v, const render::rect& area, render::color_index color);
+void draw_frame(render::renderer& r, const render::view& v, const render::rect& area,
+                render::color_index color);
 
-}  // namespace starspeed::games::ui
+} // namespace starspeed::games::ui

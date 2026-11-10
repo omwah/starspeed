@@ -1,8 +1,8 @@
 #pragma once
 
-#include <string>
-
 #include "core/bytes.h"
+
+#include <string>
 
 namespace starspeed::core {
 
@@ -10,4 +10,4 @@ namespace starspeed::core {
 /// supported builds of the original game files.
 std::string sha256_hex(byte_view data);
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

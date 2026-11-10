@@ -14,15 +14,20 @@ template <class T>
 core::result<void> read(const toml::table& t, std::string_view section, std::string_view key,
                         T& out) {
     const auto* sec = t[section].as_table();
-    if (!sec) return {};
+    if (!sec)
+        return {};
     const toml::node* node = sec->get(key);
-    if (!node) return {};
+    if (!node)
+        return {};
     if constexpr (std::is_same_v<T, int>) {
-        if (auto v = node->value<std::int64_t>()) return out = static_cast<int>(*v), core::result<void>{};
+        if (auto v = node->value<std::int64_t>())
+            return out = static_cast<int>(*v), core::result<void>{};
     } else if constexpr (std::is_same_v<T, double>) {
-        if (auto v = node->value<double>()) return out = *v, core::result<void>{};
+        if (auto v = node->value<double>())
+            return out = *v, core::result<void>{};
     } else if constexpr (std::is_same_v<T, bool>) {
-        if (auto v = node->value<bool>()) return out = *v, core::result<void>{};
+        if (auto v = node->value<bool>())
+            return out = *v, core::result<void>{};
     }
     return fail(errc::bad_format, "settings: [" + std::string(section) + "] " + std::string(key) +
                                       " has the wrong type");
@@ -32,13 +37,14 @@ core::result<std::vector<std::string>> strings(const toml::array& arr, const std
     std::vector<std::string> out;
     for (const auto& item : arr) {
         const auto* s = item.as_string();
-        if (!s) return fail(errc::bad_format, "settings: " + where + " must contain only strings");
+        if (!s)
+            return fail(errc::bad_format, "settings: " + where + " must contain only strings");
         out.push_back(s->get());
     }
     return out;
 }
 
-}  // namespace
+} // namespace
 
 core::result<settings> parse_settings(std::string_view toml_text) {
     toml::table t;
@@ -50,11 +56,16 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
     settings s;
     core::result<void> r;
-    if (!(r = read(t, "video", "scale", s.video.scale))) return std::unexpected(r.error());
-    if (!(r = read(t, "video", "fullscreen", s.video.fullscreen))) return std::unexpected(r.error());
-    if (!(r = read(t, "audio", "volume", s.audio.volume))) return std::unexpected(r.error());
-    if (!(r = read(t, "audio", "music", s.audio.music))) return std::unexpected(r.error());
-    if (!(r = read(t, "audio", "effects", s.audio.effects))) return std::unexpected(r.error());
+    if (!(r = read(t, "video", "scale", s.video.scale)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "video", "fullscreen", s.video.fullscreen)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "volume", s.audio.volume)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "music", s.audio.music)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "effects", s.audio.effects)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "simulation", "tick_rate", s.simulation.tick_rate))) {
         return std::unexpected(r.error());
     }
@@ -72,18 +83,23 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     if (const auto* mods = t["mods"].as_table()) {
         if (const auto* en = mods->get("enabled")) {
             const auto* arr = en->as_array();
-            if (!arr) return fail(errc::bad_format, "settings: [mods] enabled must be an array");
+            if (!arr)
+                return fail(errc::bad_format, "settings: [mods] enabled must be an array");
             auto list = strings(*arr, "[mods] enabled");
-            if (!list) return std::unexpected(list.error());
+            if (!list)
+                return std::unexpected(list.error());
             s.enabled_mods = std::move(*list);
         }
     }
     if (const auto* b = t["bindings"].as_table()) {
         for (const auto& [action, node] : *b) {
             const auto* arr = node.as_array();
-            if (!arr) return fail(errc::bad_format, "settings: binding '" + std::string(action.str()) + "' must be an array");
+            if (!arr)
+                return fail(errc::bad_format, "settings: binding '" + std::string(action.str()) +
+                                                  "' must be an array");
             auto list = strings(*arr, "binding '" + std::string(action.str()) + "'");
-            if (!list) return std::unexpected(list.error());
+            if (!list)
+                return std::unexpected(list.error());
             s.binding_overrides.set(std::string(action.str()), std::move(*list));
         }
     }
@@ -98,12 +114,14 @@ std::string to_toml(const settings& s) {
                                   {"effects", s.audio.effects}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
     toml::array mods;
-    for (const auto& m : s.enabled_mods) mods.push_back(m);
+    for (const auto& m : s.enabled_mods)
+        mods.push_back(m);
     t.insert("mods", toml::table{{"enabled", std::move(mods)}});
     toml::table b;
     for (const auto& [action, codes] : s.binding_overrides.all()) {
         toml::array arr;
-        for (const auto& c : codes) arr.push_back(c);
+        for (const auto& c : codes)
+            arr.push_back(c);
         b.insert(action, std::move(arr));
     }
     t.insert("bindings", std::move(b));
@@ -112,4 +130,4 @@ std::string to_toml(const settings& s) {
     return out.str();
 }
 
-}  // namespace starspeed::settings
+} // namespace starspeed::settings

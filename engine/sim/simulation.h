@@ -1,19 +1,23 @@
 #pragma once
 
-#include <chrono>
-#include <cstdint>
-
 #include "ext/event_bus.h"
 #include "sim/schedule.h"
 #include "sim/world.h"
+
+#include <chrono>
+#include <cstdint>
 
 namespace starspeed::sim {
 
 /// Published before the systems of a tick run. `tick` is the number of the
 /// tick about to run (the first tick is 0).
-struct tick_begin { std::uint64_t tick; };
+struct tick_begin {
+    std::uint64_t tick;
+};
 /// Published after the systems of a tick ran. `tick` is the tick just run.
-struct tick_end { std::uint64_t tick; };
+struct tick_end {
+    std::uint64_t tick;
+};
 
 /// Drives the world at a fixed rate.
 ///
@@ -23,7 +27,8 @@ struct tick_end { std::uint64_t tick; };
 /// keeps long runs in step with the original's frame count.
 class simulation {
 public:
-    simulation(world& w, schedule& s, ext::event_bus& events) : world_(&w), schedule_(&s), events_(&events) {}
+    simulation(world& w, schedule& s, ext::event_bus& events)
+        : world_(&w), schedule_(&s), events_(&events) {}
 
     /// Runs exactly one tick.
     void step();
@@ -47,4 +52,4 @@ private:
     std::int64_t carry_ = 0;
 };
 
-}  // namespace starspeed::sim
+} // namespace starspeed::sim

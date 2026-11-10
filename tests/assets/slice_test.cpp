@@ -2,16 +2,15 @@
 // title menu -> star chart -> system -> conversation -> save -> load.
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
-#include <gtest/gtest.h>
-
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-
 #include "formats/modern/png.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/lightspeed_game.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 namespace fs = std::filesystem;
@@ -25,7 +24,8 @@ fs::path lightspeed_dir() {
             const auto q = std::min(s.find(':', p), s.size());
             if (q > p) {
                 fs::path dir = s.substr(p, q - p);
-                if (fs::exists(dir / "lightspd.exe")) return dir;
+                if (fs::exists(dir / "lightspd.exe"))
+                    return dir;
             }
             p = q + 1;
         }
@@ -40,22 +40,25 @@ void shot(games::session& s, const std::string& name) {
         // Pictures are drawn with their own palette; present with the renderer's current one.
         if (auto png = formats::encode_png(frame)) {
             std::ofstream out(fs::path(dir) / (name + ".png"), std::ios::binary);
-            out.write(reinterpret_cast<const char*>(png->data()), static_cast<std::streamsize>(png->size()));
+            out.write(reinterpret_cast<const char*>(png->data()),
+                      static_cast<std::streamsize>(png->size()));
         }
     }
 }
 
 std::string selected_name(games::lightspeed::lightspeed_game& g, games::ui::screen* top) {
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(top);
-    if (!chart) return {};
+    if (!chart)
+        return {};
     return g.world().get<games::star_system_info>(chart->selected()).name;
 }
 
-}  // namespace
+} // namespace
 
 TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     const auto dir = lightspeed_dir();
-    if (dir.empty()) GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
     const fs::path save_dir = fs::temp_directory_path() / "starspeed_slice_test";
     fs::remove_all(save_dir);
 
@@ -72,7 +75,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(session.screens().size(), 1u);
 
     // "(a line of the game)" is not available before anything was saved: the cursor starts on entry 0.
-    session.tap("key:return");                      // enter the first cluster
+    session.tap("key:return"); // enter the first cluster
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "2_chart");
     EXPECT_EQ(selected_name(*game.value(), session.screens().top()), "HOME BASE");
@@ -81,7 +84,8 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     // Steer the cursor to the Fel home world by pressing the arrow towards it (bounded).
     entt::entity target = entt::null;
     for (auto e : game.value()->world().view<games::star_system_info>()) {
-        if (game.value()->world().get<games::star_system_info>(e).name == "FEL HOMEWORLD") target = e;
+        if (game.value()->world().get<games::star_system_info>(e).name == "FEL HOMEWORLD")
+            target = e;
     }
     ASSERT_TRUE(target != entt::null);
     auto& world = game.value()->world();
@@ -93,55 +97,60 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
         const int dx = goal.x - cur.x, dy = goal.y - cur.y;
         const entt::entity before = chart->selected();
         // World y grows upward on the chart, so "up" goes to larger y.
-        const char* first = std::abs(dx) >= std::abs(dy) ? (dx > 0 ? "key:right" : "key:left") : (dy > 0 ? "key:up" : "key:down");
-        const char* second = std::abs(dx) >= std::abs(dy) ? (dy > 0 ? "key:up" : "key:down") : (dx > 0 ? "key:right" : "key:left");
+        const char* first = std::abs(dx) >= std::abs(dy) ? (dx > 0 ? "key:right" : "key:left")
+                                                         : (dy > 0 ? "key:up" : "key:down");
+        const char* second = std::abs(dx) >= std::abs(dy) ? (dy > 0 ? "key:up" : "key:down")
+                                                          : (dx > 0 ? "key:right" : "key:left");
         session.tap(first);
-        if (chart->selected() == before) session.tap(second);
+        if (chart->selected() == before)
+            session.tap(second);
     }
     ASSERT_TRUE(chart->selected() == target) << "could not reach FEL HOMEWORLD with the arrow keys";
     shot(session, "3_chart_fel");
 
-    session.tap("key:return");                      // open the system
+    session.tap("key:return"); // open the system
     ASSERT_EQ(session.screens().size(), 3u);
     shot(session, "4_system");
-    session.tap("key:return");                      // TALK
+    session.tap("key:return"); // TALK
     ASSERT_EQ(session.screens().size(), 4u);
     shot(session, "5_dialog");
     auto* talk = dynamic_cast<games::screens::conversation_screen*>(session.screens().top());
     ASSERT_NE(talk, nullptr);
-    // A new game starts the Fel at standing 12, their second band: the state that offers information,
-    // trade, a treaty talk, leaving and a fight.
+    // A new game starts the Fel at standing 12, their second band: the state that offers
+    // information, trade, a treaty talk, leaving and a fight.
     EXPECT_EQ(talk->runner().current()->id, "s2");
     const auto player = *game.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel.treaty"), 0);   // not enough contact to sign
+    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel.treaty"),
+              0); // not enough contact to sign
 
-    session.tap("key:return");                      // INFORMATION: the topic list
+    session.tap("key:return"); // INFORMATION: the topic list
     EXPECT_EQ(talk->runner().current()->id, "hub_n");
     shot(session, "6_dialog_info");
-    session.tap("key:return");                      // the first topic
+    session.tap("key:return"); // the first topic
     EXPECT_EQ(talk->runner().current()->id, "tn0");
-    for (int i = 0; i < 6; ++i) session.tap("key:down");
-    session.tap("key:return");                      // the last option leaves the topics
-    EXPECT_EQ(talk->runner().current()->id, "s2");  // back at the menu it came from
+    for (int i = 0; i < 6; ++i)
+        session.tap("key:down");
+    session.tap("key:return");                     // the last option leaves the topics
+    EXPECT_EQ(talk->runner().current()->id, "s2"); // back at the menu it came from
 
     session.tap("key:down");
-    session.tap("key:return");                      // TRADE: opens the trade table
+    session.tap("key:return"); // TRADE: opens the trade table
     EXPECT_EQ(session.screens().size(), 5u);
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 4u);
-    EXPECT_EQ(talk->runner().current()->id, "s2");  // and returns to the menu
+    EXPECT_EQ(talk->runner().current()->id, "s2"); // and returns to the menu
 
     session.tap("key:down");
-    session.tap("key:down");                        // (a line of the game): they do not know us well enough yet
+    session.tap("key:down"); // (a line of the game): they do not know us well enough yet
     session.tap("key:return");
     EXPECT_EQ(talk->runner().current()->id, "s5a");
     shot(session, "6_dialog_treaty");
     session.tap("key:down");
     session.tap("key:down");
-    session.tap("key:return");                      // LEAVE
-    EXPECT_EQ(session.screens().size(), 3u);        // the conversation ended: back on the system page
+    session.tap("key:return");               // LEAVE
+    EXPECT_EQ(session.screens().size(), 3u); // the conversation ended: back on the system page
     session.tap("key:escape");
-    EXPECT_EQ(session.screens().size(), 2u);        // the chart
+    EXPECT_EQ(session.screens().size(), 2u); // the chart
 
     // Save with F5, then load into a fresh game and session.
     session.tap("key:f5");
@@ -154,7 +163,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     games::session session2(game2.value()->font(), games::ui::default_bindings());
     session2.screens().push(game2.value()->make_title_screen());
     session2.tap("key:down");
-    session2.tap("key:down");                       // "(a line of the game)"
+    session2.tap("key:down"); // "(a line of the game)"
     session2.tap("key:return");
     ASSERT_EQ(session2.screens().size(), 2u);
     EXPECT_EQ(game2.value()->world().view<games::star_system_info>().size(), 19u);
@@ -164,7 +173,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 
     // Backing out of the chart and the title ends the game.
     session2.tap("key:escape");
-    EXPECT_FALSE(session2.tick() && false);         // (a tick with no input keeps running)
+    EXPECT_FALSE(session2.tick() && false); // (a tick with no input keeps running)
     session2.tap("key:escape");
     EXPECT_TRUE(session2.screens().empty());
     fs::remove_all(save_dir);
@@ -173,22 +182,26 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 namespace {
 
 /// Steers the chart cursor to a named system with the arrow keys (bounded).
-bool go_to(games::session& session, games::lightspeed::lightspeed_game& game, const std::string& name) {
+bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
+           const std::string& name) {
     auto& world = game.world();
     entt::entity target = entt::null;
     for (auto e : world.view<games::star_system_info>()) {
-        if (world.get<games::star_system_info>(e).name == name) target = e;
+        if (world.get<games::star_system_info>(e).name == name)
+            target = e;
     }
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
-    if (target == entt::null || !chart) return false;
+    if (target == entt::null || !chart)
+        return false;
     return chart->select(target);
 }
 
-}  // namespace
+} // namespace
 
 TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a_save) {
     const auto dir = lightspeed_dir();
-    if (dir.empty()) GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
     const fs::path save_dir = fs::temp_directory_path() / "starspeed_trade_slice_test";
     fs::remove_all(save_dir);
 
@@ -201,16 +214,16 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
 
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
-    session.tap("key:return");                       // enter the first cluster
+    session.tap("key:return"); // enter the first cluster
     const auto player = *game.value()->world().view<games::player_tag>().begin();
     const auto& start = game.value()->world().get<games::trade::ship_cargo>(player);
-    EXPECT_EQ(start.goods.count(games::trade::currency_item), 15);   // the program's starting grid
+    EXPECT_EQ(start.goods.count(games::trade::currency_item), 15); // the program's starting grid
     EXPECT_EQ(start.fuel, games::trade::full_fuel);
 
     ASSERT_TRUE(go_to(session, *game.value(), "BROODMASTER HOME"));
-    session.tap("key:return");                       // the system page
+    session.tap("key:return"); // the system page
     ASSERT_EQ(session.screens().size(), 3u);
-    session.tap("key:return");                       // TALK is not available yet, so the cursor starts on TRADE
+    session.tap("key:return"); // TALK is not available yet, so the cursor starts on TRADE
     ASSERT_EQ(session.screens().size(), 4u);
     shot(session, "9_trade");
 
@@ -225,10 +238,13 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     ASSERT_GT(price, 0);
     session.tap("key:left");
     int pay = 0;
-    for (int i = 0; i < price + 3 && !table->session().acceptable(games::trade::category::components); ++i, ++pay) session.tap("key:return");
+    for (int i = 0;
+         i < price + 3 && !table->session().acceptable(games::trade::category::components);
+         ++i, ++pay)
+        session.tap("key:return");
     EXPECT_TRUE(table->session().acceptable(games::trade::category::components));
     shot(session, "10_trade_offer");
-    session.tap("key:a");                            // settle the deal
+    session.tap("key:a"); // settle the deal
     shot(session, "11_trade_done");
 
     const auto& cargo = game.value()->world().get<games::trade::ship_cargo>(player);

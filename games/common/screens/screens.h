@@ -1,13 +1,5 @@
 #pragma once
 
-#include <functional>
-#include <map>
-#include <memory>
-#include <string>
-#include <vector>
-
-#include <entt/entt.hpp>
-
 #include "content/content.h"
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
@@ -15,6 +7,13 @@
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
+
+#include <entt/entt.hpp>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace starspeed::games {
 struct star_system_info;
@@ -44,7 +43,8 @@ public:
         bool enabled = true;
         std::function<screen_action()> action;
     };
-    title_screen(std::string heading, std::vector<entry> entries, std::shared_ptr<const content::image> backdrop = nullptr);
+    title_screen(std::string heading, std::vector<entry> entries,
+                 std::shared_ptr<const content::image> backdrop = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -61,13 +61,15 @@ class starmap_screen final : public screen {
 public:
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
     /// @param on_save called for the "game.save" action
-    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open, std::function<void()> on_save = nullptr);
+    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
+                   std::function<void()> on_save = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
-    /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this chart.
+    /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
+    /// chart.
     bool select(entt::entity system);
 
 private:
@@ -90,7 +92,8 @@ public:
     using talk_factory = std::function<std::unique_ptr<screen>(int race)>;
     /// Makes the trading screen for a race, or null if that race does not trade.
     using trade_factory = std::function<std::unique_ptr<screen>(int race)>;
-    system_screen(environment env, entt::entity system, talk_factory talk, trade_factory trade = nullptr);
+    system_screen(environment env, entt::entity system, talk_factory talk,
+                  trade_factory trade = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -105,16 +108,19 @@ private:
     int owner_ = 0;
 };
 
-/// A conversation run from a scripted state machine over a race's dialogue file: the alien's words and
-/// the option labels are read from the file; the graph decides what each option does.
+/// A conversation run from a scripted state machine over a race's dialogue file: the alien's words
+/// and the option labels are read from the file; the graph decides what each option does.
 class conversation_screen final : public screen {
 public:
     /// Called when the conversation runs a named action; it may return a screen to open (the trade
     /// table, say), which is pushed once the current choice has been handled.
-    using action_handler = std::function<std::unique_ptr<screen>(const std::string& action, std::map<std::string, std::int64_t>& variables)>;
+    using action_handler = std::function<std::unique_ptr<screen>(
+        const std::string& action, std::map<std::string, std::int64_t>& variables)>;
 
-    conversation_screen(std::shared_ptr<const dialog::conversation> conversation, std::shared_ptr<const formats::dialog_bin> bin,
-                        std::map<std::string, std::int64_t>& variables, std::string speaker, action_handler actions);
+    conversation_screen(std::shared_ptr<const dialog::conversation> conversation,
+                        std::shared_ptr<const formats::dialog_bin> bin,
+                        std::map<std::string, std::int64_t>& variables, std::string speaker,
+                        action_handler actions);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -135,14 +141,15 @@ private:
 
 /// The trading table with one race: the player's items on the left, the race's on the right.
 ///
-/// Keys: Up/Down move in a list, Left/Right switch lists, Enter puts one unit on the table (an offer
-/// from the left list, a request from the right), A settles the deal, C clears the table, Tab switches
-/// between components and resources, Escape leaves.
+/// Keys: Up/Down move in a list, Left/Right switch lists, Enter puts one unit on the table (an
+/// offer from the left list, a request from the right), A settles the deal, C clears the table, Tab
+/// switches between components and resources, Escape leaves.
 class trade_screen final : public screen {
 public:
     /// @param cargo  the player's cargo, updated when a deal is settled
     /// @param on_deal called after each settled deal
-    trade_screen(const content::string_table& strings, std::string race, const trade::price_row& prices, trade::ship_cargo& cargo,
+    trade_screen(const content::string_table& strings, std::string race,
+                 const trade::price_row& prices, trade::ship_cargo& cargo,
                  std::function<void(const trade::deal&)> on_deal = nullptr);
 
     screen_action update(screen_context& ctx) override;
@@ -170,7 +177,8 @@ private:
 class dialog_screen final : public screen {
 public:
     /// @param variables the values the conversation reads and changes (kept by the caller)
-    dialog_screen(std::shared_ptr<const dialog::graph> graph, std::map<std::string, std::int64_t>& variables,
+    dialog_screen(std::shared_ptr<const dialog::graph> graph,
+                  std::map<std::string, std::int64_t>& variables,
                   const content::string_table& strings, std::string speaker);
 
     screen_action update(screen_context& ctx) override;
@@ -188,4 +196,4 @@ private:
     bool has_choices_ = false;
 };
 
-}  // namespace starspeed::games::screens
+} // namespace starspeed::games::screens

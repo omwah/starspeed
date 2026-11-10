@@ -9,4 +9,4 @@ namespace starspeed::games {
 /// Entity references (the player's location) are saved as positions in the entity list.
 save::component_serializers world_serializers();
 
-}  // namespace starspeed::games
+} // namespace starspeed::games

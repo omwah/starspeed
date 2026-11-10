@@ -1,7 +1,6 @@
 #include "core/sim_clock.h"
 
 #include <gtest/gtest.h>
-
 #include <stdexcept>
 
 using namespace starspeed::core;

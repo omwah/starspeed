@@ -1,12 +1,12 @@
 #pragma once
 
+#include "ext/event_bus.h"
+#include "ext/registry.h"
+
 #include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
-
-#include "ext/event_bus.h"
-#include "ext/registry.h"
 
 namespace starspeed::ext {
 
@@ -21,13 +21,11 @@ public:
     event_bus& events() { return *events_; }
     std::string_view current_mod() const { return current_; }
 
-    template <class T>
-    void provide(std::unique_ptr<T> impl) {
+    template <class T> void provide(std::unique_ptr<T> impl) {
         services_->provide<T>(current_, std::move(impl));
     }
 
-    template <class T>
-    void decorate(std::function<std::unique_ptr<T>(std::unique_ptr<T>)> wrap) {
+    template <class T> void decorate(std::function<std::unique_ptr<T>(std::unique_ptr<T>)> wrap) {
         services_->decorate<T>(current_, std::move(wrap));
     }
 
@@ -37,8 +35,7 @@ public:
     }
 
     /// Runs `fn` with registrations attributed to `mod_id`.
-    template <class Fn>
-    void as_mod(std::string mod_id, Fn&& fn) {
+    template <class Fn> void as_mod(std::string mod_id, Fn&& fn) {
         std::swap(current_, mod_id);
         try {
             fn(*this);
@@ -59,4 +56,4 @@ private:
 /// as static modules too.
 using module_fn = std::function<void(context&)>;
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

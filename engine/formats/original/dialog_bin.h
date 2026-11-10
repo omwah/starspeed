@@ -1,11 +1,11 @@
 #pragma once
 
+#include "core/bytes.h"
+#include "core/error.h"
+
 #include <array>
 #include <string>
 #include <vector>
-
-#include "core/bytes.h"
-#include "core/error.h"
 
 namespace starspeed::formats {
 
@@ -15,10 +15,10 @@ constexpr std::uint16_t no_text = 0xFFFF;
 struct dialog_node {
     /// Text offsets of the options in the left list (up to six); `no_text` marks an unused slot.
     std::array<std::uint16_t, 6> left{};
-    /// Text offsets of the buttons on the right: normally two. A node may declare a third, which the
-    /// original reads from the word that also holds the prose offset.
+    /// Text offsets of the buttons on the right: normally two. A node may declare a third, which
+    /// the original reads from the word that also holds the prose offset.
     std::array<std::uint16_t, 3> right{};
-    std::uint16_t prose = no_text;  ///< text offset of what is said
+    std::uint16_t prose = no_text; ///< text offset of what is said
     std::uint16_t left_count = 0;
     std::uint16_t right_count = 0;
 };
@@ -27,14 +27,16 @@ struct dialog_node {
 ///
 /// Layout (little-endian):
 ///   count:u16
-///   count nodes of 11 words: left[6], right[2], prose, left_count, right_count   (right[2] is `prose`)
-///   pool_size:u16
-///   pool: the texts, NUL terminated; node offsets point into it (relative to its start)
+///   count nodes of 11 words: left[6], right[2], prose, left_count, right_count   (right[2] is
+///   `prose`) pool_size:u16 pool: the texts, NUL terminated; node offsets point into it (relative
+///   to its start)
 ///
-/// One NUL byte, the last text's terminator, follows the pool. (`ENDING.BIN` is not a dialogue file.)
+/// One NUL byte, the last text's terminator, follows the pool. (`ENDING.BIN` is not a dialogue
+/// file.)
 ///
 /// A node's options are numbered the way the game returns them: the left list first, then the right
-/// buttons. (`ENDING.BIN` and `OPENING.BIN` are not dialogue files.) Line breaks inside a text are carriage returns laid out for the original window.
+/// buttons. (`ENDING.BIN` and `OPENING.BIN` are not dialogue files.) Line breaks inside a text are
+/// carriage returns laid out for the original window.
 struct dialog_bin {
     std::vector<dialog_node> nodes;
     core::byte_vector pool;
@@ -45,10 +47,13 @@ struct dialog_bin {
     std::string prose(std::size_t n) const { return text_at(nodes.at(n).prose); }
     /// The labels of node `n`'s options in return order.
     std::vector<std::string> options(std::size_t n) const;
-    std::size_t option_count(std::size_t n) const { return nodes.at(n).left_count + nodes.at(n).right_count; }
+    std::size_t option_count(std::size_t n) const {
+        return nodes.at(n).left_count + nodes.at(n).right_count;
+    }
 };
 
-/// Parses and validates a dialogue file: exact size, counts within range, and every offset in use inside the pool.
+/// Parses and validates a dialogue file: exact size, counts within range, and every offset in use
+/// inside the pool.
 core::result<dialog_bin> parse_dialog_bin(core::byte_view file);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

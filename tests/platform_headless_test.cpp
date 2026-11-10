@@ -1,12 +1,11 @@
 // Runs the SDL platform layer with SDL's dummy video and audio drivers, so it
 // works on machines with no display or sound card.
-#include <gtest/gtest.h>
+#include "platform/sdl_platform.h"
 
 #include <atomic>
 #include <cstdlib>
+#include <gtest/gtest.h>
 #include <thread>
-
-#include "platform/sdl_platform.h"
 
 using namespace starspeed;
 
@@ -16,7 +15,8 @@ class silence final : public audio::audio_source {
 public:
     void render(std::span<std::int16_t> frames, int) override {
         rendered += frames.size();
-        for (auto& s : frames) s = 0;
+        for (auto& s : frames)
+            s = 0;
     }
     std::atomic<std::size_t> rendered{0};
 };
@@ -29,7 +29,7 @@ protected:
     }
 };
 
-}  // namespace
+} // namespace
 
 TEST_F(platform_headless, opens_presents_and_polls) {
     auto p = platform::sdl_platform::create({});
@@ -45,10 +45,10 @@ TEST_F(platform_headless, opens_presents_and_polls) {
     content::image bad;
     bad.width = 2;
     bad.height = 2;
-    EXPECT_FALSE((*p)->present(bad));  // wrong size and no palette
+    EXPECT_FALSE((*p)->present(bad)); // wrong size and no palette
 
     std::vector<input::input_event> events;
-    EXPECT_TRUE((*p)->poll(events));  // nothing asked to quit
+    EXPECT_TRUE((*p)->poll(events)); // nothing asked to quit
     EXPECT_GT((*p)->now_ns(), 0u);
 }
 

@@ -5,31 +5,31 @@
 //   starspeed-inspect <game-dir> summary
 //   starspeed-inspect <game-dir> strings [min-length]
 //   starspeed-inspect <game-dir> dump <hex-offset> <length>     (default data segment)
+#include "formats/original/exe.h"
+#include "import/detect.h"
+#include "vfs/vfs.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <string>
-
-#include "formats/original/exe.h"
-#include "import/detect.h"
-#include "vfs/vfs.h"
 
 using namespace starspeed;
 
 namespace {
 
 int usage() {
-    std::fprintf(stderr,
-                 "usage: starspeed-inspect <game-dir> summary\n"
-                 "       starspeed-inspect <game-dir> strings [min-length]\n"
-                 "       starspeed-inspect <game-dir> dump <hex-offset> <length>\n");
+    std::fprintf(stderr, "usage: starspeed-inspect <game-dir> summary\n"
+                         "       starspeed-inspect <game-dir> strings [min-length]\n"
+                         "       starspeed-inspect <game-dir> dump <hex-offset> <length>\n");
     return 2;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) return usage();
+    if (argc < 3)
+        return usage();
     auto src = vfs::directory_source::open(argv[1]);
     if (!src) {
         std::fprintf(stderr, "%s\n", src.error().message.c_str());
@@ -53,12 +53,13 @@ int main(int argc, char** argv) {
     const std::string cmd = argv[2];
     if (cmd == "summary") {
         std::printf("%s (%s)\n", detected->build->description.c_str(), detected->build->id.c_str());
-        std::printf("program image: %zu bytes, data segment at paragraph 0x%04X\n", prog->bytes.size(), prog->dgroup);
+        std::printf("program image: %zu bytes, data segment at paragraph 0x%04X\n",
+                    prog->bytes.size(), prog->dgroup);
         std::printf("overlay records: %zu\n", prog->overlays.size());
         for (std::size_t i = 0; i < prog->overlays.size(); ++i) {
             const auto& o = prog->overlays[i];
-            std::printf("  %3zu seg=%04X para=%04X flags=%04X size=%u paras relocs=%u\n", i, o.segment, o.file_para,
-                        o.flags, o.paragraphs, o.relocation_count);
+            std::printf("  %3zu seg=%04X para=%04X flags=%04X size=%u paras relocs=%u\n", i,
+                        o.segment, o.file_para, o.flags, o.paragraphs, o.relocation_count);
         }
         return 0;
     }
@@ -70,10 +71,12 @@ int main(int argc, char** argv) {
         for (std::size_t i = base; i <= prog->bytes.size(); ++i) {
             const unsigned char c = i < prog->bytes.size() ? prog->bytes[i] : 0;
             if (c >= 0x20 && c < 0x7F) {
-                if (run.empty()) start = i;
+                if (run.empty())
+                    start = i;
                 run += static_cast<char>(c);
             } else {
-                if (run.size() >= min_len) std::printf("%04zX  %s\n", start - base, run.c_str());
+                if (run.size() >= min_len)
+                    std::printf("%04zX  %s\n", start - base, run.c_str());
                 run.clear();
             }
         }
@@ -85,7 +88,8 @@ int main(int argc, char** argv) {
         const auto bytes = prog->data(off, len);
         for (std::size_t i = 0; i < bytes.size(); i += 16) {
             std::printf("%04zX ", off + i);
-            for (std::size_t j = i; j < i + 16 && j < bytes.size(); ++j) std::printf(" %02X", bytes[j]);
+            for (std::size_t j = i; j < i + 16 && j < bytes.size(); ++j)
+                std::printf(" %02X", bytes[j]);
             std::printf("\n");
         }
         return 0;

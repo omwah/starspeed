@@ -15,14 +15,17 @@ std::string normalise_path(std::string_view path) {
     std::string segment;
     auto flush = [&] {
         if (!segment.empty() && segment != ".") {
-            if (!out.empty()) out += '/';
+            if (!out.empty())
+                out += '/';
             out += segment;
         }
         segment.clear();
     };
     for (char c : path) {
-        if (c == '/' || c == '\\') flush();
-        else segment += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (c == '/' || c == '\\')
+            flush();
+        else
+            segment += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     flush();
     return out;
@@ -38,18 +41,20 @@ void memory_source::add(std::string_view path, std::string_view text) {
 
 core::result<bytes> memory_source::read(const std::string& path) const {
     auto it = files_.find(path);
-    if (it == files_.end()) return fail(errc::not_found, "no such file: " + path);
+    if (it == files_.end())
+        return fail(errc::not_found, "no such file: " + path);
     return it->second;
 }
 
 std::vector<std::string> memory_source::list() const {
     std::vector<std::string> out;
-    for (const auto& [path, data] : files_) out.push_back(path);
+    for (const auto& [path, data] : files_)
+        out.push_back(path);
     return out;
 }
 
-core::result<std::unique_ptr<directory_source>> directory_source::open(
-    const std::filesystem::path& root) {
+core::result<std::unique_ptr<directory_source>>
+directory_source::open(const std::filesystem::path& root) {
     std::error_code ec;
     if (!std::filesystem::is_directory(root, ec)) {
         return fail(errc::not_found, "not a directory: " + root.string());
@@ -57,28 +62,34 @@ core::result<std::unique_ptr<directory_source>> directory_source::open(
     auto src = std::unique_ptr<directory_source>(new directory_source);
     for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end;
          it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
+        if (!it->is_regular_file(ec))
+            continue;
         const auto rel = std::filesystem::relative(it->path(), root, ec).generic_string();
         // If two files differ only by case, keep the first one found in sorted order.
         src->files_.emplace(normalise_path(rel), it->path());
     }
-    if (ec) return fail(errc::io, "cannot scan " + root.string() + ": " + ec.message());
+    if (ec)
+        return fail(errc::io, "cannot scan " + root.string() + ": " + ec.message());
     return src;
 }
 
 core::result<bytes> directory_source::read(const std::string& path) const {
     auto it = files_.find(path);
-    if (it == files_.end()) return fail(errc::not_found, "no such file: " + path);
+    if (it == files_.end())
+        return fail(errc::not_found, "no such file: " + path);
     std::ifstream f(it->second, std::ios::binary);
-    if (!f) return fail(errc::io, "cannot open " + it->second.string());
+    if (!f)
+        return fail(errc::io, "cannot open " + it->second.string());
     bytes data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    if (f.bad()) return fail(errc::io, "cannot read " + it->second.string());
+    if (f.bad())
+        return fail(errc::io, "cannot read " + it->second.string());
     return data;
 }
 
 std::vector<std::string> directory_source::list() const {
     std::vector<std::string> out;
-    for (const auto& [path, real] : files_) out.push_back(path);
+    for (const auto& [path, real] : files_)
+        out.push_back(path);
     return out;
 }
 
@@ -86,12 +97,15 @@ void vfs::mount(std::string name, std::unique_ptr<file_source> source) {
     mounts_.push_back({std::move(name), std::move(source)});
 }
 
-bool vfs::exists(std::string_view path) const { return !origin(path).empty(); }
+bool vfs::exists(std::string_view path) const {
+    return !origin(path).empty();
+}
 
 core::result<bytes> vfs::read(std::string_view path) const {
     const auto p = normalise_path(path);
     for (auto it = mounts_.rbegin(); it != mounts_.rend(); ++it) {
-        if (it->source->exists(p)) return it->source->read(p);
+        if (it->source->exists(p))
+            return it->source->read(p);
     }
     return fail(errc::not_found, "no such file: " + p);
 }
@@ -99,7 +113,8 @@ core::result<bytes> vfs::read(std::string_view path) const {
 std::string vfs::origin(std::string_view path) const {
     const auto p = normalise_path(path);
     for (auto it = mounts_.rbegin(); it != mounts_.rend(); ++it) {
-        if (it->source->exists(p)) return it->name;
+        if (it->source->exists(p))
+            return it->name;
     }
     return {};
 }
@@ -107,9 +122,10 @@ std::string vfs::origin(std::string_view path) const {
 std::vector<std::string> vfs::list() const {
     std::set<std::string> all;
     for (const auto& m : mounts_) {
-        for (auto& p : m.source->list()) all.insert(std::move(p));
+        for (auto& p : m.source->list())
+            all.insert(std::move(p));
     }
     return {all.begin(), all.end()};
 }
 
-}  // namespace starspeed::vfs
+} // namespace starspeed::vfs

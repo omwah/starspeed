@@ -5,8 +5,10 @@
 using namespace starspeed::input;
 
 namespace {
-input_event key(const char* code, bool down) { return {input_event::kind::button, code, down, 0, 0}; }
-}  // namespace
+input_event key(const char* code, bool down) {
+    return {input_event::kind::button, code, down, 0, 0};
+}
+} // namespace
 
 TEST(input_state, tracks_level_and_edges) {
     bindings b;
@@ -31,7 +33,7 @@ TEST(input_state, action_stays_down_while_any_binding_is_held) {
     b.set("fire", {"key:space", "pad:south"});
     input_state in(b);
     in.handle(key("key:space", true));
-    in.handle(key("pad:south", true));  // second source: no new press
+    in.handle(key("pad:south", true)); // second source: no new press
     in.end_tick();
     in.handle(key("key:space", false));
     EXPECT_TRUE(in.down("fire"));

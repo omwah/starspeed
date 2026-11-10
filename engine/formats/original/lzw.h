@@ -28,4 +28,4 @@ core::result<core::byte_vector> decode_lzw(core::byte_view data, int max_bits);
 /// Just the RLE stage.
 core::byte_vector expand_rle(core::byte_view data);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

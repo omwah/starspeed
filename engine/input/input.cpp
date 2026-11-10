@@ -10,11 +10,13 @@ void bindings::set(const std::string& action, std::vector<input_code> codes) {
 
 void bindings::add(const std::string& action, input_code code) {
     auto& v = map_[action];
-    if (std::ranges::find(v, code) == v.end()) v.push_back(std::move(code));
+    if (std::ranges::find(v, code) == v.end())
+        v.push_back(std::move(code));
 }
 
 void bindings::apply_overrides(const bindings& overrides) {
-    for (const auto& [action, codes] : overrides.map_) map_[action] = codes;
+    for (const auto& [action, codes] : overrides.map_)
+        map_[action] = codes;
 }
 
 const std::vector<input_code>& bindings::codes(const std::string& action) const {
@@ -43,12 +45,16 @@ void input_state::handle(const input_event& e) {
             was_down.push_back(any_held(action));
         }
     }
-    if (e.pressed) held_.insert(e.code);
-    else held_.erase(e.code);
+    if (e.pressed)
+        held_.insert(e.code);
+    else
+        held_.erase(e.code);
     for (std::size_t i = 0; i < affected.size(); ++i) {
         const bool now = any_held(affected[i]);
-        if (now && !was_down[i]) pressed_.insert(affected[i]);
-        if (!now && was_down[i]) released_.insert(affected[i]);
+        if (now && !was_down[i])
+            pressed_.insert(affected[i]);
+        if (!now && was_down[i])
+            released_.insert(affected[i]);
     }
 }
 
@@ -57,8 +63,14 @@ void input_state::end_tick() {
     released_.clear();
 }
 
-bool input_state::down(const std::string& action) const { return any_held(action); }
-bool input_state::pressed(const std::string& action) const { return pressed_.contains(action); }
-bool input_state::released(const std::string& action) const { return released_.contains(action); }
+bool input_state::down(const std::string& action) const {
+    return any_held(action);
+}
+bool input_state::pressed(const std::string& action) const {
+    return pressed_.contains(action);
+}
+bool input_state::released(const std::string& action) const {
+    return released_.contains(action);
+}
 
-}  // namespace starspeed::input
+} // namespace starspeed::input

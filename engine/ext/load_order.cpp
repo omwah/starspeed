@@ -10,7 +10,7 @@ using core::errc;
 using core::fail;
 
 core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manifest> mods) {
-    std::map<std::string, std::size_t> index;  // id -> position in the input
+    std::map<std::string, std::size_t> index; // id -> position in the input
     for (std::size_t i = 0; i < mods.size(); ++i) {
         if (!index.emplace(mods[i].id, i).second) {
             return fail(errc::invalid, "mod '" + mods[i].id + "' is present twice");
@@ -32,14 +32,15 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
                 return fail(errc::not_found, "mod '" + m.id + "' needs mod '" + d.id + "'");
             }
             if (mods[it->second].ver < d.minimum) {
-                return fail(errc::invalid, "mod '" + m.id + "' needs '" + d.id + "' >= " +
-                                               to_string(d.minimum) + " but " +
+                return fail(errc::invalid, "mod '" + m.id + "' needs '" + d.id +
+                                               "' >= " + to_string(d.minimum) + " but " +
                                                to_string(mods[it->second].ver) + " is present");
             }
             before[i].insert(it->second);
         }
         for (const auto& a : m.load_after) {
-            if (auto it = index.find(a); it != index.end()) before[i].insert(it->second);
+            if (auto it = index.find(a); it != index.end())
+                before[i].insert(it->second);
         }
     }
 
@@ -49,9 +50,12 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
     while (ordered.size() < mods.size()) {
         bool progressed = false;
         for (std::size_t i = 0; i < mods.size(); ++i) {
-            if (done[i]) continue;
-            const bool ready = std::ranges::all_of(before[i], [&](std::size_t b) { return done[b]; });
-            if (!ready) continue;
+            if (done[i])
+                continue;
+            const bool ready =
+                std::ranges::all_of(before[i], [&](std::size_t b) { return done[b]; });
+            if (!ready)
+                continue;
             done[i] = true;
             ordered.push_back(mods[i]);
             progressed = true;
@@ -60,7 +64,8 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
         if (!progressed) {
             std::string cycle;
             for (std::size_t i = 0; i < mods.size(); ++i) {
-                if (!done[i]) cycle += (cycle.empty() ? "" : ", ") + mods[i].id;
+                if (!done[i])
+                    cycle += (cycle.empty() ? "" : ", ") + mods[i].id;
             }
             return fail(errc::invalid, "mods depend on each other in a cycle: " + cycle);
         }
@@ -68,4 +73,4 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
     return ordered;
 }
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

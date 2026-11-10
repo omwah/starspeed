@@ -1,6 +1,6 @@
-#include <gtest/gtest.h>
-
 #include "games/common/survey/survey.h"
+
+#include <gtest/gtest.h>
 
 using namespace starspeed::games::survey;
 
@@ -37,12 +37,14 @@ TEST(survey, types_beyond_the_five_stocks_are_consumed_without_stock) {
     site.deposit = 7;
     EXPECT_EQ(mine(hold, site), mine_result::mined);
     EXPECT_EQ(hold.pods, starting_pods - 1);
-    for (int s : hold.stock) EXPECT_EQ(s, 0);
+    for (int s : hold.stock)
+        EXPECT_EQ(s, 0);
     EXPECT_EQ(site.deposit, 0x17);
 }
 
 TEST(survey, mining_state_round_trips_through_a_save) {
     starspeed::save::component_serializers ser;
     add_mining_serializer(ser);
-    SUCCEED();  // registration compiles and does not throw; full world round trips are covered in the slice
+    SUCCEED(); // registration compiles and does not throw; full world round trips are covered in
+               // the slice
 }

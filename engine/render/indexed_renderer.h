@@ -1,9 +1,9 @@
 #pragma once
 
+#include "render/renderer.h"
+
 #include <memory>
 #include <vector>
-
-#include "render/renderer.h"
 
 namespace starspeed::render {
 
@@ -27,13 +27,16 @@ public:
     color_index get_pixel(page_id page, int x, int y) const override;
     void plot(const view& v, const pen& p, int x, int y) override;
     void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) override;
-    void fill_spans(const view& v, color_index color, int y0, int y1, std::span<const std::uint16_t> left,
+    void fill_spans(const view& v, color_index color, int y0, int y1,
+                    std::span<const std::uint16_t> left,
                     std::span<const std::uint16_t> right) override;
     void fill_rect(const view& v, const pen& p, const rect& r) override;
     void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
-    void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx, int dy) override;
+    void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
+                   int dy) override;
 
-    std::optional<rect> draw_sprite(const view& v, int x, int y, const content::image& sprite) override;
+    std::optional<rect> draw_sprite(const view& v, int x, int y,
+                                    const content::image& sprite) override;
     std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
                                            const content::image& sprite) override;
 
@@ -54,9 +57,9 @@ private:
     static void apply(std::uint8_t& dst, const pen& p);
     void put(page_data& pg, int x, int y, const pen& p);
 
-    std::vector<std::unique_ptr<page_data>> pages_;  // null = destroyed; index 0 is the screen
+    std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};
     content::image screen_image_;
 };
 
-}  // namespace starspeed::render
+} // namespace starspeed::render

@@ -1,10 +1,9 @@
-#include <gtest/gtest.h>
+#include "games/common/dialog/dialog.h"
 
+#include <gtest/gtest.h>
 #include <map>
 #include <string>
 #include <vector>
-
-#include "games/common/dialog/dialog.h"
 
 using namespace starspeed::games::dialog;
 using nlohmann::json;
@@ -34,7 +33,7 @@ graph load() {
     return *g;
 }
 
-}  // namespace
+} // namespace
 
 TEST(dialog_graph, parses_nodes_choices_conditions_and_effects) {
     const auto g = load();
@@ -53,18 +52,23 @@ TEST(dialog_graph, parses_nodes_choices_conditions_and_effects) {
 
 TEST(dialog_graph, lists_every_string_it_can_show) {
     const auto ids = runner::string_ids(load());
-    EXPECT_EQ(ids, (std::vector<std::string>{"c.extort", "c.leave", "c.peace", "t.extort", "t.greeting", "t.peace"}));
+    EXPECT_EQ(ids, (std::vector<std::string>{"c.extort", "c.leave", "c.peace", "t.extort",
+                                             "t.greeting", "t.peace"}));
 }
 
 TEST(dialog_graph, rejects_broken_graphs) {
     EXPECT_FALSE(parse_graph(json::object()));
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{}})")));                                // missing start node
-    EXPECT_FALSE(parse_graph(json::parse(R"({"nodes":{"a":{"text":"x"}}})")));                           // no start
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{}}})")));                         // no text
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{"text":"x","next":"zz"}}})")));  // dangling next
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{"text":"x","choices":[{"text":"y","target":"zz"}]}}})")));
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{"text":"x","choices":[{"text":"y","when":[{"var":"v","op":"~","value":1}]}]}}})")));
-    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{"text":"x","on_enter":[{"var":"v"}]}}})")));
+    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{}})")));     // missing start node
+    EXPECT_FALSE(parse_graph(json::parse(R"({"nodes":{"a":{"text":"x"}}})"))); // no start
+    EXPECT_FALSE(parse_graph(json::parse(R"({"start":"a","nodes":{"a":{}}})"))); // no text
+    EXPECT_FALSE(parse_graph(
+        json::parse(R"({"start":"a","nodes":{"a":{"text":"x","next":"zz"}}})"))); // dangling next
+    EXPECT_FALSE(parse_graph(json::parse(
+        R"({"start":"a","nodes":{"a":{"text":"x","choices":[{"text":"y","target":"zz"}]}}})")));
+    EXPECT_FALSE(parse_graph(json::parse(
+        R"({"start":"a","nodes":{"a":{"text":"x","choices":[{"text":"y","when":[{"var":"v","op":"~","value":1}]}]}}})")));
+    EXPECT_FALSE(parse_graph(
+        json::parse(R"({"start":"a","nodes":{"a":{"text":"x","on_enter":[{"var":"v"}]}}})")));
 }
 
 TEST(dialog_runner, walks_the_graph_and_changes_variables) {
@@ -73,42 +77,42 @@ TEST(dialog_runner, walks_the_graph_and_changes_variables) {
     runner r(g, vars);
     ASSERT_FALSE(r.finished());
     EXPECT_EQ(r.current()->id, "greeting");
-    EXPECT_EQ(vars["met"], 1);                                    // on_enter ran
-    EXPECT_EQ(r.offered(), (std::vector<std::size_t>{0, 2}));     // "extort" needs standing >= 3
+    EXPECT_EQ(vars["met"], 1);                                // on_enter ran
+    EXPECT_EQ(r.offered(), (std::vector<std::size_t>{0, 2})); // "extort" needs standing >= 3
 
-    ASSERT_TRUE(r.choose(0));                                      // peace: standing += 2
+    ASSERT_TRUE(r.choose(0)); // peace: standing += 2
     EXPECT_EQ(vars["standing"], 2);
     EXPECT_EQ(r.current()->id, "peace");
     EXPECT_TRUE(r.offered().empty());
-    r.advance();                                                   // continues to the greeting
+    r.advance(); // continues to the greeting
     EXPECT_EQ(r.current()->id, "greeting");
     EXPECT_EQ(r.offered(), (std::vector<std::size_t>{0, 2}));
     ASSERT_TRUE(r.choose(0));
     r.advance();
     EXPECT_EQ(vars["standing"], 4);
-    EXPECT_EQ(r.offered(), (std::vector<std::size_t>{0, 1, 2}));  // now extort is offered
+    EXPECT_EQ(r.offered(), (std::vector<std::size_t>{0, 1, 2})); // now extort is offered
     ASSERT_TRUE(r.choose(1));
     EXPECT_EQ(r.current()->id, "extort");
     r.advance();
-    EXPECT_TRUE(r.finished());                                     // a node with no next ends it
+    EXPECT_TRUE(r.finished()); // a node with no next ends it
 }
 
 TEST(dialog_runner, a_choice_with_no_target_ends_the_conversation) {
     const auto g = load();
     std::map<std::string, std::int64_t> vars;
     runner r(g, vars);
-    ASSERT_TRUE(r.choose(1));                                      // offered #1 is "leave" (index 2)
+    ASSERT_TRUE(r.choose(1)); // offered #1 is "leave" (index 2)
     EXPECT_TRUE(r.finished());
     EXPECT_EQ(r.current(), nullptr);
     EXPECT_FALSE(r.choose(0));
-    r.advance();                                                   // harmless
+    r.advance(); // harmless
 }
 
 TEST(dialog_runner, rejects_choices_out_of_range) {
     const auto g = load();
     std::map<std::string, std::int64_t> vars;
     runner r(g, vars);
-    EXPECT_FALSE(r.choose(2));                                     // only two are offered
+    EXPECT_FALSE(r.choose(2)); // only two are offered
     EXPECT_EQ(r.current()->id, "greeting");
 }
 
@@ -156,7 +160,7 @@ conversation load_conversation() {
     return *c;
 }
 
-}  // namespace
+} // namespace
 
 TEST(conversation, parses_states_start_rules_and_metadata) {
     const auto c = load_conversation();
@@ -177,15 +181,21 @@ TEST(conversation, parses_states_start_rules_and_metadata) {
 TEST(conversation, rejects_broken_conversations) {
     auto bad = [](const char* text) { return !parse_conversation(json::parse(text)); };
     EXPECT_TRUE(bad("{}"));
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{}})"));                                   // unknown start state
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[],"states":{"a":{"node":0}}})"));                                  // no start rules
-    EXPECT_TRUE(bad(R"({"states":{"a":{"node":0}},"start":[{"state":"a"}]})"));                               // no bin
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{}}})"));                             // nothing in a state
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"choices":[{"target":"zz"}]}}})"));
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"switch":[{"target":"zz"}]}}})"));
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"switch":[{"target":"a"}]}}})"));
-    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"zz"}}})"));
-    EXPECT_FALSE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"$end"}}})"));
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[{"state":"a"}],"states":{}})"));  // unknown start state
+    EXPECT_TRUE(bad(R"({"bin":"x","start":[],"states":{"a":{"node":0}}})")); // no start rules
+    EXPECT_TRUE(bad(R"({"states":{"a":{"node":0}},"start":[{"state":"a"}]})")); // no bin
+    EXPECT_TRUE(
+        bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{}}})")); // nothing in a state
+    EXPECT_TRUE(bad(
+        R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"choices":[{"target":"zz"}]}}})"));
+    EXPECT_TRUE(
+        bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"switch":[{"target":"zz"}]}}})"));
+    EXPECT_TRUE(bad(
+        R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"switch":[{"target":"a"}]}}})"));
+    EXPECT_TRUE(
+        bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"zz"}}})"));
+    EXPECT_FALSE(
+        bad(R"({"bin":"x","start":[{"state":"a"}],"states":{"a":{"node":0,"continue":"$end"}}})"));
 }
 
 TEST(conversation_runner, picks_the_first_matching_start_rule_after_the_start_actions) {
@@ -194,7 +204,8 @@ TEST(conversation_runner, picks_the_first_matching_start_rule_after_the_start_ac
     std::vector<std::string> actions;
     auto record = [&](const std::string& a, std::map<std::string, std::int64_t>& v) {
         actions.push_back(a);
-        if (a == "prepare") v["friend"] = 9;  // the start action runs before the rules are tried
+        if (a == "prepare")
+            v["friend"] = 9; // the start action runs before the rules are tried
     };
     conversation_runner warm(c, vars, record);
     EXPECT_EQ(warm.current()->id, "warm");
@@ -203,7 +214,7 @@ TEST(conversation_runner, picks_the_first_matching_start_rule_after_the_start_ac
     std::map<std::string, std::int64_t> cool;
     conversation_runner cold(c, cool);
     EXPECT_EQ(cold.current()->id, "cold");
-    EXPECT_EQ(cool["met"], 1);                         // on_enter ran
+    EXPECT_EQ(cool["met"], 1); // on_enter ran
 }
 
 TEST(conversation_runner, follows_choices_switches_and_the_previous_menu) {
@@ -213,17 +224,17 @@ TEST(conversation_runner, follows_choices_switches_and_the_previous_menu) {
     conversation_runner r(c, vars, [&](const std::string& a, auto&) { actions.push_back(a); });
     ASSERT_EQ(r.current()->id, "cold");
     EXPECT_EQ(r.previous(), "cold");
-    ASSERT_TRUE(r.choose(0));                          // ask: effects and action, then the switch -> topics (met == 1)
+    ASSERT_TRUE(r.choose(0)); // ask: effects and action, then the switch -> topics (met == 1)
     EXPECT_EQ(vars["asked"], 1);
     EXPECT_EQ(actions.back(), "note");
     EXPECT_EQ(r.current()->id, "topics");
-    ASSERT_TRUE(r.choose(0));                          // topics2: its node is only read, any option continues
+    ASSERT_TRUE(r.choose(0)); // topics2: its node is only read, any option continues
     EXPECT_EQ(r.current()->id, "topics2");
     EXPECT_EQ(vars["copy_of_asked"], 1);
-    ASSERT_TRUE(r.choose(5));                          // "continue" ignores which option: back to the remembered menu
+    ASSERT_TRUE(r.choose(5)); // "continue" ignores which option: back to the remembered menu
     EXPECT_EQ(r.current()->id, "cold");
-    EXPECT_FALSE(r.choose(9));                         // no such option
-    ASSERT_TRUE(r.choose(1));                          // $end
+    EXPECT_FALSE(r.choose(9)); // no such option
+    ASSERT_TRUE(r.choose(1));  // $end
     EXPECT_TRUE(r.finished());
     EXPECT_FALSE(r.choose(0));
 }
@@ -242,5 +253,5 @@ TEST(conversation_runner, a_switch_with_no_match_ends_the_conversation_and_loops
         "a":{"switch":[{"target":"b"}]},"b":{"switch":[{"target":"a"}]}}})"));
     ASSERT_TRUE(loop);
     std::map<std::string, std::int64_t> v2;
-    EXPECT_TRUE(conversation_runner(*loop, v2).finished());   // gives up rather than spinning
+    EXPECT_TRUE(conversation_runner(*loop, v2).finished()); // gives up rather than spinning
 }

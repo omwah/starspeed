@@ -37,4 +37,4 @@ private:
     std::uint32_t state_;
 };
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

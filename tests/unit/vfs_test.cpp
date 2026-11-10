@@ -1,15 +1,16 @@
 #include "vfs/vfs.h"
 
-#include <gtest/gtest.h>
-
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 
 using namespace starspeed::vfs;
 
 namespace {
-std::string as_text(const bytes& b) { return {b.begin(), b.end()}; }
-}  // namespace
+std::string as_text(const bytes& b) {
+    return {b.begin(), b.end()};
+}
+} // namespace
 
 TEST(vfs_path, normalises) {
     EXPECT_EQ(normalise_path("LIGHTSPD.EXE"), "lightspd.exe");
@@ -52,8 +53,12 @@ TEST(directory_source, reads_real_files_case_insensitively) {
     const fs::path dir = fs::temp_directory_path() / "starspeed_vfs_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "Sub");
-    { std::ofstream(dir / "HELLO.TXT", std::ios::binary) << "hi"; }
-    { std::ofstream(dir / "Sub" / "Deep.Bin", std::ios::binary) << "deep"; }
+    {
+        std::ofstream(dir / "HELLO.TXT", std::ios::binary) << "hi";
+    }
+    {
+        std::ofstream(dir / "Sub" / "Deep.Bin", std::ios::binary) << "deep";
+    }
 
     auto src = directory_source::open(dir);
     ASSERT_TRUE(src) << src.error().message;

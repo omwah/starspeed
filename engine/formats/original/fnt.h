@@ -1,10 +1,10 @@
 #pragma once
 
-#include <vector>
-
 #include "content/content.h"
 #include "core/bytes.h"
 #include "core/error.h"
+
+#include <vector>
 
 namespace starspeed::formats {
 
@@ -28,4 +28,4 @@ namespace starspeed::formats {
 /// The returned fonts are in file order; the game numbers them from 1.
 core::result<std::vector<content::font>> parse_fnt(core::byte_view file);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

@@ -8,4 +8,4 @@ namespace starspeed::import {
 /// The text is compiled in from games/<game>/manifest.toml by CMake.
 std::string_view embedded_manifest_text(std::string_view build_id);
 
-}  // namespace starspeed::import
+} // namespace starspeed::import

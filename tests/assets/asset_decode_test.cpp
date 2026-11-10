@@ -2,27 +2,26 @@
 // parsers. Skipped unless STARSPEED_DATA is set to one or more game
 // directories (separated by ':' on Linux, ';' on Windows). Nothing here
 // contains or writes game data.
-#include <gtest/gtest.h>
-
-#include <cstdlib>
-#include <filesystem>
-#include <iostream>
-#include <map>
-#include <sstream>
-
 #include "formats/original/bin.h"
+#include "formats/original/cat.h"
 #include "formats/original/cluster.h"
 #include "formats/original/dialog_bin.h"
-#include "games/common/animation/animation_system.h"
-#include "formats/original/cat.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/animation/animation_system.h"
 #include "import/detect.h"
 #include "import/manifest.h"
 #include "vfs/vfs.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <gtest/gtest.h>
+#include <iostream>
+#include <map>
+#include <sstream>
 
 using namespace starspeed;
 namespace fs = std::filesystem;
@@ -32,7 +31,8 @@ namespace {
 std::vector<fs::path> game_dirs() {
     std::vector<fs::path> dirs;
     const char* env = std::getenv("STARSPEED_DATA");
-    if (!env) return dirs;
+    if (!env)
+        return dirs;
 #ifdef _WIN32
     const char sep = ';';
 #else
@@ -40,7 +40,8 @@ std::vector<fs::path> game_dirs() {
 #endif
     std::stringstream ss(env);
     for (std::string item; std::getline(ss, item, sep);) {
-        if (!item.empty()) dirs.emplace_back(item);
+        if (!item.empty())
+            dirs.emplace_back(item);
     }
     return dirs;
 }
@@ -55,7 +56,7 @@ class assets : public ::testing::TestWithParam<fs::path> {};
 // The suite has no instances unless STARSPEED_DATA is set; that is not a failure.
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(assets);
 
-}  // namespace
+} // namespace
 
 TEST_P(assets, every_file_decodes) {
     auto src = vfs::directory_source::open(GetParam());
@@ -72,62 +73,98 @@ TEST_P(assets, every_file_decodes) {
             ADD_FAILURE() << path << ": " << data.error().message;
             continue;
         }
-        if (data->empty()) {  // e.g. a zero-byte file shipped by a re-release
+        if (data->empty()) { // e.g. a zero-byte file shipped by a re-release
             ++empty;
             continue;
         }
         SCOPED_TRACE(path);
         if (ext == ".pic") {
             auto img = formats::load_pic_image(*data);
-            if (!img) { ADD_FAILURE() << img.error().message; continue; }
+            if (!img) {
+                ADD_FAILURE() << img.error().message;
+                continue;
+            }
             EXPECT_TRUE(img->valid());
             EXPECT_GT(img->width, 0);
         } else if (ext == ".pan") {
             auto pan = formats::parse_pan(*data);
-            if (!pan) { ADD_FAILURE() << pan.error().message; continue; }
+            if (!pan) {
+                ADD_FAILURE() << pan.error().message;
+                continue;
+            }
             EXPECT_FALSE(pan->sprites.empty());
             EXPECT_FALSE(pan->control.empty());
-            for (const auto& s : pan->sprites) EXPECT_TRUE(s.valid());
+            for (const auto& s : pan->sprites)
+                EXPECT_TRUE(s.valid());
             // The interpreter must run the real control script and actor scripts without errors.
             games::animation::animation_system anim(pan->control);
             for (int tick = 0; tick < 300; ++tick) {
                 auto status = anim.run_control();
-                if (!status) { ADD_FAILURE() << "control script, tick " << tick << ": " << status.error().message; break; }
+                if (!status) {
+                    ADD_FAILURE() << "control script, tick " << tick << ": "
+                                  << status.error().message;
+                    break;
+                }
                 auto adv = anim.advance_actors();
-                if (!adv) { ADD_FAILURE() << "actor scripts, tick " << tick << ": " << adv.error().message; break; }
+                if (!adv) {
+                    ADD_FAILURE() << "actor scripts, tick " << tick << ": " << adv.error().message;
+                    break;
+                }
                 anim.take_events();
-                if (*status == games::animation::control_status::finished) break;
+                if (*status == games::animation::control_status::finished)
+                    break;
             }
         } else if (ext == ".fnt") {
             auto fonts = formats::parse_fnt(*data);
-            if (!fonts) { ADD_FAILURE() << fonts.error().message; continue; }
+            if (!fonts) {
+                ADD_FAILURE() << fonts.error().message;
+                continue;
+            }
             EXPECT_FALSE(fonts->empty());
         } else if (ext == ".zdt") {
             auto out = formats::unpack_data_file(*data);
-            if (!out) { ADD_FAILURE() << out.error().message; continue; }
+            if (!out) {
+                ADD_FAILURE() << out.error().message;
+                continue;
+            }
             EXPECT_FALSE(out->empty());
         } else if (ext == ".cat") {
             auto cat = formats::parse_cat(*data);
-            if (!cat) { ADD_FAILURE() << cat.error().message; continue; }
+            if (!cat) {
+                ADD_FAILURE() << cat.error().message;
+                continue;
+            }
             EXPECT_FALSE(cat->empty());
         } else if (ext == ".bin" && path.starts_with("clust")) {
             auto c = formats::parse_cluster(*data);
-            if (!c) { ADD_FAILURE() << c.error().message; continue; }
+            if (!c) {
+                ADD_FAILURE() << c.error().message;
+                continue;
+            }
             EXPECT_FALSE(c->systems.empty());
-            EXPECT_EQ(formats::write_cluster(*c), *data) << "cluster does not round-trip byte for byte";
+            EXPECT_EQ(formats::write_cluster(*c), *data)
+                << "cluster does not round-trip byte for byte";
         } else if (ext == ".bin") {
             EXPECT_FALSE(formats::find_text_runs(*data).empty());
-            if (path == "ending.bin" || path == "opening.bin") continue;   // these have their own layouts
+            if (path == "ending.bin" || path == "opening.bin")
+                continue; // these have their own layouts
             auto dlg = formats::parse_dialog_bin(*data);
-            if (!dlg) { ADD_FAILURE() << dlg.error().message; continue; }
+            if (!dlg) {
+                ADD_FAILURE() << dlg.error().message;
+                continue;
+            }
             EXPECT_FALSE(dlg->nodes.empty());
             for (std::size_t n = 0; n < dlg->nodes.size(); ++n) {
-                EXPECT_FALSE(dlg->prose(n).empty() && dlg->nodes[n].prose != formats::no_text) << "node " << n;
+                EXPECT_FALSE(dlg->prose(n).empty() && dlg->nodes[n].prose != formats::no_text)
+                    << "node " << n;
                 EXPECT_EQ(dlg->options(n).size(), dlg->option_count(n));
             }
         } else if (path == "lightspd.exe" || path == "hyperspd.exe" || path == "hyper.exe") {
             auto prog = formats::build_program_image(*data);
-            if (!prog) { ADD_FAILURE() << prog.error().message; continue; }
+            if (!prog) {
+                ADD_FAILURE() << prog.error().message;
+                continue;
+            }
             EXPECT_GT(prog->dgroup, 0);
             EXPECT_FALSE(prog->overlays.empty());
         } else {
@@ -136,7 +173,8 @@ TEST_P(assets, every_file_decodes) {
         ++decoded;
         ++per_kind[ext.empty() ? "exe" : ext];
     }
-    for (const auto& [k, n] : per_kind) std::cout << "  " << k << ": " << n << "\n";
+    for (const auto& [k, n] : per_kind)
+        std::cout << "  " << k << ": " << n << "\n";
     std::cout << "  decoded " << decoded << " files, " << empty << " empty\n";
     EXPECT_GT(decoded, 50);
 }
@@ -164,9 +202,11 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
     vfs::vfs files;
     files.mount("game", std::move(*src));
     auto d = import::detect_game(files);
-    if (!d) GTEST_SKIP() << "not a supported release";
+    if (!d)
+        GTEST_SKIP() << "not a supported release";
     auto manifest = import::shipped_manifest(d->build->id);
-    if (!manifest) GTEST_SKIP() << manifest.error().message;
+    if (!manifest)
+        GTEST_SKIP() << manifest.error().message;
 
     auto exe = files.read(d->exe_name);
     ASSERT_TRUE(exe);
@@ -176,7 +216,8 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
     ASSERT_TRUE(content) << content.error().message;
 
     std::size_t expected = 0;
-    for (const auto& a : manifest->string_arrays) expected += a.count;
+    for (const auto& a : manifest->string_arrays)
+        expected += a.count;
     EXPECT_EQ(content->strings.size(), expected);
 
     // Every string is non-empty text, and the file-name tables name files that exist.
@@ -200,12 +241,14 @@ INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),
                          [](const auto& info) {
                              std::string n = info.param.filename().string();
                              for (auto& c : n) {
-                                 if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';
+                                 if (!std::isalnum(static_cast<unsigned char>(c)))
+                                     c = '_';
                              }
                              return n;
                          });
 
 // With no game directories the suite above has no instances; say so once.
 TEST(assets_gate, explains_when_nothing_ran) {
-    if (game_dirs().empty()) GTEST_SKIP() << "STARSPEED_DATA is not set";
+    if (game_dirs().empty())
+        GTEST_SKIP() << "STARSPEED_DATA is not set";
 }

@@ -1,8 +1,7 @@
+#include "core/rng.h"
 #include "ext/registry.h"
 
 #include <gtest/gtest.h>
-
-#include "core/rng.h"
 
 using namespace starspeed::ext;
 
@@ -42,7 +41,7 @@ std::unique_ptr<price_formula> add(std::unique_ptr<price_formula> base, int extr
     return std::make_unique<surcharge>(std::move(base), extra);
 }
 
-}  // namespace
+} // namespace
 
 TEST(registry, provides_and_resolves_default) {
     registry r;
@@ -73,8 +72,7 @@ TEST(registry, decorators_apply_in_registration_order) {
     r.decorate<price_formula>("b", [](auto b) { return add(std::move(b), 100); });
     // base -> +1 -> replaced by 42 -> +100
     EXPECT_EQ(service_ref<price_formula>(r)->price(0), 142);
-    EXPECT_EQ(r.chain<price_formula>(),
-              (std::vector<std::string>{"base", "a", "flat", "b"}));
+    EXPECT_EQ(r.chain<price_formula>(), (std::vector<std::string>{"base", "a", "flat", "b"}));
 }
 
 TEST(registry, existing_refs_see_later_decorations) {
@@ -100,6 +98,7 @@ TEST(registry, reports_misuse) {
     EXPECT_THROW(service_ref<price_formula>{r}, registry_error);
     EXPECT_THROW(r.decorate<price_formula>("x", [](auto b) { return b; }), registry_error);
     r.provide<price_formula>("base", std::make_unique<plain_price>());
-    EXPECT_THROW(r.provide<price_formula>("again", std::make_unique<plain_price>()), registry_error);
+    EXPECT_THROW(r.provide<price_formula>("again", std::make_unique<plain_price>()),
+                 registry_error);
     EXPECT_THROW(r.decorate<price_formula>("x", [](auto) { return nullptr; }), registry_error);
 }

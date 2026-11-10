@@ -1,8 +1,8 @@
 #include "formats/original/pic.h"
 
-#include <algorithm>
-
 #include "formats/original/lzw.h"
+
+#include <algorithm>
 
 namespace starspeed::formats {
 
@@ -16,20 +16,23 @@ core::result<content::image> decode_image_block(byte_view body, bool four_bit) {
     const int width = r.u16();
     const int height = r.u16();
     const int max_bits = r.u8();
-    if (!r.ok()) return fail(errc::bad_format, "pic: image block too short");
+    if (!r.ok())
+        return fail(errc::bad_format, "pic: image block too short");
     auto raw = decode_lzw_rle(body.subspan(r.pos()), max_bits);
-    if (!raw) return std::unexpected(raw.error());
+    if (!raw)
+        return std::unexpected(raw.error());
 
     content::image img;
     img.width = width;
     img.height = height;
     img.format = content::pixel_format::indexed8;
     const std::size_t n = static_cast<std::size_t>(width) * height;
-    img.pixels.assign(n, 0);  // a short stream leaves the rest transparent
+    img.pixels.assign(n, 0); // a short stream leaves the rest transparent
     if (four_bit) {
         for (std::size_t i = 0; i < raw->size() && 2 * i < n; ++i) {
             img.pixels[2 * i] = (*raw)[i] & 0x0F;
-            if (2 * i + 1 < n) img.pixels[2 * i + 1] = (*raw)[i] >> 4;
+            if (2 * i + 1 < n)
+                img.pixels[2 * i + 1] = (*raw)[i] >> 4;
         }
     } else {
         std::copy_n(raw->begin(), std::min(n, raw->size()), img.pixels.begin());
@@ -48,7 +51,8 @@ core::result<pic_file> parse_pic(byte_view file) {
         const byte_view body = r.bytes(avail);
 
         if (t0 == 'M') {
-            if (body.size() < 2) return fail(errc::bad_format, "pic: palette block too short");
+            if (body.size() < 2)
+                return fail(errc::bad_format, "pic: palette block too short");
             palette_range pal;
             pal.first = body[0];
             pal.last = body[1];
@@ -66,22 +70,27 @@ core::result<pic_file> parse_pic(byte_view file) {
             (t0 == 'E' ? pic.remap_e0 : pic.remap_c0) = m;
         } else if (t0 == 'X') {
             auto img = decode_image_block(body, t1 == '1');
-            if (!img) return std::unexpected(img.error());
+            if (!img)
+                return std::unexpected(img.error());
             pic.image = std::move(*img);
         } else {
             break;
         }
-        if (avail < len) break;  // truncated file
+        if (avail < len)
+            break; // truncated file
         r.align2();
-        if (!r.ok()) break;  // a missing final pad byte is not an error
+        if (!r.ok())
+            break; // a missing final pad byte is not an error
     }
     return pic;
 }
 
 core::result<content::image> load_pic_image(byte_view file) {
     auto pic = parse_pic(file);
-    if (!pic) return std::unexpected(pic.error());
-    if (!pic->image) return fail(errc::bad_format, "pic: file contains no image");
+    if (!pic)
+        return std::unexpected(pic.error());
+    if (!pic->image)
+        return fail(errc::bad_format, "pic: file contains no image");
     auto img = std::move(*pic->image);
     if (pic->palette) {
         img.pal = pic->palette->colors;
@@ -91,4 +100,4 @@ core::result<content::image> load_pic_image(byte_view file) {
     return img;
 }
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

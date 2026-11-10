@@ -28,4 +28,4 @@ core::result<core::byte_vector> lzexe_decompress(core::byte_view data,
 /// payload is stored uncompressed. Returns the unpacked bytes.
 core::result<core::byte_vector> unpack_data_file(core::byte_view file);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

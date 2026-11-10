@@ -1,9 +1,9 @@
 #pragma once
 
+#include "core/bytes.h"
+
 #include <string>
 #include <vector>
-
-#include "core/bytes.h"
 
 namespace starspeed::formats {
 
@@ -27,4 +27,4 @@ std::string unwrap_text(std::string_view text);
 
 std::vector<text_run> find_text_runs(core::byte_view file, std::size_t min_length = 4);
 
-}  // namespace starspeed::formats
+} // namespace starspeed::formats

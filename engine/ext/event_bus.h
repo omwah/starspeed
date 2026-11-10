@@ -27,8 +27,7 @@ public:
     /// Identifies a subscription for `unsubscribe`.
     using token = std::size_t;
 
-    template <class Event>
-    token subscribe(std::function<void(Event&)> handler, int prio = normal) {
+    template <class Event> token subscribe(std::function<void(Event&)> handler, int prio = normal) {
         auto& list = handlers<Event>();
         const token t = next_token_++;
         // Insert after existing entries of the same or lower priority (stable).
@@ -38,8 +37,7 @@ public:
         return t;
     }
 
-    template <class Event>
-    void unsubscribe(token t) {
+    template <class Event> void unsubscribe(token t) {
         auto& list = handlers<Event>();
         std::erase_if(list, [t](const entry<Event>& e) { return e.id == t; });
     }
@@ -47,36 +45,32 @@ public:
     /// Delivers `event` to every subscriber. If `Event` has a `cancelled`
     /// member, delivery stops as soon as a subscriber sets it.
     /// @return false if the event was cancelled, true otherwise.
-    template <class Event>
-    bool publish(Event& event) {
+    template <class Event> bool publish(Event& event) {
         // Copy so handlers may (un)subscribe while being called.
         const auto list = handlers<Event>();
         for (const auto& e : list) {
             e.fn(event);
             if constexpr (requires { event.cancelled; }) {
-                if (event.cancelled) return false;
+                if (event.cancelled)
+                    return false;
             }
         }
         return true;
     }
 
-    template <class Event>
-    bool publish(Event&& event) {
-        return publish(event);
-    }
+    template <class Event> bool publish(Event&& event) { return publish(event); }
 
 private:
-    template <class Event>
-    struct entry {
+    template <class Event> struct entry {
         token id;
         int prio;
         std::function<void(Event&)> fn;
     };
 
-    template <class Event>
-    std::vector<entry<Event>>& handlers() {
+    template <class Event> std::vector<entry<Event>>& handlers() {
         auto& slot = lists_[std::type_index(typeid(Event))];
-        if (!slot.has_value()) slot = std::vector<entry<Event>>{};
+        if (!slot.has_value())
+            slot = std::vector<entry<Event>>{};
         return *std::any_cast<std::vector<entry<Event>>>(&slot);
     }
 
@@ -84,4 +78,4 @@ private:
     token next_token_ = 1;
 };
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

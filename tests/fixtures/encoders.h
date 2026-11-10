@@ -20,9 +20,11 @@ inline bytes rle_encode(const bytes& in) {
     for (std::size_t i = 0; i < in.size();) {
         const std::uint8_t b = in[i];
         std::size_t run = 1;
-        while (i + run < in.size() && in[i + run] == b && run < 255) ++run;
+        while (i + run < in.size() && in[i + run] == b && run < 255)
+            ++run;
         if (b == 0x90) {
-            for (std::size_t k = 0; k < run; ++k) out.insert(out.end(), {0x90, 0x00});
+            for (std::size_t k = 0; k < run; ++k)
+                out.insert(out.end(), {0x90, 0x00});
         } else if (run >= 4) {
             out.insert(out.end(), {b, 0x90, static_cast<std::uint8_t>(run)});
         } else {
@@ -46,7 +48,8 @@ public:
         }
     }
     bytes finish() {
-        if (n_ > 0) out_.push_back(static_cast<std::uint8_t>(acc_));
+        if (n_ > 0)
+            out_.push_back(static_cast<std::uint8_t>(acc_));
         n_ = 0;
         acc_ = 0;
         return std::move(out_);
@@ -88,12 +91,14 @@ inline bytes lzw_encode(const bytes& in, int max_bits) {
             std::size_t len = 1;
             while (i + len < in.size()) {
                 auto it = dict.find({code, in[i + len]});
-                if (it == dict.end()) break;
+                if (it == dict.end())
+                    break;
                 code = it->second;
                 ++len;
             }
             send(code);
-            if (i + len < in.size() && next < dict_size) dict[{code, in[i + len]}] = next++;
+            if (i + len < in.size() && next < dict_size)
+                dict[{code, in[i + len]}] = next++;
             i += len;
         }
     }
@@ -118,8 +123,11 @@ inline bytes lzexe_encode(const bytes& in) {
         used = 0;
     };
     auto bit = [&](int b) {
-        if (b) out[word_at + used / 8] = static_cast<std::uint8_t>(out[word_at + used / 8] | 1 << (used % 8));
-        if (++used == 16) reserve_word();  // the decoder fetches the next word right after bit 16
+        if (b)
+            out[word_at + used / 8] =
+                static_cast<std::uint8_t>(out[word_at + used / 8] | 1 << (used % 8));
+        if (++used == 16)
+            reserve_word(); // the decoder fetches the next word right after bit 16
     };
     reserve_word();
 
@@ -127,31 +135,34 @@ inline bytes lzexe_encode(const bytes& in) {
         std::size_t best_len = 0, best_dist = 0;
         for (std::size_t d = 1; d <= i && d <= 0x2000; ++d) {
             std::size_t l = 0;
-            while (i + l < in.size() && l < 256 && in[i + l] == in[i + l - d]) ++l;
-            if (l > best_len) best_len = l, best_dist = d;
+            while (i + l < in.size() && l < 256 && in[i + l] == in[i + l - d])
+                ++l;
+            if (l > best_len)
+                best_len = l, best_dist = d;
         }
-        if (best_len >= 2 && best_dist <= 256 && best_len <= 5) {  // short match
+        if (best_len >= 2 && best_dist <= 256 && best_len <= 5) { // short match
             bit(0), bit(0);
             bit(((best_len - 2) >> 1) & 1), bit((best_len - 2) & 1);
             out.push_back(static_cast<std::uint8_t>(256 - best_dist));
             i += best_len;
-        } else if (best_len >= 3) {  // long match
+        } else if (best_len >= 3) { // long match
             const std::size_t len = best_len;
             const std::uint32_t field = static_cast<std::uint32_t>(0x2000 - best_dist);
             bit(0), bit(1);
             out.push_back(static_cast<std::uint8_t>(field & 0xFF));
             const bool short_len = len <= 9;
             out.push_back(static_cast<std::uint8_t>((field >> 8) << 3 | (short_len ? len - 2 : 0)));
-            if (!short_len) out.push_back(static_cast<std::uint8_t>(len - 1));
+            if (!short_len)
+                out.push_back(static_cast<std::uint8_t>(len - 1));
             i += len;
         } else {
             bit(1);
             out.push_back(in[i++]);
         }
     }
-    bit(0), bit(1);  // end marker: a long match with a zero count byte
+    bit(0), bit(1); // end marker: a long match with a zero count byte
     out.insert(out.end(), {0x00, 0x00, 0x00});
     return out;
 }
 
-}  // namespace starspeed::fixtures
+} // namespace starspeed::fixtures

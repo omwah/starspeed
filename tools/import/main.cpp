@@ -1,11 +1,11 @@
 // starspeed-import: converts the user's own copy of Lightspeed or Hyperspeed
 // into a modern content pack (PNG images, TOML text) that can be edited or
 // used as a starting point for mods. Reads <game-dir>, writes <output-dir>.
-#include <cstdio>
-
 #include "import/detect.h"
 #include "import/exporter.h"
 #include "vfs/vfs.h"
+
+#include <cstdio>
 
 using namespace starspeed;
 
@@ -37,7 +37,8 @@ int main(int argc, char** argv) {
     std::printf("Wrote %zu files to %s\n", report->written.size(), argv[2]);
     if (!report->skipped.empty()) {
         std::printf("Not converted (%zu):\n", report->skipped.size());
-        for (const auto& s : report->skipped) std::printf("  %s\n", s.c_str());
+        for (const auto& s : report->skipped)
+            std::printf("  %s\n", s.c_str());
     }
     return 0;
 }

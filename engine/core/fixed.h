@@ -13,8 +13,7 @@ namespace starspeed::core {
 ///    toward zero like the CPU's IDIV.
 /// Addition and subtraction wrap in the raw width, like the original's 16-bit
 /// arithmetic. `Raw` is the storage type, `Wide` the intermediate type.
-template <class Raw, int FracBits, class Wide>
-class fixed {
+template <class Raw, int FracBits, class Wide> class fixed {
 public:
     static constexpr int frac_bits = FracBits;
 
@@ -59,4 +58,4 @@ using q14 = fixed<std::int16_t, 14, std::int32_t>;
 /// 16.16 signed fixed point in 32 bits.
 using q16_16 = fixed<std::int32_t, 16, std::int64_t>;
 
-}  // namespace starspeed::core
+} // namespace starspeed::core

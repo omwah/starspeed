@@ -1,22 +1,22 @@
 #pragma once
 
-#include <cstdint>
-#include <memory>
-#include <string>
-#include <vector>
-
 #include "audio/audio_source.h"
 #include "content/content.h"
 #include "core/error.h"
 #include "input/input.h"
 
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
 namespace starspeed::platform {
 
 struct platform_config {
     std::string title = "starspeed";
-    int logical_width = 320;   ///< the coordinate space the game draws in
+    int logical_width = 320; ///< the coordinate space the game draws in
     int logical_height = 200;
-    int scale = 3;             ///< initial window size as a multiple of the logical size
+    int scale = 3; ///< initial window size as a multiple of the logical size
     bool fullscreen = false;
     int sample_rate = 44100;
 };
@@ -51,11 +51,11 @@ public:
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;
 
-    struct impl;  ///< SDL state; defined in sdl_platform.cpp
+    struct impl; ///< SDL state; defined in sdl_platform.cpp
 
 private:
     sdl_platform();
     std::unique_ptr<impl> impl_;
 };
 
-}  // namespace starspeed::platform
+} // namespace starspeed::platform

@@ -18,4 +18,4 @@ public:
     virtual void render(std::span<std::int16_t> frames, int sample_rate) = 0;
 };
 
-}  // namespace starspeed::audio
+} // namespace starspeed::audio

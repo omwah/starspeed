@@ -1,10 +1,10 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
-#include <gtest/gtest.h>
-
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
+
+#include <gtest/gtest.h>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -20,7 +20,8 @@ content::font make_font() {
     f.spacing = 1;
     f.fixed_width = 4;
     f.row_bytes = 1;
-    for (int c = 0; c < 95; ++c) f.glyphs.push_back(std::vector<std::uint8_t>(6, 0xF0));
+    for (int c = 0; c < 95; ++c)
+        f.glyphs.push_back(std::vector<std::uint8_t>(6, 0xF0));
     return f;
 }
 
@@ -48,7 +49,8 @@ content::string_table make_strings() {
     t.set("race.name.1", "CICISBEO");
     t.set("race.name.2", "DIDINIUM");
     t.set("race.name.3", "FEL");
-    t.set("hello", "Greetings, traveller. This is a rather long sentence meant to wrap onto several lines of the window.");
+    t.set("hello", "Greetings, traveller. This is a rather long sentence meant to wrap onto "
+                   "several lines of the window.");
     t.set("opt.peace", "(a line of the game)");
     t.set("opt.bye", "GOODBYE");
     t.set("reply", "Then you are welcome.");
@@ -83,9 +85,11 @@ struct fixture {
             [this, with_talk](entt::entity e) {
                 return std::make_unique<screens::system_screen>(
                     env(), e, [this, with_talk](int race) -> std::unique_ptr<ui::screen> {
-                        if (!with_talk || race != 5) return nullptr;
+                        if (!with_talk || race != 5)
+                            return nullptr;
                         const auto player = *world.view<player_tag>().begin();
-                        return std::make_unique<screens::dialog_screen>(make_graph(), world.get<variables>(player).values, strings, "FEL");
+                        return std::make_unique<screens::dialog_screen>(
+                            make_graph(), world.get<variables>(player).values, strings, "FEL");
                     });
             },
             [this] { saved = true; });
@@ -93,7 +97,7 @@ struct fixture {
     bool saved = false;
 };
 
-}  // namespace
+} // namespace
 
 TEST(race_names, come_from_the_string_table) {
     const auto t = make_strings();
@@ -108,18 +112,27 @@ TEST(title_screen, runs_the_chosen_entry_and_skips_disabled_ones) {
     fixture f;
     std::string log;
     std::vector<screens::title_screen::entry> entries;
-    entries.push_back({"OFF", false, [&] { log += "off;"; return ui::screen_action::none(); }});
-    entries.push_back({"FIRST", true, [&] { log += "first;"; return ui::screen_action::none(); }});
-    entries.push_back({"SECOND", true, [&] { log += "second;"; return ui::screen_action::none(); }});
+    entries.push_back({"OFF", false, [&] {
+                           log += "off;";
+                           return ui::screen_action::none();
+                       }});
+    entries.push_back({"FIRST", true, [&] {
+                           log += "first;";
+                           return ui::screen_action::none();
+                       }});
+    entries.push_back({"SECOND", true, [&] {
+                           log += "second;";
+                           return ui::screen_action::none();
+                       }});
     f.s.screens().push(std::make_unique<screens::title_screen>("HEADING", std::move(entries)));
-    f.s.tap("key:return");          // the cursor starts on the first enabled entry
+    f.s.tap("key:return"); // the cursor starts on the first enabled entry
     f.s.tap("key:down");
     f.s.tap("key:return");
-    f.s.tap("key:down");            // wraps past the disabled entry back to FIRST
+    f.s.tap("key:down"); // wraps past the disabled entry back to FIRST
     f.s.tap("key:return");
     EXPECT_EQ(log, "first;second;first;");
     EXPECT_TRUE(f.s.tick());
-    f.s.tap("key:escape");          // back on the title quits
+    f.s.tap("key:escape"); // back on the title quits
     EXPECT_TRUE(f.s.screens().empty());
 }
 
@@ -131,7 +144,8 @@ TEST(title_screen, draws_its_heading_and_menu) {
     const auto& frame = f.s.draw();
     EXPECT_TRUE(frame.valid());
     int lit = 0;
-    for (auto p : frame.pixels) lit += p != 241;   // anything drawn on the background
+    for (auto p : frame.pixels)
+        lit += p != 241; // anything drawn on the background
     EXPECT_GT(lit, 200);
 }
 
@@ -140,16 +154,16 @@ TEST(starmap, the_cursor_starts_on_the_players_system_and_moves_between_neighbou
     f.s.screens().push(f.chart());
     auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
     ASSERT_NE(map, nullptr);
-    EXPECT_TRUE(map->selected() == f.systems[0]);          // HOME BASE
+    EXPECT_TRUE(map->selected() == f.systems[0]); // HOME BASE
     f.s.tap("key:right");
-    EXPECT_TRUE(map->selected() == f.systems[1]);          // EAST
-    f.s.tap("key:up");                                      // up on the chart is larger y
-    EXPECT_TRUE(map->selected() == f.systems[3]);          // FAR NORTHEAST
+    EXPECT_TRUE(map->selected() == f.systems[1]); // EAST
+    f.s.tap("key:up");                            // up on the chart is larger y
+    EXPECT_TRUE(map->selected() == f.systems[3]); // FAR NORTHEAST
     f.s.tap("key:left");
-    EXPECT_TRUE(map->selected() == f.systems[2]);          // NORTH
+    EXPECT_TRUE(map->selected() == f.systems[2]); // NORTH
     f.s.tap("key:down");
     EXPECT_TRUE(map->selected() == f.systems[0]);
-    f.s.tap("key:left");                                    // nothing further left: stays put
+    f.s.tap("key:left"); // nothing further left: stays put
     EXPECT_TRUE(map->selected() == f.systems[0]);
 }
 
@@ -167,7 +181,8 @@ TEST(starmap, draws_every_system) {
     f.s.screens().push(f.chart());
     const auto& frame = f.s.draw();
     int markers = 0;
-    for (auto p : frame.pixels) markers += p >= 242 && p != 250;
+    for (auto p : frame.pixels)
+        markers += p >= 242 && p != 250;
     EXPECT_GT(markers, 20);
 }
 
@@ -175,20 +190,20 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart());
-        f.s.tap("key:right");               // EAST: owned by race 5, who can talk
+        f.s.tap("key:right"); // EAST: owned by race 5, who can talk
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
-        f.s.tap("key:return");              // TALK
+        f.s.tap("key:return"); // TALK
         EXPECT_EQ(f.s.screens().size(), 3u);
     }
     {
         fixture f;
         f.s.screens().push(f.chart());
         f.s.tap("key:right");
-        f.s.tap("key:up");                  // FAR NORTHEAST: race 3, nobody to talk to yet
+        f.s.tap("key:up"); // FAR NORTHEAST: race 3, nobody to talk to yet
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
-        f.s.tap("key:return");              // the cursor is on LEAVE
+        f.s.tap("key:return"); // the cursor is on LEAVE
         EXPECT_EQ(f.s.screens().size(), 1u);
     }
     {
@@ -196,7 +211,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
         f.s.screens().push(f.chart(false));
         f.s.tap("key:right");
         f.s.tap("key:return");
-        f.s.tap("key:escape");              // back from the system page
+        f.s.tap("key:escape"); // back from the system page
         EXPECT_EQ(f.s.screens().size(), 1u);
     }
 }
@@ -209,13 +224,13 @@ TEST(dialog_screen, plays_a_conversation_and_changes_the_players_variables) {
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 3u);
     const auto frame_before = f.s.draw().pixels;
-    f.s.tap("key:return");                  // "(a line of the game)"
+    f.s.tap("key:return"); // "(a line of the game)"
     const auto player = *f.world.view<player_tag>().begin();
     EXPECT_EQ(f.world.get<variables>(player).get("friends"), 1);
-    EXPECT_NE(f.s.draw().pixels, frame_before);   // the reply is on screen now
+    EXPECT_NE(f.s.draw().pixels, frame_before); // the reply is on screen now
     EXPECT_EQ(f.s.screens().size(), 3u);
-    f.s.tap("key:return");                  // CONTINUE: the reply node has nothing after it
-    EXPECT_EQ(f.s.screens().size(), 2u);    // the conversation ended: back on the system page
+    f.s.tap("key:return");               // CONTINUE: the reply node has nothing after it
+    EXPECT_EQ(f.s.screens().size(), 2u); // the conversation ended: back on the system page
 }
 
 TEST(dialog_screen, the_other_choice_ends_without_effects) {
@@ -225,7 +240,7 @@ TEST(dialog_screen, the_other_choice_ends_without_effects) {
     f.s.tap("key:return");
     f.s.tap("key:return");
     f.s.tap("key:down");
-    f.s.tap("key:return");                  // GOODBYE
+    f.s.tap("key:return"); // GOODBYE
     EXPECT_EQ(f.s.screens().size(), 2u);
     const auto player = *f.world.view<player_tag>().begin();
     EXPECT_EQ(f.world.get<variables>(player).get("friends"), 0);
@@ -235,7 +250,7 @@ TEST(session, tap_presses_for_exactly_one_tick) {
     fixture f;
     f.s.screens().push(f.chart());
     f.s.tap("key:right");
-    f.s.tick();                              // no key held: nothing moves
+    f.s.tick(); // no key held: nothing moves
     f.s.tick();
     auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
     EXPECT_TRUE(map->selected() == f.systems[1]);
@@ -258,27 +273,32 @@ struct trade_fixture {
     session s{make_font(), ui::default_bindings()};
     std::vector<trade::deal> deals;
     trade_fixture() {
-        for (int i = 0; i < trade::item_count; ++i) strings.set("item.name." + std::to_string(i), "ITEM " + std::to_string(i));
+        for (int i = 0; i < trade::item_count; ++i)
+            strings.set("item.name." + std::to_string(i), "ITEM " + std::to_string(i));
         cargo.goods.components[17] = 10;
         cargo.goods.components[1] = 2;
         cargo.goods.resources[0] = 4;
         cargo.fuel = 100;
-        s.screens().push(std::make_unique<screens::trade_screen>(strings, "FEL", sample_prices(), cargo, [this](const trade::deal& d) { deals.push_back(d); }));
+        s.screens().push(std::make_unique<screens::trade_screen>(
+            strings, "FEL", sample_prices(), cargo,
+            [this](const trade::deal& d) { deals.push_back(d); }));
     }
-    screens::trade_screen& screen() { return *dynamic_cast<screens::trade_screen*>(s.screens().top()); }
+    screens::trade_screen& screen() {
+        return *dynamic_cast<screens::trade_screen*>(s.screens().top());
+    }
 };
 
-}  // namespace
+} // namespace
 
 TEST(trade_screen, lists_what_can_be_traded_and_puts_items_on_the_table) {
     trade_fixture f;
-    f.s.tap("key:return");                      // left list, first item the race buys and the player has: item 1
+    f.s.tap("key:return"); // left list, first item the race buys and the player has: item 1
     EXPECT_EQ(f.screen().session().offered(trade::category::components), (std::vector<int>{1}));
     f.s.tap("key:down");
-    f.s.tap("key:return");                      // item 17
+    f.s.tap("key:return"); // item 17
     EXPECT_EQ(f.screen().session().offered(trade::category::components), (std::vector<int>{1, 17}));
     f.s.tap("key:right");
-    f.s.tap("key:return");                      // the right list starts with item 0
+    f.s.tap("key:return"); // the right list starts with item 0
     EXPECT_EQ(f.screen().session().requested(trade::category::components), (std::vector<int>{0}));
     EXPECT_EQ(f.screen().session().offered_value(trade::category::components), 3);
 }
@@ -286,11 +306,12 @@ TEST(trade_screen, lists_what_can_be_traded_and_puts_items_on_the_table) {
 TEST(trade_screen, a_settled_deal_updates_the_cargo) {
     trade_fixture f;
     f.s.tap("key:right");
-    f.s.tap("key:return");                      // request item 0 (costs 3)
+    f.s.tap("key:return"); // request item 0 (costs 3)
     f.s.tap("key:left");
-    for (int i = 0; i < 3; ++i) {               // offer item 1 (pays 2), then two casings (1 each)
+    for (int i = 0; i < 3; ++i) { // offer item 1 (pays 2), then two casings (1 each)
         f.s.tap("key:return");
-        if (i == 0) f.s.tap("key:down");
+        if (i == 0)
+            f.s.tap("key:down");
     }
     f.s.tap("key:a");
     ASSERT_EQ(f.deals.size(), 1u);
@@ -304,31 +325,32 @@ TEST(trade_screen, a_settled_deal_updates_the_cargo) {
 TEST(trade_screen, a_deal_that_is_not_worth_it_is_refused) {
     trade_fixture f;
     f.s.tap("key:right");
-    f.s.tap("key:return");                      // request item 0 (3) with nothing offered
+    f.s.tap("key:return"); // request item 0 (3) with nothing offered
     f.s.tap("key:a");
     EXPECT_TRUE(f.deals.empty());
     EXPECT_EQ(f.cargo.goods.components[0], 0);
-    f.s.tap("key:c");                           // clearing the table empties it
+    f.s.tap("key:c"); // clearing the table empties it
     EXPECT_TRUE(f.screen().session().requested(trade::category::components).empty());
 }
 
 TEST(trade_screen, tab_switches_to_resources_and_fuel_can_be_bought) {
     trade_fixture f;
     f.s.tap("key:tab");
-    f.s.tap("key:return");                      // offer resource 19 (pays 3)
+    f.s.tap("key:return"); // offer resource 19 (pays 3)
     f.s.tap("key:right");
-    f.s.tap("key:return");                      // request resource 20 (costs 2)
+    f.s.tap("key:return"); // request resource 20 (costs 2)
     f.s.tap("key:a");
     ASSERT_EQ(f.deals.size(), 1u);
     EXPECT_EQ(f.cargo.goods.resources[0], 3);
     EXPECT_EQ(f.cargo.goods.resources[1], 1);
 
-    f.s.tap("key:tab");                         // back to components: fuel is the last thing on the right
+    f.s.tap("key:tab"); // back to components: fuel is the last thing on the right
     f.s.tap("key:right");
-    for (int i = 0; i < 6; ++i) f.s.tap("key:down");   // down to fuel
+    for (int i = 0; i < 6; ++i)
+        f.s.tap("key:down"); // down to fuel
     f.s.tap("key:return");
     f.s.tap("key:left");
-    f.s.tap("key:return");                      // offer item 1 (pays 2, costs 1)
+    f.s.tap("key:return"); // offer item 1 (pays 2, costs 1)
     f.s.tap("key:a");
     ASSERT_EQ(f.deals.size(), 2u);
     EXPECT_TRUE(f.deals[1].refilled_fuel);
@@ -337,7 +359,7 @@ TEST(trade_screen, tab_switches_to_resources_and_fuel_can_be_bought) {
 
 TEST(trade_screen, escape_leaves_without_committing_the_table) {
     trade_fixture f;
-    f.s.tap("key:return");                      // an offer on the table
+    f.s.tap("key:return"); // an offer on the table
     f.s.tap("key:escape");
     EXPECT_TRUE(f.s.screens().empty());
     EXPECT_EQ(f.cargo.goods.components[1], 2);
@@ -352,20 +374,22 @@ TEST(trade_screen, draws_without_trouble) {
 
 TEST(system_screen, offers_trade_with_a_race_that_trades) {
     fixture f;
-    f.s.screens().push(std::make_unique<screens::starmap_screen>(
-        f.env(), f.systems, [&f](entt::entity e) {
+    f.s.screens().push(
+        std::make_unique<screens::starmap_screen>(f.env(), f.systems, [&f](entt::entity e) {
             return std::make_unique<screens::system_screen>(
                 f.env(), e, nullptr, [](int race) -> std::unique_ptr<ui::screen> {
-                    if (race != 5) return nullptr;
+                    if (race != 5)
+                        return nullptr;
                     static content::string_table strings;
                     static trade::ship_cargo cargo;
-                    return std::make_unique<screens::trade_screen>(strings, "FEL", sample_prices(), cargo);
+                    return std::make_unique<screens::trade_screen>(strings, "FEL", sample_prices(),
+                                                                   cargo);
                 });
         }));
-    f.s.tap("key:right");                        // EAST: race 5
+    f.s.tap("key:right"); // EAST: race 5
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 2u);
-    f.s.tap("key:return");                       // the cursor starts on TRADE
+    f.s.tap("key:return"); // the cursor starts on TRADE
     EXPECT_EQ(f.s.screens().size(), 3u);
 }
 
@@ -384,20 +408,25 @@ namespace {
 
 std::shared_ptr<const formats::dialog_bin> make_bin() {
     // Pool: "Hello,\rwanderer.", "ASK", "TRADE", "LEAVE", "Reply."
-    const std::string pool = std::string("Hello,\rwanderer.\0", 17) + std::string("ASK\0", 4) + std::string("TRADE\0", 6) +
-                             std::string("LEAVE\0", 6) + std::string("Reply.\0", 7);
-    auto put = [](std::vector<std::uint8_t>& f, int v) { f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8)); };
+    const std::string pool = std::string("Hello,\rwanderer.\0", 17) + std::string("ASK\0", 4) +
+                             std::string("TRADE\0", 6) + std::string("LEAVE\0", 6) +
+                             std::string("Reply.\0", 7);
+    auto put = [](std::vector<std::uint8_t>& f, int v) {
+        f.push_back(static_cast<std::uint8_t>(v)), f.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
     std::vector<std::uint8_t> f;
     put(f, 2);
     auto node = [&](std::vector<int> left, std::vector<int> right, int prose) {
         const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
         left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
-        for (int w : left) put(f, w);
-        for (int w : right) put(f, w);
+        for (int w : left)
+            put(f, w);
+        for (int w : right)
+            put(f, w);
         put(f, prose), put(f, lc), put(f, rc);
     };
-    node({17, 21}, {27}, 0);    // node 0: ASK, TRADE, LEAVE
-    node({}, {27}, 33);         // node 1: LEAVE, says "Reply."
+    node({17, 21}, {27}, 0); // node 0: ASK, TRADE, LEAVE
+    node({}, {27}, 33);      // node 1: LEAVE, says "Reply."
     put(f, static_cast<int>(pool.size() - 1));
     f.insert(f.end(), pool.begin(), pool.end());
     auto bin = formats::parse_dialog_bin(f);
@@ -424,25 +453,26 @@ struct marker_screen final : ui::screen {
     int id;
 };
 
-}  // namespace
+} // namespace
 
 TEST(conversation_screen, shows_the_nodes_text_and_options_and_follows_the_graph) {
     fixture f;
     std::map<std::string, std::int64_t> vars;
-    f.s.screens().push(std::make_unique<screens::conversation_screen>(make_conversation(), make_bin(), vars, "WANDERER", nullptr));
+    f.s.screens().push(std::make_unique<screens::conversation_screen>(
+        make_conversation(), make_bin(), vars, "WANDERER", nullptr));
     auto* screen = dynamic_cast<screens::conversation_screen*>(f.s.screens().top());
     ASSERT_NE(screen, nullptr);
     EXPECT_EQ(screen->runner().current()->id, "menu");
     const auto before = f.s.draw().pixels;
-    f.s.tap("key:return");                      // ASK
+    f.s.tap("key:return"); // ASK
     EXPECT_EQ(screen->runner().current()->id, "reply");
     EXPECT_EQ(vars["asked"], 1);
     EXPECT_NE(f.s.draw().pixels, before);
-    f.s.tap("key:return");                      // LEAVE is the only option: back to the remembered menu
+    f.s.tap("key:return"); // LEAVE is the only option: back to the remembered menu
     EXPECT_EQ(screen->runner().current()->id, "menu");
     f.s.tap("key:down");
     f.s.tap("key:down");
-    f.s.tap("key:return");                      // LEAVE: the conversation ends
+    f.s.tap("key:return"); // LEAVE: the conversation ends
     EXPECT_TRUE(f.s.screens().empty());
 }
 
@@ -452,14 +482,15 @@ TEST(conversation_screen, an_action_can_open_another_screen) {
     std::vector<std::string> seen;
     f.s.screens().push(std::make_unique<screens::conversation_screen>(
         make_conversation(), make_bin(), vars, "WANDERER",
-        [&](const std::string& action, std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
+        [&](const std::string& action,
+            std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
             seen.push_back(action);
-            return std::make_unique<marker_screen>(7);   // stands in for the trade table
+            return std::make_unique<marker_screen>(7); // stands in for the trade table
         }));
     f.s.tap("key:down");
-    f.s.tap("key:return");                      // TRADE
+    f.s.tap("key:return"); // TRADE
     EXPECT_EQ(seen, std::vector<std::string>{"open_market"});
-    ASSERT_EQ(f.s.screens().size(), 2u);        // the new screen is on top
+    ASSERT_EQ(f.s.screens().size(), 2u); // the new screen is on top
     auto* top = dynamic_cast<marker_screen*>(f.s.screens().top());
     ASSERT_NE(top, nullptr);
     EXPECT_EQ(top->id, 7);

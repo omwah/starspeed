@@ -1,12 +1,12 @@
 #pragma once
 
+#include "core/error.h"
+
 #include <compare>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
-
-#include "core/error.h"
 
 namespace starspeed::ext {
 
@@ -22,16 +22,16 @@ std::string to_string(const version& v);
 
 /// How a mod is delivered; see docs/modding.
 enum class mod_kind {
-    static_module,  ///< C++ code linked into the program
-    data,           ///< TOML/JSON overrides and replacement assets only
-    lua,            ///< Lua scripts
-    plugin,         ///< a shared library using the stable C ABI
+    static_module, ///< C++ code linked into the program
+    data,          ///< TOML/JSON overrides and replacement assets only
+    lua,           ///< Lua scripts
+    plugin,        ///< a shared library using the stable C ABI
 };
 
 /// A dependency on another mod, optionally at least a given version.
 struct mod_dependency {
     std::string id;
-    version minimum;  ///< 0.0.0 means any version
+    version minimum; ///< 0.0.0 means any version
 };
 
 /// The contents of a mod's `mod.toml`:
@@ -57,4 +57,4 @@ struct mod_manifest {
 
 core::result<mod_manifest> parse_manifest(std::string_view toml_text);
 
-}  // namespace starspeed::ext
+} // namespace starspeed::ext

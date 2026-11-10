@@ -1,13 +1,7 @@
 #pragma once
 
-#include <filesystem>
-#include <map>
-#include <memory>
-
-#include <entt/entt.hpp>
-
-#include "content/content.h"
 #include "content/cluster.h"
+#include "content/content.h"
 #include "core/error.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
@@ -15,6 +9,11 @@
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
+
+#include <entt/entt.hpp>
+#include <filesystem>
+#include <map>
+#include <memory>
 
 namespace starspeed::games::lightspeed {
 
@@ -24,7 +23,8 @@ namespace starspeed::games::lightspeed {
 class lightspeed_game {
 public:
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
-    static core::result<std::unique_ptr<lightspeed_game>> load(const vfs::vfs& files, const std::filesystem::path& save_dir);
+    static core::result<std::unique_ptr<lightspeed_game>>
+    load(const vfs::vfs& files, const std::filesystem::path& save_dir);
 
     const content::font& font() const { return font_; }
     const content::string_table& strings() const { return strings_; }
@@ -56,13 +56,15 @@ private:
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
-    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_;  // by race number
-    std::map<int, std::shared_ptr<const formats::dialog_bin>> dialog_files_;      // the race's dialogue file
-    std::vector<trade::price_row> prices_;       ///< one per race, from the program file (race number - 2)
-    trade::holdings starting_goods_;              ///< what a new game's ship carries
+    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by race number
+    std::map<int, std::shared_ptr<const formats::dialog_bin>>
+        dialog_files_; // the race's dialogue file
+    std::vector<trade::price_row>
+        prices_;                     ///< one per race, from the program file (race number - 2)
+    trade::holdings starting_goods_; ///< what a new game's ship carries
     std::shared_ptr<const content::image> backdrop_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;
 };
 
-}  // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::lightspeed
