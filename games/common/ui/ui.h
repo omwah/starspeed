@@ -1,0 +1,66 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "content/content.h"
+#include "input/input.h"
+#include "render/renderer.h"
+
+namespace starspeed::games::ui {
+
+/// Colours the toolkit draws with (palette indices). The default palette in
+/// `ui_palette` puts them at the top of the 256-colour range.
+struct theme {
+    render::color_index text = 250;
+    render::color_index dim = 247;
+    render::color_index highlight = 252;
+    render::color_index highlight_text = 240;
+    render::color_index frame = 246;
+    render::color_index background = 241;
+};
+
+/// Sets palette entries 240..255 to the toolkit colours (and matches `theme`'s defaults).
+void install_ui_palette(render::renderer& r);
+
+/// Breaks `text` into lines no wider than `max_width` pixels in `font`. Lines break at spaces;
+/// a word wider than the line is split by character; '\n' forces a break. Colour codes
+/// (bytes with the high bit set) take no width.
+std::vector<std::string> wrap_text(const render::renderer& r, const content::font& font, std::string_view text, int max_width);
+
+/// A vertical list of choices.
+///
+/// Actions it reads from the input state: "ui.up", "ui.down", "ui.select", "ui.back".
+/// Disabled items are skipped by the cursor and cannot be chosen.
+class menu {
+public:
+    struct item {
+        std::string label;
+        bool enabled = true;
+    };
+    enum class result { none, chosen, back };
+
+    void set_items(std::vector<item> items);
+    const std::vector<item>& items() const { return items_; }
+    int selected() const { return selected_; }
+    void select(int index);
+
+    /// Processes this tick's input. After `result::chosen`, `selected()` is the choice.
+    result handle(const input::input_state& in);
+
+    /// Draws the items from (x, y), one per `line_height`, within `width`.
+    void draw(render::renderer& r, const render::view& v, const content::font& font, const theme& t, int x, int y,
+              int width, int line_height) const;
+
+private:
+    void move(int direction);
+    std::vector<item> items_;
+    int selected_ = 0;
+};
+
+/// Draws a one-pixel frame.
+void draw_frame(render::renderer& r, const render::view& v, const render::rect& area, render::color_index color);
+
+}  // namespace starspeed::games::ui

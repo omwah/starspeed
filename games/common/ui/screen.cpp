@@ -1,0 +1,27 @@
+#include "games/common/ui/screen.h"
+
+namespace starspeed::games::ui {
+
+bool screen_stack::update(screen_context& ctx) {
+    if (screens_.empty()) return false;
+    auto action = screens_.back()->update(ctx);
+    switch (action.what) {
+    case screen_action::kind::none: break;
+    case screen_action::kind::push:
+        if (action.next) screens_.push_back(std::move(action.next));
+        break;
+    case screen_action::kind::pop: screens_.pop_back(); break;
+    case screen_action::kind::replace:
+        screens_.pop_back();
+        if (action.next) screens_.push_back(std::move(action.next));
+        break;
+    case screen_action::kind::quit: screens_.clear(); break;
+    }
+    return !screens_.empty();
+}
+
+void screen_stack::draw(screen_context& ctx) {
+    if (!screens_.empty()) screens_.back()->draw(ctx);
+}
+
+}  // namespace starspeed::games::ui

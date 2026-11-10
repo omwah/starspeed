@@ -1,0 +1,62 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "games/common/ui/ui.h"
+#include "input/input.h"
+#include "render/renderer.h"
+
+namespace starspeed::games::ui {
+
+class screen;
+
+/// What a screen asks the stack to do after an update.
+struct screen_action {
+    enum class kind { none, push, pop, replace, quit };
+    kind what = kind::none;
+    std::unique_ptr<screen> next;  ///< for push and replace
+
+    static screen_action none() { return {}; }
+    static screen_action pop() { return {kind::pop, nullptr}; }
+    static screen_action quit() { return {kind::quit, nullptr}; }
+    static screen_action push(std::unique_ptr<screen> s) { return {kind::push, std::move(s)}; }
+    static screen_action replace(std::unique_ptr<screen> s) { return {kind::replace, std::move(s)}; }
+};
+
+/// What a screen can use while it runs.
+struct screen_context {
+    render::renderer& renderer;
+    const input::input_state& input;
+    const content::font& font;
+    const theme& colors;
+    int line_height = 9;
+};
+
+/// One screen of the game (title, chart, conversation, ...). Screens are small state machines:
+/// `update` runs once per simulation tick with that tick's input, `draw` renders the current state.
+class screen {
+public:
+    virtual ~screen() = default;
+    virtual screen_action update(screen_context& ctx) = 0;
+    virtual void draw(screen_context& ctx) = 0;
+};
+
+/// The screens on display, topmost first to receive input. Only the top screen is updated and drawn.
+class screen_stack {
+public:
+    void push(std::unique_ptr<screen> s) { screens_.push_back(std::move(s)); }
+    bool empty() const { return screens_.empty(); }
+    std::size_t size() const { return screens_.size(); }
+    screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }
+
+    /// Updates the top screen and applies its request. @return false once the game should quit
+    /// (a screen asked, or the last screen was popped).
+    bool update(screen_context& ctx);
+    void draw(screen_context& ctx);
+
+private:
+    std::vector<std::unique_ptr<screen>> screens_;
+};
+
+}  // namespace starspeed::games::ui
