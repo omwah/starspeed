@@ -11,7 +11,7 @@
 
 namespace starspeed::games {
 
-/// A star system (an entity with this component, plus `system_occupants` and `system_state`).
+/// A star system (an entity with this component, plus `system_deposits` and `system_state`).
 struct star_system_info {
     std::string name;
     std::int16_t x = 0, y = 0, z = 0;
@@ -23,8 +23,8 @@ struct star_system_info {
     std::array<std::uint8_t, 6> trailer{};
 };
 
-/// What occupies each of a system's 11 slots: a race number, or 0xFF for nothing.
-struct system_occupants {
+/// The system's 11 resource deposits: 0xFF none, low nibble type 0-4, +0x10 once mined.
+struct system_deposits {
     std::array<std::uint8_t, 11> slots{};
 };
 

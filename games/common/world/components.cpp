@@ -15,7 +15,7 @@ std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content:
         info.header_fields = s.header_fields;
         info.trailer = s.trailer;
         registry.emplace<star_system_info>(e, std::move(info));
-        registry.emplace<system_occupants>(e, system_occupants{s.occupants});
+        registry.emplace<system_deposits>(e, system_deposits{s.deposits});
         registry.emplace<system_state>(e, system_state{s.state});
         out.push_back(e);
     }

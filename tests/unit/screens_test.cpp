@@ -32,7 +32,7 @@ content::cluster make_cluster() {
         s.x = static_cast<std::int16_t>(x), s.y = static_cast<std::int16_t>(y), s.z = 10;
         s.race = static_cast<std::uint8_t>(race);
         s.trailer = {0, 0, 0, 0, 0, static_cast<std::uint8_t>(kind)};
-        s.occupants.fill(0xFF);
+        s.deposits.fill(0xFF);
         c.systems.push_back(s);
     };
     add("HOME BASE", 0, 0, 1, 2);

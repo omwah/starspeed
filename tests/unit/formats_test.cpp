@@ -512,7 +512,7 @@ content::cluster sample_cluster() {
         s.header_fields = {static_cast<std::uint8_t>(i), 0x0F, 7};
         s.trailer = {3, 0, 0, 0, 0, static_cast<std::uint8_t>(i == 2 ? 0xFF : 2)};
         for (std::size_t k = 0; k < s.state.size(); ++k) s.state[k] = static_cast<std::uint8_t>(k + i);
-        for (std::size_t k = 0; k < s.occupants.size(); ++k) s.occupants[k] = k % 3 == 0 ? 0xFF : static_cast<std::uint8_t>(k);
+        for (std::size_t k = 0; k < s.deposits.size(); ++k) s.deposits[k] = k % 3 == 0 ? 0xFF : static_cast<std::uint8_t>(k);
         c.systems.push_back(s);
     }
     return c;
@@ -533,8 +533,8 @@ TEST(cluster, round_trips) {
     EXPECT_EQ(parsed->systems[1].race, 2);
     EXPECT_EQ(parsed->systems[0].kind(), 2);
     EXPECT_EQ(parsed->systems[2].kind(), 0xFF);
-    EXPECT_EQ(parsed->systems[1].occupants[0], 0xFF);
-    EXPECT_EQ(parsed->systems[1].occupants[4], 4);
+    EXPECT_EQ(parsed->systems[1].deposits[0], 0xFF);
+    EXPECT_EQ(parsed->systems[1].deposits[4], 4);
     EXPECT_EQ(parsed->systems[2].state[5], 7);
     EXPECT_EQ(formats::write_cluster(*parsed), file);  // byte-identical
 }

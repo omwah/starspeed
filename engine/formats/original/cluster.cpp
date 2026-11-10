@@ -46,7 +46,7 @@ core::result<content::cluster> parse_cluster(core::byte_view file) {
     }
     for (auto& s : c.systems) {
         const auto rec = r.bytes(occupant_size);
-        std::copy(rec.begin(), rec.end(), s.occupants.begin());
+        std::copy(rec.begin(), rec.end(), s.deposits.begin());
     }
     return c;
 }
@@ -67,7 +67,7 @@ core::byte_vector write_cluster(const content::cluster& c) {
         out.insert(out.end(), s.trailer.begin(), s.trailer.end());
     }
     for (const auto& s : c.systems) out.insert(out.end(), s.state.begin(), s.state.end());
-    for (const auto& s : c.systems) out.insert(out.end(), s.occupants.begin(), s.occupants.end());
+    for (const auto& s : c.systems) out.insert(out.end(), s.deposits.begin(), s.deposits.end());
     return out;
 }
 

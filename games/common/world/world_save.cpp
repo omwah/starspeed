@@ -43,9 +43,9 @@ save::component_serializers world_serializers() {
             v.trailer = bytes_from_json<6>(j.at("trailer"));
             return v;
         });
-    s.add<system_occupants>(
-        "system_occupants", [](const system_occupants& v, const entity_index&) { return bytes_to_json(v.slots); },
-        [](const json& j, const entity_index&) { return system_occupants{bytes_from_json<11>(j)}; });
+    s.add<system_deposits>(
+        "system_deposits", [](const system_deposits& v, const entity_index&) { return bytes_to_json(v.slots); },
+        [](const json& j, const entity_index&) { return system_deposits{bytes_from_json<11>(j)}; });
     s.add<system_state>(
         "system_state", [](const system_state& v, const entity_index&) { return bytes_to_json(v.bytes); },
         [](const json& j, const entity_index&) { return system_state{bytes_from_json<36>(j)}; });

@@ -215,18 +215,18 @@ screen_action system_screen::update(screen_context& ctx) {
 void system_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& s = env_.world.get<star_system_info>(system_);
-    const auto& occ = env_.world.get<system_occupants>(system_);
+    const auto& occ = env_.world.get<system_deposits>(system_);
     r.clear(0, ctx.colors.background);
     draw_centered(ctx, 8, s.name, ctx.colors.highlight);
     ui::draw_frame(r, {}, {12, 20, 296, 120}, ctx.colors.frame);
     draw_text(ctx, 20, 28, "OWNER: " + race_name(env_.strings, s.race), ctx.colors.text);
     draw_text(ctx, 20, 38, std::string("STATUS: ") + kind_label(s.kind), ctx.colors.text);
     draw_text(ctx, 20, 48, "POSITION: " + std::to_string(s.x) + ", " + std::to_string(s.y) + ", " + std::to_string(s.z), ctx.colors.dim);
-    draw_text(ctx, 20, 62, "IN ORBIT:", ctx.colors.text);
+    draw_text(ctx, 20, 62, "DEPOSITS:", ctx.colors.text);
     int row = 0;
     for (std::size_t i = 0; i < occ.slots.size(); ++i) {
         if (occ.slots[i] == 0xFF) continue;
-        draw_text(ctx, 26 + (row % 2) * 140, 72 + (row / 2) * 9, race_name(env_.strings, occ.slots[i]), race_color(occ.slots[i]));
+        draw_text(ctx, 26 + (row % 2) * 140, 72 + (row / 2) * 9, "TYPE " + std::to_string(occ.slots[i] & 0xF) + ((occ.slots[i] & 0x10) ? " (MINED)" : ""), ctx.colors.text);
         ++row;
     }
     if (row == 0) draw_text(ctx, 26, 72, "NOTHING", ctx.colors.dim);

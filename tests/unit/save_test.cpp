@@ -15,7 +15,7 @@ content::cluster sample_cluster() {
         s.x = static_cast<std::int16_t>(10 * i), s.y = -5, s.z = 40;
         s.race = static_cast<std::uint8_t>(i);
         s.trailer = {1, 0, 0, 0, 0, 2};
-        s.occupants[3] = 4;
+        s.deposits[3] = 4;
         s.state[0] = static_cast<std::uint8_t>(i);
         c.systems.push_back(s);
     }
@@ -33,7 +33,7 @@ TEST(world, spawns_a_cluster_and_a_player) {
     ASSERT_EQ(systems.size(), 3u);
     EXPECT_EQ(r.get<star_system_info>(systems[1]).name, "SYSTEM 1");
     EXPECT_EQ(r.get<star_system_info>(systems[2]).x, 20);
-    EXPECT_EQ(r.get<system_occupants>(systems[0]).slots[3], 4);
+    EXPECT_EQ(r.get<system_deposits>(systems[0]).slots[3], 4);
     EXPECT_EQ(r.get<system_state>(systems[2]).bytes[0], 2);
     const auto player = ensure_player(r, systems[0]);
     EXPECT_EQ(r.get<location>(player).system, systems[0]);
@@ -72,7 +72,7 @@ TEST(save, round_trips_the_world_including_references) {
     EXPECT_EQ(loaded.get<variables>(p).get("gold"), 1234567890123LL);
     // The player's location refers to the third system, whichever entity id it now has.
     EXPECT_EQ(loaded.get<star_system_info>(loaded.get<location>(p).system).name, "SYSTEM 2");
-    EXPECT_EQ(loaded.get<system_occupants>(loaded.get<location>(p).system).slots[3], 4);
+    EXPECT_EQ(loaded.get<system_deposits>(loaded.get<location>(p).system).slots[3], 4);
     // Saving the loaded world gives the same document.
     EXPECT_EQ(save::write_save(loaded, serializers, *h), doc);
 }
@@ -144,10 +144,10 @@ TEST(save, reports_which_component_is_damaged) {
     spawn_cluster(r, sample_cluster());
     const auto serializers = world_serializers();
     auto doc = save::write_save(r, serializers, {});
-    doc["entities"][1]["system_occupants"] = save::json::array({1, 2});  // too short
+    doc["entities"][1]["system_deposits"] = save::json::array({1, 2});  // too short
     entt::registry loaded;
     const auto result = save::read_save(doc, serializers, loaded);
     ASSERT_FALSE(result);
-    EXPECT_NE(result.error().message.find("system_occupants"), std::string::npos);
+    EXPECT_NE(result.error().message.find("system_deposits"), std::string::npos);
     EXPECT_NE(result.error().message.find("entity 1"), std::string::npos);
 }

@@ -12,7 +12,7 @@ namespace starspeed::formats {
 ///   systems (50 bytes): x:i16 y:i16 z:i16, 4 reserved bytes, race:u8, 3 more
 ///                       bytes, name[30] (NUL padded with spaces), 6 trailer bytes
 ///   state (36 bytes):   per-system game state, saved with the game
-///   occupants (11 bytes): the race in each of the system's 11 slots, 0xFF if none
+///   deposits (11 bytes): the 11 resource deposits (0xFF none; low nibble type 0-4, +0x10 mined)
 ///
 /// The file size must be exactly `2 + count * 97`.
 core::result<content::cluster> parse_cluster(core::byte_view file);

@@ -20,8 +20,8 @@ struct star_system {
     std::array<std::uint8_t, 6> trailer{};                ///< the six bytes after the name
     /// 36 bytes of per-system game state (saved with the game; not decoded yet).
     std::array<std::uint8_t, 36> state{};
-    /// What occupies each of the system's 11 slots: a race number, or 0xFF for nothing.
-    std::array<std::uint8_t, 11> occupants{};
+    /// The system's 11 resource deposits: 0xFF for none, otherwise the low nibble is the deposit type (0-4) and +0x10 marks it already mined.
+    std::array<std::uint8_t, 11> deposits{};
 
     /// The last byte of the trailer classifies the system: 2 a home, 1 a colony, 0xFF empty.
     std::uint8_t kind() const { return trailer[5]; }
