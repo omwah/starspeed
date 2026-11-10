@@ -1,0 +1,60 @@
+#pragma once
+
+#include <compare>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/error.h"
+
+namespace starspeed::ext {
+
+/// A semantic version, `major.minor.patch`.
+struct version {
+    std::uint32_t major = 0, minor = 0, patch = 0;
+    friend constexpr auto operator<=>(const version&, const version&) = default;
+};
+
+/// Parses "1", "1.2" or "1.2.3".
+core::result<version> parse_version(std::string_view text);
+std::string to_string(const version& v);
+
+/// How a mod is delivered; see docs/modding.
+enum class mod_kind {
+    static_module,  ///< C++ code linked into the program
+    data,           ///< TOML/JSON overrides and replacement assets only
+    lua,            ///< Lua scripts
+    plugin,         ///< a shared library using the stable C ABI
+};
+
+/// A dependency on another mod, optionally at least a given version.
+struct mod_dependency {
+    std::string id;
+    version minimum;  ///< 0.0.0 means any version
+};
+
+/// The contents of a mod's `mod.toml`:
+///
+///     id = "better-trade"            # required; lower-case letters, digits, '-' and '_'
+///     name = "Better Trade"          # optional display name
+///     version = "1.2.0"              # required
+///     kind = "lua"                   # required: static | data | lua | plugin
+///     entry = "main.lua"             # optional: script, library or module name
+///     depends = ["core-fixes >= 1.0"]   # must be present, and load first
+///     load_after = ["other-mod"]        # soft: load after it if it is present
+///     conflicts = ["old-trade"]         # must not be present together
+struct mod_manifest {
+    std::string id;
+    std::string name;
+    version ver;
+    mod_kind kind = mod_kind::data;
+    std::string entry;
+    std::vector<mod_dependency> depends;
+    std::vector<std::string> load_after;
+    std::vector<std::string> conflicts;
+};
+
+core::result<mod_manifest> parse_manifest(std::string_view toml_text);
+
+}  // namespace starspeed::ext
