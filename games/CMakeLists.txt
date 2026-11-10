@@ -32,7 +32,8 @@ include(embed_text)
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
   starspeed::games::lightspeed::embedded_dialog fel=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/fel.json
   stentor=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/stentor.json
-  lutin=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/lutin.json)
+  lutin=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/lutin.json
+  didin=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/didin.json)
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})

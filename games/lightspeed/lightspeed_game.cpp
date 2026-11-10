@@ -22,6 +22,7 @@ namespace {
 
 /// Race numbers of the species that have a sample conversation.
 constexpr int race_fel = 5;
+constexpr int race_didin = 4;
 constexpr int race_lutin = 6;
 constexpr int race_stentor = 7;
 
@@ -103,7 +104,8 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
         const char* graph;
     };
     for (const auto& t :
-         {talker{race_fel, "fel1.bin", "fel"}, talker{race_lutin, "lutin1.bin", "lutin"},
+         {talker{race_fel, "fel1.bin", "fel"}, talker{race_didin, "didin1.bin", "didin"},
+          talker{race_lutin, "lutin1.bin", "lutin"},
           talker{race_stentor, "stentor1.bin", "stentor"}}) {
         auto bin = files.read(t.file);
         if (!bin)

@@ -279,7 +279,7 @@ TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_th
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
-    for (const char* name : {"fel", "lutin", "stentor"}) {
+    for (const char* name : {"didin", "fel", "lutin", "stentor"}) {
         auto conv = games::dialog::parse_conversation(
             nlohmann::json::parse(games::lightspeed::embedded_dialog(name)));
         ASSERT_TRUE(conv) << name;
