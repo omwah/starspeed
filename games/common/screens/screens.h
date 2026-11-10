@@ -4,6 +4,8 @@
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
+#include "games/common/combat/brood.h"
+#include "games/common/combat/world.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/motion.h"
@@ -151,6 +153,19 @@ private:
     std::size_t option_count_ = 0;
 };
 
+/// The palette a 3D screen runs on. The ship palette owns all 256 colours, so the screen's text
+/// pens are the nearest colours in it to the toolkit's, and the toolkit's palette comes back on
+/// exit.
+struct ship_palette {
+    std::vector<content::rgb> saved;
+    render::color_index text = 0, dim = 0, highlight = 0, frame = 0;
+    bool active = false;
+
+    static int nearest(const content::palette& p, const content::rgb& want);
+    void apply(render::renderer& r, const content::palette& ship, const ui::theme& t);
+    void restore(render::renderer& r);
+};
+
 /// A 3D ship on a black field, turned with the arrow keys; Enter shows the next object of the
 /// catalog.
 class ship_view_screen final : public screen {
@@ -175,8 +190,7 @@ private:
     assets assets_;
     std::size_t object_ = 0;
     std::uint16_t yaw_ = 0x2000, pitch_ = 0x0800;
-    bool palette_set_ = false;
-    std::vector<content::rgb> saved_; ///< the entries the ship palette replaced
+    ship_palette palette_;
     space3d::object_renderer renderer_;
     std::vector<std::uint8_t> picture_;
 };
@@ -213,10 +227,50 @@ private:
     flight::throttle throttle_;
     std::vector<body> bodies_;
     int frame_clock_ = 0;
-    bool palette_set_ = false;
-    std::vector<content::rgb> saved_;
+    ship_palette palette_;
     space3d::object_renderer renderer_;
     std::vector<std::uint8_t> picture_;
+};
+
+/// A practice fight against the first enemy race: fly the player's ship, shoot with Space, and the
+/// enemy ships hunt you by the original's rules (see games/common/combat). Ship colours come from
+/// each side's palette: the player's, with the enemy race's own colours over its top 64 entries.
+class combat_screen final : public screen {
+public:
+    struct assets {
+        ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
+        std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
+        content::palette enemy_palette;                      ///< only entries 192..255 are used
+        std::shared_ptr<const flight::flight_math> math;
+        std::shared_ptr<const combat::hit_boxes> boxes;
+        std::shared_ptr<const combat::brood> brood;
+        std::string enemy_name;
+        int level = 2; ///< which set-up of the enemy fleet
+    };
+    explicit combat_screen(assets a, std::uint32_t seed = 1);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    const combat::world& world() const { return world_; }
+    int hits_taken() const { return hits_; }
+    bool won() const { return won_; }
+    bool lost() const { return lost_; }
+
+private:
+    void frame();
+    assets assets_;
+    core::msc_lcg rng_;
+    combat::world world_;
+    flight::attitude attitude_;
+    flight::throttle throttle_;
+    int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
+    bool won_ = false, lost_ = false;
+    content::palette palette_colours_;
+    ship_palette palette_;
+    space3d::object_renderer renderer_;
+    std::vector<std::uint8_t> picture_;
+    std::vector<flight::turn_rates> pending_;
 };
 
 /// The trading table with one race: the player's items on the left, the race's on the right.

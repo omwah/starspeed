@@ -1,0 +1,270 @@
+#include "games/common/combat/brood.h"
+#include "games/common/combat/world.h"
+
+#include <cmath>
+#include <gtest/gtest.h>
+#include <numbers>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using namespace starspeed::games::combat;
+
+namespace {
+// Synthetic tables with the original's layouts (not its values).
+std::vector<std::uint8_t> sine_table() {
+    std::vector<std::uint8_t> bytes;
+    for (std::size_t i = 0; i < flight::flight_math::table_entries; ++i) {
+        const auto v = static_cast<std::int16_t>(std::lround(
+            32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
+        bytes.push_back(static_cast<std::uint8_t>(v & 0xFF));
+        bytes.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
+    }
+    return bytes;
+}
+
+std::vector<std::uint8_t> trig_tables() {
+    std::vector<std::uint8_t> t(0x3C00, 0);
+    auto put = [&](std::size_t at, int v) {
+        t[at] = static_cast<std::uint8_t>(v);
+        t[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const double pi = std::numbers::pi;
+    for (int i = 0; i < 2048; ++i)
+        put(static_cast<std::size_t>(i) * 2,
+            static_cast<int>(std::lround(32767 * std::sin((i + 0.5) / 2048 * pi / 2))));
+    return t;
+}
+
+// A collision table where every model is one 100-unit box around its centre, for the player's file
+// and for the enemy race 2.
+std::vector<std::uint8_t> box_table() {
+    std::vector<std::uint8_t> d(0x8B2, 0);
+    auto put = [&](std::uint16_t addr, int v) {
+        const std::size_t at = addr - 0x0AEE;
+        d[at] = static_cast<std::uint8_t>(v);
+        d[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const std::uint16_t box = 0x0AEE, pointers = 0x0B86, race_pointers = 0x0C32;
+    const int values[6] = {-50, -50, -50, 100, 100, 100};
+    for (int i = 0; i < 6; ++i)
+        put(static_cast<std::uint16_t>(box + 2 * i), values[i]);
+    put(box + 12, -0x8000);
+    for (int m = 0; m < 128; m += 1) {
+        if (pointers + 2 * m < 0x13A0)
+            put(static_cast<std::uint16_t>(pointers + 2 * m), box);
+    }
+    for (int m = 0; m < 16; ++m)
+        put(static_cast<std::uint16_t>(race_pointers + 2 * m), box);
+    put(0x1376, pointers);
+    put(0x137A + 2 * 2, race_pointers);
+    return d;
+}
+
+// Four ship kinds: the number of guns per kind is the only table that matters here.
+std::vector<std::uint8_t> brood_stats() {
+    std::vector<std::uint8_t> d(0xC0, 0);
+    auto put = [&](std::uint16_t addr, int v) {
+        const std::size_t at = addr - 0x0;
+        d[at] = static_cast<std::uint8_t>(v);
+        d[at + 1] = static_cast<std::uint8_t>(v >> 8);
+    };
+    const int guns[4] = {1, 2, 4, 6}, hull[4] = {100, 200, 400, 800}, speed[4] = {50, 40, 30, 20},
+              turn[4] = {4096, 3072, 2048, 1024};
+    for (int k = 0; k < 4; ++k) {
+        put(static_cast<std::uint16_t>(0xB0 + 2 * k), guns[k]);
+        put(static_cast<std::uint16_t>(0x22 + 2 * k), hull[k]);
+        put(static_cast<std::uint16_t>(0x12 + 2 * k), speed[k]);
+        put(static_cast<std::uint16_t>(0x1A + 2 * k), turn[k]);
+        put(static_cast<std::uint16_t>(0x2A + 2 * k), k);
+        put(static_cast<std::uint16_t>(0x3A + 2 * k), 12);
+        put(static_cast<std::uint16_t>(0x42 + 2 * k), 40);
+    }
+    return d;
+}
+
+struct fixture {
+    flight::flight_math math{sine_table()};
+    space3d::trig trig{trig_tables(), std::array<std::uint16_t, 16>{}};
+    hit_boxes boxes{box_table(), 0x0AEE};
+    core::msc_lcg rng{1};
+    brood fighters{brood_stats()};
+    environment env{&math, &trig, &boxes, &rng, 2, 4, 4};
+    world w{env};
+    fixture() { spawn_player(w); }
+};
+} // namespace
+
+TEST(combat_math, headings_point_the_way_the_axes_say) {
+    using M = flight::flight_math;
+    EXPECT_EQ(M::heading_to(0, 100), 0);
+    EXPECT_EQ(M::heading_to(100, 0), 0x4000);
+    EXPECT_EQ(M::heading_to(0, -100), -0x8000);
+    EXPECT_EQ(M::heading_to(-100, 0), -0x4000);
+    EXPECT_NEAR(M::heading_to(100, 100), 0x2000, 0x100);
+    EXPECT_NEAR(M::heading_to(-100, 100), -0x2000, 0x100);
+}
+
+TEST(combat_math, the_distance_estimate_is_close_and_clamping_limits_a_turn) {
+    using M = flight::flight_math;
+    EXPECT_NEAR(M::distance(3000, 4000), 5000, 150);
+    EXPECT_NEAR(M::distance(-1000, 0), 1000, 20);
+    EXPECT_EQ(M::clamp(5000, 3000), 3000);
+    EXPECT_EQ(M::clamp(-5000, 3000), -3000);
+    EXPECT_EQ(M::clamp(200, 3000), 200);
+}
+
+TEST(combat, steering_turns_at_most_the_turn_rate_spread_over_the_frame) {
+    object o;
+    o.turn_rate = 1000;
+    o.want_yaw = 4000;
+    o.want_pitch = -300;
+    steer(o, 4);
+    EXPECT_EQ(o.heading, 250); // 1000 / 4
+    EXPECT_EQ(o.want_yaw, 3750);
+    EXPECT_EQ(static_cast<std::int16_t>(o.pitch), -75);
+    EXPECT_EQ(o.want_pitch, -225);
+}
+
+TEST(combat, objects_whose_paths_cross_are_found_and_distant_ones_are_not) {
+    object a, b;
+    a.radius = 10, b.radius = 10;
+    a.x = a.previous_x = 0;
+    b.x = b.previous_x = 15;
+    EXPECT_TRUE(paths_cross(a, b));
+    b.x = b.previous_x = 100;
+    EXPECT_FALSE(paths_cross(a, b));
+    b.previous_x = 0; // it came from where `a` is
+    EXPECT_TRUE(paths_cross(a, b));
+}
+
+TEST(combat, a_point_inside_a_models_box_touches_it) {
+    fixture f;
+    object shot, ship;
+    shot.radius = 4;
+    ship.model = 0x100;
+    const auto boxes = f.boxes.boxes_for(ship.model, 2);
+    ASSERT_EQ(boxes.size(), 1u);
+    EXPECT_TRUE(touches(f.math, f.trig, shot, ship, boxes));
+    shot.x = 500;
+    EXPECT_FALSE(touches(f.math, f.trig, shot, ship, boxes));
+}
+
+TEST(combat, a_strong_enough_shot_destroys_a_ship_and_clears_the_fight) {
+    fixture f;
+    const int n = f.fighters.spawn(f.w, 0, 0, 1000, 0);
+    ASSERT_GE(n, 2);
+    auto& ship = f.w.objects[static_cast<std::size_t>(n)];
+    EXPECT_EQ(ship.hull, 100);
+    ship.heading = 0;
+    const int s = f.w.allocate();
+    auto& shot = f.w.objects[static_cast<std::size_t>(s)];
+    shot.set_state(0x101);
+    shot.model = 3;
+    shot.x = shot.previous_x = 0, shot.y = shot.previous_y = 1000, shot.z = shot.previous_z = 0;
+    shot.radius = 4;
+    shot.damage_dealt = 400;
+    shot.timer = 5;
+    f.w.shot_step(s);
+    EXPECT_EQ(ship.state(), 0) << "the ship is gone";
+    EXPECT_EQ(f.w.score, 202) << "the ship's 100 hull doubled, and the 1 of the part riding on it";
+    bool exploded = false, cleared = false;
+    for (const auto& e : f.w.events) {
+        exploded = exploded || e.what == event::kind::ship_destroyed;
+        cleared = cleared || e.what == event::kind::cleared;
+    }
+    EXPECT_TRUE(exploded);
+    EXPECT_TRUE(cleared);
+    bool explosion = false;
+    for (const auto& o : f.w.objects)
+        explosion = explosion || o.state() == 0x8000;
+    EXPECT_TRUE(explosion);
+}
+
+TEST(combat, a_cannon_bolt_wears_a_small_ship_down_but_big_armour_shrugs_it_off) {
+    fixture f;
+    auto fire_at = [&](int kind) {
+        const int n = f.fighters.spawn(f.w, kind, 0, 1000, 0);
+        const int s = f.w.allocate();
+        auto& shot = f.w.objects[static_cast<std::size_t>(s)];
+        shot.set_state(0x101);
+        shot.model = 3;
+        shot.y = shot.previous_y = 1000;
+        shot.radius = 4;
+        shot.damage_dealt = 20;
+        shot.timer = 5;
+        f.w.shot_step(s);
+        return n;
+    };
+    const int small = fire_at(1); // hull 200
+    EXPECT_NE(f.w.objects[static_cast<std::size_t>(small)].state(), 0);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(small)].damage_taken, 20);
+    f.w.remove(small);
+    const int big = fire_at(2); // hull 400: no damage from a bolt this weak
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(big)].damage_taken, 0);
+}
+
+TEST(combat, a_ship_lined_up_on_the_player_stops_and_fires_all_its_guns) {
+    fixture f;
+    const int n =
+        f.fighters.spawn(f.w, 2, 0, -1000, 0); // four guns, 1000 behind the player, facing it
+    auto& ship = f.w.objects[static_cast<std::size_t>(n)];
+    ship.heading = 0;
+    const int before = f.w.count;
+    f.fighters.think(f.w, n, {});
+    EXPECT_EQ(ship.speed, 0);
+    EXPECT_EQ(ship.cooldown, 39); // 40 frames to the next volley, one already gone
+    EXPECT_EQ(f.w.count, before + 4);
+    int shots = 0;
+    for (int i = before; i < f.w.count; ++i)
+        if (f.w.objects[static_cast<std::size_t>(i)].category == 2 &&
+            f.w.objects[static_cast<std::size_t>(i)].owner == 2)
+            ++shots;
+    EXPECT_EQ(shots, 4);
+}
+
+TEST(combat, a_ship_that_is_not_lined_up_closes_in_at_full_speed) {
+    fixture f;
+    const int n = f.fighters.spawn(f.w, 1, 0, -1000, 0);
+    auto& ship = f.w.objects[static_cast<std::size_t>(n)];
+    ship.heading = 0x4000; // looking sideways
+    f.fighters.think(f.w, n, {});
+    EXPECT_EQ(ship.speed, ship.top_speed);
+    EXPECT_EQ(ship.want_yaw, static_cast<std::int16_t>(-0x4000))
+        << "asks to turn back toward the player";
+}
+
+TEST(combat, the_cannon_fires_a_bolt_from_the_players_side) {
+    fixture f;
+    f.w.fire_cannon(0, 0, 800);
+    ASSERT_EQ(f.w.count, 3);
+    const auto& bolt = f.w.objects[2];
+    EXPECT_EQ(bolt.state(), 0x101);
+    EXPECT_EQ(bolt.model, 3);
+    EXPECT_EQ(bolt.speed, 400);
+    EXPECT_EQ(bolt.damage_dealt, 20);
+    EXPECT_NE(bolt.x, 0) << "30 units to one side of the ship";
+}
+
+TEST(combat, an_explosion_runs_through_its_frames) {
+    fixture f;
+    f.w.explode(0);
+    int e = -1;
+    for (int i = 0; i < f.w.count; ++i)
+        if (f.w.objects[static_cast<std::size_t>(i)].state() == 0x8000)
+            e = i;
+    ASSERT_GE(e, 0);
+    EXPECT_EQ(f.w.next_explosion_model(e), 6);
+    EXPECT_EQ(f.w.next_explosion_model(e), 7);
+    for (int i = 0; i < 10; ++i)
+        f.w.next_explosion_model(e);
+    EXPECT_EQ(f.w.next_explosion_model(e), 12) << "it holds the last frame";
+}
+
+TEST(combat, removing_a_ship_takes_its_part_with_it_and_shrinks_the_table) {
+    fixture f;
+    const int n = f.fighters.spawn(f.w, 0, 0, 1000, 0);
+    EXPECT_EQ(f.w.count, 4); // player, cockpit, ship, part
+    f.w.remove(n);
+    EXPECT_EQ(f.w.count, 2);
+}

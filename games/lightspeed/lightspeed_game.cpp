@@ -137,16 +137,19 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     };
     const auto* tables = blob("math.tables");
     const auto* octants = blob("math.octants");
-    const auto* colours = blob("ship.colours");
-    if (!tables || !octants || !colours || octants->empty() || colours->empty())
+    if (!tables || !octants || octants->empty())
         return;
     if (const auto* sine = blob("flight.sine");
         sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
+    if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
+        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], 0x0AEE);
+    if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
+        brood_ = std::make_shared<const combat::brood>((*stats)[0]);
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
         table_bytes.insert(table_bytes.end(), part.begin(), part.end());
-    if (table_bytes.size() < 0x3C00 || (*octants)[0].size() < 32 || (*colours)[0].size() < 256)
+    if (table_bytes.size() < 0x3C00 || (*octants)[0].size() < 32)
         return;
     std::array<std::uint16_t, 16> octant_table{};
     for (std::size_t i = 0; i < 16; ++i)
@@ -178,11 +181,61 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         a.trig = std::make_shared<const space3d::trig>(core::byte_view(table_bytes.data(), 0x3C00),
                                                        octant_table);
         a.palette = pic->palette->colors;
-        std::copy_n((*colours)[0].begin(), 256, a.colours.begin());
+        // In the 256-colour mode a model's colour numbers are palette numbers as they are (the
+        // original's tables that remap them are for its CGA and EGA modes).
+        for (int i = 0; i < 256; ++i)
+            a.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
         a.title = "SHIP";
         ship_assets_ = std::move(a);
         return;
     }
+}
+
+/// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
+/// done.
+std::unique_ptr<ui::screen> lightspeed_game::make_combat() {
+    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_)
+        return nullptr;
+    // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
+    // the single-ship fights (levels 2 and 3) the second.
+    constexpr int level = 2;
+    const std::string stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    auto models_file = files_->read(stem + ".zdt");
+    auto palettes_file = files_->read("pal3d.cat");
+    if (!models_file || !palettes_file)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    auto members = formats::parse_cat(*palettes_file);
+    if (!catalog || !members)
+        return nullptr;
+    std::string wanted = stem + ".pal";
+    for (auto& c : wanted)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    for (const auto& member : *members) {
+        std::string name = member.name;
+        for (auto& c : name)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name != wanted)
+            continue;
+        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
+        if (!pic || !pic->palette)
+            return nullptr;
+        screens::combat_screen::assets a;
+        a.player = *ship_assets_;
+        a.enemy = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        a.enemy_palette = pic->palette->colors;
+        a.math = flight_math_;
+        a.boxes = hit_boxes_;
+        a.brood = brood_;
+        a.enemy_name = "BROOD";
+        a.level = level;
+        return std::make_unique<screens::combat_screen>(std::move(a),
+                                                        static_cast<std::uint32_t>(ticks_ + 7));
+    }
+    return nullptr;
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
@@ -228,7 +281,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                            return loaded ? ui::screen_action::push(std::move(*loaded))
                                          : ui::screen_action::none();
                        }});
-    entries.push_back({label(3), false, nullptr}); // not in this slice
+    entries.push_back(
+        {label(3), hit_boxes_ && brood_ && ship_assets_, [this]() -> ui::screen_action {
+             auto fight = make_combat();
+             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
+         }});
     entries.push_back({label(4), ship_assets_.has_value(), [this]() -> ui::screen_action {
                            auto viewer = make_ship_view();
                            return viewer ? ui::screen_action::push(std::move(viewer))

@@ -4,6 +4,7 @@
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
+#include "games/common/combat/brood.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
@@ -55,6 +56,7 @@ private:
     std::unique_ptr<ui::screen> make_trade(int race);
     std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
+    std::unique_ptr<ui::screen> make_combat();
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
@@ -73,6 +75,8 @@ private:
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
     std::shared_ptr<const flight::flight_math> flight_math_;
+    std::shared_ptr<const combat::hit_boxes> hit_boxes_;
+    std::shared_ptr<const combat::brood> brood_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;
 };

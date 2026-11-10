@@ -18,8 +18,8 @@ struct space_object {
 };
 
 /// Moves a free-flying object along its heading for `ticks` frames: the distance is
-/// `speed * ticks / 32`, split by the pitch into a climb and a level run, and the level run split by
-/// the heading into x and y. The old position is kept as `previous_*`.
+/// `speed * ticks / 32`, split by the pitch into a climb and a level run, and the level run split
+/// by the heading into x and y. The old position is kept as `previous_*`.
 void advance(space_object& object, const flight_math& math, std::int16_t ticks);
 
 /// The throttle setting the ship's speed is heading for, and how to change it.

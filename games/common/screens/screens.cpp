@@ -655,9 +655,44 @@ void conversation_screen::draw(screen_context& ctx) {
 
 namespace starspeed::games::screens {
 
+int ship_palette::nearest(const content::palette& p, const content::rgb& want) {
+    int best = 0, best_distance = 1 << 30;
+    for (int i = 0; i < 256; ++i) {
+        const auto& c = p.colors[static_cast<std::size_t>(i)];
+        const int dr = c.r - want.r, dg = c.g - want.g, db = c.b - want.b;
+        const int d = dr * dr + dg * dg + db * db;
+        if (d < best_distance)
+            best_distance = d, best = i;
+    }
+    return best;
+}
+
+void ship_palette::apply(render::renderer& r, const content::palette& ship, const ui::theme& t) {
+    if (active)
+        return;
+    const auto& now = r.palette().colors;
+    saved.assign(now.begin(), now.end());
+    text = static_cast<render::color_index>(nearest(ship, now[t.text]));
+    dim = static_cast<render::color_index>(nearest(ship, now[t.dim]));
+    highlight = static_cast<render::color_index>(nearest(ship, now[t.highlight]));
+    frame = static_cast<render::color_index>(nearest(ship, now[t.frame]));
+    r.set_palette(0, std::span<const content::rgb>(ship.colors.data(), 256));
+    active = true;
+}
+
+void ship_palette::restore(render::renderer& r) {
+    if (!active)
+        return;
+    r.set_palette(0, std::span<const content::rgb>(saved.data(), saved.size()));
+    active = false;
+}
+
+} // namespace starspeed::games::screens
+
+namespace starspeed::games::screens {
+
 namespace {
 constexpr int view_width = 320, view_height = 150;
-constexpr int first_ui_colour = 240; // the palette entries the screens' own text uses
 } // namespace
 
 ship_view_screen::ship_view_screen(assets a)
@@ -688,11 +723,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         }
     }
     if (ctx.input.pressed("ui.back")) {
-        if (palette_set_) {
-            ctx.renderer.set_palette(0,
-                                     std::span<const content::rgb>(saved_.data(), saved_.size()));
-            palette_set_ = false;
-        }
+        palette_.restore(ctx.renderer);
         return screen_action::pop();
     }
     return screen_action::none();
@@ -700,14 +731,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
 
 void ship_view_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
-    if (!palette_set_) {
-        // The ship palette takes over the entries below the ones the screens' text uses.
-        const auto& current = r.palette().colors;
-        saved_.assign(current.begin(), current.begin() + first_ui_colour);
-        r.set_palette(
-            0, std::span<const content::rgb>(assets_.palette.colors.data(), first_ui_colour));
-        palette_set_ = true;
-    }
+    palette_.apply(r, assets_.palette, ctx.colors);
     r.clear(0, 0);
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     if (object_ < assets_.models->objects.size() &&
@@ -727,10 +751,10 @@ void ship_view_screen::draw(screen_context& ctx) {
     shot.height = view_height;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
-    ui::draw_frame(r, {}, {0, view_height, 320, 50}, ctx.colors.frame);
+    ui::draw_frame(r, {}, {0, view_height, 320, 50}, palette_.frame);
     draw_text(ctx, 8, view_height + 8, assets_.title + " " + std::to_string(object_),
-              ctx.colors.highlight);
-    draw_text(ctx, 8, view_height + 22, "ARROWS TURN   ENTER NEXT   ESC BACK", ctx.colors.dim);
+              palette_.highlight);
+    draw_text(ctx, 8, view_height + 22, "ARROWS TURN   ENTER NEXT   ESC BACK", palette_.dim);
 }
 
 } // namespace starspeed::games::screens
@@ -774,11 +798,7 @@ flight_screen::flight_screen(assets a)
 screen_action flight_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (in.pressed("ui.back")) {
-        if (palette_set_) {
-            ctx.renderer.set_palette(0,
-                                     std::span<const content::rgb>(saved_.data(), saved_.size()));
-            palette_set_ = false;
-        }
+        palette_.restore(ctx.renderer);
         return screen_action::pop();
     }
     // Controls, as the original reads them: each press of a turn key sets one step of turn for this
@@ -816,13 +836,7 @@ screen_action flight_screen::update(screen_context& ctx) {
 
 void flight_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
-    if (!palette_set_) {
-        const auto& current = r.palette().colors;
-        saved_.assign(current.begin(), current.begin() + first_ui_colour);
-        r.set_palette(
-            0, std::span<const content::rgb>(assets_.view.palette.colors.data(), first_ui_colour));
-        palette_set_ = true;
-    }
+    palette_.apply(r, assets_.view.palette, ctx.colors);
     r.clear(0, 0);
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     const auto& t = *assets_.view.trig;
@@ -857,15 +871,15 @@ void flight_screen::draw(screen_context& ctx) {
     shot.height = view_height;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
-    ui::draw_frame(r, {}, {0, view_height, 320, 50}, ctx.colors.frame);
+    ui::draw_frame(r, {}, {0, view_height, 320, 50}, palette_.frame);
     draw_text(ctx, 8, view_height + 6,
               "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " +
                   std::to_string(throttle_.target) + "  HEADING " +
                   std::to_string(attitude_.heading * 360 / 65536),
-              ctx.colors.highlight);
+              palette_.highlight);
     draw_text(ctx, 8, view_height + 18, "ARROWS TURN  SHIFT+ARROWS ROLL  F + = - THROTTLE",
-              ctx.colors.dim);
-    draw_text(ctx, 8, view_height + 30, "ESC LEAVE", ctx.colors.dim);
+              palette_.dim);
+    draw_text(ctx, 8, view_height + 30, "ESC LEAVE", palette_.dim);
 }
 
 } // namespace starspeed::games::screens

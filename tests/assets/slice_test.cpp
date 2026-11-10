@@ -3,11 +3,19 @@
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
 #include "formats/modern/png.h"
+#include "formats/original/cat.h"
 #include "formats/original/dialog_bin.h"
+#include "formats/original/exe.h"
+#include "formats/original/model.h"
+#include "formats/original/packed.h"
+#include "formats/original/pic.h"
+#include "games/common/combat/combat.h"
 #include "games/common/session.h"
+#include "games/common/space3d/object_renderer.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/embedded_dialogs.h"
 #include "games/lightspeed/lightspeed_game.h"
+#include "import/manifest.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -336,4 +344,159 @@ TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_th
                 << name << " state " << id;
         }
     }
+}
+
+// A scripted pilot flies the practice fight: it turns toward the nearest enemy with the arrow keys,
+// holds full throttle and fires. The Brood ships fight back by the original's rules; the test needs
+// the fight to run its course: shots fly, and the pilot's cannon destroys the enemy ships.
+TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_combat_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:up"); // (a line of the game)
+    session.tap("key:up"); // (a line of the game)
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    session.tap("key:f");
+    int destroyed = 0, ticks = 0;
+    bool took_close_shot = false;
+    for (; ticks < 40000 && !fight->won() && !fight->lost(); ++ticks) {
+        const auto& w = fight->world();
+        int best = -1, best_distance = 1 << 30;
+        for (int i = 2; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.state() == 0 || o.category != 5 || o.owner != 2)
+                continue;
+            const int d = std::abs(o.x - w.objects[0].x) + std::abs(o.y - w.objects[0].y) +
+                          std::abs(o.z - w.objects[0].z);
+            if (d < best_distance)
+                best = i, best_distance = d;
+        }
+        if (best < 0)
+            break;
+        if (best_distance < 450 && !took_close_shot) {
+            took_close_shot = true;
+            shot(session, "7_combat_close");
+        }
+        const auto a =
+            games::combat::aim_at(w.objects[0], w.objects[static_cast<std::size_t>(best)]);
+        const auto yaw = static_cast<int>(a.yaw_error), pitch = static_cast<int>(a.pitch_error);
+        if (std::abs(yaw) > 0x0300)
+            session.tap(yaw > 0 ? "key:right" : "key:left");
+        else if (std::abs(pitch) > 0x0300)
+            session.tap(pitch > 0 ? "key:up" : "key:down");
+        else
+            session.tap("key:space");
+        for (const auto& o : w.objects)
+            if (o.state() == 0x8000 && o.cooldown == 0)
+                ++destroyed;
+    }
+    shot(session, "7_combat_end");
+    EXPECT_TRUE(fight->won()) << "the scripted pilot should win";
+    EXPECT_GT(fight->world().score, 0);
+    EXPECT_GT(destroyed, 0) << "the pilot should have destroyed something";
+    std::printf("practice fight: %d ticks, won %d, lost %d, hits %d, score %d\n", ticks,
+                int(fight->won()), int(fight->lost()), fight->hits_taken(), fight->world().score);
+}
+
+// A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
+TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const char* out_dir = std::getenv("STARSPEED_SHOTS");
+    if (!out_dir)
+        GTEST_SKIP() << "STARSPEED_SHOTS not set";
+    auto read = [&](const char* name) {
+        std::ifstream in(dir / name, std::ios::binary);
+        return core::byte_vector((std::istreambuf_iterator<char>(in)), {});
+    };
+    auto exe = read("lightspd.exe");
+    auto prog = formats::build_program_image(exe);
+    ASSERT_TRUE(prog);
+    auto manifest = import::shipped_manifest("lightspeed-1990");
+    ASSERT_TRUE(manifest);
+    auto content = import::extract_content(*prog, *manifest);
+    ASSERT_TRUE(content);
+    core::byte_vector tables;
+    for (const auto& part : content->blobs.at("math.tables"))
+        tables.insert(tables.end(), part.begin(), part.end());
+    std::array<std::uint16_t, 16> octants{};
+    const auto& oct = content->blobs.at("math.octants").at(0);
+    for (int i = 0; i < 16; ++i)
+        octants[static_cast<std::size_t>(i)] =
+            static_cast<std::uint16_t>(oct[2 * i] | oct[2 * i + 1] << 8);
+    const games::space3d::trig trig(tables, octants);
+
+    auto models = formats::unpack_data_file(
+        read(std::getenv("BROOD_FILE") ? std::getenv("BROOD_FILE") : "brood13d.zdt"));
+    ASSERT_TRUE(models);
+    auto catalog = formats::parse_model_catalog(*models);
+    ASSERT_TRUE(catalog);
+    auto cat_bytes = read("pal3d.cat");
+    auto members = formats::parse_cat(cat_bytes);
+    ASSERT_TRUE(members);
+    content::palette palette;
+    for (const auto& want : {"US3D.PAL", "BROOD13D.PAL"}) {
+        for (const auto& m : *members) {
+            std::string name = m.name;
+            for (auto& c : name)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (name != want)
+                continue;
+            auto pic = formats::parse_pic(formats::cat_member(cat_bytes, m));
+            ASSERT_TRUE(pic && pic->palette);
+            for (int i = pic->palette->first; i <= pic->palette->last; ++i)
+                palette.colors[static_cast<std::size_t>(i)] =
+                    pic->palette->colors.colors[static_cast<std::size_t>(i)];
+        }
+    }
+    games::space3d::object_renderer renderer(trig);
+    std::array<std::uint8_t, 256> identity{};
+    for (int i = 0; i < 256; ++i)
+        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    renderer.set_colours(identity);
+    renderer.set_window({0, 0, 319, 199, 160, 100});
+    renderer.set_view(games::space3d::mat3{{{32767, 0, 0}, {0, 32767, 0}, {0, 0, 32767}}}, 0x80,
+                      true);
+    content::image sheet;
+    sheet.width = 4 * 160;
+    sheet.height = 2 * 100;
+    sheet.pixels.assign(static_cast<std::size_t>(sheet.width) * sheet.height, 0);
+    sheet.pal = palette;
+    std::array<std::int16_t, 32> animation{};
+    animation[1] = animation[2] =
+        1; // the ships' lights, as the game sets them when a ship is spawned
+    for (std::size_t k = 0; k < 8 && k < catalog->objects.size(); ++k) {
+        if (catalog->objects[k].detail.empty())
+            continue;
+        std::vector<std::uint8_t> tile(320 * 200, 0);
+        const auto& object = catalog->objects[k];
+        const int radius = object.detail.front().body.radius;
+        renderer.draw({tile.data(), 320}, object, 0, 0,
+                      static_cast<std::int16_t>(-std::max(radius * 3, 64)),
+                      games::space3d::rotation_zyx(trig, 0x2000, 0x0800, 0), animation);
+        for (int y = 0; y < 100; ++y)
+            for (int x = 0; x < 160; ++x)
+                sheet.pixels[static_cast<std::size_t>((k / 4 * 100 + y) * sheet.width +
+                                                      (k % 4) * 160 + x)] =
+                    tile[static_cast<std::size_t>(y * 2 * 320 + x * 2)];
+    }
+    fs::create_directories(out_dir);
+    auto png = formats::encode_png(sheet);
+    ASSERT_TRUE(png);
+    std::ofstream out(fs::path(out_dir) / "brood_models.png", std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png->data()),
+              static_cast<std::streamsize>(png->size()));
 }

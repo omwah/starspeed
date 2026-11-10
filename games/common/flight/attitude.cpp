@@ -7,9 +7,15 @@ namespace starspeed::games::flight {
 namespace {
 using mul = flight_math;
 
-std::int16_t add(int a, int b) { return static_cast<std::int16_t>(a + b); }
-std::int16_t abs16(std::int16_t v) { return v < 0 ? static_cast<std::int16_t>(-v) : v; }
-std::uint16_t half_turn(std::uint16_t v) { return static_cast<std::uint16_t>(v - 0x8000); }
+std::int16_t add(int a, int b) {
+    return static_cast<std::int16_t>(a + b);
+}
+std::int16_t abs16(std::int16_t v) {
+    return v < 0 ? static_cast<std::int16_t>(-v) : v;
+}
+std::uint16_t half_turn(std::uint16_t v) {
+    return static_cast<std::uint16_t>(v - 0x8000);
+}
 
 /// One angle read back from the matrix. `along` and `across` are two matrix elements that are
 /// proportional to the sine and cosine of the angle (scaled by the cosine of the pitch); the one
@@ -44,7 +50,8 @@ void read_angles(attitude& ship, const flight_math& math) {
         if (m[3] < 1 && m[4] < 0)
             ship.heading = half_turn(ship.heading);
         if (0 < m[3] && m[4] < 0)
-            ship.heading = static_cast<std::uint16_t>(-0x8000 - static_cast<std::int16_t>(ship.heading));
+            ship.heading =
+                static_cast<std::uint16_t>(-0x8000 - static_cast<std::int16_t>(ship.heading));
         if (m[3] < 0 && m[4] > 0)
             ship.heading = static_cast<std::uint16_t>(-static_cast<std::int16_t>(ship.heading));
         return;
@@ -71,7 +78,9 @@ matrix rotation(std::int16_t c, std::int16_t s, int axis) {
 }
 } // namespace
 
-matrix identity() { return {0x7FFF, 0, 0, 0, 0x7FFF, 0, 0, 0, 0x7FFF}; }
+matrix identity() {
+    return {0x7FFF, 0, 0, 0, 0x7FFF, 0, 0, 0, 0x7FFF};
+}
 
 matrix matrix_from_angles(const flight_math& math, std::uint16_t heading, std::uint16_t pitch,
                           std::uint16_t roll) {
@@ -108,11 +117,14 @@ void turn(attitude& ship, const flight_math& math, const turn_rates& rates) {
     // Each turn is applied to the matrix as a rotation: about the line of flight first, then the
     // side axis, then the vertical.
     if (rates.roll != 0)
-        ship.orientation = multiply(ship.orientation, rotation(math.cos(rates.roll), math.sin(rates.roll), 2));
+        ship.orientation =
+            multiply(ship.orientation, rotation(math.cos(rates.roll), math.sin(rates.roll), 2));
     if (rates.pitch != 0)
-        ship.orientation = multiply(ship.orientation, rotation(math.cos(rates.pitch), math.sin(rates.pitch), 1));
+        ship.orientation =
+            multiply(ship.orientation, rotation(math.cos(rates.pitch), math.sin(rates.pitch), 1));
     if (rates.yaw != 0)
-        ship.orientation = multiply(ship.orientation, rotation(math.cos(rates.yaw), math.sin(rates.yaw), 0));
+        ship.orientation =
+            multiply(ship.orientation, rotation(math.cos(rates.yaw), math.sin(rates.yaw), 0));
 
     const auto old_heading = static_cast<std::int16_t>(ship.heading);
     const auto old_roll = static_cast<std::int16_t>(ship.roll);
@@ -120,10 +132,12 @@ void turn(attitude& ship, const flight_math& math, const turn_rates& rates) {
     // Away from straight up or down, an angle that jumped nearly half a turn went round the other
     // way: put it back on its old side.
     if (abs16(static_cast<std::int16_t>(ship.pitch)) <= 0x7FF) {
-        const auto d_heading = static_cast<std::int16_t>(old_heading - static_cast<std::int16_t>(ship.heading));
+        const auto d_heading =
+            static_cast<std::int16_t>(old_heading - static_cast<std::int16_t>(ship.heading));
         if (d_heading == -0x8000 || abs16(d_heading) > 0x7000)
             ship.heading = half_turn(ship.heading);
-        const auto d_roll = static_cast<std::int16_t>(old_roll - static_cast<std::int16_t>(ship.roll));
+        const auto d_roll =
+            static_cast<std::int16_t>(old_roll - static_cast<std::int16_t>(ship.roll));
         if (d_roll == -0x8000 || abs16(d_roll) > 0x7000)
             ship.roll = half_turn(ship.roll);
     }

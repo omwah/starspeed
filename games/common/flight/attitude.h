@@ -35,7 +35,8 @@ matrix multiply(const matrix& a, const matrix& b);
 matrix identity();
 
 /// Turns the ship by `rates`: rolls, pitches and yaws its matrix in that order (each only when its
-/// rate is not zero), reads the three angles back from the result and rebuilds the matrix from them.
+/// rate is not zero), reads the three angles back from the result and rebuilds the matrix from
+/// them.
 void turn(attitude& ship, const flight_math& math, const turn_rates& rates);
 
 } // namespace starspeed::games::flight

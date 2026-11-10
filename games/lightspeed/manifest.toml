@@ -108,23 +108,24 @@ offset = 0x3932
 count = 1
 stride = 32
 
-# The colour table that turns a model's colour numbers into palette colours (256 bytes; the last 64 are
-# filled in per race), and the pair of colours each race contributes to it (a word per race).
-[[blob_table]]
-id = "ship.colours"
-offset = 0x155E
-count = 1
-stride = 256
-
-[[blob_table]]
-id = "ship.race_colours"
-offset = 0x166E
-count = 1
-stride = 40
-
 # The sine table flight uses: 257 words, a sine every 1/256 of a turn (the first entry repeated at the end).
 [[blob_table]]
 id = "flight.sine"
 offset = 0x1768
 count = 1
 stride = 514
+
+# The collision boxes of every model (a stretch of the data segment starting at ...: box lists,
+# then a table of pointers to them per model, then one such table per race).
+[[blob_table]]
+id = "combat.hit_boxes"
+offset = 0x0AEE
+count = 1
+stride = 0x8B2
+
+# The first enemy race's ship statistics and weapon layout (tables, one entry per ship kind).
+[[blob_table]]
+id = "combat.brood_stats"
+offset = 0x8300
+count = 1
+stride = 0xC0
