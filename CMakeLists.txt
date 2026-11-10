@@ -19,6 +19,7 @@ include(deps)
 add_subdirectory(third_party)
 add_subdirectory(engine)
 add_subdirectory(games)
+add_subdirectory(app)
 
 if(STARSPEED_BUILD_TESTS)
   enable_testing()

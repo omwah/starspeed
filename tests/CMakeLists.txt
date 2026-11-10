@@ -3,10 +3,10 @@ include(GoogleTest)
 add_executable(starspeed_unit_tests
   smoke/boot_smoke_test.cpp
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
-  unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp
+  unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::import starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed_platform_codes GTest::gtest_main)
+target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::import starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed_platform_codes GTest::gtest_main)
 gtest_discover_tests(starspeed_unit_tests)
 
 if(TARGET starspeed::platform)
@@ -18,3 +18,7 @@ endif()
 add_executable(starspeed_asset_tests assets/asset_decode_test.cpp)
 target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation starspeed::formats starspeed::import starspeed::vfs GTest::gtest_main)
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
+
+add_executable(starspeed_slice_tests assets/slice_test.cpp)
+target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_lightspeed starspeed::formats GTest::gtest_main)
+gtest_discover_tests(starspeed_slice_tests DISCOVERY_MODE PRE_TEST)

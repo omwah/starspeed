@@ -1,0 +1,44 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "content/content.h"
+#include "games/common/ui/screen.h"
+#include "input/input.h"
+#include "render/indexed_renderer.h"
+
+namespace starspeed::games {
+
+/// The running game as far as input and screens go, independent of any window or device: raw
+/// input events go in, a picture comes out. The launcher drives it from SDL; tests drive it directly.
+class session {
+public:
+    session(content::font font, input::bindings bindings);
+
+    ui::screen_stack& screens() { return stack_; }
+    render::indexed_renderer& renderer() { return renderer_; }
+    input::bindings& bindings() { return bindings_; }
+
+    /// Queues an input event for the next tick.
+    void feed(const input::input_event& e) { state_.handle(e); }
+    /// Convenience for tests and scripts: a key press and release ("key:return").
+    void tap(const std::string& code);
+
+    /// One simulation tick: the top screen sees this tick's input.
+    /// @return false when the game has ended (the last screen closed).
+    bool tick();
+
+    /// Draws the current screen and returns the frame.
+    const content::image& draw();
+
+private:
+    content::font font_;
+    input::bindings bindings_;
+    input::input_state state_;
+    ui::theme theme_;
+    render::indexed_renderer renderer_;
+    ui::screen_stack stack_;
+};
+
+}  // namespace starspeed::games

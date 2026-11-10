@@ -1,6 +1,27 @@
 #include "games/common/ui/ui.h"
 
+#include <algorithm>
+
 namespace starspeed::games::ui {
+
+input::bindings default_bindings() {
+    input::bindings b;
+    b.set("ui.up", {"key:up", "pad:dpad_up"});
+    b.set("ui.down", {"key:down", "pad:dpad_down"});
+    b.set("ui.left", {"key:left", "pad:dpad_left"});
+    b.set("ui.right", {"key:right", "pad:dpad_right"});
+    b.set("ui.select", {"key:return", "key:space", "pad:south", "mouse:left"});
+    b.set("ui.back", {"key:escape", "pad:east", "mouse:right"});
+    b.set("game.save", {"key:f5"});
+    b.set("game.load", {"key:f9"});
+    return b;
+}
+
+void install_image_palette(render::renderer& r, const content::image& img) {
+    if (!img.pal) return;
+    const int first = std::clamp(img.pal_first, 0, 255), last = std::clamp(img.pal_last, first, 255);
+    r.set_palette(first, std::span<const content::rgb>(img.pal->colors.data() + first, static_cast<std::size_t>(last - first + 1)));
+}
 
 void install_ui_palette(render::renderer& r) {
     static const content::rgb colors[16] = {

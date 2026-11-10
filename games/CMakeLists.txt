@@ -17,3 +17,22 @@ add_library(starspeed_game_dialog STATIC common/dialog/dialog.cpp)
 add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed::core nlohmann_json::nlohmann_json)
+
+add_library(starspeed_game_screens STATIC common/screens/screens.cpp)
+add_library(starspeed::game_screens ALIAS starspeed_game_screens)
+target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog)
+
+add_library(starspeed_game_session STATIC common/session.cpp)
+add_library(starspeed::game_session ALIAS starspeed_game_session)
+target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input)
+
+include(embed_text)
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
+  starspeed::games::lightspeed::embedded_dialog fel=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/fel.json)
+add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
+add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
+target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_screens starspeed::game_session starspeed::import
+                      starspeed::formats starspeed::vfs starspeed::save)

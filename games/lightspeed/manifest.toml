@@ -58,3 +58,9 @@ count = 4
 id = "animation.file"
 offset = 0x4BC4
 count = 5
+
+# The five entries of the title menu.
+[[string_array]]
+id = "menu.title"
+offset = 0x4A9E
+count = 5

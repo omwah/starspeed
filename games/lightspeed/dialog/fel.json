@@ -1,0 +1,16 @@
+{
+  "_comment": "A sample conversation with the Fel. It holds structure only: every text is a string id of the form <file>#<n>, the n-th readable text in that data file of the user's own game. The variable names are this engine's, not the original's.",
+  "start": "greeting",
+  "nodes": {
+    "greeting": {
+      "text": "fel1.bin#19",
+      "choices": [
+        { "text": "fel1.bin#4", "target": "peace", "effects": [ { "var": "sample.fel.peace_offers", "add": 1 } ] },
+        { "text": "fel1.bin#5", "target": "information" },
+        { "text": "fel1.bin#3" }
+      ]
+    },
+    "peace": { "text": "fel1.bin#24", "next": "greeting" },
+    "information": { "text": "fel1.bin#27", "next": "greeting" }
+  }
+}

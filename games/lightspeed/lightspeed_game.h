@@ -1,0 +1,63 @@
+#pragma once
+
+#include <filesystem>
+#include <map>
+#include <memory>
+
+#include <entt/entt.hpp>
+
+#include "content/content.h"
+#include "content/cluster.h"
+#include "core/error.h"
+#include "games/common/dialog/dialog.h"
+#include "games/common/screens/screens.h"
+#include "import/detect.h"
+#include "save/save.h"
+#include "vfs/vfs.h"
+
+namespace starspeed::games::lightspeed {
+
+/// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
+/// screens built from it. This is the first slice of the game: the title menu, the star
+/// chart of each cluster, system pages, a sample conversation, and saving and loading.
+class lightspeed_game {
+public:
+    /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
+    static core::result<std::unique_ptr<lightspeed_game>> load(const vfs::vfs& files, const std::filesystem::path& save_dir);
+
+    const content::font& font() const { return font_; }
+    const content::string_table& strings() const { return strings_; }
+    entt::registry& world() { return world_; }
+
+    /// The first screen: the title menu.
+    std::unique_ptr<ui::screen> make_title_screen();
+
+    /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
+    std::unique_ptr<ui::screen> start_new_game(int cluster_index);
+
+    /// Saves to / loads from the quick-save file in the save directory.
+    core::result<void> save_game();
+    core::result<std::unique_ptr<ui::screen>> load_game();
+    std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
+    bool has_save() const { return std::filesystem::exists(save_path()); }
+
+private:
+    lightspeed_game() = default;
+    std::shared_ptr<const content::image> backdrop();
+    std::unique_ptr<ui::screen> make_chart();
+    std::unique_ptr<ui::screen> make_conversation(int race);
+
+    const vfs::vfs* files_ = nullptr;
+    std::filesystem::path save_dir_;
+    std::string build_id_;
+    content::font font_;
+    content::string_table strings_;
+    entt::registry world_;
+    save::component_serializers serializers_;
+    std::map<int, std::shared_ptr<const dialog::graph>> conversations_;  // by race number
+    std::shared_ptr<const content::image> backdrop_;
+    int current_cluster_ = 1;
+    std::uint64_t ticks_ = 0;
+};
+
+}  // namespace starspeed::games::lightspeed

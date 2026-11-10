@@ -83,7 +83,11 @@ core::result<content::image> load_pic_image(byte_view file) {
     if (!pic) return std::unexpected(pic.error());
     if (!pic->image) return fail(errc::bad_format, "pic: file contains no image");
     auto img = std::move(*pic->image);
-    if (pic->palette) img.pal = pic->palette->colors;
+    if (pic->palette) {
+        img.pal = pic->palette->colors;
+        img.pal_first = pic->palette->first;
+        img.pal_last = pic->palette->last;
+    }
     return img;
 }
 

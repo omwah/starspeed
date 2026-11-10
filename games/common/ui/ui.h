@@ -22,6 +22,13 @@ struct theme {
     render::color_index background = 241;
 };
 
+/// The bindings the toolkit's actions use by default: arrows and Enter/Escape on the keyboard,
+/// the d-pad and face buttons on a gamepad.
+input::bindings default_bindings();
+
+/// Installs the colours an image defines (its palette range) into the renderer's palette.
+void install_image_palette(render::renderer& r, const content::image& img);
+
 /// Sets palette entries 240..255 to the toolkit colours (and matches `theme`'s defaults).
 void install_ui_palette(render::renderer& r);
 

@@ -565,3 +565,14 @@ TEST(cluster, long_names_are_cut_to_fit_the_field) {
     ASSERT_TRUE(parsed);
     EXPECT_EQ(parsed->systems[0].name.size(), 29u);
 }
+
+TEST(bin, unwrap_text_joins_the_originals_hard_line_breaks) {
+    EXPECT_EQ(formats::unwrap_text("have come\rin peace"), "have come in peace");
+    EXPECT_EQ(formats::unwrap_text("have come\r\nin peace"), "have come in peace");
+    EXPECT_EQ(formats::unwrap_text("treaty guaran-\rtees peace"), "treaty guarantees peace");
+    EXPECT_EQ(formats::unwrap_text("ends with a break\r"), "ends with a break");
+    EXPECT_EQ(formats::unwrap_text("  spaces   collapse  "), "spaces collapse");
+    EXPECT_EQ(formats::unwrap_text("line \r break"), "line break");
+    EXPECT_EQ(formats::unwrap_text(""), "");
+    EXPECT_EQ(formats::unwrap_text("\r\r"), "");
+}

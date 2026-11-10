@@ -4,10 +4,11 @@ A modern C++23 recreation of *Lightspeed* (1990) and *Hyperspeed* (1991) that
 reads the original game files and can be extended through mods. You need your
 own copy of the games; none of their data is included here.
 
-Status: M2 (formats and import) done: the engine reads the original picture,
-animation, font, model, catalog and program files, recognises supported
-releases by hash, extracts text and tables from Lightspeed's program file, and
-can export a modern content pack. No gameplay yet. See `docs/architecture.md`.
+Status: M3 (a vertical slice) done: the engine reads the original files, renders with a
+renderer verified against the original's graphics driver, runs the original animation
+scripts, and plays a thin path through Lightspeed (title menu, star chart, system page,
+a sample conversation, save and load). Trade, flight, combat and Hyperspeed are not
+written yet. See `docs/architecture.md`.
 
 ## Build
 
@@ -32,3 +33,7 @@ Tests that need game files run only when `STARSPEED_DATA` points at them.
     build/dev/tools/starspeed-inspect $STARSPEED_DATA summary  # look inside
 
 See `docs/importing.md` and `docs/formats/original-formats.md`.
+
+## Playing the slice
+
+    build/dev/app/starspeed --data $STARSPEED_DATA     # one Lightspeed directory

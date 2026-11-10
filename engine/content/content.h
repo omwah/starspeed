@@ -47,6 +47,8 @@ struct image {
     pixel_format format = pixel_format::indexed8;
     std::vector<std::uint8_t> pixels;      ///< row-major, top row first
     std::optional<palette> pal;            ///< present for indexed8 images that carry one
+    /// The colours of `pal` that the image actually defines (picture files carry half a palette).
+    int pal_first = 0, pal_last = 255;
 
     int bytes_per_pixel() const { return format == pixel_format::rgba8 ? 4 : 1; }
     bool valid() const {

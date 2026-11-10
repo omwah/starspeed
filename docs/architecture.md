@@ -25,25 +25,28 @@ See `docs/modding/` for the guide (to come).
 
 ## Status
 
-M1 (foundations) and M2 (formats and import) are in place:
+M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in place:
 
 | Library | Contents |
 |---|---|
 | `core` | errors (`result<T>`), byte reader, `wrap`, `fixed`, `angle16`, `rng`, `sim_clock`, SHA-256 |
 | `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods) |
 | `vfs` | layered, case-insensitive file system |
-| `content` | neutral content model: image, palette, font, string table, data tables |
+| `content` | neutral content model: image, palette, font, string table, data tables, clusters |
 | `formats` | decoders for the original formats (`original/`) and a PNG writer (`modern/`) |
 | `import` | release detection by hash, import manifests, content extraction, content-pack exporter |
 | `sim` | EnTT world, named-anchor schedule, exact fixed-step simulation |
 | `input`, `settings` | action bindings, TOML preferences |
+| `render` | `renderer` interface and the indexed 320x200 implementation |
+| `audio` | OPL2 synth on vendored ymfm, `sound_driver` interface |
+| `save` | versioned JSON saves with per-component serializers |
 | `platform` | SDL3 window, input events, gamepads, audio output |
+| `games/common` | animation interpreter, world components, UI toolkit, screens, dialog engine, session |
+| `games/lightspeed` | the Lightspeed pack: manifest, sample conversation, game wiring |
+| `app/starspeed` | the launcher |
 
-Tools: `starspeed-import` (export a content pack) and `starspeed-inspect`
-(look inside a game directory).
+Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
 
-Not done yet: sound-driver tables (with the synthesiser, M3), the 3D model
-structure (with the 3D code), dialogue records (with the dialog engine),
-original save files (M4), and Hyperspeed's import manifest (M5).
-
-Next: M3, the vertical slice.
+Not done yet: trade and the rest of the game rules, the original sound sequencer, the 3D model
+structure, dialogue record tables, original save files (M4), Hyperspeed (M5), data and script mods (M6),
+plugins (M7).
