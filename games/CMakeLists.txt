@@ -29,11 +29,14 @@ target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input)
 
 include(embed_text)
+file(GLOB lightspeed_dialogs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/*.json)
+set(lightspeed_dialog_specs "")
+foreach(path IN LISTS lightspeed_dialogs)
+  get_filename_component(name ${path} NAME_WE)
+  list(APPEND lightspeed_dialog_specs "${name}=${path}")
+endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
-  starspeed::games::lightspeed::embedded_dialog fel=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/fel.json
-  stentor=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/stentor.json
-  lutin=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/lutin.json
-  didin=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/didin.json)
+  starspeed::games::lightspeed::embedded_dialog ${lightspeed_dialog_specs})
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})

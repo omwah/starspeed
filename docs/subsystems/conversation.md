@@ -24,7 +24,7 @@ returns, such as the trade table.
 
 ## Lightspeed
 
-`games/lightspeed/dialog/` holds the Fel, Didin, Lutin and Stentor conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
+`games/lightspeed/dialog/` holds the Fel, Didin, Lutin, Stentor and Balathide conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
 on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade action, a fight
 (sets `hostile`) and the leave path.
 
@@ -36,5 +36,5 @@ on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade 
 - Copy protection is dropped.
 - The entry field is treated as pointer-hotspot metadata, so the menu always starts on option 0.
 - Stentor: the three `gift` actions (score, ship and relations updates the original makes when you accept their offer) and the contact counter are not modelled; the trace records that they happen.
-- The other 15 Lightspeed races and the Hyperspeed races are not converted yet. Races with a `*1.BIN` file have the full conversation (Brood, Cicis, Didin, Fel, Lutin, Stentor); the rest only have `*2.BIN`.
+- The other 14 Lightspeed races and the Hyperspeed races are not converted yet. Races with a `*1.BIN` file have the full conversation (Brood, Cicis, Didin, Fel, Lutin, Stentor); the rest only have `*2.BIN`.
 - Didin: it starts in its second menu once a contact flag is set on a system in view (variable `didin.known`); the game does not set that flag yet, so it always starts in the first menu. Two states run effects that are not decoded (they write to a race record); the graph marks them as `undecoded` actions.

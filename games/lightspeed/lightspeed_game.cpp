@@ -22,9 +22,6 @@ namespace {
 
 /// Race numbers of the species that have a sample conversation.
 constexpr int race_fel = 5;
-constexpr int race_didin = 4;
-constexpr int race_lutin = 6;
-constexpr int race_stentor = 7;
 
 core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
     return files.read(name);
@@ -97,29 +94,27 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     g->font_ = (*fonts)[1];
 
     // The races that can be talked to: each has a dialogue file and a state machine transcribed
-    // from the original.
-    struct talker {
-        int race;
-        const char* file;
-        const char* graph;
-    };
-    for (const auto& t :
-         {talker{race_fel, "fel1.bin", "fel"}, talker{race_didin, "didin1.bin", "didin"},
-          talker{race_lutin, "lutin1.bin", "lutin"},
-          talker{race_stentor, "stentor1.bin", "stentor"}}) {
-        auto bin = files.read(t.file);
+    // from the original; `races.json` lists them.
+    const auto index = nlohmann::json::parse(embedded_dialog("races"), nullptr, false);
+    if (!index.is_array())
+        return fail(errc::bad_format, "dialog/races.json is not a list");
+    for (const auto& entry : index) {
+        const int race = entry.value("race", 0);
+        const std::string file = entry.value("bin", "");
+        const std::string graph = entry.value("graph", "");
+        auto bin = files.read(file);
         if (!bin)
-            continue;
+            continue; // this copy of the game does not have the race's dialogue file
         auto parsed = formats::parse_dialog_bin(*bin);
         if (!parsed)
-            return fail(parsed.error().code, std::string(t.file) + ": " + parsed.error().message);
+            return fail(parsed.error().code, file + ": " + parsed.error().message);
         auto conversation = dialog::parse_conversation(
-            nlohmann::json::parse(embedded_dialog(t.graph), nullptr, false));
+            nlohmann::json::parse(embedded_dialog(graph), nullptr, false));
         if (!conversation)
             return fail(conversation.error().code,
-                        std::string(t.graph) + " conversation: " + conversation.error().message);
-        g->dialog_files_[t.race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
-        g->conversations_[t.race] =
+                        graph + " conversation: " + conversation.error().message);
+        g->dialog_files_[race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        g->conversations_[race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->serializers_ = world_serializers();

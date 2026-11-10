@@ -1,0 +1,7 @@
+[
+ {"race": 4, "graph": "didin", "bin": "didin1.bin"},
+ {"race": 5, "graph": "fel", "bin": "fel1.bin"},
+ {"race": 6, "graph": "lutin", "bin": "lutin1.bin"},
+ {"race": 7, "graph": "stentor", "bin": "stentor1.bin"},
+ {"race": 11, "graph": "balath", "bin": "balath2.bin"}
+]
