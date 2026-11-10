@@ -11,20 +11,7 @@ namespace starspeed::games::ui {
 
 class screen;
 
-/// What a screen asks the stack to do after an update.
-struct screen_action {
-    enum class kind { none, push, pop, replace, quit };
-    kind what = kind::none;
-    std::unique_ptr<screen> next; ///< for push and replace
-
-    static screen_action none() { return {}; }
-    static screen_action pop() { return {kind::pop, nullptr}; }
-    static screen_action quit() { return {kind::quit, nullptr}; }
-    static screen_action push(std::unique_ptr<screen> s) { return {kind::push, std::move(s)}; }
-    static screen_action replace(std::unique_ptr<screen> s) {
-        return {kind::replace, std::move(s)};
-    }
-};
+struct screen_action;
 
 /// What a screen can use while it runs.
 struct screen_context {
@@ -42,6 +29,21 @@ public:
     virtual ~screen() = default;
     virtual screen_action update(screen_context& ctx) = 0;
     virtual void draw(screen_context& ctx) = 0;
+};
+
+/// What a screen asks the stack to do after an update.
+struct screen_action {
+    enum class kind { none, push, pop, replace, quit };
+    kind what = kind::none;
+    std::unique_ptr<screen> next; ///< for push and replace
+
+    static screen_action none() { return {}; }
+    static screen_action pop() { return {kind::pop, nullptr}; }
+    static screen_action quit() { return {kind::quit, nullptr}; }
+    static screen_action push(std::unique_ptr<screen> s) { return {kind::push, std::move(s)}; }
+    static screen_action replace(std::unique_ptr<screen> s) {
+        return {kind::replace, std::move(s)};
+    }
 };
 
 /// The screens on display, topmost first to receive input. Only the top screen is updated and
