@@ -4,7 +4,6 @@
   "dependencies": [
     "gtest",
     "entt",
-    "nlohmann-json",
     "tomlplusplus"
   ],
   "features": {

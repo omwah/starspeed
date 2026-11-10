@@ -1,6 +1,7 @@
 include(GoogleTest)
 
 add_executable(starspeed_unit_tests
+  smoke/boot_smoke_test.cpp
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
   unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp)

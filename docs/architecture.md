@@ -25,4 +25,16 @@ See `docs/modding/` for the guide (to come).
 
 ## Status
 
-M0 (scaffold) is in place. Next: M1 (foundations).
+M1 (foundations) is in place:
+
+| Library | Contents |
+|---|---|
+| `core` | errors (`result<T>`), `wrap`, `fixed`, `angle16`, `rng`, `sim_clock` |
+| `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods) |
+| `vfs` | layered, case-insensitive file system |
+| `content` | neutral content model (image, palette, string table) |
+| `sim` | EnTT world, named-anchor schedule, exact fixed-step simulation |
+| `input`, `settings` | action bindings, TOML preferences |
+| `platform` | SDL3 window, input events, gamepads, audio output |
+
+Next: M2 (original file formats and game detection).
