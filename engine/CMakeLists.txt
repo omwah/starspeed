@@ -2,6 +2,7 @@
 add_subdirectory(core)
 add_subdirectory(vfs)
 add_subdirectory(content)
+add_subdirectory(formats)
 add_subdirectory(ext)
 add_subdirectory(sim)
 add_subdirectory(input)

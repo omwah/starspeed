@@ -55,6 +55,31 @@ struct image {
     }
 };
 
+/// A bitmap font. Glyph shapes are 1 bit per pixel, so a font can be drawn in
+/// any colour and at any scale; a mod can supply one from a PNG strip.
+struct font {
+    int first_char = 0;       ///< code of the first glyph
+    int glyph_count = 0;
+    int height = 0;           ///< rows above the baseline
+    int descender = 0;        ///< extra rows below it
+    int spacing = 0;          ///< blank columns the original adds after each glyph
+    int fixed_width = 0;      ///< advance for every glyph, or 0 if proportional
+    std::vector<std::uint8_t> widths;  ///< per-glyph pixel width (proportional fonts)
+    /// One bitmap per glyph: `rows()` rows of `row_bytes` bytes each, most
+    /// significant bit leftmost.
+    int row_bytes = 1;
+    std::vector<std::vector<std::uint8_t>> glyphs;
+
+    int rows() const { return height + descender; }
+    bool has(int ch) const { return ch >= first_char && ch < first_char + glyph_count; }
+    /// Horizontal advance of `ch` including spacing; 0 for characters not in the font.
+    int advance(int ch) const {
+        if (!has(ch)) return 0;
+        const int w = fixed_width ? fixed_width : widths[static_cast<std::size_t>(ch - first_char)];
+        return w + spacing;
+    }
+};
+
 /// Text keyed by a stable identifier, so dialog graphs and UI can refer to
 /// strings without caring where they came from (the original EXE, a mod).
 class string_table {

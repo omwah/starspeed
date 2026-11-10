@@ -1,0 +1,128 @@
+// Decodes every file of the user's own game copy(ies) with the original-format
+// parsers. Skipped unless STARSPEED_DATA is set to one or more game
+// directories (separated by ':' on Linux, ';' on Windows). Nothing here
+// contains or writes game data.
+#include <gtest/gtest.h>
+
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <sstream>
+
+#include "formats/original/bin.h"
+#include "formats/original/cat.h"
+#include "formats/original/exe.h"
+#include "formats/original/fnt.h"
+#include "formats/original/packed.h"
+#include "formats/original/pan.h"
+#include "formats/original/pic.h"
+#include "vfs/vfs.h"
+
+using namespace starspeed;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::vector<fs::path> game_dirs() {
+    std::vector<fs::path> dirs;
+    const char* env = std::getenv("STARSPEED_DATA");
+    if (!env) return dirs;
+#ifdef _WIN32
+    const char sep = ';';
+#else
+    const char sep = ':';
+#endif
+    std::stringstream ss(env);
+    for (std::string item; std::getline(ss, item, sep);) {
+        if (!item.empty()) dirs.emplace_back(item);
+    }
+    return dirs;
+}
+
+std::string lower_ext(const std::string& path) {
+    const auto dot = path.rfind('.');
+    return dot == std::string::npos ? "" : path.substr(dot);
+}
+
+class assets : public ::testing::TestWithParam<fs::path> {};
+
+// The suite has no instances unless STARSPEED_DATA is set; that is not a failure.
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(assets);
+
+}  // namespace
+
+TEST_P(assets, every_file_decodes) {
+    auto src = vfs::directory_source::open(GetParam());
+    ASSERT_TRUE(src) << src.error().message;
+    vfs::vfs files;
+    files.mount("game", std::move(*src));
+
+    int decoded = 0, empty = 0;
+    std::map<std::string, int> per_kind;
+    for (const auto& path : files.list()) {
+        const auto ext = lower_ext(path);
+        auto data = files.read(path);
+        if (!data) {
+            ADD_FAILURE() << path << ": " << data.error().message;
+            continue;
+        }
+        if (data->empty()) {  // e.g. a zero-byte file shipped by a re-release
+            ++empty;
+            continue;
+        }
+        SCOPED_TRACE(path);
+        if (ext == ".pic") {
+            auto img = formats::load_pic_image(*data);
+            if (!img) { ADD_FAILURE() << img.error().message; continue; }
+            EXPECT_TRUE(img->valid());
+            EXPECT_GT(img->width, 0);
+        } else if (ext == ".pan") {
+            auto pan = formats::parse_pan(*data);
+            if (!pan) { ADD_FAILURE() << pan.error().message; continue; }
+            EXPECT_FALSE(pan->sprites.empty());
+            EXPECT_FALSE(pan->control.empty());
+            for (const auto& s : pan->sprites) EXPECT_TRUE(s.valid());
+        } else if (ext == ".fnt") {
+            auto fonts = formats::parse_fnt(*data);
+            if (!fonts) { ADD_FAILURE() << fonts.error().message; continue; }
+            EXPECT_FALSE(fonts->empty());
+        } else if (ext == ".zdt") {
+            auto out = formats::unpack_data_file(*data);
+            if (!out) { ADD_FAILURE() << out.error().message; continue; }
+            EXPECT_FALSE(out->empty());
+        } else if (ext == ".cat") {
+            auto cat = formats::parse_cat(*data);
+            if (!cat) { ADD_FAILURE() << cat.error().message; continue; }
+            EXPECT_FALSE(cat->empty());
+        } else if (ext == ".bin") {
+            EXPECT_FALSE(formats::find_text_runs(*data).empty());
+        } else if (path == "lightspd.exe" || path == "hyperspd.exe" || path == "hyper.exe") {
+            auto prog = formats::build_program_image(*data);
+            if (!prog) { ADD_FAILURE() << prog.error().message; continue; }
+            EXPECT_GT(prog->dgroup, 0);
+            EXPECT_FALSE(prog->overlays.empty());
+        } else {
+            continue;
+        }
+        ++decoded;
+        ++per_kind[ext.empty() ? "exe" : ext];
+    }
+    for (const auto& [k, n] : per_kind) std::cout << "  " << k << ": " << n << "\n";
+    std::cout << "  decoded " << decoded << " files, " << empty << " empty\n";
+    EXPECT_GT(decoded, 50);
+}
+
+INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),
+                         [](const auto& info) {
+                             std::string n = info.param.filename().string();
+                             for (auto& c : n) {
+                                 if (!std::isalnum(static_cast<unsigned char>(c))) c = '_';
+                             }
+                             return n;
+                         });
+
+// With no game directories the suite above has no instances; say so once.
+TEST(assets_gate, explains_when_nothing_ran) {
+    if (game_dirs().empty()) GTEST_SKIP() << "STARSPEED_DATA is not set";
+}

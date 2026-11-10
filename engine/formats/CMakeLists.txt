@@ -1,0 +1,6 @@
+add_library(starspeed_formats STATIC
+  original/lzw.cpp original/pic.cpp original/fnt.cpp original/packed.cpp original/cat.cpp
+  original/exe.cpp original/pan.cpp original/bin.cpp)
+add_library(starspeed::formats ALIAS starspeed_formats)
+target_include_directories(starspeed_formats PUBLIC ${PROJECT_SOURCE_DIR}/engine)
+target_link_libraries(starspeed_formats PUBLIC starspeed::core starspeed::content)
