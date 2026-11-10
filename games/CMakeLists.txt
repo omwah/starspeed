@@ -41,3 +41,8 @@ add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/trad
 add_library(starspeed::game_trade ALIAS starspeed_game_trade)
 target_include_directories(starspeed_game_trade PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_trade PUBLIC starspeed::core starspeed::save)
+
+add_library(starspeed_game_survey STATIC common/survey/survey.cpp)
+add_library(starspeed::game_survey ALIAS starspeed_game_survey)
+target_include_directories(starspeed_game_survey PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_survey PUBLIC starspeed::core starspeed::save)

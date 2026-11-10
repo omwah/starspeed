@@ -1,0 +1,43 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "save/save.h"
+
+namespace starspeed::games::survey {
+
+/// A system's deposit byte: 0xFF is an empty slot, otherwise the low nibble is the deposit type and
+/// 0x10 is added once the deposit has been mined.
+inline constexpr std::uint8_t no_deposit = 0xFF;
+inline constexpr std::uint8_t mined_marker = 0x10;
+inline constexpr int deposit_type_count = 5;
+inline constexpr int starting_pods = 3;
+
+constexpr bool is_mined(std::uint8_t deposit) { return deposit != no_deposit && deposit >= mined_marker; }
+constexpr int deposit_type(std::uint8_t deposit) { return deposit & 0xF; }
+
+/// What the ship carries for mining. Attached to the player entity.
+struct mining_hold {
+    int pods = starting_pods;
+    std::array<int, deposit_type_count> stock{};  ///< ore taken so far, by deposit type
+};
+
+/// What stands between the player and a mined deposit, checked in this order.
+struct mining_site {
+    bool in_view = true;        ///< the system is on the screen
+    bool is_current = true;     ///< the ship is at that system
+    bool minable = true;        ///< the system's own flag (trailer byte 2) is set
+    std::uint8_t deposit = no_deposit;  ///< the selected slot's byte, or no_deposit if no slot is selected
+};
+
+enum class mine_result { mined, not_in_view, not_here, no_pods, not_minable, no_deposit, already_mined };
+
+/// Tries to mine the selected deposit. On success one pod is used, the stock of that type grows
+/// and `site.deposit` gains the mined marker. Deposit types beyond the five stocks are still
+/// consumed (they add to no stock), as in the original.
+mine_result mine(mining_hold& hold, mining_site& site);
+
+void add_mining_serializer(save::component_serializers& serializers);
+
+}  // namespace starspeed::games::survey

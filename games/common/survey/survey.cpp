@@ -1,0 +1,39 @@
+#include "games/common/survey/survey.h"
+
+#include <algorithm>
+#include <stdexcept>
+#include <vector>
+
+namespace starspeed::games::survey {
+
+using save::entity_index;
+using save::json;
+
+mine_result mine(mining_hold& hold, mining_site& site) {
+    if (!site.in_view) return mine_result::not_in_view;
+    if (!site.is_current) return mine_result::not_here;
+    if (hold.pods < 1) return mine_result::no_pods;
+    if (!site.minable) return mine_result::not_minable;
+    if (site.deposit == no_deposit) return mine_result::no_deposit;
+    if (is_mined(site.deposit)) return mine_result::already_mined;
+    if (const int type = deposit_type(site.deposit); type < deposit_type_count) ++hold.stock[static_cast<std::size_t>(type)];
+    site.deposit = static_cast<std::uint8_t>(site.deposit + mined_marker);
+    --hold.pods;
+    return mine_result::mined;
+}
+
+void add_mining_serializer(save::component_serializers& serializers) {
+    serializers.add<mining_hold>(
+        "mining_hold",
+        [](const mining_hold& h, const entity_index&) { return json{{"pods", h.pods}, {"stock", h.stock}}; },
+        [](const json& j, const entity_index&) {
+            mining_hold h;
+            h.pods = j.at("pods").get<int>();
+            const auto stock = j.at("stock").get<std::vector<int>>();
+            if (stock.size() != h.stock.size()) throw std::runtime_error("mining stock has the wrong length");
+            std::copy(stock.begin(), stock.end(), h.stock.begin());
+            return h;
+        });
+}
+
+}  // namespace starspeed::games::survey
