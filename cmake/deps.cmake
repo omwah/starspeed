@@ -4,7 +4,7 @@ include(FetchContent)
 set(FETCHCONTENT_QUIET ON)
 
 function(starspeed_dep name find_name target git_url git_tag)
-  find_package(${find_name} CONFIG QUIET)
+  find_package(${find_name} CONFIG QUIET GLOBAL)
   if(NOT TARGET ${target})
     message(STATUS "${name}: not found, fetching ${git_tag}")
     FetchContent_Declare(${name} GIT_REPOSITORY ${git_url} GIT_TAG ${git_tag} GIT_SHALLOW ON SYSTEM)
@@ -17,7 +17,7 @@ starspeed_dep(tomlplusplus tomlplusplus tomlplusplus::tomlplusplus
               https://github.com/marzer/tomlplusplus.git v3.4.0)
 
 if(STARSPEED_BUILD_TESTS)
-  find_package(GTest CONFIG QUIET)
+  find_package(GTest CONFIG QUIET GLOBAL)
   if(NOT TARGET GTest::gtest_main)
     message(STATUS "GoogleTest: not found, fetching v1.15.2")
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -28,4 +28,4 @@ if(STARSPEED_BUILD_TESTS)
 endif()
 
 # SDL3 is optional: without it the platform layer and launcher are not built.
-find_package(SDL3 CONFIG QUIET)
+find_package(SDL3 CONFIG QUIET GLOBAL)

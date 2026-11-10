@@ -90,10 +90,9 @@ core::result<byte_vector> decode_lzw(byte_view data, int max_bits) {
 }
 
 byte_vector expand_rle(byte_view data) {
-    byte_vector out;
+    if (data.empty()) return {};
+    byte_vector out(1, data[0]);  // the first byte is always literal
     out.reserve(data.size() * 2);
-    if (data.empty()) return out;
-    out.push_back(data[0]);
     for (std::size_t p = 1; p < data.size(); ++p) {
         if (data[p] != 0x90) {
             out.push_back(data[p]);
