@@ -10,5 +10,6 @@
  {"cluster": 2, "race": 11, "graph": "balath2", "bin": "balath2.bin"},
  {"cluster": 2, "race": 12, "graph": "dacian2", "bin": "dacian2.bin"},
  {"cluster": 2, "race": 14, "graph": "halicot2", "bin": "halicot2.bin"},
+ {"cluster": 2, "race": 15, "graph": "jot2", "bin": "jot2.bin"},
  {"cluster": 2, "race": 18, "graph": "vort2", "bin": "vort2.bin"}
 ]

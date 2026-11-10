@@ -24,7 +24,7 @@ returns, such as the trade table.
 
 ## Lightspeed
 
-`games/lightspeed/dialog/` holds the Fel, Didin, Lutin, Stentor, Cicisbeo (both clusters), Acari, Automata, Balathide, Dacians, Halicot and Vorticella conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
+`games/lightspeed/dialog/` holds the Fel, Didin, Lutin, Stentor, Cicisbeo (both clusters), Acari, Automata, Balathide, Dacians, Halicot, Jot and Vorticella conversations (each compared with the original over 2,500 seeded runs). The Fel one The start state depends on the treaty and
 on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade action, a fight
 (sets `hostile`) and the leave path.
 
@@ -36,7 +36,7 @@ on standing (bands 7-12, 13-18, 19-24); there are two information hubs, a trade 
 - Copy protection is dropped.
 - The entry field is treated as pointer-hotspot metadata, so the menu always starts on option 0.
 - Stentor: the three `gift` actions (score, ship and relations updates the original makes when you accept their offer) and the contact counter are not modelled; the trace records that they happen.
-- Not converted yet: Brood (both clusters), Athdalde, Dignee, Jot, Monad, Venge and the Hyperspeed races.
+- Not converted yet: Brood (both clusters), Athdalde, Dignee, Monad, Venge and the Hyperspeed races.
   Brood cluster 2 chooses between four sub-menus by a flag byte that takes more than two values;
   Athdalde starts by picking a random system with the game's generator.
 - Where the original reads the music variant from a memory byte the graph says `music_var`; where a
