@@ -19,4 +19,7 @@ mat3 multiply(const mat3& a, const mat3& b);
 
 mat3 transpose(const mat3& m);
 
+/// The full 32-bit products of `v * m` (no rounding to Q15): out[c] = sum over r of v[r] * m[r][c].
+std::array<std::int32_t, 3> products(const vec3& v, const mat3& m);
+
 } // namespace starspeed::games::space3d

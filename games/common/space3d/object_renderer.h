@@ -1,0 +1,69 @@
+#pragma once
+
+#include "formats/original/model.h"
+#include "games/common/space3d/matrix.h"
+#include "games/common/space3d/trig.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace starspeed::games::space3d {
+
+/// The drawing area: 8-bit pixels, `pitch` bytes per row.
+struct frame_surface {
+    std::uint8_t* pixels = nullptr;
+    int pitch = 320;
+};
+
+/// The window the 3D view is clipped to (inclusive), and where its centre is.
+struct view_window {
+    int left = 0, top = 0, right = 319, bottom = 199;
+    int centre_x = 160, centre_y = 100;
+};
+
+/// Rotation matrices from three angles, as the original builds them (the two axis orders).
+mat3 rotation_zyx(const trig& t, std::uint16_t a, std::uint16_t b, std::uint16_t c);
+mat3 rotation_xyz(const trig& t, std::uint16_t a, std::uint16_t b, std::uint16_t c);
+
+/// Draws the game's 3D objects: ships, planets, stations. It reproduces the original software
+/// renderer step by step: culling, part matrices, face visibility and lighting, vertex transform
+/// and projection, edge clipping (16 and 32 bit), polygon fill and lines, so pictures come out
+/// pixel for pixel.
+class object_renderer {
+public:
+    explicit object_renderer(const trig& t) : trig_(&t) {}
+
+    /// The view: camera orientation (Q15) and zoom, as the game sets them once per frame.
+    /// `wide_pixels` is the aspect correction flag (pixels taller than wide).
+    void set_view(const mat3& camera, int zoom, bool wide_pixels);
+    void set_window(const view_window& w) { window_ = w; }
+    /// The light direction in camera space (the game uses (-36, 36, 36)).
+    void set_light(std::int16_t x, std::int16_t y, std::int16_t z) { light_ = {x, y, z}; }
+    /// What a face's colour index in a model's drawing list means on screen.
+    void set_colours(const std::array<std::uint8_t, 256>& table) { colours_ = table; }
+    /// Shaded colours (the VGA ramps) rather than flat ones.
+    void set_shading(bool on) { shaded_ = on; }
+
+    /// Draws object `object` of `catalog` at the camera-relative position (x, y, z) with
+    /// orientation `orientation`; `animation` holds the signed values models use for moving parts
+    /// and optional surfaces (indexed by slot).
+    void draw(frame_surface target, const formats::model_object& object, std::int16_t x,
+              std::int16_t y, std::int16_t z, const mat3& orientation,
+              std::span<const std::int16_t> animation);
+
+private:
+    struct edge_record;
+    struct impl;
+    const trig* trig_;
+    mat3 view_{};
+    std::int32_t zoom_limit_ = 0;
+    bool wide_pixels_ = false;
+    view_window window_{};
+    vec3 light_{-36, 36, 36};
+    std::array<std::uint8_t, 256> colours_{};
+    bool shaded_ = true;
+};
+
+} // namespace starspeed::games::space3d

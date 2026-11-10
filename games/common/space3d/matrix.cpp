@@ -35,6 +35,17 @@ mat3 multiply(const mat3& a, const mat3& b) {
     return out;
 }
 
+std::array<std::int32_t, 3> products(const vec3& v, const mat3& m) {
+    std::array<std::int32_t, 3> out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        std::uint32_t sum = 0;
+        for (std::size_t r = 0; r < 3; ++r)
+            sum += product(v[r], m[r][c]);
+        out[c] = static_cast<std::int32_t>(sum);
+    }
+    return out;
+}
+
 mat3 transpose(const mat3& m) {
     mat3 out{};
     for (std::size_t r = 0; r < 3; ++r)

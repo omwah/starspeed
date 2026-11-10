@@ -93,3 +93,64 @@ TEST(matrix, transposing_twice_returns_the_matrix) {
     EXPECT_EQ(transpose(transpose(m)), m);
     EXPECT_EQ(transpose(m)[0][1], 4);
 }
+
+// ------------------------------------------------------------------------------ object renderer
+
+#include "formats/original/model.h"
+#include "games/common/space3d/object_renderer.h"
+
+namespace {
+
+// A catalog with one object: a triangle facing the camera, drawn with colour index 2.
+std::vector<std::uint8_t> triangle_object() {
+    std::vector<std::uint8_t> d;
+    auto w16 = [&](int v) {
+        d.push_back(static_cast<std::uint8_t>(v)), d.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    auto w32 = [&](std::int32_t v) { w16(v & 0xFFFF), w16((v >> 16) & 0xFFFF); };
+    w16(1), w16(4);
+    w16(0x8001), w16(8);
+    w16(50), w16(1), w16(3), w16(1);
+    w16(0), w16(0), w16(32), w32(-1000);
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2);
+    w16(100), w16(0), w16(0);
+    w16(0), w16(100), w16(0);
+    w16(-100), w16(-100), w16(0);
+    w16(3);
+    w16(0 | 1 << 8), w16(1 | 2 << 8), w16(2 | 0 << 8);
+    w16(static_cast<int>(d.size()) + 2);
+    d.push_back(3), d.push_back(0), d.push_back(1), d.push_back(2), d.push_back(2);
+    d.push_back(0xFF);
+    return d;
+}
+
+} // namespace
+
+TEST(object_renderer, draws_a_visible_triangle_and_nothing_when_it_is_behind_the_camera) {
+    using namespace starspeed;
+    const auto bytes = triangle_object();
+    auto catalog = formats::parse_model_catalog(bytes);
+    ASSERT_TRUE(catalog);
+    auto tables = make_tables();
+    std::array<std::uint16_t, 16> octants{};
+    const trig t(tables, octants);
+    object_renderer renderer(t);
+    const mat3 identity{{{32767, 0, 0}, {0, 32767, 0}, {0, 0, 32767}}};
+    std::array<std::uint8_t, 256> colours{};
+    colours[2] = 0x20;
+    renderer.set_view(identity, 0x80, true);
+    renderer.set_window({0, 0, 319, 199, 159, 99});
+    renderer.set_colours(colours);
+    renderer.set_shading(false);
+    std::vector<std::uint8_t> picture(320 * 200, 0);
+    const std::vector<std::int16_t> anim(32);
+    renderer.draw({picture.data(), 320}, catalog->objects[0], 0, 0, -400, identity, anim);
+    const auto lit = std::count(picture.begin(), picture.end(), std::uint8_t{0});
+    EXPECT_LT(lit, 320 * 200); // something was drawn...
+    EXPECT_NE(std::count(picture.begin(), picture.end(), std::uint8_t{0x20}),
+              0); // ...in the model's colour
+    std::fill(picture.begin(), picture.end(), std::uint8_t{0});
+    renderer.draw({picture.data(), 320}, catalog->objects[0], 0, 0, 400, identity,
+                  anim); // behind the camera
+    EXPECT_EQ(std::count(picture.begin(), picture.end(), std::uint8_t{0}), 320 * 200);
+}
