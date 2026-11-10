@@ -1,0 +1,1118 @@
+{
+ "_comment": "The Stentor conversation, transcribed from the original's race overlay. Structure only: nodes are numbers in STENTOR1.BIN, whose texts come from the player's own copy. The 'gift' actions stand for effects not decoded yet.",
+ "bin": "stentor1.bin",
+ "on_start": [
+  "race_events"
+ ],
+ "start": [
+  {
+   "state": "s1"
+  }
+ ],
+ "states": {
+  "s1": {
+   "node": 0,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "choices": [
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ]
+  },
+  "s2": {
+   "node": 1,
+   "entry": 1,
+   "music": 1,
+   "remember": true,
+   "choices": [
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    }
+   ]
+  },
+  "s3": {
+   "remember": true,
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "saved.byte_j",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s3a"
+    },
+    {
+     "target": "s3b"
+    }
+   ]
+  },
+  "s3a": {
+   "node": 2,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub0"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s3a"
+    },
+    {
+     "target": "s3a"
+    },
+    {
+     "target": "s3a"
+    }
+   ]
+  },
+  "s3b": {
+   "node": 11,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub0"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s3b"
+    },
+    {
+     "target": "s3b"
+    },
+    {
+     "target": "s3b"
+    },
+    {
+     "target": "s3b"
+    }
+   ]
+  },
+  "s4": {
+   "node": 3,
+   "entry": 1,
+   "music": 1,
+   "remember": true,
+   "choices": [
+    {
+     "target": "done"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    }
+   ]
+  },
+  "s5": {
+   "node": 4,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "choices": [
+    {
+     "target": "gift"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ]
+  },
+  "s6": {
+   "node": 12,
+   "entry": 1,
+   "music": 0,
+   "remember": true,
+   "choices": [
+    {
+     "target": "s2"
+    },
+    {
+     "target": "trade"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "done"
+    },
+    {
+     "target": "fight"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ]
+  },
+  "gift": {
+   "on_enter": [
+    {
+     "var": "saved.byte_j",
+     "set": 1
+    },
+    {
+     "var": "race.23.standing",
+     "set": 1
+    }
+   ],
+   "actions": [
+    "gift:1",
+    "gift:2",
+    "gift:3"
+   ],
+   "switch": [
+    {
+     "target": "done"
+    }
+   ]
+  },
+  "trade": {
+   "actions": [
+    "trade"
+   ],
+   "switch": [
+    {
+     "target": "$previous"
+    }
+   ]
+  },
+  "fight": {
+   "on_enter": [
+    {
+     "var": "hostile",
+     "set": 2
+    }
+   ],
+   "switch": [
+    {
+     "target": "done"
+    }
+   ]
+  },
+  "done": {
+   "end": true
+  },
+  "hub0": {
+   "node": 5,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub0"
+    },
+    {
+     "target": "hub0"
+    }
+   ]
+  },
+  "hub1": {
+   "node": 6,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub1"
+    },
+    {
+     "target": "hub1"
+    }
+   ]
+  },
+  "hub2": {
+   "node": 7,
+   "entry": 2,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub2"
+    },
+    {
+     "target": "hub2"
+    }
+   ]
+  },
+  "hub3": {
+   "node": 8,
+   "entry": 3,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub3"
+    },
+    {
+     "target": "hub3"
+    }
+   ]
+  },
+  "hub4": {
+   "node": 9,
+   "entry": 4,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub4"
+    },
+    {
+     "target": "hub4"
+    }
+   ]
+  },
+  "hub5": {
+   "node": 10,
+   "entry": 5,
+   "music": 0,
+   "choices": [
+    {
+     "target": "hub1",
+     "effects": [
+      {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.24.f14",
+       "set": 1
+      },
+      {
+       "var": "race.26.f0c",
+       "set": 1
+      },
+      {
+       "var": "race.28.fights_2",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      },
+      {
+       "var": "race.23.f11",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.25.f09",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.27.standing",
+       "copy": "emptied_mark.2"
+      },
+      {
+       "var": "race.28.f16",
+       "copy": "emptied_mark.2"
+      }
+     ]
+    },
+    {
+     "target": "hub2",
+     "effects": [
+      {
+       "var": "race.3.met",
+       "set": 1
+      },
+      {
+       "var": "row.0.17",
+       "set": 1
+      },
+      {
+       "var": "race.30.f0e",
+       "copy": "emptied_mark.3"
+      }
+     ]
+    },
+    {
+     "target": "hub3",
+     "effects": [
+      {
+       "var": "race.5.met",
+       "set": 1
+      },
+      {
+       "var": "row.5.2",
+       "set": 1
+      },
+      {
+       "var": "row.7.6",
+       "set": 1
+      },
+      {
+       "var": "row.3.16",
+       "copy": "emptied_mark.5"
+      },
+      {
+       "var": "row.5.20",
+       "copy": "emptied_mark.5"
+      }
+     ]
+    },
+    {
+     "target": "hub4",
+     "effects": [
+      {
+       "var": "race.6.met",
+       "set": 1
+      },
+      {
+       "var": "row.9.10",
+       "set": 1
+      },
+      {
+       "var": "row.11.14",
+       "set": 1
+      },
+      {
+       "var": "row.13.18",
+       "set": 1
+      },
+      {
+       "var": "row.8.1",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.10.5",
+       "copy": "emptied_mark.6"
+      },
+      {
+       "var": "row.12.9",
+       "copy": "emptied_mark.6"
+      }
+     ]
+    },
+    {
+     "target": "hub5",
+     "effects": []
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "hub5"
+    },
+    {
+     "target": "hub5"
+    }
+   ]
+  }
+ }
+}

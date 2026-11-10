@@ -3,8 +3,10 @@
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
 #include "formats/modern/png.h"
+#include "formats/original/dialog_bin.h"
 #include "games/common/session.h"
 #include "games/common/world/components.h"
+#include "games/lightspeed/embedded_dialogs.h"
 #include "games/lightspeed/lightspeed_game.h"
 
 #include <cstdlib>
@@ -269,4 +271,31 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     EXPECT_EQ(cargo2.goods.count(wanted), 1);
     EXPECT_EQ(cargo2.goods.count(games::trade::currency_item), 15 - pay);
     fs::remove_all(save_dir);
+}
+
+TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_the_dialogue_files) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    for (const char* name : {"fel", "stentor"}) {
+        auto conv = games::dialog::parse_conversation(
+            nlohmann::json::parse(games::lightspeed::embedded_dialog(name)));
+        ASSERT_TRUE(conv) << name;
+        auto bytes = (*src)->read(conv->bin);
+        ASSERT_TRUE(bytes) << conv->bin;
+        auto bin = formats::parse_dialog_bin(*bytes);
+        ASSERT_TRUE(bin) << conv->bin;
+        for (const int node : games::dialog::conversation_runner::nodes_used(*conv))
+            ASSERT_LT(static_cast<std::size_t>(node), bin->nodes.size())
+                << name << " node " << node;
+        for (const auto& [id, st] : conv->states) {
+            if (st.node < 0 || st.continue_to != "")
+                continue;
+            // Every option the file offers for a node leads somewhere.
+            EXPECT_GE(st.choices.size(), bin->option_count(static_cast<std::size_t>(st.node)))
+                << name << " state " << id;
+        }
+    }
 }

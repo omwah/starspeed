@@ -22,6 +22,7 @@ namespace {
 
 /// Race numbers of the species that have a sample conversation.
 constexpr int race_fel = 5;
+constexpr int race_stentor = 7;
 
 core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
     return files.read(name);
@@ -93,20 +94,28 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
 
-    // The Fel's conversation: its dialogue file, and the state machine transcribed from the
-    // original.
-    if (auto bin = files.read("fel1.bin")) {
+    // The races that can be talked to: each has a dialogue file and a state machine transcribed
+    // from the original.
+    struct talker {
+        int race;
+        const char* file;
+        const char* graph;
+    };
+    for (const auto& t :
+         {talker{race_fel, "fel1.bin", "fel"}, talker{race_stentor, "stentor1.bin", "stentor"}}) {
+        auto bin = files.read(t.file);
+        if (!bin)
+            continue;
         auto parsed = formats::parse_dialog_bin(*bin);
         if (!parsed)
-            return fail(parsed.error().code, "fel1.bin: " + parsed.error().message);
-        g->dialog_files_[race_fel] =
-            std::make_shared<const formats::dialog_bin>(std::move(*parsed));
-        const auto text = embedded_dialog("fel");
-        auto conversation = dialog::parse_conversation(nlohmann::json::parse(text, nullptr, false));
+            return fail(parsed.error().code, std::string(t.file) + ": " + parsed.error().message);
+        auto conversation = dialog::parse_conversation(
+            nlohmann::json::parse(embedded_dialog(t.graph), nullptr, false));
         if (!conversation)
             return fail(conversation.error().code,
-                        "Fel conversation: " + conversation.error().message);
-        g->conversations_[race_fel] =
+                        std::string(t.graph) + " conversation: " + conversation.error().message);
+        g->dialog_files_[t.race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        g->conversations_[t.race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->serializers_ = world_serializers();
@@ -214,7 +223,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
                         : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
                 return nullptr;
             }
-            if (action == "trade:fel")
+            if (action.starts_with("trade"))
                 return make_trade(race);
             return nullptr;
         });
