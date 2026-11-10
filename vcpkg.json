@@ -1,0 +1,14 @@
+{
+  "name": "starspeed",
+  "version-string": "0.0.1",
+  "dependencies": [
+    "gtest",
+    "entt",
+    "nlohmann-json",
+    "tomlplusplus"
+  ],
+  "features": {
+    "platform": { "description": "SDL3 window/audio/input", "dependencies": ["sdl3"] },
+    "lua":      { "description": "Lua 5.4 scripting (M6)",   "dependencies": ["lua", "sol2"] }
+  }
+}
