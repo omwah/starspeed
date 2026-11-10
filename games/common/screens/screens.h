@@ -5,6 +5,8 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/flight/attitude.h"
+#include "games/common/flight/motion.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -98,7 +100,8 @@ public:
     /// Makes the ship viewer, or null if there are no models.
     using ship_factory = std::function<std::unique_ptr<screen>()>;
     system_screen(environment env, entt::entity system, talk_factory talk,
-                  trade_factory trade = nullptr, ship_factory ships = nullptr);
+                  trade_factory trade = nullptr, ship_factory ships = nullptr,
+                  ship_factory flight = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -108,7 +111,7 @@ private:
     entt::entity system_;
     talk_factory talk_;
     trade_factory trade_;
-    ship_factory ships_;
+    ship_factory ships_, flight_;
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
     int owner_ = 0;
@@ -174,6 +177,42 @@ private:
     std::uint16_t yaw_ = 0x2000, pitch_ = 0x0800;
     bool palette_set_ = false;
     std::vector<content::rgb> saved_; ///< the entries the ship palette replaced
+    space3d::object_renderer renderer_;
+    std::vector<std::uint8_t> picture_;
+};
+
+/// Flying a ship through space: the pilot turns with the arrow keys (Shift rolls), `F` sets full
+/// throttle, `=` and `-` change it by ten, and a few objects drift in the dark to fly past. Turning
+/// and movement are the original's (see games/common/flight); the ship's top speed, the frame rate
+/// and the scene are stand-ins until those parts of the original are decoded.
+class flight_screen final : public screen {
+public:
+    struct assets {
+        ship_view_screen::assets view;
+        std::shared_ptr<const flight::flight_math> math;
+    };
+    explicit flight_screen(assets a);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    const flight::space_object& ship() const { return ship_; }
+    const flight::attitude& attitude() const { return attitude_; }
+    std::int16_t throttle() const { return throttle_.target; }
+
+private:
+    struct body {
+        std::size_t model;
+        std::int16_t x, y, z;
+    };
+    assets assets_;
+    flight::space_object ship_;
+    flight::attitude attitude_;
+    flight::throttle throttle_;
+    std::vector<body> bodies_;
+    int frame_clock_ = 0;
+    bool palette_set_ = false;
+    std::vector<content::rgb> saved_;
     space3d::object_renderer renderer_;
     std::vector<std::uint8_t> picture_;
 };

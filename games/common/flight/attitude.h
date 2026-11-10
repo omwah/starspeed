@@ -1,0 +1,41 @@
+#pragma once
+
+#include "games/common/flight/flight_math.h"
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::flight {
+
+/// A 3x3 rotation matrix in Q15, row by row.
+using matrix = std::array<std::int16_t, 9>;
+
+/// Where a ship points: three angles plus the matrix the turns are accumulated in. The angles are
+/// derived from the matrix after every turn, and the matrix is rebuilt from the angles, which keeps
+/// rounding errors from piling up.
+struct attitude {
+    matrix orientation{};
+    std::uint16_t heading = 0, pitch = 0, roll = 0;
+};
+
+/// How far the pilot is turning during one tick, as angles: left/right (`yaw`), up/down (`pitch`)
+/// and about the line of flight (`roll`). All zero when no control is held.
+struct turn_rates {
+    std::uint16_t yaw = 0, pitch = 0, roll = 0;
+};
+
+/// The matrix for the given angles.
+matrix matrix_from_angles(const flight_math& math, std::uint16_t heading, std::uint16_t pitch,
+                          std::uint16_t roll);
+
+/// `a * b` in Q15, summing the three rounded products of each element in 16 bits.
+matrix multiply(const matrix& a, const matrix& b);
+
+/// The identity (32767 on the diagonal).
+matrix identity();
+
+/// Turns the ship by `rates`: rolls, pitches and yaws its matrix in that order (each only when its
+/// rate is not zero), reads the three angles back from the result and rebuilds the matrix from them.
+void turn(attitude& ship, const flight_math& math, const turn_rates& rates);
+
+} // namespace starspeed::games::flight

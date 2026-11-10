@@ -140,6 +140,9 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     const auto* colours = blob("ship.colours");
     if (!tables || !octants || !colours || octants->empty() || colours->empty())
         return;
+    if (const auto* sine = blob("flight.sine"); sine && !sine->empty() &&
+                                                   (*sine)[0].size() >= flight::flight_math::table_bytes)
+        flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
         table_bytes.insert(table_bytes.end(), part.begin(), part.end());
@@ -180,6 +183,13 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         ship_assets_ = std::move(a);
         return;
     }
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    return std::make_unique<screens::flight_screen>(
+        screens::flight_screen::assets{*ship_assets_, flight_math_});
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
@@ -262,7 +272,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
             return std::make_unique<screens::system_screen>(
                 screens::environment{world_, strings_}, system,
                 [this](int race) { return make_conversation(race); },
-                [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); });
+                [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); },
+                [this] { return make_flight(); });
         },
         [this] { (void)save_game(); });
 }

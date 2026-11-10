@@ -15,6 +15,14 @@ input::bindings default_bindings() {
     b.set("trade.accept", {"key:a", "pad:north"});
     b.set("trade.cancel", {"key:c", "pad:west"});
     b.set("trade.category", {"key:tab", "pad:right_shoulder"});
+    b.set("flight.pitch_up", {"key:up", "key:keypad_8"});
+    b.set("flight.pitch_down", {"key:down", "key:keypad_2"});
+    b.set("flight.left", {"key:left", "key:keypad_4"});
+    b.set("flight.right", {"key:right", "key:keypad_6"});
+    b.set("flight.shift", {"key:left_shift", "key:right_shift"});
+    b.set("flight.throttle_full", {"key:f", "key:+"});
+    b.set("flight.throttle_up", {"key:=", "key:keypad_+"});
+    b.set("flight.throttle_down", {"key:_", "key:keypad__"});
     b.set("game.save", {"key:f5"});
     b.set("game.load", {"key:f9"});
     return b;

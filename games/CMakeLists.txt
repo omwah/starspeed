@@ -21,7 +21,7 @@ target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed:
 add_library(starspeed_game_screens STATIC common/screens/screens.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::formats)
+target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::formats)
 
 add_library(starspeed_game_session STATIC common/session.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)
@@ -57,3 +57,8 @@ add_library(starspeed_game_space3d STATIC common/space3d/trig.cpp common/space3d
 add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)
 target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)
+
+add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp)
+add_library(starspeed::game_flight ALIAS starspeed_game_flight)
+target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)

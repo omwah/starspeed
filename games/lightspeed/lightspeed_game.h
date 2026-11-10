@@ -54,6 +54,7 @@ private:
                            std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int race);
     std::unique_ptr<ui::screen> make_ship_view();
+    std::unique_ptr<ui::screen> make_flight();
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
@@ -71,6 +72,7 @@ private:
     std::shared_ptr<const content::image> backdrop_;
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
+    std::shared_ptr<const flight::flight_math> flight_math_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;
 };

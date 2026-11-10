@@ -154,7 +154,22 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 
     // VIEW SHIP: the 3D viewer turns with the arrow keys and steps through the catalog.
     session.tap("key:up"); // the cursor wraps from TALK to LEAVE...
-    session.tap("key:up"); // ...and up again to VIEW SHIP
+    session.tap("key:up"); // ...to VIEW SHIP...
+    session.tap("key:up"); // ...and FLY
+    session.tap("key:return");
+    auto* flying = dynamic_cast<games::screens::flight_screen*>(session.screens().top());
+    EXPECT_NE(flying, nullptr);
+    if (flying) {
+        session.tap("key:f"); // full throttle
+        EXPECT_GT(flying->throttle(), 0);
+        const auto heading = flying->attitude().heading;
+        session.tap("key:right"); // one step of yaw
+        EXPECT_NE(flying->attitude().heading, heading);
+        shot(session, "6_flight");
+        session.tap("key:escape");
+    }
+    EXPECT_EQ(session.screens().size(), 3u);
+    session.tap("key:down"); // VIEW SHIP
     session.tap("key:return");
     auto* ships = dynamic_cast<games::screens::ship_view_screen*>(session.screens().top());
     EXPECT_NE(ships, nullptr);

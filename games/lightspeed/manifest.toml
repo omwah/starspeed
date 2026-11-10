@@ -121,3 +121,10 @@ id = "ship.race_colours"
 offset = 0x166E
 count = 1
 stride = 40
+
+# The sine table flight uses: 257 words, a sine every 1/256 of a turn (the first entry repeated at the end).
+[[blob_table]]
+id = "flight.sine"
+offset = 0x1768
+count = 1
+stride = 514

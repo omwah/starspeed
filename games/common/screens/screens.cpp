@@ -223,9 +223,9 @@ void starmap_screen::draw(screen_context& ctx) {
 // ------------------------------------------------------------------ system
 
 system_screen::system_screen(environment env, entt::entity system, talk_factory talk,
-                             trade_factory trade, ship_factory ships)
+                             trade_factory trade, ship_factory ships, ship_factory flight)
     : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)),
-      ships_(std::move(ships)) {
+      ships_(std::move(ships)), flight_(std::move(flight)) {
     const auto& s = env_.world.get<star_system_info>(system_);
     owner_ = s.race;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
@@ -234,9 +234,10 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
     menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_},
                      {"TRADE WITH " + race_name(env_.strings, owner_), can_trade_},
                      {"MINE A DEPOSIT", can_mine_},
+                     {"FLY", flight_ != nullptr},
                      {"VIEW SHIP", ships_ != nullptr},
                      {"LEAVE", true}});
-    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 4);
+    menu_.select(can_talk_ ? 0 : can_trade_ ? 1 : can_mine_ ? 2 : 5);
 }
 
 entt::entity system_screen::player() const {
@@ -299,11 +300,15 @@ screen_action system_screen::update(screen_context& ctx) {
             mine_next_deposit();
             return screen_action::none();
         }
-        if (menu_.selected() == 3 && ships_) {
+        if (menu_.selected() == 3 && flight_) {
+            if (auto next = flight_())
+                return screen_action::push(std::move(next));
+        }
+        if (menu_.selected() == 4 && ships_) {
             if (auto next = ships_())
                 return screen_action::push(std::move(next));
         }
-        if (menu_.selected() == 4)
+        if (menu_.selected() == 5)
             return screen_action::pop();
         return screen_action::none();
     case ui::menu::result::none:
@@ -726,6 +731,137 @@ void ship_view_screen::draw(screen_context& ctx) {
     draw_text(ctx, 8, view_height + 8, assets_.title + " " + std::to_string(object_),
               ctx.colors.highlight);
     draw_text(ctx, 8, view_height + 22, "ARROWS TURN   ENTER NEXT   ESC BACK", ctx.colors.dim);
+}
+
+} // namespace starspeed::games::screens
+
+// ----------------------------------------------------------------------- flight
+
+namespace starspeed::games::screens {
+
+namespace {
+constexpr std::uint16_t key_turn = 0x2000;    // what one key press adds to a turn rate
+constexpr int ticks_per_frame = 5;            // the flight frame rate (70 Hz / 5) is a stand-in
+constexpr std::int16_t stand_in_top_speed = 100;
+} // namespace
+
+flight_screen::flight_screen(assets a)
+    : assets_(std::move(a)), renderer_(*assets_.view.trig),
+      picture_(static_cast<std::size_t>(view_width) * view_height) {
+    renderer_.set_colours(assets_.view.colours);
+    renderer_.set_window({0, 0, view_width - 1, view_height - 1, view_width / 2, view_height / 2});
+    ship_.top_speed = stand_in_top_speed;
+    attitude_.orientation = flight::identity();
+    // A scattering of the catalog's objects around the start, deterministic so runs repeat.
+    const auto& objects = assets_.view.models->objects;
+    std::uint32_t seed = 12345;
+    auto next = [&] {
+        seed = seed * 1103515245u + 12345u;
+        return static_cast<int>((seed >> 16) & 0x7FFF);
+    };
+    for (std::size_t i = 0; i < objects.size() && bodies_.size() < 12; ++i) {
+        // Skip the catalog's huge things (planets and terrain): this scene is small ships.
+        if (objects[i].detail.empty() || objects[i].detail.front().body.radius > 600)
+            continue;
+        bodies_.push_back({i, static_cast<std::int16_t>(next() % 2400 - 1200),
+                           static_cast<std::int16_t>(next() % 2400 + 200),
+                           static_cast<std::int16_t>(next() % 1200 - 600)});
+    }
+}
+
+screen_action flight_screen::update(screen_context& ctx) {
+    const auto& in = ctx.input;
+    if (in.pressed("ui.back")) {
+        if (palette_set_) {
+            ctx.renderer.set_palette(0, std::span<const content::rgb>(saved_.data(), saved_.size()));
+            palette_set_ = false;
+        }
+        return screen_action::pop();
+    }
+    // Controls, as the original reads them: each press of a turn key sets one step of turn for this
+    // frame. Left and right yaw (roll with Shift), up and down pitch.
+    flight::turn_rates rates;
+    const bool shift = in.down("flight.shift");
+    auto add = [](std::uint16_t& rate, int by) { rate = static_cast<std::uint16_t>(rate + by); };
+    if (in.pressed("flight.pitch_up"))
+        add(rates.pitch, key_turn);
+    if (in.pressed("flight.pitch_down"))
+        add(rates.pitch, -key_turn);
+    if (in.pressed("flight.left"))
+        add(shift ? rates.roll : rates.yaw, shift ? key_turn : -key_turn);
+    if (in.pressed("flight.right"))
+        add(shift ? rates.roll : rates.yaw, shift ? -key_turn : key_turn);
+    if (in.pressed("flight.throttle_full"))
+        throttle_.full(ship_);
+    if (in.pressed("flight.throttle_up"))
+        throttle_.faster(ship_);
+    if (in.pressed("flight.throttle_down"))
+        throttle_.slower();
+
+    if (rates.yaw || rates.pitch || rates.roll)
+        flight::turn(attitude_, *assets_.math, rates);
+    if (++frame_clock_ >= ticks_per_frame) {
+        frame_clock_ = 0;
+        flight::accelerate(ship_, throttle_.target, 1);
+        ship_.heading = attitude_.heading;
+        ship_.pitch = attitude_.pitch;
+        ship_.roll = attitude_.roll;
+        flight::advance(ship_, *assets_.math, 1);
+    }
+    return screen_action::none();
+}
+
+void flight_screen::draw(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    if (!palette_set_) {
+        const auto& current = r.palette().colors;
+        saved_.assign(current.begin(), current.begin() + first_ui_colour);
+        r.set_palette(0, std::span<const content::rgb>(assets_.view.palette.colors.data(),
+                                                       first_ui_colour));
+        palette_set_ = true;
+    }
+    r.clear(0, 0);
+    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    const auto& t = *assets_.view.trig;
+    // The camera turns as the ship does; objects are placed relative to the ship (x right, depth
+    // as a negative z), far ones first so near ones cover them.
+    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
+    renderer_.set_view(space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch),
+                                             attitude_.roll),
+                       0x80, true);
+    const auto objects_orientation = space3d::rotation_zyx(t, 0, 0, 0);
+    struct placed {
+        const body* b;
+        std::int16_t x, y, z;
+        int distance;
+    };
+    std::vector<placed> order;
+    for (const auto& b : bodies_) {
+        const auto dx = static_cast<std::int16_t>(b.x - ship_.x), dy = static_cast<std::int16_t>(b.y - ship_.y),
+                   dz = static_cast<std::int16_t>(b.z - ship_.z);
+        order.push_back({&b, dx, dz, static_cast<std::int16_t>(-dy),
+                         std::abs(dx) + std::abs(dy) + std::abs(dz)});
+    }
+    std::sort(order.begin(), order.end(),
+              [](const placed& a, const placed& b) { return a.distance > b.distance; });
+    const std::array<std::int16_t, 32> animation{};
+    for (const auto& p : order)
+        renderer_.draw({picture_.data(), view_width},
+                       assets_.view.models->objects[p.b->model], p.x, p.y, p.z, objects_orientation,
+                       animation);
+    content::image shot;
+    shot.width = view_width;
+    shot.height = view_height;
+    shot.pixels = picture_;
+    r.draw_sprite({}, 0, 0, shot);
+    ui::draw_frame(r, {}, {0, view_height, 320, 50}, ctx.colors.frame);
+    draw_text(ctx, 8, view_height + 6,
+              "SPEED " + std::to_string(ship_.speed) + "  THROTTLE " + std::to_string(throttle_.target) +
+                  "  HEADING " + std::to_string(attitude_.heading * 360 / 65536),
+              ctx.colors.highlight);
+    draw_text(ctx, 8, view_height + 18, "ARROWS TURN  SHIFT+ARROWS ROLL  F + = - THROTTLE",
+              ctx.colors.dim);
+    draw_text(ctx, 8, view_height + 30, "ESC LEAVE", ctx.colors.dim);
 }
 
 } // namespace starspeed::games::screens

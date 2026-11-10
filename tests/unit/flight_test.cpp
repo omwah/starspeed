@@ -1,0 +1,153 @@
+#include "games/common/flight/attitude.h"
+#include "games/common/flight/flight_math.h"
+#include "games/common/flight/motion.h"
+
+#include <gtest/gtest.h>
+
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+using namespace starspeed::games::flight;
+
+namespace {
+// A sine table like the game's, computed rather than read from its program file.
+flight_math make_math() {
+    std::vector<std::uint8_t> bytes;
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v = static_cast<std::int16_t>(
+            std::lround(32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
+        bytes.push_back(static_cast<std::uint8_t>(v & 0xFF));
+        bytes.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
+    }
+    return flight_math(bytes);
+}
+} // namespace
+
+TEST(flight_math, sine_and_cosine_follow_the_table) {
+    const auto m = make_math();
+    EXPECT_EQ(m.sin(0), 0);
+    EXPECT_EQ(m.sin(0x4000), 32767);
+    EXPECT_EQ(m.cos(0), 32767);
+    EXPECT_EQ(m.cos(0x4000), 0);
+    EXPECT_NEAR(m.sin(0x2000), 23170, 4);
+    EXPECT_NEAR(m.sin(0xC000), -32767, 1);
+    // In between the table's entries it interpolates.
+    EXPECT_NEAR(m.sin(0x0080), 0.5 * (m.sin(0x0000) + m.sin(0x0100)), 2);
+}
+
+TEST(flight_math, multiplication_is_q15_and_rounds) {
+    EXPECT_EQ(flight_math::mul(16384, 16384), 8192);
+    EXPECT_EQ(flight_math::mul(32767, 100), 100);
+    EXPECT_EQ(flight_math::mul(-32768, 32767), -32767);
+    EXPECT_EQ(flight_math::mul(3, 16384), 2); // 1.5 rounds up
+}
+
+TEST(flight_math, arcsin_inverts_sin_in_the_front_half) {
+    const auto m = make_math();
+    for (int angle = -0x3800; angle <= 0x3800; angle += 0x111)
+        EXPECT_NEAR(m.arcsin(m.sin(static_cast<std::uint16_t>(angle))), angle, 0x60) << angle;
+    EXPECT_EQ(m.arcsin(-0x8000), -0x4000);
+    EXPECT_EQ(m.arcsin(0), 0);
+}
+
+TEST(flight_math, a_ratio_carries_both_signs) {
+    EXPECT_EQ(flight_math::signed_ratio(8, 16), 0x4000);
+    EXPECT_EQ(flight_math::signed_ratio(-8, 16), -0x4000);
+    EXPECT_EQ(flight_math::signed_ratio(-8, -16), 0x4000);
+    EXPECT_EQ(flight_math::signed_ratio(8, 0), 0); // no division by zero
+}
+
+TEST(attitude, a_matrix_from_no_angles_is_the_identity) {
+    const auto m = make_math();
+    const auto id = matrix_from_angles(m, 0, 0, 0);
+    for (std::size_t i = 0; i < 9; ++i)
+        EXPECT_NEAR(id[i], identity()[i], 2) << i; // products round
+}
+
+TEST(attitude, turning_without_a_rate_changes_nothing_but_rounding) {
+    const auto m = make_math();
+    attitude ship;
+    ship.heading = 0x1234, ship.pitch = 0x0400, ship.roll = 0xF000;
+    ship.orientation = matrix_from_angles(m, ship.heading, ship.pitch, ship.roll);
+    turn(ship, m, {});
+    EXPECT_NEAR(static_cast<int>(ship.heading), 0x1234, 0x80);
+    EXPECT_NEAR(static_cast<int>(ship.pitch), 0x0400, 0x80);
+}
+
+TEST(attitude, a_yaw_step_changes_the_heading_only) {
+    const auto m = make_math();
+    attitude ship;
+    ship.orientation = identity();
+    turn(ship, m, {0x2000, 0, 0});
+    EXPECT_NEAR(static_cast<int>(ship.heading), 0x2000, 0x80);
+    EXPECT_NEAR(static_cast<int>(ship.pitch), 0, 0x80);
+    EXPECT_NEAR(static_cast<int>(ship.roll), 0, 0x80);
+}
+
+TEST(attitude, a_pitch_step_changes_the_pitch) {
+    const auto m = make_math();
+    attitude ship;
+    ship.orientation = identity();
+    turn(ship, m, {0, 0x1000, 0});
+    EXPECT_NEAR(static_cast<int>(static_cast<std::int16_t>(ship.pitch)), 0x1000, 0x80);
+}
+
+TEST(motion, flying_level_at_heading_zero_moves_along_y) {
+    const auto m = make_math();
+    space_object o;
+    o.speed = 320;
+    advance(o, m, 1);
+    EXPECT_EQ(o.step, 10);
+    EXPECT_EQ(o.x, 0);
+    EXPECT_EQ(o.y, 10);
+    EXPECT_EQ(o.z, 0);
+    EXPECT_EQ(o.previous_y, 0);
+}
+
+TEST(motion, a_quarter_turn_of_heading_moves_along_x_and_a_climb_along_z) {
+    const auto m = make_math();
+    space_object o;
+    o.speed = 320;
+    o.heading = 0x4000;
+    advance(o, m, 1);
+    EXPECT_EQ(o.x, 10);
+    EXPECT_NEAR(o.y, 0, 1);
+    space_object climb;
+    climb.speed = 320;
+    climb.pitch = 0x4000;
+    advance(climb, m, 1);
+    EXPECT_EQ(climb.z, 10);
+}
+
+TEST(motion, the_throttle_stays_between_stopped_and_the_top_speed) {
+    space_object ship;
+    ship.top_speed = 25;
+    throttle t;
+    t.faster(ship);
+    t.faster(ship);
+    t.faster(ship);
+    EXPECT_EQ(t.target, 25);
+    t.slower();
+    EXPECT_EQ(t.target, 15);
+    t.full(ship);
+    EXPECT_EQ(t.target, 25);
+    for (int i = 0; i < 5; ++i)
+        t.slower();
+    EXPECT_EQ(t.target, 0);
+}
+
+TEST(motion, the_engines_close_on_the_target_and_report_starting_and_stopping) {
+    space_object ship;
+    ship.top_speed = 128; // one unit per tick
+    EXPECT_EQ(accelerate(ship, 3, 1), engine_event::started);
+    EXPECT_EQ(ship.speed, 1);
+    accelerate(ship, 3, 1);
+    accelerate(ship, 3, 1);
+    EXPECT_EQ(ship.speed, 3);
+    EXPECT_EQ(accelerate(ship, 3, 1), engine_event::none);
+    accelerate(ship, 0, 2);
+    EXPECT_EQ(ship.speed, 1);
+    EXPECT_EQ(accelerate(ship, 0, 2), engine_event::stopped);
+    EXPECT_EQ(ship.speed, 0);
+}
