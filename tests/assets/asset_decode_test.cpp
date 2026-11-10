@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "formats/original/bin.h"
+#include "formats/original/cluster.h"
 #include "games/common/animation/animation_system.h"
 #include "formats/original/cat.h"
 #include "formats/original/exe.h"
@@ -108,6 +109,11 @@ TEST_P(assets, every_file_decodes) {
             auto cat = formats::parse_cat(*data);
             if (!cat) { ADD_FAILURE() << cat.error().message; continue; }
             EXPECT_FALSE(cat->empty());
+        } else if (ext == ".bin" && path.starts_with("clust")) {
+            auto c = formats::parse_cluster(*data);
+            if (!c) { ADD_FAILURE() << c.error().message; continue; }
+            EXPECT_FALSE(c->systems.empty());
+            EXPECT_EQ(formats::write_cluster(*c), *data) << "cluster does not round-trip byte for byte";
         } else if (ext == ".bin") {
             EXPECT_FALSE(formats::find_text_runs(*data).empty());
         } else if (path == "lightspd.exe" || path == "hyperspd.exe" || path == "hyper.exe") {

@@ -496,3 +496,72 @@ TEST(bin, finds_text_runs) {
     EXPECT_EQ(formats::find_text_runs(f, 2).size(), 3u);
     EXPECT_TRUE(formats::find_text_runs({}).empty());
 }
+
+// ------------------------------------------------------------------ cluster
+
+#include "formats/original/cluster.h"
+
+namespace {
+content::cluster sample_cluster() {
+    content::cluster c;
+    for (int i = 0; i < 3; ++i) {
+        content::star_system s;
+        s.name = i == 0 ? "HOME BASE" : "SYSTEM " + std::to_string(i);
+        s.x = static_cast<std::int16_t>(-20 * i), s.y = static_cast<std::int16_t>(15 * i), s.z = static_cast<std::int16_t>(100 + i);
+        s.race = static_cast<std::uint8_t>(i + 1);
+        s.header_fields = {static_cast<std::uint8_t>(i), 0x0F, 7};
+        s.trailer = {3, 0, 0, 0, 0, static_cast<std::uint8_t>(i == 2 ? 0xFF : 2)};
+        for (std::size_t k = 0; k < s.state.size(); ++k) s.state[k] = static_cast<std::uint8_t>(k + i);
+        for (std::size_t k = 0; k < s.occupants.size(); ++k) s.occupants[k] = k % 3 == 0 ? 0xFF : static_cast<std::uint8_t>(k);
+        c.systems.push_back(s);
+    }
+    return c;
+}
+}  // namespace
+
+TEST(cluster, round_trips) {
+    const auto original = sample_cluster();
+    const auto file = formats::write_cluster(original);
+    EXPECT_EQ(file.size(), 2u + 3 * 97);
+    auto parsed = formats::parse_cluster(file);
+    ASSERT_TRUE(parsed) << parsed.error().message;
+    ASSERT_EQ(parsed->systems.size(), 3u);
+    EXPECT_EQ(parsed->systems[0].name, "HOME BASE");
+    EXPECT_EQ(parsed->systems[1].x, -20);
+    EXPECT_EQ(parsed->systems[1].y, 15);
+    EXPECT_EQ(parsed->systems[2].z, 102);
+    EXPECT_EQ(parsed->systems[1].race, 2);
+    EXPECT_EQ(parsed->systems[0].kind(), 2);
+    EXPECT_EQ(parsed->systems[2].kind(), 0xFF);
+    EXPECT_EQ(parsed->systems[1].occupants[0], 0xFF);
+    EXPECT_EQ(parsed->systems[1].occupants[4], 4);
+    EXPECT_EQ(parsed->systems[2].state[5], 7);
+    EXPECT_EQ(formats::write_cluster(*parsed), file);  // byte-identical
+}
+
+TEST(cluster, rejects_wrong_sizes) {
+    auto file = formats::write_cluster(sample_cluster());
+    file.pop_back();
+    EXPECT_EQ(formats::parse_cluster(file).error().code, errc::bad_format);
+    file.push_back(0);
+    file.push_back(0);
+    EXPECT_FALSE(formats::parse_cluster(file));
+    EXPECT_FALSE(formats::parse_cluster({}));
+    EXPECT_FALSE(formats::parse_cluster(bytes{5}));
+}
+
+TEST(cluster, an_empty_cluster_is_valid) {
+    auto parsed = formats::parse_cluster(bytes{0, 0});
+    ASSERT_TRUE(parsed);
+    EXPECT_TRUE(parsed->systems.empty());
+}
+
+TEST(cluster, long_names_are_cut_to_fit_the_field) {
+    content::cluster c;
+    content::star_system s;
+    s.name = std::string(60, 'X');
+    c.systems.push_back(s);
+    auto parsed = formats::parse_cluster(formats::write_cluster(c));
+    ASSERT_TRUE(parsed);
+    EXPECT_EQ(parsed->systems[0].name.size(), 29u);
+}
