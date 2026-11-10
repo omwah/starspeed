@@ -1,0 +1,4 @@
+add_library(starspeed_render STATIC indexed_renderer.cpp)
+add_library(starspeed::render ALIAS starspeed_render)
+target_include_directories(starspeed_render PUBLIC ${PROJECT_SOURCE_DIR}/engine)
+target_link_libraries(starspeed_render PUBLIC starspeed::content)

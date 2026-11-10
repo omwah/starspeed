@@ -1,0 +1,119 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "content/content.h"
+
+namespace starspeed::render {
+
+using page_id = int;
+using color_index = std::uint8_t;
+
+/// How a drawn colour combines with what is already there. The original's
+/// pen had these four modes.
+enum class color_op { replace, bit_and, bit_or, bit_xor };
+
+struct pen {
+    color_index color = 0;
+    color_op op = color_op::replace;
+};
+
+/// A drawing window on a page. Coordinates passed to drawing calls are
+/// relative to the origin; sprites and copies are clipped to
+/// `0..max_x`, `0..max_y` (relative to the origin).
+struct view {
+    page_id page = 0;
+    int origin_x = 0;
+    int origin_y = 0;
+    int max_x = 319;
+    int max_y = 199;
+    /// Spans of one pixel at x == 0 or x == skip_x are not filled (the
+    /// original's polygon scan converter leaves them out).
+    int skip_x = -1;
+};
+
+struct rect {
+    int x = 0, y = 0, w = 0, h = 0;
+    friend constexpr bool operator==(const rect&, const rect&) = default;
+};
+
+/// How text is drawn. Characters with the high bit set in the string change
+/// the colour (to the low seven bits) for the rest of the string.
+struct text_style {
+    color_index fg = 15;
+    color_index background = 0;
+    bool opaque = false;       ///< fill each cell with `background`
+    bool descender_rows = false;  ///< also draw the font's descender rows
+};
+
+/// Which edges of the view text is clipped against (the original had a
+/// separate entry point for each combination).
+enum text_clip : unsigned {
+    clip_none = 0,
+    clip_right = 1,     ///< fixed-width fonts: drop what would cross the right edge
+    clip_left = 2,      ///< fixed-width fonts: skip what lies left of the view
+    clip_vertical = 4,  ///< drop rows above or below the view
+    clip_all = 7,
+};
+
+/// What the game draws with. The default implementation is an indexed
+/// 320x200 framebuffer with a 256-colour palette; a mod may substitute
+/// another (higher resolution, true colour) as long as it honours this
+/// interface.
+///
+/// Out-of-bounds writes are clipped to the page. (The original wrote past
+/// the end of a row onto the next one; no correct drawing depends on that.)
+class renderer {
+public:
+    virtual ~renderer() = default;
+
+    // --- pages: page 0 is the screen ---
+    virtual page_id create_page() = 0;
+    virtual void destroy_page(page_id page) = 0;
+    virtual void clear(page_id page, color_index color) = 0;
+    /// Copies a page onto the screen (page 0).
+    virtual void show(page_id page) = 0;
+    virtual void swap_with_screen(page_id page) = 0;
+
+    // --- palette ---
+    virtual void set_palette(int first, std::span<const content::rgb> colors) = 0;
+    virtual const content::palette& palette() const = 0;
+
+    // --- pixels and shapes ---
+    virtual color_index get_pixel(page_id page, int x, int y) const = 0;
+    virtual void plot(const view& v, const pen& p, int x, int y) = 0;
+    virtual void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) = 0;
+    /// Fills horizontal spans for rows y0..y1 (`left[y]..right[y]` inclusive)
+    /// with the pen colour (always replacing).
+    virtual void fill_spans(const view& v, color_index color, int y0, int y1,
+                            std::span<const std::uint16_t> left, std::span<const std::uint16_t> right) = 0;
+    virtual void fill_rect(const view& v, const pen& p, const rect& r) = 0;
+    virtual void replace_color(const view& v, const rect& r, color_index from, color_index to) = 0;
+    virtual void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx, int dy) = 0;
+
+    // --- sprites: palette index 0 is transparent ---
+    /// Draws an indexed image at (x, y) relative to the view origin, clipped to
+    /// the view. Returns the part that was drawn (window-relative), if any.
+    virtual std::optional<rect> draw_sprite(const view& v, int x, int y, const content::image& sprite) = 0;
+    /// Draws a sprite stretched to |w| x |h|; a negative width or height flips it.
+    virtual std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
+                                                   const content::image& sprite) = 0;
+
+    // --- text ---
+    /// Draws `text` with its top-left at (x, y) relative to the view origin and
+    /// returns the x position after the text, relative to the origin. The
+    /// style's colour is updated if the text contains colour codes.
+    virtual int draw_text(const view& v, const content::font& font, text_style& style, int x, int y,
+                          std::string_view text, unsigned clipping = clip_all) = 0;
+    /// Width in pixels `text` would occupy (colour codes take no space).
+    virtual int text_width(const content::font& font, std::string_view text) const = 0;
+
+    // --- output ---
+    /// The screen as an indexed image with the current palette attached.
+    virtual const content::image& screen_image() = 0;
+};
+
+}  // namespace starspeed::render

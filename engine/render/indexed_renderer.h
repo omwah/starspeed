@@ -1,0 +1,62 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "render/renderer.h"
+
+namespace starspeed::render {
+
+/// The default renderer: 320x200 pages of palette indices, 256 colours.
+class indexed_renderer final : public renderer {
+public:
+    static constexpr int width = 320;
+    static constexpr int height = 200;
+
+    indexed_renderer();
+
+    page_id create_page() override;
+    void destroy_page(page_id page) override;
+    void clear(page_id page, color_index color) override;
+    void show(page_id page) override;
+    void swap_with_screen(page_id page) override;
+
+    void set_palette(int first, std::span<const content::rgb> colors) override;
+    const content::palette& palette() const override { return palette_; }
+
+    color_index get_pixel(page_id page, int x, int y) const override;
+    void plot(const view& v, const pen& p, int x, int y) override;
+    void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) override;
+    void fill_spans(const view& v, color_index color, int y0, int y1, std::span<const std::uint16_t> left,
+                    std::span<const std::uint16_t> right) override;
+    void fill_rect(const view& v, const pen& p, const rect& r) override;
+    void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
+    void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx, int dy) override;
+
+    std::optional<rect> draw_sprite(const view& v, int x, int y, const content::image& sprite) override;
+    std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
+                                           const content::image& sprite) override;
+
+    int draw_text(const view& v, const content::font& font, text_style& style, int x, int y,
+                  std::string_view text, unsigned clipping = clip_all) override;
+    int text_width(const content::font& font, std::string_view text) const override;
+
+    const content::image& screen_image() override;
+
+    /// Direct access to a page's pixels (row-major, 320 per row), for tests and the presenter.
+    std::span<std::uint8_t> pixels(page_id page);
+    std::span<const std::uint8_t> pixels(page_id page) const;
+
+private:
+    using page_data = std::vector<std::uint8_t>;
+    page_data& page(page_id id);
+    const page_data& page(page_id id) const;
+    static void apply(std::uint8_t& dst, const pen& p);
+    void put(page_data& pg, int x, int y, const pen& p);
+
+    std::vector<std::unique_ptr<page_data>> pages_;  // null = destroyed; index 0 is the screen
+    content::palette palette_{};
+    content::image screen_image_;
+};
+
+}  // namespace starspeed::render
