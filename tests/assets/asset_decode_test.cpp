@@ -18,6 +18,7 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "import/detect.h"
+#include "import/manifest.h"
 #include "vfs/vfs.h"
 
 using namespace starspeed;
@@ -128,6 +129,45 @@ TEST_P(assets, is_recognised_or_refused_clearly) {
         std::cout << "  refused: " << d.error().message;
         EXPECT_NE(d.error().message.find("Supported releases"), std::string::npos);
     }
+}
+
+// The shipped manifest must match the user's actual program file.
+TEST_P(assets, shipped_manifest_extracts_cleanly) {
+    auto src = vfs::directory_source::open(GetParam());
+    ASSERT_TRUE(src) << src.error().message;
+    vfs::vfs files;
+    files.mount("game", std::move(*src));
+    auto d = import::detect_game(files);
+    if (!d) GTEST_SKIP() << "not a supported release";
+    auto manifest = import::shipped_manifest(d->build->id);
+    if (!manifest) GTEST_SKIP() << manifest.error().message;
+
+    auto exe = files.read(d->exe_name);
+    ASSERT_TRUE(exe);
+    auto prog = formats::build_program_image(*exe);
+    ASSERT_TRUE(prog) << prog.error().message;
+    auto content = import::extract_content(*prog, *manifest);
+    ASSERT_TRUE(content) << content.error().message;
+
+    std::size_t expected = 0;
+    for (const auto& a : manifest->string_arrays) expected += a.count;
+    EXPECT_EQ(content->strings.size(), expected);
+
+    // Every string is non-empty text, and the file-name tables name files that exist.
+    for (const auto& a : manifest->string_arrays) {
+        for (std::uint32_t i = 0; i < a.count; ++i) {
+            const auto* s = content->strings.find(a.id + "." + std::to_string(i));
+            ASSERT_NE(s, nullptr);
+            EXPECT_FALSE(s->empty()) << a.id << "." << i;
+        }
+    }
+    // Every terrain picture the table names is in the game directory.
+    for (std::uint32_t i = 0; content->strings.find("terrain.picture." + std::to_string(i)); ++i) {
+        const auto& name = content->strings.get("terrain.picture." + std::to_string(i));
+        EXPECT_TRUE(files.exists(name)) << name;
+    }
+    // The first cluster file exists (later clusters belong to the expansion).
+    EXPECT_TRUE(files.exists(content->strings.get("cluster.file.0")));
 }
 
 INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),

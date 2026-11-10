@@ -1,0 +1,60 @@
+# Where Lightspeed keeps its data tables, for the import
+# step. Offsets are in the program's default data segment. This file holds
+# locations only; the data itself is read from the user's own copy.
+build = "lightspeed-1990"
+
+# Terrain backdrops: EGA / VGA picture file names in pairs (17 terrain types).
+[[string_array]]
+id = "terrain.picture"
+offset = 0x2A6
+count = 34
+
+# The 17 species, upper-case display names, in the game's race order.
+[[string_array]]
+id = "race.name"
+offset = 0x2EA
+count = 17
+
+# Abbreviated species names (five letters at most), in the same race order.
+# The entry in the 15th position reads "First" in the data.
+[[string_array]]
+id = "race.short_name"
+offset = 0x794A
+count = 17
+
+# The four cluster data files. Lightspeed ships the first two; the table is
+# shared with the Hyperspeed-era clusters.
+[[string_array]]
+id = "cluster.file"
+offset = 0x440
+count = 4
+
+# Ship systems shown on the status display.
+[[string_array]]
+id = "ship.system"
+offset = 0x846
+count = 5
+
+# Ship components and cargo types, in the game's item order.
+[[string_array]]
+id = "item.name"
+offset = 0x6C5E
+count = 23
+
+# Terms used when surveying a planet.
+[[string_array]]
+id = "survey.term"
+offset = 0x62CE
+count = 12
+
+# Titles by rank.
+[[string_array]]
+id = "rank.title"
+offset = 0x8212
+count = 4
+
+# Animation files for ship set-up screens.
+[[string_array]]
+id = "animation.file"
+offset = 0x4BC4
+count = 5

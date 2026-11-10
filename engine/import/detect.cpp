@@ -14,8 +14,9 @@ const std::vector<known_build>& known_builds() {
         {game_id::lightspeed, "lightspeed-1990", "Lightspeed", {"lightspd.exe"},
          "5de6e9434fd68b3b3884314181d5e80c6f32c896b5ef3180f5a1c37dafd88f03", "lightspd.ovl",
          "04bd7945532dc0cc34703f01c848bb63193ae00cc402f4abc957ecfc792b592f"},
-        // The 1991 release ships the program as HYPER.EXE, the second release as HYPERSPD.EXE; the bytes are the same.
-        {game_id::hyperspeed, "hyperspeed-1991", "Hyperspeed",
+        // The program bytes are the same in the 1991 floppy release (HYPER.EXE) and the second release
+        // (HYPERSPD.EXE), but their overlay files differ; only the second overlay is supported.
+        {game_id::hyperspeed, "hyperspeed-gog", "Hyperspeed",
          {"hyperspd.exe", "hyper.exe"},
          "658a366af21b6b6e19ffe44055f90511483319a5af974ba2b19bc621d4634d95", "hyperspd.ovl",
          "f63f84f84bd8e150c4aa921cc8dbb7c5349acb0071611acb03c7896754331559"},
