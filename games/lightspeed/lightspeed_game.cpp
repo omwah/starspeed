@@ -191,9 +191,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
     return std::make_unique<screens::flight_screen>(
         screens::flight_screen::assets{*ship_assets_,
                                        flight_math_,
-                                       // The player's race's ships as the original's ship
-                                       // gallery lists them (the other entries are shots, impacts
-                                       // and explosion frames, or not traced yet).
+                                       // The player's people's ships (0, 1, 2) as the original's
+                                       // ship gallery lists them (the other entries are shots,
+                                       // impacts and explosion frames, or not traced yet).
                                        {0, 1, 2}});
 }
 
