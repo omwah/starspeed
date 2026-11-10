@@ -576,3 +576,76 @@ TEST(bin, unwrap_text_joins_the_originals_hard_line_breaks) {
     EXPECT_EQ(formats::unwrap_text(""), "");
     EXPECT_EQ(formats::unwrap_text("\r\r"), "");
 }
+
+// ---------------------------------------------------------------- dialogue
+
+#include "formats/original/dialog_bin.h"
+
+namespace {
+/// A dialogue file with two nodes: node 0 has two left options and two buttons, node 1 only a button.
+bytes make_dialog_bin() {
+    const std::string pool = std::string("ASK\0", 4) + std::string("TRADE\0", 6) + std::string("LEAVE\0", 6) +
+                             std::string("Hello,\rtraveller.\0", 18) + std::string("Bye\0", 4);
+    // offsets: ASK 0, TRADE 4, LEAVE 10, prose 16, Bye 34
+    bytes f;
+    put16(f, 2);
+    auto node = [&](std::initializer_list<int> left, std::initializer_list<int> right, int prose) {
+        std::vector<int> l(left), r(right);
+        l.resize(6, 0xFFFF);
+        r.resize(2, 0xFFFF);
+        for (int w : l) put16(f, static_cast<std::uint32_t>(w));
+        for (int w : r) put16(f, static_cast<std::uint32_t>(w));
+        put16(f, static_cast<std::uint32_t>(prose));
+        put16(f, static_cast<std::uint32_t>(left.size()));
+        put16(f, static_cast<std::uint32_t>(right.size()));
+    };
+    node({0, 4}, {10, 34}, 16);
+    node({}, {10}, 16);
+    put16(f, static_cast<std::uint32_t>(pool.size() - 1));
+    f.insert(f.end(), pool.begin(), pool.end());
+    return f;
+}
+}  // namespace
+
+TEST(dialog_bin, reads_nodes_options_and_texts) {
+    auto bin = formats::parse_dialog_bin(make_dialog_bin());
+    ASSERT_TRUE(bin) << bin.error().message;
+    ASSERT_EQ(bin->nodes.size(), 2u);
+    EXPECT_EQ(bin->prose(0), "Hello,\rtraveller.");
+    EXPECT_EQ(bin->options(0), (std::vector<std::string>{"ASK", "TRADE", "LEAVE", "Bye"}));  // left list, then buttons
+    EXPECT_EQ(bin->option_count(0), 4u);
+    EXPECT_EQ(bin->options(1), (std::vector<std::string>{"LEAVE"}));
+    EXPECT_EQ(bin->text_at(formats::no_text), "");
+    EXPECT_EQ(bin->text_at(9999), "");
+    EXPECT_THROW(bin->prose(5), std::out_of_range);
+}
+
+TEST(dialog_bin, rejects_inconsistent_files) {
+    EXPECT_FALSE(formats::parse_dialog_bin({}));
+    auto f = make_dialog_bin();
+    f.push_back(7);
+    f.push_back(0);
+    EXPECT_FALSE(formats::parse_dialog_bin(f));          // extra data after the pool
+    f = make_dialog_bin();
+    f.resize(f.size() - 10);
+    EXPECT_FALSE(formats::parse_dialog_bin(f));          // truncated
+    f = make_dialog_bin();
+    f[2 + 2 * 9] = 9;                                     // node 0 claims nine left options
+    EXPECT_FALSE(formats::parse_dialog_bin(f));
+    f = make_dialog_bin();
+    f[2] = 0xFF, f[3] = 0x7F;                             // an option offset far outside the pool
+    EXPECT_FALSE(formats::parse_dialog_bin(f));
+    f = make_dialog_bin();
+    f[2] = 0xFF, f[3] = 0xFF;                             // a counted option with no text
+    EXPECT_FALSE(formats::parse_dialog_bin(f));
+}
+
+TEST(dialog_bin, a_third_button_reads_the_prose_word) {
+    auto f = make_dialog_bin();
+    // Node 1: three buttons; the third is whatever the prose word (offset 16) points at.
+    f[2 + 22 + 2 * 7] = 4, f[2 + 22 + 2 * 7 + 1] = 0;  // the second button's text
+    f[2 + 22 + 2 * 10] = 3;
+    auto bin = formats::parse_dialog_bin(f);
+    ASSERT_TRUE(bin) << bin.error().message;
+    EXPECT_EQ(bin->nodes[1].right[2], bin->nodes[1].prose);
+}

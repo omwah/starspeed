@@ -12,6 +12,7 @@
 
 #include "formats/original/bin.h"
 #include "formats/original/cluster.h"
+#include "formats/original/dialog_bin.h"
 #include "games/common/animation/animation_system.h"
 #include "formats/original/cat.h"
 #include "formats/original/exe.h"
@@ -116,6 +117,14 @@ TEST_P(assets, every_file_decodes) {
             EXPECT_EQ(formats::write_cluster(*c), *data) << "cluster does not round-trip byte for byte";
         } else if (ext == ".bin") {
             EXPECT_FALSE(formats::find_text_runs(*data).empty());
+            if (path == "ending.bin" || path == "opening.bin") continue;   // these have their own layouts
+            auto dlg = formats::parse_dialog_bin(*data);
+            if (!dlg) { ADD_FAILURE() << dlg.error().message; continue; }
+            EXPECT_FALSE(dlg->nodes.empty());
+            for (std::size_t n = 0; n < dlg->nodes.size(); ++n) {
+                EXPECT_FALSE(dlg->prose(n).empty() && dlg->nodes[n].prose != formats::no_text) << "node " << n;
+                EXPECT_EQ(dlg->options(n).size(), dlg->option_count(n));
+            }
         } else if (path == "lightspd.exe" || path == "hyperspd.exe" || path == "hyper.exe") {
             auto prog = formats::build_program_image(*data);
             if (!prog) { ADD_FAILURE() << prog.error().message; continue; }
