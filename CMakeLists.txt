@@ -17,6 +17,7 @@ list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(deps)
 
 add_subdirectory(engine)
+add_subdirectory(games)
 
 if(STARSPEED_BUILD_TESTS)
   enable_testing()

@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "formats/original/bin.h"
+#include "games/common/animation/animation_system.h"
 #include "formats/original/cat.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
@@ -85,6 +86,16 @@ TEST_P(assets, every_file_decodes) {
             EXPECT_FALSE(pan->sprites.empty());
             EXPECT_FALSE(pan->control.empty());
             for (const auto& s : pan->sprites) EXPECT_TRUE(s.valid());
+            // The interpreter must run the real control script and actor scripts without errors.
+            games::animation::animation_system anim(pan->control);
+            for (int tick = 0; tick < 300; ++tick) {
+                auto status = anim.run_control();
+                if (!status) { ADD_FAILURE() << "control script, tick " << tick << ": " << status.error().message; break; }
+                auto adv = anim.advance_actors();
+                if (!adv) { ADD_FAILURE() << "actor scripts, tick " << tick << ": " << adv.error().message; break; }
+                anim.take_events();
+                if (*status == games::animation::control_status::finished) break;
+            }
         } else if (ext == ".fnt") {
             auto fonts = formats::parse_fnt(*data);
             if (!fonts) { ADD_FAILURE() << fonts.error().message; continue; }
