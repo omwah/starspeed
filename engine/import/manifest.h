@@ -41,6 +41,7 @@ struct table_spec {
 /// positional: price rows, grids). Row i is `blobs[id][i]`.
 struct blob_table_spec {
     std::string id;
+    std::uint16_t segment = 0; ///< a far data segment; 0 is the default data segment
     std::uint16_t offset = 0;
     std::uint32_t count = 0;
     std::uint32_t stride = 0;
@@ -56,11 +57,8 @@ struct blob_table_spec {
 ///     offset = 0x2EA          # data-segment offset of the pointer array
 ///     count = 17
 ///
-///     [[blob_table]]          # records kept as raw bytes
-///     id = "trade.price"
-///     offset = 0x6950
-///     count = 17
-///     stride = 46
+///     [[blob_table]]          # records kept as raw bytes (optional segment, counted from the
+///     image start, for far data) id = "trade.price" offset = 0x6950 count = 17 stride = 46
 ///
 ///     [[table]]
 ///     id = "race.record"

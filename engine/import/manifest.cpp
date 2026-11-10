@@ -101,7 +101,9 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
                 return fail(errc::bad_format, "manifest: blob_table entry without an id");
             auto off = read_uint(*e, "offset", 0xFFFF, b.id);
             auto cnt = read_uint(*e, "count", 65535, b.id);
-            auto stride = read_uint(*e, "stride", 4096, b.id);
+            auto stride = read_uint(*e, "stride", 65535, b.id);
+            auto seg = e->contains("segment") ? read_uint(*e, "segment", 0xFFFF, b.id)
+                                              : core::result<std::uint32_t>(0u);
             if (!off)
                 return std::unexpected(off.error());
             if (!cnt)
@@ -110,6 +112,9 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
                 return std::unexpected(stride.error());
             if (*stride == 0)
                 return fail(errc::bad_format, "manifest: blob_table '" + b.id + "' needs a stride");
+            if (!seg)
+                return std::unexpected(seg.error());
+            b.segment = static_cast<std::uint16_t>(*seg);
             b.offset = static_cast<std::uint16_t>(*off);
             b.count = *cnt;
             b.stride = *stride;
@@ -217,10 +222,12 @@ core::result<content::game_content> extract_content(const formats::program_image
     }
 
     for (const auto& spec : manifest.blob_tables) {
-        const auto raw = prog.data(spec.offset, std::size_t{spec.count} * spec.stride);
+        const auto raw =
+            spec.segment
+                ? prog.far_data(spec.segment, spec.offset, std::size_t{spec.count} * spec.stride)
+                : prog.data(spec.offset, std::size_t{spec.count} * spec.stride);
         if (raw.size() != std::size_t{spec.count} * spec.stride) {
-            return fail(errc::bad_format,
-                        "blob_table '" + spec.id + "' lies outside the data segment");
+            return fail(errc::bad_format, "blob_table '" + spec.id + "' lies outside the image");
         }
         auto& rows = out.blobs[spec.id];
         for (std::uint32_t r = 0; r < spec.count; ++r) {

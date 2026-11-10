@@ -62,6 +62,8 @@ struct program_image {
 
     /// A byte range in the default data segment; empty if outside the image.
     core::byte_view data(std::uint16_t offset, std::size_t length) const;
+    /// A byte range in any segment of the image (a far data table); empty if outside.
+    core::byte_view far_data(std::uint16_t segment, std::uint16_t offset, std::size_t length) const;
     /// The NUL-terminated string at `offset` in the data segment.
     std::string_view cstring(std::uint16_t offset) const;
 };

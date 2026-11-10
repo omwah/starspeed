@@ -91,3 +91,19 @@ id = "trade.start_grid"
 offset = 0x5E64
 count = 1
 stride = 66
+
+# The trigonometry and distance tables (a far data segment, numbered from the start of the image): sine quarter-wave at 0, arctangent at
+# ..., length ratios at ... and ..., ... bytes in all.
+[[blob_table]]
+id = "math.tables"
+segment = 0x1AC5
+offset = 0
+count = 4
+stride = 0xF00
+
+# The octant base table used by the arctangent routine (16 words in the default data segment).
+[[blob_table]]
+id = "math.octants"
+offset = 0x3932
+count = 1
+stride = 32

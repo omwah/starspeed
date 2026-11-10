@@ -138,6 +138,14 @@ byte_view program_image::data(std::uint16_t offset, std::size_t length) const {
     return byte_view(bytes).subspan(at, length);
 }
 
+byte_view program_image::far_data(std::uint16_t segment, std::uint16_t offset,
+                                  std::size_t length) const {
+    const std::size_t at = std::size_t{segment} * 16 + offset;
+    if (at > bytes.size() || length > bytes.size() - at)
+        return {};
+    return byte_view(bytes).subspan(at, length);
+}
+
 std::string_view program_image::cstring(std::uint16_t offset) const {
     const std::size_t at = std::size_t{dgroup} * 16 + offset;
     if (at >= bytes.size())
