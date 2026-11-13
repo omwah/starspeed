@@ -64,6 +64,19 @@ TEST(input_state, one_code_may_drive_several_actions) {
     EXPECT_TRUE(in.pressed("confirm"));
 }
 
+TEST(input_state, measures_pointer_motion_per_tick) {
+    bindings b;
+    input_state in(b);
+    in.handle({input_event::kind::pointer, "", false, 100, 50});
+    EXPECT_EQ(in.pointer_dx(), 0) << "the first position is not a move";
+    in.handle({input_event::kind::pointer, "", false, 103, 48});
+    in.handle({input_event::kind::pointer, "", false, 104, 50});
+    EXPECT_EQ(in.pointer_dx(), 4);
+    EXPECT_EQ(in.pointer_dy(), 0);
+    in.end_tick();
+    EXPECT_EQ(in.pointer_dx(), 0);
+}
+
 TEST(input_state, tracks_the_pointer) {
     bindings b;
     input_state in(b);

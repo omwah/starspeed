@@ -10,7 +10,10 @@ constexpr std::uint16_t key_turn =
     0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
 constexpr int ticks_per_frame =
     4; // simulation ticks per game frame (the original's frame length is a stand-in)
-constexpr int ticks_between_shots = 12; // the original's gun delay
+constexpr int ticks_between_shots = 12;    // a stand-in for the original's gun delay
+constexpr int ticks_between_launches = 12; // likewise for launching a weapon
+constexpr int main_gun_damage = 150; // the original's base damage (it grows with ship upgrades)
+constexpr int mouse_step = 0x100;    // the original turns 1/256 of a turn for each pixel of motion
 constexpr int hits_the_ship_survives =
     10; // units of 0xC0 damage: a stand-in for the original's damage to ship systems
 std::int16_t w16(int v) {
@@ -27,7 +30,7 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_, 2,
-              ticks_per_frame, ticks_per_frame}),
+              ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
       renderer_(*assets_.player.trig), picture_(static_cast<std::size_t>(view_w) * view_h) {
     world_.damage_unit = 0xC0;
     palette_colours_ = assets_.player.palette;
@@ -57,11 +60,19 @@ void combat_screen::frame() {
 
     world_.move_all();
 
-    combat::brood::senses senses; // the dodging flags belong to the player's missiles, not done yet
+    // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
+    combat::brood::senses senses;
+    senses.player_firing = world_.alarm_frames != 0;
+    senses.may_dodge = world_.fired_now;
     world_.enemy_ai = [this, senses](combat::world& w, int i) {
         assets_.brood->think(w, i, senses);
     };
     world_.think_all();
+    world_.end_frame();
+    // The chosen target is dropped when that ship is gone.
+    if (target_ >= 0 && !(world_.objects[static_cast<std::size_t>(target_)].category == 5 &&
+                          world_.objects[static_cast<std::size_t>(target_)].state() != 0))
+        target_ = -1;
 
     for (const auto& e : world_.events) {
         switch (e.what) {
@@ -78,6 +89,53 @@ void combat_screen::frame() {
     world_.events.clear();
     if (hits_ >= hits_the_ship_survives)
         lost_ = true;
+}
+
+std::string combat_screen::target_text() const {
+    if (target_ < 0)
+        return "NOTHING TARGETED";
+    const auto& me = world_.objects[0];
+    const auto& t = world_.objects[static_cast<std::size_t>(target_)];
+    const auto a = combat::aim_at(me, t);
+    // Which way to turn to face it (turning right is a positive yaw), and how far away it is.
+    const int yaw = static_cast<std::int16_t>(a.yaw_error),
+              pitch = static_cast<std::int16_t>(a.pitch_error);
+    std::string cue;
+    if (std::abs(yaw) < 0x0600 && std::abs(pitch) < 0x0600)
+        cue = "AHEAD";
+    else
+        cue = std::string(std::abs(yaw) < 0x0600 ? ""
+                          : yaw > 0              ? "RIGHT "
+                                                 : "LEFT ") +
+              (std::abs(pitch) < 0x0600 ? ""
+               : pitch > 0              ? "UP"
+                                        : "DOWN");
+    return "TARGET RANGE " + std::to_string(a.gap) + " " + cue;
+}
+
+void combat_screen::choose_next_target() {
+    // The next live enemy ship after the current one, wrapping round.
+    const int n = world_.count;
+    for (int step = 1; step <= n; ++step) {
+        const int i = ((target_ < 0 ? 1 : target_) + step) % n;
+        const auto& o = world_.objects[static_cast<std::size_t>(i)];
+        if (i > 1 && o.category == 5 && o.state() != 0 && !(o.owner & 0x80)) {
+            target_ = i;
+            return;
+        }
+    }
+    target_ = -1;
+}
+
+void combat_screen::launch(int type) {
+    if (launch_clock_ > 0 || rounds_[static_cast<std::size_t>(type)] <= 0)
+        return;
+    if (type == 1 && target_ < 0)
+        return; // a homing missile needs something to follow
+    if (world_.launch_missile(type, target_) >= 0) {
+        --rounds_[static_cast<std::size_t>(type)];
+        launch_clock_ = ticks_between_launches;
+    }
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
@@ -106,15 +164,35 @@ screen_action combat_screen::update(screen_context& ctx) {
             throttle_.faster(engines);
         if (in.pressed("flight.throttle_down"))
             throttle_.slower();
+        // The mouse turns the ship: one step of turn per pixel it moved.
+        add(rates.yaw, in.pointer_dx() * mouse_step);
+        add(rates.pitch, -in.pointer_dy() * mouse_step);
         if (rates.yaw || rates.pitch || rates.roll)
             flight::turn(attitude_, *assets_.math, rates);
     }
-    // The cannon fires one gun after another while the key is held.
+    // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
+    // ships) fires one barrel after another.
     if (fire_clock_ > 0)
         --fire_clock_;
+    if (launch_clock_ > 0)
+        --launch_clock_;
     if (!lost_ && in.down("flight.fire") && fire_clock_ == 0) {
+        world_.fire_main_gun(main_gun_damage);
+        fire_clock_ = ticks_between_shots;
+    }
+    if (!lost_ && in.down("flight.cannon") && fire_clock_ == 0) {
         world_.fire_cannon(0, gun_++ & 3, 800);
         fire_clock_ = ticks_between_shots;
+    }
+    if (!lost_) {
+        if (in.pressed("flight.target_next"))
+            choose_next_target();
+        if (in.down("flight.missile"))
+            launch(0);
+        if (in.down("flight.homing_missile"))
+            launch(1);
+        if (in.down("flight.decoy"))
+            launch(2);
     }
     if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
@@ -194,13 +272,17 @@ void combat_screen::draw(screen_context& ctx) {
                   std::to_string(hits_the_ship_survives) + "  " + assets_.enemy_name + " " +
                   std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
               palette_.highlight);
+    draw_text(ctx, 8, view_h + 18,
+              "MISSILES " + std::to_string(rounds_[0]) + "  HOMING " + std::to_string(rounds_[1]) +
+                  "  DECOYS " + std::to_string(rounds_[2]) + "  " + target_text(),
+              palette_.text);
     if (won_)
-        draw_text(ctx, 8, view_h + 18, "ALL ENEMY SHIPS DESTROYED", palette_.text);
+        draw_text(ctx, 8, view_h + 30, "ALL ENEMY SHIPS DESTROYED  ESC LEAVE", palette_.text);
     else if (lost_)
-        draw_text(ctx, 8, view_h + 18, "YOUR SHIP IS DESTROYED", palette_.text);
+        draw_text(ctx, 8, view_h + 30, "YOUR SHIP IS DESTROYED  ESC LEAVE", palette_.text);
     else
-        draw_text(ctx, 8, view_h + 18, "ARROWS TURN  SPACE FIRE  F + = - THROTTLE", palette_.dim);
-    draw_text(ctx, 8, view_h + 30, "ESC LEAVE", palette_.dim);
+        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  ESC LEAVE",
+                  palette_.dim);
 }
 
 } // namespace starspeed::games::screens

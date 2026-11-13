@@ -19,8 +19,13 @@ input::bindings default_bindings() {
     b.set("flight.pitch_down", {"key:down", "key:keypad_2"});
     b.set("flight.left", {"key:left", "key:keypad_4"});
     b.set("flight.right", {"key:right", "key:keypad_6"});
-    b.set("flight.fire", {"key:space", "key:left_ctrl", "pad:south"});
+    b.set("flight.fire", {"key:space", "key:left_ctrl", "pad:south", "mouse:left"});
     b.set("flight.shift", {"key:left_shift", "key:right_shift"});
+    b.set("flight.cannon", {"key:x"});
+    b.set("flight.missile", {"key:k"});        // an unguided missile
+    b.set("flight.homing_missile", {"key:g"}); // a missile that follows the chosen target
+    b.set("flight.decoy", {"key:d"});          // a decoy: a missile that does no damage
+    b.set("flight.target_next", {"key:t"});    // choose the next enemy ship as the target
     b.set("flight.throttle_full", {"key:f", "key:+"});
     b.set("flight.throttle_up", {"key:=", "key:keypad_+"});
     b.set("flight.throttle_down", {"key:_", "key:keypad__"});

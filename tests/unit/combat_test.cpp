@@ -83,13 +83,20 @@ std::vector<std::uint8_t> brood_stats() {
     return d;
 }
 
+// The three launchable weapons: damage words, then parts, guidance and speed bytes.
+std::vector<std::uint8_t> weapon_table() {
+    return {0x90,          0x01, 100, 0, 0, 0, /*parts*/ 0, 0, 2, 0, /*guidance*/ 0, 1, 0, 0,
+            /*speed*/ 100, 100,  200, 0};
+}
+
 struct fixture {
+    weapon_stats weapons{weapon_table()};
     flight::flight_math math{sine_table()};
     space3d::trig trig{trig_tables(), std::array<std::uint16_t, 16>{}};
     hit_boxes boxes{box_table(), 0x0AEE};
     core::msc_lcg rng{1};
     brood fighters{brood_stats()};
-    environment env{&math, &trig, &boxes, &rng, 2, 4, 4};
+    environment env{&math, &trig, &boxes, &rng, 2, 4, 4, &weapons};
     world w{env};
     fixture() { spawn_player(w); }
 };
@@ -267,4 +274,68 @@ TEST(combat, removing_a_ship_takes_its_part_with_it_and_shrinks_the_table) {
     EXPECT_EQ(f.w.count, 4); // player, cockpit, ship, part
     f.w.remove(n);
     EXPECT_EQ(f.w.count, 2);
+}
+
+TEST(combat, the_weapon_table_is_read_per_type) {
+    const weapon_stats ws(weapon_table());
+    EXPECT_EQ(ws.damage[0], 400);
+    EXPECT_EQ(ws.damage[1], 100);
+    EXPECT_EQ(ws.damage[2], 0);
+    EXPECT_EQ(ws.guidance[1], 1);
+    EXPECT_EQ(ws.speed[2], 200);
+}
+
+TEST(combat, a_missile_leaves_from_under_the_ship_and_a_decoy_does_no_damage) {
+    fixture f;
+    const int homing = f.w.launch_missile(1, 5);
+    ASSERT_GT(homing, 1);
+    const auto& m = f.w.objects[static_cast<std::size_t>(homing)];
+    EXPECT_EQ(m.state(), 0x102);
+    EXPECT_EQ(m.model, 2);
+    EXPECT_EQ(m.damage_dealt, 100);
+    EXPECT_EQ(m.speed, 100);
+    EXPECT_EQ(m.kind, 1);
+    EXPECT_EQ(m.target, 5);
+    EXPECT_EQ(m.z, -0x32) << "a homing missile hangs 50 units under a level ship";
+    EXPECT_EQ(f.w.launched.size(), 1u);
+    EXPECT_TRUE(f.w.unguided.empty());
+
+    const int decoy = f.w.launch_missile(2, -1);
+    ASSERT_GT(decoy, homing);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].state(), 0x103);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].model, 0);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].speed, 200);
+}
+
+TEST(combat, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_place) {
+    fixture f;
+    int first = -1;
+    for (int i = 0; i < 4; ++i) {
+        const int n = f.w.launch_missile(0, -1);
+        ASSERT_GT(n, 1);
+        if (first < 0)
+            first = n;
+    }
+    EXPECT_EQ(f.w.launch_missile(0, -1), -1);
+    EXPECT_GE(f.w.launch_missile(1, 3), 0) << "a homing missile is not held to the cap";
+    f.w.remove(first);
+    EXPECT_EQ(f.w.unguided.size(), 3u);
+    EXPECT_GT(f.w.launch_missile(0, -1), 1);
+}
+
+TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
+    fixture f;
+    const int n = f.w.fire_main_gun(150);
+    ASSERT_GT(n, 1);
+    const auto& bolt = f.w.objects[static_cast<std::size_t>(n)];
+    EXPECT_EQ(bolt.state(), 0x101);
+    EXPECT_EQ(bolt.model, 4);
+    EXPECT_EQ(bolt.speed, 300);
+    EXPECT_EQ(bolt.damage_dealt, 150);
+    EXPECT_EQ(bolt.y, 100) << "100 units ahead of a ship pointing along y";
+    EXPECT_TRUE(f.w.fired_now);
+    EXPECT_EQ(f.w.alarm_frames, 12);
+    f.w.end_frame();
+    EXPECT_FALSE(f.w.fired_now);
+    EXPECT_EQ(f.w.alarm_frames, 11);
 }

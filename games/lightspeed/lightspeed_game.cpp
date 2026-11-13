@@ -144,6 +144,9 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
         hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], 0x0AEE);
+    if (const auto* weapons = blob("combat.player_weapons");
+        weapons && !weapons->empty() && (*weapons)[0].size() >= combat::weapon_stats::bytes)
+        weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
     core::byte_vector table_bytes;
@@ -194,7 +197,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
 /// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
 /// done.
 std::unique_ptr<ui::screen> lightspeed_game::make_combat() {
-    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_)
+    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
     // the single-ship fights (levels 2 and 3) the second.
@@ -230,6 +233,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat() {
         a.math = flight_math_;
         a.boxes = hit_boxes_;
         a.brood = brood_;
+        a.weapons = weapon_stats_;
         a.enemy_name = "BROOD";
         a.level = level;
         return std::make_unique<screens::combat_screen>(std::move(a),
@@ -281,11 +285,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                            return loaded ? ui::screen_action::push(std::move(*loaded))
                                          : ui::screen_action::none();
                        }});
-    entries.push_back(
-        {label(3), hit_boxes_ && brood_ && ship_assets_, [this]() -> ui::screen_action {
-             auto fight = make_combat();
-             return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
-         }});
+    entries.push_back({label(3), hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
+                       [this]() -> ui::screen_action {
+                           auto fight = make_combat();
+                           return fight ? ui::screen_action::push(std::move(fight))
+                                        : ui::screen_action::none();
+                       }});
     entries.push_back({label(4), ship_assets_.has_value(), [this]() -> ui::screen_action {
                            auto viewer = make_ship_view();
                            return viewer ? ui::screen_action::push(std::move(viewer))

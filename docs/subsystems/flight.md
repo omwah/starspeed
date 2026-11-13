@@ -29,7 +29,10 @@ report starting from rest and coming to a stop (the original plays a sound for e
 
 The original reads a key press as one whole step of turn: `0x2000`, an eighth of a turn (45 degrees).
 It is mostly played with the mouse, where each pixel of movement is a 1/256 step. The flight screen
-keeps the keyboard's step. A mouse needs relative motion in the input layer, which is not there yet.
+keeps the keyboard's step. The combat screen also turns with the mouse: the input layer reports how far
+the pointer moved in a tick (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and each pixel
+is a 1/256 step. This is only as good as the pointer: it stops at the window's edge, where the original
+reads raw motion.
 
 ## Not done yet
 

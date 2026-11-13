@@ -13,6 +13,19 @@ i16 w(int v) {
 using M = flight::flight_math;
 } // namespace
 
+weapon_stats::weapon_stats(core::byte_view data) {
+    auto byte = [&](std::size_t at) -> std::uint8_t {
+        return at < data.size() ? static_cast<std::uint8_t>(data[at]) : std::uint8_t{0};
+    };
+    for (int i = 0; i < types; ++i) {
+        const auto n = static_cast<std::size_t>(i);
+        damage[n] = static_cast<i16>(byte(n * 2) | byte(n * 2 + 1) << 8);
+        parts[n] = byte(0x6 + n);
+        guidance[n] = byte(0xa + n);
+        speed[n] = byte(0xe + n);
+    }
+}
+
 int world::allocate() {
     for (int i = 0; i < capacity; ++i) {
         if (objects[static_cast<std::size_t>(i)].state() == 0) {
@@ -39,7 +52,15 @@ void world::remove(int index) {
     const auto old_category = o.category;
     const auto old_owner = o.owner;
     const auto hull = o.hull;
+    const auto old_state = static_cast<std::uint16_t>(o.state() & 0x7FFF);
+    const auto old_guidance = o.kind;
     o.set_state(0);
+    if (old_state == 0x102 || old_state == 0x103) {
+        // A missile of the player's leaves the lists the cockpit keeps of them.
+        std::erase(launched, index);
+        if (old_guidance == 0)
+            std::erase(unguided, index);
+    }
     if (old_category > 2 && old_owner == env_.race)
         score += hull * 2;
     // Homing weapons of the player's that were after this ship are lost with it.
@@ -139,6 +160,80 @@ void world::move_all() {
                 M::mul(static_cast<i16>(static_cast<u16>(scaled) >> 5), env_.math->sin(o.pitch)));
         parent = i;
     }
+}
+
+int world::launch_missile(int type, int target) {
+    if (type < 0 || type >= weapon_stats::types || !env_.weapons)
+        return -1;
+    const auto t = static_cast<std::size_t>(type);
+    const auto& ws = *env_.weapons;
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    // (The slot is taken before the cap is checked, as the original does: a refused launch leaves
+    // the object count raised.)
+    if (ws.guidance[t] == 0 && unguided.size() > 3)
+        return -1;
+    auto& m = objects[static_cast<std::size_t>(n)];
+    const auto& p = objects[0];
+    m.want_yaw = m.want_pitch = 0;
+    m.heading = p.heading, m.pitch = p.pitch, m.roll = p.roll;
+    // It leaves from below the ship: a homing one close under it, the others a little further down.
+    const i16 down = type == 1 ? w(-0x32) : w(-(env_.move_ticks * 5 + 0x50));
+    const auto matrix = flight::matrix_from_angles(
+        *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
+    const auto off = rotate_offset(matrix, 0, 0, down);
+    m.x = m.previous_x = w(p.x + off.x);
+    m.y = m.previous_y = w(p.y + off.y);
+    m.z = m.previous_z = w(p.z + off.z);
+    m.speed = m.top_speed = ws.speed[t];
+    m.weapons = ws.parts[t];
+    m.damage_dealt = ws.damage[t];
+    m.kind = ws.guidance[t];
+    m.radius = m.hull = 0x19;
+    if (m.damage_dealt == 0) {
+        m.set_state(0x103);
+        m.model = 0;
+    } else {
+        m.set_state(0x102);
+        m.model = 2;
+        m.hull = 1;
+    }
+    m.target = static_cast<std::int16_t>(target);
+    m.turn_rate = 0x3000;
+    m.timer = -1;
+    if (m.kind == 0)
+        unguided.push_back(n);
+    if (launched.size() < 20)
+        launched.push_back(n);
+    emit(event::kind::sound, 5);
+    return n;
+}
+
+int world::fire_main_gun(int damage) {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    auto& b = objects[static_cast<std::size_t>(n)];
+    const auto& p = objects[0];
+    b.heading = p.heading, b.pitch = p.pitch, b.roll = p.roll;
+    const auto matrix = flight::matrix_from_angles(
+        *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
+    const auto off = rotate_offset(matrix, 0, 100, 0);
+    b.x = b.previous_x = w(p.x + off.x);
+    b.y = b.previous_y = w(p.y + off.y);
+    b.z = b.previous_z = w(p.z + off.z);
+    b.set_state(0x101);
+    b.model = 4;
+    b.kind = 0;
+    b.speed = 300;
+    b.damage_dealt = w(damage);
+    b.radius = 10;
+    b.timer = w(env_.frame_ticks << 2);
+    fired_now = true;
+    alarm_frames = env_.frame_ticks * 3;
+    emit(event::kind::sound, 6);
+    return n;
 }
 
 void world::fire_cannon(int index, int side, int range) {

@@ -244,10 +244,13 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
         std::shared_ptr<const combat::brood> brood;
+        std::shared_ptr<const combat::weapon_stats> weapons;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
+    int target() const { return target_; }
+    const std::array<int, 3>& rounds() const { return rounds_; }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -266,6 +269,15 @@ private:
     flight::throttle throttle_;
     int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     bool won_ = false, lost_ = false;
+    int target_ = -1; ///< index of the chosen enemy ship, or -1
+    /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
+    /// stores) and the tick the last was launched.
+    std::array<int, 3> rounds_{8, 8, 4};
+    int launch_clock_ = 0;
+    int mouse_dx_ = 0, mouse_dy_ = 0;
+    void choose_next_target();
+    std::string target_text() const;
+    void launch(int type);
     content::palette palette_colours_;
     ship_palette palette_;
     space3d::object_renderer renderer_;

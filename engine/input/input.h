@@ -58,6 +58,9 @@ public:
     bool released(const std::string& action) const;
     int pointer_x() const { return x_; }
     int pointer_y() const { return y_; }
+    /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
+    int pointer_dx() const { return dx_; }
+    int pointer_dy() const { return dy_; }
 
 private:
     bool any_held(const std::string& action) const;
@@ -65,7 +68,8 @@ private:
     const bindings* bindings_;
     std::set<input_code> held_;
     std::set<std::string> pressed_, released_;
-    int x_ = 0, y_ = 0;
+    int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
+    bool seen_pointer_ = false;
 };
 
 } // namespace starspeed::input

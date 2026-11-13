@@ -53,6 +53,29 @@ On a hit:
 Fires a bolt (speed 400, damage 20) from 30 units either side of the ship, aimed to cross the line of
 fire up to 800 units ahead. A bolt lives five frames, so about 250 units.
 
+## The player's weapons
+
+Three kinds of missile, from a table in the program's data segment, and a main gun.
+
+| Type | What | Damage | Speed | Guided |
+|---|---|---|---|---|
+| 0 | unguided missile | 400 | 100 | no |
+| 1 | homing missile | 100 | 100 | yes: turns toward its target by up to 0x3000 a frame |
+| 2 | decoy | 0 | 200 | no |
+
+A missile is a ship-sized object (radius 25) that hangs under the ship (50 units for the homing one,
+`80 + 5 x move ticks` for the others), takes the ship's heading, effectively never times out and lives until it
+hits something. Types 0 and 2 count as unguided: at most four can be in flight, and a fifth launch is
+refused. The cockpit also keeps a list of every missile in flight (up to 20). Both lists lose a
+missile when it is removed. A homing missile needs a target and is lost with it.
+
+The main gun fires one bolt of 150 damage (more with ship upgrades) at speed 300 from 100 units ahead
+of the ship; it lives four frames. Firing it alarms the enemy ships: they may swerve in that frame and
+stay alarmed for three frames. The cannon and the missiles do not alarm them.
+
+In the original, launching an unguided missile also hands the controls to the missile (you fly it).
+That is not done.
+
 ## The Brood
 
 Four kinds of ship, each with its own hull, speed, turn rate and number of guns (1, 2, 4 or 6):
@@ -69,15 +92,17 @@ Four kinds of ship, each with its own hull, speed, turn rate and number of guns 
 Each frame a ship aims at the player. If it is within 2000 units and the player is within about
 15 degrees of dead ahead (both ways), it stops, and when its guns are ready fires all of them at once:
 shots of speed 200 that live 28 frames, doing 64 damage (kind 0) or 64 to 191 (the others). Otherwise
-it turns toward the player and goes full speed. It dodges only when the player launches a missile.
+it turns toward the player and goes full speed. It swerves only in the frame the player fires the main gun, and stops dodging three frames
+after the last shot (see the main gun below).
 
 The Brood have two model files: the single-ship fights use the second, the fleet fights the first.
 
 ## What is done and not
 
-Done: the single-ship practice fights (levels 2 and 3) of the Brood, and the player's cannon.
+Done: the single-ship practice fights (levels 2 and 3) of the Brood, the player's cannon, main gun and
+the three missile types (launch, the lists, removal).
 
 Not done: the fleet fights and their carrier and turrets (levels 0 and 1); the other sixteen races'
-rules; the player's missiles and probes; the turrets that shoot missiles down; what a hit does to the
+rules; flying an unguided missile; the probe; the turrets that shoot missiles down; what a hit does to the
 player's ship systems (the screen makes up a simple damage count); the player's shields and how they are
 set; a ship that rams the player; the cockpit's displays and targeting.

@@ -129,3 +129,11 @@ id = "combat.brood_stats"
 offset = 0x8300
 count = 1
 stride = 0xC0
+
+# The player's three launchable weapons (damage words, then per-type bytes: parts carried, guidance,
+# speed), from ... up to ....
+[[blob_table]]
+id = "combat.player_weapons"
+offset = 0x876
+count = 1
+stride = 0x12

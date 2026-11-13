@@ -32,6 +32,11 @@ bool input_state::any_held(const std::string& action) const {
 
 void input_state::handle(const input_event& e) {
     if (e.type == input_event::kind::pointer) {
+        if (seen_pointer_) {
+            dx_ += e.x - x_;
+            dy_ += e.y - y_;
+        }
+        seen_pointer_ = true;
         x_ = e.x;
         y_ = e.y;
         return;
@@ -61,6 +66,7 @@ void input_state::handle(const input_event& e) {
 void input_state::end_tick() {
     pressed_.clear();
     released_.clear();
+    dx_ = dy_ = 0;
 }
 
 bool input_state::down(const std::string& action) const {

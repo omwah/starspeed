@@ -20,6 +20,21 @@ struct event {
     int value = 0; ///< sound number, object index or damage
 };
 
+/// The player's launchable weapons (the original's three types), as the program's data segment has
+/// them from 0x876: what each does when it hits, what rides on it, how guided it is and how fast it
+/// goes. Type 0 is an unguided missile, 1 a homing missile and 2 a decoy that does no damage.
+struct weapon_stats {
+    static constexpr int types = 3;
+    static constexpr std::uint16_t base = 0x876;
+    static constexpr std::size_t bytes = 0x12; ///< 0x876 up to 0x888
+    std::array<std::int16_t, types> damage{};
+    std::array<std::uint8_t, types> parts{}; ///< the weapon count the object carries
+    std::array<std::uint8_t, types>
+        guidance{}; ///< 0 flies straight, anything else homes on a target
+    std::array<std::uint8_t, types> speed{};
+    explicit weapon_stats(core::byte_view data);
+};
+
 /// What the rules need from outside.
 struct environment {
     const flight::flight_math* math = nullptr;
@@ -29,6 +44,7 @@ struct environment {
     int race = 2;        ///< the enemy race (numbered from 2; the player's people are 1)
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
+    const weapon_stats* weapons = nullptr;
 };
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.
@@ -63,6 +79,32 @@ public:
     /// The player's cannon: a bolt from 30 units to the left (`side` even) or right (odd) of the
     /// ship at `index`, aimed to cross the ship's line of fire `range` units ahead.
     void fire_cannon(int index, int side, int range);
+
+    /// The player's ship launches a weapon of `type` (0..2) at the object `target` (needed only by
+    /// a homing one; pass -1 for none). It leaves from under the ship. The caller keeps the
+    /// ammunition. At most four unguided weapons may be in flight; a fifth is not made.
+    /// @return the new object's index, or -1 if none was made.
+    int launch_missile(int type, int target);
+
+    /// The player's main gun: one bolt of `damage`, speed 300, from 100 units ahead of the ship,
+    /// that lives four frames. Firing it alarms the enemy ships (see `gun_alarm`).
+    /// @return the bolt's index, or -1 if the table is full.
+    int fire_main_gun(int damage);
+
+    /// What the enemy ships notice of the main gun: for three frames after a shot they may leave
+    /// off (`alarm_frames`), and in the frame of the shot itself they may swerve (`fired_now`).
+    /// `end_frame` runs the countdown.
+    int alarm_frames = 0;
+    bool fired_now = false;
+    void end_frame() {
+        fired_now = false;
+        if (alarm_frames != 0)
+            --alarm_frames;
+    }
+
+    /// Objects of the player's weapons that are in flight (at most 20), and the unguided ones among
+    /// them (at most 4), by index, oldest first.
+    std::vector<int> launched, unguided;
 
     /// A shot's frame: homing, whatever it hits, and the end of its life.
     void shot_step(int index);
