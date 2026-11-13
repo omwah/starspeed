@@ -162,6 +162,14 @@ public:
 
     /// Called with an enemy ship's index to let its race's AI decide.
     std::function<void(world&, int)> enemy_ai;
+    /// Called at the start of removing an object, while it still stands, so that a race can keep
+    /// its own records of its ships.
+    std::function<void(world&, int)> on_remove;
+
+    /// Records the second-to-last race of ships keeps: two chains of a leader and up to four
+    /// followers each, as object indices (0: none), and a guard against the chain collapsing twice.
+    std::array<std::uint8_t, 10> chain{};
+    std::uint8_t chain_guard = 0;
 
     /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
     void hit_player(std::int16_t damage, std::int16_t from);

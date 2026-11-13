@@ -25,6 +25,8 @@ public:
     virtual void spawn_encounter(world& w, int level, int stage = 0) const = 0;
     /// One frame's decision for the ship (or part) at `index`.
     virtual void think(world& w, int index, const senses& s) const = 0;
+    /// A ship of the race is about to be removed from the fight (it still stands).
+    virtual void before_remove(world& w, int index) const {}
 };
 
 /// A turret (a part riding on a ship) looks for the player's missiles in reach and wears one down

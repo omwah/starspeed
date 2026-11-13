@@ -51,6 +51,8 @@ void world::remove(int index) {
     auto& o = objects[static_cast<std::size_t>(index)];
     if (o.state() == 0)
         return;
+    if (on_remove)
+        on_remove(*this, index);
     const auto old_category = o.category;
     const auto old_owner = o.owner;
     const auto hull = o.hull;
