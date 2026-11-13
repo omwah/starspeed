@@ -164,6 +164,41 @@ void world::move_all() {
     }
 }
 
+void world::retarget_nearest(int index, std::int16_t gap) {
+    using M = flight::flight_math;
+    auto& self = objects[static_cast<std::size_t>(index)];
+    self.target = 0;
+    std::int16_t best = gap;
+    for (int i = 2; i < count; ++i) {
+        const auto& o = objects[static_cast<std::size_t>(i)];
+        if (o.category <= 1 || o.category == 7 || o.owner != 1)
+            continue;
+        const i16 across = static_cast<i16>(M::distance(w(o.y - self.y), w(o.z - self.z)));
+        const i16 g =
+            w(static_cast<i16>(M::distance(w(o.x - self.x), across)) - o.radius - self.radius);
+        if (g < best) {
+            self.target = static_cast<std::int16_t>(i);
+            best = g;
+        }
+    }
+}
+
+void world::begin_demand() {
+    demand_count = (env_.rng->next15() & 3) + 3;
+    demand_clock = env_.frame_ticks << 1;
+}
+
+void world::tick_demand() {
+    if (level <= 1)
+        return;
+    demand_clock = w(demand_clock - 1);
+    if (demand_clock == 0) {
+        ++demand_count;
+        emit(event::kind::demand, demand_count);
+        demand_clock = w(env_.frame_ticks * 60);
+    }
+}
+
 void world::flee(int index, std::int16_t gap) {
     if (4000 < gap)
         remove(index);

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::combat {
@@ -15,7 +16,9 @@ struct event {
         ship_destroyed,
         player_struck,
         player_hit,
-        cleared
+        cleared,
+        systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
+        demand       ///< a ship demands that many components be jettisoned
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -131,6 +134,7 @@ public:
     int alarm_frames = 0;
     bool fired_now = false;
     void end_frame() {
+        beams.clear();
         fired_now = false;
         if (alarm_frames != 0)
             --alarm_frames;
@@ -157,6 +161,20 @@ public:
 
     /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
     void hit_player(std::int16_t damage, std::int16_t from);
+
+    /// A ship at `index` that is `gap` from the player looks for the nearest of the player's other
+    /// craft (missiles, decoys, fighters) that is closer, and makes it its target; otherwise the
+    /// player is.
+    void retarget_nearest(int index, std::int16_t gap);
+
+    /// Beams drawn this frame, as (from, to) object indices; `end_frame` clears them.
+    std::vector<std::pair<int, int>> beams;
+
+    /// The countdown of a race that makes demands: from level 2 the ship at index 2 counts a
+    /// number of frames down, and each time it runs out asks for one component more than before.
+    std::int16_t demand_count = 0, demand_clock = 0;
+    void begin_demand();
+    void tick_demand();
 
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
 
