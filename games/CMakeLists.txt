@@ -65,7 +65,7 @@ target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 
 add_library(starspeed_game_combat STATIC common/combat/combat.cpp common/combat/world.cpp common/combat/brood.cpp common/combat/turret.cpp
                                           common/combat/second_race.cpp
-                                          common/combat/didin.cpp common/combat/fel.cpp common/combat/lutin.cpp common/combat/stentor.cpp common/combat/acari.cpp common/combat/athdal.cpp common/combat/balath.cpp common/combat/monad.cpp common/combat/dignee.cpp common/combat/halicot.cpp common/combat/vort.cpp common/combat/automata.cpp)
+                                          common/combat/didin.cpp common/combat/fel.cpp common/combat/lutin.cpp common/combat/stentor.cpp common/combat/acari.cpp common/combat/athdal.cpp common/combat/balath.cpp common/combat/monad.cpp common/combat/dignee.cpp common/combat/halicot.cpp common/combat/dacian.cpp common/combat/vort.cpp common/combat/automata.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d)

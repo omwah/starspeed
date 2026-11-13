@@ -24,6 +24,9 @@ struct turn_rates {
     std::uint16_t yaw = 0, pitch = 0, roll = 0;
 };
 
+/// Reads heading, pitch and roll back from the ship's matrix.
+void read_angles(attitude& ship, const flight_math& math);
+
 /// The matrix for the given angles.
 matrix matrix_from_angles(const flight_math& math, std::uint16_t heading, std::uint16_t pitch,
                           std::uint16_t roll);

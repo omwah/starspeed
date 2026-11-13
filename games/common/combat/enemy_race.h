@@ -26,7 +26,7 @@ public:
     /// One frame's decision for the ship (or part) at `index`.
     virtual void think(world& w, int index, const senses& s) const = 0;
     /// A ship of the race is about to be removed from the fight (it still stands).
-    virtual void before_remove(world& w, int index) const {}
+    virtual void before_remove(world&, int) const {}
 };
 
 /// A turret (a part riding on a ship) looks for the player's missiles in reach and wears one down

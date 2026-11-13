@@ -38,7 +38,8 @@ std::uint16_t angle_from(const flight_math& math, std::int16_t along, std::int16
     return result;
 }
 
-/// Reads heading, pitch and roll back from the matrix.
+} // namespace
+
 void read_angles(attitude& ship, const flight_math& math) {
     const auto& m = ship.orientation;
     ship.pitch = static_cast<std::uint16_t>(math.arcsin(static_cast<std::int16_t>(-m[5])));
@@ -60,6 +61,7 @@ void read_angles(attitude& ship, const flight_math& math) {
     ship.roll = angle_from(math, m[3], m[4], cp);
 }
 
+namespace {
 matrix rotation(std::int16_t c, std::int16_t s, int axis) {
     constexpr std::int16_t one = 0x7FFF;
     matrix r{};
