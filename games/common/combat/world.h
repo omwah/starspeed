@@ -101,6 +101,9 @@ public:
     /// opening exchange of messages, which is not done. Enemy ships act only in 2 and later.
     int phase = 2;
     int retreat_score = 0;
+    /// Has the end of the fight been announced? It is, once the enemy's
+    /// leader (a carrier or mothership) is destroyed: then every enemy and shot is cleared away.
+    bool over = false;
     /// Which of the original's four set-ups this fight is; a hurt ship runs only from
     /// level 2.
     int level = 2;
@@ -134,6 +137,7 @@ public:
     int alarm_frames = 0;
     bool fired_now = false;
     void end_frame() {
+        advance_spin();
         beams.clear();
         fired_now = false;
         if (alarm_frames != 0)
@@ -175,6 +179,16 @@ public:
     std::int16_t demand_count = 0, demand_clock = 0;
     void begin_demand();
     void tick_demand();
+
+    /// Nine angles that turn all the time at different rates (the original keeps them for parts of
+    /// models that spin); some ships steer parts by them. Index i turns by 0x80 * (i + 1) a tick
+    /// (times the ticks of the frame).
+    std::array<std::int16_t, 9> spin{};
+    void advance_spin() {
+        for (std::size_t i = 0; i < spin.size(); ++i)
+            spin[i] = static_cast<std::int16_t>(spin[i] +
+                                                env_.move_ticks * 0x80 * static_cast<int>(i + 1));
+    }
 
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
 

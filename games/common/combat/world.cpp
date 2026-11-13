@@ -76,6 +76,20 @@ void world::remove(int index) {
     }
     if (old_owner != 1 && old_owner != 0 && !side_alive(env_.race))
         emit(event::kind::cleared);
+    if (old_category == 6) {
+        // The leader is gone: that ends the fight, and everything that is not the player's goes.
+        if (!over) {
+            over = true;
+            emit(event::kind::cleared);
+            phase = 0;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (int j = 0; j < count; ++j) {
+                const auto& other = objects[static_cast<std::size_t>(j)];
+                if (!(other.owner & 0x80) && (other.owner & 0x7F) != 1)
+                    remove(j);
+            }
+    }
     if (index == count - 1) {
         do {
             --count;
