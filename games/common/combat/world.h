@@ -176,6 +176,8 @@ public:
     /// keeps them from one fight to the next).
     std::int16_t drones = 0;
     std::array<std::uint8_t, 2> launch_side{};
+    /// The carrier the escorts of the race that keeps one follow (the last one set up), or -1.
+    std::int16_t leader = -1;
 
     /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
     void hit_player(std::int16_t damage, std::int16_t from);
