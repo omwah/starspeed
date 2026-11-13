@@ -171,6 +171,12 @@ public:
     std::array<std::uint8_t, 10> chain{};
     std::uint8_t chain_guard = 0;
 
+    /// Records of the race that launches drones: how many drones are out, and, for each of its two
+    /// kinds of launcher, which side the next missile leaves from (they alternate, and the original
+    /// keeps them from one fight to the next).
+    std::int16_t drones = 0;
+    std::array<std::uint8_t, 2> launch_side{};
+
     /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
     void hit_player(std::int16_t damage, std::int16_t from);
 

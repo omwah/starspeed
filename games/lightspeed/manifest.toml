@@ -137,3 +137,12 @@ id = "combat.player_weapons"
 offset = 0x876
 count = 1
 stride = 0x12
+
+# The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
+# speed, turn rate (high byte), and hull (all words, from ...).
+[[blob_table]]
+id = "combat.drone_race_stats"
+offset = 0x83BE
+count = 1
+stride = 0x3C
+
