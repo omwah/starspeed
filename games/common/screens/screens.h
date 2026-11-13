@@ -5,6 +5,7 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/combat/brood.h"
+#include "games/common/combat/enemy_race.h"
 #include "games/common/combat/world.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
@@ -232,7 +233,7 @@ private:
     std::vector<std::uint8_t> picture_;
 };
 
-/// A practice fight against the first enemy race: fly the player's ship, shoot with Space, and the
+/// A practice fight against an enemy race: fly the player's ship, shoot with Space, and the
 /// enemy ships hunt you by the original's rules (see games/common/combat). Ship colours come from
 /// each side's palette: the player's, with the enemy race's own colours over its top 64 entries.
 class combat_screen final : public screen {
@@ -243,7 +244,7 @@ public:
         content::palette enemy_palette;                      ///< only entries 192..255 are used
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
-        std::shared_ptr<const combat::brood> brood;
+        std::shared_ptr<const combat::enemy_race> race; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
@@ -277,6 +278,7 @@ private:
     int mouse_dx_ = 0, mouse_dy_ = 0;
     void choose_next_target();
     std::string target_text() const;
+    bool is_enemy_ship(const combat::object& o) const;
     void launch(int type);
     content::palette palette_colours_;
     ship_palette palette_;

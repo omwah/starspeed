@@ -197,12 +197,22 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
 /// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
 /// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
 /// fights against one or two single ships.
-std::unique_ptr<ui::screen> lightspeed_game::make_combat(int level) {
+std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
     // the single-ship fights (levels 2 and 3) the second.
-    const std::string stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    std::shared_ptr<const combat::enemy_race> rules;
+    std::string stem;
+    if (race == 2) {
+        rules = brood_;
+        stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    } else if (race == 3) {
+        rules = std::make_shared<const combat::second_race>();
+        stem = "cicis3d";
+    } else {
+        return nullptr;
+    }
     auto models_file = files_->read(stem + ".zdt");
     auto palettes_file = files_->read("pal3d.cat");
     if (!models_file || !palettes_file)
@@ -232,9 +242,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int level) {
         a.enemy_palette = pic->palette->colors;
         a.math = flight_math_;
         a.boxes = hit_boxes_;
-        a.brood = brood_;
+        a.race = rules;
         a.weapons = weapon_stats_;
-        a.enemy_name = "BROOD";
+        a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
         return std::make_unique<screens::combat_screen>(std::move(a),
                                                         static_cast<std::uint32_t>(ticks_ + 7));
@@ -287,7 +297,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                        }});
     entries.push_back({label(3), hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
                        [this]() -> ui::screen_action {
-                           auto fight = make_combat(2);
+                           auto fight = make_combat(2, 2);
                            return fight ? ui::screen_action::push(std::move(fight))
                                         : ui::screen_action::none();
                        }});
@@ -299,10 +309,19 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
     // Not one of the original's menu entries: the fleet fight, named here.
     entries.push_back({"FLEET FIGHT", hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
                        [this]() -> ui::screen_action {
-                           auto fight = make_combat(0);
+                           auto fight = make_combat(2, 0);
                            return fight ? ui::screen_action::push(std::move(fight))
                                         : ui::screen_action::none();
                        }});
+    for (const int level : {2, 0}) {
+        entries.push_back({screens::race_name(strings_, 3) + (level == 2 ? " FIGHT" : " FLEET"),
+                           hit_boxes_ && ship_assets_ && flight_math_ && weapon_stats_,
+                           [this, level]() -> ui::screen_action {
+                               auto fight = make_combat(3, level);
+                               return fight ? ui::screen_action::push(std::move(fight))
+                                            : ui::screen_action::none();
+                           }});
+    }
     return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop());
 }
 

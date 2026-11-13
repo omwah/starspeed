@@ -1,4 +1,5 @@
 #include "games/common/combat/brood.h"
+#include "games/common/combat/second_race.h"
 #include "games/common/combat/world.h"
 
 #include <cmath>
@@ -395,4 +396,66 @@ TEST(combat, the_carrier_fires_four_shots_when_the_player_is_close) {
         shots += f.w.objects[static_cast<std::size_t>(i)].model == 0x105;
     EXPECT_EQ(shots, 4);
     EXPECT_GT(f.w.objects[static_cast<std::size_t>(c)].cooldown, 0);
+}
+
+TEST(combat, the_second_races_levels_set_up_their_ships) {
+    fixture f;
+    const second_race race;
+    race.spawn_encounter(f.w, 0);
+    EXPECT_EQ(f.w.objects[2].state(), 0x306) << "level 0 starts with the mothership";
+    int ships = 0, fighters = 0, turrets = 0;
+    for (int i = 2; i < f.w.count; ++i) {
+        ships += f.w.objects[static_cast<std::size_t>(i)].category == 4;
+        fighters += f.w.objects[static_cast<std::size_t>(i)].category == 3;
+        turrets += f.w.objects[static_cast<std::size_t>(i)].category == 7;
+    }
+    EXPECT_EQ(ships, 2);
+    EXPECT_EQ(fighters, 3);
+    EXPECT_EQ(turrets, 2 + 2 * 2);
+    fixture g;
+    race.spawn_encounter(g.w, 2);
+    EXPECT_EQ(g.w.objects[2].category, 4);
+    EXPECT_EQ(g.w.objects[2].hull, 200);
+}
+
+TEST(combat, a_fighter_on_the_player_fires_a_bolt_and_waits) {
+    fixture f;
+    const second_race race;
+    const int n = race.spawn_fighter(f.w, 0, 300, 0);
+    auto& fighter = f.w.objects[static_cast<std::size_t>(n)];
+    fighter.heading = 0x8000; // pointing back at the player at the origin
+    race.think(f.w, n, senses{});
+    ASSERT_EQ(f.w.count, 4);
+    EXPECT_EQ(f.w.objects[3].state(), 0x301);
+    EXPECT_EQ(f.w.objects[3].model, 0x11);
+    EXPECT_EQ(f.w.objects[3].damage_dealt, 10);
+    EXPECT_GT(fighter.cooldown, 0);
+}
+
+TEST(combat, a_ship_hurt_past_its_hull_runs_and_the_fight_turns_to_a_retreat) {
+    fixture f;
+    const second_race race;
+    f.w.level = 2;
+    const int n = race.spawn_ship(f.w, 0, 1000, 0);
+    auto& ship = f.w.objects[static_cast<std::size_t>(n)];
+    ship.damage_taken = 250; // over the hull of 200, short of twice
+    f.w.score = 77;
+    race.think(f.w, n, senses{});
+    EXPECT_EQ(f.w.phase, 3);
+    EXPECT_EQ(f.w.retreat_score, 77);
+    EXPECT_NE(ship.state(), 0) << "not gone until it is far away";
+    ship.y = 5000;
+    race.think(f.w, n, senses{});
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].state(), 0)
+        << "out of the fight beyond 4000";
+}
+
+TEST(combat, on_the_first_two_levels_a_hurt_ship_stands_and_fights) {
+    fixture f;
+    const second_race race;
+    f.w.level = 1;
+    const int n = race.spawn_ship(f.w, 0, 1000, 0);
+    f.w.objects[static_cast<std::size_t>(n)].damage_taken = 250;
+    race.think(f.w, n, senses{});
+    EXPECT_EQ(f.w.phase, 2);
 }

@@ -92,6 +92,24 @@ public:
     /// @return the bolt's index, or -1 if the table is full.
     int fire_main_gun(int damage);
 
+    /// The state of the fight: 2 is the fight itself; 3 means an enemy
+    /// ship has been hurt past its hull and is running (the fight ends when none are left, and the
+    /// reward is worked out from `retreat_score`, the score at that moment). 0 and 1 are the
+    /// opening exchange of messages, which is not done. Enemy ships act only in 2 and later.
+    int phase = 2;
+    int retreat_score = 0;
+    /// Which of the original's four set-ups this fight is; a hurt ship runs only from
+    /// level 2.
+    int level = 2;
+    /// How far the player's ship can see its fight-mates: 250 from the
+    /// ship's seat.
+    int sight = 250;
+
+    /// An enemy ship at `index` that is `gap` away from the player turns tail: it is taken out of
+    /// the fight when it has gone more than 4000 units, and the fight is now one the enemy is
+    /// running from.
+    void flee(int index, std::int16_t gap);
+
     /// The game's slow beat: it counts `move_ticks` each frame and, every 16 or so, gives a beat
     /// number (turrets look for missiles only on some beats). 0xFFFF is "no beat this frame".
     std::uint16_t beat = 0xFFFF;

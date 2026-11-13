@@ -5,6 +5,7 @@
 #include "content/tables.h"
 #include "core/error.h"
 #include "games/common/combat/brood.h"
+#include "games/common/combat/second_race.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
@@ -56,7 +57,7 @@ private:
     std::unique_ptr<ui::screen> make_trade(int race);
     std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
-    std::unique_ptr<ui::screen> make_combat(int level = 2);
+    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2);
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;

@@ -1,16 +1,17 @@
 #pragma once
 
-#include "games/common/combat/world.h"
+#include "games/common/combat/enemy_race.h"
 
 namespace starspeed::games::combat {
 
 /// The first enemy race's ships. There are four kinds, from a small fast fighter to a slow heavy
 /// one with six guns; each is a ship with a part riding on its nose. This is the race's ship
 /// statistics and gun layout as the game ships them, and its fighting rules.
-class brood {
+class brood final : public enemy_race {
 public:
     static constexpr int kinds = 4;
     static constexpr int race = 2;
+    int number() const override { return race; }
 
     /// `stats` is the stretch of the program's data segment starting at 0x0.
     explicit brood(core::byte_view stats);
@@ -28,21 +29,14 @@ public:
     /// levels): 0 and 1 a carrier with an escort, 2 and 3 one or two single ships. `stage` is a
     /// game variable that only level 0 reads: below 2 the escort starts
     /// 4000 units behind the player's side of the field, otherwise 2000.
-    void spawn_encounter(world& w, int level, int stage = 0) const;
+    void spawn_encounter(world& w, int level, int stage = 0) const override;
 
-    /// What the ships notice about the player's missiles (the cannon does not alarm them): a
-    /// missile was launched within the last few frames (`player_firing`), or this frame
-    /// (`may_dodge`, which lets a ship in range swerve).
-    struct senses {
-        bool player_firing = false;
-        bool may_dodge = false;
-    };
+    using senses = combat::senses;
     /// One frame's decision for one ship: turn toward the player, close in or hold and fire.
-    void think(world& w, int index, const senses& s) const;
+    void think(world& w, int index, const senses& s) const override;
 
-    /// A turret (a part riding on a ship or carrier) looks for the player's missiles and cannon
-    /// shots in reach and wears one down at a time.
-    void think_turret(world& w, int index) const;
+    /// A turret (a part riding on a ship or carrier): see `combat::think_turret`.
+    void think_turret(world& w, int index) const { combat::think_turret(w, index); }
     /// The carrier: turns toward the player and, when close, fires four shots at once.
     void think_carrier(world& w, int index) const;
 

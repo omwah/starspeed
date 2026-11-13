@@ -164,6 +164,15 @@ void world::move_all() {
     }
 }
 
+void world::flee(int index, std::int16_t gap) {
+    if (4000 < gap)
+        remove(index);
+    if (phase != 3) {
+        phase = 3;
+        retreat_score = score;
+    }
+}
+
 int world::launch_missile(int type, int target) {
     if (type < 0 || type >= weapon_stats::types || !env_.weapons)
         return -1;

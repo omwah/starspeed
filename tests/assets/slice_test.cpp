@@ -363,9 +363,9 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
-    session.tap("key:up"); // FLEET FIGHT
-    session.tap("key:up"); // (a line of the game)
-    session.tap("key:up"); // (a line of the game)
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up"); // counting back from the end: the second race's fleet and fight,
+                               // FLEET FIGHT, VIEW STARSHIPS, PRACTICE COMBAT
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
@@ -518,7 +518,9 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
-    session.tap("key:up"); // FLEET FIGHT
+    for (int i = 0; i < 3; ++i)
+        session.tap(
+            "key:up"); // counting back from the end: the second race's fleet and fight, FLEET FIGHT
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
@@ -552,4 +554,45 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     }
     EXPECT_LT(fight->rounds()[1], 8) << "homing missiles were launched";
     EXPECT_GT(brought_down, 0) << "the turrets bring down some of the missiles";
+}
+
+// The second race's fights: a fleet with a mothership, and the fighters that dive at the player.
+TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighters) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_race3_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:up"); // the last entry: the second race's fleet
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    const auto& w = fight->world();
+    EXPECT_EQ(w.objects[2].category, 6) << "the mothership";
+    int ships = 0, fighters = 0;
+    for (int i = 2; i < w.count; ++i) {
+        ships += w.objects[static_cast<std::size_t>(i)].category == 4;
+        fighters += w.objects[static_cast<std::size_t>(i)].category == 3;
+    }
+    EXPECT_EQ(ships, 2);
+    EXPECT_EQ(fighters, 3);
+    session.tap("key:f");
+    int bolts = 0;
+    for (int ticks = 0; ticks < 3000 && !fight->lost() && !fight->won(); ++ticks) {
+        session.tap("key:down"); // keep turning so the fight is not static
+        for (int i = 0; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.state() == 0x301)
+                ++bolts;
+        }
+    }
+    EXPECT_GT(bolts, 0) << "the fighters fire at the player";
 }

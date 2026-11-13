@@ -2,9 +2,8 @@
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
 
-#include <gtest/gtest.h>
-
 #include <cmath>
+#include <gtest/gtest.h>
 #include <numbers>
 #include <vector>
 
@@ -15,8 +14,8 @@ namespace {
 flight_math make_math() {
     std::vector<std::uint8_t> bytes;
     for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
-        const auto v = static_cast<std::int16_t>(
-            std::lround(32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
+        const auto v = static_cast<std::int16_t>(std::lround(
+            32767.0 * std::sin(2.0 * std::numbers::pi * static_cast<double>(i) / 256.0)));
         bytes.push_back(static_cast<std::uint8_t>(v & 0xFF));
         bytes.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
     }

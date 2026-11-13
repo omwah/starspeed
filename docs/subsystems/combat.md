@@ -123,12 +123,51 @@ decides which), 1 the carrier and a kind 2 ship at (2000, -4000, 0).
 When all thirty slots are in use, a new object is given the last slot again, uncleared, so it overwrites
 what was there field by field. The rules keep this (a fight with a carrier fills the table).
 
+## The second race
+
+Three kinds of ship and a mothership, with no data tables: the numbers are in the original's code.
+Every enemy race is the same shape: `enemy_race` has a set-up per level and a decision per object; the
+turrets are shared (see the Brood's).
+
+| Kind | What | Hull | Speed | Turn rate | Radius |
+|---|---|---|---|---|---|
+| 3 | fighter | 50 | 90 | 0x2000 | 52 |
+| 4 | ship, two turrets (reach 480) | 200 | 40 | 0xC00 | 168 |
+| 6 | mothership, two turrets (reach 1600) | 750 | 0 | 0 | 768 |
+
+- **Fighter.** Goes full speed at the player, turning toward it. When it is within 0x2FFF of dead ahead
+  (both ways) and has come right up against the player's ship (the gap between surfaces, plus 512,
+  is no more than the player's sight of 250: it is inside the ship's hull) it breaks away instead
+  (a quarter turn one way, an eighth the other) and stays in that mode until it is
+  more than 1500 away. Within 600 units and 0x500 of lined up it fires a bolt, speed 400, damage 10,
+  every half frame-length. The bolt is a kind 1 object (like the player's own), model 17.
+- **Ship.** Turns toward the player; close (under 2000) and facing it, it swings a quarter turn to
+  one side so as to circle. Every ten frame-lengths, in range, it fires a homing shot (speed 200,
+  turns up to 0x7FFF a frame, 64 to 127 damage, lives sixteen frames). While the player fires the main
+  gun it dives or climbs instead of following (the same rule as the Brood's).
+- **Mothership.** Does nothing but keep its lights and weapon count right: while its second turret
+  stands the cannon cannot hurt it, and the lights go out with the turrets.
+- **The set-ups.** Levels 0 and 1: the mothership at (0, 6000, 0), a ship at (-6000, 0, 0) and one at
+  (6000, 0, 0), and three fighters. Levels 2 and 3: one ship at (0, 6000, 0) and three fighters.
+
+### Running away
+
+From level 2, a ship that has taken more than its hull in damage (but is not yet destroyed) turns about
+and runs. The first time any ship does, the fight changes state: the enemy are retreating (`phase` 3),
+the score at that moment is kept (the reward is worked out from it), and when a
+runner is more than 4000 units away it is taken out of the fight. While the enemy is retreating the
+fighters stop hunting: each keeps off the player and falls in behind the first ship, a little further
+back for each place in the object table, slowing to that ship's speed once close. The fight ends as
+usual when none of the race is left, and the screen says the enemy has retreated. In the opening
+exchange of messages (phases 0 and 1, not done) enemy ships do not act.
+
 ## What is done and not
 
-Done: the practice fights of the Brood, single ships (levels 2 and 3) and fleets (levels 0 and 1), the player's cannon, main gun and
+Done: the practice fights of the Brood, single ships (levels 2 and 3) and fleets (levels 0 and 1), and of
+the second race (all four levels), the player's cannon, main gun and
 the three missile types (launch, the lists, removal).
 
-Not done: the other sixteen races'
-rules; flying an unguided missile; the probe; what a hit does to the
+Not done: the other fifteen races'
+rules; the opening exchange of messages before a fight; flying an unguided missile; the probe; what a hit does to the
 player's ship systems (the screen makes up a simple damage count); the player's shields and how they are
 set; a ship that rams the player; the cockpit's displays and targeting.

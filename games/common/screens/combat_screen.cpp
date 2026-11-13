@@ -29,8 +29,8 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 
 combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
-      world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_, 2,
-              ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
+      world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
+              assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
       renderer_(*assets_.player.trig), picture_(static_cast<std::size_t>(view_w) * view_h) {
     world_.damage_unit = 0xC0;
     palette_colours_ = assets_.player.palette;
@@ -43,7 +43,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
     attitude_.orientation = flight::identity();
     combat::spawn_player(world_);
-    assets_.brood->spawn_encounter(world_, assets_.level);
+    world_.level = assets_.level;
+    assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
 }
 
@@ -62,17 +63,16 @@ void combat_screen::frame() {
     world_.move_all();
 
     // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
-    combat::brood::senses senses;
+    combat::senses senses;
     senses.player_firing = world_.alarm_frames != 0;
     senses.may_dodge = world_.fired_now;
     world_.enemy_ai = [this, senses](combat::world& w, int i) {
-        assets_.brood->think(w, i, senses);
+        assets_.race->think(w, i, senses);
     };
     world_.think_all();
     world_.end_frame();
     // The chosen target is dropped when that ship is gone.
-    if (target_ >= 0 && !((world_.objects[static_cast<std::size_t>(target_)].category == 5 ||
-                           world_.objects[static_cast<std::size_t>(target_)].category == 6) &&
+    if (target_ >= 0 && !(is_enemy_ship(world_.objects[static_cast<std::size_t>(target_)]) &&
                           world_.objects[static_cast<std::size_t>(target_)].state() != 0))
         target_ = -1;
 
@@ -91,6 +91,11 @@ void combat_screen::frame() {
     world_.events.clear();
     if (hits_ >= hits_the_ship_survives)
         lost_ = true;
+}
+
+bool combat_screen::is_enemy_ship(const combat::object& o) const {
+    // Ships, fighters and carriers of the enemy race (kinds 3 to 6), not the parts riding on them.
+    return o.category >= 3 && o.category <= 6 && (o.owner & 0x7F) == assets_.race->number();
 }
 
 std::string combat_screen::target_text() const {
@@ -121,7 +126,7 @@ void combat_screen::choose_next_target() {
     for (int step = 1; step <= n; ++step) {
         const int i = ((target_ < 0 ? 1 : target_) + step) % n;
         const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (i > 1 && (o.category == 5 || o.category == 6) && o.state() != 0 && !(o.owner & 0x80)) {
+        if (i > 1 && is_enemy_ship(o) && o.state() != 0 && !(o.owner & 0x80)) {
             target_ = i;
             return;
         }
@@ -266,8 +271,7 @@ void combat_screen::draw(screen_context& ctx) {
     int enemies = 0;
     for (int i = 2; i < world_.count; ++i) {
         const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (o.state() != 0 && o.category >= 5 && o.category <= 6 && o.owner == 2 &&
-            !(o.owner & 0x80))
+        if (o.state() != 0 && is_enemy_ship(o) && !(o.owner & 0x80))
             ++enemies;
     }
     draw_text(ctx, 8, view_h + 6,
@@ -280,7 +284,10 @@ void combat_screen::draw(screen_context& ctx) {
                   "  DECOYS " + std::to_string(rounds_[2]) + "  " + target_text(),
               palette_.text);
     if (won_)
-        draw_text(ctx, 8, view_h + 30, "ALL ENEMY SHIPS DESTROYED  ESC LEAVE", palette_.text);
+        draw_text(ctx, 8, view_h + 30,
+                  world_.phase == 3 ? "THE ENEMY HAS RETREATED  ESC LEAVE"
+                                    : "ALL ENEMY SHIPS DESTROYED  ESC LEAVE",
+                  palette_.text);
     else if (lost_)
         draw_text(ctx, 8, view_h + 30, "YOUR SHIP IS DESTROYED  ESC LEAVE", palette_.text);
     else

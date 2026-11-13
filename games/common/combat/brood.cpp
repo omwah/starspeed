@@ -148,14 +148,14 @@ void brood::spawn_encounter(world& w, int level, int stage) const {
 void brood::think(world& w, int index, const senses& s) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
     if (self.category == 7) {
-        think_turret(w, index);
+        combat::think_turret(w, index);
         return;
     }
     if (self.category == 6) {
         think_carrier(w, index);
         return;
     }
-    if (self.category != 5)
+    if (self.category != 5 || w.phase != 2)
         return;
     const auto& frame = w.env().frame_ticks;
     // A part that has gone leaves the ship's light flag cleared.
@@ -168,7 +168,7 @@ void brood::think(world& w, int index, const senses& s) const {
     } else if (self.mode == 2 && !s.player_firing) {
         self.mode = 0;
     }
-    auto abs16 = [](i16 v) { return v < 0 ? -v : v; };
+    auto abs16 = [](i16 v) { return v < 0 ? w16(-v) : v; };
     if (a.gap < 2000 && abs16(a.yaw_error) < 0xAAA && abs16(a.pitch_error) < 0xAAA) {
         // Lined up and close: stop and shoot.
         self.speed = 0;
@@ -225,55 +225,9 @@ void brood::think(world& w, int index, const senses& s) const {
         --self.cooldown;
 }
 
-void brood::think_turret(world& w, int index) const {
-    auto& rng = *w.env().rng;
-    const auto& math = *w.env().math;
-    auto in_reach = [&](const object& part, const object& other) {
-        return in_line_of_fire(math, part, other, w16(part.top_speed << 4),
-                               static_cast<i16>(part.turn_rate));
-    };
-    auto& part = w.objects[static_cast<std::size_t>(index)];
-    bool engage = false;
-    int missile = -1;
-    if (part.target < 0 && (w.beat & 3) == 0) {
-        for (int i = 0; i < w.count; ++i) {
-            const auto& o = w.objects[static_cast<std::size_t>(i)];
-            if (o.state() != 0 && o.category > 1 && o.category < 4 && o.owner == 1 &&
-                in_reach(part, o)) {
-                part.target = static_cast<i16>(i);
-                missile = i;
-                engage = true;
-                break;
-            }
-        }
-    }
-    if (!engage && part.target >= 0 && w.beat != 0xFFFF &&
-        (static_cast<std::uint8_t>(rng.next15()) & 1) == (w.beat & 1)) {
-        missile = part.target;
-        if (!in_reach(part, w.objects[static_cast<std::size_t>(missile)])) {
-            part.target = -1;
-            return;
-        }
-        engage = true;
-    }
-    if (!engage)
-        return;
-    // One time in four a hit lands; two hundred percent of the hull in damage destroys it.
-    if ((rng.next15() & 3) == 0) {
-        auto& m = w.objects[static_cast<std::size_t>(missile)];
-        m.damage_taken = w16(m.damage_taken + 0x19);
-        const i16 limit = w16(m.hull * 2);
-        if (w16(limit - m.damage_taken) == 0 || limit < m.damage_taken) {
-            m.owner |= 0x80;
-            const auto half = w16(w.env().frame_ticks >> 1);
-            m.timer = half;
-            m.flash = static_cast<std::uint8_t>(half);
-            w.objects[static_cast<std::size_t>(index)].target = -1;
-        }
-    }
-}
-
 void brood::think_carrier(world& w, int index) const {
+    if (w.phase != 2)
+        return;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     for (int i = 0; i < 6; ++i)
         if (index + 1 + i >= world::capacity ||
