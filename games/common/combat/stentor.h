@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The sixth enemy race (the Stentor): a single kind of ship that goes in chains. Two leaders
+/// Enemy race 7 (the Stentor): a single kind of ship that goes in chains. Two leaders
 /// (one at level 2 and 3) each stop in turn to let a follower out beside them, up to four, which
 /// all dive on the player, break away to one side, and shoot whatever of the other side comes
 /// within reach. A ship that is destroyed takes the ones behind it in its chain down with it.

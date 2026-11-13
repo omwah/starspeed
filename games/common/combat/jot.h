@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The fifteenth enemy race by number (the Jot): small fighters that dart in, jink and fire
+/// Enemy race 15 (the Jot): small fighters that dart in, jink and fire
 /// missiles; escorts that follow their carrier until it picks a target, then make attack runs on
 /// that target; a slow gunship with two parts that stands off and lobs missiles; and (at levels 0
 /// and 1) a spinning carrier with three parts that picks the nearest of the player's craft and

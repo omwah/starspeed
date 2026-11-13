@@ -38,7 +38,8 @@ struct options {
     fs::path settings_file;
     fs::path shot;
     std::vector<std::string> keys;
-    int scale = 0; // 0: from settings
+    int scale = 0;                       // 0: from settings
+    int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -65,6 +66,7 @@ int usage() {
     std::fprintf(
         stderr,
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
+        "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
     return 2;
@@ -85,7 +87,11 @@ bool parse_args(int argc, char** argv, options& o) {
             o.shot = v;
         else if (a == "--keys" && (v = value()))
             o.keys = split(v, ',');
-        else if (a == "--scale" && (v = value()))
+        else if (a == "--fight" && (v = value())) {
+            o.fight_race = std::atoi(v);
+            if (const char* colon = std::strchr(v, ':'))
+                o.fight_level = std::atoi(colon + 1);
+        } else if (a == "--scale" && (v = value()))
             o.scale = std::atoi(v);
         else
             return false;
@@ -154,6 +160,14 @@ int main(int argc, char** argv) {
     bindings.apply_overrides(prefs.binding_overrides);
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
+    if (o.fight_race != 0) {
+        auto fight = game.value()->make_combat(o.fight_race, o.fight_level);
+        if (!fight) {
+            std::fprintf(stderr, "no practice fight against race %d here\n", o.fight_race);
+            return 1;
+        }
+        session.screens().push(std::move(fight));
+    }
 
     if (!o.shot.empty())
         return run_headless(session, o);

@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The fifteenth enemy race (the Dacian): small fighters that dash at the player, break away and
+/// Enemy race 12 (the Dacian): small fighters that dash at the player, break away and
 /// fire homing missiles when close; a ship that bursts into five fighters when it is destroyed and
 /// that fires bigger missiles; and (at levels 0 and 1) a spinning carrier with a part riding on it,
 /// which picks the nearest of the player's craft and launches fighters at it, ten at a time at

@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The ninth enemy race (the Balath): ships that ram. They fly flat out at the player and, when
+/// Enemy race 11 (the Balath): ships that ram. They fly flat out at the player and, when
 /// they touch it, shake it, damage something in its cockpit and are gone.
 class balath final : public enemy_race {
 public:

@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The thirteenth enemy race (the Vort): small fighters that dive at the player, break away to
+/// Enemy race 18 (the Vort): small fighters that dive at the player, break away to
 /// one side and shoot bolts at anything of another side that comes close, and slow gunships that
 /// stop in front of the player and fire heavy unguided missiles.
 class vort final : public enemy_race {

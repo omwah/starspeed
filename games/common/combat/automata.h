@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The tenth enemy race (the Automata): five kinds of machine. The smallest is a drone that dives
+/// Enemy race 10 (the Automata): five kinds of machine. The smallest is a drone that dives
 /// and fires bolts; the larger kinds (two of them lumbering gunboats, a heavy ship and a carrier)
 /// carry parts that cannot be hurt but spin, and fire guided missiles alternately from either
 /// side. The carrier launches drones, no more than two at once. Their numbers are in a table of

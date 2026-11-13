@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The tenth enemy race (the Monad): small ships that dive at the player, then roll and turn
+/// Enemy race 16 (the Monad): small ships that dive at the player, then roll and turn
 /// about to approach again, and fire at close range (hard at levels 0 and 1, lightly after). The
 /// fights are always three ships, and a practice fight at level 0 or 1 is raised to level 2.
 class monad final : public enemy_race {

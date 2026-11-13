@@ -7,6 +7,20 @@
 #include "formats/original/fnt.h"
 #include "formats/original/packed.h"
 #include "formats/original/pic.h"
+#include "games/common/combat/acari.h"
+#include "games/common/combat/athdal.h"
+#include "games/common/combat/balath.h"
+#include "games/common/combat/dacian.h"
+#include "games/common/combat/didin.h"
+#include "games/common/combat/dignee.h"
+#include "games/common/combat/fel.h"
+#include "games/common/combat/halicot.h"
+#include "games/common/combat/jot.h"
+#include "games/common/combat/lutin.h"
+#include "games/common/combat/monad.h"
+#include "games/common/combat/stentor.h"
+#include "games/common/combat/venge.h"
+#include "games/common/combat/vort.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_save.h"
 #include "games/lightspeed/embedded_dialogs.h"
@@ -149,6 +163,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
+    if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
+        drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
         table_bytes.insert(table_bytes.end(), part.begin(), part.end());
@@ -201,17 +217,77 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
-    // the single-ship fights (levels 2 and 3) the second.
+    // the single-ship fights (levels 2 and 3) the second. The others have one, named after the
+    // race's short name.
     std::shared_ptr<const combat::enemy_race> rules;
     std::string stem;
-    if (race == 2) {
+    switch (race) {
+    case 2:
         rules = brood_;
-        stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
-    } else if (race == 3) {
+        break;
+    case 3:
         rules = std::make_shared<const combat::second_race>();
-        stem = "cicis3d";
-    } else {
+        break;
+    case 4:
+        rules = std::make_shared<const combat::didin>();
+        break;
+    case 5:
+        rules = std::make_shared<const combat::fel>();
+        break;
+    case 6:
+        rules = std::make_shared<const combat::lutin>();
+        break;
+    case 7:
+        rules = std::make_shared<const combat::stentor>();
+        break;
+    case 8:
+        rules = std::make_shared<const combat::acari>();
+        break;
+    case 9:
+        rules = std::make_shared<const combat::athdal>();
+        break;
+    case 10:
+        rules = drone_race_;
+        break;
+    case 11:
+        rules = std::make_shared<const combat::balath>();
+        break;
+    case 12:
+        rules = std::make_shared<const combat::dacian>();
+        break;
+    case 13:
+        rules = std::make_shared<const combat::dignee>();
+        break;
+    case 14:
+        rules = std::make_shared<const combat::halicot>();
+        break;
+    case 15:
+        rules = std::make_shared<const combat::jot>();
+        break;
+    case 16:
+        rules = std::make_shared<const combat::monad>();
+        break;
+    case 17:
+        rules = std::make_shared<const combat::venge>();
+        break;
+    case 18:
+        rules = std::make_shared<const combat::vort>();
+        break;
+    default:
         return nullptr;
+    }
+    if (!rules)
+        return nullptr;
+    if (race == 2) {
+        stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    } else {
+        const auto* short_name = strings_.find("race.short_name." + std::to_string(race - 2));
+        if (!short_name)
+            return nullptr;
+        stem = *short_name;
+        for (auto& c : stem)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        stem += "3d";
     }
     auto models_file = files_->read(stem + ".zdt");
     auto palettes_file = files_->read("pal3d.cat");

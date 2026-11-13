@@ -1,5 +1,19 @@
+#include "games/common/combat/acari.h"
+#include "games/common/combat/athdal.h"
+#include "games/common/combat/balath.h"
 #include "games/common/combat/brood.h"
+#include "games/common/combat/dacian.h"
+#include "games/common/combat/didin.h"
+#include "games/common/combat/dignee.h"
+#include "games/common/combat/fel.h"
+#include "games/common/combat/halicot.h"
+#include "games/common/combat/jot.h"
+#include "games/common/combat/lutin.h"
+#include "games/common/combat/monad.h"
 #include "games/common/combat/second_race.h"
+#include "games/common/combat/stentor.h"
+#include "games/common/combat/venge.h"
+#include "games/common/combat/vort.h"
 #include "games/common/combat/world.h"
 
 #include <cmath>
@@ -458,4 +472,96 @@ TEST(combat, on_the_first_two_levels_a_hurt_ship_stands_and_fights) {
     f.w.objects[static_cast<std::size_t>(n)].damage_taken = 250;
     race.think(f.w, n, senses{});
     EXPECT_EQ(f.w.phase, 2);
+}
+
+TEST(combat, every_races_levels_set_up_ships_of_that_race) {
+    const didin d;
+    const fel f;
+    const lutin l;
+    const stentor st;
+    const acari a;
+    const athdal at;
+    const balath b;
+    const dacian da;
+    const dignee dg;
+    const halicot h;
+    const jot j;
+    const monad m;
+    const venge v;
+    const vort vo;
+    for (const enemy_race* race : std::vector<const enemy_race*>{&d, &f, &l, &st, &a, &at, &b, &da,
+                                                                 &dg, &h, &j, &m, &v, &vo}) {
+        for (int level = 0; level < 4; ++level) {
+            fixture fx;
+            fx.w.level = level;
+            fx.w.phase = 2;
+            race->spawn_encounter(fx.w, level);
+            int ships = 0;
+            for (int i = 2; i < fx.w.count; ++i) {
+                const auto& o = fx.w.objects[static_cast<std::size_t>(i)];
+                EXPECT_EQ(o.owner, race->number())
+                    << "race " << race->number() << " level " << level;
+                ships += o.category >= 3 && o.category != 7;
+            }
+            EXPECT_GE(ships, 1) << "race " << race->number() << " level " << level;
+            EXPECT_LT(fx.w.count, world::capacity);
+        }
+    }
+}
+
+TEST(combat, a_dacian_ship_bursts_into_five_fighters_ringed_round_it) {
+    fixture f;
+    const dacian race;
+    f.w.on_remove = [&](world& w, int index) { race.before_remove(w, index); };
+    const int n = race.spawn_ship(f.w, 100, 200, 300);
+    f.w.remove(n);
+    int fighters = 0;
+    for (int i = 2; i < f.w.count; ++i) {
+        const auto& o = f.w.objects[static_cast<std::size_t>(i)];
+        if (o.state() != 0xC03)
+            continue;
+        ++fighters;
+        const int dx = o.x - 100, dy = o.y - 200, dz = o.z - 300;
+        EXPECT_NEAR(std::sqrt(dx * dx + dy * dy + dz * dz), 0x140 + 10, 40.0);
+    }
+    EXPECT_EQ(fighters, 5);
+}
+
+TEST(combat, the_venge_ship_and_carrier_carry_turrets_and_armour_plates) {
+    fixture f;
+    const venge race;
+    const int ship = race.spawn_ship(f.w, 0, 2000, 0);
+    const int carrier = race.spawn_carrier(f.w, 0, 6000, 0);
+    auto turrets = [&](int first, int parts) {
+        int t = 0, plates = 0;
+        for (int i = first + 1; i <= first + parts; ++i) {
+            const auto& p = f.w.objects[static_cast<std::size_t>(i)];
+            EXPECT_EQ(p.category, 7);
+            (p.kind == 0 ? t : plates) += 1;
+        }
+        EXPECT_EQ(plates, 1);
+        return t;
+    };
+    EXPECT_EQ(turrets(ship, 3), 2);
+    EXPECT_EQ(turrets(carrier, 5), 4);
+}
+
+TEST(combat, the_jots_escorts_follow_their_carrier_and_take_its_target) {
+    fixture f;
+    const jot race;
+    f.w.level = 1;
+    f.w.phase = 2;
+    race.spawn_encounter(f.w, 1);
+    ASSERT_GE(f.w.leader, 2);
+    int escort = -1;
+    for (int i = 2; i < f.w.count; ++i)
+        if (f.w.objects[static_cast<std::size_t>(i)].category == 4)
+            escort = i;
+    ASSERT_GE(escort, 2);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].target, f.w.leader);
+    f.w.objects[static_cast<std::size_t>(f.w.leader)].target = 0;
+    race.think(f.w, escort, senses{});
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].target, 0)
+        << "once the carrier has the player in its sights, so do its escorts";
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].flag_36, 2);
 }

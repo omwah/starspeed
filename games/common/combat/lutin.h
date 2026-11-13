@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The fifth enemy race (the Lutin): a carrier that fires heavy shots from far away, fast
+/// Enemy race 6 (the Lutin): a carrier that fires heavy shots from far away, fast
 /// fighters that dive and break away to one side (the larger of them with a stronger weapon and
 /// able to dodge), and an escort that keeps beside its carrier and hunts the player's missiles.
 class lutin final : public enemy_race {

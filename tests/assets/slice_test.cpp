@@ -596,3 +596,33 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     }
     EXPECT_GT(bolts, 0) << "the fighters fire at the player";
 }
+
+// Every enemy race's practice fight can be built from the game's own files and runs for a while
+// without anything falling over.
+TEST(lightspeed_slice, every_races_practice_fight_starts_and_runs) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_allraces_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    for (int race = 2; race <= 18; ++race) {
+        for (int level = 0; level < 4; ++level) {
+            auto screen = game.value()->make_combat(race, level);
+            ASSERT_NE(screen, nullptr) << "race " << race << " level " << level;
+            games::session session(game.value()->font(), games::ui::default_bindings());
+            session.screens().push(std::move(screen));
+            auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+            ASSERT_NE(fight, nullptr);
+            EXPECT_GE(fight->world().count, 3) << "race " << race << " level " << level;
+            for (int ticks = 0; ticks < 200; ++ticks)
+                session.tap("key:down");
+            session.draw();
+        }
+    }
+}

@@ -161,13 +161,47 @@ back for each place in the object table, slowing to that ship's speed once close
 usual when none of the race is left, and the screen says the enemy has retreated. In the opening
 exchange of messages (phases 0 and 1, not done) enemy ships do not act.
 
+## The other fifteen races
+
+Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
+decision per object; parts that are turrets use the shared turret rule). Their numbers are in the
+original's code, except the Automata's, which come from a table in the game's data (`combat.drone_race_stats`
+in the manifest). What each does, in one line (the class header has the details):
+
+| Race | Species | Ships |
+|---|---|---|
+| 4 | Didin | beam ship: holds a beam on its target (stops the player's ship, hurts its systems, drags and destroys anything else); from level 2 the first ship demands components be jettisoned |
+| 5 | Fel | fighter, ship and carrier with spinning parts; keep their distance, lay mines, fire homing missiles |
+| 6 | Lutin | long-range carrier, diving fighters, an escort that keeps beside its carrier |
+| 7 | Stentor | chains of up to four followers behind a leader; a destroyed ship takes the ones behind it down |
+| 8 | Acari | small missile ship, fighter with a turret, carrier with two spinning parts |
+| 9 | Athdal | sweeping ship firing a fan of three homing missiles |
+| 10 | Automata | five kinds of machine; a carrier that launches (at most two) drones; missiles fired alternately from either side |
+| 11 | Balath | rammers |
+| 12 | Dacian | fighters, a ship that bursts into five fighters when destroyed, a spinning carrier that launches fighters (while fewer than ten objects exist) |
+| 13 | Dignee | huge stationary leader and smaller ships, all firing spreads of three missiles |
+| 14 | Halicot | fragile diving fighters, a stationary carrier |
+| 15 | Jot | fighters, escorts that follow the carrier until it picks a target, a gunship, a spinning carrier |
+| 16 | Monad | three small ships; a fight at level 0 or 1 is raised to level 2 |
+| 17 | Venge | missile ship (three at once) and a carrier with five parts |
+| 18 | Vort | fighters and gunships, the first ship making demands |
+
+Rules common to several: the "alarm" of the player's main gun makes ships swerve; a carrier looks every
+fourth beat for the nearest of the player's craft in reach, and keeps the *last* candidate it checked rather
+than the nearest when something is in reach (a quirk the original has and the rules keep); a ship hurt
+past its hull runs from level 2 on (the retreat above); destroying the leader (a kind 6 object) clears
+the fight.
+
+`starspeed --data DIR --fight RACE[:LEVEL]` starts a practice fight against any of the seventeen races
+(2 to 18); the title menu only has the Brood's and the second race's.
+
 ## What is done and not
 
-Done: the practice fights of the Brood, single ships (levels 2 and 3) and fleets (levels 0 and 1), and of
-the second race (all four levels), the player's cannon, main gun and
-the three missile types (launch, the lists, removal).
+Done: the practice fights of all seventeen races (each compared with the original over
+about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
+clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
 
-Not done: the other fifteen races'
-rules; the opening exchange of messages before a fight; flying an unguided missile; the probe; what a hit does to the
-player's ship systems (the screen makes up a simple damage count); the player's shields and how they are
-set; a ship that rams the player; the cockpit's displays and targeting.
+Not done: the opening exchange of messages before a fight; flying an unguided missile; the probe; what a
+hit does to the player's ship systems (a Didin or Balath hit, the Vort's and Didin's demands: the rules emit
+events for them but nothing shows or applies them); drawing the Didin's beam; the player's shields and how
+they are set; the cockpit's displays and targeting; the rewards and what a won fight does to the game.

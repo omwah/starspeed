@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The fourth enemy race (the Fel). A fighter with a part riding on it, a plain ship and a carrier
+/// Enemy race 5 (the Fel). A fighter with a part riding on it, a plain ship and a carrier
 /// with a part that takes the carrier's damage and spins. They keep their distance rather than
 /// attack: alone, a ship backs away when something comes within 1000 and lays mines; with a
 /// carrier in the fight (the first object) the ships close and fire homing missiles, as does the

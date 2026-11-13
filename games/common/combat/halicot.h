@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The twelfth enemy race (the Halicot): fast, fragile fighters that dive, break away and shoot
+/// Enemy race 14 (the Halicot): fast, fragile fighters that dive, break away and shoot
 /// bolts when close, and (at levels 0 and 1) a carrier with a part riding on it that stands still
 /// and fires bolts at whatever of the player's craft is nearest. They go for the player's
 /// missiles and decoys when those are closer.

@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The eleventh enemy race (the Dignee): a huge, stationary ship (the leader) and smaller ships,
+/// Enemy race 13 (the Dignee): a huge, stationary ship (the leader) and smaller ships,
 /// each with a part riding on it. The big ship fires a spread of three missiles at the player
 /// from afar; the small ones keep to one side of the player, as close as their place in the fight
 /// allows, and fire their spread sideways.

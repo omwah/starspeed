@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The seventeenth enemy race (the Venge): a ship that closes on the player, stops, and sends
+/// Enemy race 17 (the Venge): a ship that closes on the player, stops, and sends
 /// three homing missiles at once, and (at levels 0 and 1) a slowly spinning carrier with five
 /// parts that fires single missiles with a scatter. Two of the ship's parts and four of the
 /// carrier's are turrets that shoot down the player's missiles; the rest are armour.

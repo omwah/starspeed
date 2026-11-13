@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The seventh enemy race (the Acari): a small ship that fires homing missiles from beneath, a
+/// Enemy race 8 (the Acari): a small ship that fires homing missiles from beneath, a
 /// fighter with a turret that makes passes at the player (swerving off at random and coming back)
 /// and shoots homing missiles, and a carrier with two spinning parts that takes the parts'
 /// damage and fires homing missiles. Turrets shoot the player's missiles down as usual.

@@ -4,6 +4,7 @@
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
+#include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/second_race.h"
 #include "games/common/dialog/dialog.h"
@@ -37,6 +38,11 @@ public:
     /// The first screen: the title menu.
     std::unique_ptr<ui::screen> make_title_screen();
 
+    /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
+    /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
+    /// lack what the fight needs.
+    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2);
+
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
 
@@ -57,7 +63,6 @@ private:
     std::unique_ptr<ui::screen> make_trade(int race);
     std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
-    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2);
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
@@ -78,6 +83,7 @@ private:
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
+    std::shared_ptr<const combat::automata> drone_race_;
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;

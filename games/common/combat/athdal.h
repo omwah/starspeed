@@ -4,7 +4,7 @@
 
 namespace starspeed::games::combat {
 
-/// The eighth enemy race (the Athdal): one kind of ship that sweeps at the player, circling off to
+/// Enemy race 9 (the Athdal): one kind of ship that sweeps at the player, circling off to
 /// one side when close, and fires a fan of three homing missiles at the player or, if something of
 /// another side is nearer, at that. A ship hurt past its hull runs from the fight (from level 2).
 class athdal final : public enemy_race {
