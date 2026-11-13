@@ -66,7 +66,8 @@ public:
     environment& env() { return env_; }
     const environment& env() const { return env_; }
 
-    /// A free object, cleared, or -1 when full.
+    /// A free object, cleared. When the table is full it is the last slot again, uncleared (as in
+    /// the original), so callers need not check for failure.
     int allocate();
     /// Removes an object (and the parts riding on it); updates the score for an enemy ship.
     void remove(int index);
@@ -90,6 +91,21 @@ public:
     /// that lives four frames. Firing it alarms the enemy ships (see `gun_alarm`).
     /// @return the bolt's index, or -1 if the table is full.
     int fire_main_gun(int damage);
+
+    /// The game's slow beat: it counts `move_ticks` each frame and, every 16 or so, gives a beat
+    /// number (turrets look for missiles only on some beats). 0xFFFF is "no beat this frame".
+    std::uint16_t beat = 0xFFFF;
+    int beat_clock = 0;
+    std::uint16_t beat_count = 0;
+    void advance_beat() {
+        beat_clock += env_.move_ticks;
+        if (beat_clock > 15) {
+            beat_clock -= 15;
+            beat = beat_count++;
+        } else {
+            beat = 0xFFFF;
+        }
+    }
 
     /// What the enemy ships notice of the main gun: for three frames after a shot they may leave
     /// off (`alarm_frames`), and in the frame of the shot itself they may swerve (`fired_now`).

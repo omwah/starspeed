@@ -363,6 +363,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
+    session.tap("key:up"); // FLEET FIGHT
     session.tap("key:up"); // (a line of the game)
     session.tap("key:up"); // (a line of the game)
     session.tap("key:return");
@@ -499,4 +500,56 @@ TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
     std::ofstream out(fs::path(out_dir) / "brood_models.png", std::ios::binary);
     out.write(reinterpret_cast<const char*>(png->data()),
               static_cast<std::streamsize>(png->size()));
+}
+
+// The fleet fight: a carrier with six turrets and an escort. The pilot flies at the carrier, firing
+// the main gun and launching homing missiles; the turrets wear missiles down.
+TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_missiles_down) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_fleet_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:up"); // FLEET FIGHT
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    const auto& w = fight->world();
+    ASSERT_EQ(w.objects[2].category, 6) << "the carrier";
+    int turrets = 0;
+    for (int i = 3; i < 9; ++i)
+        turrets += w.objects[static_cast<std::size_t>(i)].category == 7;
+    EXPECT_EQ(turrets, 6);
+    session.tap("key:f");
+    int brought_down = 0;
+    std::vector<bool> seen(30, false);
+    for (int ticks = 0; ticks < 6000 && !fight->lost(); ++ticks) {
+        const auto a = games::combat::aim_at(w.objects[0], w.objects[2]);
+        if (std::abs(static_cast<int>(a.yaw_error)) > 0x0300)
+            session.tap(a.yaw_error > 0 ? "key:right" : "key:left");
+        if (ticks % 40 == 0)
+            session.tap("key:t");
+        session.tap("key:g");
+        for (int i = 0; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.state() != 0 && (o.category == 2 || o.category == 3) && o.owner == 1 &&
+                !seen[static_cast<std::size_t>(i)])
+                seen[static_cast<std::size_t>(i)] = true;
+            if (o.state() != 0 && (o.owner & 0x80) && (o.category == 2 || o.category == 3) &&
+                seen[static_cast<std::size_t>(i)]) {
+                ++brought_down;
+                seen[static_cast<std::size_t>(i)] = false;
+            }
+        }
+    }
+    EXPECT_LT(fight->rounds()[1], 8) << "homing missiles were launched";
+    EXPECT_GT(brought_down, 0) << "the turrets bring down some of the missiles";
 }

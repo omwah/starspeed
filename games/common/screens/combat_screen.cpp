@@ -58,6 +58,7 @@ void combat_screen::frame() {
     player.heading = attitude_.heading, player.pitch = attitude_.pitch,
     player.roll = attitude_.roll;
 
+    world_.advance_beat();
     world_.move_all();
 
     // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
@@ -70,7 +71,8 @@ void combat_screen::frame() {
     world_.think_all();
     world_.end_frame();
     // The chosen target is dropped when that ship is gone.
-    if (target_ >= 0 && !(world_.objects[static_cast<std::size_t>(target_)].category == 5 &&
+    if (target_ >= 0 && !((world_.objects[static_cast<std::size_t>(target_)].category == 5 ||
+                           world_.objects[static_cast<std::size_t>(target_)].category == 6) &&
                           world_.objects[static_cast<std::size_t>(target_)].state() != 0))
         target_ = -1;
 
@@ -119,7 +121,7 @@ void combat_screen::choose_next_target() {
     for (int step = 1; step <= n; ++step) {
         const int i = ((target_ < 0 ? 1 : target_) + step) % n;
         const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (i > 1 && o.category == 5 && o.state() != 0 && !(o.owner & 0x80)) {
+        if (i > 1 && (o.category == 5 || o.category == 6) && o.state() != 0 && !(o.owner & 0x80)) {
             target_ = i;
             return;
         }
@@ -264,7 +266,8 @@ void combat_screen::draw(screen_context& ctx) {
     int enemies = 0;
     for (int i = 2; i < world_.count; ++i) {
         const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (o.state() != 0 && o.category == 5 && o.owner == 2)
+        if (o.state() != 0 && o.category >= 5 && o.category <= 6 && o.owner == 2 &&
+            !(o.owner & 0x80))
             ++enemies;
     }
     draw_text(ctx, 8, view_h + 6,

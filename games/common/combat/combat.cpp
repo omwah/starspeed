@@ -57,6 +57,41 @@ aim aim_at(const object& self, const object& target) {
     return a;
 }
 
+bool in_line_of_fire(const flight::flight_math& math, const object& self, const object& target,
+                     std::int16_t range, std::int16_t cone) {
+    using M = flight::flight_math;
+    const i16 reach = w(range + target.radius + self.radius);
+    const i16 dx = w(target.x - self.x);
+    if (!(dx < reach))
+        return false;
+    const i16 dy = w(target.y - self.y);
+    if (!(dy < reach))
+        return false;
+    const i16 dz = w(target.z - self.z);
+    if (!(dz < reach))
+        return false;
+    const i16 across = static_cast<i16>(M::distance(dy, dz));
+    const i16 dist = static_cast<i16>(M::distance(dx, across));
+    if (!(dist < reach))
+        return false;
+    // The line of sight as a unit vector, and how far the target lies along it.
+    const i16 cos_pitch = math.cos(self.pitch);
+    const i16 sx = M::mul(math.sin(self.heading), cos_pitch);
+    const i16 sy = M::mul(math.cos(self.heading), cos_pitch);
+    const i16 sz = math.sin(self.pitch);
+    const std::int32_t along = std::int32_t{M::mul(sx, dx)} + M::mul(sy, dy) + M::mul(sz, dz);
+    const std::int32_t far = dist;
+    if (!(-along < far))
+        return false;
+    if (along < far) {
+        const auto scaled = static_cast<std::int32_t>(static_cast<std::uint32_t>(along) << 15);
+        const auto q = far == 0 ? 0 : scaled / far;
+        if (static_cast<i16>(q) <= cone)
+            return false;
+    }
+    return true;
+}
+
 void steer(object& o, std::int16_t frame_ticks) {
     if (o.want_pitch == 0 && o.want_yaw == 0)
         return;

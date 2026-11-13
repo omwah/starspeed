@@ -97,12 +97,38 @@ after the last shot (see the main gun below).
 
 The Brood have two model files: the single-ship fights use the second, the fleet fights the first.
 
+### The carrier and its turrets
+
+The fleet fights (levels 0 and 1) start with a carrier at (0, 6000, 0): hull 1000, radius 1152, it
+does not move but turns toward the player (at most 0x400 a frame). Six turrets ride on it (hull 1,
+radius 24, each spinning on its own axis at its own rate and sitting at its own offset; the tables are
+in the program's data segment). When the player is within 2000
+units of its surface and its guns are ready (every ten frames) it fires four shots at once, speed 200,
+life six frames, damage 64 to 191, aimed at the player.
+
+A turret looks for the player's missiles and cannon-class shots (an object of kind 2 or 3 owned by the
+player). It can reach what is within `0x46 x 16` units plus both radii and in the half of space in
+front of its line of sight (the turret's own heading and pitch, which spin). It looks only on some beats
+of a slow clock (one beat about every sixteen move-ticks, every fourth beat for a new target; a target
+it already has is checked on beats of the same parity as a random draw). When it has one, a quarter of
+the time it does 25 damage to it, and the target is destroyed at twice its hull: a damaging missile
+(hull 1) in one hit, a decoy (hull 25) in two. A turret destroyed in a fight, or a dying one, clears its
+light on the carrier.
+
+The two levels: 0 has the carrier and a kind 3 ship at (2000, -4000 or -2000, 0) (a game variable
+decides which), 1 the carrier and a kind 2 ship at (2000, -4000, 0).
+
+### The object table is full
+
+When all thirty slots are in use, a new object is given the last slot again, uncleared, so it overwrites
+what was there field by field. The rules keep this (a fight with a carrier fills the table).
+
 ## What is done and not
 
-Done: the single-ship practice fights (levels 2 and 3) of the Brood, the player's cannon, main gun and
+Done: the practice fights of the Brood, single ships (levels 2 and 3) and fleets (levels 0 and 1), the player's cannon, main gun and
 the three missile types (launch, the lists, removal).
 
-Not done: the fleet fights and their carrier and turrets (levels 0 and 1); the other sixteen races'
-rules; flying an unguided missile; the probe; the turrets that shoot missiles down; what a hit does to the
+Not done: the other sixteen races'
+rules; flying an unguided missile; the probe; what a hit does to the
 player's ship systems (the screen makes up a simple damage count); the player's shields and how they are
 set; a ship that rams the player; the cockpit's displays and targeting.

@@ -339,3 +339,60 @@ TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
     EXPECT_FALSE(f.w.fired_now);
     EXPECT_EQ(f.w.alarm_frames, 11);
 }
+
+TEST(combat, the_carrier_comes_with_six_turrets_riding_on_it) {
+    fixture f;
+    const int c = f.fighters.spawn_carrier(f.w, 0, 6000, 0);
+    ASSERT_EQ(c, 2);
+    EXPECT_EQ(f.w.objects[2].state(), 0x206);
+    EXPECT_EQ(f.w.objects[2].hull, 1000);
+    for (int i = 3; i <= 8; ++i) {
+        EXPECT_EQ(f.w.objects[static_cast<std::size_t>(i)].state(), 0x207) << i;
+        EXPECT_EQ(f.w.objects[static_cast<std::size_t>(i)].top_speed, 0x46) << i;
+    }
+    EXPECT_EQ(f.w.objects[9].state(), 0);
+}
+
+TEST(combat, a_turret_reaches_what_is_in_front_of_it_and_near) {
+    fixture f;
+    object turret;
+    turret.radius = 0x18;
+    turret.heading = 0, turret.pitch = 0; // looking along +y
+    object missile;
+    missile.radius = 0x19;
+    missile.y = 500;
+    EXPECT_TRUE(in_line_of_fire(f.math, turret, missile, 0x46 << 4, 0));
+    missile.y = -500; // behind it
+    EXPECT_FALSE(in_line_of_fire(f.math, turret, missile, 0x46 << 4, 0));
+    missile.y = 3000; // too far
+    EXPECT_FALSE(in_line_of_fire(f.math, turret, missile, 0x46 << 4, 0));
+}
+
+TEST(combat, turrets_wear_down_a_missile_in_reach_until_it_is_destroyed) {
+    fixture f;
+    f.fighters.spawn_carrier(f.w, 0, 0, 0);
+    const int m = f.w.launch_missile(1, 2);
+    ASSERT_GT(m, 8);
+    auto& missile = f.w.objects[static_cast<std::size_t>(m)];
+    missile.x = 0, missile.y = 300, missile.z = 0;
+    for (int i = 3; i <= 8; ++i) // every turret looks along +y
+        f.w.objects[static_cast<std::size_t>(i)].heading = 0;
+    for (int frame = 0; frame < 400 && !(missile.owner & 0x80); ++frame) {
+        f.w.advance_beat();
+        for (int i = 3; i <= 8; ++i)
+            f.fighters.think_turret(f.w, i);
+    }
+    EXPECT_TRUE(missile.owner & 0x80) << "one hit destroys a missile of hull 1";
+    EXPECT_GT(missile.timer, 0);
+}
+
+TEST(combat, the_carrier_fires_four_shots_when_the_player_is_close) {
+    fixture f;
+    const int c = f.fighters.spawn_carrier(f.w, 0, 1500, 0);
+    f.fighters.think_carrier(f.w, c);
+    int shots = 0;
+    for (int i = 0; i < f.w.count; ++i)
+        shots += f.w.objects[static_cast<std::size_t>(i)].model == 0x105;
+    EXPECT_EQ(shots, 4);
+    EXPECT_GT(f.w.objects[static_cast<std::size_t>(c)].cooldown, 0);
+}

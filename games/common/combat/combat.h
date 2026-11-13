@@ -76,6 +76,13 @@ struct aim {
 };
 aim aim_at(const object& self, const object& target);
 
+/// Can `self` (a turret, looking along its heading and pitch) reach `target`? The target must be
+/// within `range` plus both radii, and the angle between the turret's line of sight and the target
+/// must have a cosine above `cone` (a Q15 number: 0 is a quarter turn each way). The distances are
+/// the game's estimates.
+bool in_line_of_fire(const flight::flight_math& math, const object& self, const object& target,
+                     std::int16_t range, std::int16_t cone);
+
 /// One frame of turning toward `want_yaw` and `want_pitch`: at most `turn_rate` (spread over
 /// `frame_ticks`) each.
 void steer(object& o, std::int16_t frame_ticks);

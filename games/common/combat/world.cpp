@@ -34,7 +34,9 @@ int world::allocate() {
             return i;
         }
     }
-    return -1;
+    // Full: the original hands out the last slot again, whatever is in it and without clearing it,
+    // so a later object overwrites an earlier one field by field. Kept for exactness.
+    return capacity - 1;
 }
 
 bool world::side_alive(int owner) const {

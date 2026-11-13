@@ -20,9 +20,15 @@ public:
     /// @return the ship's index, or -1 if the table is full.
     int spawn(world& w, int kind, std::int16_t x, std::int16_t y, std::int16_t z) const;
 
+    /// The fleet's carrier at (x, y, z) with its six turrets riding on it, heading for the player.
+    /// @return the carrier's index, or -1 if the table is full.
+    int spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const;
+
     /// A set-up the way the game makes one for the practice fights (0..3 are its four difficulty
-    /// levels); only the single-ship levels (2 and 3) are done.
-    void spawn_encounter(world& w, int level) const;
+    /// levels): 0 and 1 a carrier with an escort, 2 and 3 one or two single ships. `stage` is a
+    /// game variable that only level 0 reads: below 2 the escort starts
+    /// 4000 units behind the player's side of the field, otherwise 2000.
+    void spawn_encounter(world& w, int level, int stage = 0) const;
 
     /// What the ships notice about the player's missiles (the cannon does not alarm them): a
     /// missile was launched within the last few frames (`player_firing`), or this frame
@@ -33,6 +39,12 @@ public:
     };
     /// One frame's decision for one ship: turn toward the player, close in or hold and fire.
     void think(world& w, int index, const senses& s) const;
+
+    /// A turret (a part riding on a ship or carrier) looks for the player's missiles and cannon
+    /// shots in reach and wears one down at a time.
+    void think_turret(world& w, int index) const;
+    /// The carrier: turns toward the player and, when close, fires four shots at once.
+    void think_carrier(world& w, int index) const;
 
 private:
     std::int16_t table(std::uint16_t address, int i) const;

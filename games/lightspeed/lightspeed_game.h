@@ -56,7 +56,7 @@ private:
     std::unique_ptr<ui::screen> make_trade(int race);
     std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
-    std::unique_ptr<ui::screen> make_combat();
+    std::unique_ptr<ui::screen> make_combat(int level = 2);
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;

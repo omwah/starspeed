@@ -15,6 +15,8 @@ constexpr u16 base = 0x0;
 constexpr u16 top_speed_table = 0x12, turn_table = 0x1A, hull_table = 0x22,
               model_table = 0x2A, part_speed_table = 0x32, part_radius_table = 0x3A,
               part_top_speed_table = 0x42, shot_count_table = 0xB0;
+constexpr u16 turret_spin_table = 0x4C, turret_axis_table = 0x58, turret_x_table = 0x64,
+              turret_y_table = 0x70, turret_z_table = 0x7C;
 constexpr u16 x_offsets_small = 0x88, z_offsets_small = 0x90, x_offsets_heavy = 0x98,
               z_offsets_heavy = 0xA4;
 } // namespace
@@ -87,9 +89,54 @@ int brood::spawn(world& w, int kind, std::int16_t x, std::int16_t y, std::int16_
     return n;
 }
 
-void brood::spawn_encounter(world& w, int level) const {
+int brood::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
+    const int n = w.allocate();
+    if (n < 0)
+        return -1;
+    auto& c = w.objects[static_cast<std::size_t>(n)];
+    c.model = 0x103;
+    c.set_state(0x206);
+    c.hull = 1000;
+    c.radius = 0x480;
+    c.x = c.previous_x = x;
+    c.y = c.previous_y = y;
+    c.z = c.previous_z = z;
+    c.target = 0;
+    c.turn_rate = 0x400;
+    c.light = 0x3F;
+    for (int i = 0; i < 6; ++i) {
+        const int p = w.allocate();
+        if (p < 0)
+            break;
+        auto& t = w.objects[static_cast<std::size_t>(p)];
+        const auto& carrier = w.objects[static_cast<std::size_t>(n)];
+        t.model = 0x187;
+        t.set_state(0x207);
+        t.hull = 1;
+        t.radius = 0x18;
+        t.x = t.previous_x = carrier.x;
+        t.y = t.previous_y = carrier.y;
+        t.z = t.previous_z = carrier.z;
+        t.heading = carrier.heading, t.pitch = carrier.pitch, t.roll = carrier.roll;
+        t.turn_rate = 0;
+        t.top_speed = 0x46;
+        t.damage_dealt = table(turret_spin_table, i);
+        t.flag_36 = static_cast<std::uint8_t>(table(turret_axis_table, i));
+        t.part_offset = {table(turret_x_table, i), table(turret_y_table, i),
+                         table(turret_z_table, i)};
+    }
+    return n;
+}
+
+void brood::spawn_encounter(world& w, int level, int stage) const {
     auto& rng = *w.env().rng;
-    if (level == 2) {
+    if (level == 0) {
+        spawn_carrier(w, 0, 6000, 0);
+        spawn(w, 3, 2000, stage < 2 ? -4000 : -2000, 0);
+    } else if (level == 1) {
+        spawn_carrier(w, 0, 6000, 0);
+        spawn(w, 2, 2000, -4000, 0);
+    } else if (level == 2) {
         spawn(w, rng.next15() < 3 ? 2 : 1, 0, 6000, 0);
         spawn(w, 0, 1500, 6000, 0);
     } else if (level == 3) {
@@ -100,7 +147,14 @@ void brood::spawn_encounter(world& w, int level) const {
 
 void brood::think(world& w, int index, const senses& s) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    // Parts and the fleet leader have their own behaviour (not done yet).
+    if (self.category == 7) {
+        think_turret(w, index);
+        return;
+    }
+    if (self.category == 6) {
+        think_carrier(w, index);
+        return;
+    }
     if (self.category != 5)
         return;
     const auto& frame = w.env().frame_ticks;
@@ -169,6 +223,97 @@ void brood::think(world& w, int index, const senses& s) const {
     }
     if (self.cooldown != 0)
         --self.cooldown;
+}
+
+void brood::think_turret(world& w, int index) const {
+    auto& rng = *w.env().rng;
+    const auto& math = *w.env().math;
+    auto in_reach = [&](const object& part, const object& other) {
+        return in_line_of_fire(math, part, other, w16(part.top_speed << 4),
+                               static_cast<i16>(part.turn_rate));
+    };
+    auto& part = w.objects[static_cast<std::size_t>(index)];
+    bool engage = false;
+    int missile = -1;
+    if (part.target < 0 && (w.beat & 3) == 0) {
+        for (int i = 0; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.state() != 0 && o.category > 1 && o.category < 4 && o.owner == 1 &&
+                in_reach(part, o)) {
+                part.target = static_cast<i16>(i);
+                missile = i;
+                engage = true;
+                break;
+            }
+        }
+    }
+    if (!engage && part.target >= 0 && w.beat != 0xFFFF &&
+        (static_cast<std::uint8_t>(rng.next15()) & 1) == (w.beat & 1)) {
+        missile = part.target;
+        if (!in_reach(part, w.objects[static_cast<std::size_t>(missile)])) {
+            part.target = -1;
+            return;
+        }
+        engage = true;
+    }
+    if (!engage)
+        return;
+    // One time in four a hit lands; two hundred percent of the hull in damage destroys it.
+    if ((rng.next15() & 3) == 0) {
+        auto& m = w.objects[static_cast<std::size_t>(missile)];
+        m.damage_taken = w16(m.damage_taken + 0x19);
+        const i16 limit = w16(m.hull * 2);
+        if (w16(limit - m.damage_taken) == 0 || limit < m.damage_taken) {
+            m.owner |= 0x80;
+            const auto half = w16(w.env().frame_ticks >> 1);
+            m.timer = half;
+            m.flash = static_cast<std::uint8_t>(half);
+            w.objects[static_cast<std::size_t>(index)].target = -1;
+        }
+    }
+}
+
+void brood::think_carrier(world& w, int index) const {
+    auto& self = w.objects[static_cast<std::size_t>(index)];
+    for (int i = 0; i < 6; ++i)
+        if (index + 1 + i >= world::capacity ||
+            w.objects[static_cast<std::size_t>(index + 1 + i)].state() != 0x207)
+            self.light &= static_cast<std::uint8_t>(~(1 << i));
+    const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
+    self.want_pitch = a.pitch_error;
+    self.want_yaw = a.yaw_error;
+    const int frame = w.env().frame_ticks;
+    if (a.gap < 2000 && self.cooldown == 0) {
+        self.cooldown = w16(frame * 10);
+        const auto m = flight::matrix_from_angles(*w.env().math, self.heading,
+                                                  static_cast<u16>(0 - self.pitch),
+                                                  static_cast<u16>(0 - self.roll));
+        for (int g = 0; g < 4; ++g) {
+            const int n = w.allocate();
+            if (n < 0)
+                break;
+            auto& shot = w.objects[static_cast<std::size_t>(n)];
+            const auto& ship = w.objects[static_cast<std::size_t>(index)];
+            shot.set_state(static_cast<u16>(ship.owner << 8 | 2));
+            shot.model = 0x105;
+            const auto at = rotate_offset(m, table(x_offsets_small, g), w16(ship.radius + 100),
+                                          table(z_offsets_small, g));
+            shot.x = shot.previous_x = w16(ship.x + at.x);
+            shot.y = shot.previous_y = w16(ship.y + at.y);
+            shot.z = shot.previous_z = w16(ship.z + at.z);
+            shot.heading = static_cast<u16>(ship.heading + a.yaw_error);
+            shot.pitch = static_cast<u16>(ship.pitch + a.pitch_error);
+            shot.roll = ship.roll;
+            shot.speed = 200;
+            shot.timer = w16(frame * 6);
+            shot.radius = 0x40;
+            shot.damage_dealt = w16(w.env().rng->below(0x80) + 0x40);
+        }
+        w.emit(event::kind::sound, 0xd);
+    }
+    auto& after = w.objects[static_cast<std::size_t>(index)];
+    if (after.cooldown != 0)
+        --after.cooldown;
 }
 
 } // namespace starspeed::games::combat
