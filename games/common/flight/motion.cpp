@@ -2,6 +2,15 @@
 
 namespace starspeed::games::flight {
 
+frame_timing measure_frame(int elapsed) {
+    if (elapsed < 1)
+        elapsed = 1;
+    frame_timing t;
+    t.ticks = static_cast<std::int16_t>(elapsed < 4 ? 4 : elapsed > 20 ? 20 : elapsed);
+    t.rate = static_cast<std::int16_t>(((t.ticks >> 1) + 60) / t.ticks);
+    return t;
+}
+
 void advance(space_object& o, const flight_math& math, std::int16_t ticks) {
     const auto scaled = static_cast<std::int16_t>(o.speed * ticks);
     o.step = static_cast<std::uint16_t>(static_cast<std::uint16_t>(scaled) >> 5);

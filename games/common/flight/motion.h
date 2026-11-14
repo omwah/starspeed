@@ -17,6 +17,18 @@ struct space_object {
     std::uint16_t step = 0;     ///< the distance covered by the last move, set by `advance`
 };
 
+/// How long a frame lasted, as the game reckons it. The game times each frame against its 60 Hz
+/// clock: a frame is never counted shorter than 4 ticks (it waits to make up the difference) nor
+/// longer than 20. Movement, acceleration and what builds up each frame go by `ticks`; the AI's
+/// timers (a number of seconds in frames), the turn each frame allows and the stars go by `rate`,
+/// the frames in a second: 15 for the fastest frames (4 ticks), 3 for the slowest.
+struct frame_timing {
+    std::int16_t ticks = 4;
+    std::int16_t rate = 15;
+};
+/// The timing of a frame that took `elapsed` ticks of the game's clock.
+frame_timing measure_frame(int elapsed);
+
 /// Moves a free-flying object along its heading for `ticks` frames: the distance is
 /// `speed * ticks / 32`, split by the pitch into a climb and a level run, and the level run split
 /// by the heading into x and y. The old position is kept as `previous_*`.

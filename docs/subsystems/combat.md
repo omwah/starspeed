@@ -247,6 +247,17 @@ inside the guns' range (2400), a box that shows on every other game frame. The c
 puts it: the point through the camera matrix, divided by its depth (doubled, for the screen's tall
 pixels), clipped to the window.
 
+### How long a frame is
+
+The original times each frame against its 60 Hz clock and never lets one run shorter than 4 ticks
+(`flight::measure_frame`). Two numbers come of it: the frame's length in ticks (what movement,
+acceleration, the guns' charge and the target's spin go by: `environment::move_ticks`) and the frames
+in a second, `(ticks / 2 + 60) / ticks` (what the AI's timers, the turn a frame allows and the stars go
+by: `environment::frame_ticks`). The slice runs at the fastest pace, 4 ticks a frame and so 15 frames
+a second: its clock skips one simulation tick in seven, as the original's does on a 70 Hz display, so
+a frame is 4⅔ simulation ticks on average. (The original's pace falls on a slow machine; the slice's
+does not.)
+
 ### The stars
 
 The cockpit view has thirty stars (`flight::starfield`), each a point in 64ths of a pixel round the
@@ -255,7 +266,8 @@ forward pushes a star out by a share of its distance (a divisor taken from the s
 shifted left by the star's depth: the nearer ones move faster) and one that has left the field comes
 back near the middle; the angles the ship turned slide them (yaw sideways, pitch up and down) and
 roll turns them about the middle; one that crosses the edge of the field (the view's size, 255 x 105) wraps
-round. The stars have a random generator of their own; the original uses the fight's.
+round. The stars draw from the fight's generator, as the original's do, and move when the view is
+drawn, after everything else in the frame.
 
 ### The radar
 

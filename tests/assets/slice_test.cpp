@@ -1129,6 +1129,35 @@ TEST(lightspeed_slice, the_original_sound_driver_makes_sound) {
               nullptr);
 }
 
+// A fight runs at the original's pace: frames of four ticks of its 60 Hz clock (which misses one
+// simulation tick in seven), so fifteen a second. The stars and the AI are given the frame rate the
+// original works out for such a frame (15), and what moves goes by the frame's four ticks.
+TEST(lightspeed_slice, a_fight_runs_at_the_pace_of_the_original) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_pace_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    session.tick();
+    EXPECT_EQ(fight->world().env().frame_ticks, 15); // frames in a second
+    EXPECT_EQ(fight->world().env().move_ticks, 4);   // ticks in a frame
+    const int before = fight->frames();
+    for (int i = 0; i < 70; ++i)
+        session.tap("key:f12"); // a second of the simulation's 70 ticks
+    EXPECT_EQ(fight->frames() - before, 15);
+
+}
+
 // The sounds the fight asks for reach the sound driver the session was given.
 TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     const auto dir = lightspeed_dir();

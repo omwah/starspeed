@@ -313,6 +313,9 @@ public:
     void draw(screen_context& ctx) override;
 
     const combat::world& world() const { return world_; }
+    const flight::starfield& stars() const { return stars_; }
+    /// How many game frames the fight has run.
+    int frames() const { return frames_; }
     const combat::ship_systems& ship() const { return ship_; }
     int hits_taken() const { return hits_; }
     bool won() const { return won_; }
@@ -341,11 +344,10 @@ private:
     void draw_target_hull(render::renderer& r);
     assets assets_;
     core::msc_lcg rng_;
-    core::msc_lcg star_rng_; ///< the stars have a generator of their own
     combat::world world_;
     flight::attitude attitude_;
     flight::throttle throttle_;
-    int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
+    int frame_clock_ = 0, clock_skip_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
     flight::starfield stars_;
     flight::radar radar_;

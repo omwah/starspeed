@@ -47,8 +47,12 @@ constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_cle
               message_clear_h = 7; // the bar under the view that lines are put up in
 constexpr std::uint16_t key_turn =
     0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
-constexpr int ticks_per_frame =
-    4; // simulation ticks per game frame (the original's frame length is a stand-in)
+// The original times each frame against its 60 Hz clock and never lets one be shorter than 4 ticks;
+// that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
+// tick in seven, as the original's does on a 70 Hz display).
+constexpr int ticks_per_frame = 4;
+constexpr int ticks_per_skip = 7;
+const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 constexpr int gun_delay_per_tick =
     15; // the original's gun delay (timer ticks) to our ticks: a stand-in
 constexpr int ticks_between_launches = 12; // likewise for launching a weapon
@@ -66,9 +70,9 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 } // namespace
 
 combat_screen::combat_screen(assets a, std::uint32_t seed)
-    : assets_(std::move(a)), rng_(seed), star_rng_(seed ^ 0x5A5Au),
+    : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
+              assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get()}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
@@ -127,7 +131,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
-    stars_.scatter(star_rng_, assets_.star_tables, window_w, window_h);
+    stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
     world_.level = assets_.level;
     world_.salvage = assets_.salvage;
@@ -151,21 +155,6 @@ void combat_screen::frame() {
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
-    {
-        flight::starfield::motion m;
-        m.yaw = static_cast<std::int16_t>(turned_yaw_);
-        m.pitch = static_cast<std::int16_t>(turned_pitch_);
-        m.roll = static_cast<std::int16_t>(turned_roll_);
-        m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
-        m.frame_ticks = ticks_per_frame;
-        if (world_.viewpoint == 0)
-            stars_.step(*assets_.math, star_rng_, assets_.star_tables, m, window_w - 1,
-                        window_h - 1);
-        else
-            missile_stars_.step(*assets_.math, star_rng_, assets_.star_tables, m, screen_w - 1,
-                                view_height() - 1);
-        turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
-    }
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
     // heading from the turns. (The ship, when not flown, goes on at the speed it has.)
     {
@@ -273,6 +262,23 @@ void combat_screen::frame() {
         lost_ = true;
     if (banner_clock_ > 0)
         --banner_clock_;
+    // The stars move when the view is drawn, which is after everything else of the frame (they
+    // draw from the fight's generator, as the original's do).
+    {
+        flight::starfield::motion m;
+        m.yaw = static_cast<std::int16_t>(turned_yaw_);
+        m.pitch = static_cast<std::int16_t>(turned_pitch_);
+        m.roll = static_cast<std::int16_t>(turned_roll_);
+        m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
+        m.frame_ticks = timing.rate;
+        if (world_.viewpoint == 0)
+            stars_.step(*assets_.math, rng_, assets_.star_tables, m, window_w - 1,
+                        window_h - 1);
+        else
+            missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, screen_w - 1,
+                                view_height() - 1);
+        turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
+    }
 }
 
 bool combat_screen::is_enemy_ship(const combat::object& o) const {
@@ -444,7 +450,10 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (flown == 0 && in.down("flight.fighter"))
             launch(2);
     }
-    if (++frame_clock_ >= ticks_per_frame) {
+    // The game's clock misses one simulation tick in seven.
+    if (++clock_skip_ >= ticks_per_skip)
+        clock_skip_ = 0;
+    else if (++frame_clock_ >= ticks_per_frame) {
         frame_clock_ = 0;
         frame();
     }
@@ -678,7 +687,7 @@ void combat_screen::fly_missile(int index) {
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
     fire_ready_ = false; // the fire key has to be let go and pressed again
-    missile_stars_.scatter(star_rng_, assets_.star_tables, screen_w, view_height());
+    missile_stars_.scatter(rng_, assets_.star_tables, screen_w, view_height());
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
 
