@@ -55,17 +55,22 @@ fire up to 800 units ahead. A bolt lives five frames, so about 250 units.
 
 ## The player's weapons
 
-Three kinds of missile, from a table in the program's data segment, and a main gun.
+Three kinds of craft are launched from the ship's missile chassis (the manual calls them the
+kamikaze, the guided missile and the fighter), from a table in the program's data segment, and
+there is a main gun. In the original the launch keys are K, G and F.
 
 | Type | What | Damage | Speed | Guided |
 |---|---|---|---|---|
-| 0 | unguided missile | 400 | 100 | no |
-| 1 | homing missile | 100 | 100 | yes: turns toward its target by up to 0x3000 a frame |
-| 2 | decoy | 0 | 200 | no |
+| 0 | kamikaze | 400 | 100 | no: you fly it |
+| 1 | guided missile | 100 | 100 | yes: turns toward its target by up to 0x3000 a frame |
+| 2 | fighter | 0 | 200 | no: you fly it; its damage is done by its blasters |
+
+(The manual's damage ratings agree: 6.3 for a kamikaze, 1.6 for a guided missile; a kamikaze is half
+as fast as a fighter. I first took type 2 for a decoy, which the game has no such thing as.)
 
 A missile is a ship-sized object (radius 25) that hangs under the ship (50 units for the homing one,
 `80 + 5 x move ticks` for the others), takes the ship's heading, effectively never times out and lives until it
-hits something. Types 0 and 2 count as unguided: at most four can be in flight, and a fifth launch is
+hits something. Types 0 and 2 (the kamikaze and the fighter) count as unguided: at most four can be in flight, and a fifth launch is
 refused. The cockpit also keeps a list of every missile in flight (up to 20). Both lists lose a
 missile when it is removed. A homing missile needs a target and is lost with it.
 
@@ -73,8 +78,7 @@ The main gun fires one bolt of 150 damage (more with ship upgrades) at speed 300
 of the ship; it lives four frames. Firing it alarms the enemy ships: they may swerve in that frame and
 stay alarmed for three frames. The cannon and the missiles do not alarm them.
 
-In the original, launching an unguided missile also hands the controls to the missile (you fly it).
-That is not done.
+Launching a kamikaze or a fighter hands the controls to it (see "Flying a kamikaze or a fighter").
 
 ## The Brood
 
@@ -112,7 +116,7 @@ front of its line of sight (the turret's own heading and pitch, which spin). It 
 of a slow clock (one beat about every sixteen move-ticks, every fourth beat for a new target; a target
 it already has is checked on beats of the same parity as a random draw). When it has one, a quarter of
 the time it does 25 damage to it, and the target is destroyed at twice its hull: a damaging missile
-(hull 1) in one hit, a decoy (hull 25) in two. A turret destroyed in a fight, or a dying one, clears its
+(hull 1) in one hit, a fighter (hull 25) in two. A turret destroyed in a fight, or a dying one, clears its
 light on the carrier.
 
 The two levels: 0 has the carrier and a kind 3 ship at (2000, -4000 or -2000, 0) (a game variable
@@ -268,10 +272,10 @@ model turns slowly in it, drawn by the same renderer as the view, and a bar alon
 shows its hull. The cockpit picture also carries 55 small status lights (rectangles whose colour is
 read from the game's data): each starts in the lit colour and takes the dark, bright or hit colour
 as the ship's systems change. On the right panel the gun's meter is a block 12 x 21 that goes dark
-from the top as the gun is fired and waits, and a grid of crosses (20 x 10) shows the unguided
-missiles still in the store, four columns to a missile, the lower row filling first. The store is
-one for every kind of missile (unguided, homing, decoy): a new ship has ten, each launch takes one,
-and a fight that ends gives back the unguided ones still flying. What is left stays with the ship
+from the top as the gun is fired and waits, and a grid of crosses (20 x 10) shows the missile
+chassis still in the store, four columns to a chassis, the lower row filling first. The store is
+one for the three kinds (the manual: ten missile chassis): a new ship has ten, each launch takes one,
+and a fight that ends gives back the kamikazes and fighters still flying. What is left stays with the ship
 between fights (`ship_cargo::missiles`); a ship lost in a fight is replaced by a new one with ten.
 
 The ship's own state is shown only by these instruments, as in the original (there is no text
@@ -310,34 +314,39 @@ shields does not shake it. The combat screen draws the picture as usual and then
 
 Not done: the sound cue of the right-panel gauges (and the cue that goes with a shake).
 
-## Flying an unguided missile
+## Flying a kamikaze or a fighter
 
-An unguided missile (and a decoy, which is unguided too) is flown from the moment it leaves: the
+A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the
 controls and the view go to it (`world::viewpoint`; 0 is the ship). The
-launch was compared with the original: the missile that is made becomes the
-viewpoint, and the throttle's target is its speed. A homing missile leaves the controls with the
-ship. While a missile is flown the weapons are not launched and the guns are not fired.
+launch was compared with the original: the craft that is made becomes the
+viewpoint, and the throttle's target is its speed. A guided missile leaves the controls with the
+ship. While one is flown no other is launched.
 
-The missile is steered with the ship's keys (the turns and the throttle, up to the missile's own top
-speed), and the ship goes on as it was. The view is the whole width of the screen and the top 114
-rows of a different picture (the one the target bracket is cut from); below it are the missile's own
+The craft is steered with the ship's keys (the turns and the throttle, up to its own top speed), and
+the ship goes on as it was. The view is the whole width of the screen and the top 114 rows of a
+different picture (the one the target bracket is cut from); below it are the craft's own
 instruments: the radar's field is in the middle (at x = 109 instead of 161), three bars at the right
-show the missile's hull, speed and range (pieces of the picture that rise with each), and five bars
-along the edges show how much of each group of the ship's systems is working (the rest goes dark).
-The ship itself is one of the things seen, and a mark on the radar. A frame of this was compared
-with the original's pixel by pixel: apart from the colours that blink, and the radar's marks, which
-differ because the scenes do, the panel is the same.
+show its hull, speed and range (the manual's Blaster, Speed and Damage holograms; pieces of the
+picture that rise with each), and five bars along the edges show how much of each group of the ship's
+systems is working (the manual's damage readout of the main ship; the rest goes dark). The ship
+itself is one of the things seen, and a mark on the radar. A frame of this was compared with the
+original's pixel by pixel: apart from the colours that blink, and the radar's marks, which differ
+because the scenes do, the panel is the same.
 
-`V` looks from the next missile in flight, oldest first, and then from the ship. (The original
-has a view of the ship from outside between the ship and the first missile, on the same key; that is
-not done.) `R` gives the missile up: it is taken out of the sky and goes back in the store.
+`V` looks from the next craft in flight, oldest first, and then from the ship. (In the original the
+space bar goes from the main cockpit to the blaster turret, and then to each craft flown; the
+turret is not done.) `R`, the manual's Return Chassis key, gives the craft up: it is taken out of
+the sky and goes back in the store. (The manual says a craft left alone flies straight on its last
+course; here it does too, until it hits something or the fight ends.)
 
-The flight ends by itself when the missile is gone or hits a ship that it can damage: the world
+The flight ends by itself when the craft is gone or hits a ship that it can damage: the world
 says which (`view_lost`, `missile_struck`) and the screen goes back to the ship. A hit also
 whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
-the same time, as in the original. The fight's end takes back the missiles still in flight into the
-store. Not done: the sound cues (the launch, the hit), the message line of the damage routine in this view,
-the main gun from a missile.
+the same time, as in the original. The fight's end takes back the craft still in flight into the
+store. Not done: the sound cues (the launch, the hit), the damage line of the main ship in this view,
+and the fighter's blasters (the original lets the fire key shoot from the craft that is flown: the
+manual says a fighter's blasters cannot hurt very big ships but can destroy pinpoint targets such as
+turrets and screen generators, and that they heat up when fired).
 
 ## The other fifteen races
 

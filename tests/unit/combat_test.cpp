@@ -301,7 +301,7 @@ TEST(combat, the_weapon_table_is_read_per_type) {
     EXPECT_EQ(ws.speed[2], 200);
 }
 
-TEST(combat, a_missile_leaves_from_under_the_ship_and_a_decoy_does_no_damage) {
+TEST(combat, a_missile_leaves_from_under_the_ship_and_a_fighter_does_no_damage_by_itself) {
     fixture f;
     const int homing = f.w.launch_missile(1, 5);
     ASSERT_GT(homing, 1);
@@ -316,11 +316,11 @@ TEST(combat, a_missile_leaves_from_under_the_ship_and_a_decoy_does_no_damage) {
     EXPECT_EQ(f.w.launched.size(), 1u);
     EXPECT_TRUE(f.w.unguided.empty());
 
-    const int decoy = f.w.launch_missile(2, -1);
-    ASSERT_GT(decoy, homing);
-    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].state(), 0x103);
-    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].model, 0);
-    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(decoy)].speed, 200);
+    const int fighter = f.w.launch_missile(2, -1);
+    ASSERT_GT(fighter, homing);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(fighter)].state(), 0x103);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(fighter)].model, 0);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(fighter)].speed, 200);
 }
 
 TEST(combat, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_place) {

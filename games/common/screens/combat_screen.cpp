@@ -313,7 +313,7 @@ void combat_screen::launch(int type) {
     if (const int made = world_.launch_missile(type, target_); made >= 0) {
         --missiles_;
         launch_clock_ = ticks_between_launches;
-        // An unguided one is flown by the pilot from the moment it leaves.
+        // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
         if (world_.objects[static_cast<std::size_t>(made)].kind == 0)
             fly_missile(made);
     }
@@ -398,11 +398,11 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (in.pressed("flight.radar_in"))
             radar_.zoom_in();
         // (The weapons are only launched from the ship.)
-        if (flown == 0 && in.down("flight.missile"))
+        if (flown == 0 && in.down("flight.kamikaze"))
             launch(0);
-        if (flown == 0 && in.down("flight.homing_missile"))
+        if (flown == 0 && in.down("flight.guided_missile"))
             launch(1);
-        if (flown == 0 && in.down("flight.decoy"))
+        if (flown == 0 && in.down("flight.fighter"))
             launch(2);
     }
     if (++frame_clock_ >= ticks_per_frame) {

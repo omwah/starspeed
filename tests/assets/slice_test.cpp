@@ -169,7 +169,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     auto* flying = dynamic_cast<games::screens::flight_screen*>(session.screens().top());
     EXPECT_NE(flying, nullptr);
     if (flying) {
-        session.tap("key:f"); // full throttle
+        session.tap("key:+"); // full throttle
         EXPECT_GT(flying->throttle(), 0);
         const auto heading = flying->attitude().heading;
         session.tap("key:right"); // one step of yaw
@@ -370,7 +370,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
-    session.tap("key:f");
+    session.tap("key:+");
     int destroyed = 0, ticks = 0;
     bool took_close_shot = false;
     for (; ticks < 40000 && !fight->won() && !fight->lost(); ++ticks) {
@@ -442,7 +442,7 @@ TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
         return pixels;
     };
     const auto at_rest = column();
-    session.tap("key:f");
+    session.tap("key:+");
     for (int i = 0; i < 200; ++i)
         session.tick();
     EXPECT_GT(fight->world().objects[0].speed, 0);
@@ -508,7 +508,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
     EXPECT_EQ(fight->missiles(), 10);
-    // Four unguided ones may fly at once (a decoy is one of them), so the fifth is not made and
+    // Four kamikazes or fighters may fly at once (the two kinds that are not guided), so the fifth is not made and
     // costs nothing.
     auto launch = [&](const char* key) {
         session.tap(key);
@@ -519,7 +519,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
             session.tap("key:v");
     };
     for (int i = 0; i < 6; ++i)
-        launch(i % 2 ? "key:k" : "key:d");
+        launch(i % 2 ? "key:k" : "key:f");
     EXPECT_EQ(fight->missiles(), 6);
     // A homing one takes its place in the same store.
     session.tap("key:t");
@@ -747,7 +747,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     for (int i = 3; i < 9; ++i)
         turrets += w.objects[static_cast<std::size_t>(i)].category == 7;
     EXPECT_EQ(turrets, 6);
-    session.tap("key:f");
+    session.tap("key:+");
     int brought_down = 0;
     std::vector<bool> seen(30, false);
     for (int ticks = 0; ticks < 6000 && !fight->lost(); ++ticks) {
@@ -801,7 +801,7 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     }
     EXPECT_EQ(ships, 2);
     EXPECT_EQ(fighters, 3);
-    session.tap("key:f");
+    session.tap("key:+");
     int bolts = 0;
     for (int ticks = 0; ticks < 3000 && !fight->lost() && !fight->won(); ++ticks) {
         session.tap("key:down"); // keep turning so the fight is not static
@@ -865,10 +865,10 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
         ASSERT_NE(fight, nullptr);
         EXPECT_EQ(fight->world().phase, 0);
         for (int ticks = 0; ticks < 8; ++ticks)
-            session.tap("key:f"); // a few frames: the warning goes up
+            session.tap("key:+"); // a few frames: the warning goes up
         EXPECT_EQ(fight->world().phase, 1);
         for (int ticks = 0; ticks < 400; ++ticks)
-            session.tap("key:f");
+            session.tap("key:+");
         EXPECT_EQ(fight->world().phase, 2) << "the countdown has run out";
     }
     {
@@ -905,7 +905,7 @@ TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components)
     session.tap("key:j");
     EXPECT_EQ(fight->world().phase, 4);
     for (int ticks = 0; ticks < 8; ++ticks)
-        session.tap("key:f"); // a frame or two, in which the screen hears of it
+        session.tap("key:+"); // a frame or two, in which the screen hears of it
     EXPECT_TRUE(fight->won());
     EXPECT_LT(fight->ship().fitted_count() + fight->ship().armour(), before);
 }
@@ -950,7 +950,7 @@ TEST(lightspeed_slice, the_title_aliens_tentacles_move) {
     session.screens().push(game.value()->make_title_screen());
     const auto first = session.draw().pixels;
     for (int ticks = 0; ticks < 100; ++ticks)
-        session.tap("key:f");
+        session.tap("key:+");
     const auto later = session.draw().pixels;
     int differing = 0;
     for (std::size_t i = 0; i < first.size() && i < later.size(); ++i)

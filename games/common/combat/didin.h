@@ -5,7 +5,7 @@
 namespace starspeed::games::combat {
 
 /// Enemy race 4 (the Didin): one kind of ship, a beam ship. It closes on the player (or on
-/// the player's nearest missile or decoy), stops when within 1500 and lined up, and holds its
+/// the player's nearest missile, kamikaze or fighter), stops when within 1500 and lined up, and holds its
 /// beam on the target: the player's ship is stopped dead and its systems are hit now and then;
 /// anything else is dragged about and destroyed once the ship is close enough. From level 2 the
 /// first ship also demands components be jettisoned, one more each minute or so.

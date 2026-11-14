@@ -31,7 +31,7 @@ struct event {
 
 /// The player's launchable weapons (the original's three types), as the program's data segment has
 /// them from 0x876: what each does when it hits, what rides on it, how guided it is and how fast it
-/// goes. Type 0 is an unguided missile, 1 a homing missile and 2 a decoy that does no damage.
+/// goes. Type 0 is a kamikaze (a missile that does a lot of damage, flown by the pilot), 1 a guided missile (homing) and 2 a fighter (a small ship the pilot flies, which does its damage with blasters, not by hitting).
 struct weapon_stats {
     static constexpr int types = 3;
     static constexpr std::uint16_t base = 0x876;
@@ -248,7 +248,7 @@ public:
     void hit_player(std::int16_t damage, std::int16_t from);
 
     /// A ship at `index` that is `gap` from the player looks for the nearest of the player's other
-    /// craft (missiles, decoys, fighters) that is closer, and makes it its target; otherwise the
+    /// craft (missiles, kamikazes, fighters) that is closer, and makes it its target; otherwise the
     /// player is.
     void retarget_nearest(int index, std::int16_t gap);
 
