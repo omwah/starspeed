@@ -56,6 +56,9 @@ public:
     bool down(const std::string& action) const;
     bool pressed(const std::string& action) const;
     bool released(const std::string& action) const;
+    /// Whether any key or pad button went down since the last `end_tick` (whatever it is
+    /// bound to; the mouse's buttons do not count).
+    bool any_pressed() const { return any_pressed_; }
     int pointer_x() const { return x_; }
     int pointer_y() const { return y_; }
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
@@ -70,6 +73,7 @@ private:
     std::set<std::string> pressed_, released_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
     bool seen_pointer_ = false;
+    bool any_pressed_ = false;
 };
 
 } // namespace starspeed::input

@@ -44,6 +44,8 @@ struct options {
     int scale = 0;                       // 0: from settings
     int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
     bool approach = false;               // --approach: nobody has fired yet
+    bool intro = true;                   // the logos before the title (--no-intro: without)
+    bool intro_asked = false;            // --intro: also in a headless run
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -72,6 +74,7 @@ int usage() {
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
+        "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -99,6 +102,10 @@ bool parse_args(int argc, char** argv, options& o) {
                 o.fight_level = std::atoi(colon + 1);
         } else if (a == "--approach")
             o.approach = true;
+        else if (a == "--no-intro")
+            o.intro = false;
+        else if (a == "--intro")
+            o.intro_asked = true;
         else if (a == "--scale" && (v = value()))
             o.scale = std::atoi(v);
         else
@@ -181,6 +188,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
+    if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked))
+        if (auto intro = game.value()->make_intro())
+            session.screens().push(std::move(intro));
     if (o.fight_race != 0) {
         auto fight = game.value()->make_combat(o.fight_race, o.fight_level, o.approach);
         if (!fight) {

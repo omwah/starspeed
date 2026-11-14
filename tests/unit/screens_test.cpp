@@ -1,5 +1,6 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
+#include "games/common/screens/intro_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/survey/survey.h"
@@ -531,4 +532,60 @@ TEST(system_screen, cannot_mine_a_system_the_ship_is_not_at) {
     f.s.tap("key:return"); // the cursor starts on LEAVE
     EXPECT_TRUE(f.s.screens().empty());
     EXPECT_EQ(f.world.get<system_deposits>(f.systems[1]).slots[0], 1);
+}
+
+// ------------------------------------------------------------------- intro
+
+namespace {
+std::shared_ptr<const content::image> solid_picture(std::uint8_t colour) {
+    auto img = std::make_shared<content::image>();
+    img->width = 320, img->height = 200;
+    img->pixels.assign(320 * 200, colour);
+    return img;
+}
+} // namespace
+
+TEST(intro_screen, pictures_dissolve_in_one_after_another_and_hold_between) {
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::intro_screen>(
+        std::vector{solid_picture(5), solid_picture(9)}));
+    auto* intro = dynamic_cast<screens::intro_screen*>(s.screens().top());
+    ASSERT_NE(intro, nullptr);
+    const auto count = [&](std::uint8_t colour) {
+        return std::ranges::count(intro->shown().pixels, colour);
+    };
+    // 0x1C9 pixels a tick, in a scattered order, the whole picture in 141 ticks.
+    s.tick();
+    EXPECT_EQ(count(5), screens::intro_screen::pixels_per_frame);
+    for (int i = 1; i < 141; ++i)
+        s.tick();
+    EXPECT_EQ(count(5), 320 * 200);
+    EXPECT_TRUE(intro->holding());
+    // The hold: 100 ticks of the game's clock, which misses one simulation tick in seven.
+    int held = 0;
+    while (intro->holding() && held < 200) {
+        s.tick();
+        ++held;
+    }
+    EXPECT_GE(held, 116);
+    EXPECT_LE(held, 118);
+    EXPECT_FALSE(intro->holding());
+    s.tick(); // (the next picture starts coming in with the tick after the hold)
+    EXPECT_EQ(count(9), screens::intro_screen::pixels_per_frame);
+}
+
+TEST(intro_screen, a_key_cuts_a_hold_short_and_the_end_pops_the_screen) {
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
+    s.screens().push(std::make_unique<screens::intro_screen>(std::vector{solid_picture(5)}));
+    auto* intro = dynamic_cast<screens::intro_screen*>(s.screens().top());
+    ASSERT_NE(intro, nullptr);
+    for (int i = 0; i < 141; ++i)
+        s.tick();
+    ASSERT_TRUE(intro->holding());
+    s.tap("key:space");
+    EXPECT_FALSE(intro->holding()); // the dissolve to black began at once (the key came in a tick)
+    for (int i = 0; i < 145 && s.screens().top() == intro; ++i)
+        s.tick();
+    EXPECT_NE(s.screens().top(), intro); // popped: the title is on top again
 }

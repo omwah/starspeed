@@ -9,6 +9,7 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "games/common/combat/acari.h"
+#include "games/common/screens/intro_screen.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
 #include "games/common/combat/dacian.h"
@@ -172,6 +173,17 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (c == 0)
                 break;
             backdrop_animation_.push_back(static_cast<char>(c));
+        }
+    if (const auto* names = blob("intro.pictures"))
+        for (const auto& row : *names) { // NUL-ended file names
+            std::string name;
+            for (const auto c : row) {
+                if (c == 0)
+                    break;
+                name.push_back(static_cast<char>(c));
+            }
+            if (!name.empty())
+                intro_pictures_.push_back(std::move(name));
         }
     if (const auto* name = blob("cockpit.picture"); name && !name->empty())
         for (const auto c : (*name)[0]) {
@@ -612,6 +624,22 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
     }
     return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
                                                    title_scene());
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
+    if (intro_pictures_.empty())
+        return nullptr;
+    std::vector<std::shared_ptr<const content::image>> pictures;
+    for (const auto& name : intro_pictures_) {
+        auto bytes = files_->read(name);
+        if (!bytes)
+            return nullptr;
+        auto img = formats::load_pic_image(*bytes);
+        if (!img)
+            return nullptr;
+        pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
+    }
+    return std::make_unique<screens::intro_screen>(std::move(pictures));
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {

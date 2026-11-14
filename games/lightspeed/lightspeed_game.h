@@ -37,6 +37,9 @@ public:
 
     /// The first screen: the title menu.
     std::unique_ptr<ui::screen> make_title_screen();
+    /// The first screens of the game (the logos), to go over the title screen: nullptr if the
+    /// pictures are not there.
+    std::unique_ptr<ui::screen> make_intro();
 
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
@@ -93,6 +96,7 @@ private:
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
     std::string cockpit_name_, bracket_picture_name_;
+    std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
     flight::palette_blink::tables blink_tables_;

@@ -268,3 +268,11 @@ offset = 0x83BE
 count = 1
 stride = 0x3C
 
+
+# The first screens of the game: the names of the pictures it dissolves in, one after the other
+# (NUL-ended strings, ten bytes apart).
+[[blob_table]]
+id = "intro.pictures"
+offset = 0x4BFF
+count = 2
+stride = 0xA

@@ -41,6 +41,8 @@ void input_state::handle(const input_event& e) {
         y_ = e.y;
         return;
     }
+    if (e.pressed && !e.code.starts_with("mouse:"))
+        any_pressed_ = true;
     // Which actions use this code, and were they down before?
     std::vector<std::string> affected;
     std::vector<bool> was_down;
@@ -67,6 +69,7 @@ void input_state::end_tick() {
     pressed_.clear();
     released_.clear();
     dx_ = dy_ = 0;
+    any_pressed_ = false;
 }
 
 bool input_state::down(const std::string& action) const {
