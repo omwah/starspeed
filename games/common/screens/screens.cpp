@@ -9,7 +9,10 @@
 namespace starspeed::games::screens {
 
 namespace {
-constexpr int scene_ticks_per_step = 4; // simulation ticks per tick of a scene's animation
+// A conversation scene's animation takes one step per frame, and the original makes a frame two
+// ticks of the PC's 18.2 Hz timer long (0.11 s). At the original's 70 simulation ticks a second
+// that is 7.69 ticks: counted here in hundredths.
+constexpr int scene_step_hundredths = 769;
 
 /// A palette index for a race's marker, from the toolkit's range.
 render::color_index race_color(int race) {
@@ -67,9 +70,10 @@ title_screen::title_screen(std::string heading, std::vector<entry> entries,
 }
 
 screen_action title_screen::update(screen_context& ctx) {
-    // The scene moves a step every few simulation ticks (a stand-in for the original's pace).
-    if (scene_ && ++ticks_ % scene_ticks_per_step == 0)
+    if (scene_ && (ticks_ += 100) >= scene_step_hundredths) {
+        ticks_ -= scene_step_hundredths;
         scene_->step();
+    }
     switch (menu_.handle(ctx.input)) {
     case ui::menu::result::chosen:
         if (const auto& e = entries_[static_cast<std::size_t>(menu_.selected())]; e.action)
