@@ -206,6 +206,13 @@ counts it up), the player can answer with `J` (jettison): `world::surrender` end
 leave, phase 4) and `ship_systems::jettison` gives up that many things, spares first and then fitted
 items, with a different spread over the groups. With nothing demanded the key does nothing but say so.
 
+Two races hit the ship's systems directly. The Didin beam, while it rests on the player, does one point
+of damage every few frames (`systems_hit`: the same routine as a hit, and it counts towards the
+salvage). A Balath ship rams: it is destroyed and breaks one place on the ship's panels
+(`ship_systems::break_panel`): one of eight places, picked at random with a few tries that skip the ones
+already broken, and the item fitted there is taken out of the ship (but not out of the count of items,
+as in the original).
+
 ## The end of a fight and the salvage
 
 The end is announced once (`world::finish`): when the leader (a
@@ -263,7 +270,6 @@ Done: the practice fights of all seventeen races (each compared with the origina
 about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
 clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
 
-Not done: flying an unguided missile; the probe; the effect of the hits that skip the damage unit (a
-Didin or Balath hit on the ship's systems directly: `systems_hit` is emitted but not yet applied); the
+Not done: flying an unguided missile; the probe; the
 ship-systems screen and what the loss of an item does outside fights; drawing the
 Didin's beam; the cockpit's displays and targeting; what a won fight does to the star chart and the races' records.

@@ -85,6 +85,10 @@ void combat_screen::frame() {
 
     for (const auto& e : world_.events) {
         switch (e.what) {
+        case combat::event::kind::rammed:
+            ship_.break_panel(rng_);
+            break;
+        case combat::event::kind::systems_hit:
         case combat::event::kind::player_hit:
             // The hit breaks things on the ship; once there is nothing left to break, it is lost.
             hits_ += e.value;

@@ -76,6 +76,15 @@ public:
     /// @return how many of the count could not be found.
     int jettison(int count, core::rng& rng);
 
+    /// Eight places on the ship's panels can be broken by a ramming ship (not by a hit): this
+    /// breaks one the ramming has not broken yet, picked at random (a few tries), and takes the
+    /// item fitted there out of the ship altogether (fitted and working both cleared; the counts of
+    /// items are left as they are, as the original leaves them).
+    /// @return the place broken (0..7), or -1 if the tries found none free.
+    int break_panel(core::rng& rng);
+    std::array<bool, 8> panel_broken{};
+    int panels_broken = 0;
+
     /// An item picked up (salvage) joins the spares in the hold: `item` is one of the original's
     /// seventeen (0..16); anything else is ignored.
     void add_spare(int item, int count);

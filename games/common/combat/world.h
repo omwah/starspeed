@@ -18,6 +18,7 @@ struct event {
         player_hit,
         cleared,
         systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
+        rammed,      ///< a ship rammed the player's: something on the panels is broken
         demand,      ///< a ship demands that many components be jettisoned
         message,     ///< a line for the screen (value: a `world::message`)
         loot,        ///< salvage from the end of the fight (value: the item, 0..16)

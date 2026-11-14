@@ -755,3 +755,24 @@ TEST(ship_systems, salvage_joins_the_spares) {
         total += n;
     EXPECT_EQ(total, 5) << "an item that is not one of the seventeen is ignored";
 }
+
+TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems ship({}, picks);
+    for (const auto address : {0x1E, 0x36, 0x98, 0xA6})
+        ship.at(static_cast<std::uint16_t>(address)) = 2;
+    core::msc_lcg rng(5);
+    std::array<bool, 8> seen{};
+    for (int i = 0; i < 200; ++i) {
+        const int broken = ship.break_panel(rng);
+        if (broken >= 0) {
+            EXPECT_FALSE(seen[static_cast<std::size_t>(broken)]) << "no place twice";
+            seen[static_cast<std::size_t>(broken)] = true;
+        }
+    }
+    EXPECT_GE(ship.panels_broken, 6) << "twenty tries each time find nearly all of eight";
+    if (seen[0])
+        EXPECT_EQ(ship.at(0x1E), 0);
+    if (seen[7])
+        EXPECT_EQ(ship.at(0x98), 0);
+}

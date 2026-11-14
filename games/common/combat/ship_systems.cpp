@@ -382,6 +382,29 @@ int ship_systems::damage(int budget, core::rng& rng) {
     return left;
 }
 
+int ship_systems::break_panel(core::rng& rng) {
+    // The fitted and working bytes of the eight places (two bytes each, in the ship's block).
+    static constexpr std::array<std::array<std::uint16_t, 2>, 8> place{{{0x1E, 0x36},
+                                                                        {0x1F, 0x37},
+                                                                        {0x20, 0x38},
+                                                                        {0x4A, 0x64},
+                                                                        {0x4B, 0x65},
+                                                                        {0x4C, 0x66},
+                                                                        {0x4D, 0x67},
+                                                                        {0x98, 0xA6}}};
+    for (int tries = 0; tries < 20; ++tries) {
+        const auto which = static_cast<std::size_t>(rng.next15() % 8);
+        if (panel_broken[which])
+            continue;
+        panel_broken[which] = true;
+        at(place[which][0]) = 0;
+        at(place[which][1]) = 0;
+        ++panels_broken;
+        return static_cast<int>(which);
+    }
+    return -1;
+}
+
 void ship_systems::add_spare(int item, int count) {
     // Where each item's count sits among the spares (the original's routine writes each by
     // address).

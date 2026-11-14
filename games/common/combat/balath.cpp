@@ -56,7 +56,7 @@ void balath::think(world& w, int index, const senses&) const {
         return;
     // Rammed: the player is shaken, something in its cockpit is damaged, and the ship is gone.
     w.emit(event::kind::sound, 10);
-    w.emit(event::kind::systems_hit, 0);
+    w.emit(event::kind::rammed);
     w.remove(index);
 }
 
