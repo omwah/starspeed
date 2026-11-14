@@ -28,6 +28,11 @@ vertices, build and clip the edges (16-bit and 32-bit clippers, near-plane cut),
 left and right span tables and draw lines. A comparison drew 6,000 random scenes of every object in
 every catalog on the original and compared all 64,000 pixels of each: no pixel differs.
 
+The renderer is given an object's orientation as a matrix. The game builds it from three angles and
+then turns it round (transposes it), where the camera's is used as it is built; `object_orientation`
+is the object's, from the negated heading, the pitch and the roll. (Ships in a fight and the opening
+scene's bodies both go through it; the opening scene's frames are checked against the original's.)
+
 Deviations and gaps:
 
 - Point sets are plotted at their true position. The original plots them through a row table it reads

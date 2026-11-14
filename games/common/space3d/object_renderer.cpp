@@ -111,6 +111,10 @@ mat3 rotation_zyx(const trig& t, u16 a, u16 b, u16 c) {
     return m;
 }
 
+mat3 object_orientation(const trig& t, u16 turn, u16 pitch, u16 roll) {
+    return transpose(rotation_zyx(t, static_cast<u16>(0 - turn), static_cast<u16>(0 - pitch), roll));
+}
+
 mat3 rotation_xyz(const trig& t, u16 a, u16 b, u16 c) {
     const i16 s1 = t.sin(c), c1 = t.cos(c);
     const i16 s3 = t.sin(a), c3 = t.cos(a);

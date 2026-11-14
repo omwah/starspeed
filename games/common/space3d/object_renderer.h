@@ -27,6 +27,12 @@ struct view_window {
 mat3 rotation_zyx(const trig& t, std::uint16_t a, std::uint16_t b, std::uint16_t c);
 mat3 rotation_xyz(const trig& t, std::uint16_t a, std::uint16_t b, std::uint16_t c);
 
+/// The orientation the game hands the renderer for an object. It is given three angles, builds the
+/// rotation they make (as it does for the camera, from their negatives for the first two) and then
+/// turns that matrix round (transposes it). For a ship whose heading, pitch and roll are known the
+/// angles are the negated heading, the pitch and the roll.
+mat3 object_orientation(const trig& t, std::uint16_t turn, std::uint16_t pitch, std::uint16_t roll);
+
 /// Draws the game's 3D objects: ships, planets, stations. It reproduces the original software
 /// renderer step by step: culling, part matrices, face visibility and lighting, vertex transform
 /// and projection, edge clipping (16 and 32 bit), polygon fill and lines, so pictures come out

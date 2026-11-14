@@ -117,11 +117,16 @@ void space_scene::begin() {
         objects.objects[static_cast<std::size_t>(i)].speed = 0x4B;
     }
     // (The movie lets the clock run sixteen frames before it starts counting, which leaves it part
-    // of the way to the next quarter second.)
+    // of the way to the next quarter second: the first of them is long, as the game has just
+    // started, the rest are the shortest a frame can be.)
     clock = 0;
     ticks_toward_quarter_ = 0;
-    for (int i = 0; i < 16; ++i)
+    const int frame_ticks = env_.frame_ticks;
+    for (int i = 0; i < 16; ++i) {
+        env_.frame_ticks = i == 0 ? 20 : 4;
         run_clock();
+    }
+    env_.frame_ticks = frame_ticks;
     clock = 0;
     all_stars_move = true;
     stars.scatter(*env_.rng, *env_.star_tables, screen_width, screen_height);
@@ -160,9 +165,14 @@ void space_scene::place_marker(i16 y, i16 z) {
 }
 
 void space_scene::frame() {
+    prepare();
+    advance();
+}
+
+void space_scene::prepare() {
     auto& obj = objects.objects;
     // The stars, then what the bodies are asked to do: each in sight that looks at something
-    // turns toward it.
+    // turns toward it. (This is the state the frame is drawn from.)
     move_stars();
     for (const int i : {5, 1, 2, 3, 4}) {
         auto& o = obj[static_cast<std::size_t>(i)];
@@ -172,6 +182,32 @@ void space_scene::frame() {
             o.want_pitch = a.pitch_error;
         }
     }
+}
+
+void space_scene::set_frame_timing(int rate, int ticks) {
+    env_.frame_rate = rate, env_.frame_ticks = ticks;
+    objects.env().frame_ticks = rate;
+    objects.env().move_ticks = ticks;
+}
+
+std::array<std::int16_t, 32> space_scene::animation() const {
+    std::array<std::int16_t, 32> a{};
+    for (std::size_t i = 0; i < 3; ++i)
+        a[1 + i] = lights[i] ? 1 : 0;
+    // The spin: entry 15 is the slowest, 23 the fastest of the nine; 24 on are the negatives of
+    // 23 downward.
+    for (std::size_t i = 0; i < 9; ++i)
+        a[15 + i] = static_cast<std::int16_t>(spin[i]);
+    for (std::size_t i = 0; i < 8; ++i)
+        a[24 + i] = static_cast<std::int16_t>(-a[23 - i]);
+    return a;
+}
+
+void space_scene::advance() {
+    auto& obj = objects.objects;
+    // (The frame's spin is stepped once it is drawn.)
+    for (std::size_t i = 0; i < 9; ++i)
+        spin[i] = static_cast<std::uint16_t>(spin[i] + env_.frame_ticks * 0x80 * (9 - static_cast<int>(i)));
     objects.move_all();
     // Each body turns toward what it was asked, and one with a lifetime counts it down.
     for (int i = 0; i < objects.count; ++i) {

@@ -549,7 +549,7 @@ void combat_screen::draw_target_model() {
     if (o.category > 2)
         for (int bit = 0; bit < 8; ++bit)
             animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
-    const auto orientation = space3d::rotation_zyx(t, static_cast<std::uint16_t>(0 - turn), 0, 0);
+    const auto orientation = space3d::object_orientation(t, turn, 0, 0);
     target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, w16(-up),
                           w16(-ahead), orientation, animation);
 }
@@ -670,7 +670,7 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look) {
         if (o.category > 2)
             for (int bit = 0; bit < 8; ++bit)
                 animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
-        const auto orientation = space3d::rotation_zyx(t, o.heading, neg(o.pitch), o.roll);
+        const auto orientation = space3d::object_orientation(t, neg(o.heading), o.pitch, o.roll);
         renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], w16(dx), w16(dz),
                        w16(-dy), orientation, animation);
     }

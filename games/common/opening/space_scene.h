@@ -43,8 +43,11 @@ public:
     /// The set-up: the objects and the stars.
     void begin();
     /// One frame: the stars move, the objects turn toward what they look at and move along, the
-    /// clock runs and the script acts on the objects.
+    /// clock runs and the script acts on the objects. (`prepare` and `advance` are its two halves:
+    /// the frame is drawn between them.)
     void frame();
+    void prepare();
+    void advance();
 
     /// The scene's clock, in quarter seconds (it counts every 15 ticks of the game's 60 Hz clock).
     int clock = 0;
@@ -62,6 +65,14 @@ public:
     std::int16_t star_yaw = 0;
     std::array<bool, 3> lights{false, false, false};
     bool lights_on = true;
+    /// The angles the parts of a model that turn are at (nine spin round, each faster than the
+    /// last, a frame at a time), as the first of the original's animation array they start at.
+    std::array<std::uint16_t, 9> spin{};
+    /// How long the frame about to run is (the original measures how long the last one took: the
+    /// first frame of the movie follows its set-up, which is slow).
+    void set_frame_timing(int rate, int ticks);
+    /// What a model's moving parts are told: the lights, then the spin and its negative.
+    std::array<std::int16_t, 32> animation() const;
 
     /// The width and height of the screen the scene is on (the stars' field).
     static constexpr int screen_width = 320, screen_height = 200;
