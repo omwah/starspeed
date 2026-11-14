@@ -403,6 +403,40 @@ int ship_systems::jettison(int count, core::rng& rng) {
     return left;
 }
 
+int ship_systems::main_gun_delay() const {
+    // Which of the last group's working items shorten the delay.
+    static constexpr std::array<int, 5> items{0, 1, 4, 5, 6};
+    int delay = 0x30C;
+    for (const int i : items)
+        if (at(static_cast<std::uint16_t>(0x99 + i)) != 0)
+            delay -= 0x78;
+    return delay;
+}
+
+int ship_systems::main_gun_damage() const {
+    int damage = 0x96;
+    if (at(0x95) != 0)
+        damage += working_in_fourth_group() * 0x32;
+    if (at(0x94) != 0)
+        damage += 100;
+    return damage;
+}
+
+int ship_systems::power_capacity() const {
+    auto s = [&](int a) {
+        return static_cast<int>(static_cast<std::int8_t>(at(static_cast<std::uint16_t>(a))));
+    };
+    int from_fourth_group = (s(0xE) + s(0xF)) * 3;
+    if (working_in_fourth_group() < from_fourth_group)
+        from_fourth_group = working_in_fourth_group();
+    const int value = (((s(0x10) + 1) >> 1) + ((s(0x11) + 1) >> 1) + ((s(0x12) + 1) >> 1) +
+                       ((s(0x13) + 1) >> 1)) *
+                          4 +
+                      (s(0xA) + s(0xB)) * 5 + from_fourth_group +
+                      (s(0xC) + s(0xD)) * 2 + s(0xE) + s(0xF);
+    return static_cast<std::int16_t>(value) < 0 ? 0 : static_cast<std::int16_t>(value);
+}
+
 int ship_systems::fitted_count() const {
     int n = 0;
     for (int g = 0; g < group_count; ++g)

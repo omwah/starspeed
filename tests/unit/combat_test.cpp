@@ -698,3 +698,16 @@ TEST(combat, a_demand_can_be_met_by_jettisoning_and_that_ends_the_fight) {
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].state(), 0) << "the aliens depart";
     EXPECT_EQ(f.w.surrender(), -1) << "only once";
 }
+
+TEST(ship_systems, the_gun_and_the_power_gauge_follow_what_is_working) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems bare({}, picks);
+    EXPECT_EQ(bare.main_gun_delay(), 0x30C) << "a bare ship's gun is slow";
+    EXPECT_EQ(bare.main_gun_damage(), 0x96);
+    EXPECT_EQ(bare.power_capacity(), 0);
+    bare.at(0x92) = 1; // one of the gun group's items
+    bare.at(0x94) = 1; // one that adds damage
+    bare.refresh();
+    EXPECT_EQ(bare.main_gun_delay(), 0x30C - 0x78);
+    EXPECT_EQ(bare.main_gun_damage(), 0x96 + 100);
+}

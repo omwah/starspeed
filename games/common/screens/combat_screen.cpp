@@ -10,11 +10,11 @@ constexpr std::uint16_t key_turn =
     0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
 constexpr int ticks_per_frame =
     4; // simulation ticks per game frame (the original's frame length is a stand-in)
-constexpr int ticks_between_shots = 12;    // a stand-in for the original's gun delay
+constexpr int gun_delay_per_tick =
+    15; // the original's gun delay (timer ticks) to our ticks: a stand-in
 constexpr int ticks_between_launches = 12; // likewise for launching a weapon
-constexpr int main_gun_damage = 150; // the original's base damage (it grows with ship upgrades)
-constexpr int mouse_step = 0x100;    // the original turns 1/256 of a turn for each pixel of motion
-constexpr int banner_seconds = 4;    // how long a line of the approach stays up (a stand-in)
+constexpr int mouse_step = 0x100; // the original turns 1/256 of a turn for each pixel of motion
+constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
 }
@@ -63,6 +63,7 @@ void combat_screen::frame() {
 
     world_.shield_front = ship_.shield_front();
     world_.shield_back = ship_.shield_back();
+    world_.approach.power = ship_.power_capacity() > 0;
     world_.approach_step();
     world_.advance_beat();
     world_.move_all();
@@ -211,12 +212,12 @@ screen_action combat_screen::update(screen_context& ctx) {
         --launch_clock_;
     if (!lost_ && in.down("flight.fire") && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
-            world_.fire_main_gun(main_gun_damage);
-        fire_clock_ = ticks_between_shots;
+            world_.fire_main_gun(ship_.main_gun_damage());
+        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
     }
     if (!lost_ && in.down("flight.cannon") && fire_clock_ == 0) {
         world_.fire_cannon(0, gun_++ & 3, 800);
-        fire_clock_ = ticks_between_shots;
+        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
     }
     if (!lost_) {
         if (in.pressed("flight.jettison"))

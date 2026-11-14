@@ -81,6 +81,12 @@ public:
     int shield_front() const;
     int shield_back() const;
     int working_in_fourth_group() const;
+    /// What the fittings give: the delay between main-gun shots (in the original's timer ticks:
+    /// shorter for each working item of the gun group), the damage of a main-gun shot, and the
+    /// capacity of the power gauge (0 when nothing is left to supply it).
+    int main_gun_delay() const;
+    int main_gun_damage() const;
+    int power_capacity() const;
     /// How many slots hold something.
     int fitted_count() const;
 

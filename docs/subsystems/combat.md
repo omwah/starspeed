@@ -194,6 +194,13 @@ the group cannot take goes to the armour reserve and then to the spares in the h
 still left is lost. The original has no death by damage: a ship stripped of everything simply has
 nothing more to lose. The slice calls such a ship lost, as a stand-in.
 
+What the fittings give in a fight is worked out by `main_gun_delay` (how long between main-gun shots, in
+the original's timer ticks: shorter for each working item of the gun group; the screen divides it by a
+stand-in 15 to get its own ticks), `main_gun_damage` (a base, more for a damage item and for each working
+item of the fourth group) and `power_capacity` (the power gauge; with nothing to supply it the ship has no
+power and cannot even be warned off, see the approach). Flight itself (top speed, turning) does not depend
+on the fittings in a fight: the original uses fixed numbers for the player's ship there.
+
 When an enemy has made a demand (the races that ask for components: the original
 counts it up), the player can answer with `J` (jettison): `world::surrender` ends the fight (the enemy
 leave, phase 4) and `ship_systems::jettison` gives up that many things, spares first and then fitted
@@ -241,5 +248,5 @@ clock), the player's cannon, main gun and the three missile types (launch, the l
 
 Not done: flying an unguided missile; the probe; the effect of the hits that skip the damage unit (a
 Didin or Balath hit on the ship's systems directly: `systems_hit` is emitted but not yet applied); the
-ship-systems screen and what the loss of an item does to flight (speed, weapons, sensors); drawing the
+ship-systems screen and what the loss of an item does outside fights; drawing the
 Didin's beam; the cockpit's displays and targeting; the rewards and what a won fight does to the game.
