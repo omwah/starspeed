@@ -230,6 +230,15 @@ the ship from one fight to the next (a lost one is replaced by a new one).
 Not kept: the record of the fight in the star chart (a system whose aliens are beaten is marked and the
 race's counters of fights fought and won go up) and the rest of what the original does when it is over.
 
+## The sight
+
+`world::in_sight()` finds what the player's ship is pointing at: the nearest object that is not
+the player's side, not a shot and not a fixed part, within 0x1000 (about 22 degrees) of the ship's
+heading and of its pitch, with its distance and its distance less its own radius (the gap; a
+negative gap reads as a huge unsigned number, so a target closer than its own size shows no box).
+The cockpit draws the sight from it: four ticks round the middle of the view, or, when the gap is
+inside the guns' range (2400), a box that shows on every other game frame.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a

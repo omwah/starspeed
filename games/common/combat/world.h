@@ -158,6 +158,16 @@ public:
     /// ship's seat.
     int sight = 250;
 
+    /// What the player's ship has in its sights: the nearest object that is not the player's
+    /// side, a shot or a fixed part, within about 22 degrees of where the ship points, in both
+    /// directions.
+    struct sighting {
+        int index = 0;                ///< the object (0 if there is none)
+        std::uint16_t reach = 0x7FFF; ///< its distance
+        std::int16_t gap = 0x7FFF;    ///< its distance less its own size
+    };
+    sighting in_sight() const;
+
     /// An enemy ship at `index` that is `gap` away from the player turns tail: it is taken out of
     /// the fight when it has gone more than 4000 units, and the fight is now one the enemy is
     /// running from.

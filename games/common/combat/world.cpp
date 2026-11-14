@@ -293,6 +293,32 @@ void world::tick_demand() {
     }
 }
 
+world::sighting world::in_sight() const {
+    using M = flight::flight_math;
+    sighting best;
+    const auto& me = objects[0];
+    auto abs16 = [](std::int16_t v) { return v < 0 ? static_cast<std::int16_t>(-v) : v; };
+    for (int i = 2; i < count; ++i) {
+        const auto& o = objects[static_cast<std::size_t>(i)];
+        if (o.owner == 1 || o.state() == 0 || o.owner == 0x80 || o.category == 1 || o.category == 2)
+            continue;
+        const auto dx = w(o.x - me.x), dy = w(o.y - me.y), dz = w(o.z - me.z);
+        const auto ground = static_cast<std::int16_t>(M::distance(dx, dy));
+        const auto reach = static_cast<std::uint16_t>(M::distance(dz, ground));
+        if (!(reach < best.reach))
+            continue;
+        if (abs16(w(M::heading_to(dx, dy) - static_cast<std::int16_t>(me.heading))) >= 0x1000)
+            continue;
+        if (abs16(w(M::heading_to(dz, static_cast<std::int16_t>(reach)) -
+                    static_cast<std::int16_t>(me.pitch))) >= 0x1000)
+            continue;
+        best.reach = reach;
+        best.gap = w(reach - o.radius);
+        best.index = i;
+    }
+    return best;
+}
+
 void world::flee(int index, std::int16_t gap) {
     if (4000 < gap)
         remove(index);

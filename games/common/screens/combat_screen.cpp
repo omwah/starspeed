@@ -9,7 +9,9 @@ constexpr int view_w = 320, view_h = 150;
 // With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
 constexpr int screen_w = 320, screen_h = 200;
 constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
-constexpr int message_x = 76, message_y = 108; // the bar under the view that lines are put up in
+constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
+              message_clear_w = 174,
+              message_clear_h = 7; // the bar under the view that lines are put up in
 constexpr std::uint16_t key_turn =
     0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
 constexpr int ticks_per_frame =
@@ -68,6 +70,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 }
 
 void combat_screen::frame() {
+    ++frames_;
     auto& player = world_.objects[0];
     // The player's own movement: speed toward the throttle, heading from the turns.
     flight::space_object ship;
@@ -268,6 +271,29 @@ screen_action combat_screen::update(screen_context& ctx) {
     return screen_action::none();
 }
 
+void combat_screen::draw_cockpit_sight(render::renderer& r) {
+    // Four ticks round the centre of the view; with an enemy in range (the gap to what is in the
+    // sights is below the range of the guns) a box that blinks every other frame instead.
+    constexpr int colour = 7, gun_range = 0x960;
+    const int mx = window_x + (window_w + 1) / 2, my = window_y + (window_h + 1) / 2;
+    const auto line = [&](int x0, int y0, int x1, int y1) {
+        r.line({}, {colour, render::color_op::replace}, x0, y0, x1, y1);
+    };
+    if (static_cast<std::uint16_t>(world_.in_sight().gap) < gun_range) {
+        if ((frames_ & 1) == 0)
+            return;
+        line(mx - 11, my - 11, mx + 9, my - 11);
+        line(mx + 9, my - 11, mx + 9, my + 9);
+        line(mx + 9, my + 9, mx - 11, my + 9);
+        line(mx - 11, my + 9, mx - 11, my - 11);
+        return;
+    }
+    line(mx - 11, my - 1, mx - 5, my - 1);
+    line(mx + 9, my - 1, mx + 3, my - 1);
+    line(mx - 1, my - 11, mx - 1, my - 5);
+    line(mx - 1, my + 9, mx - 1, my + 3);
+}
+
 void combat_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
@@ -277,6 +303,10 @@ void combat_screen::draw(screen_context& ctx) {
         // The picture has the gauge parts in the place of the view: the view is cleared.
         for (int y = window_y; y < window_y + window_h; ++y)
             std::fill_n(picture_.begin() + y * screen_w + window_x, window_w, std::uint8_t{0});
+        // So is the message bar under it.
+        for (int y = message_clear_y; y < message_clear_y + message_clear_h; ++y)
+            std::fill_n(picture_.begin() + y * screen_w + message_clear_x, message_clear_w,
+                        std::uint8_t{0});
     } else
         std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     const auto& t = *assets_.player.trig;
@@ -327,12 +357,15 @@ void combat_screen::draw(screen_context& ctx) {
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
-    const int cx = assets_.cockpit ? (window_x + window_x + window_w - 1) / 2 : view_w / 2;
-    const int cy = assets_.cockpit ? (window_y + window_y + window_h - 1) / 2 : view_h / 2;
-    r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
-    r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);
-    r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy - 8, cx, cy - 3);
-    r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy + 3, cx, cy + 8);
+    if (assets_.cockpit)
+        draw_cockpit_sight(r);
+    else {
+        const int cx = view_w / 2, cy = view_h / 2;
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy - 8, cx, cy - 3);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy + 3, cx, cy + 8);
+    }
 
     if (assets_.cockpit) {
         // The cockpit shows its state in its instruments (not drawn yet); a line goes in the bar

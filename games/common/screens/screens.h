@@ -285,12 +285,14 @@ public:
 
 private:
     void frame();
+    void draw_cockpit_sight(render::renderer& r);
     assets assets_;
     core::msc_lcg rng_;
     combat::world world_;
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
+    int frames_ = 0; ///< game frames so far (the sight blinks on them)
     bool won_ = false, lost_ = false;
     combat::ship_systems ship_;
     bool stripped_ = false; ///< a hit found nothing left on the ship to break
