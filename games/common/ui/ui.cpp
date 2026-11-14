@@ -1,42 +1,87 @@
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
+#include <iterator>
+#include <map>
 
 namespace starspeed::games::ui {
 
+const std::vector<binding_entry>& binding_table() {
+    // Where an action is used: the fight (1), the menus and the trading screens (2), or both.
+    static const std::vector<binding_entry> table{
+        {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2},
+        {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2},
+        {"ui.left", {"key:left", "pad:dpad_left"}, "Menus: move left", 2},
+        {"ui.right", {"key:right", "pad:dpad_right"}, "Menus: move right", 2},
+        {"ui.select", {"key:return", "key:space", "pad:south", "mouse:left"}, "Menus: choose", 2},
+        {"ui.back", {"key:escape", "pad:east", "mouse:right"}, "Menus and fights: back out", 3},
+        {"trade.accept", {"key:a", "pad:north"}, "Trading: settle the deal", 2},
+        {"trade.cancel", {"key:c", "pad:west"}, "Trading: clear the table", 2},
+        {"trade.category", {"key:tab", "pad:right_shoulder"}, "Trading: switch component and resource lists", 2},
+        {"flight.pitch_up", {"key:up", "key:keypad_8"}, "Fight: nose up (the ship, or the craft or turret looked from)", 1},
+        {"flight.pitch_down", {"key:down", "key:keypad_2"}, "Fight: nose down", 1},
+        {"flight.left", {"key:left", "key:keypad_4"}, "Fight: turn left (with Shift: roll)", 1},
+        {"flight.right", {"key:right", "key:keypad_6"}, "Fight: turn right (with Shift: roll)", 1},
+        {"flight.shift", {"key:left_shift", "key:right_shift"}, "Fight: hold to roll instead of turn", 1},
+        {"flight.fire", {"key:return", "key:left_ctrl", "pad:south", "mouse:left"},
+         "Fight: fire the main gun, the turret's barrels or a fighter's blasters", 1},
+        {"flight.view_next", {"key:space"}, "Fight: the next view: blaster turret, each craft in flight, then the ship", 1},
+        {"flight.kamikaze", {"key:k"}, "Fight: launch a kamikaze (a missile you fly yourself)", 1},
+        {"flight.guided_missile", {"key:g"}, "Fight: launch a guided missile (it follows the chosen target)", 1},
+        {"flight.fighter", {"key:f"}, "Fight: launch a fighter (a small ship you fly, with blasters)", 1},
+        {"flight.missile_return", {"key:r"}, "Fight: give up the craft being flown (its chassis goes back in the store)", 1},
+        {"flight.match_speed", {"key:m"}, "Fight: a craft flown goes as fast as what is in its sights", 1},
+        {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
+        {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
+        {"flight.throttle_full", {"key:+"}, "Fight: full throttle", 1},
+        {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},
+        {"flight.throttle_down", {"key:_", "key:keypad__"}, "Fight: throttle down", 1},
+        {"flight.radar_out", {"key:."}, "Fight: the radar sees twice as far", 1},
+        {"flight.radar_in", {"key:,"}, "Fight: the radar sees half as far", 1},
+        {"game.save", {"key:f5"}, "Save the game", 3},
+        {"game.load", {"key:f9"}, "Load the game", 3},
+    };
+    return table;
+}
+
 input::bindings default_bindings() {
     input::bindings b;
-    b.set("ui.up", {"key:up", "pad:dpad_up"});
-    b.set("ui.down", {"key:down", "pad:dpad_down"});
-    b.set("ui.left", {"key:left", "pad:dpad_left"});
-    b.set("ui.right", {"key:right", "pad:dpad_right"});
-    b.set("ui.select", {"key:return", "key:space", "pad:south", "mouse:left"});
-    b.set("ui.back", {"key:escape", "pad:east", "mouse:right"});
-    b.set("trade.accept", {"key:a", "pad:north"});
-    b.set("trade.cancel", {"key:c", "pad:west"});
-    b.set("trade.category", {"key:tab", "pad:right_shoulder"});
-    b.set("flight.pitch_up", {"key:up", "key:keypad_8"});
-    b.set("flight.pitch_down", {"key:down", "key:keypad_2"});
-    b.set("flight.left", {"key:left", "key:keypad_4"});
-    b.set("flight.right", {"key:right", "key:keypad_6"});
-    b.set("flight.fire", {"key:return", "key:left_ctrl", "pad:south", "mouse:left"});
-    b.set("flight.shift", {"key:left_shift", "key:right_shift"});
-    b.set("flight.kamikaze", {"key:k"});       // a kamikaze: a missile you fly yourself
-    b.set("flight.guided_missile", {"key:g"}); // a missile that follows the chosen target
-    b.set("flight.fighter", {"key:f"});        // a fighter: a small ship you fly, with blasters
-    b.set("flight.jettison", {"key:j"});       // give up the components an enemy demands
-    b.set("flight.target_next", {"key:t"});    // choose the next enemy ship as the target
-    b.set("flight.throttle_full", {"key:+"});
-    b.set("flight.throttle_up", {"key:=", "key:keypad_+"});
-    b.set("flight.throttle_down", {"key:_", "key:keypad__"});
-    b.set("flight.radar_out", {"key:."}); // the radar sees twice as far
-    b.set("flight.match_speed", {"key:m"});     // a craft flown: go as fast as what is in its sights
-    b.set("flight.view_next", {"key:space"});   // the blaster turret, each craft in flight, then the ship
-    b.set("flight.missile_return", {"key:r"});  // give up the missile being flown (it goes back in the store)
-    b.set("flight.radar_in", {"key:,"});  // and half as far
-    b.set("game.save", {"key:f5"});
-    b.set("game.load", {"key:f9"});
+    for (const auto& e : binding_table())
+        b.set(e.action, e.codes);
     return b;
+}
+
+std::vector<std::string> binding_conflicts(const input::bindings& b) {
+    std::map<std::string, int> where;
+    for (const auto& e : binding_table())
+        where[e.action] = e.where;
+    std::vector<std::string> out;
+    const auto& all = b.all();
+    for (auto a = all.begin(); a != all.end(); ++a)
+        for (auto c = std::next(a); c != all.end(); ++c) {
+            // (An action the table does not know is taken to be used everywhere.)
+            const int wa = where.count(a->first) ? where[a->first] : 3;
+            const int wc = where.count(c->first) ? where[c->first] : 3;
+            if ((wa & wc) == 0)
+                continue;
+            for (const auto& code : a->second)
+                if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
+                    out.push_back(code + " is bound to both " + a->first + " and " + c->first);
+        }
+    return out;
+}
+
+std::string controls_markdown() {
+    std::string out =
+        "| Action | Default keys and buttons | What it does |\n"
+        "|---|---|---|\n";
+    for (const auto& e : binding_table()) {
+        out += "| `" + e.action + "` | ";
+        for (std::size_t i = 0; i < e.codes.size(); ++i)
+            out += (i ? ", `" : "`") + e.codes[i] + "`";
+        out += " | " + e.what + " |\n";
+    }
+    return out;
 }
 
 void install_image_palette(render::renderer& r, const content::image& img) {

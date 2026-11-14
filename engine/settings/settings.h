@@ -28,7 +28,7 @@ namespace starspeed::settings {
 ///     enabled = ["my-mod"]   # load order is resolved from each mod's manifest
 ///
 ///     [bindings]             # overrides; unlisted actions keep the game's defaults
-///     fire = ["key:space", "pad:south"]
+///     "flight.fire" = ["key:f", "pad:south"]   # action names: docs/controls.md
 struct settings {
     struct {
         int scale = 3;

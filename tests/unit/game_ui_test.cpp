@@ -1,7 +1,11 @@
 #include "games/common/ui/screen.h"
+#include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
 
 #include <gtest/gtest.h>
+
+#include <fstream>
+#include <sstream>
 
 using namespace starspeed;
 using namespace starspeed::games::ui;
@@ -171,4 +175,34 @@ TEST(screen_stack, applies_push_pop_replace_and_quit) {
     screen_stack s4;
     s4.push(std::make_unique<counting_screen>(1, screen_action::pop()));
     EXPECT_FALSE(s4.update(ctx)); // popping the last screen ends the game
+}
+
+TEST(controls, the_default_actions_do_not_clash_and_all_have_a_name_and_a_meaning) {
+    EXPECT_TRUE(binding_conflicts(default_bindings()).empty());
+    for (const auto& e : binding_table()) {
+        EXPECT_FALSE(e.codes.empty()) << e.action;
+        EXPECT_FALSE(e.what.empty()) << e.action;
+        EXPECT_EQ(default_bindings().codes(e.action), e.codes) << e.action;
+    }
+}
+
+TEST(controls, two_fight_actions_on_one_key_are_a_clash_but_a_menu_and_a_fight_are_not) {
+    auto b = default_bindings();
+    b.set("flight.kamikaze", {"key:f"}); // the fighter's key
+    const auto clashes = binding_conflicts(b);
+    ASSERT_EQ(clashes.size(), 1u);
+    EXPECT_NE(clashes[0].find("key:f"), std::string::npos);
+    // (Space is the menus' choice and the fight's view change.)
+    auto c = default_bindings();
+    c.set("flight.view_next", {"key:return"}); // the menus' too, and the fire key's
+    EXPECT_EQ(binding_conflicts(c).size(), 1u) << "only the fire key shares it with a fight action";
+}
+
+TEST(controls, the_controls_page_lists_what_the_program_does) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/docs/controls.md");
+    ASSERT_TRUE(in.good()) << "docs/controls.md is missing";
+    std::stringstream text;
+    text << in.rdbuf();
+    EXPECT_NE(text.str().find(controls_markdown()), std::string::npos)
+        << "docs/controls.md is out of date: put `starspeed --controls` at the end of it";
 }

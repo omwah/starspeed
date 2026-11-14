@@ -1,5 +1,6 @@
 #include "settings/settings.h"
 
+#include <optional>
 #include <sstream>
 #include <toml++/toml.hpp>
 
@@ -92,16 +93,33 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         }
     }
     if (const auto* b = t["bindings"].as_table()) {
-        for (const auto& [action, node] : *b) {
-            const auto* arr = node.as_array();
-            if (!arr)
-                return fail(errc::bad_format, "settings: binding '" + std::string(action.str()) +
-                                                  "' must be an array");
-            auto list = strings(*arr, "binding '" + std::string(action.str()) + "'");
-            if (!list)
-                return std::unexpected(list.error());
-            s.binding_overrides.set(std::string(action.str()), std::move(*list));
-        }
+        // An action is named "flight.fire": written quoted, or as the key `fire` in a
+        // `[bindings.flight]` table (which is what an unquoted dotted key means in TOML).
+        std::optional<core::error> failure;
+        auto walk = [&](auto&& self, const toml::table& table, const std::string& prefix) -> void {
+            for (const auto& [key, node] : table) {
+                const std::string action = prefix + std::string(key.str());
+                if (const auto* inner = node.as_table()) {
+                    self(self, *inner, action + ".");
+                    continue;
+                }
+                const auto* arr = node.as_array();
+                if (!arr) {
+                    failure = core::error{errc::bad_format,
+                                    "settings: binding '" + action + "' must be an array"};
+                    return;
+                }
+                auto list = strings(*arr, "binding '" + action + "'");
+                if (!list) {
+                    failure = list.error();
+                    return;
+                }
+                s.binding_overrides.set(action, std::move(*list));
+            }
+        };
+        walk(walk, *b, "");
+        if (failure)
+            return std::unexpected(*failure);
     }
     return s;
 }

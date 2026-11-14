@@ -13,6 +13,7 @@
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -69,6 +70,7 @@ int usage() {
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
+        "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
     return 2;
@@ -126,6 +128,10 @@ int run_headless(games::session& session, const options& o) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string(argv[1]) == "--controls") {
+        std::fputs(games::ui::controls_markdown().c_str(), stdout);
+        return 0;
+    }
     options o;
     if (!parse_args(argc, argv, o))
         return usage();
@@ -162,6 +168,15 @@ int main(int argc, char** argv) {
 
     auto bindings = games::ui::default_bindings();
     bindings.apply_overrides(prefs.binding_overrides);
+    for (const auto& [action, codes] : prefs.binding_overrides.all()) {
+        const auto& known = games::ui::binding_table();
+        if (std::none_of(known.begin(), known.end(),
+                         [&](const auto& e) { return e.action == action; }))
+            std::fprintf(stderr, "warning: the settings bind '%s', which is not an action (see docs/controls.md)\n",
+                         action.c_str());
+    }
+    for (const auto& clash : games::ui::binding_conflicts(bindings))
+        std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
     if (o.fight_race != 0) {

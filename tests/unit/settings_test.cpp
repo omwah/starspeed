@@ -65,3 +65,23 @@ TEST(settings, round_trips) {
     EXPECT_EQ(back->enabled_mods, s.enabled_mods);
     EXPECT_EQ(back->binding_overrides.codes("fire"), s.binding_overrides.codes("fire"));
 }
+
+TEST(settings, an_action_name_can_be_quoted_or_spread_over_a_table) {
+    auto s = parse_settings(R"(
+        [bindings]
+        "flight.fire" = ["key:f"]
+        "flight.kamikaze" = ["key:z"]
+        [bindings.ui]
+        select = ["key:x", "pad:west"]
+    )");
+    ASSERT_TRUE(s) << s.error().message;
+    EXPECT_EQ(s->binding_overrides.codes("flight.fire"), (std::vector<std::string>{"key:f"}));
+    EXPECT_EQ(s->binding_overrides.codes("flight.kamikaze"), (std::vector<std::string>{"key:z"}));
+    EXPECT_EQ(s->binding_overrides.codes("ui.select"),
+              (std::vector<std::string>{"key:x", "pad:west"}));
+    EXPECT_FALSE(parse_settings("[bindings.flight]\nfire = 3"));
+    // and what is written reads back the same
+    auto again = parse_settings(to_toml(*s));
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(again->binding_overrides.all(), s->binding_overrides.all());
+}

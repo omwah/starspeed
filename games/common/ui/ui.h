@@ -26,6 +26,24 @@ struct theme {
 /// the d-pad and face buttons on a gamepad.
 input::bindings default_bindings();
 
+/// One of the actions the game asks the player's input for: its name, the codes it has by default
+/// and what it does. `where` says which screens use it (1 a fight, 2 the menus and trading, 3
+/// both), which is what makes two actions on one code a clash.
+struct binding_entry {
+    std::string action;
+    std::vector<input::input_code> codes;
+    std::string what;
+    int where;
+};
+const std::vector<binding_entry>& binding_table();
+
+/// The codes that two actions used on the same screen share (one line each), for warning about a
+/// settings file that binds them so.
+std::vector<std::string> binding_conflicts(const input::bindings& b);
+
+/// The table of actions as Markdown (the body of docs/controls.md).
+std::string controls_markdown();
+
 /// Installs the colours an image defines (its palette range) into the renderer's palette.
 void install_image_palette(render::renderer& r, const content::image& img);
 
