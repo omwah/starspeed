@@ -274,6 +274,15 @@ public:
         flight::starfield::tables star_tables;
         /// How far the radar sees and the box round its chosen mark.
         flight::radar::tables radar_tables;
+        /// The 55 lights on the cockpit's panels that show how each fitted item is doing: where
+        /// each is (x, y, width, height), in the original's order (the groups of 13, 13, 10, 7 and
+        /// 12).
+        struct light_rect {
+            int x = 0, y = 0, w = 0, h = 0;
+        };
+        std::vector<light_rect> lights;
+        /// The colours of a light: not fitted, fitted but not working, working, and hit.
+        std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
         std::function<void(const combat::ship_systems&, bool)> on_end;
@@ -296,6 +305,9 @@ private:
     void draw_cockpit_sight(render::renderer& r);
     void draw_target_bracket(render::renderer& r);
     void draw_radar(render::renderer& r);
+    void refresh_lights();
+    void draw_target_model();
+    void draw_target_hull(render::renderer& r);
     assets assets_;
     core::msc_lcg rng_;
     core::msc_lcg star_rng_; ///< the stars have a generator of their own
@@ -306,6 +318,10 @@ private:
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
     flight::starfield stars_;
     flight::radar radar_;
+    /// The cockpit picture with the lights painted in, and what colour each light has now.
+    std::vector<std::uint8_t> panel_;
+    std::vector<std::uint8_t> light_now_;
+    std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false, lost_ = false;
@@ -326,6 +342,7 @@ private:
     content::palette palette_colours_;
     ship_palette palette_;
     space3d::object_renderer renderer_;
+    space3d::object_renderer target_renderer_; ///< draws the chosen target in the display
     std::vector<std::uint8_t> picture_;
     std::vector<flight::turn_rates> pending_;
 };

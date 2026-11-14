@@ -12,6 +12,17 @@ constexpr int view_w = 320, view_h = 150;
 constexpr int screen_w = 320, screen_h = 200;
 constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
 constexpr int radar_x = 0xA1, radar_y = 0x7C; // the radar's field on the cockpit
+// The target display: a 100 x 75 field at (0x3C, 0x7C) with the target turning in it, and a bar
+// for its hull along the line above.
+constexpr int display_x = 0x3C, display_y = 0x7C, display_w = 100, display_h = 75;
+// The gun's charge meter on the right panel: a block of 12 x 21 that is bright when the gun is
+// ready and goes dark from the top as it fires and waits.
+constexpr int meter_x = 0x12F, meter_y = 0x13, meter_w = 12, meter_h = 0x15;
+// The crosses on the right panel: a grid of 20 x 10 that shows the unguided missiles still
+// carried, four columns to a missile, the lower row first.
+constexpr int crosses_x = 0x127, crosses_y = 0x31, crosses_w = 0x14, crosses_h = 10,
+              crosses_end = 0x13B;
+constexpr int hull_bar_y = 0x78, hull_bar_clear_from = 0x57, hull_bar_clear_to = 0xE7;
 constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
               message_clear_w = 174,
               message_clear_h = 7; // the bar under the view that lines are put up in
@@ -39,7 +50,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed), star_rng_(seed ^ 0x5A5Au),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
-      renderer_(*assets_.player.trig),
+      renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
     ship_ = assets_.ship;
@@ -56,6 +67,15 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     for (int i = 0; i < 256; ++i)
         assets_.player.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     renderer_.set_colours(assets_.player.colours);
+    target_renderer_.set_colours(assets_.player.colours);
+    if (assets_.cockpit) {
+        // The display looks down on the target from a slant.
+        const auto& t = *assets_.player.trig;
+        target_renderer_.set_view(space3d::rotation_zyx(t, 0, 0x1000, 0), 0x80, true);
+        target_renderer_.set_window({display_x, display_y, display_x + display_w - 1,
+                                     display_y + display_h - 1, display_x + (display_w - 1) / 2,
+                                     display_y + display_h / 2});
+    }
     if (assets_.cockpit)
         renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
                               (window_x + window_x + window_w - 1) / 2,
@@ -64,6 +84,11 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
     attitude_.orientation = flight::identity();
     radar_ = flight::radar(assets_.radar_tables);
+    if (assets_.cockpit) {
+        panel_ = assets_.cockpit->pixels;
+        // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
+        light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
+    }
     stars_.scatter(star_rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
     world_.level = assets_.level;
@@ -76,6 +101,9 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 
 void combat_screen::frame() {
     ++frames_;
+    refresh_lights();
+    if (target_ >= 0)
+        target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
     {
         flight::starfield::motion m;
         m.yaw = static_cast<std::int16_t>(turned_yaw_);
@@ -317,6 +345,97 @@ void combat_screen::draw_cockpit_sight(render::renderer& r) {
     line(mx - 1, my + 9, mx - 1, my + 3);
 }
 
+void combat_screen::refresh_lights() {
+    // Each fitted item has a light on the panels: dark when nothing is fitted there, dim when it is
+    // fitted but not working, bright when it works, and another colour once it has been hit. A
+    // light is painted by replacing the colour it has now.
+    if (panel_.empty() || assets_.lights.size() != 55)
+        return;
+    struct group {
+        int count;
+        std::uint16_t fitted, stamp, working;
+    };
+    // In the order of the table: (the fitted flag, the hit mark, what the item works as).
+    static constexpr group groups[5] = {{13, 0x6A, 0x84, 0x77},
+                                        {13, 0x42, 0x5C, 0x4F},
+                                        {10, 0x0, 0x14, 0xA},
+                                        {7, 0x92, 0xA0, 0x99},
+                                        {12, 0x1E, 0x36, 0x2A}};
+    std::size_t light = 0;
+    for (const auto& g : groups) {
+        for (int i = 0; i < g.count; ++i, ++light) {
+            const auto at = [&](std::uint16_t base) {
+                return ship_.at(static_cast<std::uint16_t>(base + i));
+            };
+            const int state = (at(g.fitted) != 0) + static_cast<std::int8_t>(at(g.stamp)) * 2;
+            const int item = static_cast<std::int8_t>(at(g.working));
+            const std::uint8_t colour = state == 0   ? assets_.light_colours[0]
+                                        : state == 1 ? assets_.light_colours[item == 0 ? 1 : 2]
+                                                     : assets_.light_colours[3];
+            auto& now = light_now_[light];
+            if (state == now)
+                continue;
+            const auto& rect = assets_.lights[light];
+            for (int y = rect.y; y < rect.y + rect.h && y < screen_h; ++y)
+                for (int x = rect.x; x < rect.x + rect.w && x < screen_w; ++x) {
+                    auto& pixel = panel_[static_cast<std::size_t>(y) * screen_w +
+                                         static_cast<std::size_t>(x)];
+                    if (pixel == now)
+                        pixel = colour;
+                }
+            now = colour;
+        }
+    }
+}
+
+void combat_screen::draw_target_model() {
+    // The chosen target, turning slowly about its middle at four times its size away (a motherhip
+    // keeps its side to us).
+    if (target_ < 0)
+        return;
+    const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+    const formats::model_catalog& catalog =
+        (o.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
+    const std::size_t object = o.model & 0x7F;
+    if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
+        return;
+    const auto& t = *assets_.player.trig;
+    const auto reach = w16(o.radius << 2);
+    const auto& math = *world_.env().math;
+    const auto up = flight::flight_math::mul(reach, math.sin(0x1000));
+    const auto ahead = flight::flight_math::mul(reach, math.cos(0x1000));
+    const std::uint16_t turn = o.category == 6 ? 0x8000 : target_spin_;
+    std::array<std::int16_t, 32> animation{};
+    if (o.category > 2)
+        for (int bit = 0; bit < 8; ++bit)
+            animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
+    const auto orientation = space3d::rotation_zyx(t, static_cast<std::uint16_t>(0 - turn), 0, 0);
+    target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, w16(-up),
+                          w16(-ahead), orientation, animation);
+}
+
+void combat_screen::draw_target_hull(render::renderer& r) {
+    // The target's hull as a bar: the whole hull in one colour with what is left of it over that.
+    if (target_ < 0)
+        return;
+    const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+    if (o.hull == 0)
+        return;
+    const int hull = o.hull;
+    const int whole = (hull >> 5) + 5;
+    const int left = hull - (o.damage_taken >> 1);
+    const int bar =
+        left < 0x191 ? w16(whole * left) / hull : w16((left >> 3) * whole) / (hull >> 3);
+    if (bar < 0)
+        return;
+    const auto line = [&](int x0, int x1, int colour) {
+        r.line({}, {static_cast<render::color_index>(colour), render::color_op::replace}, x0,
+               hull_bar_y, x1, hull_bar_y);
+    };
+    line(0xA0 - whole, (hull >> 5) + 0xA4, 13);
+    line(0xA0 - bar, bar + 0x9F, 4);
+}
+
 void combat_screen::draw_radar(render::renderer& r) {
     // The marks go on the field under the view: a pixel or a line at a time.
     class field final : public flight::radar_canvas {
@@ -377,10 +496,52 @@ void combat_screen::draw(screen_context& ctx) {
     palette_.apply(r, palette_colours_, ctx.colors);
     r.clear(0, 0);
     if (assets_.cockpit) {
-        std::copy(assets_.cockpit->pixels.begin(), assets_.cockpit->pixels.end(), picture_.begin());
+        std::copy(panel_.begin(), panel_.end(), picture_.begin());
         // The picture has the gauge parts in the place of the view: the view is cleared.
         for (int y = window_y; y < window_y + window_h; ++y)
             std::fill_n(picture_.begin() + y * screen_w + window_x, window_w, std::uint8_t{0});
+        // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
+        {
+            const int waiting = fire_clock_ * gun_delay_per_tick;
+            const int dark = std::min((waiting + 0x1F) >> 5, meter_h);
+            for (int y = 0; y < meter_h; ++y)
+                for (int x = 0; x < meter_w; ++x) {
+                    auto& pixel = picture_[static_cast<std::size_t>(meter_y + y) * screen_w +
+                                           static_cast<std::size_t>(meter_x + x)];
+                    if (pixel == assets_.light_colours[0])
+                        pixel = assets_.light_colours[2];
+                    if (y < dark && pixel == assets_.light_colours[2])
+                        pixel = assets_.light_colours[0];
+                }
+        }
+        // The crosses: all dark, then lit by what is carried (the slice's stand-in for the
+        // original's count of unguided missiles is the first weapon's rounds).
+        {
+            auto swap_colour = [&](int x, int y, int w, int h, std::uint8_t from, std::uint8_t to) {
+                for (int j = 0; j < h; ++j)
+                    for (int i = 0; i < w; ++i) {
+                        auto& pixel = picture_[static_cast<std::size_t>(y + j) * screen_w +
+                                               static_cast<std::size_t>(x + i)];
+                        if (pixel == from)
+                            pixel = to;
+                    }
+            };
+            const auto lit = assets_.light_colours[2], dark = assets_.light_colours[0];
+            swap_colour(crosses_x, crosses_y, crosses_w, crosses_h, lit, dark);
+            int carried = rounds_[0];
+            if (carried > 0) {
+                int width = carried * 4;
+                if (carried > 5) {
+                    width -= crosses_w;
+                    swap_colour(crosses_end - width, crosses_y, width, 4, dark, lit);
+                    width = crosses_w;
+                }
+                swap_colour(crosses_end - width, crosses_y + 6, width, 4, dark, lit);
+            }
+        }
+        // And the line the target's hull bar goes on.
+        std::fill_n(picture_.begin() + hull_bar_y * screen_w + hull_bar_clear_from,
+                    hull_bar_clear_to - hull_bar_clear_from + 1, std::uint8_t{0});
         // So is the message bar under it.
         for (int y = message_clear_y; y < message_clear_y + message_clear_h; ++y)
             std::fill_n(picture_.begin() + y * screen_w + message_clear_x, message_clear_w,
@@ -441,6 +602,8 @@ void combat_screen::draw(screen_context& ctx) {
         renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], w16(dx), w16(dz),
                        w16(-dy), orientation, animation);
     }
+    if (assets_.cockpit)
+        draw_target_model();
     content::image shot;
     shot.width = screen_w;
     shot.height = assets_.cockpit ? screen_h : view_h;
@@ -451,6 +614,7 @@ void combat_screen::draw(screen_context& ctx) {
         draw_cockpit_sight(r);
         draw_target_bracket(r);
         draw_radar(r);
+        draw_target_hull(r);
     } else {
         const int cx = view_w / 2, cy = view_h / 2;
         r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);

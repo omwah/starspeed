@@ -4,9 +4,8 @@ namespace starspeed::games::flight {
 
 namespace {
 using i16 = std::int16_t;
-// How far the field reaches either side of the middle, in pixels (a little more than the window,
-// and as tall as the cockpit's view).
-constexpr int field_width = 319, field_height = 111;
+// How far the field reaches: the size of the view's surface (its last column and row).
+constexpr int field_width = 255, field_height = 105;
 
 // A spot at random across `size`, centred, in 64ths of a pixel.
 i16 random_spot(core::rng& rng, int size) {

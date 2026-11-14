@@ -185,7 +185,7 @@ TEST(starfield, forward_flight_pushes_stars_out_and_turning_slides_them) {
     tables.speeds.fill(12);
     tables.speeds[0] = 0; // at rest, nothing pushes
     starfield field;
-    field.scatter(rng, tables, 256, 106);
+    field.scatter(rng, tables, 255, 105);
     for (int i = 0; i < starfield::count; ++i) {
         EXPECT_GE(field.depth[static_cast<std::size_t>(i)], 0);
         EXPECT_LE(field.depth[static_cast<std::size_t>(i)], 4);

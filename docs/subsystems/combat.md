@@ -249,7 +249,7 @@ middle of the view with a depth of 0 to 4 and a colour from a small table. Each 
 forward pushes a star out by a share of its distance (a divisor taken from the ship's speed in tens,
 shifted left by the star's depth: the nearer ones move faster) and one that has left the field comes
 back near the middle; the angles the ship turned slide them (yaw sideways, pitch up and down) and
-roll turns them about the middle; one that crosses the edge of the field (319 x 111 pixels) wraps
+roll turns them about the middle; one that crosses the edge of the field (the view's size, 255 x 105) wraps
 round. The stars have a random generator of their own; the original uses the fight's.
 
 ### The radar
@@ -260,6 +260,18 @@ each thing within range a mark: the thing's place through the view's matrix, tip
 slant, a line from the point on the flat plane under it up to it, and a mark by kind (a pixel for
 other things, a ship up to four pixels in white, shots in a different colour, friends in green). The
 chosen target has a box round its mark. The range limits and box sizes come from the game's data.
+
+### The target display, the lights and the meters
+
+Under the view, left of the radar, is the target display (100 x 75 at (60,124)): the chosen target's
+model turns slowly in it, drawn by the same renderer as the view, and a bar along the line above
+shows its hull. The cockpit picture also carries 55 small status lights (rectangles whose colour is
+read from the game's data): each starts in the lit colour and takes the dark, bright or hit colour
+as the ship's systems change. On the right panel the gun's meter is a block 12 x 21 that goes dark
+from the top as the gun is fired and waits, and a grid of crosses (20 x 10) shows the unguided
+missiles still carried, four columns to a missile, the lower row filling first. The slice has no
+unguided-missile store of its own, so it shows the first weapon's rounds. Not done: the power
+slider and fuel gauge, the blinking of the "hit" colour, and the sound cue of the right-panel gauges.
 
 ## The other fifteen races
 

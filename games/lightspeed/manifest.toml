@@ -39,6 +39,14 @@ offset = 0x7EE
 count = 1
 stride = 0x22
 
+# The 55 lights on the cockpit's panels, one record of 8 bytes each (x and y as words, width and
+# height as bytes, then two more) from ... to ....
+[[blob_table]]
+id = "cockpit.lights"
+offset = 0x634
+count = 1
+stride = 0x1B8
+
 # The 17 species, upper-case display names, in the game's race order.
 [[string_array]]
 id = "race.name"
