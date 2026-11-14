@@ -565,3 +565,64 @@ TEST(combat, the_jots_escorts_follow_their_carrier_and_take_its_target) {
         << "once the carrier has the player in its sights, so do its escorts";
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].flag_36, 2);
 }
+
+TEST(combat, an_approaching_player_is_warned_then_the_enemy_opens_fire) {
+    fixture f;
+    f.w.phase = 0;
+    f.w.approach_step();
+    EXPECT_EQ(f.w.phase, 1);
+    ASSERT_EQ(f.w.events.size(), 1u);
+    EXPECT_EQ(f.w.events[0].value, static_cast<int>(world::message::cease_approach));
+    f.w.events.clear();
+    // Five seconds of frames (4 ticks each, so 20), the last of which opens hostilities.
+    for (int frame = 1; frame < 20; ++frame) {
+        f.w.approach_step();
+        EXPECT_EQ(f.w.phase, 1) << frame;
+    }
+    f.w.approach_step();
+    EXPECT_EQ(f.w.phase, 2);
+    ASSERT_EQ(f.w.events.size(), 1u);
+    EXPECT_EQ(f.w.events[0].value, static_cast<int>(world::message::hostilities));
+}
+
+TEST(combat, the_countdown_stops_when_the_ship_has_no_power) {
+    fixture f;
+    f.w.phase = 0;
+    f.w.approach_step();
+    f.w.approach.power = false;
+    f.w.approach_step();
+    EXPECT_EQ(f.w.phase, 0);
+    f.w.approach_step(); // nothing happens while it stays dark
+    EXPECT_EQ(f.w.phase, 0);
+}
+
+TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_race_forbids_it) {
+    fixture f;
+    f.w.phase = 0;
+    EXPECT_TRUE(f.w.weapon_chosen(3));
+    EXPECT_EQ(f.w.phase, 2);
+
+    fixture treaty;
+    treaty.w.phase = 0;
+    treaty.w.approach.treaty = true;
+    EXPECT_FALSE(treaty.w.weapon_chosen(0));
+    EXPECT_EQ(treaty.w.phase, 0);
+    treaty.w.approach_step(); // a treaty means no warning either
+    EXPECT_EQ(treaty.w.phase, 0);
+
+    fixture peaceful;
+    auto env = peaceful.env;
+    env.race = world::peaceful_race;
+    world w(env);
+    w.phase = 1;
+    EXPECT_FALSE(w.weapon_chosen(3));
+    EXPECT_EQ(w.phase, 1);
+}
+
+TEST(combat, the_fight_is_unchanged_once_it_has_begun) {
+    fixture f; // phase 2: neither call does anything
+    f.w.approach_step();
+    EXPECT_TRUE(f.w.weapon_chosen(3));
+    EXPECT_EQ(f.w.phase, 2);
+    EXPECT_TRUE(f.w.events.empty());
+}

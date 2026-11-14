@@ -14,6 +14,7 @@ constexpr int ticks_between_shots = 12;    // a stand-in for the original's gun 
 constexpr int ticks_between_launches = 12; // likewise for launching a weapon
 constexpr int main_gun_damage = 150; // the original's base damage (it grows with ship upgrades)
 constexpr int mouse_step = 0x100;    // the original turns 1/256 of a turn for each pixel of motion
+constexpr int banner_seconds = 4;    // how long a line of the approach stays up (a stand-in)
 constexpr int hits_the_ship_survives =
     10; // units of 0xC0 damage: a stand-in for the original's damage to ship systems
 std::int16_t w16(int v) {
@@ -44,6 +45,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     attitude_.orientation = flight::identity();
     combat::spawn_player(world_);
     world_.level = assets_.level;
+    if (assets_.approach)
+        world_.phase = 0;
     assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
 }
@@ -59,6 +62,7 @@ void combat_screen::frame() {
     player.heading = attitude_.heading, player.pitch = attitude_.pitch,
     player.roll = attitude_.roll;
 
+    world_.approach_step();
     world_.advance_beat();
     world_.move_all();
 
@@ -84,6 +88,10 @@ void combat_screen::frame() {
         case combat::event::kind::cleared:
             won_ = true;
             break;
+        case combat::event::kind::message:
+            banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
+            banner_clock_ = banner_seconds * 15;
+            break;
         default:
             break;
         }
@@ -91,6 +99,8 @@ void combat_screen::frame() {
     world_.events.clear();
     if (hits_ >= hits_the_ship_survives)
         lost_ = true;
+    if (banner_clock_ > 0)
+        --banner_clock_;
 }
 
 bool combat_screen::is_enemy_ship(const combat::object& o) const {
@@ -136,6 +146,8 @@ void combat_screen::choose_next_target() {
 
 void combat_screen::launch(int type) {
     if (launch_clock_ > 0 || rounds_[static_cast<std::size_t>(type)] <= 0)
+        return;
+    if (!world_.weapon_chosen(type))
         return;
     if (type == 1 && target_ < 0)
         return; // a homing missile needs something to follow
@@ -184,7 +196,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (launch_clock_ > 0)
         --launch_clock_;
     if (!lost_ && in.down("flight.fire") && fire_clock_ == 0) {
-        world_.fire_main_gun(main_gun_damage);
+        if (world_.weapon_chosen(3))
+            world_.fire_main_gun(main_gun_damage);
         fire_clock_ = ticks_between_shots;
     }
     if (!lost_ && in.down("flight.cannon") && fire_clock_ == 0) {
@@ -267,6 +280,8 @@ void combat_screen::draw(screen_context& ctx) {
     r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy - 8, cx, cy - 3);
     r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy + 3, cx, cy + 8);
 
+    if (banner_clock_ > 0 && !banner_.empty())
+        draw_text(ctx, 8, 4, banner_, palette_.highlight);
     ui::draw_frame(r, {}, {0, view_h, 320, 50}, palette_.frame);
     int enemies = 0;
     for (int i = 2; i < world_.count; ++i) {

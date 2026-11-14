@@ -199,6 +199,49 @@ void world::retarget_nearest(int index, std::int16_t gap) {
     }
 }
 
+void world::approach_step() {
+    if (env_.race <= 1 || !approach.target_chosen)
+        return;
+    if (phase == 0 && !over) {
+        if (!approach.power)
+            return;
+        if (approach.treaty) {
+            emit(event::kind::message, static_cast<int>(message::treaty));
+        } else if (env_.race == peaceful_race) {
+            emit(event::kind::message, static_cast<int>(message::forbidden));
+        } else {
+            emit(event::kind::message, static_cast<int>(message::cease_approach));
+            warning_clock = static_cast<std::int16_t>(env_.frame_ticks * 5);
+            phase = 1;
+        }
+    } else if (phase == 1) {
+        if (!approach.power) {
+            phase = 0;
+            return;
+        }
+        if (--warning_clock == 0) {
+            emit(event::kind::message, static_cast<int>(message::hostilities));
+            phase = 2;
+        }
+    }
+}
+
+bool world::weapon_chosen(int weapon) {
+    if (env_.race > 1 && approach.target_chosen && phase < 2 && weapon < 4 && !over) {
+        if (approach.treaty) {
+            emit(event::kind::message, static_cast<int>(message::treaty));
+            return false;
+        }
+        if (env_.race == peaceful_race) {
+            emit(event::kind::message, static_cast<int>(message::forbidden));
+            return false;
+        }
+        emit(event::kind::message, static_cast<int>(message::hostilities));
+        phase = 2;
+    }
+    return true;
+}
+
 void world::begin_demand() {
     demand_count = (env_.rng->next15() & 3) + 3;
     demand_clock = env_.frame_ticks << 1;

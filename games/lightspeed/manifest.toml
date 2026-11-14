@@ -138,6 +138,14 @@ offset = 0x876
 count = 1
 stride = 0x12
 
+# The lines the approach to a fight puts up (NUL-separated text from ... to ...): the treaty
+# refusal, the refusal of the race that never fights, the warning and the opening of hostilities.
+[[blob_table]]
+id = "combat.messages"
+offset = 0x892
+count = 1
+stride = 0xCE
+
 # The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
 # speed, turn rate (high byte), and hull (all words, from ...).
 [[blob_table]]

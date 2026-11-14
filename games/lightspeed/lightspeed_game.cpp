@@ -165,6 +165,17 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
     if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
         drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
+    if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
+        // The four lines sit at fixed places in the stretch; they are kept in the order of
+        // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
+        // refusal of the race that never fights).
+        const auto& bytes = (*lines)[0];
+        const std::array<std::size_t, 4> at{0x8d4 - 0x892, 0x8f6 - 0x892, 0x892 - 0x892,
+                                            0x8bb - 0x892};
+        for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
+            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
+                combat_messages_[i].push_back(static_cast<char>(bytes[k]));
+    }
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
         table_bytes.insert(table_bytes.end(), part.begin(), part.end());
@@ -213,7 +224,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
 /// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
 /// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
 /// fights against one or two single ships.
-std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level) {
+std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
@@ -322,6 +333,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level) {
         a.weapons = weapon_stats_;
         a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
+        a.approach = approach;
+        a.messages = combat_messages_;
         return std::make_unique<screens::combat_screen>(std::move(a),
                                                         static_cast<std::uint32_t>(ticks_ + 7));
     }

@@ -248,6 +248,10 @@ public:
         std::shared_ptr<const combat::weapon_stats> weapons;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
+        /// Start in the approach (nobody has fired yet) instead of in the fight itself.
+        bool approach = false;
+        /// The line for each `combat::world::message`, in that order (empty: none shown).
+        std::array<std::string, 4> messages;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
@@ -270,7 +274,9 @@ private:
     flight::throttle throttle_;
     int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     bool won_ = false, lost_ = false;
-    int target_ = -1; ///< index of the chosen enemy ship, or -1
+    std::string banner_;
+    int banner_clock_ = 0; ///< frames left to show `banner_`
+    int target_ = -1;      ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.
     std::array<int, 3> rounds_{8, 8, 4};

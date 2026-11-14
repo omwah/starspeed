@@ -18,7 +18,8 @@ struct event {
         player_hit,
         cleared,
         systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
-        demand       ///< a ship demands that many components be jettisoned
+        demand,      ///< a ship demands that many components be jettisoned
+        message      ///< a line for the screen (value: a `world::message`)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -98,8 +99,36 @@ public:
     /// The state of the fight: 2 is the fight itself; 3 means an enemy
     /// ship has been hurt past its hull and is running (the fight ends when none are left, and the
     /// reward is worked out from `retreat_score`, the score at that moment). 0 and 1 are the
-    /// opening exchange of messages, which is not done. Enemy ships act only in 2 and later.
+    /// approach: nobody has fired yet, and in 1 the enemy has warned the player off and is counting
+    /// down (see `approach_step`). Enemy ships act only in 2 and later.
     int phase = 2;
+
+    /// The lines the approach puts up (events of kind `message`).
+    enum class message {
+        cease_approach, ///< the warning that starts the countdown
+        hostilities,    ///< the countdown ran out, or the player fired first
+        treaty,         ///< a treaty with the race forbids fighting
+        forbidden       ///< the race will not allow combat (the race that never fights)
+    };
+    /// What the approach depends on that the fight itself does not decide.
+    struct approach_facts {
+        bool target_chosen = true; ///< the player has a ship picked out
+        bool power = true;         ///< the ship's power gauge is not empty
+        bool treaty = false;       ///< the race has a treaty with the player
+    } approach;
+    /// Frames of warning left before the enemy opens fire.
+    std::int16_t warning_clock = 0;
+    /// The race that forbids combat altogether (a treaty-like refusal instead of a warning).
+    static constexpr int peaceful_race = 13;
+    /// One frame of the approach: in phase 0, with a ship picked out and power in the ship, the
+    /// enemy warns the player off (unless a treaty or the peaceful race forbids it) and phase 1
+    /// begins; in phase 1 the warning counts down (back to 0 if the power fails), and when it ends
+    /// the enemy opens fire (phase 2).
+    void approach_step();
+    /// The player picks a weapon (0..2 the missiles, 3 the main gun) or fires it. In phase 0 or 1
+    /// that opens hostilities (phase 2), unless a treaty or the peaceful race forbids it.
+    /// @return false if the weapon may not be used just now.
+    bool weapon_chosen(int weapon);
     int retreat_score = 0;
     /// Has the end of the fight been announced? It is, once the enemy's
     /// leader (a carrier or mothership) is destroyed: then every enemy and shot is cleared away.

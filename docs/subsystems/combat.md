@@ -158,8 +158,23 @@ the score at that moment is kept (the reward is worked out from it), and when a
 runner is more than 4000 units away it is taken out of the fight. While the enemy is retreating the
 fighters stop hunting: each keeps off the player and falls in behind the first ship, a little further
 back for each place in the object table, slowing to that ship's speed once close. The fight ends as
-usual when none of the race is left, and the screen says the enemy has retreated. In the opening
-exchange of messages (phases 0 and 1, not done) enemy ships do not act.
+usual when none of the race is left, and the screen says the enemy has retreated. Before the
+fight proper (phases 0 and 1, below) enemy ships do not act.
+
+## The approach (phases 0 and 1)
+
+A fight met in flight does not start with shooting. In phase 0 nobody has fired. Each frame
+(`world::approach_step`), if the player has a ship picked out and the ship has power, the enemy puts up
+"(a line of the game)" and phase 1 begins, with five seconds of frames to count down; when it
+runs out the line "(a line of the game)" goes up and the fight (phase 2) begins. If the power fails during
+the countdown, the phase falls back to 0. Picking or firing any weapon in phase 0 or 1
+(`world::weapon_chosen`) opens hostilities at once. Two things forbid fighting instead: a treaty with the
+race, and the race the original calls the Dignee (race 13), which never fights; the player is told so
+and the weapon is not used. The lines come from the game's own data (the manifest's `combat.messages`).
+
+The practice fights (the title menu's fleet fights, `--fight`) start in phase 2, as the original's own
+practice fights do; `--approach` starts one in phase 0 instead. Nothing in the slice yet reaches a fight
+by flying up to a ship, so the treaty fact is an input that is always false for now.
 
 ## The other fifteen races
 
@@ -201,7 +216,7 @@ Done: the practice fights of all seventeen races (each compared with the origina
 about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
 clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
 
-Not done: the opening exchange of messages before a fight; flying an unguided missile; the probe; what a
+Not done: flying an unguided missile; the probe; what a
 hit does to the player's ship systems (a Didin or Balath hit, the Vort's and Didin's demands: the rules emit
 events for them but nothing shows or applies them); drawing the Didin's beam; the player's shields and how
 they are set; the cockpit's displays and targeting; the rewards and what a won fight does to the game.

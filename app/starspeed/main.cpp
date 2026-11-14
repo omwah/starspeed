@@ -40,6 +40,7 @@ struct options {
     std::vector<std::string> keys;
     int scale = 0;                       // 0: from settings
     int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
+    bool approach = false;               // --approach: nobody has fired yet
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -67,6 +68,7 @@ int usage() {
         stderr,
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
+        "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
     return 2;
@@ -91,7 +93,9 @@ bool parse_args(int argc, char** argv, options& o) {
             o.fight_race = std::atoi(v);
             if (const char* colon = std::strchr(v, ':'))
                 o.fight_level = std::atoi(colon + 1);
-        } else if (a == "--scale" && (v = value()))
+        } else if (a == "--approach")
+            o.approach = true;
+        else if (a == "--scale" && (v = value()))
             o.scale = std::atoi(v);
         else
             return false;
@@ -161,7 +165,7 @@ int main(int argc, char** argv) {
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
     if (o.fight_race != 0) {
-        auto fight = game.value()->make_combat(o.fight_race, o.fight_level);
+        auto fight = game.value()->make_combat(o.fight_race, o.fight_level, o.approach);
         if (!fight) {
             std::fprintf(stderr, "no practice fight against race %d here\n", o.fight_race);
             return 1;

@@ -626,3 +626,40 @@ TEST(lightspeed_slice, every_races_practice_fight_starts_and_runs) {
         }
     }
 }
+
+// A fight that starts with the approach: the enemy does nothing until it has warned the player off
+// and five seconds have run out, or the player fires first.
+TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_approach_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    {
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_combat(2, 2, true));
+        auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(fight, nullptr);
+        EXPECT_EQ(fight->world().phase, 0);
+        for (int ticks = 0; ticks < 8; ++ticks)
+            session.tap("key:f"); // a few frames: the warning goes up
+        EXPECT_EQ(fight->world().phase, 1);
+        for (int ticks = 0; ticks < 400; ++ticks)
+            session.tap("key:f");
+        EXPECT_EQ(fight->world().phase, 2) << "the countdown has run out";
+    }
+    {
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_combat(2, 2, true));
+        auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(fight, nullptr);
+        session.tap("key:space"); // the main gun
+        EXPECT_EQ(fight->world().phase, 2);
+    }
+}
