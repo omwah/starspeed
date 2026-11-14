@@ -242,4 +242,16 @@ audio::sound_scripts sound_scripts() {
     return t;
 }
 
+std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, audio::opl_synth& synth,
+                                                       std::chrono::nanoseconds tick_period,
+                                                       std::string& error) {
+    auto file = files.read("asound.lt");
+    if (!file) {
+        error = "no sound driver in the game's files (asound.lt)";
+        return nullptr;
+    }
+    return audio::adlib_driver::create(*file, sound_layout(), sound_scripts(), synth, tick_period,
+                                       error);
+}
+
 } // namespace starspeed::games::lightspeed

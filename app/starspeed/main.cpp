@@ -8,7 +8,9 @@
 #include "core/sim_clock.h"
 #include "formats/modern/png.h"
 #include "games/common/session.h"
+#include "audio/opl_synth.h"
 #include "games/lightspeed/lightspeed_game.h"
+#include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
 #include "sim/simulation.h"
 #include "vfs/vfs.h"
@@ -192,6 +194,19 @@ int main(int argc, char** argv) {
         return run_headless(session, o);
 
 #ifdef STARSPEED_HAVE_SDL
+    // The sound: the original's AdLib driver on an OPL2 synth, stepped by the simulation. (These
+    // outlive the platform, which pulls from the synth.)
+    audio::opl_synth synth;
+    std::string sound_error;
+    auto sound = games::lightspeed::make_sound_driver(
+        files, synth,
+        std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)),
+        sound_error);
+    if (!sound)
+        std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
+    else
+        session.set_sound(sound.get());
+
     platform::platform_config pc;
     pc.title = "starspeed";
     pc.scale = prefs.video.scale;
@@ -202,12 +217,21 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    if (sound) {
+        (*plat)->set_volume(prefs.audio.volume);
+        (*plat)->set_audio_source(&synth);
+    }
+
     // The simulation runs at a fixed rate; the screens advance once per tick.
     sim::world world{core::sim_clock{prefs.simulation.tick_rate}};
     sim::schedule schedule;
     ext::event_bus events;
     bool running = true;
-    schedule.add("screens", [&](sim::world&) { running = session.tick(); });
+    schedule.add("screens", [&](sim::world&) {
+        running = session.tick();
+        if (sound)
+            sound->tick();
+    });
     sim::simulation simulation(world, schedule, events);
 
     std::vector<input::input_event> pending;

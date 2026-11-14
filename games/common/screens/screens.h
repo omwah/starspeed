@@ -377,6 +377,7 @@ private:
     /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};
+    std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int launch_clock_ = 0;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/audio_source.h"
+#include "audio/sound_driver.h"
 
 #include <chrono>
 #include <cstdint>
@@ -64,28 +65,6 @@ private:
     std::size_t read_pos_ = 0;
     double phase_ = 0;                  // fractional position between buffer samples
     std::int64_t carry_ns_samples_ = 0; // sub-sample remainder of `advance`, in ns * clock units
-};
-
-/// An overridable sound driver: what the game calls to start tunes and sound
-/// effects. The default does nothing; a driver for the original's AdLib
-/// sequences, or one that plays samples, is registered over it.
-class sound_driver {
-public:
-    virtual ~sound_driver() = default;
-    /// Starts tune or effect `effect` (with a driver-specific argument).
-    virtual void play(int effect, int argument = 0) = 0;
-    /// Stops everything.
-    virtual void stop() = 0;
-    /// Called once per simulation tick; sequencers step here.
-    virtual void tick() = 0;
-};
-
-/// The default driver: silence.
-class silent_driver final : public sound_driver {
-public:
-    void play(int, int) override {}
-    void stop() override {}
-    void tick() override {}
 };
 
 } // namespace starspeed::audio

@@ -16,6 +16,7 @@
 #include "games/common/world/components.h"
 #include "games/lightspeed/embedded_dialogs.h"
 #include "games/lightspeed/lightspeed_game.h"
+#include "games/lightspeed/lightspeed_sound.h"
 #include "import/manifest.h"
 
 #include <cstdlib>
@@ -1078,4 +1079,83 @@ TEST(lightspeed_slice, the_title_aliens_tentacles_move) {
     for (std::size_t i = 0; i < first.size() && i < later.size(); ++i)
         differing += first[i] != later[i];
     EXPECT_GT(differing, 500);
+}
+
+TEST(lightspeed_slice, the_original_sound_driver_makes_sound) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+
+    audio::opl_synth synth;
+    std::string error;
+    auto driver = games::lightspeed::make_sound_driver(files, synth, std::chrono::microseconds(14286), error);
+    ASSERT_NE(driver, nullptr) << error;
+
+    // A hit's sound: a burst of noise-like notes that dies away.
+    driver->play(0xD);
+    for (int i = 0; i < 70; ++i)
+        driver->tick();
+    std::vector<std::int16_t> out(2 * 22050);
+    synth.render(out, 44100);
+    int loud = 0;
+    for (auto v : out)
+        loud += std::abs(v) > 200;
+    EXPECT_GT(loud, 500) << "the effect is heard";
+
+    driver->stop();
+    for (int i = 0; i < 70; ++i)
+        driver->tick();
+    synth.render(out, 44100);
+    out.assign(out.size(), 0);
+    for (int i = 0; i < 70; ++i)
+        driver->tick();
+    synth.render(out, 44100);
+    int after = 0;
+    for (auto v : out)
+        after += std::abs(v) > 200;
+    EXPECT_EQ(after, 0) << "and stops";
+
+    // The driver of the other game is refused.
+    auto other = games::lightspeed::sound_layout();
+    other.data_paragraph = 0x1D0;
+    auto bytes = files.read("asound.lt");
+    ASSERT_TRUE(bytes);
+    EXPECT_EQ(audio::adlib_driver::create(*bytes, other, games::lightspeed::sound_scripts(), synth,
+                                          std::chrono::microseconds(14286), error),
+              nullptr);
+}
+
+// The sounds the fight asks for reach the sound driver the session was given.
+TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_cue_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+
+    struct recorder final : audio::sound_driver {
+        std::vector<int> played;
+        void play(int effect, int) override { played.push_back(effect); }
+        void stop() override {}
+        void tick() override {}
+    } sound;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&sound);
+    session.screens().push(game.value()->make_combat(2, 2));
+    session.tick();
+    for (int i = 0; i < 12; ++i)
+        session.tap("key:return"); // the main gun
+    for (int i = 0; i < 20; ++i)
+        session.tap("key:f12");
+    EXPECT_FALSE(sound.played.empty());
 }

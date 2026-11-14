@@ -382,7 +382,7 @@ the game's clock gives every barrel one back; a shot costs one unless the barrel
 is what a new ship has. The delay between volleys is twelve ticks, as for a craft's blasters, and the key
 must be let go after the view changes. Compared with the original: the bolt from the turret (the cannon from the
 part's place and angles), and that the part keeps its angles while it is looked from. The volleys'
-rhythm, the barrel choice and the heat are tested here only. Not done: the sound.
+rhythm, the barrel choice and the heat are tested here only. Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`); which cue goes with what is the original's own numbering.
 
 ## The other fifteen races
 

@@ -205,6 +205,9 @@ void combat_screen::frame() {
 
     for (const auto& e : world_.events) {
         switch (e.what) {
+        case combat::event::kind::sound:
+            cues_.push_back(e.value);
+            break;
         case combat::event::kind::view_lost:
             leave_missile();
             break;
@@ -445,6 +448,9 @@ screen_action combat_screen::update(screen_context& ctx) {
         frame_clock_ = 0;
         frame();
     }
+    for (const int cue : cues_)
+        ctx.play(cue);
+    cues_.clear();
     return screen_action::none();
 }
 

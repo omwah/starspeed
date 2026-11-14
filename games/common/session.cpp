@@ -16,6 +16,7 @@ void session::tap(const std::string& code) {
 
 bool session::tick() {
     ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ctx.sound = sound_;
     const bool running = stack_.update(ctx);
     state_.end_tick();
     return running;
@@ -23,6 +24,7 @@ bool session::tick() {
 
 const content::image& session::draw() {
     ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ctx.sound = sound_;
     stack_.draw(ctx);
     return renderer_.screen_image();
 }

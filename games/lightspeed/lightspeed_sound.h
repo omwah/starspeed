@@ -1,6 +1,12 @@
 #pragma once
 
+#include "audio/adlib_driver.h"
 #include "audio/adlib_sequencer.h"
+#include "vfs/vfs.h"
+
+#include <chrono>
+#include <memory>
+#include <string>
 
 namespace starspeed::games::lightspeed {
 
@@ -9,5 +15,11 @@ namespace starspeed::games::lightspeed {
 /// of the driver, which holds the music itself.
 audio::sequencer_layout sound_layout();
 audio::sound_scripts sound_scripts();
+
+/// The game's AdLib driver, made from the driver file in the game's files. Returns nullptr and says
+/// why in `error` if the file is missing or is not Lightspeed's.
+std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, audio::opl_synth& synth,
+                                                       std::chrono::nanoseconds tick_period,
+                                                       std::string& error);
 
 } // namespace starspeed::games::lightspeed

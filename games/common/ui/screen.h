@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/sound_driver.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
 #include "render/renderer.h"
@@ -20,6 +21,13 @@ struct screen_context {
     const content::font& font;
     const theme& colors;
     int line_height = 9;
+    audio::sound_driver* sound = nullptr; ///< where a screen starts sounds (null: none)
+
+    /// Starts sound effect `n` of the original, if there is a driver.
+    void play(int n) const {
+        if (sound)
+            sound->play(n);
+    }
 };
 
 /// One screen of the game (title, chart, conversation, ...). Screens are small state machines:
