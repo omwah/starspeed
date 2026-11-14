@@ -460,6 +460,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!bracket_)
             bracket_ = load_bracket();
         a.bracket = bracket_;
+        for (const auto entity : world_.view<trade::ship_cargo>())
+            a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
         a.star_tables = star_tables_;
         a.radar_tables = radar_tables_;
         a.lights = lights_;

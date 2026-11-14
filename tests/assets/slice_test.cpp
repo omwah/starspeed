@@ -411,6 +411,43 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
                 int(fight->won()), int(fight->lost()), fight->hits_taken(), fight->world().score);
 }
 
+TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_slider_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    // The slider's column (10 wide from x = 0x127, rows 0x3D to 0x63) as the frame has it.
+    auto column = [&] {
+        const auto& frame = session.draw();
+        std::vector<std::uint8_t> pixels;
+        for (int y = 0x3D; y < 0x64; ++y)
+            for (int x = 0x127; x < 0x131; ++x)
+                pixels.push_back(frame.pixels[static_cast<std::size_t>(y) * frame.width +
+                                              static_cast<std::size_t>(x)]);
+        return pixels;
+    };
+    const auto at_rest = column();
+    session.tap("key:f");
+    for (int i = 0; i < 200; ++i)
+        session.tick();
+    EXPECT_GT(fight->world().objects[0].speed, 0);
+    EXPECT_NE(column(), at_rest) << "the slider should have risen with the speed";
+}
+
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
 TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
     const auto dir = lightspeed_dir();

@@ -268,6 +268,8 @@ public:
         /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
+        /// How much fuel the ship has (the gauge on the right panel; 500 is a full tank).
+        int fuel = 500;
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;
         /// What colours the stars are and how speed pushes them (from the game's data).
@@ -304,6 +306,8 @@ private:
     void frame();
     void draw_cockpit_sight(render::renderer& r);
     void draw_target_bracket(render::renderer& r);
+    /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
+    void draw_ship_gauges();
     void draw_radar(render::renderer& r);
     void refresh_lights();
     void draw_target_model();

@@ -270,8 +270,15 @@ read from the game's data): each starts in the lit colour and takes the dark, br
 as the ship's systems change. On the right panel the gun's meter is a block 12 x 21 that goes dark
 from the top as the gun is fired and waits, and a grid of crosses (20 x 10) shows the unguided
 missiles still carried, four columns to a missile, the lower row filling first. The slice has no
-unguided-missile store of its own, so it shows the first weapon's rounds. Not done: the power
-slider and fuel gauge, the blinking of the "hit" colour, and the sound cue of the right-panel gauges.
+unguided-missile store of its own, so it shows the first weapon's rounds.
+
+The ship's own state is shown only by these instruments, as in the original (there is no text
+strip in the cockpit). A slider on the right panel (a 10 x 39 piece of the cockpit picture) sits at
+the bottom when the ship is stopped and rises with its speed, on a scale of 54: its top is at
+61 + (54 - speed) * 37 / 54, sums done on 16 bits, and nothing is drawn below row 99. Beside it is
+the fuel gauge (13 x 40), which sinks from row 61 by (500 - fuel) * 38 / 500 as the tank empties;
+the slice takes the fuel from the ship's cargo. Not done: the blinking of the "hit" colour and the
+sound cue of the right-panel gauges.
 
 ## The other fifteen races
 

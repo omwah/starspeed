@@ -22,6 +22,12 @@ constexpr int meter_x = 0x12F, meter_y = 0x13, meter_w = 12, meter_h = 0x15;
 // carried, four columns to a missile, the lower row first.
 constexpr int crosses_x = 0x127, crosses_y = 0x31, crosses_w = 0x14, crosses_h = 10,
               crosses_end = 0x13B;
+// The speed slider (a 10 x 39 sprite sliding down a column) and the fuel gauge (13 x 40, sliding
+// down as the tank empties), both cut from the cockpit picture.
+constexpr int slider_x = 0x127, slider_top = 0x3D, slider_w = 10, slider_h = 0x27,
+              slider_cut_x = 0x23, slider_cut_y = 2, slider_range = 0x36, slider_max_y = 99;
+constexpr int fuel_x = 0x132, fuel_w = 0xB, fuel_h = 0x28, fuel_cut_x = 0x32, fuel_cut_w = 13,
+              fuel_line_x = 0x13E, fuel_line_colour = 0x81, fuel_max_y = 100, full_tank = 500;
 constexpr int hull_bar_y = 0x78, hull_bar_clear_from = 0x57, hull_bar_clear_to = 0xE7;
 constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
               message_clear_w = 174,
@@ -491,6 +497,46 @@ void combat_screen::draw_target_bracket(render::renderer& r) {
     r.draw_sprite(window, at.x - 8, at.y - 5, *assets_.bracket);
 }
 
+void combat_screen::draw_ship_gauges() {
+    const auto& cockpit = *assets_.cockpit;
+    // A piece of the cockpit picture put into `picture_` at (x, y), colour 0 clear, nothing below
+    // `max_y`.
+    auto put = [&](int cut_x, int cut_y, int w, int h, int x, int y, int max_y) {
+        for (int j = 0; j < h; ++j) {
+            if (y + j < 0 || y + j > max_y)
+                continue;
+            for (int i = 0; i < w; ++i) {
+                const auto c = cockpit.pixels[static_cast<std::size_t>(cut_y + j) *
+                                                  static_cast<std::size_t>(cockpit.width) +
+                                              static_cast<std::size_t>(cut_x + i)];
+                if (c != 0)
+                    picture_[static_cast<std::size_t>(y + j) * screen_w +
+                             static_cast<std::size_t>(x + i)] = c;
+            }
+        }
+    };
+    auto clear = [&](int x, int y, int w, int h) {
+        for (int j = 0; j < h; ++j)
+            std::fill_n(picture_.begin() + (y + j) * screen_w + x, w, std::uint8_t{0});
+    };
+    // The speed: the slider is at the bottom when stopped. (The original does the sum on
+    // 16 bits and unsigned: a speed above the scale puts it off the bottom.)
+    const int speed = world_.objects[0].speed;
+    const int down = static_cast<int>(
+        (static_cast<std::uint32_t>(static_cast<std::int32_t>(slider_range - speed) * 0x25) &
+         0xFFFFu) /
+        slider_range);
+    clear(slider_x, slider_top, slider_w, slider_h);
+    put(slider_cut_x, slider_cut_y, slider_w, slider_h, slider_x, down + slider_top, slider_max_y);
+    // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
+    const int fuel = std::clamp(assets_.fuel, 0, full_tank);
+    clear(fuel_x, slider_top, fuel_w, fuel_h);
+    for (int y = slider_top; y <= fuel_max_y; ++y)
+        picture_[static_cast<std::size_t>(y) * screen_w + fuel_line_x] = fuel_line_colour;
+    put(fuel_cut_x, slider_cut_y, fuel_cut_w, fuel_h, fuel_x,
+        (full_tank - fuel) * 0x26 / full_tank + slider_top, fuel_max_y);
+}
+
 void combat_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
@@ -539,6 +585,7 @@ void combat_screen::draw(screen_context& ctx) {
                 swap_colour(crosses_end - width, crosses_y + 6, width, 4, dark, lit);
             }
         }
+        draw_ship_gauges();
         // And the line the target's hull bar goes on.
         std::fill_n(picture_.begin() + hull_bar_y * screen_w + hull_bar_clear_from,
                     hull_bar_clear_to - hull_bar_clear_from + 1, std::uint8_t{0});
