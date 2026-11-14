@@ -378,6 +378,43 @@ TEST(combat, the_view_goes_back_to_the_ship_when_the_missile_flown_is_gone_or_hi
     }
 }
 
+TEST(combat, a_fighters_blasters_make_a_bolt_a_barrel_from_alternate_sides_of_the_craft) {
+    fixture f;
+    f.w.fire_blasters(0, 2, 800);
+    std::vector<int> bolts;
+    for (int i = 0; i < f.w.count; ++i)
+        if (f.w.objects[static_cast<std::size_t>(i)].state() == 0x101)
+            bolts.push_back(i);
+    ASSERT_EQ(bolts.size(), 2u);
+    const auto& left = f.w.objects[static_cast<std::size_t>(bolts[0])];
+    const auto& right = f.w.objects[static_cast<std::size_t>(bolts[1])];
+    EXPECT_EQ(left.damage_dealt, 10) << "a blaster does half what the cannon does";
+    EXPECT_EQ(left.speed, 400);
+    EXPECT_EQ(left.timer, 4) << "it lives for one frame";
+    EXPECT_EQ(left.x, 30);
+    EXPECT_EQ(right.x, -30);
+    // The cannon's bolt does twice the damage and lives a frame longer.
+    f.w.fire_cannon(0, 0, 800);
+    const auto& cannon = f.w.objects[static_cast<std::size_t>(f.w.count - 1)];
+    EXPECT_EQ(cannon.damage_dealt, 20);
+    EXPECT_EQ(cannon.timer, 5);
+}
+
+TEST(combat, the_sights_of_a_craft_see_the_shots_in_the_sky_but_the_ships_do_not) {
+    fixture f;
+    const int ship = f.fighters.spawn(f.w, 0, 0, 1000, 0);
+    const int craft = f.w.launch_missile(0, -1);
+    ASSERT_GT(craft, 1);
+    // An enemy shot dead ahead of both, nearer than the ship.
+    const int shot = f.w.allocate();
+    auto& s = f.w.objects[static_cast<std::size_t>(shot)];
+    s.set_state(0x202); // a shot (category 2) of the enemy (owner 2)
+    s.x = 0, s.y = 300, s.z = -50;
+    s.radius = 10;
+    EXPECT_EQ(f.w.in_sight(0).index, ship) << "the ship's sights pass the shot by";
+    EXPECT_EQ(f.w.in_sight(craft).index, shot) << "a craft's sights are on it";
+}
+
 TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
     fixture f;
     const int n = f.w.fire_main_gun(150);

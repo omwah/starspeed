@@ -90,11 +90,19 @@ public:
     /// ship at `index`, aimed to cross the ship's line of fire `range` units ahead.
     void fire_cannon(int index, int side, int range);
 
+    /// The blasters of a craft the player flies (a fighter has two): `count` bolts of 10 damage
+    /// that live a frame, from the craft at `index`, in the same way as the cannon's. Each bolt is
+    /// a barrel's: the first from the left, the next from the right, and so on.
+    void fire_blasters(int index, int count, int range);
+
     /// The player's ship launches a weapon of `type` (0..2) at the object `target` (needed only by
     /// a homing one; pass -1 for none). It leaves from under the ship. The caller keeps the
     /// ammunition. At most four unguided weapons may be in flight; a fifth is not made.
     /// @return the new object's index, or -1 if none was made.
     int launch_missile(int type, int target);
+
+    /// One bolt of the cannon or the blasters (`side` picks the barrel as in `fire_cannon`).
+    void fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life);
 
     /// The player's main gun: one bolt of `damage`, speed 300, from 100 units ahead of the ship,
     /// that lives four frames. Firing it alarms the enemy ships (see `gun_alarm`).
@@ -168,7 +176,8 @@ public:
         std::uint16_t reach = 0x7FFF; ///< its distance
         std::int16_t gap = 0x7FFF;    ///< its distance less its own size
     };
-    sighting in_sight() const;
+    /// What the sights of the object `eye` (the ship, or a craft the player is flying) are on.
+    sighting in_sight(int eye = 0) const;
 
     /// An enemy ship at `index` that is `gap` away from the player turns tail: it is taken out of
     /// the fight when it has gone more than 4000 units, and the fight is now one the enemy is

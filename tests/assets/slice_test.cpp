@@ -628,6 +628,63 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     EXPECT_NE(after.pixels[0], flash_colour) << "the white-out is over";
 }
 
+TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_a_kamikaze_has_none) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_blaster_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    auto bolts = [&] {
+        int n = 0;
+        for (int i = 0; i < fight->world().count; ++i) {
+            const auto& o = fight->world().objects[static_cast<std::size_t>(i)];
+            n += o.state() == 0x101 && o.model == 3;
+        }
+        return n;
+    };
+    // The blasters charge up while the fight goes on.
+    for (int i = 0; i < 500; ++i)
+        session.tick();
+    EXPECT_EQ(fight->blaster_charge(), 0x800);
+    // A kamikaze has no blasters: the fire key does nothing from it.
+    session.tap("key:k");
+    ASSERT_NE(fight->world().viewpoint, 0);
+    session.tick();
+    session.tap("key:space");
+    EXPECT_EQ(bolts(), 0);
+    EXPECT_EQ(fight->blaster_charge(), 0x800);
+    session.tap("key:r"); // gives it up
+    session.tick();
+    ASSERT_EQ(fight->world().viewpoint, 0);
+    for (int i = 0; i < 14; ++i)
+        session.tick(); // (a launch has to wait for the last one)
+    // A fighter has two: a volley is two bolts and takes a part of the charge, and the key has to be
+    // let go after the view changes before it fires.
+    session.tap("key:f");
+    const int fighter = fight->world().viewpoint;
+    ASSERT_NE(fighter, 0);
+    EXPECT_EQ(fight->world().objects[static_cast<std::size_t>(fighter)].weapons, 2);
+    session.tick();
+    session.tap("key:space");
+    EXPECT_EQ(bolts(), 2);
+    EXPECT_LE(fight->blaster_charge(), 0x800 - 0x155 + 40) << "less a volley, and a little charged since";
+    EXPECT_GE(fight->blaster_charge(), 0x800 - 0x155);
+    (void)session.draw(); // the fighter's view, with the blaster gauge
+}
+
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
 TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
     const auto dir = lightspeed_dir();

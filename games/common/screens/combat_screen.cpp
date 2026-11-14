@@ -17,6 +17,7 @@ constexpr int radar_x = 0xA1, radar_y = 0x7C; // the radar's field on the cockpi
 // What changes when a missile is flown: the view is the whole width and the top 114 rows, the
 // radar's field moves to the middle of the panel, and a flash of this colour covers the view for
 // this many ticks when the missile hits.
+constexpr int blaster_delay = 12, blaster_least = 0x40, blaster_cost = 0x155, blaster_full = 0x800;
 constexpr int missile_view_h = 0x72, missile_radar_x = 0x6D, flash_colour = 13, flash_ticks = 15;
 // The three instruments at the right of the missile panel (hull, speed and range, each a 16 x 38
 // piece of the picture that rises with its value) and the room they move in.
@@ -138,6 +139,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 
 void combat_screen::frame() {
     ++frames_;
+    // The blasters of a craft charge up a little each frame.
+    blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks_per_frame * 5);
     if (assets_.cockpit)
         glow_.step();
     refresh_lights();
@@ -358,6 +361,13 @@ screen_action combat_screen::update(screen_context& ctx) {
             throttle.slower();
         if (in.pressed("flight.view_next"))
             next_view();
+        if (flown != 0 && in.pressed("flight.match_speed")) {
+            // As fast as what is in the sights, but no faster than the craft can go.
+            if (const auto s = world_.in_sight(flown); s.index != 0)
+                missile_throttle_.target = static_cast<std::int16_t>(std::min<int>(
+                    world_.objects[static_cast<std::size_t>(s.index)].speed,
+                    world_.objects[static_cast<std::size_t>(flown)].top_speed));
+        }
         if (flown != 0 && world_.viewpoint == flown && in.pressed("flight.missile_return")) {
             // Giving the missile up: it is gone, and goes back in the store.
             world_.remove(flown);
@@ -379,6 +389,23 @@ screen_action combat_screen::update(screen_context& ctx) {
         --fire_clock_;
     if (launch_clock_ > 0)
         --launch_clock_;
+    if (blaster_clock_ > 0)
+        --blaster_clock_;
+    if (flown != 0 && world_.viewpoint == flown) {
+        // A craft with blasters (a fighter) fires them while the key is held, in bursts the
+        // charge allows.
+        if (!in.down("flight.fire"))
+            blaster_ready_ = true;
+        else if (blaster_ready_ && blaster_clock_ == 0) {
+            blaster_clock_ = blaster_delay;
+            const auto& craft = world_.objects[static_cast<std::size_t>(flown)];
+            if (craft.weapons != 0 && blaster_charge_ > blaster_least) {
+                blaster_charge_ -= blaster_cost;
+                world_.fire_blasters(flown, craft.weapons,
+                                     std::min<int>(world_.in_sight(flown).reach, 800));
+            }
+        }
+    }
     if (!lost_ && flown == 0 && in.down("flight.fire") && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
             world_.fire_main_gun(ship_.main_gun_damage());
@@ -412,14 +439,14 @@ screen_action combat_screen::update(screen_context& ctx) {
     return screen_action::none();
 }
 
-void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my) {
+void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     // Four ticks round the centre of the view; with an enemy in range (the gap to what is in the
     // sights is below the range of the guns) a box that blinks every other frame instead.
-    constexpr int colour = 7, gun_range = 0x960;
+    constexpr int colour = 7;
     const auto line = [&](int x0, int y0, int x1, int y1) {
         r.line({}, {colour, render::color_op::replace}, x0, y0, x1, y1);
     };
-    if (static_cast<std::uint16_t>(world_.in_sight().gap) < gun_range) {
+    if (static_cast<std::uint16_t>(world_.in_sight(eye).gap) < range) {
         if ((frames_ & 1) == 0)
             return;
         line(mx - 11, my - 11, mx + 9, my - 11);
@@ -634,6 +661,7 @@ void combat_screen::fly_missile(int index) {
     missile_attitude_.orientation =
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
+    blaster_ready_ = false; // the fire key has to be let go and pressed again
     missile_stars_.scatter(star_rng_, assets_.star_tables, screen_w, missile_view_h);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
@@ -641,6 +669,7 @@ void combat_screen::fly_missile(int index) {
 void combat_screen::leave_missile() {
     // Back to the ship, whose throttle is where its speed is.
     world_.viewpoint = 0;
+    blaster_ready_ = false;
     throttle_.target = world_.objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
@@ -725,8 +754,10 @@ void combat_screen::draw_missile_gauges() {
     const int speed_rise = m.speed * 32 / 200;
     put(0x85, 0xA1, missile_piece_w, missile_piece_h, 0x109, missile_gauge_base - speed_rise,
         missile_gauge_max_y);
-    put(0x74, 0xA1, missile_piece_w, missile_piece_h, missile_gauge_x, missile_gauge_base,
-        missile_gauge_max_y);
+    // The blasters' charge, for a craft that has blasters.
+    const int charge_rise = m.weapons != 0 ? blaster_charge_ >> 6 : 0;
+    put(0x74, 0xA1, missile_piece_w, missile_piece_h, missile_gauge_x,
+        missile_gauge_base - charge_rise, missile_gauge_max_y);
 }
 
 void combat_screen::draw_missile_scene(screen_context& ctx) {
@@ -764,7 +795,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     if (flying) {
-        draw_cockpit_sight(r, (screen_w + 1) / 2, (missile_view_h + 1) / 2);
+        draw_cockpit_sight(r, (screen_w + 1) / 2, (missile_view_h + 1) / 2, world_.viewpoint, 800);
         render::view window;
         window.max_x = screen_w - 1, window.max_y = missile_view_h - 1;
         draw_target_bracket(r, world_.viewpoint, window, screen_w / 2, missile_view_h / 2);
@@ -938,7 +969,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
     if (assets_.cockpit) {
-        draw_cockpit_sight(r, window_x + (window_w + 1) / 2, window_y + (window_h + 1) / 2);
+        draw_cockpit_sight(r, window_x + (window_w + 1) / 2, window_y + (window_h + 1) / 2, 0, 0x960);
         render::view window;
         window.origin_x = window_x, window.origin_y = window_y;
         window.max_x = window_w - 1, window.max_y = window_h - 1;

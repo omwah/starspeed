@@ -297,14 +297,16 @@ void world::tick_demand() {
     }
 }
 
-world::sighting world::in_sight() const {
+world::sighting world::in_sight(int eye) const {
     using M = flight::flight_math;
     sighting best;
-    const auto& me = objects[0];
+    const auto& me = objects[static_cast<std::size_t>(eye)];
     auto abs16 = [](std::int16_t v) { return v < 0 ? static_cast<std::int16_t>(-v) : v; };
     for (int i = 2; i < count; ++i) {
         const auto& o = objects[static_cast<std::size_t>(i)];
-        if (o.owner == 1 || o.state() == 0 || o.owner == 0x80 || o.category == 1 || o.category == 2)
+        // (The ship's sights ignore the shots and missiles in the sky; a craft's do not.)
+        if (o.owner == 1 || o.state() == 0 || o.owner == 0x80 || o.category == 1 ||
+            (o.category == 2 && eye == 0))
             continue;
         const auto dx = w(o.x - me.x), dy = w(o.y - me.y), dz = w(o.z - me.z);
         const auto ground = static_cast<std::int16_t>(M::distance(dx, dy));
@@ -407,6 +409,15 @@ int world::fire_main_gun(int damage) {
 }
 
 void world::fire_cannon(int index, int side, int range) {
+    fire_bolt(index, side, range, 0x14, w(env_.frame_ticks + 1));
+}
+
+void world::fire_blasters(int index, int count, int range) {
+    for (int side = 0; side < count; ++side)
+        fire_bolt(index, side, range, 10, w(env_.frame_ticks));
+}
+
+void world::fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life) {
     const int n = allocate();
     if (n < 0)
         return;
@@ -417,9 +428,9 @@ void world::fire_cannon(int index, int side, int range) {
     s.heading = p.heading, s.pitch = p.pitch, s.roll = p.roll;
     s.speed = 400;
     s.turn_rate = 0x4000;
-    s.timer = w(env_.frame_ticks + 1);
+    s.timer = life;
     s.radius = 4;
-    s.damage_dealt = 0x14;
+    s.damage_dealt = damage;
     s.kind = 0;
     const i16 lateral = (side & 1) == 0 ? 0x1e : w(0xffe2);
     // The craft's own axes, from its angles.

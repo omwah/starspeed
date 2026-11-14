@@ -343,10 +343,22 @@ The flight ends by itself when the craft is gone or hits a ship that it can dama
 says which (`view_lost`, `missile_struck`) and the screen goes back to the ship. A hit also
 whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
 the same time, as in the original. The fight's end takes back the craft still in flight into the
-store. Not done: the sound cues (the launch, the hit), the damage line of the main ship in this view,
-and the fighter's blasters (the original lets the fire key shoot from the craft that is flown: the
-manual says a fighter's blasters cannot hurt very big ships but can destroy pinpoint targets such as
-turrets and screen generators, and that they heat up when fired).
+store. Not done: the sound cues (the launch, the hit) and the damage line of the main ship in this
+view.
+
+**The fighter's blasters.** The fire key shoots from the craft that is flown if it has blasters (the
+fighter has two; the kamikaze none). The craft's own charge (the blaster bar at the right) is empty
+when the fight starts and gains the frame's ticks times five each frame, up to 0x800. A volley needs
+more than 0x40 in the charge and takes 0x155; the next one cannot come for twelve ticks, and after
+the view has changed (a launch, `V`, `R`) the key must be let go before it fires again. A volley is
+one bolt per blaster, a barrel's length out from the craft, alternately from the two sides, each
+doing 10 damage (the main gun's are 20) and flying for one frame less than the main gun's. The
+manual says they cannot hurt very big ships but can destroy pinpoint targets such as turrets and
+screen generators; that falls out of the damage numbers. The sight of a craft is the ship's, taken
+from the craft, with a range of 800 (the ship's is 0x960), and it also sees the shots in the sky.
+`M` (the manual's Match Speeds) sets the craft's throttle to the speed of what is in its sights, no more than the craft's top speed. Verified against the
+original: the bolts' geometry, damage and the charge on random scenes, and the craft's sights. The rhythm of the volleys, the key release and the recharge are only tested here.
+Not done: the blaster turret, which the space bar reaches before the craft.
 
 ## The other fifteen races
 

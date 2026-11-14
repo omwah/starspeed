@@ -306,6 +306,8 @@ public:
     int target() const { return target_; }
     /// The missiles left in the ship's store (one for every kind).
     int missiles() const { return missiles_; }
+    /// What the blasters of a craft have to fire with (0 to 0x800).
+    int blaster_charge() const { return blaster_charge_; }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -318,7 +320,7 @@ public:
 
 private:
     void frame();
-    void draw_cockpit_sight(render::renderer& r, int mx, int my);
+    void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
     void draw_target_bracket(render::renderer& r, int eye, const render::view& window, int cx, int cy);
     /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
     void draw_ship_gauges();
@@ -366,7 +368,10 @@ private:
     flight::starfield missile_stars_;   ///< the stars across the missile's wide view
     std::vector<std::uint8_t> missile_panel_;
     int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
-    int flash_clock_ = 0; ///< ticks left of the white-out after the missile hits
+    int flash_clock_ = 0;
+    int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
+    int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
+    bool blaster_ready_ = false;   ///< the fire key was let go since the view changed ///< ticks left of the white-out after the missile hits
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int launch_clock_ = 0;
