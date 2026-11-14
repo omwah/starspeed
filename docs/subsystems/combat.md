@@ -277,8 +277,18 @@ strip in the cockpit). A slider on the right panel (a 10 x 39 piece of the cockp
 the bottom when the ship is stopped and rises with its speed, on a scale of 54: its top is at
 61 + (54 - speed) * 37 / 54, sums done on 16 bits, and nothing is drawn below row 99. Beside it is
 the fuel gauge (13 x 40), which sinks from row 61 by (500 - fuel) * 38 / 500 as the tank empties;
-the slice takes the fuel from the ship's cargo. Not done: the blinking of the "hit" colour and the
-sound cue of the right-panel gauges.
+the slice takes the fuel from the ship's cargo. 
+
+### The glow
+
+The red lights along the cockpit's lower edge are not drawn differently from frame to frame: they
+use five palette entries (26 to 30) whose colours are changed instead (`flight::palette_cycle`).
+Every game frame the first entry takes the next of six shades (entries 163, 163, 164, 165, 165,
+164 of the palette, listed in the game's data), the second entry goes to the end, and the others
+move up one, so a pulse seems to run along the lights. The original stops it when a flag word in
+the game's settings has its lowest bit set; the fights never set it.
+
+Not done: the blinking of the "hit" colour (13) and the sound cue of the right-panel gauges.
 
 ## The other fifteen races
 

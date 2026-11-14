@@ -1,6 +1,7 @@
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
+#include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
@@ -244,4 +245,19 @@ TEST(radar, rings_are_drawn_and_what_is_out_of_range_is_not_marked) {
     r.draw_contact(marks, math, identity(), near_by);
     EXPECT_EQ(marks.plots, 3); // a ship of this kind is three pixels and a stalk
     EXPECT_EQ(marks.lines, 1);
+}
+
+TEST(palette_cycle, the_first_entry_takes_a_shade_and_the_rest_move_along) {
+    using cycle = starspeed::games::flight::palette_cycle;
+    auto c = [](int v) { return cycle::colour{static_cast<std::uint8_t>(v), 0, 0}; };
+    cycle glow({c(1), c(2), c(3), c(4), c(5)}, {c(10), c(11), c(12), c(13), c(14), c(15)});
+    glow.step();
+    // The first takes the first shade; the second goes to the end; the others move up.
+    EXPECT_EQ(glow.entries(), (std::array<cycle::colour, 5>{c(10), c(3), c(4), c(5), c(2)}));
+    glow.step();
+    EXPECT_EQ(glow.entries(), (std::array<cycle::colour, 5>{c(11), c(4), c(5), c(2), c(3)}));
+    for (int i = 0; i < 4; ++i)
+        glow.step();
+    glow.step(); // the loop of shades starts again
+    EXPECT_EQ(glow.entries()[0], c(10));
 }

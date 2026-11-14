@@ -11,6 +11,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/motion.h"
+#include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/animated_scene.h"
@@ -283,6 +284,9 @@ public:
             int x = 0, y = 0, w = 0, h = 0;
         };
         std::vector<light_rect> lights;
+        /// The palette entries the red glow on the cockpit takes its shades from (entries 26..30
+        /// are the glow).
+        std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
         /// The colours of a light: not fitted, fitted but not working, working, and hit.
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
@@ -322,6 +326,7 @@ private:
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
     flight::starfield stars_;
     flight::radar radar_;
+    flight::palette_cycle glow_; ///< the red glow along the cockpit's lights
     /// The cockpit picture with the lights painted in, and what colour each light has now.
     std::vector<std::uint8_t> panel_;
     std::vector<std::uint8_t> light_now_;

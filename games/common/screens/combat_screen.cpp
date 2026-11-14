@@ -28,6 +28,7 @@ constexpr int slider_x = 0x127, slider_top = 0x3D, slider_w = 10, slider_h = 0x2
               slider_cut_x = 0x23, slider_cut_y = 2, slider_range = 0x36, slider_max_y = 99;
 constexpr int fuel_x = 0x132, fuel_w = 0xB, fuel_h = 0x28, fuel_cut_x = 0x32, fuel_cut_w = 13,
               fuel_line_x = 0x13E, fuel_line_colour = 0x81, fuel_max_y = 100, full_tank = 500;
+constexpr int glow_first = 26; // the palette entries (26..30) of the red glow on the cockpit
 constexpr int hull_bar_y = 0x78, hull_bar_clear_from = 0x57, hull_bar_clear_to = 0xE7;
 constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
               message_clear_w = 174,
@@ -92,6 +93,18 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     radar_ = flight::radar(assets_.radar_tables);
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
+        auto at = [&](int entry) {
+            const auto& c = palette_colours_.colors[static_cast<std::size_t>(entry)];
+            return flight::palette_cycle::colour{c.r, c.g, c.b};
+        };
+        std::array<flight::palette_cycle::colour, flight::palette_cycle::length> start;
+        std::array<flight::palette_cycle::colour, flight::palette_cycle::loop> shades;
+        for (int i = 0; i < flight::palette_cycle::length; ++i)
+            start[static_cast<std::size_t>(i)] = at(glow_first + i);
+        for (int i = 0; i < flight::palette_cycle::loop; ++i)
+            shades[static_cast<std::size_t>(i)] =
+                at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
+        glow_ = flight::palette_cycle(start, shades);
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
@@ -107,6 +120,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 
 void combat_screen::frame() {
     ++frames_;
+    if (assets_.cockpit)
+        glow_.step();
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
@@ -540,6 +555,12 @@ void combat_screen::draw_ship_gauges() {
 void combat_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
+    if (assets_.cockpit) {
+        std::array<content::rgb, flight::palette_cycle::length> glow;
+        for (std::size_t i = 0; i < glow.size(); ++i)
+            glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
+        r.set_palette(glow_first, glow);
+    }
     r.clear(0, 0);
     if (assets_.cockpit) {
         std::copy(panel_.begin(), panel_.end(), picture_.begin());

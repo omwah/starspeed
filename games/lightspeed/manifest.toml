@@ -39,6 +39,13 @@ offset = 0x7EE
 count = 1
 stride = 0x22
 
+# The six palette entries the cockpit's red glow takes its shades from, in turn (six words).
+[[blob_table]]
+id = "cockpit.glow_shades"
+offset = 0xAA6
+count = 1
+stride = 0xC
+
 # The 55 lights on the cockpit's panels, one record of 8 bytes each (x and y as words, width and
 # height as bytes, then two more) from ... to ....
 [[blob_table]]

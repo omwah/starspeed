@@ -58,7 +58,7 @@ add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)
 target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)
 
-add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp common/flight/projection.cpp common/flight/starfield.cpp common/flight/radar.cpp)
+add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp common/flight/projection.cpp common/flight/starfield.cpp common/flight/radar.cpp common/flight/palette_cycle.cpp)
 add_library(starspeed::game_flight ALIAS starspeed_game_flight)
 target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
