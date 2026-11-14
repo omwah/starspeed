@@ -11,6 +11,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/motion.h"
+#include "games/common/flight/starfield.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
@@ -268,6 +269,8 @@ public:
         std::shared_ptr<const content::image> cockpit;
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;
+        /// What colours the stars are and how speed pushes them (from the game's data).
+        flight::starfield::tables star_tables;
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
         std::function<void(const combat::ship_systems&, bool)> on_end;
@@ -291,11 +294,15 @@ private:
     void draw_target_bracket(render::renderer& r);
     assets assets_;
     core::msc_lcg rng_;
+    core::msc_lcg star_rng_; ///< the stars have a generator of their own
     combat::world world_;
     flight::attitude attitude_;
     flight::throttle throttle_;
     int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
+    flight::starfield stars_;
+    /// What the ship has turned since the last frame, for the stars.
+    int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false, lost_ = false;
     combat::ship_systems ship_;
     bool stripped_ = false; ///< a hit found nothing left on the ship to break

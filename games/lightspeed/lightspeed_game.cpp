@@ -179,6 +179,17 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
                 break;
             cockpit_name_.push_back(static_cast<char>(c));
         }
+    if (const auto* stars = blob("cockpit.star_tables"); stars && !stars->empty()) {
+        const auto& bytes = (*stars)[0];
+        const auto word = [&](std::size_t at) {
+            return at + 1 < bytes.size() ? static_cast<std::int16_t>(bytes[at] | bytes[at + 1] << 8)
+                                         : std::int16_t{0};
+        };
+        for (std::size_t i = 0; i < star_tables_.colours.size(); ++i)
+            star_tables_.colours[i] = word(2 * i);
+        for (std::size_t i = 0; i < star_tables_.speeds.size(); ++i)
+            star_tables_.speeds[i] = word(8 + 2 * i);
+    }
     if (const auto* name = blob("cockpit.bracket_picture"); name && !name->empty())
         for (const auto c : (*name)[0]) {
             if (c == 0)
@@ -430,6 +441,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!bracket_)
             bracket_ = load_bracket();
         a.bracket = bracket_;
+        a.star_tables = star_tables_;
         a.on_end = [this](const combat::ship_systems& ship, bool lost) {
             player_ship_ = lost ? new_ship_ : ship;
         };

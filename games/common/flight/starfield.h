@@ -1,0 +1,52 @@
+#pragma once
+
+#include "core/rng.h"
+#include "games/common/flight/flight_math.h"
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::flight {
+
+/// The specks of light that stream past the cockpit window and show the ship's speed and turns:
+/// thirty points in a space measured in 64ths of a pixel, round the middle of the view. Flying
+/// forward pushes each outward from the middle (the nearer ones faster); turning slides them
+/// across the view and a roll turns them about its middle. One that leaves the view comes back in
+/// the middle, and one that crosses the edge of the field wraps to the other side.
+class starfield {
+public:
+    static constexpr int count = 30;
+    /// What the game keeps in its data: the colour of a star by how bright it is (five entries),
+    /// and the divisor that makes a ship's speed push the stars out (by speed in tens).
+    struct tables {
+        std::array<std::int16_t, 5> colours{};
+        std::array<std::int16_t, 25> speeds{};
+    };
+
+    /// What moves the stars during one frame.
+    struct motion {
+        std::int16_t yaw = 0, pitch = 0, roll = 0; ///< the angles turned
+        int speed = 0;                             ///< the ship's speed
+        int frame_ticks = 4;
+    };
+
+    /// Scatters the stars over a window `width` x `height` pixels, with colours and depths.
+    void scatter(core::rng& rng, const tables& t, int width, int height);
+    /// Moves them for one frame.
+    void step(const flight_math& math, core::rng& rng, const tables& t, const motion& m,
+              int window_width, int window_height);
+
+    /// A star's place and colour on the screen, relative to the middle of the view.
+    struct star {
+        int x = 0, y = 0;
+        int colour = 0;
+    };
+    star at(int i) const;
+
+    // The raw state, as the game keeps it (positions in 64ths of a pixel).
+    std::array<std::int16_t, count> x{}, y{};
+    std::array<std::uint16_t, count> depth{}; ///< 0..4: the nearer, the faster
+    std::array<std::int16_t, count> colour{};
+};
+
+} // namespace starspeed::games::flight

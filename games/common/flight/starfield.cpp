@@ -1,0 +1,82 @@
+#include "games/common/flight/starfield.h"
+
+namespace starspeed::games::flight {
+
+namespace {
+using i16 = std::int16_t;
+// How far the field reaches either side of the middle, in pixels (a little more than the window,
+// and as tall as the cockpit's view).
+constexpr int field_width = 319, field_height = 111;
+
+// A spot at random across `size`, centred, in 64ths of a pixel.
+i16 random_spot(core::rng& rng, int size) {
+    const i16 n = static_cast<i16>(size);
+    return static_cast<i16>((rng.below(n) - (n >> 1)) * 0x40);
+}
+bool outside(i16 v, int bound) {
+    // The game's test: past the bound on either side.
+    return bound < v || (static_cast<i16>(-v) != bound && v <= static_cast<i16>(-bound));
+}
+int pixels(i16 v) {
+    const int magnitude = (v < 0 ? -v : v) >> 6;
+    return v < 0 ? -magnitude : magnitude;
+}
+} // namespace
+
+void starfield::scatter(core::rng& rng, const tables& t, int width, int height) {
+    for (int i = 0; i < count; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        x[k] = random_spot(rng, width);
+        y[k] = random_spot(rng, height);
+        depth[k] = rng.below(5);
+        const int bright = depth[k] * 4 + rng.below(20);
+        colour[k] = t.colours[static_cast<std::size_t>((bright + 4) >> 3) % t.colours.size()];
+    }
+}
+
+void starfield::step(const flight_math& math, core::rng& rng, const tables& t, const motion& m,
+                     int window_width, int window_height) {
+    const i16 push = t.speeds[static_cast<std::size_t>((m.speed + 9) / 10) % t.speeds.size()];
+    const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
+    const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
+    const i16 sine = math.sin(static_cast<std::uint16_t>(m.roll));
+    const i16 cosine = math.cos(static_cast<std::uint16_t>(m.roll));
+    for (int i = 0; i < count; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        if (push != 0) {
+            // Forward: out from the middle by a share that grows with the star's depth.
+            const i16 share = static_cast<i16>(
+                static_cast<i16>((push << (depth[k] & 0x1F)) * m.frame_ticks) / 12 + 1);
+            x[k] = static_cast<i16>(x[k] + x[k] / share);
+            y[k] = static_cast<i16>(y[k] + y[k] / share);
+            if (outside(x[k], across) || outside(y[k], down)) {
+                x[k] = random_spot(rng, (window_width + 1) >> 1);
+                y[k] = random_spot(rng, (window_height + 1) >> 1);
+            }
+        }
+        y[k] = static_cast<i16>(y[k] + m.pitch);
+        x[k] = static_cast<i16>(x[k] - m.yaw);
+        if (m.roll != 0) {
+            const i16 ry = y[k], rx = x[k];
+            y[k] = static_cast<i16>(flight_math::mul(ry, cosine) + flight_math::mul(rx, sine));
+            x[k] = static_cast<i16>(flight_math::mul(rx, cosine) - flight_math::mul(ry, sine));
+        }
+        // Across an edge of the field: round to the other side.
+        if (down < y[k])
+            y[k] = static_cast<i16>(y[k] - field_height * 0x40);
+        else if (static_cast<i16>(-y[k]) == down || static_cast<i16>(-down) < y[k]) {
+            if (across < x[k])
+                x[k] = static_cast<i16>(x[k] - field_width * 0x40);
+            else if (static_cast<i16>(-x[k]) != across && x[k] <= static_cast<i16>(-across))
+                x[k] = static_cast<i16>(x[k] + field_width * 0x40);
+        } else
+            y[k] = static_cast<i16>(y[k] + field_height * 0x40);
+    }
+}
+
+starfield::star starfield::at(int i) const {
+    const auto k = static_cast<std::size_t>(i);
+    return {pixels(x[k]), pixels(y[k]), colour[k]};
+}
+
+} // namespace starspeed::games::flight

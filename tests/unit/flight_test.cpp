@@ -2,6 +2,7 @@
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
 #include "games/common/flight/projection.h"
+#include "games/common/flight/starfield.h"
 
 #include <cmath>
 #include <gtest/gtest.h>
@@ -165,4 +166,38 @@ TEST(projection, what_is_straight_ahead_lands_in_the_middle_and_what_is_behind_i
     const auto behind = project_point(camera, 0, -1000, 0, 128, 53);
     EXPECT_FALSE(behind.in_front);
     EXPECT_EQ(behind.x, -1000);
+}
+
+TEST(starfield, forward_flight_pushes_stars_out_and_turning_slides_them) {
+    // The sine table, and a push table that is flat apart from standing still.
+    std::vector<std::uint8_t> table(flight_math::table_bytes);
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF),
+                  table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    const flight_math math(table);
+    starspeed::core::msc_lcg rng(3);
+    starfield::tables tables;
+    tables.colours = {8, 8, 7, 15, 15};
+    tables.speeds.fill(12);
+    tables.speeds[0] = 0; // at rest, nothing pushes
+    starfield field;
+    field.scatter(rng, tables, 256, 106);
+    for (int i = 0; i < starfield::count; ++i) {
+        EXPECT_GE(field.depth[static_cast<std::size_t>(i)], 0);
+        EXPECT_LE(field.depth[static_cast<std::size_t>(i)], 4);
+    }
+    // At rest and not turning, nothing moves.
+    const auto before = field;
+    field.step(math, rng, tables, {0, 0, 0, 0, 4}, 255, 105);
+    EXPECT_EQ(field.x, before.x);
+    EXPECT_EQ(field.y, before.y);
+    // Turning right slides every star left (or wraps it round).
+    field.step(math, rng, tables, {0x200, 0, 0, 0, 4}, 255, 105);
+    int moved_left = 0;
+    for (int i = 0; i < starfield::count; ++i)
+        moved_left += field.x[static_cast<std::size_t>(i)] < before.x[static_cast<std::size_t>(i)];
+    EXPECT_GT(moved_left, starfield::count / 2);
 }

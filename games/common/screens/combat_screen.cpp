@@ -1,4 +1,5 @@
 #include "games/common/flight/projection.h"
+#include "games/common/flight/starfield.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
@@ -34,7 +35,7 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 } // namespace
 
 combat_screen::combat_screen(assets a, std::uint32_t seed)
-    : assets_(std::move(a)), rng_(seed),
+    : assets_(std::move(a)), rng_(seed), star_rng_(seed ^ 0x5A5Au),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
       renderer_(*assets_.player.trig),
@@ -61,6 +62,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     else
         renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
     attitude_.orientation = flight::identity();
+    stars_.scatter(star_rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
     world_.level = assets_.level;
     world_.salvage = assets_.salvage;
@@ -72,6 +74,16 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 
 void combat_screen::frame() {
     ++frames_;
+    {
+        flight::starfield::motion m;
+        m.yaw = static_cast<std::int16_t>(turned_yaw_);
+        m.pitch = static_cast<std::int16_t>(turned_pitch_);
+        m.roll = static_cast<std::int16_t>(turned_roll_);
+        m.speed = world_.objects[0].speed;
+        m.frame_ticks = ticks_per_frame;
+        stars_.step(*assets_.math, star_rng_, assets_.star_tables, m, window_w - 1, window_h - 1);
+        turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
+    }
     auto& player = world_.objects[0];
     // The player's own movement: speed toward the throttle, heading from the turns.
     flight::space_object ship;
@@ -235,8 +247,12 @@ screen_action combat_screen::update(screen_context& ctx) {
         // The mouse turns the ship: one step of turn per pixel it moved.
         add(rates.yaw, in.pointer_dx() * mouse_step);
         add(rates.pitch, -in.pointer_dy() * mouse_step);
-        if (rates.yaw || rates.pitch || rates.roll)
+        if (rates.yaw || rates.pitch || rates.roll) {
             flight::turn(attitude_, *assets_.math, rates);
+            turned_yaw_ += static_cast<std::int16_t>(rates.yaw);
+            turned_pitch_ += static_cast<std::int16_t>(rates.pitch);
+            turned_roll_ += static_cast<std::int16_t>(rates.roll);
+        }
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
@@ -327,6 +343,18 @@ void combat_screen::draw(screen_context& ctx) {
                         std::uint8_t{0});
     } else
         std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    if (assets_.cockpit) {
+        // The stars, before the ships (the middle of the view is one column and row short of the
+        // window's).
+        for (int i = 0; i < flight::starfield::count; ++i) {
+            const auto s = stars_.at(i);
+            const int x = (window_w - 1) / 2 + s.x, y = (window_h - 1) / 2 + s.y;
+            if (x >= 0 && x < window_w && y >= 0 && y < window_h)
+                picture_[static_cast<std::size_t>(window_y + y) * screen_w +
+                         static_cast<std::size_t>(window_x + x)] =
+                    static_cast<std::uint8_t>(s.colour);
+        }
+    }
     const auto& t = *assets_.player.trig;
     const auto& me = world_.objects[0];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };

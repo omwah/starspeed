@@ -242,6 +242,16 @@ inside the guns' range (2400), a box that shows on every other game frame. The c
 puts it: the point through the camera matrix, divided by its depth (doubled, for the screen's tall
 pixels), clipped to the window.
 
+### The stars
+
+The cockpit view has thirty stars (`flight::starfield`), each a point in 64ths of a pixel round the
+middle of the view with a depth of 0 to 4 and a colour from a small table. Each frame: flying
+forward pushes a star out by a share of its distance (a divisor taken from the ship's speed in tens,
+shifted left by the star's depth: the nearer ones move faster) and one that has left the field comes
+back near the middle; the angles the ship turned slide them (yaw sideways, pitch up and down) and
+roll turns them about the middle; one that crosses the edge of the field (319 x 111 pixels) wraps
+round. The stars have a random generator of their own; the original uses the fight's.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a

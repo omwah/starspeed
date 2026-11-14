@@ -23,6 +23,14 @@ offset = 0xAB2
 count = 1
 stride = 0xB
 
+# What the stars are like: the colour by brightness (five words from ...), then the divisor by
+# speed in tens (25 words from ...), to ....
+[[blob_table]]
+id = "cockpit.star_tables"
+offset = 0x522
+count = 1
+stride = 0x3A
+
 # The 17 species, upper-case display names, in the game's race order.
 [[string_array]]
 id = "race.name"
