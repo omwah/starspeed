@@ -314,6 +314,8 @@ private:
     void draw_target_bracket(render::renderer& r);
     /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
     void draw_ship_gauges();
+    void draw_scene(screen_context& ctx);
+    void shake_screen(render::renderer& r, int pixels);
     void draw_radar(render::renderer& r);
     void refresh_lights();
     void draw_target_model();

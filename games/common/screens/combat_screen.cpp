@@ -10,6 +10,8 @@ namespace {
 constexpr int view_w = 320, view_h = 150;
 // With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
 constexpr int screen_w = 320, screen_h = 200;
+// A ram or a beam on the ship shakes the screen for this many ticks.
+constexpr int shake_ticks = 0x1e;
 constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
 constexpr int radar_x = 0xA1, radar_y = 0x7C; // the radar's field on the cockpit
 // The target display: a 100 x 75 field at (0x3C, 0x7C) with the target turning in it, and a bar
@@ -171,8 +173,11 @@ void combat_screen::frame() {
         switch (e.what) {
         case combat::event::kind::rammed:
             ship_.break_panel(rng_);
+            blink_.shake(shake_ticks);
             break;
         case combat::event::kind::systems_hit:
+            blink_.shake(shake_ticks);
+            [[fallthrough]];
         case combat::event::kind::player_hit:
             // The hit breaks things on the ship; once there is nothing left to break, it is lost.
             hits_ += e.value;
@@ -556,6 +561,26 @@ void combat_screen::draw_ship_gauges() {
 }
 
 void combat_screen::draw(screen_context& ctx) {
+    draw_scene(ctx);
+    if (assets_.cockpit && blink_.scroll() != 0)
+        shake_screen(ctx.renderer, blink_.scroll());
+}
+
+void combat_screen::shake_screen(render::renderer& r, int pixels) {
+    // The whole screen is read from a few pixels further on, as a run of memory: the end of a row
+    // is the start of the next, and the last row runs out into black.
+    const auto scratch = r.create_page();
+    r.copy_rect({}, 0, 0, screen_w, screen_h, {scratch}, 0, 0);
+    r.fill_rect({}, {0, render::color_op::replace}, {screen_w - pixels, screen_h - 1, pixels, 1});
+    for (int y = 0; y < screen_h; ++y) {
+        r.copy_rect({scratch}, pixels, y, screen_w - pixels, 1, {}, 0, y);
+        if (y + 1 < screen_h)
+            r.copy_rect({scratch}, 0, y + 1, pixels, 1, {}, screen_w - pixels, y);
+    }
+    r.destroy_page(scratch);
+}
+
+void combat_screen::draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
     if (assets_.cockpit) {

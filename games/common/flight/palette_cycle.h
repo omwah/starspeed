@@ -58,12 +58,20 @@ public:
     bool has(int entry) const;
     colour at(int entry) const;
 
+    /// Shakes the screen for `ticks` ticks of the clock: each tick the picture is moved left by
+    /// 0 to 3 steps of four pixels, picked by the same generator that flashes colour 13.
+    void shake(int ticks) { shaking_ = static_cast<std::uint8_t>(ticks); }
+    /// How far the picture is moved left now, in pixels (0, 4, 8 or 12).
+    int scroll() const { return scroll_ * 4; }
+
 private:
     tables tables_{};
     std::uint16_t seed_ = 1234; ///< the flash's generator
     std::uint16_t count_ = 0;   ///< three steps of this per tick
     std::array<colour, 4> now_{};
     std::array<bool, 4> set_{};
+    std::uint8_t shaking_ = 0; ///< ticks of shaking left
+    std::uint8_t scroll_ = 0;  ///< the shift now, in steps of four pixels
 };
 
 } // namespace starspeed::games::flight

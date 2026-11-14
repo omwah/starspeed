@@ -448,6 +448,45 @@ TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
     EXPECT_NE(column(), at_rest) << "the slider should have risen with the speed";
 }
 
+TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_shake_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    // The bottom rows of the cockpit picture do not change from one frame to the next.
+    auto bottom = [&] {
+        const auto& frame = session.draw();
+        return std::vector<std::uint8_t>(frame.pixels.end() - 8 * frame.width, frame.pixels.end());
+    };
+    session.tick();
+    const auto still = bottom();
+    EXPECT_EQ(bottom(), still);
+    // (A ram is what the Balath do; the test puts one in the screen's hands.)
+    const_cast<games::combat::world&>(fight->world()).emit(games::combat::event::kind::rammed);
+    int shaken = 0;
+    for (int i = 0; i < 40; ++i) {
+        session.tick();
+        shaken += bottom() != still;
+    }
+    EXPECT_GT(shaken, 10);
+    EXPECT_LT(shaken, 31); // it stops: the picture is back in place after thirty ticks
+    EXPECT_EQ(bottom(), still);
+}
+
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
 TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
     const auto dir = lightspeed_dir();

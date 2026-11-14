@@ -288,3 +288,23 @@ TEST(palette_blink, the_flash_is_random_and_the_sweeps_keep_their_own_pace) {
                     f == (blink::colour{63, 63, 21}));
     }
 }
+
+TEST(palette_blink, a_shake_moves_the_picture_for_as_many_ticks_as_it_was_given) {
+    using blink = starspeed::games::flight::palette_blink;
+    blink b;
+    b.step();
+    EXPECT_EQ(b.scroll(), 0);
+    b.shake(30);
+    int moved = 0;
+    for (int i = 0; i < 29; ++i) {
+        b.step();
+        EXPECT_EQ(b.scroll() % 4, 0);
+        EXPECT_LE(b.scroll(), 12);
+        moved += b.scroll() != 0;
+    }
+    EXPECT_GT(moved, 10); // three steps in four are not zero
+    b.step();
+    EXPECT_EQ(b.scroll(), 0); // the last tick puts the picture back
+    b.step();
+    EXPECT_EQ(b.scroll(), 0);
+}

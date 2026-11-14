@@ -297,10 +297,16 @@ frame rate). Entry 13, the colour of lamps on ships and the alarm, flashes at ra
 Entries 16, 17 and 18 step through tables in the game's data: a blue and white pulse (4 colours, a
 step every tick), an amber sweep (16, a step every second tick) and a blue sweep (16, every fourth),
 all driven by one counter that goes up three times a tick. A ship's lit lamps use these colours, so
-they blink in the view and in the target display. (The original also shakes the screen with the same
-generator after a hit; that is not done.)
+they blink in the view and in the target display.
 
-Not done: the sound cue of the right-panel gauges and the screen shake.
+The same generator shakes the screen. A hit on the ship's systems (the Didin beam) or a ram (the Balath)
+starts thirty ticks of it: each tick the whole picture is read 0 to 3 steps of four pixels along
+(0, 4, 8 or 12 pixels left, chosen by the generator's high bits), so the end of a row shows the start of
+the next and the last row runs out into black; the last tick puts it back. A shot that gets through the
+shields does not shake it. The combat screen draws the picture as usual and then moves it
+(`combat_screen::shake_screen`).
+
+Not done: the sound cue of the right-panel gauges (and the cue that goes with a shake).
 
 ## The other fifteen races
 

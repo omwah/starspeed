@@ -39,6 +39,11 @@ void palette_blink::step() {
     seed_ = static_cast<std::uint16_t>(seed_ * 5 + 1);
     now_[0] = flash_colours[seed_ & 3];
     set_[0] = true;
+    if (shaking_ != 0) {
+        scroll_ = static_cast<std::uint8_t>((seed_ >> 8) & 3);
+        if (--shaking_ == 0)
+            scroll_ = 0;
+    }
     // Three steps of the counter a tick: the blue sweep on every fourth, the amber on every
     // odd one, the pulse on each.
     std::uint16_t c = count_++;
