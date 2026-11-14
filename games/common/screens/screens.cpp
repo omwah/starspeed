@@ -9,6 +9,7 @@
 namespace starspeed::games::screens {
 
 namespace {
+constexpr int scene_ticks_per_step = 4; // simulation ticks per tick of a scene's animation
 
 /// A palette index for a race's marker, from the toolkit's range.
 render::color_index race_color(int race) {
@@ -55,8 +56,10 @@ std::string race_name(const content::string_table& strings, int race) {
 // ------------------------------------------------------------------- title
 
 title_screen::title_screen(std::string heading, std::vector<entry> entries,
-                           std::shared_ptr<const content::image> backdrop)
-    : heading_(std::move(heading)), entries_(std::move(entries)), backdrop_(std::move(backdrop)) {
+                           std::shared_ptr<const content::image> backdrop,
+                           std::shared_ptr<animated_scene> scene)
+    : heading_(std::move(heading)), entries_(std::move(entries)), backdrop_(std::move(backdrop)),
+      scene_(std::move(scene)) {
     std::vector<ui::menu::item> items;
     for (const auto& e : entries_)
         items.push_back({e.label, e.enabled});
@@ -64,6 +67,9 @@ title_screen::title_screen(std::string heading, std::vector<entry> entries,
 }
 
 screen_action title_screen::update(screen_context& ctx) {
+    // The scene moves a step every few simulation ticks (a stand-in for the original's pace).
+    if (scene_ && ++ticks_ % scene_ticks_per_step == 0)
+        scene_->step();
     switch (menu_.handle(ctx.input)) {
     case ui::menu::result::chosen:
         if (const auto& e = entries_[static_cast<std::size_t>(menu_.selected())]; e.action)
@@ -80,10 +86,10 @@ screen_action title_screen::update(screen_context& ctx) {
 void title_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     r.clear(0, ctx.colors.background);
-    if (backdrop_) {
-        ui::install_image_palette(r, *backdrop_);
+    if (const auto* picture = scene_ ? &scene_->image() : backdrop_.get()) {
+        ui::install_image_palette(r, *picture);
         ui::install_ui_palette(r);
-        r.draw_sprite({}, 0, 0, *backdrop_);
+        r.draw_sprite({}, 0, 0, *picture);
     }
     // A panel behind the menu keeps it readable over any backdrop.
     const int panel_w = 220, panel_h = 22 + static_cast<int>(entries_.size()) * ctx.line_height + 8;

@@ -11,6 +11,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/motion.h"
+#include "games/common/screens/animated_scene.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -52,8 +53,10 @@ public:
         bool enabled = true;
         std::function<screen_action()> action;
     };
+    /// @param scene if given, it is the backdrop instead of `backdrop`, and it is animated
     title_screen(std::string heading, std::vector<entry> entries,
-                 std::shared_ptr<const content::image> backdrop = nullptr);
+                 std::shared_ptr<const content::image> backdrop = nullptr,
+                 std::shared_ptr<animated_scene> scene = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -63,6 +66,8 @@ private:
     std::vector<entry> entries_;
     ui::menu menu_;
     std::shared_ptr<const content::image> backdrop_;
+    std::shared_ptr<animated_scene> scene_;
+    int ticks_ = 0;
 };
 
 /// The star chart of a cluster: every system as a marker, a cursor that moves between them.

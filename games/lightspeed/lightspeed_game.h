@@ -55,6 +55,8 @@ public:
     /// The title backdrop: a conversation scene with its alien drawn in. Null if the game's files
     /// lack it.
     std::shared_ptr<const content::image> backdrop();
+    /// A fresh animated copy of the title backdrop (null if the files lack it).
+    std::shared_ptr<screens::animated_scene> title_scene();
 
 private:
     lightspeed_game() = default;
@@ -89,6 +91,9 @@ private:
     std::shared_ptr<const combat::automata> drone_race_;
     std::array<std::string, 8> combat_messages_;
     combat::ship_systems new_ship_;
+    std::shared_ptr<const content::image>
+        backdrop_picture_; ///< the title picture, without its alien
+    std::shared_ptr<const formats::pan_file> backdrop_pan_;
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;

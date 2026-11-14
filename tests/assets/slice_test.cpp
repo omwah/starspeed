@@ -715,3 +715,28 @@ TEST(lightspeed_slice, the_title_backdrop_has_the_aliens_head_in_it) {
             lit += backdrop->pixels[static_cast<std::size_t>(y * backdrop->width + x)] != 0;
     EXPECT_GT(lit, 2000) << "the head fills the middle of the top of the picture";
 }
+
+// The alien on the title screen moves: its head and tentacles are not where they were a moment ago.
+TEST(lightspeed_slice, the_title_aliens_tentacles_move) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_title_anim_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    const auto first = session.draw().pixels;
+    for (int ticks = 0; ticks < 100; ++ticks)
+        session.tap("key:f");
+    const auto later = session.draw().pixels;
+    int differing = 0;
+    for (std::size_t i = 0; i < first.size() && i < later.size(); ++i)
+        differing += first[i] != later[i];
+    EXPECT_GT(differing, 500);
+}

@@ -8,7 +8,6 @@
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
-#include "games/common/animation/animation_system.h"
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
@@ -384,68 +383,39 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
     return std::make_unique<screens::ship_view_screen>(*ship_assets_);
 }
 
-namespace {
-/// A conversation scene as the original shows it: the picture, then the animation's actors drawn
-/// over it after `ticks` ticks of the animation, colour 0 of a sprite being clear. (The picture
-/// alone has no alien in it: the head and hands are the animation's.) The result carries the
-/// picture's palette with the animation's colours added.
-content::image compose_scene(const content::image& picture, const formats::pan_file& pan,
-                             int ticks) {
-    content::image out = picture;
-    if (pan.palette && out.pal) {
-        for (int i = pan.palette->first; i <= pan.palette->last && i < 256; ++i)
-            out.pal->colors[static_cast<std::size_t>(i)] =
-                pan.palette->colors.colors[static_cast<std::size_t>(i)];
-        out.pal_first = std::min(out.pal_first, pan.palette->first);
-        out.pal_last = std::max(out.pal_last, pan.palette->last);
-    }
-    animation::animation_system scene(pan.control);
-    for (int t = 0; t < ticks; ++t) {
-        if (!scene.run_control() || !scene.advance_actors())
-            break;
-    }
-    for (const auto& cel : scene.visible()) {
-        // The cel number indexes the file's table; the sprites are stored in table order.
-        if (cel.cel >= pan.cel_table.size() || pan.cel_table[cel.cel] == 0)
-            continue;
-        std::size_t sprite = 0;
-        for (int i = 0; i < cel.cel; ++i)
-            sprite += pan.cel_table[static_cast<std::size_t>(i)] != 0;
-        if (sprite >= pan.sprites.size())
-            continue;
-        const auto& s = pan.sprites[sprite];
-        for (int y = 0; y < s.height; ++y)
-            for (int x = 0; x < s.width; ++x) {
-                const int px = cel.x + x, py = cel.y + y;
-                const auto v = s.pixels[static_cast<std::size_t>(y * s.width + x)];
-                if (px < 0 || py < 0 || px >= out.width || py >= out.height || v == 0)
-                    continue;
-                out.pixels[static_cast<std::size_t>(py * out.width + px)] = v;
+std::shared_ptr<screens::animated_scene> lightspeed_game::title_scene() {
+    if (!backdrop_picture_) {
+        // The title backdrop: the first terrain picture the program names, a conversation scene
+        // whose alien comes from the animation file the program also names.
+        const auto* name = strings_.find("terrain.picture.1");
+        if (!name)
+            return nullptr;
+        auto bytes = files_->read(*name);
+        if (!bytes)
+            return nullptr;
+        auto img = formats::load_pic_image(*bytes);
+        if (!img)
+            return nullptr;
+        backdrop_picture_ = std::make_shared<const content::image>(std::move(*img));
+        if (!backdrop_animation_.empty()) {
+            if (auto pan_bytes = files_->read(backdrop_animation_)) {
+                if (auto pan = formats::parse_pan(*pan_bytes))
+                    backdrop_pan_ = std::make_shared<const formats::pan_file>(std::move(*pan));
             }
+        }
     }
-    return out;
+    if (!backdrop_pan_)
+        return nullptr;
+    return std::make_shared<screens::animated_scene>(*backdrop_picture_, backdrop_pan_);
 }
-constexpr int backdrop_animation_ticks = 1; // the opening pose: tentacles across the body
-} // namespace
 
 std::shared_ptr<const content::image> lightspeed_game::backdrop() {
     if (backdrop_)
         return backdrop_;
-    // The title backdrop: the first terrain picture the program names.
-    if (const auto* name = strings_.find("terrain.picture.1")) {
-        if (auto bytes = files_->read(*name)) {
-            if (auto img = formats::load_pic_image(*bytes)) {
-                // The picture is a conversation scene; put its alien in.
-                if (!backdrop_animation_.empty()) {
-                    if (auto pan_bytes = files_->read(backdrop_animation_)) {
-                        if (auto pan = formats::parse_pan(*pan_bytes))
-                            *img = compose_scene(*img, *pan, backdrop_animation_ticks);
-                    }
-                }
-                backdrop_ = std::make_shared<const content::image>(std::move(*img));
-            }
-        }
-    }
+    if (auto scene = title_scene())
+        backdrop_ = std::make_shared<const content::image>(scene->image());
+    else if (backdrop_picture_)
+        backdrop_ = backdrop_picture_;
     return backdrop_;
 }
 
@@ -488,7 +458,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                                             : ui::screen_action::none();
                            }});
     }
-    return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop());
+    return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
+                                                   title_scene());
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
