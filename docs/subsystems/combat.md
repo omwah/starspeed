@@ -206,6 +206,23 @@ counts it up), the player can answer with `J` (jettison): `world::surrender` end
 leave, phase 4) and `ship_systems::jettison` gives up that many things, spares first and then fitted
 items, with a different spread over the groups. With nothing demanded the key does nothing but say so.
 
+## The end of a fight and the salvage
+
+The end is announced once (`world::finish`): when the leader (a
+carrier or mothership) is destroyed ("(a line of the game)"), or when the last enemy
+ship goes, either destroyed or having run ("(a line of the game)" in phase 3, "(a line of the game)" otherwise;
+the ship that runs is removed before the phase turns to 3, as in the original). The fight's phase then
+goes back to 0. Then the wreckage is salvaged: the score (what the destroyed ships were worth, or the
+score at the moment the enemy began to run, in phase 3) divided by 100 is the most pieces there can be; a
+random number below that, plus half of the damage the player's ship's systems took (`world::absorbed`),
+makes the number of pieces, and each piece is one of the race's eight possible items (a table in the
+program, eight bytes a race; 0xFF is nothing) picked at random. Each lands in the ship's spares
+(`ship_systems::add_spare`; seventeen items, each with its own place among the spares). The slice keeps
+the ship from one fight to the next (a lost one is replaced by a new one).
+
+Not kept: the record of the fight in the star chart (a system whose aliens are beaten is marked and the
+race's counters of fights fought and won go up) and the rest of what the original does when it is over.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
@@ -249,4 +266,4 @@ clock), the player's cannon, main gun and the three missile types (launch, the l
 Not done: flying an unguided missile; the probe; the effect of the hits that skip the damage unit (a
 Didin or Balath hit on the ship's systems directly: `systems_hit` is emitted but not yet applied); the
 ship-systems screen and what the loss of an item does outside fights; drawing the
-Didin's beam; the cockpit's displays and targeting; the rewards and what a won fight does to the game.
+Didin's beam; the cockpit's displays and targeting; what a won fight does to the star chart and the races' records.

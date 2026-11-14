@@ -76,6 +76,10 @@ public:
     /// @return how many of the count could not be found.
     int jettison(int count, core::rng& rng);
 
+    /// An item picked up (salvage) joins the spares in the hold: `item` is one of the original's
+    /// seventeen (0..16); anything else is ignored.
+    void add_spare(int item, int count);
+
     /// How well the ship is shielded against a hit from the front and from behind (0..8), and how
     /// many of the six items in the fourth group are working.
     int shield_front() const;

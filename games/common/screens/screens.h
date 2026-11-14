@@ -258,9 +258,14 @@ public:
         bool approach = false;
         /// The lines: one for each `combat::world::message`, in that order, then what comes
         /// before and after the number in a demand and after it when it is met (empty: none shown).
-        std::array<std::string, 8> messages;
+        std::array<std::string, 11> messages;
+        /// What the enemy race's wreckage can give (an item of the ship's spares each, 0xFF: none).
+        std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
         /// The player's ship as it goes into the fight.
         combat::ship_systems ship;
+        /// Called when the player leaves the fight, with the ship as the fight left it and whether
+        /// it was lost.
+        std::function<void(const combat::ship_systems&, bool)> on_end;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }

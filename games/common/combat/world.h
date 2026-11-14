@@ -20,6 +20,7 @@ struct event {
         systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
         demand,      ///< a ship demands that many components be jettisoned
         message,     ///< a line for the screen (value: a `world::message`)
+        loot,        ///< salvage from the end of the fight (value: the item, 0..16)
         surrendered  ///< the player met a demand: the fight is over (value: components given up)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
@@ -106,11 +107,15 @@ public:
 
     /// The lines the approach puts up (events of kind `message`).
     enum class message {
-        cease_approach, ///< the warning that starts the countdown
-        hostilities,    ///< the countdown ran out, or the player fired first
-        treaty,         ///< a treaty with the race forbids fighting
-        forbidden,      ///< the race will not allow combat (the race that never fights)
-        jettison_refused ///< the player tried to jettison components but nothing is demanded
+        cease_approach,   ///< the warning that starts the countdown
+        hostilities,      ///< the countdown ran out, or the player fired first
+        treaty,           ///< a treaty with the race forbids fighting
+        forbidden,        ///< the race will not allow combat (the race that never fights)
+        jettison_refused, ///< the player tried to jettison components but nothing is demanded
+        // 5..7 are the pieces of the demand lines (see `combat_screen::assets::messages`).
+        scavenge_surrender = 8, ///< the leader is destroyed: the aliens surrender
+        scavenge_gone = 9,      ///< the enemy ran and none is left
+        scavenge_destroyed = 10 ///< the last enemy ship is destroyed
     };
     /// What the approach depends on that the fight itself does not decide.
     struct approach_facts {
@@ -132,6 +137,16 @@ public:
     /// @return false if the weapon may not be used just now.
     bool weapon_chosen(int weapon);
     int retreat_score = 0;
+    /// Damage the player's ship's systems have taken so far: it adds to
+    /// what the wreckage gives up.
+    int absorbed = 0;
+    /// The seven items (or 0xFF for none) this race's wreckage can give, one picked at random for
+    /// each piece of salvage.
+    std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    /// The end of the fight: announces it (once), salvages the wreckage (how much depends on the
+    /// score and on what the player's ship has suffered, picked at random from `salvage`) and
+    /// puts the phase back to 0.
+    void finish(message text);
     /// Has the end of the fight been announced? It is, once the enemy's
     /// leader (a carrier or mothership) is destroyed: then every enemy and shot is cleared away.
     bool over = false;

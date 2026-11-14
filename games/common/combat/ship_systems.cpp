@@ -382,6 +382,17 @@ int ship_systems::damage(int budget, core::rng& rng) {
     return left;
 }
 
+void ship_systems::add_spare(int item, int count) {
+    // Where each item's count sits among the spares (the original's routine writes each by
+    // address).
+    static constexpr std::array<std::uint8_t, 17> cell{0, 1, 12, 23, 2,  3,  14, 4, 15,
+                                                       5, 6, 7,  8,  19, 30, 9,  20};
+    if (item < 0 || item >= static_cast<int>(cell.size()))
+        return;
+    auto& n = spares[cell[static_cast<std::size_t>(item)]];
+    n = static_cast<std::int16_t>(n + count);
+}
+
 int ship_systems::jettison(int count, core::rng& rng) {
     stamp_ = 0;
     int left = spend_spares(static_cast<std::int16_t>(count), rng);

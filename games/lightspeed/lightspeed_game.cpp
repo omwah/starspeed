@@ -193,11 +193,28 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
                 combat_messages_[into[i]].push_back(static_cast<char>(bytes[k]));
     }
+    if (const auto* text = blob("combat.scavenge_text"); text && !text->empty()) {
+        // "(a line of the game)" and "(a line of the game)" follow each other (NUL-separated), then the
+        // surrender line.
+        const auto& bytes = (*text)[0];
+        const std::array<std::size_t, 2> at{0x0, 0x22};
+        for (std::size_t i = 0; i < 2 && at[i] < bytes.size(); ++i)
+            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
+                combat_messages_[9 + i].push_back(static_cast<char>(bytes[k]));
+    }
+    if (const auto* text = blob("combat.surrender_text"); text && !text->empty())
+        for (const auto c : (*text)[0]) {
+            if (c == 0)
+                break;
+            combat_messages_[8].push_back(static_cast<char>(c));
+        }
+    if (const auto* loot = blob("combat.salvage"); loot && !loot->empty())
+        salvage_table_.assign((*loot)[0].begin(), (*loot)[0].end());
     {
         const auto* fitting = blob("ship.new_fitting");
         const auto* picks = blob("ship.damage_picks");
         if (fitting && picks && !fitting->empty() && !picks->empty())
-            new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
+            player_ship_ = new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
     }
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
@@ -358,7 +375,14 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.level = level;
         a.approach = approach;
         a.messages = combat_messages_;
-        a.ship = new_ship_;
+        a.ship = player_ship_;
+        a.on_end = [this](const combat::ship_systems& ship, bool lost) {
+            player_ship_ = lost ? new_ship_ : ship;
+        };
+        if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
+            race >= 2 && at + a.salvage.size() <= salvage_table_.size())
+            std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
+                        a.salvage.begin());
         return std::make_unique<screens::combat_screen>(std::move(a),
                                                         static_cast<std::uint32_t>(ticks_ + 7));
     }

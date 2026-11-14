@@ -76,15 +76,15 @@ void world::remove(int index) {
                 remove(j);
         }
     }
-    if (old_owner != 1 && old_owner != 0 && !side_alive(env_.race))
+    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.race)) {
         emit(event::kind::cleared);
+        finish(phase == 3 ? message::scavenge_gone : message::scavenge_destroyed);
+    }
     if (old_category == 6) {
         // The leader is gone: that ends the fight, and everything that is not the player's goes.
-        if (!over) {
-            over = true;
+        if (!over)
             emit(event::kind::cleared);
-            phase = 0;
-        }
+        finish(message::scavenge_surrender);
         for (int pass = 0; pass < 2; ++pass)
             for (int j = 0; j < count; ++j) {
                 const auto& other = objects[static_cast<std::size_t>(j)];
@@ -101,6 +101,22 @@ void world::remove(int index) {
     // Parts riding on the ship go with it.
     if (index + 1 < capacity && objects[static_cast<std::size_t>(index + 1)].category == 7)
         remove(index + 1);
+}
+
+void world::finish(message text) {
+    if (over)
+        return;
+    over = true;
+    emit(event::kind::message, static_cast<int>(text));
+    const int basis = (phase == 3 ? retreat_score : score) / 100;
+    int pieces = basis > 0 ? env_.rng->below(static_cast<std::int16_t>(basis)) : 0;
+    if (basis == 0)
+        (void)env_.rng->next15();
+    pieces += absorbed >> 1;
+    pieces = std::min(pieces, basis);
+    for (int i = 0; i < pieces; ++i)
+        emit(event::kind::loot, salvage[env_.rng->next15() & 7]);
+    phase = 0;
 }
 
 void world::explode(int victim) {

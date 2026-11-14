@@ -89,8 +89,10 @@ private:
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
-    std::array<std::string, 8> combat_messages_;
+    std::array<std::string, 11> combat_messages_;
+    std::vector<std::uint8_t> salvage_table_; ///< eight items for each race, from race 2
     combat::ship_systems new_ship_;
+    combat::ship_systems player_ship_; ///< the ship as the last fight left it
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien
     std::shared_ptr<const formats::pan_file> backdrop_pan_;

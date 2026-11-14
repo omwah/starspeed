@@ -44,6 +44,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     attitude_.orientation = flight::identity();
     combat::spawn_player(world_);
     world_.level = assets_.level;
+    world_.salvage = assets_.salvage;
     if (assets_.approach)
         world_.phase = 0;
     assets_.race->spawn_encounter(world_, assets_.level);
@@ -87,8 +88,12 @@ void combat_screen::frame() {
         case combat::event::kind::player_hit:
             // The hit breaks things on the ship; once there is nothing left to break, it is lost.
             hits_ += e.value;
-            if (ship_.damage(e.value, rng_) != 0)
-                stripped_ = true;
+            {
+                const int left = ship_.damage(e.value, rng_);
+                world_.absorbed += e.value - left;
+                if (left != 0)
+                    stripped_ = true;
+            }
             break;
         case combat::event::kind::demand:
             banner_ = assets_.messages[5] + std::to_string(e.value) + assets_.messages[6];
@@ -99,6 +104,9 @@ void combat_screen::frame() {
             banner_ = std::to_string(e.value) + assets_.messages[7];
             banner_clock_ = banner_seconds * 15;
             won_ = true;
+            break;
+        case combat::event::kind::loot:
+            ship_.add_spare(e.value, 1);
             break;
         case combat::event::kind::cleared:
             won_ = true;
@@ -176,6 +184,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (in.pressed("ui.back")) {
         palette_.restore(ctx.renderer);
+        if (assets_.on_end)
+            assets_.on_end(ship_, lost_);
         return screen_action::pop();
     }
     flight::turn_rates rates;

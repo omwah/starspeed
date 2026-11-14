@@ -711,3 +711,47 @@ TEST(ship_systems, the_gun_and_the_power_gauge_follow_what_is_working) {
     EXPECT_EQ(bare.main_gun_delay(), 0x30C - 0x78);
     EXPECT_EQ(bare.main_gun_damage(), 0x96 + 100);
 }
+
+TEST(combat, the_end_of_a_fight_announces_itself_once_and_gives_up_salvage) {
+    fixture f;
+    const auto n = f.fighters.spawn(f.w, 2, 100, 200, 300);
+    ASSERT_GE(n, 0);
+    f.w.salvage = {0, 1, 2, 3, 4, 5, 6, 7};
+    f.w.score = 1000;
+    f.w.absorbed = 40; // half of it alone would be more than the score is worth
+    f.w.events.clear();
+    f.w.remove(n);
+    EXPECT_TRUE(f.w.over);
+    EXPECT_EQ(f.w.phase, 0);
+    int lines = 0, loot = 0;
+    for (const auto& e : f.w.events) {
+        if (e.what == event::kind::message) {
+            ++lines;
+            EXPECT_EQ(e.value, static_cast<int>(world::message::scavenge_destroyed));
+        }
+        loot += e.what == event::kind::loot;
+    }
+    EXPECT_EQ(lines, 1);
+    EXPECT_GT(f.w.score, 1000) << "the ship's own worth was added first";
+    EXPECT_EQ(loot, f.w.score / 100) << "no more than the score is worth";
+    f.w.events.clear();
+    f.w.finish(world::message::scavenge_gone);
+    EXPECT_TRUE(f.w.events.empty()) << "it happens once";
+}
+
+TEST(ship_systems, salvage_joins_the_spares) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems ship({}, picks);
+    ship.armour() = 0;
+    ship.add_spare(2, 3);
+    ship.add_spare(2, 1);
+    ship.add_spare(16, 1);
+    ship.add_spare(0xFF, 1);
+    ship.add_spare(17, 1);
+    EXPECT_EQ(ship.spares[12], 4);
+    EXPECT_EQ(ship.spares[20], 1);
+    int total = 0;
+    for (const auto n : ship.spares)
+        total += n;
+    EXPECT_EQ(total, 5) << "an item that is not one of the seventeen is ignored";
+}

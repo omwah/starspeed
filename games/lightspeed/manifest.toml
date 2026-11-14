@@ -176,6 +176,28 @@ offset = 0x44A
 count = 1
 stride = 0x10
 
+# What the end of a fight says: "(a line of the game)" and "(a line of the game)" (from
+# ..., NUL-separated), and when the leader is destroyed "(a line of the game)" (...).
+[[blob_table]]
+id = "combat.scavenge_text"
+offset = 0x7B61
+count = 1
+stride = 0x4A
+
+[[blob_table]]
+id = "combat.surrender_text"
+offset = 0x580
+count = 1
+stride = 0x28
+
+# What each enemy race's wreckage can give: eight items (0xFF for none) for each race from the
+# first (race 2), 17 races from ....
+[[blob_table]]
+id = "combat.salvage"
+offset = 0x98A
+count = 1
+stride = 0x88
+
 # The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
 # speed, turn rate (high byte), and hull (all words, from ...).
 [[blob_table]]
