@@ -31,6 +31,8 @@ input::bindings default_bindings() {
     b.set("flight.throttle_up", {"key:=", "key:keypad_+"});
     b.set("flight.throttle_down", {"key:_", "key:keypad__"});
     b.set("flight.radar_out", {"key:."}); // the radar sees twice as far
+    b.set("flight.view_next", {"key:v"});       // look from the next missile in flight, then the ship
+    b.set("flight.missile_return", {"key:r"});  // give up the missile being flown (it goes back in the store)
     b.set("flight.radar_in", {"key:,"});  // and half as far
     b.set("game.save", {"key:f5"});
     b.set("game.load", {"key:f9"});

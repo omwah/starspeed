@@ -59,6 +59,10 @@ void world::remove(int index) {
     const auto old_state = static_cast<std::uint16_t>(o.state() & 0x7FFF);
     const auto old_guidance = o.kind;
     o.set_state(0);
+    if (index == viewpoint && index != 0) {
+        viewpoint = 0;
+        emit(event::kind::view_lost);
+    }
     if (old_state == 0x102 || old_state == 0x103) {
         // A missile of the player's leaves the lists the cockpit keeps of them.
         std::erase(launched, index);
@@ -488,6 +492,12 @@ void world::shot_step(int index) {
         } else if (i > 1) {
             const bool damageable = other.weapons == 0 || other.owner == 1 || self.category != 1;
             if (damageable) {
+                if (index == viewpoint && self.category == 2) {
+                    // The missile the player is flying has hit: the view goes back to the ship.
+                    last_struck = viewpoint;
+                    viewpoint = 0;
+                    emit(event::kind::missile_struck);
+                }
                 other.damage_taken = w(other.damage_taken + self.damage_dealt);
                 const i16 limit = w(other.hull * 2);
                 if (w(limit - other.damage_taken) == 0 || limit < other.damage_taken) {

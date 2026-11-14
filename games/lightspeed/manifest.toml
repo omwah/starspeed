@@ -55,6 +55,14 @@ offset = 0x16E8
 count = 1
 stride = 0x6C
 
+# The bars along the edges of the missile panel: x, y, width and height of five bars as four runs
+# of six bytes, then what each counts up to (five bytes), from ... to ... (inclusive).
+[[blob_table]]
+id = "cockpit.gauge_bars"
+offset = 0x850
+count = 1
+stride = 0x1D
+
 # The 55 lights on the cockpit's panels, one record of 8 bytes each (x and y as words, width and
 # height as bytes, then two more) from ... to ....
 [[blob_table]]

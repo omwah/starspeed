@@ -196,6 +196,11 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             lights_.push_back({bytes[at] | bytes[at + 1] << 8, bytes[at + 2] | bytes[at + 3] << 8,
                                bytes[at + 4], bytes[at + 5]});
     }
+    if (const auto* bars = blob("cockpit.gauge_bars"); bars && !bars->empty()) {
+        const auto& bytes = (*bars)[0];
+        for (std::size_t i = 0; i < gauge_bars_.size() && i < bytes.size(); ++i)
+            gauge_bars_[i] = bytes[i];
+    }
     if (const auto* glow = blob("cockpit.glow_shades"); glow && !glow->empty()) {
         const auto& bytes = (*glow)[0];
         for (std::size_t i = 0; i < glow_shades_.size() && 2 * i + 1 < bytes.size(); ++i)
@@ -479,6 +484,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!bracket_)
             bracket_ = load_bracket();
         a.bracket = bracket_;
+        if (!missile_panel_ && !bracket_picture_name_.empty())
+            if (auto bytes = files_->read(bracket_picture_name_))
+                if (auto picture = formats::load_pic_image(*bytes))
+                    missile_panel_ =
+                        std::make_shared<const content::image>(std::move(*picture));
+        a.missile_panel = missile_panel_;
+        a.gauge_bars = gauge_bars_;
         for (const auto entity : world_.view<trade::ship_cargo>()) {
             a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
             a.missiles = world_.get<trade::ship_cargo>(entity).missiles;

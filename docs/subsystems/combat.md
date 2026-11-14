@@ -310,6 +310,35 @@ shields does not shake it. The combat screen draws the picture as usual and then
 
 Not done: the sound cue of the right-panel gauges (and the cue that goes with a shake).
 
+## Flying an unguided missile
+
+An unguided missile (and a decoy, which is unguided too) is flown from the moment it leaves: the
+controls and the view go to it (`world::viewpoint`; 0 is the ship). The
+launch was compared with the original: the missile that is made becomes the
+viewpoint, and the throttle's target is its speed. A homing missile leaves the controls with the
+ship. While a missile is flown the weapons are not launched and the guns are not fired.
+
+The missile is steered with the ship's keys (the turns and the throttle, up to the missile's own top
+speed), and the ship goes on as it was. The view is the whole width of the screen and the top 114
+rows of a different picture (the one the target bracket is cut from); below it are the missile's own
+instruments: the radar's field is in the middle (at x = 109 instead of 161), three bars at the right
+show the missile's hull, speed and range (pieces of the picture that rise with each), and five bars
+along the edges show how much of each group of the ship's systems is working (the rest goes dark).
+The ship itself is one of the things seen, and a mark on the radar. A frame of this was compared
+with the original's pixel by pixel: apart from the colours that blink, and the radar's marks, which
+differ because the scenes do, the panel is the same.
+
+`V` looks from the next missile in flight, oldest first, and then from the ship. (The original
+has a view of the ship from outside between the ship and the first missile, on the same key; that is
+not done.) `R` gives the missile up: it is taken out of the sky and goes back in the store.
+
+The flight ends by itself when the missile is gone or hits a ship that it can damage: the world
+says which (`view_lost`, `missile_struck`) and the screen goes back to the ship. A hit also
+whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
+the same time, as in the original. The fight's end takes back the missiles still in flight into the
+store. Not done: the sound cues (the launch, the hit), the message line of the damage routine in this view,
+the main gun from a missile.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
@@ -350,6 +379,6 @@ Done: the practice fights of all seventeen races (each compared with the origina
 about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
 clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
 
-Not done: flying an unguided missile; the probe; the
+Not done: the probe; the
 ship-systems screen and what the loss of an item does outside fights; drawing the
 Didin's beam; the cockpit's displays and targeting; what a won fight does to the star chart and the races' records.

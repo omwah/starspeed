@@ -514,6 +514,9 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
         session.tap(key);
         for (int t = 0; t < 14; ++t)
             session.tick();
+        // (An unguided one is flown: back to the ship to launch the next.)
+        for (int i = 0; i < 6 && fight->world().viewpoint != 0; ++i)
+            session.tap("key:v");
     };
     for (int i = 0; i < 6; ++i)
         launch(i % 2 ? "key:k" : "key:d");
@@ -523,6 +526,106 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
     for (int i = 0; i < 3; ++i)
         launch("key:g");
     EXPECT_EQ(fight->missiles(), 3);
+}
+
+TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_flown_missile_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    EXPECT_EQ(fight->world().viewpoint, 0);
+    // An unguided missile is flown from the moment it is launched.
+    session.tap("key:k");
+    const int missile = fight->world().viewpoint;
+    ASSERT_NE(missile, 0);
+    EXPECT_EQ(fight->missiles(), 9);
+    // It is steered by the controls: the ship's heading does not change while it turns.
+    const auto ship_heading = fight->world().objects[0].heading;
+    for (int i = 0; i < 12; ++i) {
+        session.tick();
+        session.tap("key:left");
+    }
+    EXPECT_EQ(fight->world().objects[0].heading, ship_heading);
+    EXPECT_NE(fight->world().objects[static_cast<std::size_t>(missile)].heading,
+              ship_heading);
+    (void)session.draw(); // the view from the missile draws
+    // The next view is the ship; the one after is the missile again.
+    session.tap("key:v");
+    EXPECT_EQ(fight->world().viewpoint, 0);
+    session.tap("key:v");
+    EXPECT_EQ(fight->world().viewpoint, missile);
+    // Giving it up takes it out of the sky and puts it back in the store.
+    session.tap("key:r");
+    session.tick();
+    EXPECT_EQ(fight->world().viewpoint, 0);
+    EXPECT_EQ(fight->missiles(), 10);
+    EXPECT_TRUE(fight->world().unguided.empty());
+    // One that is left to fly goes on until it hits something or the fight ends; the ship is
+    // never left without a view.
+    session.tap("key:k");
+    ASSERT_NE(fight->world().viewpoint, 0);
+    for (int i = 0; i < 2000 && fight->world().viewpoint != 0; ++i)
+        session.tick();
+    (void)session.draw();
+}
+
+TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_shakes_it) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_flash_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    session.tap("key:k");
+    ASSERT_NE(fight->world().viewpoint, 0);
+    // (The world's own hit is tested with the world; here the screen is told of one.)
+    auto& world = const_cast<games::combat::world&>(fight->world());
+    world.last_struck = world.viewpoint;
+    world.viewpoint = 0;
+    world.emit(games::combat::event::kind::missile_struck);
+    session.tick();
+    session.tick();
+    session.tick();
+    session.tick();
+    // The view is one colour from corner to corner while it lasts, and the panel is still the
+    // missile's (its picture has no cockpit window).
+    const auto& flash = session.draw();
+    const auto at = [&](int x, int y) {
+        return flash.pixels[static_cast<std::size_t>(y) * flash.width + static_cast<std::size_t>(x)];
+    };
+    EXPECT_EQ(at(0, 0), at(300, 100));
+    EXPECT_EQ(at(0, 0), at(150, 50));
+    const auto flash_colour = at(0, 0);
+    for (int i = 0; i < 20; ++i)
+        session.tick();
+    const auto& after = session.draw();
+    EXPECT_NE(after.pixels[0], flash_colour) << "the white-out is over";
 }
 
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).

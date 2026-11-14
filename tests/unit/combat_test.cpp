@@ -339,6 +339,45 @@ TEST(combat, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_pla
     EXPECT_GT(f.w.launch_missile(0, -1), 1);
 }
 
+TEST(combat, the_view_goes_back_to_the_ship_when_the_missile_flown_is_gone_or_hits) {
+    auto count = [](const world& w, event::kind k) {
+        return std::count_if(w.events.begin(), w.events.end(),
+                             [k](const event& e) { return e.what == k; });
+    };
+    {
+        fixture f;
+        const int a = f.w.launch_missile(0, -1), b = f.w.launch_missile(0, -1);
+        f.w.viewpoint = a;
+        f.w.remove(b);
+        EXPECT_EQ(f.w.viewpoint, a) << "another missile going does not matter";
+        EXPECT_EQ(count(f.w, event::kind::view_lost), 0);
+        f.w.remove(a);
+        EXPECT_EQ(f.w.viewpoint, 0);
+        EXPECT_EQ(count(f.w, event::kind::view_lost), 1);
+    }
+    {
+        // Removing the ship itself, which is what the view is when nothing is flown, says nothing.
+        fixture f;
+        f.fighters.spawn(f.w, 0, 0, 1000, 0);
+        f.w.remove(0);
+        EXPECT_EQ(count(f.w, event::kind::view_lost), 0);
+    }
+    {
+        // A missile flown straight into a ship ahead of it hits (it leaves 100 units under ours).
+        fixture f;
+        f.fighters.spawn(f.w, 0, 0, 1000, -100);
+        const int m = f.w.launch_missile(0, -1);
+        f.w.viewpoint = m;
+        for (int i = 0; i < 400 && f.w.viewpoint != 0; ++i) {
+            f.w.move_all();
+            f.w.think_all();
+        }
+        EXPECT_EQ(f.w.viewpoint, 0);
+        EXPECT_EQ(count(f.w, event::kind::missile_struck), 1);
+        EXPECT_EQ(f.w.last_struck, m);
+    }
+}
+
 TEST(combat, the_main_gun_alarms_the_enemy_for_a_few_frames) {
     fixture f;
     const int n = f.w.fire_main_gun(150);

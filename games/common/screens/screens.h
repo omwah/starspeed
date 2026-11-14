@@ -272,6 +272,12 @@ public:
         /// How much fuel the ship has (the gauge on the right panel; 500 is a full tank).
         int fuel = 500;
         int missiles = 10; ///< in the ship's store (one for every kind)
+        /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
+        /// across the top and the missile's own instruments below.
+        std::shared_ptr<const content::image> missile_panel;
+        /// The bars on the missile panel that show how the ship's systems are doing: the position
+        /// and size of each, and what it counts up to.
+        std::array<std::uint8_t, 29> gauge_bars{};
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;
         /// What colours the stars are and how speed pushes them (from the game's data).
@@ -312,13 +318,20 @@ public:
 
 private:
     void frame();
-    void draw_cockpit_sight(render::renderer& r);
-    void draw_target_bracket(render::renderer& r);
+    void draw_cockpit_sight(render::renderer& r, int mx, int my);
+    void draw_target_bracket(render::renderer& r, int eye, const render::view& window, int cx, int cy);
     /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
     void draw_ship_gauges();
     void draw_scene(screen_context& ctx);
+    void apply_palettes(screen_context& ctx);
+    void draw_missile_scene(screen_context& ctx);
+    void draw_objects(int eye, const flight::attitude& look);
+    void draw_missile_gauges();
+    void fly_missile(int index);
+    void leave_missile();
+    void next_view();
     void shake_screen(render::renderer& r, int pixels);
-    void draw_radar(render::renderer& r);
+    void draw_radar(render::renderer& r, int eye, int x0, int y0);
     void refresh_lights();
     void draw_target_model();
     void draw_target_hull(render::renderer& r);
@@ -348,6 +361,12 @@ private:
     int target_ = -1;      ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.
+    flight::attitude missile_attitude_; ///< where the missile being flown points
+    flight::throttle missile_throttle_;
+    flight::starfield missile_stars_;   ///< the stars across the missile's wide view
+    std::vector<std::uint8_t> missile_panel_;
+    int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
+    int flash_clock_ = 0; ///< ticks left of the white-out after the missile hits
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int launch_clock_ = 0;

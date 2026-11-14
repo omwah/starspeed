@@ -22,7 +22,9 @@ struct event {
         demand,      ///< a ship demands that many components be jettisoned
         message,     ///< a line for the screen (value: a `world::message`)
         loot,        ///< salvage from the end of the fight (value: the item, 0..16)
-        surrendered  ///< the player met a demand: the fight is over (value: components given up)
+        surrendered, ///< the player met a demand: the fight is over (value: components given up)
+        view_lost,   ///< the missile the player was flying is gone: back to the ship
+        missile_struck ///< the missile the player was flying hit a ship (it is gone from the view)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -204,6 +206,12 @@ public:
     /// Objects of the player's weapons that are in flight (at most 20), and the unguided ones among
     /// them (at most 4), by index, oldest first.
     std::vector<int> launched, unguided;
+
+    /// The object the player is looking from and steering: 0 is the ship, anything else a missile
+    /// of the player's. When it is gone, or hits something, this goes
+    /// back to 0 and an event says so.
+    int viewpoint = 0;
+    int last_struck = 0; ///< the flown missile that hit most recently
 
     /// A shot's frame: homing, whatever it hits, and the end of its life.
     void shot_step(int index);

@@ -96,6 +96,8 @@ private:
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
     flight::palette_blink::tables blink_tables_;
+    std::array<std::uint8_t, 29> gauge_bars_{};
+    std::shared_ptr<const content::image> missile_panel_; ///< the picture a missile is flown from
     std::array<int, 6> glow_shades_{163, 163, 164, 165, 165, 164}; ///< palette entries
 
     std::vector<screens::combat_screen::assets::light_rect> lights_;
