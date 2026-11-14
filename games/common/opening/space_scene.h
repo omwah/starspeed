@@ -69,6 +69,9 @@ public:
     std::int16_t star_yaw = 0;
     std::array<bool, 3> lights{false, false, false};
     bool lights_on = true;
+    /// Whether colour 13 blinks; while it does not, the colour is
+    /// the grey the script set.
+    bool flashing = true;
     /// The angles the parts of a model that turn are at (nine spin round, each faster than the
     /// last, a frame at a time), as the first of the original's animation array they start at.
     std::array<std::uint16_t, 9> spin{};

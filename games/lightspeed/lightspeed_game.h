@@ -40,6 +40,9 @@ public:
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
     /// pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
+    /// The opening movie (what is done of it), which the game plays after the logos; null if the
+    /// game's files lack what it needs.
+    std::unique_ptr<ui::screen> make_opening();
 
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files

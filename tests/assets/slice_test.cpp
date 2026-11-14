@@ -1188,3 +1188,42 @@ TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
         session.tap("key:f12");
     EXPECT_FALSE(sound.played.empty());
 }
+
+TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_slice_test";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    auto opening = game.value()->make_opening();
+    ASSERT_NE(opening, nullptr);
+    session.screens().push(std::move(opening));
+    ASSERT_EQ(session.screens().size(), 2u);
+    shot(session, "opening_0");
+    // About a hundred seconds of the game's clock (a quarter second is 15 of its ticks, and it
+    // misses one simulation tick in seven).
+    int ticks = 0, shots = 0;
+    while (session.screens().size() == 2u && ticks < 9000) {
+        session.tick();
+        if (++ticks % 1500 == 0)
+            shot(session, "opening_" + std::to_string(++shots));
+    }
+    EXPECT_EQ(session.screens().size(), 1u);
+    EXPECT_GT(ticks, 6500);
+    EXPECT_LT(ticks, 7500);
+
+    // A key ends it at once.
+    session.screens().push(game.value()->make_opening());
+    session.tick();
+    session.tap("key:space");
+    session.tick();
+    EXPECT_EQ(session.screens().size(), 1u);
+}

@@ -410,7 +410,8 @@ void space_scene::script_third_body() {
         camera.speed = 10;
     }
     if (clock > 0x167 && clock < 0x177) {
-        // (The grey of colour 13 is set here.)
+        // Colour 13 goes grey and stops blinking.
+        flashing = false;
         t.speed = w(t.speed - 0x3C / w(rate << 1));
         if (static_cast<u16>(t.speed) > 10000)
             t.speed = 0;
@@ -418,6 +419,7 @@ void space_scene::script_third_body() {
     }
     if (clock > 0x177 && clock < 0x189) {
         lights_on = true;
+        flashing = true;
         t.speed = 3000;
         camera.speed = 0x4B;
         streak_stars();

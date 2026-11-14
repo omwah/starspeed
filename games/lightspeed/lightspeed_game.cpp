@@ -10,6 +10,7 @@
 #include "formats/original/pic.h"
 #include "games/common/combat/acari.h"
 #include "games/common/screens/intro_screen.h"
+#include "games/common/screens/opening_screen.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
 #include "games/common/combat/dacian.h"
@@ -640,6 +641,30 @@ std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
         pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
     }
     return std::make_unique<screens::intro_screen>(std::move(pictures));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    auto models_file = files_->read("title3d1.zdt");
+    auto logo_file = files_->read("lspdlogo.pic");
+    if (!models_file || !logo_file)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    auto logo = formats::load_pic_image(*logo_file);
+    if (!catalog || !logo || !logo->pal)
+        return nullptr;
+    screens::opening_screen::assets a;
+    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.trig = ship_assets_->trig;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    a.palette = *logo->pal;
+    return std::make_unique<screens::opening_screen>(std::move(a),
+                                                     static_cast<std::uint32_t>(ticks_ + 11));
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {

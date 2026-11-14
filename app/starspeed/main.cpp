@@ -188,9 +188,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(game.value()->font(), std::move(bindings));
     session.screens().push(game.value()->make_title_screen());
-    if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked))
+    if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked)) {
+        // (The screens stack: the logos play first, then the movie, then the title.)
+        if (auto opening = game.value()->make_opening())
+            session.screens().push(std::move(opening));
         if (auto intro = game.value()->make_intro())
             session.screens().push(std::move(intro));
+    }
     if (o.fight_race != 0) {
         auto fight = game.value()->make_combat(o.fight_race, o.fight_level, o.approach);
         if (!fight) {

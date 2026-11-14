@@ -157,6 +157,12 @@ void draw_line(std::span<std::uint8_t> pixels, int ax, int ay, int bx, int by, s
 }
 } // namespace
 
+content::palette space_view::movie_palette(const content::palette& logo) {
+    auto p = logo;
+    p.colors[5] = content::palette::from_vga6(42, 0, 42);
+    return p;
+}
+
 space_view::space_view(const space3d::trig& trig) : trig_(&trig), renderer_(trig) {
     // A model's colour numbers are palette numbers as they are.
     std::array<std::uint8_t, 256> identity{};
