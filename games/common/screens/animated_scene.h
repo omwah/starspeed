@@ -20,6 +20,8 @@ public:
     /// the scene never runs dry; after `play_once` it stops there instead.
     void step();
     void play_once() { looping_ = false; }
+    /// A variable of the control script (the game talks to the animation through these).
+    void set_variable(int index, std::int16_t value) { system_.set_variable(index, value); }
     /// Whether the control script has reached its end (only for a scene that plays once).
     bool finished() const { return finished_; }
     /// The scene as it is now.

@@ -26,6 +26,8 @@ public:
     std::unique_ptr<ui::screen> make_intro();
     /// The part after the logos: the title's animation. Null if its file is not there.
     std::unique_ptr<ui::screen> make_title_animation();
+    /// The part after that: the briefing. Null if its files are not there.
+    std::unique_ptr<ui::screen> make_briefing();
 
 private:
     hyperspeed_game() = default;
@@ -34,6 +36,10 @@ private:
     content::font font_;
     std::vector<std::string> logos_; ///< the pictures the game opens with
     std::string title_animation_;    ///< the animation file that follows them
+    std::string briefing_animation_; ///< the one after that (the officer who walks in)
+    std::string briefing_text_;      ///< the file of what the commander says
+    std::string briefing_font_file_; ///< the file of fonts the text is set in
+    std::string briefing_colours_;   ///< the name of the briefing's colours
 };
 
 } // namespace starspeed::games::hyperspeed

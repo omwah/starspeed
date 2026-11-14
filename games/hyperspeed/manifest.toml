@@ -23,3 +23,24 @@ stride = 0xD
 id = "intro.animation"
 offset = 0x4BFE
 count = 8
+
+# The briefing that follows the title: the file of the commander's words, the font they are
+# written in (a file of fonts, one loaded by number), and the name of the briefing's colours
+# (one member of the catalog of palettes, the name given with another extension).
+[[blob_table]]
+id = "intro.text"
+offset = 0x4B90
+count = 1
+stride = 0xC
+
+[[blob_table]]
+id = "intro.font"
+offset = 0x4C0E
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "intro.briefing_colours"
+offset = 0x4C19
+count = 1
+stride = 0xC
