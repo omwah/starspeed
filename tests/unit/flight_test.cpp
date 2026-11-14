@@ -261,3 +261,30 @@ TEST(palette_cycle, the_first_entry_takes_a_shade_and_the_rest_move_along) {
     glow.step(); // the loop of shades starts again
     EXPECT_EQ(glow.entries()[0], c(10));
 }
+
+TEST(palette_blink, the_flash_is_random_and_the_sweeps_keep_their_own_pace) {
+    using blink = starspeed::games::flight::palette_blink;
+    auto c = [](int v) { return blink::colour{static_cast<std::uint8_t>(v), 0, 0}; };
+    blink::tables t;
+    for (int i = 0; i < 4; ++i)
+        t.pulse[static_cast<std::size_t>(i)] = c(100 + i);
+    for (int i = 0; i < 16; ++i)
+        t.amber[static_cast<std::size_t>(i)] = c(200 + i),
+        t.blue[static_cast<std::size_t>(i)] = c(i);
+    blink b(t);
+    EXPECT_FALSE(b.has(blink::flash_entry));
+    // The first tick sets all four (the counter starts at a place every one of them acts on).
+    b.step();
+    for (const int e : {13, 16, 17, 18})
+        EXPECT_TRUE(b.has(e));
+    EXPECT_EQ(b.at(blink::pulse_entry), c(102)); // the third step of the counter: 2 & 3
+    EXPECT_EQ(b.at(blink::amber_entry), c(200)); // the second: (1 >> 1) & 15
+    EXPECT_EQ(b.at(blink::blue_entry), c(0));    // the first: 0
+    // The flash is one of the three colours.
+    for (int i = 0; i < 50; ++i) {
+        b.step();
+        const auto f = b.at(blink::flash_entry);
+        EXPECT_TRUE(f == (blink::colour{63, 21, 21}) || f == (blink::colour{42, 0, 0}) ||
+                    f == (blink::colour{63, 63, 21}));
+    }
+}

@@ -201,6 +201,20 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         for (std::size_t i = 0; i < glow_shades_.size() && 2 * i + 1 < bytes.size(); ++i)
             glow_shades_[i] = bytes[2 * i] | bytes[2 * i + 1] << 8;
     }
+    if (const auto* blink = blob("cockpit.blink_tables"); blink && !blink->empty()) {
+        const auto& bytes = (*blink)[0];
+        auto colour = [&](std::size_t at) {
+            return at + 3 <= bytes.size()
+                       ? flight::palette_blink::colour{bytes[at], bytes[at + 1], bytes[at + 2]}
+                       : flight::palette_blink::colour{};
+        };
+        for (std::size_t i = 0; i < blink_tables_.pulse.size(); ++i)
+            blink_tables_.pulse[i] = colour(3 * i);
+        for (std::size_t i = 0; i < blink_tables_.amber.size(); ++i)
+            blink_tables_.amber[i] = colour(12 + 3 * i);
+        for (std::size_t i = 0; i < blink_tables_.blue.size(); ++i)
+            blink_tables_.blue[i] = colour(60 + 3 * i);
+    }
     if (const auto* radar = blob("cockpit.radar_tables"); radar && !radar->empty()) {
         const auto& bytes = (*radar)[0];
         const auto word = [&](std::size_t at) {
@@ -471,6 +485,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.radar_tables = radar_tables_;
         a.lights = lights_;
         a.glow_shades = glow_shades_;
+        a.blink_tables = blink_tables_;
         a.on_end = [this](const combat::ship_systems& ship, bool lost) {
             player_ship_ = lost ? new_ship_ : ship;
         };

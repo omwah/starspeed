@@ -46,6 +46,15 @@ offset = 0xAA6
 count = 1
 stride = 0xC
 
+# The tables the cockpit's blinking colours step through: four words' worth of the pulse (4
+# colours, entry 16), the amber sweep (16 colours, entry 17) and the blue sweep (16 colours,
+# entry 18), three bytes each (6-bit), from ... to ....
+[[blob_table]]
+id = "cockpit.blink_tables"
+offset = 0x16E8
+count = 1
+stride = 0x6C
+
 # The 55 lights on the cockpit's panels, one record of 8 bytes each (x and y as words, width and
 # height as bytes, then two more) from ... to ....
 [[blob_table]]

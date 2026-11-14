@@ -286,6 +286,8 @@ public:
         std::vector<light_rect> lights;
         /// The palette entries the red glow on the cockpit takes its shades from (entries 26..30
         /// are the glow).
+        /// What the blinking colours step through (from the game's data).
+        flight::palette_blink::tables blink_tables;
         std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
         /// The colours of a light: not fitted, fitted but not working, working, and hit.
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
@@ -326,7 +328,8 @@ private:
     int frames_ = 0; ///< game frames so far (the sight blinks on them)
     flight::starfield stars_;
     flight::radar radar_;
-    flight::palette_cycle glow_; ///< the red glow along the cockpit's lights
+    flight::palette_blink blink_; ///< the blinking colours (13, 16, 17, 18), stepped every tick
+    flight::palette_cycle glow_;  ///< the red glow along the cockpit's lights
     /// The cockpit picture with the lights painted in, and what colour each light has now.
     std::vector<std::uint8_t> panel_;
     std::vector<std::uint8_t> light_now_;

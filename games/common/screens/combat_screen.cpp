@@ -105,6 +105,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
             shades[static_cast<std::size_t>(i)] =
                 at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
         glow_ = flight::palette_cycle(start, shades);
+        blink_ = flight::palette_blink(assets_.blink_tables);
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
@@ -269,6 +270,8 @@ void combat_screen::launch(int type) {
 
 screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
+    if (assets_.cockpit)
+        blink_.step();
     if (in.pressed("ui.back")) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
@@ -560,6 +563,15 @@ void combat_screen::draw(screen_context& ctx) {
         for (std::size_t i = 0; i < glow.size(); ++i)
             glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
         r.set_palette(glow_first, glow);
+        for (const int entry :
+             {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
+              flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
+            if (!blink_.has(entry))
+                continue;
+            const auto c = blink_.at(entry);
+            const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
+            r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
+        }
     }
     r.clear(0, 0);
     if (assets_.cockpit) {

@@ -31,3 +31,39 @@ private:
 };
 
 } // namespace starspeed::games::flight
+
+namespace starspeed::games::flight {
+
+/// The cockpit's blinking lights: four palette entries that change colour every tick of the game's
+/// clock. Entry 13 flashes between light red, red and yellow at random (the alarm and "hit"
+/// colour); entries 16, 17 and 18 step through short tables (a blue and white pulse, an amber
+/// sweep, a blue sweep), each at its own pace.
+class palette_blink {
+public:
+    using colour = std::array<std::uint8_t, 3>; ///< 6-bit red, green, blue
+    static constexpr int flash_entry = 13, pulse_entry = 16, amber_entry = 17, blue_entry = 18;
+    struct tables {
+        std::array<colour, 4> pulse{};  ///< entry 16, one step every tick
+        std::array<colour, 16> amber{}; ///< entry 17, a step every second tick
+        std::array<colour, 16> blue{};  ///< entry 18, a step every fourth tick
+    };
+
+    palette_blink() = default;
+    explicit palette_blink(const tables& t) : tables_(t) {}
+
+    /// One tick of the game's clock.
+    void step();
+
+    /// The colour an entry has now (6-bit), and whether it has been set yet.
+    bool has(int entry) const;
+    colour at(int entry) const;
+
+private:
+    tables tables_{};
+    std::uint16_t seed_ = 1234; ///< the flash's generator
+    std::uint16_t count_ = 0;   ///< three steps of this per tick
+    std::array<colour, 4> now_{};
+    std::array<bool, 4> set_{};
+};
+
+} // namespace starspeed::games::flight

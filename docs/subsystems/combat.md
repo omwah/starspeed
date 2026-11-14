@@ -288,7 +288,19 @@ Every game frame the first entry takes the next of six shades (entries 163, 163,
 move up one, so a pulse seems to run along the lights. The original stops it when a flag word in
 the game's settings has its lowest bit set; the fights never set it.
 
-Not done: the blinking of the "hit" colour (13) and the sound cue of the right-panel gauges.
+### The blinking colours
+
+Four more palette entries change with the game's clock, one step every tick (`flight::palette_blink`;
+the original does it in its timer interrupt, so it runs on any screen of a fight, whatever the
+frame rate). Entry 13, the colour of lamps on ships and the alarm, flashes at random: each tick a
+16-bit generator (seed 1234, `seed * 5 + 1`) picks one of light red, red, light red and yellow.
+Entries 16, 17 and 18 step through tables in the game's data: a blue and white pulse (4 colours, a
+step every tick), an amber sweep (16, a step every second tick) and a blue sweep (16, every fourth),
+all driven by one counter that goes up three times a tick. A ship's lit lamps use these colours, so
+they blink in the view and in the target display. (The original also shakes the screen with the same
+generator after a hit; that is not done.)
+
+Not done: the sound cue of the right-panel gauges and the screen shake.
 
 ## The other fifteen races
 

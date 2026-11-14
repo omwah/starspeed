@@ -95,6 +95,7 @@ private:
     std::string cockpit_name_, bracket_picture_name_;
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
+    flight::palette_blink::tables blink_tables_;
     std::array<int, 6> glow_shades_{163, 163, 164, 165, 165, 164}; ///< palette entries
 
     std::vector<screens::combat_screen::assets::light_rect> lights_;
