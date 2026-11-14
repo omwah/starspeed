@@ -28,6 +28,11 @@ public:
         std::int16_t yaw = 0, pitch = 0, roll = 0; ///< the angles turned
         int speed = 0;                             ///< the ship's speed
         int frame_ticks = 4;
+        /// How far the field reaches: the last column and row of the surface the stars are drawn
+        /// on (the cockpit's view is 255 x 105, the whole screen 319 x 199).
+        int field_width = 255, field_height = 105;
+        /// Only every other star moves (the opening scene stops half of them when it slows down).
+        bool odd_only = false;
     };
 
     /// Scatters the stars over a window `width` x `height` pixels, with colours and depths.

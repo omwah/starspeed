@@ -69,3 +69,9 @@ add_library(starspeed_game_combat STATIC common/combat/combat.cpp common/combat/
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d)
+
+# The opening movie.
+add_library(starspeed_game_opening STATIC common/opening/space_scene.cpp)
+add_library(starspeed::game_opening ALIAS starspeed_game_opening)
+target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat)

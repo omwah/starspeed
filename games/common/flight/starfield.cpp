@@ -4,8 +4,7 @@ namespace starspeed::games::flight {
 
 namespace {
 using i16 = std::int16_t;
-// How far the field reaches: the size of the view's surface (its last column and row).
-constexpr int field_width = 255, field_height = 105;
+
 
 // A spot at random across `size`, centred, in 64ths of a pixel.
 i16 random_spot(core::rng& rng, int size) {
@@ -36,12 +35,15 @@ void starfield::scatter(core::rng& rng, const tables& t, int width, int height) 
 void starfield::step(const flight_math& math, core::rng& rng, const tables& t, const motion& m,
                      int window_width, int window_height) {
     const i16 push = t.speeds[static_cast<std::size_t>((m.speed + 9) / 10) % t.speeds.size()];
+    const int field_width = m.field_width, field_height = m.field_height;
     const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
     const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
     const i16 sine = math.sin(static_cast<std::uint16_t>(m.roll));
     const i16 cosine = math.cos(static_cast<std::uint16_t>(m.roll));
     for (int i = 0; i < count; ++i) {
         const auto k = static_cast<std::size_t>(i);
+        if (m.odd_only && i % 2 == 0)
+            continue;
         if (push != 0) {
             // Forward: out from the middle by a share that grows with the star's depth.
             const i16 share = static_cast<i16>(

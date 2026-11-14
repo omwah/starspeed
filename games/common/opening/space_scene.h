@@ -1,0 +1,91 @@
+#pragma once
+
+#include "core/rng.h"
+#include "games/common/combat/world.h"
+#include "games/common/flight/flight_math.h"
+#include "games/common/flight/starfield.h"
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::opening {
+
+/// The first scene of the original's opening movie: stars streaming past while ships and a few
+/// bodies cross the view, all of it timed by a clock that counts quarter seconds.
+///
+/// The scene runs on the same objects as a fight (positions, headings, speeds, a table of 30) and
+/// the same stars, with nobody in control: a script of what each object does at what time moves
+/// them. The camera never moves; the scene moves the objects past it. This class is the scene's
+/// state and its script; `frame` runs one frame of it without drawing.
+class space_scene {
+public:
+    /// The objects of the scene, by the place they have in the table.
+    enum object_name {
+        marker = 0,  ///< a point other objects look at (never drawn)
+        first = 1,   ///< the first craft to cross (model 0)
+        second = 2,  ///< the second (model 0, takes over from the first)
+        third = 3,   ///< a body (model 1)
+        fourth = 4,  ///< a body (model 2)
+        fifth = 5,   ///< a body (model 3)
+        eye = 6,     ///< not an object: its speed is the speed of the camera, which moves the stars
+    };
+    /// What the scene needs from outside.
+    struct environment {
+        const flight::flight_math* math = nullptr;
+        const flight::starfield::tables* star_tables = nullptr;
+        core::rng* rng = nullptr;
+        /// The frame as the original works it out (see `flight::measure_frame`).
+        int frame_rate = 15, frame_ticks = 4;
+    };
+
+    explicit space_scene(environment env);
+
+    /// The set-up: the objects and the stars.
+    void begin();
+    /// One frame: the stars move, the objects turn toward what they look at and move along, the
+    /// clock runs and the script acts on the objects.
+    void frame();
+
+    /// The scene's clock, in quarter seconds (it counts every 15 ticks of the game's 60 Hz clock).
+    int clock = 0;
+
+    /// The table of objects. An object with `damage_taken` set is out of sight; `target` is the
+    /// index of what it looks at (-1: nothing).
+    combat::world objects;
+    flight::starfield stars;
+    /// Whether every star moves, or only every other one.
+    bool all_stars_move = true;
+    /// Someone pressed a key: the script stops bringing in new things.
+    bool cut_short = false;
+    /// The turn the stars are given each frame (they slide sideways), and the lights of the
+    /// cockpit scene that comes after (on or off), and a flag the movie's effects use.
+    std::int16_t star_yaw = 0;
+    std::array<bool, 3> lights{false, false, false};
+    bool lights_on = true;
+
+    /// The width and height of the screen the scene is on (the stars' field).
+    static constexpr int screen_width = 320, screen_height = 200;
+    /// Where the stars' positions are measured from.
+    static constexpr int centre_x = 0x9F, centre_y = 99;
+
+private:
+    void run_clock();
+    void script_first_crafts();  ///< the first craft turns, the second takes over and turns
+    void script_fourth_body();   ///< the camera slows, the fourth body comes and goes
+    void script_third_body();    ///< the third body, the marker, the camera's speeds
+    void script_last_body();     ///< the last body is placed
+    void script_ending();        ///< the fifth body, the end of the scene
+    void move_stars();
+    void place_marker(std::int16_t y, std::int16_t z);
+    environment env_;
+    int ticks_toward_quarter_ = 0;
+    // What the script has done already.
+    bool fourth_placed_ = false, marker_placed_ = false, camera_set_ = false, last_placed_ = false,
+         last_set_ = false, ending_begun_ = false, drifting_ = false;
+
+public:
+    /// The scene has run its course (the rest is for the movie to continue with).
+    bool ended = false;
+};
+
+} // namespace starspeed::games::opening
