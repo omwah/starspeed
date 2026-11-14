@@ -9,10 +9,11 @@
 namespace starspeed::games::screens {
 
 namespace {
-// A conversation scene's animation takes one step per frame, and the original makes a frame two
-// ticks of the PC's 18.2 Hz timer long (0.11 s). At the original's 70 simulation ticks a second
-// that is 7.69 ticks: counted here in hundredths.
-constexpr int scene_step_hundredths = 769;
+// A conversation scene's animation takes one step per frame. The original paces its frames in
+// pairs: the scene's pause (two ticks of the PC's 18.2 Hz timer) is waited out once for every two
+// frames, so the animation runs one step per timer tick (0.055 s). At the slice's 70 simulation
+// ticks a second that is 3.85 ticks: counted here in hundredths.
+constexpr int scene_step_hundredths = 385;
 
 /// A palette index for a race's marker, from the toolkit's range.
 render::color_index race_color(int race) {
