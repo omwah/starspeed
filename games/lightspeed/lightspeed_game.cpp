@@ -179,6 +179,12 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
                 break;
             cockpit_name_.push_back(static_cast<char>(c));
         }
+    if (const auto* name = blob("cockpit.bracket_picture"); name && !name->empty())
+        for (const auto c : (*name)[0]) {
+            if (c == 0)
+                break;
+            bracket_picture_name_.push_back(static_cast<char>(c));
+        }
     if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
         // The four lines sit at fixed places in the stretch; they are kept in the order of
         // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
@@ -283,6 +289,27 @@ std::shared_ptr<const content::image> lightspeed_game::load_cockpit() {
     if (!img)
         return nullptr;
     return std::make_shared<const content::image>(std::move(*img));
+}
+
+std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
+    // The target bracket is a 17 x 11 piece of a picture, at (0x74, 0x93).
+    constexpr int left = 0x74, top = 0x93, width = 0x11, height = 0x0B;
+    if (bracket_picture_name_.empty())
+        return nullptr;
+    auto bytes = files_->read(bracket_picture_name_);
+    if (!bytes)
+        return nullptr;
+    auto picture = formats::load_pic_image(*bytes);
+    if (!picture || picture->width < left + width || picture->height < top + height)
+        return nullptr;
+    content::image piece;
+    piece.width = width;
+    piece.height = height;
+    for (int y = 0; y < height; ++y) {
+        const auto row = picture->pixels.begin() + (top + y) * picture->width + left;
+        piece.pixels.insert(piece.pixels.end(), row, row + width);
+    }
+    return std::make_shared<const content::image>(std::move(piece));
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach) {
@@ -400,6 +427,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!cockpit_)
             cockpit_ = load_cockpit();
         a.cockpit = cockpit_;
+        if (!bracket_)
+            bracket_ = load_bracket();
+        a.bracket = bracket_;
         a.on_end = [this](const combat::ship_systems& ship, bool lost) {
             player_ship_ = lost ? new_ship_ : ship;
         };

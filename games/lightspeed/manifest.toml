@@ -16,6 +16,13 @@ offset = 0xAD6
 count = 1
 stride = 0xA
 
+# The picture the target bracket is cut from (the VGA one: a NUL-ended string).
+[[blob_table]]
+id = "cockpit.bracket_picture"
+offset = 0xAB2
+count = 1
+stride = 0xB
+
 # The 17 species, upper-case display names, in the game's race order.
 [[string_array]]
 id = "race.name"

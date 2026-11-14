@@ -1,0 +1,47 @@
+#include "games/common/flight/projection.h"
+
+namespace starspeed::games::flight {
+
+namespace {
+// The projection's divide: a quotient that does not fit in 16 bits is taken again from the
+// dividend shifted right 8 and shifted back left (the original's overflow handler does this).
+std::int32_t divide(std::int32_t dividend, std::int16_t divisor) {
+    if (divisor == 0)
+        return 0;
+    const std::int32_t q = dividend / divisor;
+    if (q >= -32768 && q <= 32767)
+        return q;
+    return static_cast<std::int16_t>((dividend >> 8) / divisor) * 256;
+}
+} // namespace
+
+screen_point project_point(const matrix& camera, std::int16_t dx, std::int16_t dy, std::int16_t dz,
+                           int centre_x, int centre_y) {
+    // Each column of the matrix takes the point as (dx, dz, dy); the products are doubled (the
+    // Q15 multiply) and summed in 32 bits.
+    const std::int16_t v[3] = {dx, dz, dy};
+    std::int32_t p[3];
+    for (int c = 0; c < 3; ++c) {
+        std::uint32_t sum = 0;
+        for (int r = 0; r < 3; ++r)
+            sum += static_cast<std::uint32_t>(std::int32_t{v[r]} *
+                                              camera[static_cast<std::size_t>(3 * r + c)])
+                   << 1;
+        p[c] = static_cast<std::int32_t>(sum);
+    }
+    const std::int32_t x = p[0], y = p[1], depth = p[2];
+    if (depth < 0x10000)
+        return {-1000, -1000, false};
+    // The depth is doubled: the game's screen mode has pixels taller than wide.
+    const auto d = static_cast<std::int16_t>(static_cast<std::int16_t>(depth >> 16) << 1);
+    if (d <= 0) // so far that doubling it overflowed
+        return {-32768, -32768, false};
+    screen_point out;
+    out.in_front = true;
+    out.x = static_cast<std::int16_t>(divide(x >> 8, d) + centre_x);
+    const std::int32_t y24 = y >> 8;
+    out.y = static_cast<std::int16_t>(divide((y24 >> 2) - y24, d) + centre_y);
+    return out;
+}
+
+} // namespace starspeed::games::flight

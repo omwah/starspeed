@@ -266,6 +266,8 @@ public:
         /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
+        /// The bracket put round the chosen target (17 x 11, colour 0 clear).
+        std::shared_ptr<const content::image> bracket;
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
         std::function<void(const combat::ship_systems&, bool)> on_end;
@@ -286,6 +288,7 @@ public:
 private:
     void frame();
     void draw_cockpit_sight(render::renderer& r);
+    void draw_target_bracket(render::renderer& r);
     assets assets_;
     core::msc_lcg rng_;
     combat::world world_;

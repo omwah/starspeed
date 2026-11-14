@@ -1,3 +1,4 @@
+#include "games/common/flight/projection.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
@@ -294,6 +295,23 @@ void combat_screen::draw_cockpit_sight(render::renderer& r) {
     line(mx - 1, my + 9, mx - 1, my + 3);
 }
 
+void combat_screen::draw_target_bracket(render::renderer& r) {
+    // A bracket on the chosen target, wherever the view puts it (clipped to the window).
+    if (target_ < 0 || !assets_.bracket || !world_.env().math)
+        return;
+    const auto& me = world_.objects[0];
+    const auto& t = world_.objects[static_cast<std::size_t>(target_)];
+    const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
+                                                   static_cast<std::uint16_t>(0 - me.pitch),
+                                                   static_cast<std::uint16_t>(0 - me.roll));
+    const auto at = flight::project_point(camera, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z),
+                                          window_w / 2, window_h / 2);
+    render::view window;
+    window.origin_x = window_x, window.origin_y = window_y;
+    window.max_x = window_w - 1, window.max_y = window_h - 1;
+    r.draw_sprite(window, at.x - 8, at.y - 5, *assets_.bracket);
+}
+
 void combat_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
@@ -357,9 +375,10 @@ void combat_screen::draw(screen_context& ctx) {
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
-    if (assets_.cockpit)
+    if (assets_.cockpit) {
         draw_cockpit_sight(r);
-    else {
+        draw_target_bracket(r);
+    } else {
         const int cx = view_w / 2, cy = view_h / 2;
         r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
         r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);

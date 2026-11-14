@@ -1,6 +1,7 @@
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
+#include "games/common/flight/projection.h"
 
 #include <cmath>
 #include <gtest/gtest.h>
@@ -149,4 +150,19 @@ TEST(motion, the_engines_close_on_the_target_and_report_starting_and_stopping) {
     EXPECT_EQ(ship.speed, 1);
     EXPECT_EQ(accelerate(ship, 0, 2), engine_event::stopped);
     EXPECT_EQ(ship.speed, 0);
+}
+
+TEST(projection, what_is_straight_ahead_lands_in_the_middle_and_what_is_behind_is_off_screen) {
+    const auto camera = identity();
+    const auto ahead = project_point(camera, 0, 1000, 0, 128, 53);
+    EXPECT_TRUE(ahead.in_front);
+    EXPECT_EQ(ahead.x, 128);
+    EXPECT_EQ(ahead.y, 53);
+    const auto right = project_point(camera, 500, 1000, 0, 128, 53);
+    EXPECT_GT(right.x, 128);
+    const auto up = project_point(camera, 0, 1000, 500, 128, 53);
+    EXPECT_LT(up.y, 53);
+    const auto behind = project_point(camera, 0, -1000, 0, 128, 53);
+    EXPECT_FALSE(behind.in_front);
+    EXPECT_EQ(behind.x, -1000);
 }

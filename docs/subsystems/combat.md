@@ -237,7 +237,10 @@ the player's side, not a shot and not a fixed part, within 0x1000 (about 22 degr
 heading and of its pitch, with its distance and its distance less its own radius (the gap; a
 negative gap reads as a huge unsigned number, so a target closer than its own size shows no box).
 The cockpit draws the sight from it: four ticks round the middle of the view, or, when the gap is
-inside the guns' range (2400), a box that shows on every other game frame.
+inside the guns' range (2400), a box that shows on every other game frame. The chosen target gets a
+17 x 11 bracket (cut from a picture of the cockpit's set) centred on where `flight::project_point`
+puts it: the point through the camera matrix, divided by its depth (doubled, for the screen's tall
+pixels), clipped to the window.
 
 ## The other fifteen races
 
