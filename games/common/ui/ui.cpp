@@ -19,9 +19,8 @@ input::bindings default_bindings() {
     b.set("flight.pitch_down", {"key:down", "key:keypad_2"});
     b.set("flight.left", {"key:left", "key:keypad_4"});
     b.set("flight.right", {"key:right", "key:keypad_6"});
-    b.set("flight.fire", {"key:space", "key:left_ctrl", "pad:south", "mouse:left"});
+    b.set("flight.fire", {"key:return", "key:left_ctrl", "pad:south", "mouse:left"});
     b.set("flight.shift", {"key:left_shift", "key:right_shift"});
-    b.set("flight.cannon", {"key:x"});
     b.set("flight.kamikaze", {"key:k"});       // a kamikaze: a missile you fly yourself
     b.set("flight.guided_missile", {"key:g"}); // a missile that follows the chosen target
     b.set("flight.fighter", {"key:f"});        // a fighter: a small ship you fly, with blasters
@@ -32,7 +31,7 @@ input::bindings default_bindings() {
     b.set("flight.throttle_down", {"key:_", "key:keypad__"});
     b.set("flight.radar_out", {"key:."}); // the radar sees twice as far
     b.set("flight.match_speed", {"key:m"});     // a craft flown: go as fast as what is in its sights
-    b.set("flight.view_next", {"key:v"});       // look from the next missile in flight, then the ship
+    b.set("flight.view_next", {"key:space"});   // the blaster turret, each craft in flight, then the ship
     b.set("flight.missile_return", {"key:r"});  // give up the missile being flown (it goes back in the store)
     b.set("flight.radar_in", {"key:,"});  // and half as far
     b.set("game.save", {"key:f5"});

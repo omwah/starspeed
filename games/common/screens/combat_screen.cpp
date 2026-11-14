@@ -141,6 +141,11 @@ void combat_screen::frame() {
     ++frames_;
     // The blasters of a craft charge up a little each frame.
     blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks_per_frame * 5);
+    // and each barrel of the turret takes back a shot on every eighth beat of the game's clock
+    // (the beat of the frame before: the original steps this before the beat moves on).
+    if (world_.beat != 0xFFFF && (world_.beat & 7) == 0)
+        for (auto& heat : turret_heat_)
+            heat = std::min(heat + 1, 3);
     if (assets_.cockpit)
         glow_.step();
     refresh_lights();
@@ -158,7 +163,7 @@ void combat_screen::frame() {
                         window_h - 1);
         else
             missile_stars_.step(*assets_.math, star_rng_, assets_.star_tables, m, screen_w - 1,
-                                missile_view_h - 1);
+                                view_height() - 1);
         turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     }
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
@@ -169,8 +174,10 @@ void combat_screen::frame() {
         flight::space_object ship;
         ship.speed = flown.speed;
         ship.top_speed = flown.top_speed;
-        flight::accelerate(ship, (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target,
-                           ticks_per_frame);
+        // (The turret is part of the ship and goes at the ship's speed whatever the throttle says.)
+        if (world_.viewpoint != 1)
+            flight::accelerate(ship, (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target,
+                               ticks_per_frame);
         flown.speed = ship.speed;
         flown.heading = look.heading, flown.pitch = look.pitch, flown.roll = look.roll;
     }
@@ -361,14 +368,14 @@ screen_action combat_screen::update(screen_context& ctx) {
             throttle.slower();
         if (in.pressed("flight.view_next"))
             next_view();
-        if (flown != 0 && in.pressed("flight.match_speed")) {
+        if (flown >= 2 && in.pressed("flight.match_speed")) {
             // As fast as what is in the sights, but no faster than the craft can go.
             if (const auto s = world_.in_sight(flown); s.index != 0)
                 missile_throttle_.target = static_cast<std::int16_t>(std::min<int>(
                     world_.objects[static_cast<std::size_t>(s.index)].speed,
                     world_.objects[static_cast<std::size_t>(flown)].top_speed));
         }
-        if (flown != 0 && world_.viewpoint == flown && in.pressed("flight.missile_return")) {
+        if (flown >= 2 && in.pressed("flight.missile_return")) {
             // Giving the missile up: it is gone, and goes back in the store.
             world_.remove(flown);
             ++missiles_;
@@ -391,13 +398,24 @@ screen_action combat_screen::update(screen_context& ctx) {
         --launch_clock_;
     if (blaster_clock_ > 0)
         --blaster_clock_;
-    if (flown != 0 && world_.viewpoint == flown) {
-        // A craft with blasters (a fighter) fires them while the key is held, in bursts the
-        // charge allows.
-        if (!in.down("flight.fire"))
-            blaster_ready_ = true;
-        else if (blaster_ready_ && blaster_clock_ == 0) {
-            blaster_clock_ = blaster_delay;
+    // The fire key has to have been let go since the view changed; the turret's barrels start from
+    // the first again each time it is.
+    if (!in.down("flight.fire")) {
+        fire_ready_ = true;
+        gun_ = 0;
+    }
+    const bool firing = !lost_ && in.down("flight.fire") && fire_ready_;
+    if (firing && flown == 0 && fire_clock_ == 0) {
+        if (world_.weapon_chosen(3))
+            world_.fire_main_gun(ship_.main_gun_damage());
+        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
+    }
+    if (firing && flown != 0 && blaster_clock_ == 0) {
+        blaster_clock_ = blaster_delay;
+        if (flown == 1) {
+            fire_turret();
+        } else {
+            // A craft with blasters (a fighter) fires them in bursts the charge allows.
             const auto& craft = world_.objects[static_cast<std::size_t>(flown)];
             if (craft.weapons != 0 && blaster_charge_ > blaster_least) {
                 blaster_charge_ -= blaster_cost;
@@ -405,15 +423,6 @@ screen_action combat_screen::update(screen_context& ctx) {
                                      std::min<int>(world_.in_sight(flown).reach, 800));
             }
         }
-    }
-    if (!lost_ && flown == 0 && in.down("flight.fire") && fire_clock_ == 0) {
-        if (world_.weapon_chosen(3))
-            world_.fire_main_gun(ship_.main_gun_damage());
-        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
-    }
-    if (!lost_ && flown == 0 && in.down("flight.cannon") && fire_clock_ == 0) {
-        world_.fire_cannon(0, gun_++ & 3, 800);
-        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
     }
     if (!lost_) {
         if (in.pressed("flight.jettison"))
@@ -591,8 +600,8 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
     }
 }
 
-void combat_screen::draw_target_bracket(render::renderer& r, int eye, const render::view& window,
-                                        int cx, int cy) {
+void combat_screen::draw_target_bracket(render::renderer& r, const render::view& window, int cx,
+                                        int cy) {
     // A bracket on the chosen target, wherever the view puts it (clipped to the window).
     if (target_ < 0 || !assets_.bracket || !world_.env().math)
         return;
@@ -618,8 +627,9 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look) {
         int distance;
     };
     std::vector<placed> order;
-    // (From a missile the ship is one of the things to draw.)
-    for (int i = eye == 0 ? 2 : 0; i < world_.count; ++i) {
+    // (From a missile the ship is one of the things to draw; from the turret, which is inside it,
+    // it is not.)
+    for (int i = eye < 2 ? 2 : 0; i < world_.count; ++i) {
         const auto& o = world_.objects[static_cast<std::size_t>(i)];
         if (i == eye || i == 1 || o.state() == 0)
             continue;
@@ -661,24 +671,28 @@ void combat_screen::fly_missile(int index) {
     missile_attitude_.orientation =
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
-    blaster_ready_ = false; // the fire key has to be let go and pressed again
-    missile_stars_.scatter(star_rng_, assets_.star_tables, screen_w, missile_view_h);
+    fire_ready_ = false; // the fire key has to be let go and pressed again
+    missile_stars_.scatter(star_rng_, assets_.star_tables, screen_w, view_height());
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
 
 void combat_screen::leave_missile() {
     // Back to the ship, whose throttle is where its speed is.
     world_.viewpoint = 0;
-    blaster_ready_ = false;
+    fire_ready_ = false;
     throttle_.target = world_.objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
 
 void combat_screen::next_view() {
-    // The missiles in flight in turn, oldest first, then the ship.
+    // The blaster turret, then the craft in flight in turn, oldest first, then the ship again.
     const auto& list = world_.unguided;
+    if (world_.viewpoint == 0) {
+        fly_missile(1);
+        return;
+    }
     std::size_t next = 0;
-    if (world_.viewpoint != 0) {
+    if (world_.viewpoint != 1) {
         const auto at = std::find(list.begin(), list.end(), world_.viewpoint);
         next = at == list.end() ? list.size() : static_cast<std::size_t>(at - list.begin()) + 1;
     }
@@ -686,6 +700,41 @@ void combat_screen::next_view() {
         leave_missile();
     else
         fly_missile(list[next]);
+}
+
+int combat_screen::view_height() const {
+    // The turret sees over the whole screen; a craft over the top part with its instruments below.
+    return world_.viewpoint == 1 ? screen_h : missile_view_h;
+}
+
+void combat_screen::fire_turret() {
+    // The turret's barrels: how many are fitted says how a volley goes (one barrel after another,
+    // two at a time, or all four), and a barrel that has run out of shots does not fire. Each is
+    // a bolt of the cannon from the turret, meeting the line of fire where the sights see.
+    const int mode = ship_.at(0x4E);
+    std::array<int, 4> barrel{-1, -1, -1, -1};
+    for (int k = 0, n = 0; k < 4; ++k)
+        if (ship_.at(static_cast<std::uint16_t>(0x4F + k)) != 0)
+            barrel[static_cast<std::size_t>(n++)] = k;
+    const auto shoot = [&](int slot) {
+        const int k = barrel[static_cast<std::size_t>(slot)];
+        if (k < 0 || turret_heat_[static_cast<std::size_t>(k)] <= 0)
+            return;
+        // A radiator keeps the barrel cool.
+        if (ship_.at(static_cast<std::uint16_t>(0x4A + k)) == 0)
+            --turret_heat_[static_cast<std::size_t>(k)];
+        world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800));
+    };
+    if (mode == 1) {
+        shoot(gun_++ & 3);
+    } else if (mode == 2) {
+        shoot(gun_ & 2);
+        shoot((gun_ & 2) + 1);
+        gun_ += 2;
+    } else if (mode == 3) {
+        for (int slot = 0; slot < 4; ++slot)
+            shoot(slot);
+    }
 }
 
 void combat_screen::draw_missile_gauges() {
@@ -765,8 +814,14 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     // below, the ship among the things seen.
     auto& r = ctx.renderer;
     r.clear(0, 0);
-    std::copy(missile_panel_.begin(), missile_panel_.end(), picture_.begin());
-    for (int y = 0; y < missile_view_h; ++y)
+    // (The turret's view is the whole screen, with no panel.)
+    const bool turret = world_.viewpoint == 1;
+    const int view_h = turret ? screen_h : missile_view_h;
+    if (turret)
+        std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    else
+        std::copy(missile_panel_.begin(), missile_panel_.end(), picture_.begin());
+    for (int y = 0; y < view_h; ++y)
         std::fill_n(picture_.begin() + y * screen_w, screen_w, std::uint8_t{0});
     // The radar's field is clear for the marks.
     for (int y = radar_y; y < radar_y + flight::radar::height; ++y)
@@ -776,29 +831,27 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (flying) {
         for (int i = 0; i < flight::starfield::count; ++i) {
             const auto s = missile_stars_.at(i);
-            const int x = (screen_w - 1) / 2 + s.x, y = (missile_view_h - 1) / 2 + s.y;
-            if (x >= 0 && x < screen_w && y >= 0 && y < missile_view_h)
+            const int x = (screen_w - 1) / 2 + s.x, y = (view_h - 1) / 2 + s.y;
+            if (x >= 0 && x < screen_w && y >= 0 && y < view_h)
                 picture_[static_cast<std::size_t>(y) * screen_w + static_cast<std::size_t>(x)] =
                     static_cast<std::uint8_t>(s.colour);
         }
-        renderer_.set_window({0, 0, screen_w - 1, missile_view_h - 1, (screen_w - 1) / 2,
-                              (missile_view_h - 1) / 2});
+        renderer_.set_window({0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2});
         draw_objects(world_.viewpoint, missile_attitude_);
         renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
                               (window_x + window_x + window_w - 1) / 2,
                               (window_y + window_y + window_h - 1) / 2});
     }
-    draw_missile_gauges();
+    if (!turret)
+        draw_missile_gauges();
     content::image shot;
     shot.width = screen_w;
     shot.height = screen_h;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     if (flying) {
-        draw_cockpit_sight(r, (screen_w + 1) / 2, (missile_view_h + 1) / 2, world_.viewpoint, 800);
-        render::view window;
-        window.max_x = screen_w - 1, window.max_y = missile_view_h - 1;
-        draw_target_bracket(r, world_.viewpoint, window, screen_w / 2, missile_view_h / 2);
+        draw_cockpit_sight(r, (screen_w + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
+        // (The target's brackets are drawn from the ship's own view only.)
         draw_radar(r, world_.viewpoint, missile_radar_x, radar_y);
     } else {
         // The missile has hit: the view is white-out.
@@ -973,7 +1026,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         render::view window;
         window.origin_x = window_x, window.origin_y = window_y;
         window.max_x = window_w - 1, window.max_y = window_h - 1;
-        draw_target_bracket(r, 0, window, window_w / 2, window_h / 2);
+        draw_target_bracket(r, window, window_w / 2, window_h / 2);
         draw_radar(r, 0, radar_x, radar_y);
         draw_target_hull(r);
     } else {

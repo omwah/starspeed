@@ -154,6 +154,9 @@ void world::part_follows(int index, int parent) {
     const auto& p = objects[static_cast<std::size_t>(parent)];
     o.step = p.step;
     o.speed = p.speed;
+    // (The part that is looked from, and so steered, keeps the angles it has: the blaster turret.)
+    if (index == viewpoint)
+        return;
     o.heading = p.heading, o.pitch = p.pitch, o.roll = p.roll;
     // A part that spins adds its rate to one angle.
     if (o.flag_36 == 0)

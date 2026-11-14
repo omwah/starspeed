@@ -323,6 +323,24 @@ TEST(combat, a_missile_leaves_from_under_the_ship_and_a_fighter_does_no_damage_b
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(fighter)].speed, 200);
 }
 
+TEST(combat, the_turret_is_a_part_of_the_ship_that_keeps_its_own_angles_while_it_is_looked_from) {
+    fixture f;
+    auto& ship = f.w.objects[0];
+    auto& turret = f.w.objects[1];
+    ship.heading = 0x1000;
+    f.w.move_all();
+    EXPECT_EQ(turret.heading, 0x1000) << "the part goes with the ship";
+    f.w.viewpoint = 1;
+    turret.heading = 0x5555;
+    ship.heading = 0x2000;
+    f.w.move_all();
+    EXPECT_EQ(turret.heading, 0x5555) << "the part that is looked from stays where it was turned";
+    EXPECT_EQ(turret.x, ship.x) << "it is at the ship's place all the same";
+    f.w.viewpoint = 0;
+    f.w.move_all();
+    EXPECT_EQ(turret.heading, 0x2000) << "and falls in with the ship again";
+}
+
 TEST(combat, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_place) {
     fixture f;
     int first = -1;

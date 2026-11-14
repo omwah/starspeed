@@ -321,7 +321,7 @@ public:
 private:
     void frame();
     void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
-    void draw_target_bracket(render::renderer& r, int eye, const render::view& window, int cx, int cy);
+    void draw_target_bracket(render::renderer& r, const render::view& window, int cx, int cy);
     /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
     void draw_ship_gauges();
     void draw_scene(screen_context& ctx);
@@ -332,6 +332,8 @@ private:
     void fly_missile(int index);
     void leave_missile();
     void next_view();
+    void fire_turret();
+    int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     void draw_radar(render::renderer& r, int eye, int x0, int y0);
     void refresh_lights();
@@ -371,7 +373,10 @@ private:
     int flash_clock_ = 0;
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
-    bool blaster_ready_ = false;   ///< the fire key was let go since the view changed ///< ticks left of the white-out after the missile hits
+    bool fire_ready_ = false;      ///< the fire key was let go since the view changed
+    /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
+    /// eighth beat of the game's clock).
+    std::array<int, 4> turret_heat_{};
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int launch_clock_ = 0;

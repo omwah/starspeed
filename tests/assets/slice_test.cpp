@@ -399,7 +399,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
         else if (std::abs(pitch) > 0x0300)
             session.tap(pitch > 0 ? "key:up" : "key:down");
         else
-            session.tap("key:space");
+            session.tap("key:return");
         for (const auto& o : w.objects)
             if (o.state() == 0x8000 && o.cooldown == 0)
                 ++destroyed;
@@ -516,7 +516,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
             session.tick();
         // (An unguided one is flown: back to the ship to launch the next.)
         for (int i = 0; i < 6 && fight->world().viewpoint != 0; ++i)
-            session.tap("key:v");
+            session.tap("key:space");
     };
     for (int i = 0; i < 6; ++i)
         launch(i % 2 ? "key:k" : "key:f");
@@ -563,10 +563,12 @@ TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits
     EXPECT_NE(fight->world().objects[static_cast<std::size_t>(missile)].heading,
               ship_heading);
     (void)session.draw(); // the view from the missile draws
-    // The next view is the ship; the one after is the missile again.
-    session.tap("key:v");
+    // The next view is the ship; then the blaster turret; the one after is the missile again.
+    session.tap("key:space");
     EXPECT_EQ(fight->world().viewpoint, 0);
-    session.tap("key:v");
+    session.tap("key:space");
+    EXPECT_EQ(fight->world().viewpoint, 1);
+    session.tap("key:space");
     EXPECT_EQ(fight->world().viewpoint, missile);
     // Giving it up takes it out of the sky and puts it back in the store.
     session.tap("key:r");
@@ -663,7 +665,7 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     session.tap("key:k");
     ASSERT_NE(fight->world().viewpoint, 0);
     session.tick();
-    session.tap("key:space");
+    session.tap("key:return");
     EXPECT_EQ(bolts(), 0);
     EXPECT_EQ(fight->blaster_charge(), 0x800);
     session.tap("key:r"); // gives it up
@@ -678,11 +680,73 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     ASSERT_NE(fighter, 0);
     EXPECT_EQ(fight->world().objects[static_cast<std::size_t>(fighter)].weapons, 2);
     session.tick();
-    session.tap("key:space");
+    session.tap("key:return");
     EXPECT_EQ(bolts(), 2);
     EXPECT_LE(fight->blaster_charge(), 0x800 - 0x155 + 40) << "less a volley, and a little charged since";
     EXPECT_GE(fight->blaster_charge(), 0x800 - 0x155);
     (void)session.draw(); // the fighter's view, with the blaster gauge
+}
+
+// The blaster turret: the space bar goes to it from the ship; it turns on its own while the ship
+// goes straight on; its barrels have shots to give, one coming back every so often.
+TEST(lightspeed_slice, the_blaster_turret_turns_by_itself_and_fires_from_its_barrels_in_turn) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_turret_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    auto bolts = [&] {
+        int n = 0;
+        for (int i = 0; i < fight->world().count; ++i) {
+            const auto& o = fight->world().objects[static_cast<std::size_t>(i)];
+            n += o.state() == 0x101 && o.model == 3;
+        }
+        return n;
+    };
+    const auto ship_heading = fight->world().objects[0].heading;
+    session.tap("key:space");
+    ASSERT_EQ(fight->world().viewpoint, 1);
+    EXPECT_EQ(fight->world().objects[1].heading, ship_heading);
+    for (int i = 0; i < 6; ++i)
+        session.tap("key:left");
+    EXPECT_NE(fight->world().objects[1].heading, ship_heading) << "the turret turns";
+    EXPECT_EQ(fight->world().objects[0].heading, ship_heading) << "the ship does not";
+    (void)session.draw(); // the turret's view draws
+    // At the start no barrel has a shot in it.
+    session.tick();
+    session.tap("key:return");
+    EXPECT_EQ(bolts(), 0);
+    for (int i = 0; i < 600; ++i)
+        session.tick();
+    // The new ship has two barrels, which take it in turn while the key is held, one every twelve
+    // ticks; the two empty places of the four come between them and fire nothing.
+    const auto hold = [&](bool down) {
+        session.feed({input::input_event::kind::button, "key:return", down, 0, 0});
+    };
+    int most = 0;
+    hold(true);
+    for (int i = 0; i < 12 * 8; ++i) {
+        session.tick();
+        most = std::max(most, bolts());
+    }
+    hold(false);
+    EXPECT_GE(most, 1);
+    // The turret goes on at the ship's speed, and the next view is the ship.
+    session.tap("key:space");
+    EXPECT_EQ(fight->world().viewpoint, 0);
 }
 
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
@@ -933,7 +997,8 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
         session.screens().push(game.value()->make_combat(2, 2, true));
         auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         ASSERT_NE(fight, nullptr);
-        session.tap("key:space"); // the main gun
+        session.tick();
+        session.tap("key:return"); // the main gun
         EXPECT_EQ(fight->world().phase, 2);
     }
 }

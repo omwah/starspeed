@@ -50,8 +50,9 @@ On a hit:
 
 ## The player's cannon
 
-Fires a bolt (speed 400, damage 20) from 30 units either side of the ship, aimed to cross the line of
-fire up to 800 units ahead. A bolt lives five frames, so about 250 units.
+Fires a bolt (speed 400, damage 20) from 30 units either side of the place it is fired from, aimed to
+cross the line of fire up to 800 units ahead. A bolt lives five frames, so about 250 units. It is the
+blaster turret's gun (see "The blaster turret"): the original fires it from the turret only.
 
 ## The player's weapons
 
@@ -333,9 +334,10 @@ itself is one of the things seen, and a mark on the radar. A frame of this was c
 original's pixel by pixel: apart from the colours that blink, and the radar's marks, which differ
 because the scenes do, the panel is the same.
 
-`V` looks from the next craft in flight, oldest first, and then from the ship. (In the original the
-space bar goes from the main cockpit to the blaster turret, and then to each craft flown; the
-turret is not done.) `R`, the manual's Return Chassis key, gives the craft up: it is taken out of
+The space bar changes the view (the original's way): from the ship to the blaster turret (see below),
+then to each craft in flight, oldest first, and then back to the ship. A launch goes straight to the
+craft it made.
+`R`, the manual's Return Chassis key, gives the craft up: it is taken out of
 the sky and goes back in the store. (The manual says a craft left alone flies straight on its last
 course; here it does too, until it hits something or the fight ends.)
 
@@ -350,7 +352,7 @@ view.
 fighter has two; the kamikaze none). The craft's own charge (the blaster bar at the right) is empty
 when the fight starts and gains the frame's ticks times five each frame, up to 0x800. A volley needs
 more than 0x40 in the charge and takes 0x155; the next one cannot come for twelve ticks, and after
-the view has changed (a launch, `V`, `R`) the key must be let go before it fires again. A volley is
+the view has changed (a launch, the space bar, `R`) the key must be let go before it fires again. A volley is
 one bolt per blaster, a barrel's length out from the craft, alternately from the two sides, each
 doing 10 damage (the main gun's are 20) and flying for one frame less than the main gun's. The
 manual says they cannot hurt very big ships but can destroy pinpoint targets such as turrets and
@@ -358,7 +360,29 @@ screen generators; that falls out of the damage numbers. The sight of a craft is
 from the craft, with a range of 800 (the ship's is 0x960), and it also sees the shots in the sky.
 `M` (the manual's Match Speeds) sets the craft's throttle to the speed of what is in its sights, no more than the craft's top speed. Verified against the
 original: the bolts' geometry, damage and the charge on random scenes, and the craft's sights. The rhythm of the volleys, the key release and the recharge are only tested here.
-Not done: the blaster turret, which the space bar reaches before the craft.
+
+## The blaster turret
+
+The space bar goes from the main cockpit to the blaster turret: the same screen-wide view as a craft's,
+but over the whole height of the screen and with no instruments but the radar (at x = 109) and the
+sight (range 800). The turret is the second object of the world, a part that sits at the ship's place
+(`world::viewpoint` = 1); while it is looked from it keeps its own angles instead of falling in with the
+ship's each frame, so the arrow keys turn the turret and the ship goes straight on at its own speed (the
+throttle does nothing). The ship is not drawn from it, being the place it is at; the target's brackets
+are drawn from the ship's view only, in the original, and not here either.
+
+The fire key shoots the turret's barrels, one bolt each of the cannon (damage 20, a barrel's length out
+from the turret, alternately left and right, upper and lower, meeting the line of fire where the sight
+sees something, at most 800 units out). A new ship has two of the four barrels fitted (a linkage
+and a blaster each) and the targeter's count says how a volley goes: with 1 the barrels take it in
+turn, one a press (the places of the four count, so two of four shots fire nothing), with 2 two at a
+time, with 3 all four. A barrel has up to three shots in it, none at the start; each eighth beat of
+the game's clock gives every barrel one back; a shot costs one unless the barrel has a radiator, which
+is what a new ship has. The delay between volleys is twelve ticks, as for a craft's blasters, and the key
+must be let go after the view changes. Compared with the original: the bolt from the turret (the cannon from the
+part's place and angles), and that the part keeps its angles while it is looked from. The volleys'
+rhythm, the barrel choice and the heat are tested here only. Not done: the sound, and what the
+original says about the turret on the message line.
 
 ## The other fifteen races
 
