@@ -11,7 +11,8 @@ void add_cargo_serializer(save::component_serializers& serializers) {
         [](const ship_cargo& c, const entity_index&) {
             return json{{"components", c.goods.components},
                         {"resources", c.goods.resources},
-                        {"fuel", c.fuel}};
+                        {"fuel", c.fuel},
+                        {"missiles", c.missiles}};
         },
         [](const json& j, const entity_index&) {
             ship_cargo c;
@@ -22,6 +23,7 @@ void add_cargo_serializer(save::component_serializers& serializers) {
             std::copy(comps.begin(), comps.end(), c.goods.components.begin());
             std::copy(res.begin(), res.end(), c.goods.resources.begin());
             c.fuel = j.at("fuel").get<std::int32_t>();
+            c.missiles = j.value("missiles", static_cast<std::int32_t>(full_missiles));
             return c;
         });
 }

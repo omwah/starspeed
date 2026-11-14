@@ -63,6 +63,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
     ship_ = assets_.ship;
+    missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
     for (int i = 192; i < 256; ++i)
         palette_colours_.colors[static_cast<std::size_t>(i)] =
@@ -213,6 +214,15 @@ void combat_screen::frame() {
         }
     }
     world_.events.clear();
+    // When the fight is over the unguided missiles still flying are taken back into the store.
+    if (won_ && !missiles_returned_) {
+        missiles_returned_ = true;
+        const auto flying = world_.unguided;
+        for (const int i : flying) {
+            world_.remove(i);
+            ++missiles_;
+        }
+    }
     if (stripped_)
         lost_ = true;
     if (banner_clock_ > 0)
@@ -261,14 +271,14 @@ void combat_screen::choose_next_target() {
 }
 
 void combat_screen::launch(int type) {
-    if (launch_clock_ > 0 || rounds_[static_cast<std::size_t>(type)] <= 0)
+    if (launch_clock_ > 0 || missiles_ <= 0)
         return;
     if (!world_.weapon_chosen(type))
         return;
     if (type == 1 && target_ < 0)
         return; // a homing missile needs something to follow
     if (world_.launch_missile(type, target_) >= 0) {
-        --rounds_[static_cast<std::size_t>(type)];
+        --missiles_;
         launch_clock_ = ticks_between_launches;
     }
 }
@@ -280,7 +290,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (in.pressed("ui.back")) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
-            assets_.on_end(ship_, lost_);
+            assets_.on_end(ship_, lost_, missiles_);
         return screen_action::pop();
     }
     flight::turn_rates rates;
@@ -618,8 +628,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
                         pixel = assets_.light_colours[0];
                 }
         }
-        // The crosses: all dark, then lit by what is carried (the slice's stand-in for the
-        // original's count of unguided missiles is the first weapon's rounds).
+        // The crosses: all dark, then lit by the missiles left in the store.
         {
             auto swap_colour = [&](int x, int y, int w, int h, std::uint8_t from, std::uint8_t to) {
                 for (int j = 0; j < h; ++j)
@@ -632,7 +641,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             };
             const auto lit = assets_.light_colours[2], dark = assets_.light_colours[0];
             swap_colour(crosses_x, crosses_y, crosses_w, crosses_h, lit, dark);
-            int carried = rounds_[0];
+            int carried = missiles_;
             if (carried > 0) {
                 int width = carried * 4;
                 if (carried > 5) {
@@ -758,8 +767,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
                   " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
               palette_.highlight);
     draw_text(ctx, 8, view_h + 18,
-              "MISSILES " + std::to_string(rounds_[0]) + "  HOMING " + std::to_string(rounds_[1]) +
-                  "  DECOYS " + std::to_string(rounds_[2]) + "  " + target_text(),
+              "MISSILES " + std::to_string(missiles_) + "  " + target_text(),
               palette_.text);
     if (won_)
         draw_text(ctx, 8, view_h + 30,

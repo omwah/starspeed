@@ -269,8 +269,10 @@ shows its hull. The cockpit picture also carries 55 small status lights (rectang
 read from the game's data): each starts in the lit colour and takes the dark, bright or hit colour
 as the ship's systems change. On the right panel the gun's meter is a block 12 x 21 that goes dark
 from the top as the gun is fired and waits, and a grid of crosses (20 x 10) shows the unguided
-missiles still carried, four columns to a missile, the lower row filling first. The slice has no
-unguided-missile store of its own, so it shows the first weapon's rounds.
+missiles still in the store, four columns to a missile, the lower row filling first. The store is
+one for every kind of missile (unguided, homing, decoy): a new ship has ten, each launch takes one,
+and a fight that ends gives back the unguided ones still flying. What is left stays with the ship
+between fights (`ship_cargo::missiles`); a ship lost in a fight is replaced by a new one with ten.
 
 The ship's own state is shown only by these instruments, as in the original (there is no text
 strip in the cockpit). A slider on the right panel (a 10 x 39 piece of the cockpit picture) sits at

@@ -271,6 +271,7 @@ public:
         std::shared_ptr<const content::image> cockpit;
         /// How much fuel the ship has (the gauge on the right panel; 500 is a full tank).
         int fuel = 500;
+        int missiles = 10; ///< in the ship's store (one for every kind)
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;
         /// What colours the stars are and how speed pushes them (from the game's data).
@@ -293,11 +294,12 @@ public:
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
-        std::function<void(const combat::ship_systems&, bool)> on_end;
+        std::function<void(const combat::ship_systems&, bool lost, int missiles)> on_end;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
-    const std::array<int, 3>& rounds() const { return rounds_; }
+    /// The missiles left in the ship's store (one for every kind).
+    int missiles() const { return missiles_; }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -346,7 +348,8 @@ private:
     int target_ = -1;      ///< index of the chosen enemy ship, or -1
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.
-    std::array<int, 3> rounds_{8, 8, 4};
+    int missiles_ = 10;
+    bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int launch_clock_ = 0;
     int mouse_dx_ = 0, mouse_dy_ = 0;
     void choose_next_target();

@@ -9,6 +9,7 @@ namespace starspeed::games::trade {
 struct ship_cargo {
     holdings goods;
     std::int32_t fuel = full_fuel;
+    std::int32_t missiles = full_missiles; ///< left in the ship's one store of missiles
 };
 
 /// Saves and loads `ship_cargo` (register these with the other component serializers).

@@ -24,6 +24,8 @@ constexpr int max_resource_slots = 8;
 
 /// A full fuel tank. A race offers fuel only while the tank is below this.
 constexpr int full_fuel = 500;
+/// The missiles a new ship carries; one store serves every kind.
+constexpr int full_missiles = 10;
 
 enum class category { components, resources };
 

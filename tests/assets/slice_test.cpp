@@ -12,6 +12,7 @@
 #include "games/common/combat/combat.h"
 #include "games/common/session.h"
 #include "games/common/space3d/object_renderer.h"
+#include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/embedded_dialogs.h"
 #include "games/lightspeed/lightspeed_game.h"
@@ -487,6 +488,43 @@ TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
     EXPECT_EQ(bottom(), still);
 }
 
+TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_store_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    for (int i = 0; i < 5; ++i)
+        session.tap("key:up");
+    session.tap("key:return");
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    EXPECT_EQ(fight->missiles(), 10);
+    // Four unguided ones may fly at once (a decoy is one of them), so the fifth is not made and
+    // costs nothing.
+    auto launch = [&](const char* key) {
+        session.tap(key);
+        for (int t = 0; t < 14; ++t)
+            session.tick();
+    };
+    for (int i = 0; i < 6; ++i)
+        launch(i % 2 ? "key:k" : "key:d");
+    EXPECT_EQ(fight->missiles(), 6);
+    // A homing one takes its place in the same store.
+    session.tap("key:t");
+    for (int i = 0; i < 3; ++i)
+        launch("key:g");
+    EXPECT_EQ(fight->missiles(), 3);
+}
+
 // A picture of each enemy ship model in its own colours (written when STARSPEED_SHOTS is set).
 TEST(lightspeed_slice, draws_the_brood_ships_in_their_own_colours) {
     const auto dir = lightspeed_dir();
@@ -628,7 +666,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
             }
         }
     }
-    EXPECT_LT(fight->rounds()[1], 8) << "homing missiles were launched";
+    EXPECT_LT(fight->missiles(), games::trade::full_missiles) << "missiles were launched";
     EXPECT_GT(brought_down, 0) << "the turrets bring down some of the missiles";
 }
 

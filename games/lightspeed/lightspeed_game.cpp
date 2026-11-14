@@ -479,15 +479,21 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!bracket_)
             bracket_ = load_bracket();
         a.bracket = bracket_;
-        for (const auto entity : world_.view<trade::ship_cargo>())
+        for (const auto entity : world_.view<trade::ship_cargo>()) {
             a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
+            a.missiles = world_.get<trade::ship_cargo>(entity).missiles;
+        }
         a.star_tables = star_tables_;
         a.radar_tables = radar_tables_;
         a.lights = lights_;
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
-        a.on_end = [this](const combat::ship_systems& ship, bool lost) {
+        a.on_end = [this](const combat::ship_systems& ship, bool lost, int missiles) {
             player_ship_ = lost ? new_ship_ : ship;
+            // What is left in the store goes with the ship; a new ship has a full one.
+            for (const auto entity : world_.view<trade::ship_cargo>())
+                world_.get<trade::ship_cargo>(entity).missiles =
+                    lost ? trade::full_missiles : missiles;
         };
         if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
             race >= 2 && at + a.salvage.size() <= salvage_table_.size())
