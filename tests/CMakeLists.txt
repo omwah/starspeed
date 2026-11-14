@@ -3,7 +3,7 @@ include(GoogleTest)
 add_executable(starspeed_unit_tests
   smoke/boot_smoke_test.cpp
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
-  unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp
+  unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp
   unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

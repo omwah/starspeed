@@ -37,11 +37,11 @@ foreach(path IN LISTS lightspeed_dialogs)
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
   starspeed::games::lightspeed::embedded_dialog ${lightspeed_dialog_specs})
-add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
+add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp lightspeed/lightspeed_sound.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
-                      starspeed::formats starspeed::vfs starspeed::save)
+                      starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
 
 add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/trade_components.cpp)
 add_library(starspeed::game_trade ALIAS starspeed_game_trade)

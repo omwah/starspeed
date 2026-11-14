@@ -38,7 +38,7 @@ M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in pla
 | `sim` | EnTT world, named-anchor schedule, exact fixed-step simulation |
 | `input`, `settings` | action bindings, TOML preferences |
 | `render` | `renderer` interface and the indexed 320x200 implementation |
-| `audio` | OPL2 synth on vendored ymfm, `sound_driver` interface |
+| `audio` | OPL2 synth on vendored ymfm, the AdLib sequencer, `sound_driver` interface |
 | `save` | versioned JSON saves with per-component serializers |
 | `platform` | SDL3 window, input events, gamepads, audio output |
 | `games/common` | animation interpreter, world components, trade model, UI toolkit, screens, dialog engine, session |
@@ -47,6 +47,6 @@ M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in pla
 
 Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
 
-Not done yet: flight, combat and the rest of the game rules, the original sound sequencer, the 3D model
+Not done yet: flight, combat and the rest of the game rules, the sound wiring, the 3D model
 structure, dialogue record tables, original save files (M4), Hyperspeed (M5), data and script mods (M6),
 plugins (M7).

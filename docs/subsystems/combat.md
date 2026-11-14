@@ -345,8 +345,9 @@ The flight ends by itself when the craft is gone or hits a ship that it can dama
 says which (`view_lost`, `missile_struck`) and the screen goes back to the ship. A hit also
 whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
 the same time, as in the original. The fight's end takes back the craft still in flight into the
-store. Not done: the sound cues (the launch, the hit) and the damage line of the main ship in this
-view.
+store. (The message line of the cockpit is for the ship's view only: the original draws no messages from a craft
+or the turret, so the ship's hits show there as the five edge bars alone.) Not done: the sound cues
+(the launch, the hit).
 
 **The fighter's blasters.** The fire key shoots from the craft that is flown if it has blasters (the
 fighter has two; the kamikaze none). The craft's own charge (the blaster bar at the right) is empty
@@ -381,8 +382,7 @@ the game's clock gives every barrel one back; a shot costs one unless the barrel
 is what a new ship has. The delay between volleys is twelve ticks, as for a craft's blasters, and the key
 must be let go after the view changes. Compared with the original: the bolt from the turret (the cannon from the
 part's place and angles), and that the part keeps its angles while it is looked from. The volleys'
-rhythm, the barrel choice and the heat are tested here only. Not done: the sound, and what the
-original says about the turret on the message line.
+rhythm, the barrel choice and the heat are tested here only. Not done: the sound.
 
 ## The other fifteen races
 

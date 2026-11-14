@@ -1,4 +1,4 @@
-add_library(starspeed_audio STATIC opl_synth.cpp)
+add_library(starspeed_audio STATIC opl_synth.cpp adlib_sequencer.cpp)
 add_library(starspeed::audio ALIAS starspeed_audio)
 target_include_directories(starspeed_audio PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(starspeed_audio PUBLIC starspeed_ymfm)
