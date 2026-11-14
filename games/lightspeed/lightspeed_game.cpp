@@ -386,9 +386,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
 
 namespace {
 /// A conversation scene as the original shows it: the picture, then the animation's actors drawn
-/// over it after `ticks` ticks of the animation. (The picture alone has no alien in it: the head
-/// and hands are the animation's.) The result carries the picture's palette with the animation's
-/// colours added.
+/// over it after `ticks` ticks of the animation, colour 0 of a sprite being clear. (The picture
+/// alone has no alien in it: the head and hands are the animation's.) The result carries the
+/// picture's palette with the animation's colours added.
 content::image compose_scene(const content::image& picture, const formats::pan_file& pan,
                              int ticks) {
     content::image out = picture;
@@ -418,15 +418,14 @@ content::image compose_scene(const content::image& picture, const formats::pan_f
             for (int x = 0; x < s.width; ++x) {
                 const int px = cel.x + x, py = cel.y + y;
                 const auto v = s.pixels[static_cast<std::size_t>(y * s.width + x)];
-                if (px < 0 || py < 0 || px >= out.width || py >= out.height ||
-                    (cel.transparent && v == 0))
+                if (px < 0 || py < 0 || px >= out.width || py >= out.height || v == 0)
                     continue;
                 out.pixels[static_cast<std::size_t>(py * out.width + px)] = v;
             }
     }
     return out;
 }
-constexpr int backdrop_animation_ticks = 40; // far enough in for the actors to be in place
+constexpr int backdrop_animation_ticks = 1; // the opening pose: tentacles across the body
 } // namespace
 
 std::shared_ptr<const content::image> lightspeed_game::backdrop() {
