@@ -6,6 +6,10 @@ namespace starspeed::games::screens {
 
 namespace {
 constexpr int view_w = 320, view_h = 150;
+// With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
+constexpr int screen_w = 320, screen_h = 200;
+constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
+constexpr int message_x = 76, message_y = 108; // the bar under the view that lines are put up in
 constexpr std::uint16_t key_turn =
     0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
 constexpr int ticks_per_frame =
@@ -30,17 +34,29 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
-      renderer_(*assets_.player.trig), picture_(static_cast<std::size_t>(view_w) * view_h) {
+      renderer_(*assets_.player.trig),
+      picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
     ship_ = assets_.ship;
     palette_colours_ = assets_.player.palette;
     for (int i = 192; i < 256; ++i)
         palette_colours_.colors[static_cast<std::size_t>(i)] =
             assets_.enemy_palette.colors[static_cast<std::size_t>(i)];
+    if (assets_.cockpit && assets_.cockpit->pal) {
+        // The cockpit's colours, the enemy's over the top 64 (as the player's palette has them).
+        for (int i = 0; i < 192; ++i)
+            palette_colours_.colors[static_cast<std::size_t>(i)] =
+                assets_.cockpit->pal->colors[static_cast<std::size_t>(i)];
+    }
     for (int i = 0; i < 256; ++i)
         assets_.player.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     renderer_.set_colours(assets_.player.colours);
-    renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
+    if (assets_.cockpit)
+        renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
+                              (window_x + window_x + window_w - 1) / 2,
+                              (window_y + window_y + window_h - 1) / 2});
+    else
+        renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
     attitude_.orientation = flight::identity();
     combat::spawn_player(world_);
     world_.level = assets_.level;
@@ -256,7 +272,13 @@ void combat_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
     r.clear(0, 0);
-    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    if (assets_.cockpit) {
+        std::copy(assets_.cockpit->pixels.begin(), assets_.cockpit->pixels.end(), picture_.begin());
+        // The picture has the gauge parts in the place of the view: the view is cleared.
+        for (int y = window_y; y < window_y + window_h; ++y)
+            std::fill_n(picture_.begin() + y * screen_w + window_x, window_w, std::uint8_t{0});
+    } else
+        std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     const auto& t = *assets_.player.trig;
     const auto& me = world_.objects[0];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
@@ -296,21 +318,36 @@ void combat_screen::draw(screen_context& ctx) {
             for (int bit = 0; bit < 8; ++bit)
                 animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
         const auto orientation = space3d::rotation_zyx(t, o.heading, neg(o.pitch), o.roll);
-        renderer_.draw({picture_.data(), view_w}, catalog.objects[object], w16(dx), w16(dz),
+        renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], w16(dx), w16(dz),
                        w16(-dy), orientation, animation);
     }
     content::image shot;
-    shot.width = view_w;
-    shot.height = view_h;
+    shot.width = screen_w;
+    shot.height = assets_.cockpit ? screen_h : view_h;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
-    const int cx = view_w / 2, cy = view_h / 2;
+    const int cx = assets_.cockpit ? (window_x + window_x + window_w - 1) / 2 : view_w / 2;
+    const int cy = assets_.cockpit ? (window_y + window_y + window_h - 1) / 2 : view_h / 2;
     r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
     r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);
     r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy - 8, cx, cy - 3);
     r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy + 3, cx, cy + 8);
 
+    if (assets_.cockpit) {
+        // The cockpit shows its state in its instruments (not drawn yet); a line goes in the bar
+        // under the view.
+        std::string line = banner_clock_ > 0 ? banner_ : std::string();
+        if (line.empty() && won_)
+            line = world_.phase == 3   ? "THE ENEMY HAS RETREATED"
+                   : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED"
+                                       : "ALL ENEMY SHIPS DESTROYED";
+        else if (line.empty() && lost_)
+            line = "YOUR SHIP IS STRIPPED BARE";
+        if (!line.empty())
+            draw_text(ctx, message_x, message_y, line, palette_.highlight);
+        return;
+    }
     if (banner_clock_ > 0 && !banner_.empty())
         draw_text(ctx, 8, 4, banner_, palette_.highlight);
     ui::draw_frame(r, {}, {0, view_h, 320, 50}, palette_.frame);

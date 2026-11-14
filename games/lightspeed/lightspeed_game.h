@@ -90,7 +90,10 @@ private:
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
     std::array<std::string, 11> combat_messages_;
-    std::vector<std::uint8_t> salvage_table_; ///< eight items for each race, from race 2
+    std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
+    std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
+    std::string cockpit_name_;
+    std::shared_ptr<const content::image> load_cockpit();
     combat::ship_systems new_ship_;
     combat::ship_systems player_ship_; ///< the ship as the last fight left it
     std::shared_ptr<const content::image>

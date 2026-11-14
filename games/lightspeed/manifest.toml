@@ -9,6 +9,13 @@ id = "terrain.picture"
 offset = 0x2A6
 count = 34
 
+# The cockpit's picture file name (the VGA one: a NUL-ended string in the program's data).
+[[blob_table]]
+id = "cockpit.picture"
+offset = 0xAD6
+count = 1
+stride = 0xA
+
 # The 17 species, upper-case display names, in the game's race order.
 [[string_array]]
 id = "race.name"

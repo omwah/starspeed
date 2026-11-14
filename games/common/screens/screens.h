@@ -263,6 +263,9 @@ public:
         std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
         /// The player's ship as it goes into the fight.
         combat::ship_systems ship;
+        /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
+        /// fight is drawn on a plain field with text under it.
+        std::shared_ptr<const content::image> cockpit;
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
         std::function<void(const combat::ship_systems&, bool)> on_end;
