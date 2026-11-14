@@ -59,6 +59,14 @@ id = "animation.file"
 offset = 0x4BC4
 count = 5
 
+# The animation that goes with the title backdrop: the backdrop is a conversation scene whose
+# alien is not in the picture but is drawn by this file's animation over it.
+[[blob_table]]
+id = "title.backdrop_animation"
+offset = 0x80D6
+count = 1
+stride = 0xC
+
 # The five entries of the title menu.
 [[string_array]]
 id = "menu.title"

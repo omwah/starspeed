@@ -52,9 +52,12 @@ public:
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
     bool has_save() const { return std::filesystem::exists(save_path()); }
 
+    /// The title backdrop: a conversation scene with its alien drawn in. Null if the game's files
+    /// lack it.
+    std::shared_ptr<const content::image> backdrop();
+
 private:
     lightspeed_game() = default;
-    std::shared_ptr<const content::image> backdrop();
     std::unique_ptr<ui::screen> make_chart();
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);
@@ -85,7 +88,9 @@ private:
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
     std::array<std::string, 8> combat_messages_;
-    combat::ship_systems new_ship_; ///< see `combat_screen::assets::messages`
+    combat::ship_systems new_ship_;
+    std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
+                                     ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;

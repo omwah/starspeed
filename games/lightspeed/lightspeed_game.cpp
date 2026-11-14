@@ -6,7 +6,9 @@
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/packed.h"
+#include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/animation/animation_system.h"
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
@@ -165,6 +167,13 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
     if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
         drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
+    if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
+        for (const auto c :
+             (*anim)[0]) { // the file's name: a NUL-ended string in the program's data
+            if (c == 0)
+                break;
+            backdrop_animation_.push_back(static_cast<char>(c));
+        }
     if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
         // The four lines sit at fixed places in the stretch; they are kept in the order of
         // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
@@ -375,14 +384,67 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
     return std::make_unique<screens::ship_view_screen>(*ship_assets_);
 }
 
+namespace {
+/// A conversation scene as the original shows it: the picture, then the animation's actors drawn
+/// over it after `ticks` ticks of the animation. (The picture alone has no alien in it: the head
+/// and hands are the animation's.) The result carries the picture's palette with the animation's
+/// colours added.
+content::image compose_scene(const content::image& picture, const formats::pan_file& pan,
+                             int ticks) {
+    content::image out = picture;
+    if (pan.palette && out.pal) {
+        for (int i = pan.palette->first; i <= pan.palette->last && i < 256; ++i)
+            out.pal->colors[static_cast<std::size_t>(i)] =
+                pan.palette->colors.colors[static_cast<std::size_t>(i)];
+        out.pal_first = std::min(out.pal_first, pan.palette->first);
+        out.pal_last = std::max(out.pal_last, pan.palette->last);
+    }
+    animation::animation_system scene(pan.control);
+    for (int t = 0; t < ticks; ++t) {
+        if (!scene.run_control() || !scene.advance_actors())
+            break;
+    }
+    for (const auto& cel : scene.visible()) {
+        // The cel number indexes the file's table; the sprites are stored in table order.
+        if (cel.cel >= pan.cel_table.size() || pan.cel_table[cel.cel] == 0)
+            continue;
+        std::size_t sprite = 0;
+        for (int i = 0; i < cel.cel; ++i)
+            sprite += pan.cel_table[static_cast<std::size_t>(i)] != 0;
+        if (sprite >= pan.sprites.size())
+            continue;
+        const auto& s = pan.sprites[sprite];
+        for (int y = 0; y < s.height; ++y)
+            for (int x = 0; x < s.width; ++x) {
+                const int px = cel.x + x, py = cel.y + y;
+                const auto v = s.pixels[static_cast<std::size_t>(y * s.width + x)];
+                if (px < 0 || py < 0 || px >= out.width || py >= out.height ||
+                    (cel.transparent && v == 0))
+                    continue;
+                out.pixels[static_cast<std::size_t>(py * out.width + px)] = v;
+            }
+    }
+    return out;
+}
+constexpr int backdrop_animation_ticks = 40; // far enough in for the actors to be in place
+} // namespace
+
 std::shared_ptr<const content::image> lightspeed_game::backdrop() {
     if (backdrop_)
         return backdrop_;
     // The title backdrop: the first terrain picture the program names.
     if (const auto* name = strings_.find("terrain.picture.1")) {
         if (auto bytes = files_->read(*name)) {
-            if (auto img = formats::load_pic_image(*bytes))
+            if (auto img = formats::load_pic_image(*bytes)) {
+                // The picture is a conversation scene; put its alien in.
+                if (!backdrop_animation_.empty()) {
+                    if (auto pan_bytes = files_->read(backdrop_animation_)) {
+                        if (auto pan = formats::parse_pan(*pan_bytes))
+                            *img = compose_scene(*img, *pan, backdrop_animation_ticks);
+                    }
+                }
                 backdrop_ = std::make_shared<const content::image>(std::move(*img));
+            }
         }
     }
     return backdrop_;

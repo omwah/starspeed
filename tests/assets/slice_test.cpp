@@ -692,3 +692,26 @@ TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components)
     EXPECT_TRUE(fight->won());
     EXPECT_LT(fight->ship().fitted_count() + fight->ship().armour(), before);
 }
+
+// The title backdrop is a conversation scene whose alien is drawn by an animation over the
+// picture; without it the head is missing and the middle of the picture is bare.
+TEST(lightspeed_slice, the_title_backdrop_has_the_aliens_head_in_it) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_backdrop_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    const auto backdrop = game.value()->backdrop();
+    ASSERT_NE(backdrop, nullptr);
+    int lit = 0;
+    for (int y = 10; y < 70; ++y)
+        for (int x = 130; x < 190; ++x)
+            lit += backdrop->pixels[static_cast<std::size_t>(y * backdrop->width + x)] != 0;
+    EXPECT_GT(lit, 2000) << "the head fills the middle of the top of the picture";
+}
