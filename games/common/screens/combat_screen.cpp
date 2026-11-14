@@ -11,6 +11,7 @@ constexpr int view_w = 320, view_h = 150;
 // With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
 constexpr int screen_w = 320, screen_h = 200;
 constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
+constexpr int radar_x = 0xA1, radar_y = 0x7C; // the radar's field on the cockpit
 constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
               message_clear_w = 174,
               message_clear_h = 7; // the bar under the view that lines are put up in
@@ -62,6 +63,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     else
         renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
     attitude_.orientation = flight::identity();
+    radar_ = flight::radar(assets_.radar_tables);
     stars_.scatter(star_rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
     world_.level = assets_.level;
@@ -274,6 +276,10 @@ screen_action combat_screen::update(screen_context& ctx) {
             world_.surrender();
         if (in.pressed("flight.target_next"))
             choose_next_target();
+        if (in.pressed("flight.radar_out"))
+            radar_.zoom_out();
+        if (in.pressed("flight.radar_in"))
+            radar_.zoom_in();
         if (in.down("flight.missile"))
             launch(0);
         if (in.down("flight.homing_missile"))
@@ -309,6 +315,44 @@ void combat_screen::draw_cockpit_sight(render::renderer& r) {
     line(mx + 9, my - 1, mx + 3, my - 1);
     line(mx - 1, my - 11, mx - 1, my - 5);
     line(mx - 1, my + 9, mx - 1, my + 3);
+}
+
+void combat_screen::draw_radar(render::renderer& r) {
+    // The marks go on the field under the view: a pixel or a line at a time.
+    class field final : public flight::radar_canvas {
+    public:
+        explicit field(render::renderer& target) : r_(target) {
+            view_.origin_x = radar_x, view_.origin_y = radar_y;
+            view_.max_x = flight::radar::width - 1, view_.max_y = flight::radar::height - 1;
+        }
+        void plot(int x, int y, int colour) override {
+            r_.plot(view_, {static_cast<render::color_index>(colour), render::color_op::replace}, x,
+                    y);
+        }
+        void line(int x0, int y0, int x1, int y1, int colour) override {
+            r_.line(view_, {static_cast<render::color_index>(colour), render::color_op::replace},
+                    x0, y0, x1, y1);
+        }
+
+    private:
+        render::renderer& r_;
+        render::view view_;
+    } canvas(r);
+    radar_.draw_rings(canvas);
+    const auto& me = world_.objects[0];
+    const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
+                                                   static_cast<std::uint16_t>(0 - me.pitch),
+                                                   static_cast<std::uint16_t>(0 - me.roll));
+    for (int i = 1; i < world_.count; ++i) {
+        const auto& o = world_.objects[static_cast<std::size_t>(i)];
+        if (o.state() == 0 || o.category == 7 || o.category == 0x80)
+            continue;
+        flight::radar::contact c;
+        c.dx = w16(o.x - me.x), c.dy = w16(o.y - me.y), c.dz = w16(o.z - me.z);
+        c.category = o.category;
+        c.chosen = i == target_;
+        radar_.draw_contact(canvas, *world_.env().math, camera, c);
+    }
 }
 
 void combat_screen::draw_target_bracket(render::renderer& r) {
@@ -406,6 +450,7 @@ void combat_screen::draw(screen_context& ctx) {
     if (assets_.cockpit) {
         draw_cockpit_sight(r);
         draw_target_bracket(r);
+        draw_radar(r);
     } else {
         const int cx = view_w / 2, cy = view_h / 2;
         r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);

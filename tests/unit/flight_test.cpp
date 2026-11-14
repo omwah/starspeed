@@ -2,6 +2,7 @@
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/motion.h"
 #include "games/common/flight/projection.h"
+#include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
 
 #include <cmath>
@@ -200,4 +201,47 @@ TEST(starfield, forward_flight_pushes_stars_out_and_turning_slides_them) {
     for (int i = 0; i < starfield::count; ++i)
         moved_left += field.x[static_cast<std::size_t>(i)] < before.x[static_cast<std::size_t>(i)];
     EXPECT_GT(moved_left, starfield::count / 2);
+}
+
+namespace {
+struct counting_canvas final : radar_canvas {
+    int plots = 0, lines = 0;
+    void plot(int, int, int) override { ++plots; }
+    void line(int, int, int, int, int) override { ++lines; }
+};
+} // namespace
+
+TEST(radar, rings_are_drawn_and_what_is_out_of_range_is_not_marked) {
+    radar r;
+    counting_canvas rings;
+    r.draw_rings(rings);
+    EXPECT_GT(rings.plots, 100);
+    EXPECT_EQ(rings.lines, 0);
+    EXPECT_EQ(r.level(), radar::default_level);
+    r.zoom_out();
+    r.zoom_out();
+    EXPECT_EQ(r.level(), radar::highest_level);
+    for (int i = 0; i < 5; ++i)
+        r.zoom_in();
+    EXPECT_EQ(r.level(), radar::lowest_level);
+
+    // The sine table is not needed to see a mark far beyond the range left out.
+    std::vector<std::uint8_t> table(flight_math::table_bytes);
+    for (std::size_t i = 0; i < flight_math::table_entries; ++i) {
+        const auto v =
+            static_cast<std::int16_t>(std::lround(32767 * std::sin(i * std::numbers::pi / 512)));
+        table[2 * i] = static_cast<std::uint8_t>(v & 0xFF),
+                  table[2 * i + 1] = static_cast<std::uint8_t>(v >> 8);
+    }
+    const flight_math math(table);
+    counting_canvas marks;
+    radar::contact far_away;
+    far_away.dx = 30000, far_away.category = 5;
+    r.draw_contact(marks, math, identity(), far_away);
+    EXPECT_EQ(marks.plots + marks.lines, 0);
+    radar::contact near_by;
+    near_by.dy = 1000, near_by.category = 5;
+    r.draw_contact(marks, math, identity(), near_by);
+    EXPECT_EQ(marks.plots, 3); // a ship of this kind is three pixels and a stalk
+    EXPECT_EQ(marks.lines, 1);
 }

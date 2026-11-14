@@ -31,6 +31,14 @@ offset = 0x522
 count = 1
 stride = 0x3A
 
+# The radar: the box width by kind (7 words from ...), the box height by kind (7 words from
+# ...) and how far it sees at its three levels (3 words from ...), to ....
+[[blob_table]]
+id = "cockpit.radar_tables"
+offset = 0x7EE
+count = 1
+stride = 0x22
+
 # The 17 species, upper-case display names, in the game's race order.
 [[string_array]]
 id = "race.name"

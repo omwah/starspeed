@@ -94,6 +94,7 @@ private:
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
     std::string cockpit_name_, bracket_picture_name_;
     flight::starfield::tables star_tables_;
+    flight::radar::tables radar_tables_;
     std::shared_ptr<const content::image> bracket_; ///< the target bracket, cut from a picture
     std::shared_ptr<const content::image> load_cockpit();
     std::shared_ptr<const content::image> load_bracket();

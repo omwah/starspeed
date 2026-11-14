@@ -252,6 +252,15 @@ back near the middle; the angles the ship turned slide them (yaw sideways, pitch
 roll turns them about the middle; one that crosses the edge of the field (319 x 111 pixels) wraps
 round. The stars have a random generator of their own; the original uses the fight's.
 
+### The radar
+
+`flight::radar` is the field under the view (100 x 75, at (161,124) on the cockpit): rings round the
+ship (ellipses, in three sizes by range level 6, 7 or 8; the `.` and `,` keys change it), and for
+each thing within range a mark: the thing's place through the view's matrix, tipped by a fixed
+slant, a line from the point on the flat plane under it up to it, and a mark by kind (a pixel for
+other things, a ship up to four pixels in white, shots in a different colour, friends in green). The
+chosen target has a box round its mark. The range limits and box sizes come from the game's data.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a

@@ -1,0 +1,163 @@
+#include "games/common/flight/radar.h"
+
+#include <cmath>
+
+namespace starspeed::games::flight {
+
+namespace {
+using i16 = std::int16_t;
+using i32 = std::int32_t;
+constexpr int ring_colour = 2, near_colour = 2, far_colour = 10, friend_colour = 9,
+              shot_colour = 0xD, bright = 0xF;
+// The radar is looked at from above, tipped by this much.
+constexpr std::uint16_t tilt = 0x1000;
+// The middle of the field (the game halves the last column and row).
+constexpr int middle_x = (radar::width - 1) >> 1, middle_y = (radar::height - 1) >> 1;
+
+i32 doubled_product(i16 a, i16 b) {
+    return static_cast<i32>(static_cast<std::uint32_t>(i32{a} * b) << 1);
+}
+// The integer square root of a non-negative 32-bit value, rounded down.
+int isqrt(i32 v) {
+    if (v <= 0)
+        return 0;
+    auto root = static_cast<int>(std::sqrt(static_cast<double>(v)));
+    while (static_cast<std::int64_t>(root) * root > v)
+        --root;
+    while (static_cast<std::int64_t>(root + 1) * (root + 1) <= v)
+        ++root;
+    return root;
+}
+} // namespace
+
+void radar::ellipse(radar_canvas& out, int a, int b, int cx, int cy) const {
+    // The midpoint ellipse, in two stretches (where the curve is flatter than 45 degrees, then
+    // steeper), four pixels at a time, with the game's integer steps.
+    const auto four = [&](int x, int y) {
+        out.plot(cx + x, cy + y, ring_colour);
+        if (x != 0)
+            out.plot(cx - x, cy + y, ring_colour);
+        if (y != 0)
+            out.plot(cx + x, cy - y, ring_colour);
+        if (x != 0 && y != 0)
+            out.plot(cx - x, cy - y, ring_colour);
+    };
+    const i32 a2 = a * a, b2 = b * b;
+    const i32 root = isqrt(a2 + b2);
+    {
+        const int limit = static_cast<i16>(root ? a2 / root : 0);
+        i32 d = a2 + 2 * (b2 - b * a2);
+        int x = 0, y = b;
+        while (x <= limit) {
+            four(x, y);
+            if (d < 0) {
+                d += x * 4 * b2 + 6 * b2;
+                ++x;
+            } else {
+                d += x * 4 * b2 - y * 4 * a2 + 6 * b2 + 4 * a2;
+                ++x;
+                --y;
+            }
+        }
+    }
+    {
+        const int limit = static_cast<i16>(root ? b2 / root : 0);
+        i32 d = b2 + 2 * (a2 - a * b2);
+        int x = a, y = 0;
+        while (y <= limit) {
+            four(x, y);
+            if (d < 0) {
+                d += y * 4 * a2 + 6 * a2;
+                ++y;
+            } else {
+                d += y * 4 * a2 - x * 4 * b2 + 6 * a2 + 4 * b2;
+                ++y;
+                --x;
+            }
+        }
+    }
+}
+
+void radar::draw_rings(radar_canvas& out) const {
+    const int cx = middle_x, cy = middle_y;
+    if (level_ == 8) {
+        ellipse(out, 0x28, 10, cx, cy + 4);
+        ellipse(out, 0x10, 4, cx, cy + 1);
+    } else if (level_ == 7) {
+        ellipse(out, 0x2C, 0xB, cx, cy + 4);
+        ellipse(out, 0x14, 5, cx, cy + 2);
+        ellipse(out, 8, 2, cx, cy + 1);
+    } else {
+        ellipse(out, 0x30, 0xC, cx, cy + 4);
+        ellipse(out, 0x18, 6, cx, cy + 2);
+    }
+    out.plot(cx, cy, ring_colour);
+}
+
+void radar::draw_contact(radar_canvas& out, const flight_math& math, const matrix& camera,
+                         const contact& c) const {
+    const int level_index = level_ - lowest_level;
+    const auto flat = static_cast<i16>(flight_math::distance(c.dz, c.dy));
+    const auto reach = static_cast<i16>(flight_math::distance(c.dx, flat));
+    if (tables_.range[static_cast<std::size_t>(level_index)] < reach)
+        return;
+    // The position through the camera, then tipped about the sideways axis.
+    const i16 v[3] = {c.dx, c.dz, c.dy};
+    i32 p[3];
+    for (int k = 0; k < 3; ++k) {
+        std::uint32_t sum = 0;
+        for (int r = 0; r < 3; ++r)
+            sum += static_cast<std::uint32_t>(
+                doubled_product(v[r], camera[static_cast<std::size_t>(3 * r + k)]));
+        p[k] = static_cast<i32>(sum);
+    }
+    const auto hi = [](i32 v32) { return static_cast<i16>(static_cast<std::uint32_t>(v32) >> 16); };
+    const i16 across = hi(p[0]), up = hi(p[1]), depth = hi(p[2]);
+    const i32 rise = doubled_product(depth, math.sin(tilt));
+    const i16 elevation = hi(rise);
+    const i16 tipped =
+        hi(static_cast<i32>(static_cast<std::uint32_t>(rise) +
+                            static_cast<std::uint32_t>(doubled_product(up, math.cos(tilt)))));
+    const int x = (across >> level_) + middle_x;
+    const int middle = middle_y;
+    // A mark's height on the field: the position along the slant, less a quarter (the field is
+    // squashed).
+    const auto lower = [&](i16 v32hi) {
+        const int shifted = (-v32hi) >> (((0 < v32hi) + level_) & 0x1F);
+        return static_cast<int>(static_cast<i16>(shifted - ((shifted >> 2) - middle)));
+    };
+    int colour = (-tipped) >> (((0 < tipped) + level_) & 0x1F) < 1 ? far_colour : near_colour;
+    const int y1 = lower(tipped), y2 = lower(elevation);
+    bool mark = true;
+    if (c.category == 1) {
+        colour = friend_colour;
+    } else {
+        out.line(x, y1, x, y2, colour);
+        if (c.category == 2) {
+            colour = shot_colour;
+        } else if (c.category >= 3 && c.category <= 6) {
+            if (c.category == 6)
+                out.plot(x + 1, y1 - 1, bright);
+            if (c.category >= 5)
+                out.plot(x, y1 - 1, bright);
+            if (c.category >= 4)
+                out.plot(x + 1, y1, bright);
+            colour = bright;
+        } else {
+            mark = false; // nothing else is marked (but the box below)
+        }
+    }
+    if (mark)
+        out.plot(x, y1, colour);
+    if (c.chosen) {
+        const auto cat = static_cast<std::size_t>(c.category);
+        const int left = x - 2, right = tables_.box_width[cat % 7] + x + 2;
+        const int bottom = y1 + 2, top = (y1 - tables_.box_height[cat % 7]) - 2;
+        out.line(left, top, right, top, bright);
+        out.line(right, top, right, bottom, bright);
+        out.line(right, bottom, left, bottom, bright);
+        out.line(left, bottom, left, top, bright);
+    }
+}
+
+} // namespace starspeed::games::flight
