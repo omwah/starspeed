@@ -1,6 +1,8 @@
 include(embed_manifests)
 starspeed_embed_manifests(${CMAKE_CURRENT_BINARY_DIR}/embedded_manifests.cpp
-  lightspeed-1990=${PROJECT_SOURCE_DIR}/games/lightspeed/manifest.toml)
+  lightspeed-1990=${PROJECT_SOURCE_DIR}/games/lightspeed/manifest.toml
+  hyperspeed-1991=${PROJECT_SOURCE_DIR}/games/hyperspeed/manifest.toml
+  hyperspeed-gog=${PROJECT_SOURCE_DIR}/games/hyperspeed/manifest.toml)
 
 add_library(starspeed_import STATIC detect.cpp manifest.cpp exporter.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_manifests.cpp)
 add_library(starspeed::import ALIAS starspeed_import)

@@ -182,7 +182,9 @@ core::result<import_manifest> shipped_manifest(std::string_view build_id) {
                                          std::string(build_id) + "' yet");
     }
     auto m = parse_import_manifest(text);
-    if (m && m->build != build_id) {
+    // (A manifest may be for a family of builds that share a program file: "hyperspeed" serves
+    // "hyperspeed-1991" and "hyperspeed-gog".)
+    if (m && m->build != build_id && !build_id.starts_with(m->build + "-")) {
         return fail(errc::bad_format, "shipped manifest for '" + std::string(build_id) +
                                           "' names build '" + m->build + "'");
     }

@@ -1,5 +1,5 @@
 add_executable(starspeed starspeed/main.cpp)
-target_link_libraries(starspeed PRIVATE starspeed::game_lightspeed starspeed::settings starspeed::sim starspeed::formats)
+target_link_libraries(starspeed PRIVATE starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::settings starspeed::sim starspeed::formats)
 if(TARGET starspeed::platform)
   target_link_libraries(starspeed PRIVATE starspeed::platform)
   target_compile_definitions(starspeed PRIVATE STARSPEED_HAVE_SDL)

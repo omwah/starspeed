@@ -1,6 +1,7 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
 #include "games/common/screens/intro_screen.h"
+#include "games/common/screens/slide_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/survey/survey.h"
@@ -588,4 +589,42 @@ TEST(intro_screen, a_key_cuts_a_hold_short_and_the_end_pops_the_screen) {
     for (int i = 0; i < 145 && s.screens().top() == intro; ++i)
         s.tick();
     EXPECT_NE(s.screens().top(), intro); // popped: the title is on top again
+}
+
+TEST(slide_screen, each_picture_comes_a_frame_after_its_colours_and_the_show_ends_after_the_last_hold) {
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
+    const auto a = solid_picture(1), b = solid_picture(2), c = solid_picture(3);
+    s.screens().push(std::make_unique<screens::slide_screen>(std::vector{a, b, c}));
+    auto* show = dynamic_cast<screens::slide_screen*>(s.screens().top());
+    ASSERT_NE(show, nullptr);
+    const auto tick_to = [&](int n) {
+        for (int i = 0; i < n; ++i)
+            s.tick();
+    };
+    EXPECT_EQ(&show->shown(), a.get());
+    tick_to(130);
+    EXPECT_EQ(&show->colours(), b.get()); // the second picture's colours, on the first picture
+    EXPECT_EQ(&show->shown(), a.get());
+    tick_to(1);
+    EXPECT_EQ(&show->shown(), b.get());
+    tick_to(120);
+    EXPECT_EQ(&show->colours(), c.get());
+    EXPECT_EQ(&show->shown(), b.get());
+    tick_to(1);
+    EXPECT_EQ(&show->shown(), c.get());
+    EXPECT_FALSE(show->finished());
+    tick_to(120);
+    EXPECT_TRUE(show->finished());
+    EXPECT_NE(s.screens().top(), show); // popped
+}
+
+TEST(slide_screen, a_key_ends_the_show) {
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
+    s.screens().push(std::make_unique<screens::slide_screen>(std::vector{solid_picture(1), solid_picture(2)}));
+    auto* show = dynamic_cast<screens::slide_screen*>(s.screens().top());
+    s.tick();
+    s.tap("key:space");
+    EXPECT_NE(s.screens().top(), show);
 }

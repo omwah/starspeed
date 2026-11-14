@@ -1,0 +1,25 @@
+# Where Hyperspeed keeps its data tables, for the import step. Its builds
+# have the same program file. Offsets are in the program's default
+# data segment. This file holds locations only; the data itself is read from the user's own copy.
+build = "hyperspeed"
+
+# The first screens of the game: the names of the pictures it shows, one after the other
+# (NUL-ended strings; the first two are ten bytes apart, the last follows them).
+[[blob_table]]
+id = "intro.pictures"
+offset = 0x4C70
+count = 2
+stride = 0xA
+
+[[blob_table]]
+id = "intro.presents"
+offset = 0x4C83
+count = 1
+stride = 0xD
+
+# The animation scripts the opening plays: near pointers to NUL-ended file names (the VGA names
+# first, then the EGA ones).
+[[string_array]]
+id = "intro.animation"
+offset = 0x4BFE
+count = 8

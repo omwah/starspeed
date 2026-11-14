@@ -155,11 +155,19 @@ TEST(shipped_manifest, exists_for_lightspeed_and_parses) {
     EXPECT_FALSE(m->string_arrays.empty());
 }
 
+TEST(shipped_manifest, serves_both_hyperspeed_releases_from_one_file) {
+    for (const char* id : {"hyperspeed-1991", "hyperspeed-gog"}) {
+        auto m = import::shipped_manifest(id);
+        ASSERT_TRUE(m) << m.error().message;
+        EXPECT_EQ(m->build, "hyperspeed");
+        EXPECT_FALSE(m->blob_tables.empty());
+    }
+}
+
 TEST(shipped_manifest, is_reported_missing_for_builds_without_one) {
-    auto m = import::shipped_manifest("hyperspeed-gog");
+    auto m = import::shipped_manifest("no-such-build");
     ASSERT_FALSE(m);
     EXPECT_EQ(m.error().code, errc::not_found);
-    EXPECT_FALSE(import::shipped_manifest("no-such-build"));
 }
 
 TEST(extract_content, reads_blob_tables_as_raw_rows) {

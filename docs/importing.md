@@ -43,7 +43,8 @@ fields = [
 
 Field types: `u8 i8 u16 i16 u32 i32 cstring_ptr`. Every pointer and record is
 bounds-checked when read; a manifest that does not match the file is an error
-that names the entry. Hyperspeed's manifest is not written yet.
+that names the entry. Hyperspeed's manifest (one file, for both releases) holds only what its
+opening needs so far.
 
 ## Exporting a content pack
 

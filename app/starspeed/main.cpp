@@ -9,7 +9,9 @@
 #include "formats/modern/png.h"
 #include "games/common/session.h"
 #include "audio/opl_synth.h"
+#include "games/hyperspeed/hyperspeed_game.h"
 #include "games/lightspeed/lightspeed_game.h"
+#include "import/detect.h"
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
 #include "sim/simulation.h"
@@ -169,10 +171,25 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
-    auto game = games::lightspeed::lightspeed_game::load(files, o.save_dir);
-    if (!game) {
-        std::fprintf(stderr, "%s\n", game.error().message.c_str());
-        return 1;
+    // Which game it is: Hyperspeed has only its opening so far.
+    const auto detected = import::detect_game(files);
+    const bool hyperspeed = detected && detected->build->game == import::game_id::hyperspeed;
+    std::unique_ptr<games::lightspeed::lightspeed_game> game;
+    std::unique_ptr<games::hyperspeed::hyperspeed_game> hyper;
+    if (hyperspeed) {
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files);
+        if (!loaded) {
+            std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
+            return 1;
+        }
+        hyper = std::move(*loaded);
+    } else {
+        auto loaded = games::lightspeed::lightspeed_game::load(files, o.save_dir);
+        if (!loaded) {
+            std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
+            return 1;
+        }
+        game = std::move(*loaded);
     }
 
     auto bindings = games::ui::default_bindings();
@@ -186,17 +203,26 @@ int main(int argc, char** argv) {
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
-    games::session session(game.value()->font(), std::move(bindings));
-    session.screens().push(game.value()->make_title_screen());
+    games::session session(hyper ? hyper->font() : game->font(), std::move(bindings));
+    session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
     if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
-        if (auto opening = game.value()->make_opening())
-            session.screens().push(std::move(opening));
-        if (auto intro = game.value()->make_intro())
-            session.screens().push(std::move(intro));
+        if (hyper) {
+            if (auto intro = hyper->make_intro())
+                session.screens().push(std::move(intro));
+        } else {
+            if (auto opening = game->make_opening())
+                session.screens().push(std::move(opening));
+            if (auto intro = game->make_intro())
+                session.screens().push(std::move(intro));
+        }
+    }
+    if (o.fight_race != 0 && hyper) {
+        std::fprintf(stderr, "Hyperspeed has no fights yet\n");
+        return 1;
     }
     if (o.fight_race != 0) {
-        auto fight = game.value()->make_combat(o.fight_race, o.fight_level, o.approach);
+        auto fight = game->make_combat(o.fight_race, o.fight_level, o.approach);
         if (!fight) {
             std::fprintf(stderr, "no practice fight against race %d here\n", o.fight_race);
             return 1;
@@ -212,14 +238,17 @@ int main(int argc, char** argv) {
     // outlive the platform, which pulls from the synth.)
     audio::opl_synth synth;
     std::string sound_error;
-    auto sound = games::lightspeed::make_sound_driver(
-        files, synth,
-        std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)),
-        sound_error);
-    if (!sound)
-        std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
-    else
-        session.set_sound(sound.get());
+    std::unique_ptr<audio::sound_driver> sound;
+    if (!hyper) { // (Hyperspeed's sound driver is not written yet.)
+        sound = games::lightspeed::make_sound_driver(
+            files, synth,
+            std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)),
+            sound_error);
+        if (!sound)
+            std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
+        else
+            session.set_sound(sound.get());
+    }
 
     platform::platform_config pc;
     pc.title = "starspeed";
