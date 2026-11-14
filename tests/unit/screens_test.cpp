@@ -1,5 +1,6 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
+#include "games/common/screens/animation_screen.h"
 #include "games/common/screens/intro_screen.h"
 #include "games/common/screens/slide_screen.h"
 #include "games/common/screens/screens.h"
@@ -624,6 +625,59 @@ TEST(slide_screen, a_key_ends_the_show) {
     s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
     s.screens().push(std::make_unique<screens::slide_screen>(std::vector{solid_picture(1), solid_picture(2)}));
     auto* show = dynamic_cast<screens::slide_screen*>(s.screens().top());
+    s.tick();
+    s.tap("key:space");
+    EXPECT_NE(s.screens().top(), show);
+}
+
+TEST(animation_screen, steps_land_on_every_second_tick_of_the_pc_clock_and_the_end_of_the_script_ends_it) {
+    // A picture and a script that waits three calls and ends.
+    formats::pan_file pan;
+    pan.max_x = 3, pan.max_y = 3;
+    content::image bg;
+    bg.width = bg.height = 4;
+    bg.pixels.assign(16, 1);
+    pan.background = bg;
+    pan.control = {0x05, 0x00, 0x03, 0x00, 0x02, 0x15};
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
+    s.screens().push(std::make_unique<screens::animation_screen>(std::make_shared<const formats::pan_file>(pan)));
+    auto* show = dynamic_cast<screens::animation_screen*>(s.screens().top());
+    ASSERT_NE(show, nullptr);
+    EXPECT_EQ(show->steps(), 1);
+    // (A tick of the PC's clock is 3.84 ticks of the game's: the clock reaches 1 at tick 4, 3 at
+    // tick 12, 5 at tick 20.)
+    const auto tick_to = [&](int n) {
+        for (int i = 0; i < n; ++i)
+            s.tick();
+    };
+    tick_to(3);
+    EXPECT_EQ(show->steps(), 1);
+    tick_to(1);
+    EXPECT_EQ(show->steps(), 2);
+    tick_to(7);
+    EXPECT_EQ(show->steps(), 2);
+    tick_to(1);
+    EXPECT_EQ(show->steps(), 3);
+    tick_to(7);
+    EXPECT_FALSE(show->finished());
+    tick_to(1);
+    EXPECT_TRUE(show->finished());
+    EXPECT_NE(s.screens().top(), show); // popped
+}
+
+TEST(animation_screen, a_key_ends_it) {
+    formats::pan_file pan;
+    pan.max_x = 3, pan.max_y = 3;
+    content::image bg;
+    bg.width = bg.height = 4;
+    bg.pixels.assign(16, 1);
+    pan.background = bg;
+    pan.control = {0x14}; // halt
+    session s{make_font(), ui::default_bindings()};
+    s.screens().push(std::make_unique<screens::title_screen>("T", std::vector<screens::title_screen::entry>{}));
+    s.screens().push(std::make_unique<screens::animation_screen>(std::make_shared<const formats::pan_file>(pan)));
+    auto* show = dynamic_cast<screens::animation_screen*>(s.screens().top());
     s.tick();
     s.tap("key:space");
     EXPECT_NE(s.screens().top(), show);

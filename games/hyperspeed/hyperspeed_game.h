@@ -22,8 +22,10 @@ public:
 
     /// What the game stops at when the opening is over (the real title is not done).
     std::unique_ptr<ui::screen> make_title_screen();
-    /// The opening, to go over the title screen: the logos. Null if the pictures are not there.
+    /// The first part of the opening: the logos. Null if the pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
+    /// The part after the logos: the title's animation. Null if its file is not there.
+    std::unique_ptr<ui::screen> make_title_animation();
 
 private:
     hyperspeed_game() = default;
@@ -31,6 +33,7 @@ private:
     const vfs::vfs* files_ = nullptr;
     content::font font_;
     std::vector<std::string> logos_; ///< the pictures the game opens with
+    std::string title_animation_;    ///< the animation file that follows them
 };
 
 } // namespace starspeed::games::hyperspeed

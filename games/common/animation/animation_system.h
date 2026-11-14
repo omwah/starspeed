@@ -115,6 +115,10 @@ public:
     /// The actors to draw now (active, not hidden, with a cel), in actor order.
     std::vector<placed_cel> visible() const;
 
+    /// The actors the control script has just hidden (active, hidden, with a cel). The original
+    /// draws these into the background for good (and shows them again from the next tick on).
+    std::vector<placed_cel> hidden() const;
+
     /// Values the control script raised since the last call, in the order
     /// the game receives them (the most recent first).
     std::vector<std::int16_t> take_events();

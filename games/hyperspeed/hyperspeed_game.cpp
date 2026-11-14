@@ -2,7 +2,9 @@
 
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
+#include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/screens/animation_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/slide_screen.h"
 #include "import/detect.h"
@@ -54,6 +56,10 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
                 if (auto name = name_of(row); !name.empty())
                     g->logos_.push_back(std::move(name));
 
+    // The animations the opening plays: the fourth of the VGA names is the title's.
+    if (const auto* name = content->strings.find("intro.animation.3"))
+        g->title_animation_ = *name;
+
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = files.read("space.fnt");
     if (!fnt_bytes)
@@ -87,6 +93,19 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
         pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
     }
     return std::make_unique<screens::slide_screen>(std::move(pictures));
+}
+
+std::unique_ptr<ui::screen> hyperspeed_game::make_title_animation() {
+    if (title_animation_.empty())
+        return nullptr;
+    auto bytes = files_->read(title_animation_);
+    if (!bytes)
+        return nullptr;
+    auto pan = formats::parse_pan(*bytes);
+    if (!pan || !pan->background)
+        return nullptr;
+    return std::make_unique<screens::animation_screen>(
+        std::make_shared<const formats::pan_file>(std::move(*pan)));
 }
 
 } // namespace starspeed::games::hyperspeed

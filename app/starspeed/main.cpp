@@ -208,6 +208,8 @@ int main(int argc, char** argv) {
     if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
+            if (auto animation = hyper->make_title_animation())
+                session.screens().push(std::move(animation));
             if (auto intro = hyper->make_intro())
                 session.screens().push(std::move(intro));
         } else {

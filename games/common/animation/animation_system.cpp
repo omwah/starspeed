@@ -376,6 +376,22 @@ std::vector<placed_cel> animation_system::visible() const {
     return out;
 }
 
+std::vector<placed_cel> animation_system::hidden() const {
+    std::vector<placed_cel> out;
+    for (int i = 0; i < max_actors; ++i) {
+        const actor& a = actors_[static_cast<std::size_t>(i)];
+        if (!a.active || !a.hidden || a.cel == 0xFF)
+            continue;
+        placed_cel p;
+        p.actor = i;
+        p.cel = a.cel;
+        place_actor(a, p.x, p.y);
+        p.transparent = a.transparent;
+        out.push_back(p);
+    }
+    return out;
+}
+
 std::vector<std::int16_t> animation_system::take_events() {
     std::vector<std::int16_t> out(events_.rbegin(), events_.rend());
     events_.clear();

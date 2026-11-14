@@ -16,17 +16,23 @@ class animated_scene {
 public:
     animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan);
 
-    /// One tick of the animation. The control script is started over when it ends, so the scene
-    /// never runs dry.
+    /// One tick of the animation. By default the control script is started over when it ends, so
+    /// the scene never runs dry; after `play_once` it stops there instead.
     void step();
+    void play_once() { looping_ = false; }
+    /// Whether the control script has reached its end (only for a scene that plays once).
+    bool finished() const { return finished_; }
     /// The scene as it is now.
     const content::image& image() const { return frame_; }
 
 private:
     void redraw();
+    void draw_cel(content::image& target, const animation::placed_cel& cel) const;
     content::image picture_, frame_;
     std::shared_ptr<const formats::pan_file> pan_;
     animation::animation_system system_;
+    bool looping_ = true;
+    bool finished_ = false;
 };
 
 } // namespace starspeed::games::screens

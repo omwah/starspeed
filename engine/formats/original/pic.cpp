@@ -29,10 +29,17 @@ core::result<content::image> decode_image_block(byte_view body, bool four_bit) {
     const std::size_t n = static_cast<std::size_t>(width) * height;
     img.pixels.assign(n, 0); // a short stream leaves the rest transparent
     if (four_bit) {
-        for (std::size_t i = 0; i < raw->size() && 2 * i < n; ++i) {
-            img.pixels[2 * i] = (*raw)[i] & 0x0F;
-            if (2 * i + 1 < n)
-                img.pixels[2 * i + 1] = (*raw)[i] >> 4;
+        // Two pixels to a byte (the low nibble first), and each row is a whole number of bytes: a
+        // row of odd width ends with half a byte of padding.
+        const std::size_t row_pixels = (static_cast<std::size_t>(width) + 1) & ~std::size_t{1};
+        for (std::size_t i = 0; i < raw->size(); ++i) {
+            for (std::size_t half = 0; half < 2; ++half) {
+                const std::size_t at = 2 * i + half;
+                const std::size_t x = at % row_pixels, y = at / row_pixels;
+                if (row_pixels && x < static_cast<std::size_t>(width) && y < static_cast<std::size_t>(height))
+                    img.pixels[y * static_cast<std::size_t>(width) + x] =
+                        half == 0 ? (*raw)[i] & 0x0F : (*raw)[i] >> 4;
+            }
         }
     } else {
         std::copy_n(raw->begin(), std::min(n, raw->size()), img.pixels.begin());
