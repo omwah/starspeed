@@ -75,6 +75,37 @@ void starfield::step(const flight_math& math, core::rng& rng, const tables& t, c
     }
 }
 
+std::array<starfield::run, starfield::count>
+starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, int field_width,
+                   int field_height, int window_width, int window_height) {
+    const i16 push = t.speeds[static_cast<std::size_t>((speed + 9) / 10) % t.speeds.size()];
+    const i16 across = static_cast<i16>(static_cast<i16>(field_width << 6) / 2);
+    const i16 down = static_cast<i16>(static_cast<i16>(field_height << 6) / 2);
+    std::array<run, count> out{};
+    for (int i = 0; i < count; ++i) {
+        const auto k = static_cast<std::size_t>(i);
+        auto& r = out[k];
+        r.to_x = x[k], r.to_y = y[k];
+        if (push != 0) {
+            const auto go_out = [&] {
+                const i16 share = static_cast<i16>(
+                    static_cast<i16>((push << (depth[k] & 0x1F)) * frame_ticks) / 12 + 1);
+                r.to_x = static_cast<i16>(x[k] + x[k] / share);
+                r.to_y = static_cast<i16>(y[k] + y[k] / share);
+            };
+            go_out();
+            if (outside(x[k], across) || outside(y[k], down)) {
+                x[k] = random_spot(rng, (window_width + 1) >> 1);
+                y[k] = random_spot(rng, (window_height + 1) >> 1);
+                go_out();
+            }
+        }
+        r.from_x = x[k], r.from_y = y[k];
+        x[k] = r.to_x, y[k] = r.to_y;
+    }
+    return out;
+}
+
 starfield::star starfield::at(int i) const {
     const auto k = static_cast<std::size_t>(i);
     return {pixels(x[k]), pixels(y[k]), colour[k]};

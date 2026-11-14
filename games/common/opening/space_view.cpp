@@ -9,6 +9,152 @@ namespace {
 // The order the original draws the bodies in (what is behind goes first).
 constexpr std::array<int, 5> draw_order{space_scene::fifth, space_scene::first, space_scene::second,
                                         space_scene::third, space_scene::fourth};
+
+using i16 = std::int16_t;
+constexpr int xmax = space_scene::screen_width - 1, ymax = space_scene::screen_height - 1;
+
+// A line as the original's driver draws it: stepped along the longer way with an error that
+// decides when the shorter one steps too. It lies inside the screen.
+void draw_whole_line(std::span<std::uint8_t> pixels, int x0, int y0, int x1, int y1,
+                     std::uint8_t colour) {
+    constexpr int width = space_scene::screen_width;
+    if (x0 > x1) {
+        std::swap(x0, x1);
+        std::swap(y0, y1);
+    }
+    int at = y0 * width + x0;
+    const auto put = [&](int i) { pixels[static_cast<std::size_t>(i)] = colour; };
+    if (x0 == x1 && y0 == y1) {
+        put(at);
+        return;
+    }
+    int major = 1, minor = width;
+    int dmaj = x1 - x0, dy = y1 - y0;
+    if (dy < 0) {
+        minor = -width;
+        dy = -dy;
+    }
+    int dmin = dy;
+    int straight = major + minor;
+    if (dmaj < dmin) {
+        std::swap(major, minor);
+        std::swap(dmaj, dmin);
+    }
+    if (dmaj != dmin) {
+        if (dmaj == 0)
+            straight = minor;
+        else if (dmin == 0)
+            straight = major;
+        else {
+            int err = -((dmaj + 1) >> 1);
+            for (int n = dmaj;;) {
+                put(at);
+                if (--n < 0)
+                    return;
+                at += major;
+                err += dmin;
+                if (err >= 0) {
+                    err -= dmaj;
+                    at += minor;
+                }
+            }
+        }
+    }
+    for (int n = (dmaj | dmin) + 1; n; --n) {
+        put(at);
+        at += straight;
+    }
+}
+
+// Which sides of the screen a point is past (8 left, 1 right, 4 above, 2 below).
+int outcode(int x, int y) {
+    return (x < 0 ? 8 : 0) | (x > xmax ? 1 : 0) | (y < 0 ? 4 : 0) | (y > ymax ? 2 : 0);
+}
+
+// n * m / d, rounded as the original rounds it (half away from zero, with a divide that
+// overflows giving +-0x7F00).
+i16 round_mul_div(i16 n, i16 m, i16 d, i16 half_d) {
+    const std::int32_t product = static_cast<std::int32_t>(n) * m;
+    const auto sign = static_cast<std::uint8_t>(static_cast<std::uint32_t>(product) >> 24);
+    i16 q, r;
+    const std::int64_t quotient = d ? static_cast<std::int64_t>(product) / d : 0;
+    if (d == 0 || quotient > 0x7FFF || quotient < -0x8000) {
+        q = static_cast<i16>(((static_cast<std::uint32_t>(product) >> 16) ^ static_cast<std::uint16_t>(d)) & 0x8000
+                                 ? -0x7F00
+                                 : 0x7F00);
+        r = 0;
+    } else {
+        q = static_cast<i16>(quotient);
+        r = static_cast<i16>(product - static_cast<std::int64_t>(q) * d);
+    }
+    if (static_cast<std::int8_t>(sign ^ static_cast<std::uint8_t>(static_cast<std::uint16_t>(d) >> 8)) < 0) {
+        r = static_cast<i16>(-r);
+        q = static_cast<i16>(q - 1);
+    }
+    const i16 t = static_cast<i16>(r - half_d);
+    if (static_cast<std::int8_t>(static_cast<std::uint8_t>(static_cast<std::uint16_t>(t) >> 8) ^ sign) >= 0)
+        q = static_cast<i16>(q + 1);
+    return q;
+}
+
+// A line cut to the screen, with the original's arithmetic for where it meets an edge, and drawn.
+void draw_line(std::span<std::uint8_t> pixels, int ax, int ay, int bx, int by, std::uint8_t colour) {
+    i16 x0 = static_cast<i16>(ax), y0 = static_cast<i16>(ay), x1 = static_cast<i16>(bx), y1 = static_cast<i16>(by);
+    i16 cx = x0, dy0 = y0, si = x1, di = y1;
+    int code0 = outcode(cx, dy0), al = outcode(si, di);
+    if (al == 0) {
+        if (code0 == 0) {
+            draw_whole_line(pixels, x0, y0, x1, y1, colour);
+            return;
+        }
+        std::swap(cx, si);
+        std::swap(dy0, di);
+        std::swap(al, code0);
+        x0 = cx;
+        y0 = dy0;
+    }
+    if (code0 & al)
+        return;
+    i16 bp = dy0;
+    // The distances along the line (both halved when either is too big for 16 bits).
+    std::int32_t dx32 = static_cast<std::int32_t>(si) - cx, dy32 = static_cast<std::int32_t>(di) - bp;
+    if (dx32 != static_cast<i16>(dx32) || dy32 != static_cast<i16>(dy32)) {
+        dx32 >>= 1;
+        dy32 >>= 1;
+    }
+    const i16 dx = static_cast<i16>(dx32), dy = static_cast<i16>(dy32);
+    const i16 half_dx = static_cast<i16>(dx >> 1), half_dy = static_cast<i16>(dy >> 1);
+    for (;;) {
+        i16 x, y;
+        bool via_y = true;
+        if (al & 9) {
+            x = si < 0 ? 0 : static_cast<i16>(xmax);
+            y = static_cast<i16>(round_mul_div(static_cast<i16>(x - cx), dy, dx, half_dx) + bp);
+            via_y = y < 0 || y > ymax;
+            if (via_y)
+                y = y < 0 ? 0 : (di > ymax ? static_cast<i16>(ymax) : 0);
+        } else {
+            y = di > ymax ? static_cast<i16>(ymax) : 0;
+        }
+        if (via_y) {
+            x = static_cast<i16>(round_mul_div(static_cast<i16>(y - bp), dx, dy, half_dy) + cx);
+            if (x < 0 || x > xmax)
+                return;
+        }
+        if (code0 == 0) {
+            y1 = y;
+            x1 = x;
+            draw_whole_line(pixels, x0, y0, x1, y1, colour);
+            return;
+        }
+        y0 = y;
+        x0 = x;
+        std::swap(cx, si);
+        std::swap(bp, di);
+        al = code0;
+        code0 = 0;
+    }
+}
 } // namespace
 
 space_view::space_view(const space3d::trig& trig) : trig_(&trig), renderer_(trig) {
@@ -25,6 +171,11 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
                       std::span<std::uint8_t> pixels) {
     constexpr int width = space_scene::screen_width, height = space_scene::screen_height;
     std::fill(pixels.begin(), pixels.begin() + width * height, std::uint8_t{0});
+    // The streaks of the frame before are still on the screen.
+    for (const auto& line : scene.streaks)
+        draw_line(pixels, line.x0 + space_scene::centre_x, line.y0 + space_scene::centre_y,
+                  line.x1 + space_scene::centre_x, line.y1 + space_scene::centre_y,
+                  static_cast<std::uint8_t>(line.colour));
     // The stars: each is a pixel, measured from the middle of the screen.
     for (int i = 0; i < flight::starfield::count; ++i) {
         const auto star = scene.stars.at(i);

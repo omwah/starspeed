@@ -153,6 +153,20 @@ void space_scene::move_stars() {
     stars.step(*env_.math, *env_.rng, *env_.star_tables, m, screen_width - 1, screen_height - 1);
 }
 
+void space_scene::streak_stars() {
+    // Each star goes on out from the middle by the same share as in an ordinary frame (with the
+    // table the original keeps for this), and a line joins where it was to where it is.
+    const auto moves = stars.run_out(*env_.rng, *env_.star_tables, objects.objects[eye].speed,
+                                     env_.frame_rate, screen_width - 1, screen_height - 1,
+                                     screen_width - 1, screen_height - 1);
+    const auto pixels = [](i16 v) { return v < 0 ? -((-v) >> 6) : (v >> 6); };
+    for (int i = 0; i < flight::starfield::count; ++i) {
+        const auto& m = moves[static_cast<std::size_t>(i)];
+        streaks.push_back({pixels(m.from_x), pixels(m.from_y), pixels(m.to_x), pixels(m.to_y),
+                           stars.colour[static_cast<std::size_t>(i)]});
+    }
+}
+
 void space_scene::place_marker(i16 y, i16 z) {
     auto& o = objects.objects[marker];
     o = {};
@@ -203,8 +217,9 @@ std::array<std::int16_t, 32> space_scene::animation() const {
     return a;
 }
 
-void space_scene::advance() {
+void space_scene::advance(int measured_ticks) {
     auto& obj = objects.objects;
+    streaks.clear();
     // (The frame's spin is stepped once it is drawn.)
     for (std::size_t i = 0; i < 9; ++i)
         spin[i] = static_cast<std::uint16_t>(spin[i] + env_.frame_ticks * 0x80 * (9 - static_cast<int>(i)));
@@ -221,7 +236,17 @@ void space_scene::advance() {
         }
         combat::steer(o, w(env_.frame_rate));
     }
-    run_clock();
+    if (measured_ticks > 0) {
+        // The frame's own length is known now: the clock counts it, and it is what the next
+        // frame moves and turns by.
+        const int saved = env_.frame_ticks;
+        env_.frame_ticks = measured_ticks;
+        run_clock();
+        env_.frame_ticks = saved;
+        set_frame_timing((measured_ticks / 2 + 60) / measured_ticks, measured_ticks);
+    } else {
+        run_clock();
+    }
     script_ending();
     script_first_crafts();
     script_third_body();
@@ -395,11 +420,11 @@ void space_scene::script_third_body() {
         lights_on = true;
         t.speed = 3000;
         camera.speed = 0x4B;
-        // (The stars streak.)
+        streak_stars();
     }
     if (clock > 0x188 && clock < 0x18B) {
         camera.speed = 10;
-        // (The stars streak.)
+        streak_stars();
         t.damage_taken = 1;
     }
 }

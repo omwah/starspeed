@@ -41,6 +41,17 @@ public:
     void step(const flight_math& math, core::rng& rng, const tables& t, const motion& m,
               int window_width, int window_height);
 
+    /// Where one star was and where it has gone (64ths of a pixel).
+    struct run {
+        std::int16_t from_x = 0, from_y = 0, to_x = 0, to_y = 0;
+    };
+    /// Moves every star out from the middle once, as `step` does but with no turning and no
+    /// wrapping, and says where each went from and to. A star that is outside the field to begin
+    /// with is put at random in the middle first.
+    std::array<run, count> run_out(core::rng& rng, const tables& t, int speed, int frame_ticks,
+                                   int field_width, int field_height, int window_width,
+                                   int window_height);
+
     /// A star's place and colour on the screen, relative to the middle of the view.
     struct star {
         int x = 0, y = 0;

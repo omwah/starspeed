@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace starspeed::games::opening {
 
@@ -47,7 +48,10 @@ public:
     /// the frame is drawn between them.)
     void frame();
     void prepare();
-    void advance();
+    /// `measured_ticks` is how long the frame turned out to take (the original measures it when the
+    /// frame is done: the clock counts it, and the next frame moves by it); 0 leaves the timing as
+    /// `set_frame_timing` had it.
+    void advance(int measured_ticks = 0);
 
     /// The scene's clock, in quarter seconds (it counts every 15 ticks of the game's 60 Hz clock).
     int clock = 0;
@@ -74,6 +78,14 @@ public:
     /// What a model's moving parts are told: the lights, then the spin and its negative.
     std::array<std::int16_t, 32> animation() const;
 
+    /// A line the star streak draws: from where a star was to where it is, in pixels from the
+    /// middle of the screen.
+    struct streak {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0, colour = 0;
+    };
+    /// The streaks the last frame made (the next picture has them on it).
+    std::vector<streak> streaks;
+
     /// The width and height of the screen the scene is on (the stars' field).
     static constexpr int screen_width = 320, screen_height = 200;
     /// Where the stars' positions are measured from.
@@ -87,6 +99,7 @@ private:
     void script_last_body();     ///< the last body is placed
     void script_ending();        ///< the fifth body, the end of the scene
     void move_stars();
+    void streak_stars();         ///< every star moves once more, leaving a line
     void place_marker(std::int16_t y, std::int16_t z);
     environment env_;
     int ticks_toward_quarter_ = 0;
