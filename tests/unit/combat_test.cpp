@@ -11,6 +11,7 @@
 #include "games/common/combat/lutin.h"
 #include "games/common/combat/monad.h"
 #include "games/common/combat/second_race.h"
+#include "games/common/combat/ship_systems.h"
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
@@ -625,4 +626,75 @@ TEST(combat, the_fight_is_unchanged_once_it_has_begun) {
     EXPECT_TRUE(f.w.weapon_chosen(3));
     EXPECT_EQ(f.w.phase, 2);
     EXPECT_TRUE(f.w.events.empty());
+}
+
+TEST(ship_systems, a_hit_breaks_one_item_per_point_then_the_armour_then_the_spares) {
+    // A ship with three things in the last group and nothing else, whose every hit goes there.
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    picks.fill(4);
+    ship_systems ship({}, picks);
+    for (const auto address : {0x92, 0x93, 0x94})
+        ship.at(static_cast<std::uint16_t>(address)) = 1;
+    ship.refresh();
+    ship.armour() = 2;
+    ship.spares[1] = 1;
+    core::msc_lcg rng(1);
+    EXPECT_EQ(ship.fitted_count(), 3);
+    EXPECT_EQ(ship.damage(2, rng), 0);
+    EXPECT_EQ(ship.fitted_count(), 1) << "two points break two items";
+    EXPECT_EQ(ship.last_hit, 4);
+    EXPECT_EQ(ship.damage(4, rng), 0);
+    EXPECT_EQ(ship.fitted_count(), 0);
+    EXPECT_EQ(ship.armour(), 0);
+    EXPECT_EQ(ship.spares[1], 0);
+    EXPECT_EQ(ship.last_hit, 5) << "the armour and spares took the rest";
+    EXPECT_EQ(ship.damage(3, rng), 3) << "nothing is left to break";
+}
+
+TEST(ship_systems, items_that_hang_on_a_missing_one_stop_working) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems ship({}, picks);
+    ship.at(0x1E) = 1; // a shield generator, which needs the five things below to work
+    ship.refresh();
+    EXPECT_EQ(ship.at(0x2A), 0) << "it is fitted but cannot work alone";
+    for (const auto address : {0x21, 0x24, 0x25, 0x27, 0x29})
+        ship.at(static_cast<std::uint16_t>(address)) = 1;
+    ship.refresh();
+    EXPECT_EQ(ship.at(0x2A), 1);
+    EXPECT_EQ(ship.shield_front(), 2) << "the generator and the one riding on it";
+    ship.at(0x25) = 0;
+    ship.refresh();
+    EXPECT_EQ(ship.at(0x2A), 0);
+    EXPECT_EQ(ship.shield_front(), 0);
+}
+
+TEST(ship_systems, jettisoning_gives_up_spares_before_fitted_items) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems ship({}, picks);
+    ship.armour() = 0;
+    ship.spares[0] = 2;
+    ship.at(0x94) = 1;
+    ship.refresh();
+    core::msc_lcg rng(3);
+    EXPECT_EQ(ship.jettison(2, rng), 0);
+    EXPECT_EQ(ship.spares[0], 0);
+    EXPECT_EQ(ship.fitted_count(), 1) << "the spares were enough";
+}
+
+TEST(combat, a_demand_can_be_met_by_jettisoning_and_that_ends_the_fight) {
+    fixture f;
+    const auto n = f.fighters.spawn(f.w, 2, 100, 200, 300);
+    ASSERT_GE(n, 0);
+    EXPECT_EQ(f.w.surrender(), -1) << "nothing was demanded";
+    ASSERT_FALSE(f.w.events.empty());
+    EXPECT_EQ(f.w.events.back().value, static_cast<int>(world::message::jettison_refused));
+    f.w.events.clear();
+    f.w.begin_demand();
+    const int asked = f.w.demand_count;
+    EXPECT_GE(asked, 3);
+    EXPECT_EQ(f.w.surrender(), asked);
+    EXPECT_EQ(f.w.phase, 4);
+    EXPECT_TRUE(f.w.over);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].state(), 0) << "the aliens depart";
+    EXPECT_EQ(f.w.surrender(), -1) << "only once";
 }

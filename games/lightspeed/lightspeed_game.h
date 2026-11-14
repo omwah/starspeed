@@ -84,7 +84,8 @@ private:
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
-    std::array<std::string, 4> combat_messages_; ///< see `combat_screen::assets::messages`
+    std::array<std::string, 8> combat_messages_;
+    combat::ship_systems new_ship_; ///< see `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;

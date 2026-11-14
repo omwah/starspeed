@@ -6,6 +6,7 @@
 #include "formats/original/model.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_race.h"
+#include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
@@ -250,8 +251,11 @@ public:
         int level = 2; ///< which set-up of the enemy fleet
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
         bool approach = false;
-        /// The line for each `combat::world::message`, in that order (empty: none shown).
-        std::array<std::string, 4> messages;
+        /// The lines: one for each `combat::world::message`, in that order, then what comes
+        /// before and after the number in a demand and after it when it is met (empty: none shown).
+        std::array<std::string, 8> messages;
+        /// The player's ship as it goes into the fight.
+        combat::ship_systems ship;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
@@ -261,6 +265,7 @@ public:
     void draw(screen_context& ctx) override;
 
     const combat::world& world() const { return world_; }
+    const combat::ship_systems& ship() const { return ship_; }
     int hits_taken() const { return hits_; }
     bool won() const { return won_; }
     bool lost() const { return lost_; }
@@ -274,6 +279,8 @@ private:
     flight::throttle throttle_;
     int frame_clock_ = 0, fire_clock_ = 0, gun_ = 0, hits_ = 0;
     bool won_ = false, lost_ = false;
+    combat::ship_systems ship_;
+    bool stripped_ = false; ///< a hit found nothing left on the ship to break
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
     int target_ = -1;      ///< index of the chosen enemy ship, or -1

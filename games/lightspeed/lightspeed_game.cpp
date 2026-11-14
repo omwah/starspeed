@@ -176,6 +176,21 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
                 combat_messages_[i].push_back(static_cast<char>(bytes[k]));
     }
+    if (const auto* demand = blob("combat.demand_text"); demand && !demand->empty()) {
+        const auto& bytes = (*demand)[0];
+        const std::array<std::size_t, 4> at{0x1D, 0x0, 0xA,
+                                            0x36}; // refusal, "JETTISON ", " ... DIE", met
+        const std::array<std::size_t, 4> into{4, 5, 6, 7};
+        for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
+            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
+                combat_messages_[into[i]].push_back(static_cast<char>(bytes[k]));
+    }
+    {
+        const auto* fitting = blob("ship.new_fitting");
+        const auto* picks = blob("ship.damage_picks");
+        if (fitting && picks && !fitting->empty() && !picks->empty())
+            new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
+    }
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
         table_bytes.insert(table_bytes.end(), part.begin(), part.end());
@@ -335,6 +350,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.level = level;
         a.approach = approach;
         a.messages = combat_messages_;
+        a.ship = new_ship_;
         return std::make_unique<screens::combat_screen>(std::move(a),
                                                         static_cast<std::uint32_t>(ticks_ + 7));
     }

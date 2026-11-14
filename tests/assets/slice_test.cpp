@@ -663,3 +663,32 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
         EXPECT_EQ(fight->world().phase, 2);
     }
 }
+
+// A race that makes demands (the last one): jettisoning what it asks for ends the fight and costs
+// the ship that many things.
+TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_jettison_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_combat(18, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    const int before = fight->ship().fitted_count() + fight->ship().armour();
+    EXPECT_GT(before, 20) << "a new ship is fitted out";
+    EXPECT_EQ(fight->world().phase, 2);
+    session.tap("key:j");
+    EXPECT_EQ(fight->world().phase, 4);
+    for (int ticks = 0; ticks < 8; ++ticks)
+        session.tap("key:f"); // a frame or two, in which the screen hears of it
+    EXPECT_TRUE(fight->won());
+    EXPECT_LT(fight->ship().fitted_count() + fight->ship().armour(), before);
+}

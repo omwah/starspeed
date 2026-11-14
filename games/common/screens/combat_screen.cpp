@@ -15,8 +15,6 @@ constexpr int ticks_between_launches = 12; // likewise for launching a weapon
 constexpr int main_gun_damage = 150; // the original's base damage (it grows with ship upgrades)
 constexpr int mouse_step = 0x100;    // the original turns 1/256 of a turn for each pixel of motion
 constexpr int banner_seconds = 4;    // how long a line of the approach stays up (a stand-in)
-constexpr int hits_the_ship_survives =
-    10; // units of 0xC0 damage: a stand-in for the original's damage to ship systems
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
 }
@@ -34,6 +32,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
               assets_.race->number(), ticks_per_frame, ticks_per_frame, assets_.weapons.get()}),
       renderer_(*assets_.player.trig), picture_(static_cast<std::size_t>(view_w) * view_h) {
     world_.damage_unit = 0xC0;
+    ship_ = assets_.ship;
     palette_colours_ = assets_.player.palette;
     for (int i = 192; i < 256; ++i)
         palette_colours_.colors[static_cast<std::size_t>(i)] =
@@ -62,6 +61,8 @@ void combat_screen::frame() {
     player.heading = attitude_.heading, player.pitch = attitude_.pitch,
     player.roll = attitude_.roll;
 
+    world_.shield_front = ship_.shield_front();
+    world_.shield_back = ship_.shield_back();
     world_.approach_step();
     world_.advance_beat();
     world_.move_all();
@@ -83,7 +84,20 @@ void combat_screen::frame() {
     for (const auto& e : world_.events) {
         switch (e.what) {
         case combat::event::kind::player_hit:
+            // The hit breaks things on the ship; once there is nothing left to break, it is lost.
             hits_ += e.value;
+            if (ship_.damage(e.value, rng_) != 0)
+                stripped_ = true;
+            break;
+        case combat::event::kind::demand:
+            banner_ = assets_.messages[5] + std::to_string(e.value) + assets_.messages[6];
+            banner_clock_ = banner_seconds * 15;
+            break;
+        case combat::event::kind::surrendered:
+            ship_.jettison(e.value, rng_);
+            banner_ = std::to_string(e.value) + assets_.messages[7];
+            banner_clock_ = banner_seconds * 15;
+            won_ = true;
             break;
         case combat::event::kind::cleared:
             won_ = true;
@@ -97,7 +111,7 @@ void combat_screen::frame() {
         }
     }
     world_.events.clear();
-    if (hits_ >= hits_the_ship_survives)
+    if (stripped_)
         lost_ = true;
     if (banner_clock_ > 0)
         --banner_clock_;
@@ -205,6 +219,8 @@ screen_action combat_screen::update(screen_context& ctx) {
         fire_clock_ = ticks_between_shots;
     }
     if (!lost_) {
+        if (in.pressed("flight.jettison"))
+            world_.surrender();
         if (in.pressed("flight.target_next"))
             choose_next_target();
         if (in.down("flight.missile"))
@@ -290,9 +306,10 @@ void combat_screen::draw(screen_context& ctx) {
             ++enemies;
     }
     draw_text(ctx, 8, view_h + 6,
-              "SPEED " + std::to_string(me.speed) + "  HITS " + std::to_string(hits_) + "/" +
-                  std::to_string(hits_the_ship_survives) + "  " + assets_.enemy_name + " " +
-                  std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
+              "SPEED " + std::to_string(me.speed) + "  SHIELD " +
+                  std::to_string(world_.shield_front) + "/" + std::to_string(world_.shield_back) +
+                  "  SYSTEMS " + std::to_string(ship_.fitted_count()) + "  " + assets_.enemy_name +
+                  " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
               palette_.highlight);
     draw_text(ctx, 8, view_h + 18,
               "MISSILES " + std::to_string(rounds_[0]) + "  HOMING " + std::to_string(rounds_[1]) +
@@ -300,13 +317,14 @@ void combat_screen::draw(screen_context& ctx) {
               palette_.text);
     if (won_)
         draw_text(ctx, 8, view_h + 30,
-                  world_.phase == 3 ? "THE ENEMY HAS RETREATED  ESC LEAVE"
-                                    : "ALL ENEMY SHIPS DESTROYED  ESC LEAVE",
+                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  ESC LEAVE"
+                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  ESC LEAVE"
+                                      : "ALL ENEMY SHIPS DESTROYED  ESC LEAVE",
                   palette_.text);
     else if (lost_)
-        draw_text(ctx, 8, view_h + 30, "YOUR SHIP IS DESTROYED  ESC LEAVE", palette_.text);
+        draw_text(ctx, 8, view_h + 30, "YOUR SHIP IS STRIPPED BARE  ESC LEAVE", palette_.text);
     else
-        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  ESC LEAVE",
+        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  ESC LEAVE",
                   palette_.dim);
 }
 

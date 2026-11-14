@@ -176,6 +176,29 @@ The practice fights (the title menu's fleet fights, `--fight`) start in phase 2,
 practice fights do; `--approach` starts one in phase 0 instead. Nothing in the slice yet reaches a fight
 by flying up to a ship, so the treaty fact is an input that is always false for now.
 
+## The player's ship and what hits do to it
+
+The ship is a set of fitted items in five groups (`combat::ship_systems`), kept as the original keeps
+them: for each group what is fitted, what is working (an item needs the things it hangs on; clean-up
+clears the rest), and when each item was last hit; eleven counts of items by kind; three rows of spare
+parts in the hold; and a reserve of armour. A new ship's fitting and the table that says which group a
+hit goes to are read from the game's data (the manifest's `ship.new_fitting` and `ship.damage_picks`);
+the counts and the armour a new ship starts with are in the original's code.
+
+A hit that gets past the shields (`world::hit_player` works the shields out from the working items:
+`ship_systems::shield_front` and `shield_back`) adds up damage; each time it passes one damage unit a
+`player_hit` event gives the number of units, and `ship_systems::damage` breaks that many things, one
+point each. A group is picked at random from the table; each group has its own rule for which item goes
+first (the group with the most items attached, the main items before the smaller ones...). Damage that
+the group cannot take goes to the armour reserve and then to the spares in the hold, at random; what is
+still left is lost. The original has no death by damage: a ship stripped of everything simply has
+nothing more to lose. The slice calls such a ship lost, as a stand-in.
+
+When an enemy has made a demand (the races that ask for components: the original
+counts it up), the player can answer with `J` (jettison): `world::surrender` ends the fight (the enemy
+leave, phase 4) and `ship_systems::jettison` gives up that many things, spares first and then fitted
+items, with a different spread over the groups. With nothing demanded the key does nothing but say so.
+
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
@@ -216,7 +239,7 @@ Done: the practice fights of all seventeen races (each compared with the origina
 about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
 clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
 
-Not done: flying an unguided missile; the probe; what a
-hit does to the player's ship systems (a Didin or Balath hit, the Vort's and Didin's demands: the rules emit
-events for them but nothing shows or applies them); drawing the Didin's beam; the player's shields and how
-they are set; the cockpit's displays and targeting; the rewards and what a won fight does to the game.
+Not done: flying an unguided missile; the probe; the effect of the hits that skip the damage unit (a
+Didin or Balath hit on the ship's systems directly: `systems_hit` is emitted but not yet applied); the
+ship-systems screen and what the loss of an item does to flight (speed, weapons, sensors); drawing the
+Didin's beam; the cockpit's displays and targeting; the rewards and what a won fight does to the game.

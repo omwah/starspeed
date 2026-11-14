@@ -25,6 +25,7 @@ input::bindings default_bindings() {
     b.set("flight.missile", {"key:k"});        // an unguided missile
     b.set("flight.homing_missile", {"key:g"}); // a missile that follows the chosen target
     b.set("flight.decoy", {"key:d"});          // a decoy: a missile that does no damage
+    b.set("flight.jettison", {"key:j"}); // give up the components an enemy demands
     b.set("flight.target_next", {"key:t"});    // choose the next enemy ship as the target
     b.set("flight.throttle_full", {"key:f", "key:+"});
     b.set("flight.throttle_up", {"key:=", "key:keypad_+"});

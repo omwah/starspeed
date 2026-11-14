@@ -19,7 +19,8 @@ struct event {
         cleared,
         systems_hit, ///< a hit on the ship's systems rather than its hull (value: how much)
         demand,      ///< a ship demands that many components be jettisoned
-        message      ///< a line for the screen (value: a `world::message`)
+        message,     ///< a line for the screen (value: a `world::message`)
+        surrendered  ///< the player met a demand: the fight is over (value: components given up)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -108,7 +109,8 @@ public:
         cease_approach, ///< the warning that starts the countdown
         hostilities,    ///< the countdown ran out, or the player fired first
         treaty,         ///< a treaty with the race forbids fighting
-        forbidden       ///< the race will not allow combat (the race that never fights)
+        forbidden,      ///< the race will not allow combat (the race that never fights)
+        jettison_refused ///< the player tried to jettison components but nothing is demanded
     };
     /// What the approach depends on that the fight itself does not decide.
     struct approach_facts {
@@ -221,7 +223,12 @@ public:
 
     /// The countdown of a race that makes demands: from level 2 the ship at index 2 counts a
     /// number of frames down, and each time it runs out asks for one component more than before.
-    std::int16_t demand_count = 0, demand_clock = 0;
+    std::int16_t demand_count = -1, demand_clock = 0; ///< a count of -1 means nothing is demanded
+    /// The player answers a demand by giving up that many components. That ends the fight: the
+    /// enemy ships leave and the phase becomes 4.
+    /// @return the number of components to give up, or -1 if nothing was demanded (or the fight is
+    /// already over).
+    int surrender();
     void begin_demand();
     void tick_demand();
 

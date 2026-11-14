@@ -146,6 +146,28 @@ offset = 0x892
 count = 1
 stride = 0xCE
 
+# The lines about a demand: "JETTISON ", "(a line of the game)", the refusal, and what is said when it
+# is met (NUL-separated text from ...).
+[[blob_table]]
+id = "combat.demand_text"
+offset = 0xA3D
+count = 1
+stride = 0x58
+
+# What a new ship is fitted with (five groups, the stretch from ...) and which group a hit goes
+# to for each value of a four-bit random number (16 bytes from ...).
+[[blob_table]]
+id = "ship.new_fitting"
+offset = 0x5352
+count = 1
+stride = 0x39
+
+[[blob_table]]
+id = "ship.damage_picks"
+offset = 0x44A
+count = 1
+stride = 0x10
+
 # The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
 # speed, turn rate (high byte), and hull (all words, from ...).
 [[blob_table]]

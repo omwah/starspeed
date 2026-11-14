@@ -242,6 +242,25 @@ bool world::weapon_chosen(int weapon) {
     return true;
 }
 
+int world::surrender() {
+    if (demand_count == -1) {
+        emit(event::kind::message, static_cast<int>(message::jettison_refused));
+        return -1;
+    }
+    if (over)
+        return -1;
+    over = true;
+    phase = 4;
+    for (int pass = 0; pass < 2; ++pass)
+        for (int j = 0; j < count; ++j) {
+            const auto& other = objects[static_cast<std::size_t>(j)];
+            if (!(other.owner & 0x80) && (other.owner & 0x7F) != 1)
+                remove(j);
+        }
+    emit(event::kind::surrendered, demand_count);
+    return demand_count;
+}
+
 void world::begin_demand() {
     demand_count = (env_.rng->next15() & 3) + 3;
     demand_clock = env_.frame_ticks << 1;
