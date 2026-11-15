@@ -235,6 +235,7 @@ void combat_screen::frame() {
             banner_ = std::to_string(e.value) + assets_.messages[7];
             banner_clock_ = banner_seconds * 15;
             won_ = true;
+            ends_with_banner_ = true;
             break;
         case combat::event::kind::loot:
             ship_.add_spare(e.value, 1);
@@ -245,6 +246,9 @@ void combat_screen::frame() {
         case combat::event::kind::message:
             banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
             banner_clock_ = banner_seconds * 15;
+            // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
+            if (e.value >= 8)
+                ends_with_banner_ = true;
             break;
         default:
             break;
@@ -262,8 +266,8 @@ void combat_screen::frame() {
     }
     if (stripped_)
         lost_ = true;
-    if (banner_clock_ > 0)
-        --banner_clock_;
+    if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
+        over_ = true;
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).
     {
@@ -344,7 +348,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (assets_.cockpit)
         blink_.step();
-    if (in.pressed("flight.leave")) {
+    if (in.pressed("flight.leave") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, lost_, missiles_);
@@ -1058,11 +1062,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         // The cockpit shows its state in its instruments (not drawn yet); a line goes in the bar
         // under the view.
         std::string line = banner_clock_ > 0 ? banner_ : std::string();
-        if (line.empty() && won_)
-            line = world_.phase == 3   ? "THE ENEMY HAS RETREATED"
-                   : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED"
-                                       : "ALL ENEMY SHIPS DESTROYED";
-        else if (line.empty() && lost_)
+        if (line.empty() && lost_)
             line = "YOUR SHIP IS STRIPPED BARE";
         if (!line.empty())
             draw_text(ctx, message_x, message_y, line, palette_.highlight);

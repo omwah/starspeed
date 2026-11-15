@@ -1194,6 +1194,42 @@ TEST(lightspeed_slice, a_guided_missile_is_launched_at_the_chosen_target_and_clo
     EXPECT_LT(gap(), first) << "the missile closes on its target";
 }
 
+// When the last enemy ship is gone the fight says so in the original's words and is over once the
+// line has been up its four seconds (nothing waits for a key).
+TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_itself) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_won_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    session.tick();
+    auto& world = const_cast<games::combat::world&>(fight->world());
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.objects[static_cast<std::size_t>(i)].state() != 0 && world.objects[static_cast<std::size_t>(i)].owner != 1)
+            world.remove(i);
+    for (int i = 0; i < 12 && !fight->won(); ++i)
+        session.tap("key:f12");
+    ASSERT_TRUE(fight->won());
+    EXPECT_EQ(fight->banner().substr(0, 6), "ALIENS");
+    EXPECT_NE(fight->banner().find("(a line of the game)"), std::string::npos) << fight->banner();
+    for (int i = 0; i < 70 * 3; ++i)
+        session.tap("key:f12");
+    EXPECT_EQ(session.screens().size(), 1u) << "the line is still up";
+    for (int i = 0; i < 70 * 2; ++i)
+        session.tap("key:f12");
+    EXPECT_EQ(session.screens().size(), 0u) << "and then the fight is over";
+}
+
 // The sounds the fight asks for reach the sound driver the session was given.
 TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     const auto dir = lightspeed_dir();

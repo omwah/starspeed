@@ -320,6 +320,8 @@ public:
     const combat::ship_systems& ship() const { return ship_; }
     int hits_taken() const { return hits_; }
     bool won() const { return won_; }
+    /// The line the fight shows under the view (the end of it says what became of the enemy).
+    const std::string& banner() const { return banner_; }
     bool lost() const { return lost_; }
 
 private:
@@ -361,6 +363,8 @@ private:
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false, lost_ = false;
+    bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
+    bool over_ = false;
     combat::ship_systems ship_;
     bool stripped_ = false; ///< a hit found nothing left on the ship to break
     std::string banner_;
