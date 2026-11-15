@@ -3,13 +3,25 @@
 #include "content/content.h"
 #include "formats/original/pan.h"
 #include "games/common/screens/animated_scene.h"
+#include "games/common/space3d/object_renderer.h"
 #include "games/common/ui/screen.h"
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace starspeed::games::hyperspeed {
+
+/// One set of ships the briefing shows, a model at a time, each in four windows.
+struct ship_set {
+    std::shared_ptr<const formats::model_catalog> models;
+    std::vector<int> order;      ///< the models shown, in turn
+    std::vector<int> distances;  ///< how far the camera stands from each model (by model number)
+    int first_text = 0;          ///< the string of the first model's two captions (two to a model)
+    int label = -1;              ///< the string of the label that blinks (-1: none)
+    bool big_view = false;       ///< ends with a long look at model 3 from above
+};
 
 /// What the briefing is made of.
 struct briefing_assets {
@@ -17,6 +29,8 @@ struct briefing_assets {
     content::palette colours;                        ///< the briefing's colours (all 256)
     std::vector<std::string> pages;                  ///< the commander's words, a page at a time
     content::font font;                              ///< the font they are written in
+    std::shared_ptr<const space3d::trig> trig;       ///< the 3D routines' tables
+    std::vector<ship_set> ships;                     ///< the ship pages, in order
 };
 
 /// The briefing that follows the title: an officer walks into a green wireframe room, a portrait
@@ -49,11 +63,28 @@ public:
     static constexpr int page_steps = 156;       ///< animation steps a page of words is held
 
 private:
-    enum class phase { walk, panel_in, dissolve, page_fade, page_hold, done };
-    void tick_clock();
+    enum class phase {
+        walk, panel_in, dissolve, page_fade, page_hold, ship_frames, ship_steps, ship_clear, ship_wait,
+        done
+    };
+    struct stage {
+        bool ship;
+        int index; ///< the page of words (its string), or the set of ships
+    };
+    struct text_item {
+        int string, x, y, colour;
+    };
     void step_animation();
-    void begin_page();
+    void begin_stage();
+    void begin_page(int string, bool both);
+    void enter_stage(bool dissolved);
+    void begin_ship(int set);
+    void ship_frame();
+    void end_ship_model();
+    void draw_ship_windows(const ship_set& set, int model);
+    void draw_big_view();
     void apply_colours();
+    void set_panel_brightness(bool bright);
 
     briefing_assets assets_;
     std::unique_ptr<screens::animated_scene> scene_;
@@ -66,8 +97,20 @@ private:
     int frame_ = 0;        ///< display frames into the current phase
     int placed_ = 0;       ///< pixels of the dissolve put in so far
     unsigned lfsr_ = 1;
-    int page_ = -1;
+    int page_ = -1;        ///< the string of the page of words on the screen (-1: none yet)
+    int pages_shown_ = 0;  ///< pages of words begun so far (they take turns in two colours)
+    std::vector<stage> plan_;
+    int stage_ = -1;
+    int colour_ = 0xC0, other_colour_ = 0xC1; ///< the colours of the page of words and of the one before
+    std::vector<text_item> text_, fading_text_;
     int hold_ = 0;         ///< animation steps of the page held so far
+    int ship_set_ = 0, ship_model_ = 0, ship_frame_ = 0, ship_steps_ = 0;
+    bool big_view_ = false;
+    int wait_until_ = 0;   ///< (sim ticks) when the pause after a model ends
+    int beat_ = 9;          ///< (the original's clock, see update)
+    int counter_ = 0;       ///< its beats since the last frame was drawn
+    std::uint16_t angle_ = 0;
+    std::vector<std::uint8_t> last_scene_; ///< the animation's picture as it was before the last step
     int panel_level_ = 0;  ///< the panel's fade-in level
     int up_ = 16, down_ = 16;      ///< brightness of the page's colour and of the one before it
     bool finished_ = false;

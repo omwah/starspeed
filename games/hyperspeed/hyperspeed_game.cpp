@@ -2,6 +2,8 @@
 
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
+#include "formats/original/model.h"
+#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "formats/original/cat.h"
@@ -72,6 +74,46 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     g->briefing_text_ = first_name("intro.text");
     g->briefing_font_file_ = first_name("intro.font");
     g->briefing_colours_ = first_name("intro.briefing_colours");
+
+    // The ship pages. Each set names its model file, and a list of the models it shows and of
+    // their distances (the lists are shared between sets, as the program's are).
+    if (const auto tables = content->blobs.find("math.tables"), octants = content->blobs.find("math.octants");
+        tables != content->blobs.end() && octants != content->blobs.end() && !octants->second.empty() &&
+        octants->second[0].size() >= 32) {
+        core::byte_vector bytes;
+        for (const auto& part : tables->second)
+            bytes.insert(bytes.end(), part.begin(), part.end());
+        std::array<std::uint16_t, 16> oct{};
+        for (std::size_t i = 0; i < 16; ++i)
+            oct[i] = static_cast<std::uint16_t>(octants->second[0][2 * i] | octants->second[0][2 * i + 1] << 8);
+        if (bytes.size() >= 0x3C00)
+            g->trig_ = std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00), oct);
+    }
+    {
+        // How many models each set shows (the program's loops say so).
+        constexpr std::size_t counts[5] = {4, 5, 4, 3, 3};
+        const auto row = [&](const std::string& id) -> const core::byte_vector* {
+            const auto it = content->blobs.find(id);
+            return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
+        };
+        for (std::size_t i = 0; i < 5; ++i) {
+            const auto* file = row("intro.ship_file." + std::to_string(i));
+            const auto* models = row(i == 0 ? "intro.ship_models.0" : "intro.ship_models.1");
+            const auto* distances = row("intro.ship_distances." + std::to_string(i));
+            if (!file || !models || !distances || models->size() < counts[i])
+                break;
+            ship_plan plan;
+            plan.file = name_of(*file);
+            // (The names end in the original's extension; the files here are .ZDT.)
+            if (const auto dot = plan.file.find('.'); dot != std::string::npos)
+                plan.file = plan.file.substr(0, dot) + ".ZDT";
+            for (std::size_t m = 0; m < counts[i]; ++m)
+                plan.order.push_back((*models)[m]);
+            for (std::size_t m = 0; m + 1 < distances->size(); m += 2)
+                plan.distances.push_back(static_cast<std::int16_t>((*distances)[m] | (*distances)[m + 1] << 8));
+            g->ship_plans_.push_back(std::move(plan));
+        }
+    }
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = files.read("space.fnt");
@@ -188,6 +230,33 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
     if (!fonts || fonts->size() < 9)
         return nullptr;
     assets.font = (*fonts)[8];
+
+    // The ships: where a set has no models to show, the briefing goes without them.
+    if (trig_ && ship_plans_.size() == 5) {
+        assets.trig = trig_;
+        // (Each set's captions follow the last's; the first set's end with a long look at a model.)
+        constexpr int first_text[5] = {5, 0x11, 0x1b, 0x23, 0x29};
+        constexpr int labels[5] = {-1, 0x30, 0x31, 0x32, 0x33};
+        for (std::size_t i = 0; i < ship_plans_.size(); ++i) {
+            auto bytes = files_->read(ship_plans_[i].file);
+            auto unpacked = bytes ? formats::unpack_data_file(*bytes) : bytes;
+            auto catalog = unpacked ? formats::parse_model_catalog(*unpacked) : core::result<formats::model_catalog>(
+                                                                                    std::unexpected(unpacked.error()));
+            if (!catalog) {
+                assets.ships.clear();
+                assets.trig = nullptr;
+                break;
+            }
+            ship_set set;
+            set.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+            set.order = ship_plans_[i].order;
+            set.distances = ship_plans_[i].distances;
+            set.first_text = first_text[i];
+            set.label = labels[i];
+            set.big_view = i == 0;
+            assets.ships.push_back(std::move(set));
+        }
+    }
     return std::make_unique<briefing_screen>(std::move(assets));
 }
 

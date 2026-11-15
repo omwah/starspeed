@@ -163,9 +163,9 @@ namespace {
 class pass {
 public:
     pass(const trig& t, const mat3& view, i32 zoom_limit, const view_window& w, const vec3& light,
-         const std::array<u8, 256>& colours, bool shaded, frame_surface target)
+         const std::array<u8, 256>& colours, bool shaded, bool hyperspeed, frame_surface target)
         : trig_(t), view_(view), zoom_limit_(zoom_limit), win_(w), light_(light), colours_(colours),
-          shaded_(shaded), out_(target) {
+          shaded_(shaded), hyperspeed_(hyperspeed), out_(target) {
         left_.fill(0x7FFF);
         right_.fill(static_cast<i16>(0x8001));
     }
@@ -182,7 +182,11 @@ private:
     vec3 light_;
     const std::array<u8, 256>& colours_;
     bool shaded_;
+    bool hyperspeed_;
     frame_surface out_;
+    vec3 apply(const vec3& v, const mat3& m) const {
+        return hyperspeed_ ? transform_hyperspeed(v, m) : transform(v, m);
+    }
 
     const formats::model* model_ = nullptr;
     std::span<const i16> anim_;
@@ -303,8 +307,8 @@ void pass::setup_parts() {
         part_matrix_t_[k] = transpose(rot);
     }
     part_centre_[0] = centre_;
-    camera_[0] = transform(camera_pos, part_matrix_t_[0]);
-    light_in_part_[0] = transform(light_, part_matrix_t_[0]);
+    camera_[0] = apply(camera_pos, part_matrix_t_[0]);
+    light_in_part_[0] = apply(light_, part_matrix_t_[0]);
     for (std::size_t k = 1; k < count; ++k) {
         const auto& pivot = m.parts[k - 1].pivot;
         const vec3 p{pivot[0], pivot[1], pivot[2]};
@@ -319,8 +323,8 @@ void pass::setup_parts() {
         const vec3 rel{static_cast<i16>(camera_[0][0] - p[0]),
                        static_cast<i16>(camera_[0][1] - p[1]),
                        static_cast<i16>(camera_[0][2] - p[2])};
-        camera_[k] = transform(rel, part_matrix_t_[k]);
-        light_in_part_[k] = transform(light_in_part_[0], part_matrix_t_[k]);
+        camera_[k] = apply(rel, part_matrix_t_[k]);
+        light_in_part_[k] = apply(light_in_part_[0], part_matrix_t_[k]);
     }
 }
 
@@ -1161,7 +1165,7 @@ void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const 
 
 void object_renderer::draw(frame_surface target, const formats::model_object& object, i16 x, i16 y,
                            i16 z, const mat3& orientation, std::span<const i16> animation) {
-    pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, target);
+    pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, hyperspeed_, target);
     p.draw(object, x, y, z, orientation, animation);
 }
 

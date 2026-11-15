@@ -44,3 +44,93 @@ id = "intro.briefing_colours"
 offset = 0x4C19
 count = 1
 stride = 0xC
+
+# The ship pages of the briefing: for each of the five sets of ships, the file of its models
+# (NUL-ended; the names carry the original's extension, the files another), the numbers of the
+# models shown, and how far from each the camera stands (a word per model of the file).
+[[blob_table]]
+id = "intro.ship_file.0"
+offset = 0x4C25
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "intro.ship_file.1"
+offset = 0x4C32
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "intro.ship_file.2"
+offset = 0x4C3D
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "intro.ship_file.3"
+offset = 0x4C4A
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "intro.ship_file.4"
+offset = 0x4C57
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "intro.ship_models.0"
+offset = 0x4B68
+count = 1
+stride = 4
+
+[[blob_table]]
+id = "intro.ship_models.1"
+offset = 0x4B6C
+count = 1
+stride = 5
+
+[[blob_table]]
+id = "intro.ship_distances.0"
+offset = 0x4B62
+count = 1
+stride = 6
+
+[[blob_table]]
+id = "intro.ship_distances.1"
+offset = 0x4B72
+count = 1
+stride = 10
+
+[[blob_table]]
+id = "intro.ship_distances.2"
+offset = 0x4B7C
+count = 1
+stride = 8
+
+[[blob_table]]
+id = "intro.ship_distances.3"
+offset = 0x4B84
+count = 1
+stride = 6
+
+[[blob_table]]
+id = "intro.ship_distances.4"
+offset = 0x4B8A
+count = 1
+stride = 6
+
+# The tables of the 3D routines: the sine, arctangent and length tables (a segment of their own,
+# ... bytes in all) and the octant base table of the arctangent.
+[[blob_table]]
+id = "math.tables"
+segment = 0x1A7A
+offset = 0
+count = 4
+stride = 0xF00
+
+[[blob_table]]
+id = "math.octants"
+offset = 0x3C60
+count = 1
+stride = 32

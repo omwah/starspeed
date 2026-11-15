@@ -14,6 +14,11 @@ using mat3 = std::array<vec3, 3>;
 /// original's Lightspeed build does (Hyperspeed's build rounds differently).
 vec3 transform(const vec3& v, const mat3& m);
 
+/// `v * m` as Hyperspeed's build does it: each product's high word alone is kept and those are
+/// summed before the doubling, so the carries from the low words are lost (the results differ from
+/// `transform`'s by up to 2).
+vec3 transform_hyperspeed(const vec3& v, const mat3& m);
+
 /// `a * b` in Q15; each result element is the high word of the doubled 32-bit sum of products.
 mat3 multiply(const mat3& a, const mat3& b);
 

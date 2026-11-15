@@ -12,6 +12,15 @@ constexpr std::size_t pixel_count = 320 * 200;
 constexpr int page_colour[2] = {0xC0, 0xC1};
 constexpr int panel_colours[4] = {213, 214, 215, 216};
 constexpr int text_x = 195, text_y_top = 10, text_y_bottom = 98, line_step = 7;
+constexpr int model_frames = 100, big_view_frames = 120, pause_ticks = 15, steps_between = 4;
+/// The windows of a ship page: where, and from which side each looks (camera tilt, turn of the model).
+struct window {
+    int x, y, w, h;
+};
+constexpr window ship_windows[4] = {{0x19, 2, 0x62, 0x5c}, {0xc, 0x5c, 0x7e, 0x26},
+                                    {0xaf, 0x5c, 0x7b, 0x26}, {0x9c, 2, 0x90, 0x5a}};
+constexpr window big_window = {8, 10, 0x96, 0x78};
+constexpr int big_view_distance = 0x8fc;
 
 content::rgb green(int level) {
     // (The original sets a DAC entry to 0, level, 0; the palette here holds 8-bit colours.)
@@ -27,6 +36,25 @@ briefing_screen::briefing_screen(briefing_assets assets) : assets_(std::move(ass
     scene_ = std::make_unique<screens::animated_scene>(*assets_.figure->background, assets_.figure);
     shown_ = scene_->image();
     now_ = *scene_->image().pal;
+
+    // What the briefing shows, in order: five pages of words, the first ships, two more pages,
+    // the other four sets of ships and a last page.
+    const auto page = [&](int string) {
+        if (static_cast<std::size_t>(string) < assets_.pages.size())
+            plan_.push_back({false, string});
+    };
+    const auto ships = [&](std::size_t first, std::size_t last) {
+        if (assets_.trig)
+            for (std::size_t i = first; i < last && i < assets_.ships.size(); ++i)
+                plan_.push_back({true, static_cast<int>(i)});
+    };
+    for (int i = 0; i < 5; ++i)
+        page(i);
+    ships(0, 1);
+    page(14);
+    page(15);
+    ships(1, 5);
+    page(16);
 }
 
 const content::image& briefing_screen::image() const { return shown_; }
@@ -50,6 +78,10 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         return ui::screen_action::pop();
     }
     ++ticks_;
+    // The original counts the time a frame takes on its own clock, which runs a little slower than
+    // ours (measured: eleven beats in thirteen).
+    if (++beat_ * 2 % 13 >= 2)
+        ++counter_;
     clock_ = static_cast<int>(static_cast<long long>(ticks_) * 182065 / 700000);
     ++frame_;
     switch (phase_) {
@@ -100,7 +132,10 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         }
         if (placed_ >= static_cast<int>(pixel_count)) {
             step_animation();
-            begin_page();
+            if (stage_ < 0)
+                begin_stage();
+            else
+                enter_stage(true);
         }
         break;
     }
@@ -109,11 +144,12 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         // last page's goes down.
         if (up_ < 63) {
             up_ = std::min(63, up_ + 2);
-            now_.colors[page_colour[page_ & 1]] = green(up_);
-        } else if (page_ > 0 && down_ > 16) {
+            now_.colors[colour_] = green(up_);
+        } else if (pages_shown_ > 1 && down_ > 16) {
             down_ = std::max(16, down_ - 2);
-            now_.colors[page_colour[(page_ + 1) & 1]] = green(down_);
+            now_.colors[other_colour_] = green(down_);
         } else {
+            fading_text_.clear();
             phase_ = phase::page_hold;
             hold_ = 0;
         }
@@ -128,12 +164,63 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             // the commander has finished speaking.
             if (hold_ == page_steps - 6)
                 scene_->set_variable(1, 1);
-            if (++hold_ >= page_steps) {
-                if (static_cast<std::size_t>(page_ + 1) < assets_.pages.size() && page_ < 4)
-                    begin_page();
-                else
-                    phase_ = phase::done;
+            if (++hold_ >= page_steps)
+                begin_stage();
+        }
+        break;
+    case phase::ship_wait:
+        if (ticks_ < wait_until_ || clock_ < next_step_)
+            break;
+        if (big_view_) {
+            next_step_ = clock_ + 2;
+            begin_stage();
+            break;
+        }
+        {
+            const auto& set = assets_.ships[static_cast<std::size_t>(ship_set_)];
+            if (static_cast<std::size_t>(++ship_model_) >= set.order.size()) {
+                if (!set.big_view) {
+                    next_step_ = clock_ + 2;
+                    begin_stage();
+                    break;
+                }
+                big_view_ = true;
             }
+            ship_frame_ = 0;
+            phase_ = phase::ship_frames;
+        }
+        [[fallthrough]];
+    case phase::ship_frames:
+        if (clock_ >= next_step_ && ticks_ >= wait_until_) {
+            next_step_ = clock_ + 2;
+            step_animation();
+            ship_frame();
+        }
+        break;
+    case phase::ship_steps:
+        if (clock_ >= next_step_) {
+            next_step_ = clock_ + 2;
+            const auto before = scene_->image().pixels;
+            step_animation();
+            // These steps redraw only what moved.
+            const auto& now = scene_->image().pixels;
+            for (std::size_t i = 0; i < now.size(); ++i)
+                if (now[i] != before[i])
+                    shown_.pixels[i] = now[i];
+            if (++ship_steps_ >= steps_between) {
+                set_panel_brightness(false);
+                phase_ = phase::ship_clear;
+            }
+        }
+        break;
+    case phase::ship_clear:
+        if (clock_ >= next_step_) {
+            next_step_ = clock_ + 2;
+            step_animation();
+            shown_ = scene_->image();
+            text_.clear();
+            wait_until_ = ticks_ + (big_view_ ? 0 : pause_ticks);
+            phase_ = phase::ship_wait;
         }
         break;
     case phase::done:
@@ -142,24 +229,170 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
     return ui::screen_action::none();
 }
 
-void briefing_screen::begin_page() {
-    ++page_;
+void briefing_screen::set_panel_brightness(bool bright) {
+    now_.colors[213] = bright ? content::palette::from_vga6(5, 24, 5) : green(16);
+    now_.colors[214] = bright ? content::palette::from_vga6(4, 21, 4) : green(17);
+}
+
+void briefing_screen::begin_stage() {
+    ++stage_;
+    if (stage_ >= static_cast<int>(plan_.size())) {
+        phase_ = phase::done;
+        return;
+    }
+    // After ships the page of words is dissolved in.
+    if (!plan_[static_cast<std::size_t>(stage_)].ship && stage_ > 0 &&
+        plan_[static_cast<std::size_t>(stage_ - 1)].ship) {
+        step_animation();
+        phase_ = phase::dissolve;
+        frame_ = 0;
+        placed_ = 0;
+        lfsr_ = 1;
+        return;
+    }
+    enter_stage(false);
+}
+
+void briefing_screen::enter_stage(bool dissolved) {
+    const auto& st = plan_[static_cast<std::size_t>(stage_)];
+    if (st.ship)
+        begin_ship(st.index);
+    else
+        begin_page(st.index, dissolved || pages_shown_ == 0);
+}
+
+void briefing_screen::begin_page(int string, bool both) {
+    page_ = string;
     phase_ = phase::page_fade;
     frame_ = 0;
     up_ = 16;
-    now_.colors[page_colour[page_ & 1]] = green(16);
-    if (page_ == 0)
-        now_.colors[page_colour[1]] = green(16);
+    colour_ = page_colour[pages_shown_ & 1];
+    other_colour_ = page_colour[(pages_shown_ + 1) & 1];
+    ++pages_shown_;
+    now_.colors[colour_] = green(16);
+    if (both)
+        now_.colors[other_colour_] = green(16);
     down_ = 63;
+    fading_text_ = std::move(text_);
+    text_ = {{string, text_x, (string & 1) == 0 ? text_y_top : text_y_bottom, colour_}};
+}
+
+void briefing_screen::begin_ship(int set) {
+    ship_set_ = set;
+    ship_model_ = 0;
+    ship_frame_ = 0;
+    big_view_ = false;
+    angle_ = 0;
+    phase_ = phase::ship_frames;
+    now_.colors[page_colour[0]] = green(63);
+    now_.colors[page_colour[1]] = green(63);
+    wait_until_ = 0;
+}
+
+void briefing_screen::ship_frame() {
+    const auto& set = assets_.ships[static_cast<std::size_t>(ship_set_)];
+    shown_ = scene_->image();
+    set_panel_brightness(true);
+    // The two captions' colours: those of the pages of words, in turn.
+    const int first = page_colour[pages_shown_ & 1], second = page_colour[(pages_shown_ + 1) & 1];
+    text_.clear();
+    fading_text_.clear();
+    if (big_view_) {
+        draw_big_view();
+        text_.push_back({13, 0xbf, 0x2a, second});
+    } else {
+        const int model = set.order[static_cast<std::size_t>(ship_model_)];
+        draw_ship_windows(set, model);
+        const int string = set.first_text + 2 * ship_model_;
+        text_.push_back({string, 0xe, 0x8e, first});
+        if (set.label >= 0)
+            text_.push_back({(ship_frame_ & 0xf) > 10 ? 0x2f : set.label, 0x26, 0x9e, first});
+        text_.push_back({string + 1, 0xbf, 0x8e, second});
+    }
+    // The model turns by what the frame took, in ticks of the 70 Hz clock (as many as 20).
+    const int took = std::clamp(counter_, 4, 20);
+    angle_ = static_cast<std::uint16_t>(angle_ + took * 0x80);
+    counter_ = 0;
+    if (++ship_frame_ >= (big_view_ ? big_view_frames : model_frames)) {
+        scene_->set_variable(1, 1);
+        ship_steps_ = 0;
+        phase_ = phase::ship_steps;
+    }
+}
+
+namespace {
+space3d::view_window view_of(const window& w) {
+    space3d::view_window v;
+    v.left = w.x;
+    v.top = w.y;
+    v.right = w.x + w.w;
+    v.bottom = w.y + w.h;
+    v.centre_x = w.x + ((w.w + 2) >> 1) - 1;
+    v.centre_y = w.y + ((w.h + 2) >> 1) - 1;
+    return v;
+}
+std::uint16_t negated(std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); }
+} // namespace
+
+void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
+    if (!set.models || static_cast<std::size_t>(model) >= set.models->objects.size() ||
+        static_cast<std::size_t>(model) >= set.distances.size())
+        return;
+    const auto& t = *assets_.trig;
+    const auto& object = set.models->objects[static_cast<std::size_t>(model)];
+    const auto d = static_cast<std::int16_t>(set.distances[static_cast<std::size_t>(model)]);
+    std::array<std::uint8_t, 256> identity;
+    for (int i = 0; i < 256; ++i)
+        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    space3d::object_renderer r(t);
+    r.set_colours(identity);
+    r.set_shading(true);
+    r.set_hyperspeed_rounding(true);
+    const space3d::frame_surface target{shown_.pixels.data(), 320};
+    const auto look = [&](const window& w, std::uint16_t tilt) {
+        r.set_window(view_of(w));
+        r.set_view(space3d::rotation_zyx(t, 0, negated(tilt), 0), 0x80, false);
+    };
+    // From the front, from the side and from the back, and then a turning view from above.
+    look(ship_windows[0], 0xC000);
+    r.draw(target, object, 0, static_cast<std::int16_t>(-d), 0, space3d::object_orientation(t, 0, 0, 0), {});
+    look(ship_windows[1], 0);
+    r.draw(target, object, 0, 0, static_cast<std::int16_t>(-d), space3d::object_orientation(t, 0x8000, 0, 0), {});
+    look(ship_windows[2], 0);
+    r.draw(target, object, 0, 0, static_cast<std::int16_t>(-d), space3d::object_orientation(t, 0x4000, 0, 0), {});
+    look(ship_windows[3], 0xF000);
+    r.draw(target, object, 0, static_cast<std::int16_t>(-t.scaled_sin(d, 0x1000)),
+           static_cast<std::int16_t>(-t.scaled_cos(d, 0x1000)), space3d::object_orientation(t, angle_, 0, 0), {});
+}
+
+void briefing_screen::draw_big_view() {
+    const auto& set = assets_.ships[static_cast<std::size_t>(ship_set_)];
+    if (!set.models || set.models->objects.size() < 4)
+        return;
+    const auto& t = *assets_.trig;
+    std::array<std::uint8_t, 256> identity;
+    for (int i = 0; i < 256; ++i)
+        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    space3d::object_renderer r(t);
+    r.set_colours(identity);
+    r.set_shading(true);
+    r.set_hyperspeed_rounding(true);
+    r.set_window(view_of(big_window));
+    r.set_view(space3d::rotation_zyx(t, 0, negated(0xEC00), 0), 0x80, false);
+    r.draw({shown_.pixels.data(), 320}, set.models->objects[3], 0,
+           static_cast<std::int16_t>(-t.scaled_sin(big_view_distance, 0x1400)),
+           static_cast<std::int16_t>(-t.scaled_cos(big_view_distance, 0x1400)),
+           space3d::object_orientation(t, angle_, 0, 0), {});
 }
 
 void briefing_screen::draw(ui::screen_context& ctx) {
     if (!scene_)
         return;
     auto& r = ctx.renderer;
-    content::image frame = phase_ == phase::dissolve || phase_ == phase::walk || phase_ == phase::panel_in
-                               ? shown_
-                               : scene_->image();
+    const bool own_picture = phase_ == phase::dissolve || phase_ == phase::walk || phase_ == phase::panel_in ||
+                             phase_ == phase::ship_frames || phase_ == phase::ship_steps ||
+                             phase_ == phase::ship_clear || phase_ == phase::ship_wait;
+    content::image frame = own_picture ? shown_ : scene_->image();
     frame.pal = now_;
     frame.pal_first = 0;
     frame.pal_last = 255;
@@ -168,19 +401,22 @@ void briefing_screen::draw(ui::screen_context& ctx) {
     r.draw_sprite({}, 0, 0, frame);
     // A page stays where it was drawn while its colour fades away; once the next page has faded
     // in, the room is cleared of it.
-    if (phase_ != phase::dissolve) {
-        for (int p = std::max(0, phase_ == phase::page_fade ? page_ - 1 : page_);
-             p <= page_ && static_cast<std::size_t>(p) < assets_.pages.size(); ++p) {
+    if (phase_ == phase::dissolve)
+        return;
+    for (const auto* items : {&fading_text_, &text_}) {
+        for (const auto& item : *items) {
+            if (static_cast<std::size_t>(item.string) >= assets_.pages.size())
+                continue;
             render::text_style style;
-            style.fg = static_cast<render::color_index>(page_colour[p & 1]);
-            int y = (p & 1) == 0 ? text_y_top : text_y_bottom;
-            const std::string& text = assets_.pages[static_cast<std::size_t>(p)];
+            style.fg = static_cast<render::color_index>(item.colour);
+            int y = item.y;
+            const std::string& text = assets_.pages[static_cast<std::size_t>(item.string)];
             std::size_t from = 0;
             while (from <= text.size()) {
                 const std::size_t to = text.find('\r', from);
                 const std::string line =
                     text.substr(from, to == std::string::npos ? std::string::npos : to - from);
-                r.draw_text({}, assets_.font, style, text_x, y, line);
+                r.draw_text({}, assets_.font, style, item.x, y, line);
                 y += line_step;
                 if (to == std::string::npos)
                     break;

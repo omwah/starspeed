@@ -23,6 +23,18 @@ vec3 transform(const vec3& v, const mat3& m) {
     return out;
 }
 
+vec3 transform_hyperspeed(const vec3& v, const mat3& m) {
+    vec3 out{};
+    for (std::size_t c = 0; c < 3; ++c) {
+        std::uint16_t sum = 0;
+        for (std::size_t r = 0; r < 3; ++r)
+            sum = static_cast<std::uint16_t>(
+                sum + static_cast<std::uint16_t>((std::int32_t{v[r]} * std::int32_t{m[r][c]}) >> 16));
+        out[c] = static_cast<std::int16_t>(static_cast<std::uint16_t>(sum << 1));
+    }
+    return out;
+}
+
 mat3 multiply(const mat3& a, const mat3& b) {
     mat3 out{};
     for (std::size_t r = 0; r < 3; ++r) {

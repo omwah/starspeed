@@ -154,3 +154,13 @@ TEST(object_renderer, draws_a_visible_triangle_and_nothing_when_it_is_behind_the
                   anim); // behind the camera
     EXPECT_EQ(std::count(picture.begin(), picture.end(), std::uint8_t{0}), 320 * 200);
 }
+
+// Hyperspeed's build keeps only the high word of each product before summing, so it can come out
+// one below Lightspeed's.
+TEST(space3d_matrix, hyperspeed_rounds_each_product_before_summing) {
+    using namespace starspeed::games::space3d;
+    const mat3 identity{{{0x7FFF, 0, 0}, {0, 0x7FFF, 0}, {0, 0, 0x7FFF}}};
+    const vec3 v{0x4000, 0x4000, 0x4000};
+    EXPECT_EQ(transform(v, identity), (vec3{0x3FFF, 0x3FFF, 0x3FFF}));
+    EXPECT_EQ(transform_hyperspeed(v, identity), (vec3{0x3FFE, 0x3FFE, 0x3FFE}));
+}

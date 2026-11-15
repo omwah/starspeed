@@ -2,6 +2,7 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
 #include "vfs/vfs.h"
 
@@ -40,6 +41,14 @@ private:
     std::string briefing_text_;      ///< the file of what the commander says
     std::string briefing_font_file_; ///< the file of fonts the text is set in
     std::string briefing_colours_;   ///< the name of the briefing's colours
+    /// The ship pages: the sets' model files (named as the program names them) and what they show.
+    struct ship_plan {
+        std::string file;
+        std::vector<int> order;
+        std::vector<int> distances;
+    };
+    std::vector<ship_plan> ship_plans_;
+    std::shared_ptr<const space3d::trig> trig_;
 };
 
 } // namespace starspeed::games::hyperspeed

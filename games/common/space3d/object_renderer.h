@@ -51,6 +51,8 @@ public:
     void set_colours(const std::array<std::uint8_t, 256>& table) { colours_ = table; }
     /// Shaded colours (the VGA ramps) rather than flat ones.
     void set_shading(bool on) { shaded_ = on; }
+    /// Rounds the vector-by-matrix products as Hyperspeed's build does (see `transform_hyperspeed`).
+    void set_hyperspeed_rounding(bool on) { hyperspeed_ = on; }
 
     /// Draws object `object` of `catalog` at the camera-relative position (x, y, z) with
     /// orientation `orientation`; `animation` holds the signed values models use for moving parts
@@ -70,6 +72,7 @@ private:
     vec3 light_{-36, 36, 36};
     std::array<std::uint8_t, 256> colours_{};
     bool shaded_ = true;
+    bool hyperspeed_ = false;
 };
 
 } // namespace starspeed::games::space3d
