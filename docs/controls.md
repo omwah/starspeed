@@ -34,7 +34,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `ui.left` | `key:left`, `pad:dpad_left` | Menus: move left |
 | `ui.right` | `key:right`, `pad:dpad_right` | Menus: move right |
 | `ui.select` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Menus: choose |
-| `ui.back` | `key:escape`, `pad:east`, `mouse:right` | Menus and fights: back out |
+| `ui.back` | `key:escape`, `pad:east`, `mouse:right` | Menus: back out |
 | `trade.accept` | `key:a`, `pad:north` | Trading: settle the deal |
 | `trade.cancel` | `key:c`, `pad:west` | Trading: clear the table |
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
@@ -43,6 +43,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |
 | `flight.right` | `key:right`, `key:keypad_6` | Fight: turn right (with Shift: roll) |
 | `flight.shift` | `key:left_shift`, `key:right_shift` | Fight: hold to roll instead of turn |
+| `flight.leave` | `key:escape`, `pad:east` | Fight: break off and leave it |
 | `flight.fire` | `key:return`, `key:left_ctrl`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
 | `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) |

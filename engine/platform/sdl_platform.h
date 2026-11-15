@@ -43,6 +43,10 @@ public:
     /// in logical coordinates. @return false once the user asked to quit.
     bool poll(std::vector<input::input_event>& out);
 
+    /// Holds the mouse in the window (hidden, reporting only how far it moves) or lets it go.
+    /// Pointer events keep coming in logical coordinates either way.
+    void set_mouse_captured(bool captured);
+
     /// Sets (or, with nullptr, clears) the audio source. The source must
     /// outlive its use here; clear it before destroying the source.
     void set_audio_source(audio::audio_source* source);

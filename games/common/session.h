@@ -33,6 +33,9 @@ public:
     /// @return false when the game has ended (the last screen closed).
     bool tick();
 
+    /// Whether the screen on top wants the mouse captured by the window.
+    bool captures_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
+
     /// Draws the current screen and returns the frame.
     const content::image& draw();
 

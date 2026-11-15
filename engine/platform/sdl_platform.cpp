@@ -4,7 +4,9 @@
 #include "platform/codes.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <vector>
 
@@ -24,6 +26,9 @@ struct sdl_platform::impl {
     std::atomic<float> volume{1.0f};
     std::map<SDL_JoystickID, SDL_Gamepad*> pads;
     std::vector<std::int16_t> scratch;
+    bool captured = false;
+    float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in logical coordinates
+    int logical_w = 320, logical_h = 200;
 };
 
 namespace {
@@ -74,6 +79,8 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     std::unique_ptr<sdl_platform> p(new sdl_platform);
     auto& i = *p->impl_;
     i.sample_rate = c.sample_rate;
+    i.logical_w = c.logical_width;
+    i.logical_h = c.logical_height;
 
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
@@ -148,13 +155,24 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             break;
         }
         case SDL_EVENT_MOUSE_MOTION: {
-            float lx = 0, ly = 0;
-            SDL_RenderCoordinatesFromWindow(i.renderer, e.motion.x, e.motion.y, &lx, &ly);
+            if (i.captured) {
+                // Held by the window: only the motion counts, in logical pixels of the picture.
+                int w = 0, h = 0;
+                SDL_GetWindowSize(i.window, &w, &h);
+                const float scale = w > 0 && h > 0 ? std::min(static_cast<float>(w) / i.logical_w,
+                                                              static_cast<float>(h) / i.logical_h)
+                                                   : 1.0f;
+                i.pointer_x += e.motion.xrel / scale;
+                i.pointer_y += e.motion.yrel / scale;
+            } else {
+                SDL_RenderCoordinatesFromWindow(i.renderer, e.motion.x, e.motion.y, &i.pointer_x,
+                                                &i.pointer_y);
+            }
             out.push_back({input_event::kind::pointer,
                            {},
                            false,
-                           static_cast<int>(lx),
-                           static_cast<int>(ly)});
+                           static_cast<int>(std::floor(i.pointer_x)),
+                           static_cast<int>(std::floor(i.pointer_y))});
             break;
         }
         case SDL_EVENT_GAMEPAD_ADDED:
@@ -180,6 +198,14 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
         }
     }
     return keep_running;
+}
+
+void sdl_platform::set_mouse_captured(bool captured) {
+    auto& i = *impl_;
+    if (captured == i.captured)
+        return;
+    i.captured = captured;
+    SDL_SetWindowRelativeMouseMode(i.window, captured);
 }
 
 void sdl_platform::set_audio_source(audio::audio_source* source) {

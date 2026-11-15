@@ -342,7 +342,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (assets_.cockpit)
         blink_.step();
-    if (in.pressed("ui.back")) {
+    if (in.pressed("flight.leave")) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, lost_, missiles_);

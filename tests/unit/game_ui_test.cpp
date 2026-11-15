@@ -206,3 +206,10 @@ TEST(controls, the_controls_page_lists_what_the_program_does) {
     EXPECT_NE(text.str().find(controls_markdown()), std::string::npos)
         << "docs/controls.md is out of date: put `starspeed --controls` at the end of it";
 }
+
+TEST(controls, the_mouse_buttons_do_not_leave_a_fight) {
+    const auto b = default_bindings();
+    for (const auto& code : b.codes("flight.leave"))
+        EXPECT_FALSE(code.starts_with("mouse:")) << code << " would end the fight when it is clicked";
+    EXPECT_TRUE(binding_conflicts(b).empty());
+}

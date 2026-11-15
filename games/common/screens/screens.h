@@ -311,6 +311,7 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    bool captures_mouse() const override { return true; }
 
     const combat::world& world() const { return world_; }
     const flight::starfield& stars() const { return stars_; }

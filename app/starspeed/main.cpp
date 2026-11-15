@@ -289,6 +289,7 @@ int main(int argc, char** argv) {
             break;
         for (const auto& e : pending)
             session.feed(e);
+        (*plat)->set_mouse_captured(session.captures_mouse());
 
         const auto now = std::chrono::steady_clock::now();
         simulation.advance(std::chrono::duration_cast<std::chrono::nanoseconds>(now - last));
