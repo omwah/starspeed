@@ -12,6 +12,7 @@ constexpr std::size_t pixel_count = 320 * 200;
 constexpr int page_colour[2] = {0xC0, 0xC1};
 constexpr int panel_colours[4] = {213, 214, 215, 216};
 constexpr int text_x = 195, text_y_top = 10, text_y_bottom = 98, line_step = 7;
+constexpr int change_ticks = 4; ///< sim ticks from the colours being replaced to the next animation loading
 constexpr int model_frames = 100, big_view_frames = 120, pause_ticks = 15, steps_between = 4;
 /// The windows of a ship page: where, and from which side each looks (camera tilt, turn of the model).
 struct window {
@@ -131,6 +132,12 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             shown_.pixels[lfsr_ - 1] = target.pixels[lfsr_ - 1];
         }
         if (placed_ >= static_cast<int>(pixel_count)) {
+            if (finale_) {
+                // (The walking figure's first picture is the one just dissolved in; its steps follow.)
+                phase_ = phase::walk_anim;
+                next_step_ = clock_ + 1;
+                break;
+            }
             step_animation();
             if (stage_ < 0)
                 begin_stage();
@@ -223,10 +230,93 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             phase_ = phase::ship_wait;
         }
         break;
-    case phase::done:
+    case phase::end_clear:
+        // The last page is wiped, and the panel's frame fades away.
+        if (clock_ >= next_step_) {
+            next_step_ = clock_ + 2;
+            step_animation();
+            shown_ = scene_->image();
+            text_.clear();
+            fading_text_.clear();
+            leaving_ = 0;
+            phase_ = phase::fade_out;
+        }
+        break;
+    case phase::fade_out: {
+        // The reverse of the panel's fade-in, a level every three frames.
+        const int at = leaving_++ + fade_lead, level = fade_levels - 1 - at / fade_frames, sub = at % fade_frames;
+        if (at >= 0 && level >= 0) {
+            if (sub == 0) {
+                now_.colors[panel_colours[0]] = green(level);
+                now_.colors[panel_colours[1]] = green(level + 1);
+            } else if (sub == 1) {
+                now_.colors[panel_colours[2]] = green(level);
+                now_.colors[panel_colours[3]] = green(level + 1);
+            }
+        }
+        if (level < 0) {
+            leaving_ = 0;
+            phase_ = phase::end_steps;
+        }
         break;
     }
+    case phase::end_steps:
+        if (clock_ >= next_step_) {
+            next_step_ = clock_ + 2;
+            step_animation();
+            shown_ = scene_->image();
+            if (++leaving_ >= end_steps) {
+                leaving_ = 0;
+                phase_ = phase::change;
+            }
+        }
+        break;
+    case phase::change:
+        // The screen's colours are replaced, and a moment later the walking figure is loaded and
+        // its picture dissolved in over the room.
+        if (leaving_ == 0 && !assets_.end_colours.colors.empty())
+            now_ = assets_.end_colours;
+        if (++leaving_ >= change_ticks) {
+            if (!assets_.walk || !assets_.walk->background) {
+                phase_ = phase::done;
+                break;
+            }
+            load_animation(assets_.walk);
+            finale_ = true;
+            phase_ = phase::dissolve;
+            frame_ = 0;
+            placed_ = 0;
+            lfsr_ = 1;
+        }
+        break;
+    case phase::walk_anim:
+    case phase::drop_anim:
+        if (clock_ >= next_step_) {
+            next_step_ = clock_ + 2;
+            step_animation();
+            shown_ = scene_->image();
+            if (scene_->finished()) {
+                if (phase_ == phase::walk_anim && assets_.drop && assets_.drop->background) {
+                    load_animation(assets_.drop);
+                    shown_ = scene_->image();
+                    phase_ = phase::drop_anim;
+                } else {
+                    phase_ = phase::done;
+                }
+            }
+        }
+        break;
+    case phase::done:
+        finished_ = true;
+        return ui::screen_action::pop();
+    }
     return ui::screen_action::none();
+}
+
+void briefing_screen::load_animation(std::shared_ptr<const formats::pan_file> pan) {
+    scene_ = std::make_unique<screens::animated_scene>(*pan->background, std::move(pan));
+    scene_->play_once();
+    now_ = *scene_->image().pal;
 }
 
 void briefing_screen::set_panel_brightness(bool bright) {
@@ -237,7 +327,7 @@ void briefing_screen::set_panel_brightness(bool bright) {
 void briefing_screen::begin_stage() {
     ++stage_;
     if (stage_ >= static_cast<int>(plan_.size())) {
-        phase_ = phase::done;
+        phase_ = phase::end_clear;
         return;
     }
     // After ships the page of words is dissolved in.
@@ -391,7 +481,9 @@ void briefing_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     const bool own_picture = phase_ == phase::dissolve || phase_ == phase::walk || phase_ == phase::panel_in ||
                              phase_ == phase::ship_frames || phase_ == phase::ship_steps ||
-                             phase_ == phase::ship_clear || phase_ == phase::ship_wait;
+                             phase_ == phase::ship_clear || phase_ == phase::ship_wait || phase_ == phase::end_clear ||
+                             phase_ == phase::fade_out || phase_ == phase::end_steps || phase_ == phase::change ||
+                             phase_ == phase::walk_anim || phase_ == phase::drop_anim;
     content::image frame = own_picture ? shown_ : scene_->image();
     frame.pal = now_;
     frame.pal_first = 0;

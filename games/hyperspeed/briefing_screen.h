@@ -31,6 +31,10 @@ struct briefing_assets {
     content::font font;                              ///< the font they are written in
     std::shared_ptr<const space3d::trig> trig;       ///< the 3D routines' tables
     std::vector<ship_set> ships;                     ///< the ship pages, in order
+    /// What follows: the colours the officer's walk-out leaves the screen with, and the two
+    /// animations after it (a figure walking, a ship being dropped).
+    content::palette end_colours;
+    std::shared_ptr<const formats::pan_file> walk, drop;
 };
 
 /// The briefing that follows the title: an officer walks into a green wireframe room, a portrait
@@ -61,11 +65,12 @@ public:
     static constexpr int fade_lead = -2;         ///< frames the fade starts after the last step ends
     static constexpr int dissolve_per_frame = 457;
     static constexpr int page_steps = 156;       ///< animation steps a page of words is held
+    static constexpr int end_steps = 41;         ///< steps the officer takes after the last page
 
 private:
     enum class phase {
         walk, panel_in, dissolve, page_fade, page_hold, ship_frames, ship_steps, ship_clear, ship_wait,
-        done
+        end_clear, fade_out, end_steps, change, walk_anim, drop_anim, done
     };
     struct stage {
         bool ship;
@@ -76,6 +81,7 @@ private:
     };
     void step_animation();
     void begin_stage();
+    void load_animation(std::shared_ptr<const formats::pan_file> pan);
     void begin_page(int string, bool both);
     void enter_stage(bool dissolved);
     void begin_ship(int set);
@@ -104,6 +110,8 @@ private:
     int colour_ = 0xC0, other_colour_ = 0xC1; ///< the colours of the page of words and of the one before
     std::vector<text_item> text_, fading_text_;
     int hold_ = 0;         ///< animation steps of the page held so far
+    bool finale_ = false;  ///< the dissolve in progress leads to the closing animations
+    int leaving_ = 0;      ///< steps taken since the last page (or frames of the fade, while it fades)
     int ship_set_ = 0, ship_model_ = 0, ship_frame_ = 0, ship_steps_ = 0;
     bool big_view_ = false;
     int wait_until_ = 0;   ///< (sim ticks) when the pause after a model ends

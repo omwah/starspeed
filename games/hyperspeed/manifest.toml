@@ -48,6 +48,13 @@ stride = 0xC
 # The ship pages of the briefing: for each of the five sets of ships, the file of its models
 # (NUL-ended; the names carry the original's extension, the files another), the numbers of the
 # models shown, and how far from each the camera stands (a word per model of the file).
+# The colours the briefing ends with (named like the others, a member of the same catalog).
+[[blob_table]]
+id = "intro.end_colours"
+offset = 0x4C64
+count = 1
+stride = 0xC
+
 [[blob_table]]
 id = "intro.ship_file.0"
 offset = 0x4C25

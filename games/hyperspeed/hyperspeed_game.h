@@ -41,6 +41,8 @@ private:
     std::string briefing_text_;      ///< the file of what the commander says
     std::string briefing_font_file_; ///< the file of fonts the text is set in
     std::string briefing_colours_;   ///< the name of the briefing's colours
+    std::string end_colours_;        ///< the name of the colours it ends with
+    std::string walk_animation_, drop_animation_; ///< the animations after it
     /// The ship pages: the sets' model files (named as the program names them) and what they show.
     struct ship_plan {
         std::string file;

@@ -14,6 +14,8 @@
 #include "import/detect.h"
 #include "import/manifest.h"
 
+#include <optional>
+
 namespace starspeed::games::hyperspeed {
 
 using core::errc;
@@ -74,6 +76,11 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     g->briefing_text_ = first_name("intro.text");
     g->briefing_font_file_ = first_name("intro.font");
     g->briefing_colours_ = first_name("intro.briefing_colours");
+    g->end_colours_ = first_name("intro.end_colours");
+    if (const auto* name = content->strings.find("intro.animation.1"))
+        g->walk_animation_ = *name;
+    if (const auto* name = content->strings.find("intro.animation.2"))
+        g->drop_animation_ = *name;
 
     // The ship pages. Each set names its model file, and a list of the models it shows and of
     // their distances (the lists are shared between sets, as the program's are).
@@ -177,32 +184,49 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
         return nullptr;
     assets.figure = std::make_shared<const formats::pan_file>(std::move(*pan));
 
-    // The colours: a member of the catalog of palettes, named like the file but for its extension.
+    // The colours: members of the catalog of palettes, named like the files but for their extension.
     auto catalog_bytes = files_->read("pal3d.cat");
     if (!catalog_bytes)
         return nullptr;
     auto members = formats::parse_cat(*catalog_bytes);
     if (!members)
         return nullptr;
-    std::string member = briefing_colours_.substr(0, briefing_colours_.find('.')) + ".PAL";
-    for (auto& c : member)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    bool found = false;
-    for (const auto& m : *members) {
-        std::string name = m.name;
-        for (auto& c : name)
+    const auto colours_named = [&](const std::string& file) -> std::optional<content::palette> {
+        std::string member = file.substr(0, file.find('.')) + ".PAL";
+        for (auto& c : member)
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (name != member)
-            continue;
-        auto pic = formats::parse_pic(formats::cat_member(*catalog_bytes, m));
-        if (!pic || !pic->palette)
-            return nullptr;
-        assets.colours = pic->palette->colors;
-        found = true;
-        break;
-    }
-    if (!found)
+        for (const auto& m : *members) {
+            std::string name = m.name;
+            for (auto& c : name)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (name != member)
+                continue;
+            auto pic = formats::parse_pic(formats::cat_member(*catalog_bytes, m));
+            if (pic && pic->palette)
+                return pic->palette->colors;
+        }
+        return std::nullopt;
+    };
+    auto colours = colours_named(briefing_colours_);
+    if (!colours)
         return nullptr;
+    assets.colours = *colours;
+    if (!end_colours_.empty())
+        if (auto end = colours_named(end_colours_))
+            assets.end_colours = *end;
+    const auto load_pan = [&](const std::string& file) -> std::shared_ptr<const formats::pan_file> {
+        if (file.empty())
+            return nullptr;
+        auto bytes = files_->read(file);
+        if (!bytes)
+            return nullptr;
+        auto parsed = formats::parse_pan(*bytes);
+        if (!parsed || !parsed->background)
+            return nullptr;
+        return std::make_shared<const formats::pan_file>(std::move(*parsed));
+    };
+    assets.walk = load_pan(walk_animation_);
+    assets.drop = load_pan(drop_animation_);
 
     // The words: a count, that many offsets, the size of the text, and the text (pages end in
     // NUL, lines in a carriage return).
