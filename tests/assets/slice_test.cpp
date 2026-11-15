@@ -1158,6 +1158,42 @@ TEST(lightspeed_slice, a_fight_runs_at_the_pace_of_the_original) {
 
 }
 
+// One of the enemy ships is the target from the start (the manual: "one of them is always
+// targeted"), so a guided missile can be launched at once, and it flies towards it.
+TEST(lightspeed_slice, a_guided_missile_is_launched_at_the_chosen_target_and_closes_on_it) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_guided_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    session.tick();
+    ASSERT_GE(fight->target(), 0) << "an enemy ship is the target from the start";
+    const int missiles = fight->missiles();
+    session.tap("key:g");
+    EXPECT_EQ(fight->missiles(), missiles - 1) << "the launch took a chassis";
+    ASSERT_FALSE(fight->world().launched.empty());
+    const int made = fight->world().launched.back();
+    auto gap = [&] {
+        const auto& m = fight->world().objects[static_cast<std::size_t>(made)];
+        const auto& t = fight->world().objects[static_cast<std::size_t>(fight->target())];
+        return std::abs(m.x - t.x) + std::abs(m.y - t.y) + std::abs(m.z - t.z);
+    };
+    const int first = gap();
+    for (int i = 0; i < 140; ++i)
+        session.tap("key:f12");
+    EXPECT_LT(gap(), first) << "the missile closes on its target";
+}
+
 // The sounds the fight asks for reach the sound driver the session was given.
 TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     const auto dir = lightspeed_dir();

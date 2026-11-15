@@ -139,6 +139,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         world_.phase = 0;
     assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
+    // One of the enemy ships is always the target; to begin with it is the first (the largest).
+    choose_next_target();
 }
 
 void combat_screen::frame() {
@@ -187,10 +189,10 @@ void combat_screen::frame() {
     };
     world_.think_all();
     world_.end_frame();
-    // The chosen target is dropped when that ship is gone.
+    // When the target is gone the next enemy ship is chosen (none is left: no target).
     if (target_ >= 0 && !(is_enemy_ship(world_.objects[static_cast<std::size_t>(target_)]) &&
                           world_.objects[static_cast<std::size_t>(target_)].state() != 0))
-        target_ = -1;
+        choose_next_target();
 
     for (const auto& e : world_.events) {
         switch (e.what) {
