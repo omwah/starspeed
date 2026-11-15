@@ -53,9 +53,9 @@ constexpr std::uint16_t key_turn =
 constexpr int ticks_per_frame = 4;
 constexpr int ticks_per_skip = 7;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
-constexpr int gun_delay_per_tick =
-    15; // the original's gun delay (timer ticks) to our ticks: a stand-in
-constexpr int ticks_between_launches = 12; // likewise for launching a weapon
+// (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
+// of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
+constexpr int ticks_between_launches = 12; // a stand-in for the original's wait to launch a weapon
 constexpr int mouse_step = 0x100; // the original turns 1/256 of a turn for each pixel of motion
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 std::int16_t w16(int v) {
@@ -407,12 +407,15 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
-    if (fire_clock_ > 0)
-        --fire_clock_;
-    if (launch_clock_ > 0)
-        --launch_clock_;
-    if (blaster_clock_ > 0)
-        --blaster_clock_;
+    // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
+    if (clock_skip_ + 1 < ticks_per_skip) {
+        if (fire_clock_ > 0)
+            --fire_clock_;
+        if (launch_clock_ > 0)
+            --launch_clock_;
+        if (blaster_clock_ > 0)
+            --blaster_clock_;
+    }
     // The fire key has to have been let go since the view changed; the turret's barrels start from
     // the first again each time it is.
     if (!in.down("flight.fire")) {
@@ -423,7 +426,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (firing && flown == 0 && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
             world_.fire_main_gun(ship_.main_gun_damage());
-        fire_clock_ = ship_.main_gun_delay() / gun_delay_per_tick;
+        fire_clock_ = ship_.main_gun_delay();
     }
     if (firing && flown != 0 && blaster_clock_ == 0) {
         blaster_clock_ = blaster_delay;
@@ -975,7 +978,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             std::fill_n(picture_.begin() + y * screen_w + window_x, window_w, std::uint8_t{0});
         // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
         {
-            const int waiting = fire_clock_ * gun_delay_per_tick;
+            const int waiting = fire_clock_;
             const int dark = std::min((waiting + 0x1F) >> 5, meter_h);
             for (int y = 0; y < meter_h; ++y)
                 for (int x = 0; x < meter_w; ++x) {

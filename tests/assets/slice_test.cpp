@@ -1230,6 +1230,44 @@ TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_it
     EXPECT_EQ(session.screens().size(), 0u) << "and then the fight is over";
 }
 
+// The main gun's wait is counted in ticks of the game's 60 Hz clock, as in the original: 13 seconds
+// for the bare gun, 2 seconds less for each of the five fitted items that speed it up (the manual).
+TEST(lightspeed_slice, the_main_gun_fires_once_in_its_delay_of_the_originals_clock) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_gun_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    struct recorder final : audio::sound_driver {
+        int gun = 0;
+        void play(int effect, int) override { gun += effect == 6; }
+        void stop() override {}
+        void tick() override {}
+    } sound;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&sound);
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    const int delay = fight->ship().main_gun_delay(); // ticks of the 60 Hz clock
+    EXPECT_GE(delay, 180);
+    EXPECT_LE(delay, 780);
+    // Fire is held for six delays' worth of time (70 simulation ticks a second).
+    const int seconds = delay * 6 / 60;
+    session.tick(); // (the key has to have been up first)
+    session.feed({input::input_event::kind::button, "key:return", true, 0, 0});
+    for (int i = 0; i < seconds * 70; ++i)
+        session.tick();
+    EXPECT_GE(sound.gun, 5);
+    EXPECT_LE(sound.gun, 7);
+}
+
 // The sounds the fight asks for reach the sound driver the session was given.
 TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     const auto dir = lightspeed_dir();
