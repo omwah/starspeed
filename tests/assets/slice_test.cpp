@@ -470,9 +470,15 @@ TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
     // The bottom rows of the cockpit picture do not change from one frame to the next.
+    // (Not the target's display, which shows the enemy ship turning.)
     auto bottom = [&] {
         const auto& frame = session.draw();
-        return std::vector<std::uint8_t>(frame.pixels.end() - 8 * frame.width, frame.pixels.end());
+        std::vector<std::uint8_t> rows;
+        for (int y = frame.height - 8; y < frame.height; ++y)
+            for (int x = 0; x < frame.width; ++x)
+                if (x < 56 || x > 164)
+                    rows.push_back(frame.pixels[static_cast<std::size_t>(y * frame.width + x)]);
+        return rows;
     };
     session.tick();
     const auto still = bottom();
