@@ -9,6 +9,8 @@
 #include "formats/original/model.h"
 #include "formats/original/packed.h"
 #include "formats/original/pic.h"
+#include "formats/original/cluster.h"
+#include "formats/original/sav.h"
 #include "games/common/combat/combat.h"
 #include "games/common/session.h"
 #include "games/common/space3d/object_renderer.h"
@@ -1358,4 +1360,62 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     session.tap("key:space");
     session.tick();
     EXPECT_EQ(session.screens().size(), 1u);
+}
+
+TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_import_slice_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+
+    // A saved game is a version, the cluster's file, and the blocks after it. This one is made of
+    // the cluster's own file and blocks of zeros, with 300 units of fuel, 4 missiles and the ship
+    // at the third system.
+    std::ifstream in(dir / "clust1.bin", std::ios::binary);
+    std::vector<std::uint8_t> file{1, 0};
+    file.insert(file.end(), std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    using F = formats::original_save;
+    const std::size_t blocks_at = file.size();
+    for (std::size_t f = 0; f < F::field_count; ++f) {
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f));
+        std::size_t put = 0;
+        for (; put < std::size_t{size} * count; ++put)
+            file.push_back(0);
+        if (f == F::fuel)
+            file[file.size() - put] = 0x2C, file[file.size() - put + 1] = 0x01; // 300
+        if (f == F::missiles)
+            file[file.size() - put] = 4;
+        if (f == F::current_system)
+            file[file.size() - put] = 2;
+    }
+    (void)blocks_at;
+    const fs::path sav = save_dir / "TEST.SAV";
+    std::ofstream(sav, std::ios::binary).write(reinterpret_cast<const char*>(file.data()),
+                                               static_cast<std::streamsize>(file.size()));
+    auto chart = game.value()->import_original_save(sav);
+    ASSERT_TRUE(chart) << chart.error().message;
+    EXPECT_EQ(game.value()->world().view<games::star_system_info>().size(), 19u);
+    const auto player = *game.value()->world().view<games::player_tag>().begin();
+    const auto& cargo = game.value()->world().get<games::trade::ship_cargo>(player);
+    EXPECT_EQ(cargo.fuel, 300);
+    EXPECT_EQ(cargo.missiles, 4);
+    const auto where = game.value()->world().get<games::location>(player).system;
+    std::ifstream again(dir / "clust1.bin", std::ios::binary);
+    const std::vector<std::uint8_t> cluster_bytes((std::istreambuf_iterator<char>(again)),
+                                                  std::istreambuf_iterator<char>());
+    auto cluster = formats::parse_cluster(cluster_bytes);
+    ASSERT_TRUE(cluster);
+    EXPECT_EQ(game.value()->world().get<games::star_system_info>(where).name, cluster->systems[2].name);
+
+    // A file that is not one is refused.
+    std::ofstream(save_dir / "BAD.SAV", std::ios::binary) << "no";
+    EXPECT_FALSE(game.value()->import_original_save(save_dir / "BAD.SAV"));
 }

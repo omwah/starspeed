@@ -787,7 +787,7 @@ TEST(sav, reads_the_cluster_and_the_blocks_after_it) {
     EXPECT_EQ(save->cluster.systems.size(), 3u);
     EXPECT_EQ(save->cluster.systems[0].name, "HOME BASE");
     EXPECT_EQ(save->word(F::fuel), 500); // 0x01F4
-    EXPECT_EQ(save->blocks[F::relations].bytes.size(), 46u * 17);
+    EXPECT_EQ(save->blocks[F::prices].bytes.size(), 46u * 17);
     EXPECT_EQ(save->ship_bytes().size(), 167u);
     EXPECT_EQ(save->dword(F::score), 0x0A090807u); // the bytes 7, 8, 9, 10 the sample puts there
 }

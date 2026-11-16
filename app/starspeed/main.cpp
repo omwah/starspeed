@@ -48,6 +48,7 @@ struct options {
     std::vector<std::string> keys;
     int scale = 0;                       // 0: from settings
     int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
+    fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -79,6 +80,7 @@ int usage() {
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
+        "                 [--import-sav FILE]      (start from a saved game of the original, Lightspeed)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
@@ -105,7 +107,9 @@ bool parse_args(int argc, char** argv, options& o) {
             o.fight_race = std::atoi(v);
             if (const char* colon = std::strchr(v, ':'))
                 o.fight_level = std::atoi(colon + 1);
-        } else if (a == "--approach")
+        } else if (a == "--import-sav" && (v = value()))
+            o.import_sav = v;
+        else if (a == "--approach")
             o.approach = true;
         else if (a == "--no-intro")
             o.intro = false;
@@ -208,7 +212,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(hyper ? hyper->font() : game->font(), std::move(bindings));
     session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
-    if (o.intro && o.fight_race == 0 && (o.shot.empty() || o.intro_asked)) {
+    if (o.intro && o.fight_race == 0 && o.import_sav.empty() && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
             if (auto briefing = hyper->make_briefing())
@@ -223,6 +227,19 @@ int main(int argc, char** argv) {
             if (auto intro = game->make_intro())
                 session.screens().push(std::move(intro));
         }
+    }
+    if (!o.import_sav.empty()) {
+        if (hyper) {
+            std::fprintf(stderr, "saved games of Hyperspeed cannot be read yet\n");
+            return 1;
+        }
+        auto chart = game->import_original_save(o.import_sav);
+        if (!chart) {
+            std::fprintf(stderr, "cannot read %s: %s\n", o.import_sav.string().c_str(),
+                         chart.error().message.c_str());
+            return 1;
+        }
+        session.screens().push(std::move(*chart));
     }
     if (o.fight_race != 0 && hyper) {
         std::fprintf(stderr, "Hyperspeed has no fights yet\n");

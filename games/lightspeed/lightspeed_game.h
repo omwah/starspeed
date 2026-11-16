@@ -55,6 +55,10 @@ public:
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
     core::result<std::unique_ptr<ui::screen>> load_game();
+    /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
+    /// hold, fuel, missiles and score, the prices. (The races' standing is not read yet.) Returns
+    /// the chart screen, as loading does.
+    core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
     bool has_save() const { return std::filesystem::exists(save_path()); }
 
@@ -89,6 +93,8 @@ private:
     std::vector<trade::price_row>
         prices_;                     ///< one per race, from the program file (race number - 2)
     trade::holdings starting_goods_; ///< what a new game's ship carries
+    /// Where each of the 18 components is among the ship's three rows of eleven spares.
+    std::array<std::size_t, trade::component_count> spare_cell_{};
     std::shared_ptr<const content::image> backdrop_;
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;

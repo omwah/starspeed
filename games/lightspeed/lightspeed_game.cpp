@@ -3,6 +3,7 @@
 #include "formats/original/bin.h"
 #include "formats/original/cat.h"
 #include "formats/original/cluster.h"
+#include "formats/original/sav.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/packed.h"
@@ -97,6 +98,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
              ++item) {
             const auto group = static_cast<std::size_t>(slots.integer(item, "group")),
                        slot = static_cast<std::size_t>(slots.integer(item, "slot"));
+            g->spare_cell_[item] = group * 11 + slot;
             const std::size_t at = group * 22 + slot * 2;
             if (at + 1 < bytes.size())
                 g->starting_goods_.components[item] = bytes[at] | bytes[at + 1] << 8;
@@ -850,6 +852,74 @@ core::result<void> lightspeed_game::save_game() {
     if (!out)
         return fail(errc::io, "cannot write " + save_path().string());
     return {};
+}
+
+core::result<std::unique_ptr<ui::screen>>
+lightspeed_game::import_original_save(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return fail(errc::not_found, "cannot read " + file.string());
+    const core::byte_vector bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto saved = formats::parse_sav(bytes);
+    if (!saved)
+        return std::unexpected(saved.error());
+    using F = formats::original_save;
+    // Which cluster it is: the one whose systems have its names.
+    int cluster_index = 0;
+    for (const int candidate : {1, 2}) {
+        auto data = files_->read("clust" + std::to_string(candidate) + ".bin");
+        if (!data)
+            continue;
+        auto cluster = formats::parse_cluster(*data);
+        if (cluster && cluster->systems.size() == saved->cluster.systems.size() &&
+            std::equal(cluster->systems.begin(), cluster->systems.end(), saved->cluster.systems.begin(),
+                       [](const auto& a, const auto& b) { return a.name == b.name; })) {
+            cluster_index = candidate;
+            break;
+        }
+    }
+    if (cluster_index == 0)
+        return fail(errc::invalid, "this saved game is of a cluster this game does not have");
+    const auto here = saved->byte(F::current_system);
+    if (here >= saved->cluster.systems.size())
+        return fail(errc::bad_format, "saved game: the ship is at a system the cluster lacks");
+
+    world_.clear();
+    const auto systems = spawn_cluster(world_, saved->cluster);
+    const auto player = ensure_player(world_, systems[here]);
+    trade::ship_cargo cargo;
+    cargo.fuel = saved->word(F::fuel);
+    cargo.missiles = saved->word(F::missiles);
+    for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
+        cargo.goods.components[item] = static_cast<std::int16_t>(saved->word(F::spares, spare_cell_[item]));
+    for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
+        cargo.goods.resources[r] = static_cast<std::int16_t>(saved->word(F::resource_counts, r));
+    world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
+    auto& vars = world_.get<variables>(player).values;
+    vars["score.total"] = saved->dword(F::score);
+    vars["score.last"] = vars["score.total"];
+    vars["fel.standing"] = 12;
+    vars["fel.signed"] = 0;
+    vars["fel.contacts_a"] = 0;
+    vars["fel.contacts_b"] = 0;
+
+    // The ship, as the original keeps it.
+    const auto ship = saved->ship_bytes();
+    std::copy(ship.begin(), ship.end(), player_ship_.raw.begin());
+    for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
+        player_ship_.kind_counts[k] = saved->byte(F::kind_counts, k);
+    for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
+        player_ship_.spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
+    // What each race charges and pays.
+    for (std::size_t row = 0; row < prices_.size() && row < 17; ++row) {
+        const auto& b = saved->blocks[F::prices].bytes;
+        if (auto parsed = trade::price_row::from_bytes(
+                std::span<const std::uint8_t>(b).subspan(row * 46, 46)))
+            prices_[row] = *parsed;
+    }
+    current_cluster_ = cluster_index;
+    ticks_ = 0;
+    return make_chart();
 }
 
 core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() {
