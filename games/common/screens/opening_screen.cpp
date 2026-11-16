@@ -76,22 +76,25 @@ void opening_screen::begin_bay() {
     placed_ = 0;
 }
 
-void opening_screen::begin_cockpit() {
+void opening_screen::begin_cockpit(bool credits) {
     constexpr int light_off = 73, light_on = 174, door_fill = 0xD9;
     constexpr int view_x = 0x20, view_y = 1, view_w = 0xFF, view_h = 0x6A, width = 320;
-    phase_ = phase::cockpit;
+    phase_ = credits ? phase::credits : phase::cockpit;
     content::image picture = *assets_.cockpit;
     for (auto& p : picture.pixels)
         if (p == light_off) // (every light on the panels shows lit)
             p = light_on;
     for (int y = view_y; y < view_y + view_h; ++y)
         for (int x = view_x; x < view_x + view_w; ++x)
-            picture.pixels[static_cast<std::size_t>(y * width + x)] = door_fill;
-    bay_scene_ = std::make_unique<animated_scene>(std::move(picture), assets_.doors_animation);
+            picture.pixels[static_cast<std::size_t>(y * width + x)] = credits ? 0 : door_fill;
+    bay_scene_ = std::make_unique<animated_scene>(std::move(picture),
+                                                  credits ? assets_.credits_animation : assets_.doors_animation);
     bay_scene_->play_once();
     bay_scene_->set_origin(view_x, view_y);
     bay_shown_ = bay_scene_->image();
-    std::fill(bay_shown_.pixels.begin(), bay_shown_.pixels.end(), 0);
+    if (!credits)
+        std::fill(bay_shown_.pixels.begin(), bay_shown_.pixels.end(), 0);
+    credit_clock_ = 0;
     cockpit_clock_ = 0;
     cockpit_next_step_ = 2;
     cockpit_shown_ = false;
@@ -127,6 +130,27 @@ void opening_screen::cockpit_update() {
         bay_scene_->step();
         glow_.step();
         if (bay_scene_->finished()) {
+            if (assets_.credits_animation)
+                begin_cockpit(true);
+            else
+                finished_ = true;
+            return;
+        }
+    }
+    bay_shown_.pixels = bay_scene_->image().pixels;
+}
+
+void opening_screen::credits_update() {
+    blink_.step();
+    // The credits take a step with each frame of the movie's loop: four ticks of its 80 Hz clock,
+    // which gains a tick every seventh simulation tick.
+    const int counted = ++skip_ >= ticks_per_extra ? (skip_ = 0, 2) : 1;
+    credit_clock_ += counted;
+    while (credit_clock_ >= ticks_per_frame) {
+        credit_clock_ -= ticks_per_frame;
+        bay_scene_->step();
+        glow_.step();
+        if (bay_scene_->finished()) {
             finished_ = true;
             return;
         }
@@ -135,6 +159,10 @@ void opening_screen::cockpit_update() {
 }
 
 void opening_screen::bay_update() {
+    if (phase_ == phase::credits) {
+        credits_update();
+        return;
+    }
     if (phase_ == phase::cockpit) {
         cockpit_update();
         return;
@@ -198,7 +226,7 @@ void opening_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     if (phase_ != phase::movie) {
         ui::install_image_palette(r, bay_shown_);
-        if (phase_ == phase::cockpit && bay_shown_.pal) {
+        if ((phase_ == phase::cockpit || phase_ == phase::credits) && bay_shown_.pal) {
             auto colours = bay_shown_.pal->colors;
             for (int i = 0; i < flight::palette_cycle::length; ++i) {
                 const auto& c = glow_.entries()[static_cast<std::size_t>(i)];

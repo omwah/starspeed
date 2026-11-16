@@ -1349,8 +1349,8 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
             shot(session, "opening_" + std::to_string(++shots));
     }
     EXPECT_EQ(session.screens().size(), 1u);
-    EXPECT_GT(ticks, 9300); // (the original: the doors are open 2469 ticks of the PC clock after the movie begins)
-    EXPECT_LT(ticks, 9700);
+    EXPECT_GT(ticks, 9550); // (the original: the credits are over 2539 ticks of the PC clock after the movie begins)
+    EXPECT_LT(ticks, 9900);
 
     // A key ends it at once.
     session.screens().push(game.value()->make_opening());
