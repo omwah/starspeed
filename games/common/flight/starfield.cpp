@@ -28,7 +28,8 @@ void starfield::scatter(core::rng& rng, const tables& t, int width, int height) 
         y[k] = random_spot(rng, height);
         depth[k] = rng.below(5);
         const int bright = depth[k] * 4 + rng.below(20);
-        colour[k] = t.colours[static_cast<std::size_t>((bright + 4) >> 3) % t.colours.size()];
+        colour[k] = t.vga_ramp ? static_cast<std::int16_t>(bright + 0x24)
+                               : t.colours[static_cast<std::size_t>((bright + 4) >> 3) % t.colours.size()];
     }
 }
 

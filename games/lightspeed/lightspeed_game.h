@@ -10,6 +10,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
+#include "games/lightspeed/ending_screen.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -44,6 +45,13 @@ public:
     /// game's files lack what it needs.
     std::unique_ptr<ui::screen> make_opening();
 
+    /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
+    /// expedition went is read from the world (the resources in the hold, the score, the races
+    /// whose systems are gone, the treaty with the Fel). Null if the game's files lack what it needs.
+    std::unique_ptr<ui::screen> make_ending();
+    /// The same for a given account of the expedition.
+    std::unique_ptr<ui::screen> make_ending(const ending_state& state);
+
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
@@ -71,6 +79,7 @@ public:
 private:
     lightspeed_game() = default;
     std::unique_ptr<ui::screen> make_chart();
+    ending_state ending_state_of_world() const;
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
@@ -125,6 +134,9 @@ private:
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
+    std::string ending_picture_name_;
+    std::vector<std::string> ending_program_words_;
+    std::array<ending_screen::fade_group, 13> ending_groups_{};
     int current_cluster_ = 1;
     std::uint64_t ticks_ = 0;
 };

@@ -276,3 +276,24 @@ id = "intro.pictures"
 offset = 0x4BFF
 count = 2
 stride = 0xA
+
+# The ending: the planet's picture (a NUL-ended file name), the program's pieces of the page's text
+# (" year", "s", ", " ... up to "(a line of the game)"), and the thirteen colour fades of the
+# outcomes (28 bytes each: from and to as three words, the two colour entries, and the working words).
+[[blob_table]]
+id = "ending.picture"
+offset = 0x7EA2
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "ending.words"
+offset = 0x7F29
+count = 1
+stride = 0x65
+
+[[blob_table]]
+id = "ending.fades"
+offset = 0x7D36
+count = 13
+stride = 0x1C

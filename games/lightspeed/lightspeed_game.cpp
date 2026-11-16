@@ -1,4 +1,5 @@
 #include "games/lightspeed/lightspeed_game.h"
+#include <cstdio>
 
 #include "formats/original/bin.h"
 #include "formats/original/cat.h"
@@ -189,6 +190,25 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
+    if (const auto* name = blob("ending.picture"); name && !name->empty())
+        for (const auto c : (*name)[0]) {
+            if (c == 0)
+                break;
+            ending_picture_name_.push_back(static_cast<char>(c));
+        }
+    if (const auto* words = blob("ending.words"); words && !words->empty())
+        ending_program_words_ = split_strings((*words)[0]);
+    if (const auto* fades = blob("ending.fades"); fades && fades->size() >= ending_groups_.size())
+        for (std::size_t i = 0; i < ending_groups_.size(); ++i) {
+            const auto& b = (*fades)[i];
+            if (b.size() < 16)
+                continue;
+            const auto word = [&](std::size_t at) { return static_cast<std::int16_t>(b[at] | b[at + 1] << 8); };
+            auto& g = ending_groups_[i];
+            g.from = {word(0), word(2), word(4)};
+            g.to = {word(6), word(8), word(10)};
+            g.first = word(12), g.last = word(14);
+        }
     if (const auto* name = blob("cockpit.picture"); name && !name->empty())
         for (const auto c : (*name)[0]) {
             if (c == 0)
@@ -205,6 +225,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             star_tables_.colours[i] = word(2 * i);
         for (std::size_t i = 0; i < star_tables_.speeds.size(); ++i)
             star_tables_.speeds[i] = word(8 + 2 * i);
+        star_tables_.vga_ramp = true; // (the game runs in VGA)
     }
     if (const auto* lights = blob("cockpit.lights"); lights && !lights->empty()) {
         const auto& bytes = (*lights)[0];
@@ -700,6 +721,84 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
                 logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
     return std::make_unique<screens::opening_screen>(std::move(a),
                                                      static_cast<std::uint32_t>(ticks_ + 11));
+}
+
+ending_state lightspeed_game::ending_state_of_world() const {
+    // How the expedition went, as far as the world knows.
+    ending_state state;
+    state.cluster = current_cluster_;
+    std::array<int, 17> systems_left{};
+    for (const auto e : world_.view<star_system_info>()) {
+        const int race = world_.get<star_system_info>(e).race;
+        if (race >= 2 && race < 19)
+            ++systems_left[static_cast<std::size_t>(race - 2)];
+    }
+    std::int64_t treaty_fel = 0;
+    for (const auto e : world_.view<variables>()) {
+        state.score = static_cast<std::int32_t>(world_.get<variables>(e).get("score.total"));
+        treaty_fel = world_.get<variables>(e).get("fel.signed");
+    }
+    for (const auto e : world_.view<trade::ship_cargo>())
+        for (std::size_t r = 0; r < 4; ++r)
+            state.resources[r] = world_.get<trade::ship_cargo>(e).goods.resources[r];
+    for (std::size_t r = 0; r < 17; ++r) {
+        state.in_cluster[r] = true;
+        state.destroyed[r] = systems_left[r] == 0;
+    }
+    state.signed_treaty[3] = treaty_fel != 0;
+    for (const auto e : world_.view<system_deposits>())
+        for (const auto slot : world_.get<system_deposits>(e).slots)
+            if (slot == 0x14)
+                ++state.colony;
+
+    return state;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_ending() { return make_ending(ending_state_of_world()); }
+
+std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& state) {
+    if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
+        return nullptr;
+    auto strings_file = files_->read("ending.bin");
+    auto pan_file = files_->read("ending.pan");
+    auto pic_file = files_->read(ending_picture_name_);
+    auto font_file = files_->read("aliens.fnt");
+    if (!strings_file || !pan_file || !pic_file || !font_file)
+        return nullptr;
+    auto pan = formats::parse_pan(*pan_file);
+    auto pic_parsed = formats::parse_pic(*pic_file);
+    auto fonts = formats::parse_fnt(*font_file);
+    if (!pan || !pic_parsed || !pic_parsed->image || !fonts || fonts->size() < 9)
+        return nullptr;
+    auto pic = &*pic_parsed->image;
+    ending_words words;
+    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
+    words.program = ending_program_words_;
+    if (!words.complete())
+        return nullptr;
+
+    ending_screen::assets a;
+    a.scene = std::make_shared<const formats::pan_file>(std::move(*pan));
+    // (The picture carries the upper colours; the scene's animation has the lower.)
+    a.palette_picture = *pic;
+    a.palette_picture.pal = content::palette{};
+    if (pic_parsed->palette)
+        for (int i = pic_parsed->palette->first; i <= pic_parsed->palette->last && i < 256; ++i)
+            a.palette_picture.pal->colors[static_cast<std::size_t>(i)] =
+                pic_parsed->palette->colors.colors[static_cast<std::size_t>(i)];
+    a.planet.width = 0xEE, a.planet.height = 0xC6;
+    a.planet.pixels.resize(static_cast<std::size_t>(a.planet.width * a.planet.height));
+    for (int y = 0; y < a.planet.height; ++y)
+        for (int x = 0; x < a.planet.width; ++x)
+            a.planet.pixels[static_cast<std::size_t>(y * a.planet.width + x)] =
+                pic->pixels[static_cast<std::size_t>(y * pic->width + 0x28 + x)];
+    a.font = (*fonts)[8]; // (the ninth font: the program asks for number 9 of the file)
+    a.page = make_ending_page(state, words, static_cast<int>(ticks_));
+    a.variant = ending_variant(state);
+    a.groups = ending_groups_;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    return std::make_unique<ending_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 5));
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {

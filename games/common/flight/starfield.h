@@ -21,6 +21,9 @@ public:
     struct tables {
         std::array<std::int16_t, 5> colours{};
         std::array<std::int16_t, 25> speeds{};
+        /// In VGA the game does not use the five colours: a star's colour is its brightness
+        /// (0..35, by depth and a little chance) over the grey ramp that starts at colour 36.
+        bool vga_ramp = false;
     };
 
     /// What moves the stars during one frame.

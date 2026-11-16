@@ -17,6 +17,7 @@
 #include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/embedded_dialogs.h"
+#include "games/lightspeed/ending_screen.h"
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/lightspeed_sound.h"
 #include "import/manifest.h"
@@ -1418,4 +1419,48 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     // A file that is not one is refused.
     std::ofstream(save_dir / "BAD.SAV", std::ios::binary) << "no";
     EXPECT_FALSE(game.value()->import_original_save(save_dir / "BAD.SAV"));
+}
+
+TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fades) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_ending_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    (void)game.value()->start_new_game(1);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    auto ending = game.value()->make_ending();
+    ASSERT_NE(ending, nullptr);
+    auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+    ASSERT_NE(screen, nullptr);
+    session.screens().push(std::move(ending));
+    using phase = games::lightspeed::ending_screen::phase;
+    auto run_until = [&](phase wanted, int limit) {
+        for (int i = 0; i < limit && screen->current() != wanted; ++i)
+            session.tick();
+        return screen->current() == wanted;
+    };
+    ASSERT_TRUE(run_until(phase::page_in, 20000)) << "the scene ends of itself";
+    EXPECT_EQ(screen->colour(10), (std::array<int, 3>{0, 0, 0}));
+    ASSERT_TRUE(run_until(phase::page_wait, 100));
+    shot(session, "ending_1_page");
+    EXPECT_EQ(screen->colour(10), (std::array<int, 3>{0, 63, 0}));
+    EXPECT_FALSE(screen->lines().empty());
+    session.tap("key:return");
+    ASSERT_TRUE(run_until(phase::planet_in, 200));
+    ASSERT_TRUE(run_until(phase::fades, 2000));
+    EXPECT_EQ(screen->planet_y(), 2) << "the planet rises to the top";
+    shot(session, "ending_2_planet");
+    ASSERT_TRUE(run_until(phase::hold, 2000));
+    ASSERT_TRUE(run_until(phase::planet_out, 2000));
+    shot(session, "ending_3_held");
+    ASSERT_TRUE(run_until(phase::done, 2000) || session.screens().size() == 1u);
+    EXPECT_EQ(session.screens().size(), 1u) << "the ending leaves when the planet is gone";
 }

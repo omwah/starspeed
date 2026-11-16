@@ -1,0 +1,36 @@
+#pragma once
+
+#include "games/lightspeed/ending_report.h"
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::lightspeed {
+
+/// The words the ending is made of: the 52 strings of its data file (`ending.bin`: the 17 races'
+/// names, the phrases and the two clusters' names), and the short pieces the program itself holds
+/// (" year", "s", ", ", ... and "(a line of the game)", in this order).
+struct ending_words {
+    std::vector<std::string> file;
+    std::vector<std::string> program;
+    static constexpr std::size_t file_count = 52, program_count = 22;
+    bool complete() const { return file.size() >= file_count && program.size() >= program_count; }
+};
+
+/// The strings of `ending.bin`: a count, that many offsets, the size of the text, then the NUL-ended
+/// strings the offsets point into. Empty if the file is not of that shape.
+std::vector<std::string> parse_ending_strings(const std::vector<std::uint8_t>& file);
+/// The program's own pieces, a run of NUL-ended strings.
+std::vector<std::string> split_strings(const std::vector<std::uint8_t>& bytes);
+
+/// The page of the ending, as paragraphs (not yet broken into lines), and the line that asks for a
+/// key. `random` is a number from the game's generator (it jitters the deaths among the colonists).
+struct ending_page {
+    std::vector<std::string> paragraphs;
+    std::string prompt;
+};
+ending_page make_ending_page(const ending_state& state, const ending_words& words, int random);
+
+} // namespace starspeed::games::lightspeed

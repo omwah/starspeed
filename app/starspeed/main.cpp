@@ -49,6 +49,7 @@ struct options {
     int scale = 0;                       // 0: from settings
     int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
+    bool ending = false;                 // --ending: show the end of the game
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
@@ -109,6 +110,8 @@ bool parse_args(int argc, char** argv, options& o) {
                 o.fight_level = std::atoi(colon + 1);
         } else if (a == "--import-sav" && (v = value()))
             o.import_sav = v;
+        else if (a == "--ending")
+            o.ending = true;
         else if (a == "--approach")
             o.approach = true;
         else if (a == "--no-intro")
@@ -212,7 +215,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(hyper ? hyper->font() : game->font(), std::move(bindings));
     session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
-    if (o.intro && o.fight_race == 0 && o.import_sav.empty() && (o.shot.empty() || o.intro_asked)) {
+    if (o.intro && o.fight_race == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
             if (auto briefing = hyper->make_briefing())
@@ -240,6 +243,19 @@ int main(int argc, char** argv) {
             return 1;
         }
         session.screens().push(std::move(*chart));
+    }
+    if (o.ending) {
+        if (hyper) {
+            std::fprintf(stderr, "Hyperspeed has no ending yet\n");
+            return 1;
+        }
+        (void)game->start_new_game(1);
+        auto ending = game->make_ending();
+        if (!ending) {
+            std::fprintf(stderr, "this copy of the game lacks what the ending needs\n");
+            return 1;
+        }
+        session.screens().push(std::move(ending));
     }
     if (o.fight_race != 0 && hyper) {
         std::fprintf(stderr, "Hyperspeed has no fights yet\n");
