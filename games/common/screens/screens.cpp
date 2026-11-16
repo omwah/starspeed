@@ -628,12 +628,22 @@ void conversation_screen::rebuild_menu() {
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
-    if (runner_.finished())
+    if (!tune_started_) {
+        tune_started_ = true;
+        if (tune_ != 0)
+            ctx.play(tune_);
+    }
+    auto leave = [&] {
+        if (tune_after_ != 0)
+            ctx.play(tune_after_);
         return screen_action::pop();
+    };
+    if (runner_.finished())
+        return leave();
     if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
         runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(menu_.selected()));
         if (runner_.finished())
-            return screen_action::pop();
+            return leave();
         rebuild_menu();
         if (pending_)
             return screen_action::push(std::move(pending_));

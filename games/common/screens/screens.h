@@ -158,8 +158,14 @@ public:
 
     const dialog::conversation_runner& runner() const { return runner_; }
 
+    /// The tune that plays through the conversation (a sound effect of the original), and the one
+    /// that stops it when the conversation is left; 0 for none.
+    void set_tunes(int during, int after) { tune_ = during, tune_after_ = after; }
+
 private:
     void rebuild_menu();
+    int tune_ = 0, tune_after_ = 0;
+    bool tune_started_ = false;
     std::shared_ptr<const dialog::conversation> conversation_;
     std::shared_ptr<const formats::dialog_bin> bin_;
     std::string speaker_;

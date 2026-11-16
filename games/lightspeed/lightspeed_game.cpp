@@ -781,7 +781,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
         return nullptr;
     const auto player = ensure_player(world_);
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
-    return std::make_unique<screens::conversation_screen>(
+    auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::race_name(strings_, race),
         [this, race](const std::string& action,
@@ -807,6 +807,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
                 return make_trade(race);
             return nullptr;
         });
+    // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
+    // effect stops it when the conversation is left.
+    constexpr int race_tune_base = 28, stop_tune = 1;
+    talk->set_tunes(race_tune_base + race, stop_tune);
+    return talk;
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
