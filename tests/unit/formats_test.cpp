@@ -759,3 +759,46 @@ TEST(model_catalog, picks_the_detail_by_distance_and_rejects_truncated_files) {
     for (std::size_t cut : {std::size_t{0}, std::size_t{3}, std::size_t{20}, bytes.size() - 3})
         EXPECT_FALSE(formats::parse_model_catalog(core::byte_view(bytes.data(), cut))) << cut;
 }
+
+// ------------------------------------------------------------------ saved games of the original
+
+#include "formats/original/sav.h"
+
+namespace {
+bytes sample_sav() {
+    bytes file{1, 0}; // the version
+    const auto cluster = formats::write_cluster(sample_cluster());
+    file.insert(file.end(), cluster.begin(), cluster.end());
+    using F = formats::original_save;
+    for (std::size_t f = 0; f < F::field_count; ++f) {
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f));
+        for (std::size_t i = 0; i < std::size_t{size} * count; ++i)
+            file.push_back(static_cast<std::uint8_t>(f == F::fuel ? (i == 0 ? 0xF4 : 1) : f + i));
+    }
+    return file;
+}
+} // namespace
+
+TEST(sav, reads_the_cluster_and_the_blocks_after_it) {
+    const auto file = sample_sav();
+    auto save = formats::parse_sav(file);
+    ASSERT_TRUE(save) << save.error().message;
+    using F = formats::original_save;
+    EXPECT_EQ(save->cluster.systems.size(), 3u);
+    EXPECT_EQ(save->cluster.systems[0].name, "HOME BASE");
+    EXPECT_EQ(save->word(F::fuel), 500); // 0x01F4
+    EXPECT_EQ(save->blocks[F::relations].bytes.size(), 46u * 17);
+    EXPECT_EQ(save->ship_bytes().size(), 167u);
+    EXPECT_EQ(save->dword(F::score), 0x0A090807u); // the bytes 7, 8, 9, 10 the sample puts there
+}
+
+TEST(sav, rejects_what_is_not_a_saved_game) {
+    auto file = sample_sav();
+    EXPECT_FALSE(formats::parse_sav({}));
+    EXPECT_FALSE(formats::parse_sav(bytes{2, 0, 0, 0}));       // another version
+    file.push_back(0);
+    EXPECT_EQ(formats::parse_sav(file).error().code, errc::bad_format); // bytes left over
+    file.pop_back();
+    file.pop_back();
+    EXPECT_EQ(formats::parse_sav(file).error().code, errc::bad_format); // cut short
+}
