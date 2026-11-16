@@ -207,19 +207,23 @@ void opening_screen::bay_update() {
 }
 
 ui::screen_action opening_screen::update(ui::screen_context& ctx) {
-    if (finished_ || ctx.input.any_pressed())
+    if (finished_ || ctx.input.any_pressed()) {
+        // (A key cuts the movie short, and what follows it, the sweeps stopped and the closing
+        // sound, is the same as at its end: it is the original's one way out.)
+        if (tune_started_) {
+            ctx.play(end_sweeps);
+            ctx.play(credits_done);
+        }
         return ui::screen_action::pop();
+    }
     if (!tune_started_) {
         tune_started_ = true;
         ctx.play(movie_tune);
     }
     if (phase_ != phase::movie) {
         bay_update();
-        if (finished_) {
-            ctx.play(end_sweeps);
-            ctx.play(credits_done);
-            return ui::screen_action::pop();
-        }
+        if (finished_)
+            return ui::screen_action::none(); // (the next update leaves, with its sounds)
         return ui::screen_action::none();
     }
     blink_.step();
