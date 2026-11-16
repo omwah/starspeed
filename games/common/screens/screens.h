@@ -309,7 +309,7 @@ public:
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// Called when the player leaves the fight, with the ship as the fight left it and whether
         /// it was lost.
-        std::function<void(const combat::ship_systems&, bool lost, int missiles)> on_end;
+        std::function<void(const combat::ship_systems&, int missiles)> on_end;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
@@ -331,7 +331,6 @@ public:
     bool won() const { return won_; }
     /// The line the fight shows under the view (the end of it says what became of the enemy).
     const std::string& banner() const { return banner_; }
-    bool lost() const { return lost_; }
 
 private:
     void frame();
@@ -371,11 +370,10 @@ private:
     std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
-    bool won_ = false, lost_ = false;
+    bool won_ = false;
     bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
     bool over_ = false;
     combat::ship_systems ship_;
-    bool stripped_ = false; ///< a hit found nothing left on the ship to break
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
     int target_ = -1;      ///< index of the chosen enemy ship, or -1
@@ -396,7 +394,6 @@ private:
     std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
-    int launch_clock_ = 0;
     int mouse_dx_ = 0, mouse_dy_ = 0;
     void choose_next_target();
     std::string target_text() const;

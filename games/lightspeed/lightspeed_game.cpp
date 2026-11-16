@@ -294,7 +294,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         const auto* fitting = blob("ship.new_fitting");
         const auto* picks = blob("ship.damage_picks");
         if (fitting && picks && !fitting->empty() && !picks->empty())
-            player_ship_ = new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
+            player_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
     }
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
@@ -515,12 +515,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.lights = lights_;
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
-        a.on_end = [this](const combat::ship_systems& ship, bool lost, int missiles) {
-            player_ship_ = lost ? new_ship_ : ship;
-            // What is left in the store goes with the ship; a new ship has a full one.
+        a.on_end = [this](const combat::ship_systems& ship, int missiles) {
+            player_ship_ = ship;
+            // What is left in the store goes with the ship.
             for (const auto entity : world_.view<trade::ship_cargo>())
-                world_.get<trade::ship_cargo>(entity).missiles =
-                    lost ? trade::full_missiles : missiles;
+                world_.get<trade::ship_cargo>(entity).missiles = missiles;
         };
         if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
             race >= 2 && at + a.salvage.size() <= salvage_table_.size())

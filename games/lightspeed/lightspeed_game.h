@@ -112,7 +112,6 @@ private:
     std::shared_ptr<const content::image> bracket_; ///< the target bracket, cut from a picture
     std::shared_ptr<const content::image> load_cockpit();
     std::shared_ptr<const content::image> load_bracket();
-    combat::ship_systems new_ship_;
     combat::ship_systems player_ship_; ///< the ship as the last fight left it
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien

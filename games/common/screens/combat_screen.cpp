@@ -55,7 +55,6 @@ constexpr int ticks_per_skip = 7;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
-constexpr int ticks_between_launches = 12; // a stand-in for the original's wait to launch a weapon
 constexpr int mouse_step = 0x100; // the original turns 1/256 of a turn for each pixel of motion
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 std::int16_t w16(int v) {
@@ -217,13 +216,12 @@ void combat_screen::frame() {
             blink_.shake(shake_ticks);
             [[fallthrough]];
         case combat::event::kind::player_hit:
-            // The hit breaks things on the ship; once there is nothing left to break, it is lost.
+            // The hit breaks things on the ship; what finds nothing left to break does nothing (the
+            // original's ship is never lost by damage).
             hits_ += e.value;
             {
                 const int left = ship_.damage(e.value, rng_);
                 world_.absorbed += e.value - left;
-                if (left != 0)
-                    stripped_ = true;
             }
             break;
         case combat::event::kind::demand:
@@ -264,8 +262,6 @@ void combat_screen::frame() {
             ++missiles_;
         }
     }
-    if (stripped_)
-        lost_ = true;
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
     // The stars move when the view is drawn, which is after everything else of the frame (they
@@ -329,7 +325,7 @@ void combat_screen::choose_next_target() {
 }
 
 void combat_screen::launch(int type) {
-    if (launch_clock_ > 0 || missiles_ <= 0)
+    if (missiles_ <= 0)
         return;
     if (!world_.weapon_chosen(type))
         return;
@@ -337,7 +333,6 @@ void combat_screen::launch(int type) {
         return; // a homing missile needs something to follow
     if (const int made = world_.launch_missile(type, target_); made >= 0) {
         --missiles_;
-        launch_clock_ = ticks_between_launches;
         // A kamikaze or a fighter is flown by the pilot from the moment it leaves.
         if (world_.objects[static_cast<std::size_t>(made)].kind == 0)
             fly_missile(made);
@@ -351,7 +346,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (in.pressed("flight.leave") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
-            assets_.on_end(ship_, lost_, missiles_);
+            assets_.on_end(ship_, missiles_);
         return screen_action::pop();
     }
     if (flash_clock_ > 0) {
@@ -364,7 +359,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     flight::turn_rates rates;
     const bool shift = in.down("flight.shift");
     auto add = [](std::uint16_t& rate, int by) { rate = static_cast<std::uint16_t>(rate + by); };
-    if (!lost_) {
+    {
         if (in.down("flight.pitch_up"))
             add(rates.pitch, key_turn);
         if (in.down("flight.pitch_down"))
@@ -411,8 +406,6 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (clock_skip_ + 1 < ticks_per_skip) {
         if (fire_clock_ > 0)
             --fire_clock_;
-        if (launch_clock_ > 0)
-            --launch_clock_;
         if (blaster_clock_ > 0)
             --blaster_clock_;
     }
@@ -422,7 +415,7 @@ screen_action combat_screen::update(screen_context& ctx) {
         fire_ready_ = true;
         gun_ = 0;
     }
-    const bool firing = !lost_ && in.down("flight.fire") && fire_ready_;
+    const bool firing = in.down("flight.fire") && fire_ready_;
     if (firing && flown == 0 && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
             world_.fire_main_gun(ship_.main_gun_damage());
@@ -442,7 +435,7 @@ screen_action combat_screen::update(screen_context& ctx) {
             }
         }
     }
-    if (!lost_) {
+    {
         if (in.pressed("flight.jettison"))
             world_.surrender();
         if (in.pressed("flight.target_next"))
@@ -451,12 +444,14 @@ screen_action combat_screen::update(screen_context& ctx) {
             radar_.zoom_out();
         if (in.pressed("flight.radar_in"))
             radar_.zoom_in();
-        // (The weapons are only launched from the ship.)
-        if (flown == 0 && in.down("flight.kamikaze"))
+        // (The weapons are only launched from the ship, one for each press of the key: the original
+        // takes its keys from the keyboard's buffer and has no wait of its own, only the cap on
+        // how many are in flight.)
+        if (flown == 0 && in.pressed("flight.kamikaze"))
             launch(0);
-        if (flown == 0 && in.down("flight.guided_missile"))
+        if (flown == 0 && in.pressed("flight.guided_missile"))
             launch(1);
-        if (flown == 0 && in.down("flight.fighter"))
+        if (flown == 0 && in.pressed("flight.fighter"))
             launch(2);
     }
     // The game's clock misses one simulation tick in seven.
@@ -1065,8 +1060,6 @@ void combat_screen::draw_scene(screen_context& ctx) {
         // The cockpit shows its state in its instruments (not drawn yet); a line goes in the bar
         // under the view.
         std::string line = banner_clock_ > 0 ? banner_ : std::string();
-        if (line.empty() && lost_)
-            line = "YOUR SHIP IS STRIPPED BARE";
         if (!line.empty()) {
             // (Set in the small font, centred in the bar's width, as the original puts it up.)
             const auto& font = assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
@@ -1103,8 +1096,6 @@ void combat_screen::draw_scene(screen_context& ctx) {
                   : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  ESC LEAVE"
                                       : "ALL ENEMY SHIPS DESTROYED  ESC LEAVE",
                   palette_.text);
-    else if (lost_)
-        draw_text(ctx, 8, view_h + 30, "YOUR SHIP IS STRIPPED BARE  ESC LEAVE", palette_.text);
     else
         draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  ESC LEAVE",
                   palette_.dim);

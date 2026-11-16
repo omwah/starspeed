@@ -374,7 +374,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     session.tap("key:+");
     int destroyed = 0, ticks = 0;
     bool took_close_shot = false;
-    for (; ticks < 40000 && !fight->won() && !fight->lost(); ++ticks) {
+    for (; ticks < 40000 && !fight->won(); ++ticks) {
         const auto& w = fight->world();
         int best = -1, best_distance = 1 << 30;
         for (int i = 2; i < w.count; ++i) {
@@ -409,8 +409,8 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     EXPECT_TRUE(fight->won()) << "the scripted pilot should win";
     EXPECT_GT(fight->world().score, 0);
     EXPECT_GT(destroyed, 0) << "the pilot should have destroyed something";
-    std::printf("practice fight: %d ticks, won %d, lost %d, hits %d, score %d\n", ticks,
-                int(fight->won()), int(fight->lost()), fight->hits_taken(), fight->world().score);
+    std::printf("practice fight: %d ticks, won %d, hits %d, score %d\n", ticks,
+                int(fight->won()), fight->hits_taken(), fight->world().score);
 }
 
 TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
@@ -878,7 +878,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     session.tap("key:+");
     int brought_down = 0;
     std::vector<bool> seen(30, false);
-    for (int ticks = 0; ticks < 6000 && !fight->lost(); ++ticks) {
+    for (int ticks = 0; ticks < 6000; ++ticks) {
         const auto a = games::combat::aim_at(w.objects[0], w.objects[2]);
         if (std::abs(static_cast<int>(a.yaw_error)) > 0x0300)
             session.tap(a.yaw_error > 0 ? "key:right" : "key:left");
@@ -931,7 +931,7 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     EXPECT_EQ(fighters, 3);
     session.tap("key:+");
     int bolts = 0;
-    for (int ticks = 0; ticks < 3000 && !fight->lost() && !fight->won(); ++ticks) {
+    for (int ticks = 0; ticks < 3000 && !fight->won(); ++ticks) {
         session.tap("key:down"); // keep turning so the fight is not static
         for (int i = 0; i < w.count; ++i) {
             const auto& o = w.objects[static_cast<std::size_t>(i)];
