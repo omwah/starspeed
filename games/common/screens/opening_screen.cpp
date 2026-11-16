@@ -1,12 +1,15 @@
 #include "games/common/screens/opening_screen.h"
 
+#include "games/common/ui/ui.h"
+
 namespace starspeed::games::screens {
 
 namespace {
-// A frame of the movie is four ticks of the game's 60 Hz clock (the shortest the original lets one
-// be), and its clock misses one simulation tick in seven, as in a fight.
+// A frame of the movie is four ticks of the movie's clock (the shortest the original lets one be),
+// and that clock is 80 Hz: measured against the original's frames, a frame of four takes three and a
+// half ticks of the 70 Hz simulation, so it gains one tick in every seven.
 constexpr int ticks_per_frame = 4;
-constexpr int ticks_per_skip = 7;
+constexpr int ticks_per_extra = 7;
 
 } // namespace
 
@@ -54,25 +57,86 @@ void opening_screen::frame() {
             title_scene_->step();
         frame_length_ = 2 * ticks_per_frame;
     }
-    if (scene_.ended)
-        finished_ = true;
+    if (scene_.ended) {
+        if (assets_.bay_animation)
+            begin_bay();
+        else
+            finished_ = true;
+    }
+}
+
+void opening_screen::begin_bay() {
+    phase_ = phase::dissolving;
+    auto pan = assets_.bay_animation;
+    bay_scene_ = std::make_unique<animated_scene>(*pan->background, pan);
+    bay_scene_->play_once();
+    bay_shown_ = bay_scene_->image();
+    bay_shown_.pixels = picture_; // (the last frame of the movie, in the bay's colours)
+    lfsr_ = 1;
+    placed_ = 0;
+}
+
+void opening_screen::bay_update() {
+    constexpr int pixel_count = 0xFA00;
+    constexpr int pixels_per_frame = 0x1C9;
+    if (phase_ == phase::dissolving) {
+        const auto& target = bay_scene_->image().pixels;
+        for (int n = 0; n < pixels_per_frame && placed_ < pixel_count; ++n, ++placed_) {
+            do {
+                const bool carry = lfsr_ & 1;
+                lfsr_ >>= 1;
+                if (carry)
+                    lfsr_ ^= 0xB400;
+            } while (lfsr_ > pixel_count);
+            const auto at = static_cast<std::size_t>(lfsr_ - 1);
+            bay_shown_.pixels[at] = target[at];
+        }
+        if (placed_ >= pixel_count) {
+            phase_ = phase::bay;
+            bay_ticks_ = 0;
+            bay_next_step_ = 1;
+        }
+        return;
+    }
+    ++bay_ticks_;
+    const int clock = static_cast<int>(static_cast<long long>(bay_ticks_) * 182065 / 700000);
+    while (clock >= bay_next_step_) {
+        ++bay_next_step_;
+        bay_scene_->step();
+        if (bay_scene_->finished()) {
+            finished_ = true;
+            return;
+        }
+    }
+    bay_shown_.pixels = bay_scene_->image().pixels;
 }
 
 ui::screen_action opening_screen::update(ui::screen_context& ctx) {
     if (finished_ || ctx.input.any_pressed())
         return ui::screen_action::pop();
-    blink_.step();
-    if (++skip_ >= ticks_per_skip)
-        skip_ = 0;
-    else if (++frame_clock_ >= frame_length_) {
-        frame_clock_ = 0;
-        frame();
+    if (phase_ != phase::movie) {
+        bay_update();
+        return finished_ ? ui::screen_action::pop() : ui::screen_action::none();
     }
+    blink_.step();
+    // (A seventh tick counts twice.)
+    const int counted = ++skip_ >= ticks_per_extra ? (skip_ = 0, 2) : 1;
+    for (int n = 0; n < counted && !finished_ && phase_ == phase::movie; ++n)
+        if (++frame_clock_ >= frame_length_) {
+            frame_clock_ = 0;
+            frame();
+        }
     return ui::screen_action::none();
 }
 
 void opening_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
+    if (phase_ != phase::movie) {
+        ui::install_image_palette(r, bay_shown_);
+        r.clear(0, 0);
+        r.draw_sprite({}, 0, 0, bay_shown_);
+        return;
+    }
     // Colour 13 blinks on the bodies' lights, unless the script has turned it grey.
     auto colours = palette_.colors;
     if (scene_.flashing && blink_.has(flight::palette_blink::flash_entry)) {

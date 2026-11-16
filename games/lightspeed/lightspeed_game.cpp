@@ -669,6 +669,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
         if (auto pan = formats::parse_pan(*pan_bytes))
             a.title_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
     }
+    if (auto pan_bytes = files_->read("refit.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            if (pan->background)
+                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
     // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
     a.logo.width = 0x127, a.logo.height = 0x24;
     a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));

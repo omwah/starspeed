@@ -34,6 +34,8 @@ public:
         opening::space_view::sprite logo; ///< the title, cut from the logo picture
         /// The animation that draws the title in (ces7.pan); null: none.
         std::shared_ptr<const formats::pan_file> title_animation;
+        /// The animation of the bay that follows the movie (refit.pan, with its own picture); null: none.
+        std::shared_ptr<const formats::pan_file> bay_animation;
     };
     /// `seed` starts the stars (the original seeds its generator from the clock).
     opening_screen(assets a, std::uint32_t seed);
@@ -48,6 +50,8 @@ public:
 
 private:
     void frame();
+    void begin_bay();
+    void bay_update();
 
     assets assets_;
     core::msc_lcg rng_;
@@ -58,10 +62,21 @@ private:
     flight::palette_blink blink_;
     content::palette palette_;
     std::vector<std::uint8_t> picture_;
-    int skip_ = 0;        ///< the game's clock misses one simulation tick in seven
+    int skip_ = 0;        ///< the movie's clock gains a tick every seventh simulation tick
     int frame_clock_ = 0; ///< ticks of the game's clock into the frame
     int frame_length_ = 4; ///< ticks of the game's clock a frame lasts (twice that with the title)
     bool finished_ = false;
+    /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
+    /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of
+    /// the PC's 18.2 Hz clock, to its end.
+    enum class phase { movie, dissolving, bay };
+    phase phase_ = phase::movie;
+    std::unique_ptr<animated_scene> bay_scene_;
+    content::image bay_shown_;
+    std::uint16_t lfsr_ = 1;
+    int placed_ = 0;
+    int bay_ticks_ = 0;     ///< simulation ticks since the bay's animation began
+    int bay_next_step_ = 0; ///< the tick of the 18.2 Hz clock at which the next step is taken
 };
 
 } // namespace starspeed::games::screens
