@@ -24,6 +24,11 @@ public:
     /// stays), or only into the tick it is hidden in (a scene that is drawn afresh every tick, as
     /// the opening movie's: there the background is wiped between ticks).
     void bake_hidden(bool bake) { bake_ = bake; }
+    /// Where the animation's own origin lies on the picture (a scene drawn into a window of it).
+    void set_origin(int x, int y) {
+        origin_x_ = x, origin_y_ = y;
+        redraw();
+    }
     /// A variable of the control script (the game talks to the animation through these).
     void set_variable(int index, std::int16_t value) { system_.set_variable(index, value); }
     /// Whether the control script has reached its end (only for a scene that plays once).
@@ -39,6 +44,7 @@ private:
     animation::animation_system system_;
     bool looping_ = true;
     bool bake_ = true;
+    int origin_x_ = 0, origin_y_ = 0;
     bool finished_ = false;
 };
 

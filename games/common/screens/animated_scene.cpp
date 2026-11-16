@@ -63,7 +63,7 @@ void animated_scene::draw_cel(content::image& target, const animation::placed_ce
     const auto& s = pan_->sprites[sprite];
     for (int y = 0; y < s.height; ++y)
         for (int x = 0; x < s.width; ++x) {
-            const int px = cel.x + x, py = cel.y + y;
+            const int px = origin_x_ + cel.x + x, py = origin_y_ + cel.y + y;
             const auto v = s.pixels[static_cast<std::size_t>(y * s.width + x)];
             if (px < 0 || py < 0 || px >= target.width || py >= target.height || v == 0)
                 continue;

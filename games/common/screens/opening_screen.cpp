@@ -76,7 +76,69 @@ void opening_screen::begin_bay() {
     placed_ = 0;
 }
 
+void opening_screen::begin_cockpit() {
+    constexpr int light_off = 73, light_on = 174, door_fill = 0xD9;
+    constexpr int view_x = 0x20, view_y = 1, view_w = 0xFF, view_h = 0x6A, width = 320;
+    phase_ = phase::cockpit;
+    content::image picture = *assets_.cockpit;
+    for (auto& p : picture.pixels)
+        if (p == light_off) // (every light on the panels shows lit)
+            p = light_on;
+    for (int y = view_y; y < view_y + view_h; ++y)
+        for (int x = view_x; x < view_x + view_w; ++x)
+            picture.pixels[static_cast<std::size_t>(y * width + x)] = door_fill;
+    bay_scene_ = std::make_unique<animated_scene>(std::move(picture), assets_.doors_animation);
+    bay_scene_->play_once();
+    bay_scene_->set_origin(view_x, view_y);
+    bay_shown_ = bay_scene_->image();
+    std::fill(bay_shown_.pixels.begin(), bay_shown_.pixels.end(), 0);
+    cockpit_clock_ = 0;
+    cockpit_next_step_ = 2;
+    cockpit_shown_ = false;
+    const auto& colours = bay_scene_->image().pal->colors;
+    auto at = [&](int entry) {
+        const auto& c = colours[static_cast<std::size_t>(entry)];
+        return flight::palette_cycle::colour{c.r, c.g, c.b};
+    };
+    std::array<flight::palette_cycle::colour, flight::palette_cycle::length> start;
+    std::array<flight::palette_cycle::colour, flight::palette_cycle::loop> shades;
+    for (int i = 0; i < flight::palette_cycle::length; ++i)
+        start[static_cast<std::size_t>(i)] = at(26 + i);
+    for (int i = 0; i < flight::palette_cycle::loop; ++i)
+        shades[static_cast<std::size_t>(i)] = at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
+    glow_ = flight::palette_cycle(start, shades);
+    blink_ = flight::palette_blink(assets_.blink_tables);
+}
+
+void opening_screen::cockpit_update() {
+    blink_.step();
+    // The doors open a step every two ticks of the PC's clock, the first two of which are black.
+    const int clock = static_cast<int>(static_cast<long long>(++bay_ticks_) * 182065 / 700000);
+    if (clock < 2)
+        return;
+    if (!cockpit_shown_) {
+        cockpit_shown_ = true;
+        cockpit_next_step_ = clock + 2;
+        bay_shown_.pixels = bay_scene_->image().pixels;
+        return;
+    }
+    while (clock >= cockpit_next_step_) {
+        cockpit_next_step_ += 2;
+        bay_scene_->step();
+        glow_.step();
+        if (bay_scene_->finished()) {
+            finished_ = true;
+            return;
+        }
+    }
+    bay_shown_.pixels = bay_scene_->image().pixels;
+}
+
 void opening_screen::bay_update() {
+    if (phase_ == phase::cockpit) {
+        cockpit_update();
+        return;
+    }
     constexpr int pixel_count = 0xFA00;
     constexpr int pixels_per_frame = 0x1C9;
     if (phase_ == phase::dissolving) {
@@ -104,7 +166,10 @@ void opening_screen::bay_update() {
         ++bay_next_step_;
         bay_scene_->step();
         if (bay_scene_->finished()) {
-            finished_ = true;
+            if (assets_.cockpit && assets_.doors_animation)
+                begin_cockpit();
+            else
+                finished_ = true;
             return;
         }
     }
@@ -133,6 +198,18 @@ void opening_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     if (phase_ != phase::movie) {
         ui::install_image_palette(r, bay_shown_);
+        if (phase_ == phase::cockpit && bay_shown_.pal) {
+            auto colours = bay_shown_.pal->colors;
+            for (int i = 0; i < flight::palette_cycle::length; ++i) {
+                const auto& c = glow_.entries()[static_cast<std::size_t>(i)];
+                colours[static_cast<std::size_t>(26 + i)] = content::palette::from_vga6(c[0], c[1], c[2]);
+            }
+            if (blink_.has(flight::palette_blink::flash_entry)) {
+                const auto c = blink_.at(flight::palette_blink::flash_entry);
+                colours[flight::palette_blink::flash_entry] = content::palette::from_vga6(c[0], c[1], c[2]);
+            }
+            r.set_palette(0, colours);
+        }
         r.clear(0, 0);
         r.draw_sprite({}, 0, 0, bay_shown_);
         return;

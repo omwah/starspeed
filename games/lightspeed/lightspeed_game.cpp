@@ -674,6 +674,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
             if (pan->background)
                 a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
     }
+    a.cockpit = load_cockpit();
+    if (auto pan_bytes = files_->read("out1.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.glow_shades = glow_shades_;
+    a.blink_tables = blink_tables_;
     // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
     a.logo.width = 0x127, a.logo.height = 0x24;
     a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));

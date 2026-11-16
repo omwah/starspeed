@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include "content/content.h"
 #include "core/rng.h"
 #include "formats/original/model.h"
@@ -36,6 +37,12 @@ public:
         std::shared_ptr<const formats::pan_file> title_animation;
         /// The animation of the bay that follows the movie (refit.pan, with its own picture); null: none.
         std::shared_ptr<const formats::pan_file> bay_animation;
+        /// The cockpit the bay's doors are seen from (a whole screen with its own palette), the
+        /// animation of the doors over it (out1.pan), and the cockpit's glow and blinking colours.
+        std::shared_ptr<const content::image> cockpit;
+        std::shared_ptr<const formats::pan_file> doors_animation;
+        std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
+        flight::palette_blink::tables blink_tables;
     };
     /// `seed` starts the stars (the original seeds its generator from the clock).
     opening_screen(assets a, std::uint32_t seed);
@@ -52,6 +59,8 @@ private:
     void frame();
     void begin_bay();
     void bay_update();
+    void begin_cockpit();
+    void cockpit_update();
 
     assets assets_;
     core::msc_lcg rng_;
@@ -69,7 +78,7 @@ private:
     /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
     /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of
     /// the PC's 18.2 Hz clock, to its end.
-    enum class phase { movie, dissolving, bay };
+    enum class phase { movie, dissolving, bay, cockpit };
     phase phase_ = phase::movie;
     std::unique_ptr<animated_scene> bay_scene_;
     content::image bay_shown_;
@@ -77,6 +86,10 @@ private:
     int placed_ = 0;
     int bay_ticks_ = 0;     ///< simulation ticks since the bay's animation began
     int bay_next_step_ = 0; ///< the tick of the 18.2 Hz clock at which the next step is taken
+    flight::palette_cycle glow_;
+    int cockpit_clock_ = 0;      ///< ticks of the 18.2 Hz clock since the cockpit began
+    int cockpit_next_step_ = 0;
+    bool cockpit_shown_ = false; ///< (the first two ticks are black)
 };
 
 } // namespace starspeed::games::screens
