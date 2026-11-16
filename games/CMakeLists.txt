@@ -81,4 +81,4 @@ add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_game.cpp hype
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d)
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)

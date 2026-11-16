@@ -10,6 +10,7 @@
 #include "games/common/session.h"
 #include "audio/opl_synth.h"
 #include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_game.h"
 #include "import/detect.h"
 #include "games/lightspeed/lightspeed_sound.h"
@@ -36,6 +37,8 @@ using namespace starspeed;
 namespace fs = std::filesystem;
 
 namespace {
+
+constexpr int startup_tune = 2; ///< Hyperspeed's first sound effect: the tune under its opening
 
 struct options {
     fs::path data;
@@ -243,15 +246,19 @@ int main(int argc, char** argv) {
     audio::opl_synth synth;
     std::string sound_error;
     std::unique_ptr<audio::sound_driver> sound;
-    if (!hyper) { // (Hyperspeed's sound driver is not written yet.)
-        sound = games::lightspeed::make_sound_driver(
-            files, synth,
-            std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)),
-            sound_error);
-        if (!sound)
+    {
+        const auto tick_period =
+            std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate));
+        sound = hyper ? games::hyperspeed::make_sound_driver(files, synth, tick_period, sound_error)
+                      : games::lightspeed::make_sound_driver(files, synth, tick_period, sound_error);
+        if (!sound) {
             std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
-        else
+        } else {
             session.set_sound(sound.get());
+            // Hyperspeed's own start-up tune is playing from the first moment (under the logos).
+            if (hyper)
+                sound->play(startup_tune);
+        }
     }
 
     platform::platform_config pc;
