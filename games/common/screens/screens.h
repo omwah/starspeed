@@ -64,7 +64,14 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
+    /// A sound the menu plays again and again while it waits: `effect` first after `first` ticks,
+    /// then every `period` ticks (of the 70 Hz clock).
+    void set_pulse(int effect, int first, int period) {
+        pulse_effect_ = effect, pulse_period_ = period, pulse_left_ = first;
+    }
+
 private:
+    int pulse_effect_ = 0, pulse_period_ = 0, pulse_left_ = 0;
     std::string heading_;
     std::vector<entry> entries_;
     ui::menu menu_;

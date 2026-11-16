@@ -625,8 +625,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
                                             : ui::screen_action::none();
                            }});
     }
-    return std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
-                                                   title_scene());
+    auto menu = std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
+                                                        title_scene());
+    // The original's menu repeats one sound about every three seconds (54.7 ticks of the PC's
+    // clock), the first a little over three seconds after the movie's end.
+    constexpr int menu_effect = 61, menu_first = 223, menu_period = 210;
+    menu->set_pulse(menu_effect, menu_first, menu_period);
+    return menu;
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
