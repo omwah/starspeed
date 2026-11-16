@@ -1228,6 +1228,22 @@ TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_it
     ASSERT_TRUE(fight->won());
     EXPECT_EQ(fight->banner().substr(0, 6), "ALIENS");
     EXPECT_NE(fight->banner().find("(a line of the game)"), std::string::npos) << fight->banner();
+    // The line is set in the small font (five rows, rows 109..113 of the screen) and centred in the
+    // bar that is 174 wide from column 73, as the original draws it.
+    {
+        const auto& frame = session.draw();
+        int first = 1000, last = -1, top = 1000, bottom = -1;
+        for (int y = 108; y < 115; ++y)
+            for (int x = 73; x < 73 + 174; ++x)
+                if (frame.pixels[static_cast<std::size_t>(y * frame.width + x)] != 0) {
+                    first = std::min(first, x), last = std::max(last, x);
+                    top = std::min(top, y), bottom = std::max(bottom, y);
+                }
+        EXPECT_EQ(top, 109);
+        EXPECT_LE(bottom, 114) << "(five rows and a comma's tail)";
+        EXPECT_NEAR(first + last, 2 * 74 + 174, 8) << "centred";
+        EXPECT_LT(last - first, 174);
+    }
     for (int i = 0; i < 70 * 3; ++i)
         session.tap("key:f12");
     EXPECT_EQ(session.screens().size(), 1u) << "the line is still up";

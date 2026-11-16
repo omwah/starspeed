@@ -79,6 +79,7 @@ private:
     std::filesystem::path save_dir_;
     std::string build_id_;
     content::font font_;
+    content::font message_font_; ///< the first font of SPACE.FNT: the small one the fight's lines use
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;

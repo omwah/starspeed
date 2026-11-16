@@ -113,6 +113,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
+    g->message_font_ = (*fonts)[0];
 
     // The races that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `races.json` lists them.
@@ -490,6 +491,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.level = level;
         a.approach = approach;
         a.messages = combat_messages_;
+        a.message_font = message_font_;
         a.ship = player_ship_;
         if (!cockpit_)
             cockpit_ = load_cockpit();

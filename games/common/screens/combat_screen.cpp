@@ -1067,8 +1067,15 @@ void combat_screen::draw_scene(screen_context& ctx) {
         std::string line = banner_clock_ > 0 ? banner_ : std::string();
         if (line.empty() && lost_)
             line = "YOUR SHIP IS STRIPPED BARE";
-        if (!line.empty())
-            draw_text(ctx, message_x, message_y, line, palette_.highlight);
+        if (!line.empty()) {
+            // (Set in the small font, centred in the bar's width, as the original puts it up.)
+            const auto& font = assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
+            render::text_style st;
+            st.fg = palette_.highlight;
+            const int width = ctx.renderer.text_width(font, line);
+            ctx.renderer.draw_text({}, font, st, message_x + (message_clear_w - width) / 2, message_y,
+                                   line);
+        }
         return;
     }
     const auto& me = world_.objects[0];
