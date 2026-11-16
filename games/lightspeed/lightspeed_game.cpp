@@ -665,6 +665,17 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
     a.math = flight_math_;
     a.star_tables = star_tables_;
     a.palette = *logo->pal;
+    if (auto pan_bytes = files_->read("ces7.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.title_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
+    a.logo.width = 0x127, a.logo.height = 0x24;
+    a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));
+    for (int y = 0; y < a.logo.height; ++y)
+        for (int x = 0; x < a.logo.width; ++x)
+            a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
+                logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
     return std::make_unique<screens::opening_screen>(std::move(a),
                                                      static_cast<std::uint32_t>(ticks_ + 11));
 }

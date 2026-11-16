@@ -173,8 +173,51 @@ space_view::space_view(const space3d::trig& trig) : trig_(&trig), renderer_(trig
                           space_scene::centre_x, space_scene::centre_y});
 }
 
+void space_view::blit(std::span<std::uint8_t> pixels, const sprite& image, int x, int y,
+                      bool clear_zero) {
+    constexpr int width = space_scene::screen_width, height = space_scene::screen_height;
+    for (int row = 0; row < image.height; ++row) {
+        const int py = y + row;
+        if (py < 0 || py >= height)
+            continue;
+        const auto* line = image.pixels.data() + static_cast<std::size_t>(row * image.width);
+        int first = 0, last = image.width - 1;
+        while (first <= last && line[first] == 0)
+            ++first;
+        while (last >= first && line[last] == 0)
+            --last;
+        for (int i = first; i <= last; ++i) {
+            const int px = x + i;
+            if (clear_zero && line[i] == 0)
+                continue;
+            if (px >= 0 && px < width)
+                pixels[static_cast<std::size_t>(py * width + px)] = line[i];
+        }
+    }
+}
+
+void space_view::draw_logo_frame(space_scene& scene, const formats::model_catalog& models,
+                                 std::span<std::uint8_t> pixels, const sprite& title, int ticks,
+                                 const sprite* animation) {
+    // The title is cut a few pixels in from the left, and sits at these places.
+    constexpr int x = 0xB, y = 0x51, comes_after_frames = 0x19, gone_at_clock = 0x1E9;
+    const bool coming = scene.current_part() == space_scene::part::logo_in;
+    scene.prepare();
+    // Coming in it lies under the bodies; flying it goes over them.
+    std::vector<layer> behind;
+    if (coming && scene.logo_frames > comes_after_frames)
+        behind.push_back({&title, x, y, true});
+    if (coming && animation)
+        behind.push_back({animation, 0, 0, true});
+    draw(scene, models, pixels, behind);
+    scene.advance(ticks);
+    if (!coming && scene.clock < gone_at_clock)
+        blit(pixels, title, x, scene.logo_y, true);
+    scene.advance_second_call(ticks);
+}
+
 void space_view::draw(const space_scene& scene, const formats::model_catalog& models,
-                      std::span<std::uint8_t> pixels) {
+                      std::span<std::uint8_t> pixels, std::span<const layer> behind) {
     constexpr int width = space_scene::screen_width, height = space_scene::screen_height;
     std::fill(pixels.begin(), pixels.begin() + width * height, std::uint8_t{0});
     // The streaks of the frame before are still on the screen.
@@ -189,6 +232,8 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
         if (x >= 0 && x < width && y >= 0 && y < height)
             pixels[static_cast<std::size_t>(y * width + x)] = static_cast<std::uint8_t>(star.colour);
     }
+    for (const auto& l : behind)
+        blit(pixels, *l.image, l.x, l.y, l.clear_zero);
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     renderer_.set_view(space3d::rotation_zyx(*trig_, 0, 0, 0), 0x80, false);
     for (const int i : draw_order) {

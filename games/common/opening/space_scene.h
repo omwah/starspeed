@@ -53,6 +53,21 @@ public:
     /// `set_frame_timing` had it.
     void advance(int measured_ticks = 0);
 
+    /// The parts of the movie the scene runs through: the space scene proper (to clock 400); the
+    /// same scene with the logo's title coming in over the stars (to clock 450); and the title
+    /// with the last body flying past it (until the scene ends). In the last two the original's
+    /// frame times the game twice, so its clock counts two frames' ticks for each frame of motion.
+    enum class part { space, logo_in, logo_out };
+    part current_part() const { return part_; }
+    /// The space scene is over (its clock reached 400): the logo comes in. The bodies leave and the
+    /// camera slows to a crawl.
+    void begin_logo();
+    /// The second timing call of a frame of the logo parts (it comes once the frame is shown).
+    void advance_second_call(int ticks);
+    /// The frames the logo has been coming in for, and where the title sits once it flies (rows).
+    int logo_frames = 0;
+    int logo_y = 0x51;
+
     /// The scene's clock, in quarter seconds (it counts every 15 ticks of the game's 60 Hz clock).
     int clock = 0;
 
@@ -101,12 +116,15 @@ private:
     void script_third_body();    ///< the third body, the marker, the camera's speeds
     void script_last_body();     ///< the last body is placed
     void script_ending();        ///< the fifth body, the end of the scene
+    void script_logo();          ///< the title's flight: the bodies that fly past it
     void move_stars();
     void streak_stars();         ///< every star moves once more, leaving a line
     void place_marker(std::int16_t y, std::int16_t z);
     environment env_;
     int ticks_toward_quarter_ = 0;
     // What the script has done already.
+    part part_ = part::space;
+    bool logo_placed_ = false;
     bool fourth_placed_ = false, marker_placed_ = false, camera_set_ = false, last_placed_ = false,
          last_set_ = false, ending_begun_ = false, drifting_ = false;
 

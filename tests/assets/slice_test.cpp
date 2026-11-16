@@ -1340,17 +1340,17 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     session.screens().push(std::move(opening));
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "opening_0");
-    // About a hundred seconds of the game's clock (a quarter second is 15 of its ticks, and it
-    // misses one simulation tick in seven).
+    // About two minutes of the game's clock (the scene's clock runs to 552 quarter seconds, which
+    // are 15 of its ticks each, and it misses one simulation tick in seven).
     int ticks = 0, shots = 0;
-    while (session.screens().size() == 2u && ticks < 9000) {
+    while (session.screens().size() == 2u && ticks < 12000) {
         session.tick();
         if (++ticks % 1500 == 0)
             shot(session, "opening_" + std::to_string(++shots));
     }
     EXPECT_EQ(session.screens().size(), 1u);
-    EXPECT_GT(ticks, 6500);
-    EXPECT_LT(ticks, 7500);
+    EXPECT_GT(ticks, 9000);
+    EXPECT_LT(ticks, 10500);
 
     // A key ends it at once.
     session.screens().push(game.value()->make_opening());

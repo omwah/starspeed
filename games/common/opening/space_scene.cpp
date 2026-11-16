@@ -252,6 +252,61 @@ void space_scene::advance(int measured_ticks) {
     script_third_body();
     script_fourth_body();
     script_last_body();
+    if (part_ == part::logo_out)
+        script_logo();
+}
+
+void space_scene::begin_logo() {
+    part_ = part::logo_in;
+    auto& obj = objects.objects;
+    for (const int i : {first, second, third, fourth})
+        obj[static_cast<std::size_t>(i)].damage_taken = 1;
+    obj[eye].speed = 1;
+    logo_frames = 0;
+}
+
+void space_scene::advance_second_call(int ticks) {
+    const int saved = env_.frame_ticks;
+    env_.frame_ticks = ticks;
+    run_clock();
+    env_.frame_ticks = saved;
+    if (part_ == part::logo_in) {
+        ++logo_frames;
+        if (clock >= 0x1C2) {
+            // The flight begins: the camera picks up speed and the third body is put far off.
+            part_ = part::logo_out;
+            objects.objects[eye].speed = 0x28;
+            objects.objects[third].y = 20000;
+        }
+    }
+}
+
+void space_scene::script_logo() {
+    auto& obj = objects.objects;
+    auto& t = obj[third];
+    const int d = w(env_.frame_rate * 3);
+    if (t.y < 0x2A3) {
+        t.target = -1;
+        logo_y = w(logo_y - 600 / d);
+    }
+    if (clock > 0x1E9 && !logo_placed_) {
+        place_marker(20000, -45);
+        t.target = marker;
+        t.speed = 2000;
+        t.z = 300;
+        t.y = 300;
+        t.x = 0;
+        t.pitch = w(0xF800);
+        t.heading = 0;
+        t.damage_taken = 0;
+        logo_placed_ = true;
+    }
+    if (clock > 0x1F1 && clock < 0x212) {
+        t.speed = 200;
+        t.pitch = w(0xFF80);
+        if (static_cast<i16>(t.roll) > -0x1000)
+            t.roll = w(t.roll - 0x1000 / d);
+    }
 }
 
 // ---------------------------------------------------------------- the script

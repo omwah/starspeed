@@ -37,9 +37,18 @@ void animated_scene::step() {
     }
     if (status)
         (void)system_.advance_actors();
+    if (bake_) {
+        for (const auto& cel : system_.hidden())
+            draw_cel(picture_, cel);
+        redraw();
+        return;
+    }
+    // (Not for good: they are on the picture for this tick, under what is shown.)
+    frame_ = picture_;
     for (const auto& cel : system_.hidden())
-        draw_cel(picture_, cel);
-    redraw();
+        draw_cel(frame_, cel);
+    for (const auto& cel : system_.visible())
+        draw_cel(frame_, cel);
 }
 
 void animated_scene::draw_cel(content::image& target, const animation::placed_cel& cel) const {

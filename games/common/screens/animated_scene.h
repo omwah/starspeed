@@ -20,6 +20,10 @@ public:
     /// the scene never runs dry; after `play_once` it stops there instead.
     void step();
     void play_once() { looping_ = false; }
+    /// Whether what the script hides is drawn into the picture for good (a scene whose picture
+    /// stays), or only into the tick it is hidden in (a scene that is drawn afresh every tick, as
+    /// the opening movie's: there the background is wiped between ticks).
+    void bake_hidden(bool bake) { bake_ = bake; }
     /// A variable of the control script (the game talks to the animation through these).
     void set_variable(int index, std::int16_t value) { system_.set_variable(index, value); }
     /// Whether the control script has reached its end (only for a scene that plays once).
@@ -34,6 +38,7 @@ private:
     std::shared_ptr<const formats::pan_file> pan_;
     animation::animation_system system_;
     bool looping_ = true;
+    bool bake_ = true;
     bool finished_ = false;
 };
 
