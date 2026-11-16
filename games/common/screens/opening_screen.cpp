@@ -100,6 +100,7 @@ void opening_screen::begin_cockpit(bool credits) {
     cockpit_clock_ = 0;
     cockpit_next_step_ = 2;
     cockpit_shown_ = false;
+    glow_phase_ = 0;
     const auto& colours = bay_scene_->image().pal->colors;
     auto at = [&](int entry) {
         const auto& c = colours[static_cast<std::size_t>(entry)];
@@ -117,6 +118,12 @@ void opening_screen::begin_cockpit(bool credits) {
 
 void opening_screen::cockpit_update() {
     blink_.step();
+    // The glow moves along a step every 3.56 simulation ticks times ten, as the original's frames
+    // there come (measured against its recording).
+    if ((glow_phase_ += 10) >= cockpit_glow_period) {
+        glow_phase_ -= cockpit_glow_period;
+        glow_.step();
+    }
     // The doors open a step every two ticks of the PC's clock, the first two of which are black.
     const int clock = static_cast<int>(static_cast<long long>(++bay_ticks_) * 182065 / 700000);
     if (clock < 2)
@@ -130,7 +137,6 @@ void opening_screen::cockpit_update() {
     while (clock >= cockpit_next_step_) {
         cockpit_next_step_ += 2;
         bay_scene_->step();
-        glow_.step();
         if (bay_scene_->finished()) {
             if (assets_.credits_animation)
                 begin_cockpit(true);
@@ -150,8 +156,14 @@ void opening_screen::credits_update() {
     credit_clock_ += counted;
     while (credit_clock_ >= ticks_per_frame) {
         credit_clock_ -= ticks_per_frame;
+        // The timing routine adds four to its count with each frame and takes the movie's clock
+        // on a tick for each fifteen; the glow moves along when the clock leaves an even tick.
+        if ((glow_phase_ += ticks_per_frame) > 15) {
+            glow_phase_ -= 15;
+            if ((glow_clock_++ & 1) == 0)
+                glow_.step();
+        }
         bay_scene_->step();
-        glow_.step();
         if (bay_scene_->finished()) {
             finished_ = true;
             return;

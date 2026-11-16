@@ -94,6 +94,9 @@ private:
     int cockpit_clock_ = 0;      ///< ticks of the 18.2 Hz clock since the cockpit began
     int cockpit_next_step_ = 0;
     int credit_clock_ = 0;       ///< ticks of the movie's 80 Hz clock into the credits' step
+    static constexpr int cockpit_glow_period = 356; ///< tenths of a simulation tick
+    int glow_phase_ = 0;
+    int glow_clock_ = 0;
     bool cockpit_shown_ = false; ///< (the first two ticks are black)
 };
 
