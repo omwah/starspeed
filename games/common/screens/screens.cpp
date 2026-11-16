@@ -181,6 +181,14 @@ void starmap_screen::move_cursor(int dx, int dy) {
 
 screen_action starmap_screen::update(screen_context& ctx) {
     status_.clear();
+    if (ended_)
+        return screen_action::pop();
+    if (end_check_) {
+        if (auto last = end_check_()) {
+            ended_ = true;
+            return screen_action::push(std::move(last));
+        }
+    }
     if (ctx.input.pressed("ui.left"))
         move_cursor(-1, 0);
     if (ctx.input.pressed("ui.right"))

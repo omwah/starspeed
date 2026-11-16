@@ -297,3 +297,10 @@ id = "ending.fades"
 offset = 0x7D36
 count = 13
 stride = 0x1C
+
+# Which races live in which cluster: three bytes for each of the races 2 to 18, indexed by cluster.
+[[blob_table]]
+id = "ending.presence"
+offset = 0x7C8A
+count = 1
+stride = 0x33

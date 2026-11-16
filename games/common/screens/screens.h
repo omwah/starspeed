@@ -91,6 +91,10 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
+    /// Asked on each tick the chart is on top: a screen to push (the end of the game), or null.
+    /// Once that screen is gone the chart leaves too.
+    void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
+
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
     /// chart.
@@ -104,6 +108,8 @@ private:
     std::vector<entt::entity> systems_;
     open_system open_;
     std::function<void()> on_save_;
+    std::function<std::unique_ptr<screen>()> end_check_;
+    bool ended_ = false;
     std::size_t selected_ = 0;
     int min_x_ = 0, max_x_ = 1, min_y_ = 0, max_y_ = 1;
     std::string status_;

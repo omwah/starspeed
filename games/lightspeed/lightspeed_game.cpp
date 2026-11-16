@@ -190,6 +190,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
+    if (const auto* presence = blob("ending.presence"); presence && !presence->empty())
+        ending_presence_ = (*presence)[0];
     if (const auto* name = blob("ending.picture"); name && !name->empty())
         for (const auto c : (*name)[0]) {
             if (c == 0)
@@ -727,25 +729,32 @@ ending_state lightspeed_game::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
     state.cluster = current_cluster_;
+    // A race is gone when none of its systems is still standing (the original's flag for a
+    // system taken is the trailer's fourth byte).
     std::array<int, 17> systems_left{};
     for (const auto e : world_.view<star_system_info>()) {
-        const int race = world_.get<star_system_info>(e).race;
-        if (race >= 2 && race < 19)
-            ++systems_left[static_cast<std::size_t>(race - 2)];
+        const auto& info = world_.get<star_system_info>(e);
+        if (info.race >= 2 && info.race < 19 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.race - 2)];
     }
-    std::int64_t treaty_fel = 0;
+    std::array<bool, 17> treaty{};
     for (const auto e : world_.view<variables>()) {
-        state.score = static_cast<std::int32_t>(world_.get<variables>(e).get("score.total"));
-        treaty_fel = world_.get<variables>(e).get("fel.signed");
+        const auto& vars = world_.get<variables>(e);
+        state.score = static_cast<std::int32_t>(vars.get("score.total"));
+        for (std::size_t r = 0; r < 17; ++r)
+            treaty[r] = vars.get("treaty." + std::to_string(r + 2)) != 0;
+        treaty[3] = treaty[3] || vars.get("fel.signed") != 0;
     }
     for (const auto e : world_.view<trade::ship_cargo>())
         for (std::size_t r = 0; r < 4; ++r)
             state.resources[r] = world_.get<trade::ship_cargo>(e).goods.resources[r];
     for (std::size_t r = 0; r < 17; ++r) {
-        state.in_cluster[r] = true;
+        // (Which races live in the cluster is a table of the program: a byte for each cluster.)
+        const std::size_t at = r * 3 + static_cast<std::size_t>(current_cluster_);
+        state.in_cluster[r] = ending_presence_.size() <= at || ending_presence_[at] != 0;
         state.destroyed[r] = systems_left[r] == 0;
+        state.signed_treaty[r] = treaty[r];
     }
-    state.signed_treaty[3] = treaty_fel != 0;
     for (const auto e : world_.view<system_deposits>())
         for (const auto slot : world_.get<system_deposits>(e).slots)
             if (slot == 0x14)
@@ -835,7 +844,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         return entt::to_integral(a) < entt::to_integral(b);
     });
     screens::environment env{world_, strings_};
-    return std::make_unique<screens::starmap_screen>(
+    auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> {
             return std::make_unique<screens::system_screen>(
@@ -845,6 +854,29 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
                 [this] { return make_flight(); });
         },
         [this] { (void)save_game(); });
+    chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
+        return expedition_complete() ? make_ending() : nullptr;
+    });
+    return chart;
+}
+
+// The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
+// first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
+bool lightspeed_game::expedition_complete() const {
+    const int goal = current_cluster_ == 2 ? 10 : 5;
+    bool site = false;
+    for (const auto e : world_.view<system_deposits>())
+        for (const auto slot : world_.get<system_deposits>(e).slots)
+            site = site || slot == 0x14;
+    if (!site)
+        return false;
+    bool enough = false;
+    for (const auto e : world_.view<trade::ship_cargo>()) {
+        enough = true;
+        for (const auto r : world_.get<trade::ship_cargo>(e).goods.resources)
+            enough = enough && r >= goal;
+    }
+    return enough;
 }
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
@@ -1001,6 +1033,10 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     vars["fel.signed"] = 0;
     vars["fel.contacts_a"] = 0;
     vars["fel.contacts_b"] = 0;
+    // The treaties: a byte in each race's record of 29 (the eighth), for races 2 to 18.
+    for (std::size_t r = 0; r < 17; ++r)
+        vars["treaty." + std::to_string(r + 2)] = saved->byte(F::race_records, r * 29 + 8) != 0 ? 1 : 0;
+    vars["fel.signed"] = vars["treaty.5"];
 
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();

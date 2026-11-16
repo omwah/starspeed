@@ -1396,6 +1396,10 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put] = 4;
         if (f == F::current_system)
             file[file.size() - put] = 2;
+        if (f == F::race_records)
+            file[file.size() - put + 2 * 29 + 8] = 1; // a treaty with race 4
+        if (f == F::resource_counts)
+            file[file.size() - put] = 7;
     }
     (void)blocks_at;
     const fs::path sav = save_dir / "TEST.SAV";
@@ -1408,6 +1412,18 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     const auto& cargo = game.value()->world().get<games::trade::ship_cargo>(player);
     EXPECT_EQ(cargo.fuel, 300);
     EXPECT_EQ(cargo.missiles, 4);
+    {   // The ending reckons with what the saved game holds.
+        auto ending = game.value()->make_ending();
+        ASSERT_NE(ending, nullptr);
+        const auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+        ASSERT_NE(screen, nullptr);
+        std::string page;
+        for (const auto& line : screen->lines())
+            page += line + " ";
+        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
+        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
+        EXPECT_NE(page.find("Didinium"), std::string::npos) << page;
+    }
     const auto where = game.value()->world().get<games::location>(player).system;
     std::ifstream again(dir / "clust1.bin", std::ios::binary);
     const std::vector<std::uint8_t> cluster_bytes((std::istreambuf_iterator<char>(again)),
@@ -1463,4 +1479,32 @@ TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fa
     shot(session, "ending_3_held");
     ASSERT_TRUE(run_until(phase::done, 2000) || session.screens().size() == 1u);
     EXPECT_EQ(session.screens().size(), 1u) << "the ending leaves when the planet is gone";
+}
+
+TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site_is_mined) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_win_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return"); // a new game in the first cluster
+    ASSERT_EQ(session.screens().size(), 2u);
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    session.tick();
+    EXPECT_EQ(session.screens().size(), 2u) << "nothing is won at the start";
+    for (auto& r : world.get<games::trade::ship_cargo>(player).goods.resources)
+        r = 5;
+    session.tick();
+    EXPECT_EQ(session.screens().size(), 2u) << "the resources alone do not end it";
+    world.get<games::system_deposits>(*world.view<games::system_deposits>().begin()).slots[0] = 0x14;
+    session.tick();
+    ASSERT_EQ(session.screens().size(), 3u);
+    EXPECT_NE(dynamic_cast<games::lightspeed::ending_screen*>(session.screens().top()), nullptr);
 }

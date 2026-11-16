@@ -80,6 +80,7 @@ private:
     lightspeed_game() = default;
     std::unique_ptr<ui::screen> make_chart();
     ending_state ending_state_of_world() const;
+    bool expedition_complete() const;
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
@@ -134,6 +135,7 @@ private:
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
+    std::vector<std::uint8_t> ending_presence_; ///< which races live in which cluster (3 bytes a race)
     std::string ending_picture_name_;
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};
