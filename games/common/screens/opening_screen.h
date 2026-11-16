@@ -2,6 +2,7 @@
 
 #include <array>
 #include "content/content.h"
+#include "games/common/screens/dissolve.h"
 #include "core/rng.h"
 #include "formats/original/model.h"
 #include "games/common/flight/flight_math.h"
@@ -86,8 +87,7 @@ private:
     phase phase_ = phase::movie;
     std::unique_ptr<animated_scene> bay_scene_;
     content::image bay_shown_;
-    std::uint16_t lfsr_ = 1;
-    int placed_ = 0;
+    dissolve dissolve_;
     int bay_ticks_ = 0;     ///< simulation ticks since the bay's animation began
     int bay_next_step_ = 0; ///< the tick of the 18.2 Hz clock at which the next step is taken
     flight::palette_cycle glow_;

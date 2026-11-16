@@ -75,8 +75,7 @@ void opening_screen::begin_bay() {
     bay_scene_->play_once();
     bay_shown_ = bay_scene_->image();
     bay_shown_.pixels = picture_; // (the last frame of the movie, in the bay's colours)
-    lfsr_ = 1;
-    placed_ = 0;
+    dissolve_.begin();
 }
 
 void opening_screen::begin_cockpit(bool credits) {
@@ -170,21 +169,9 @@ void opening_screen::bay_update() {
         cockpit_update();
         return;
     }
-    constexpr int pixel_count = 0xFA00;
-    constexpr int pixels_per_frame = 0x1C9;
     if (phase_ == phase::dissolving) {
-        const auto& target = bay_scene_->image().pixels;
-        for (int n = 0; n < pixels_per_frame && placed_ < pixel_count; ++n, ++placed_) {
-            do {
-                const bool carry = lfsr_ & 1;
-                lfsr_ >>= 1;
-                if (carry)
-                    lfsr_ ^= 0xB400;
-            } while (lfsr_ > pixel_count);
-            const auto at = static_cast<std::size_t>(lfsr_ - 1);
-            bay_shown_.pixels[at] = target[at];
-        }
-        if (placed_ >= pixel_count) {
+        dissolve_.step(bay_shown_.pixels, bay_scene_->image().pixels);
+        if (dissolve_.done()) {
             phase_ = phase::bay;
             bay_ticks_ = 0;
             bay_next_step_ = 1;

@@ -7,7 +7,6 @@
 namespace starspeed::games::hyperspeed {
 
 namespace {
-constexpr std::size_t pixel_count = 320 * 200;
 /// The two colours the pages of words take turns in, and the colours of the panel's frame.
 constexpr int page_colour[2] = {0xC0, 0xC1};
 constexpr int panel_colours[4] = {213, 214, 215, 216};
@@ -116,23 +115,13 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             step_animation();
             phase_ = phase::dissolve;
             frame_ = 0;
-            placed_ = 0;
-            lfsr_ = 1;
+            dissolve_.begin();
         }
         break;
     }
     case phase::dissolve: {
-        const auto& target = scene_->image();
-        for (int n = 0; n < dissolve_per_frame && placed_ < static_cast<int>(pixel_count); ++n, ++placed_) {
-            do {
-                const bool carry = lfsr_ & 1;
-                lfsr_ >>= 1;
-                if (carry)
-                    lfsr_ ^= 0xB400;
-            } while (lfsr_ > pixel_count);
-            shown_.pixels[lfsr_ - 1] = target.pixels[lfsr_ - 1];
-        }
-        if (placed_ >= static_cast<int>(pixel_count)) {
+        dissolve_.step(shown_.pixels, scene_->image().pixels, dissolve_per_frame);
+        if (dissolve_.done()) {
             if (finale_) {
                 // (The walking figure's first picture is the one just dissolved in; its steps follow.)
                 phase_ = phase::walk_anim;
@@ -288,8 +277,7 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
             finale_ = true;
             phase_ = phase::dissolve;
             frame_ = 0;
-            placed_ = 0;
-            lfsr_ = 1;
+            dissolve_.begin();
         }
         break;
     case phase::walk_anim:
@@ -339,8 +327,7 @@ void briefing_screen::begin_stage() {
         step_animation();
         phase_ = phase::dissolve;
         frame_ = 0;
-        placed_ = 0;
-        lfsr_ = 1;
+        dissolve_.begin();
         return;
     }
     enter_stage(false);

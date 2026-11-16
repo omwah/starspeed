@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "formats/original/pan.h"
 #include "games/common/screens/animated_scene.h"
+#include "games/common/screens/dissolve.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/ui/screen.h"
 
@@ -101,8 +102,7 @@ private:
     int next_step_ = 2;    ///< the tick of that clock at which the animation steps next
     int steps_ = 1;        ///< animation steps taken (the first picture is step one)
     int frame_ = 0;        ///< display frames into the current phase
-    int placed_ = 0;       ///< pixels of the dissolve put in so far
-    unsigned lfsr_ = 1;
+    screens::dissolve dissolve_;
     int page_ = -1;        ///< the string of the page of words on the screen (-1: none yet)
     int pages_shown_ = 0;  ///< pages of words begun so far (they take turns in two colours)
     std::vector<stage> plan_;

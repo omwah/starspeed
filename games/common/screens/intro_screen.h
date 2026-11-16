@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/content.h"
+#include "games/common/screens/dissolve.h"
 #include "games/common/ui/screen.h"
 
 #include <cstdint>
@@ -41,8 +42,7 @@ private:
     std::size_t next_ = 0; ///< the picture that comes next (one past the last: the black)
     const content::image* target_ = nullptr;
     phase phase_ = phase::dissolving;
-    std::uint16_t lfsr_ = 1;
-    int placed_ = 0;       ///< pixels of the dissolve put in so far
+    dissolve dissolve_;
     int clock_ = 0;        ///< ticks of the game's clock in the hold
     int skip_ = 0;         ///< the game's clock misses one simulation tick in seven
     bool key_seen_ = false;

@@ -25,25 +25,11 @@ intro_screen::intro_screen(std::vector<std::shared_ptr<const content::image>> pi
 
 void intro_screen::begin_dissolve() {
     target_ = next_ < pictures_.size() ? pictures_[next_].get() : &black_;
-    lfsr_ = 1;
-    placed_ = 0;
+    dissolve_.begin();
     phase_ = phase::dissolving;
 }
 
-void intro_screen::dissolve_frame() {
-    // The order the pixels come in: a 16-bit shift register that visits every value once, skipping
-    // those past the end of the screen.
-    for (int n = 0; n < pixels_per_frame && placed_ < pixel_count; ++n, ++placed_) {
-        do {
-            const bool carry = lfsr_ & 1;
-            lfsr_ >>= 1;
-            if (carry)
-                lfsr_ ^= 0xB400;
-        } while (lfsr_ > pixel_count);
-        const std::size_t at = static_cast<std::size_t>(lfsr_ - 1);
-        shown_.pixels[at] = target_->pixels[at];
-    }
-}
+void intro_screen::dissolve_frame() { dissolve_.step(shown_.pixels, target_->pixels, pixels_per_frame); }
 
 ui::screen_action intro_screen::update(ui::screen_context& ctx) {
     if (ctx.input.any_pressed())
@@ -51,7 +37,7 @@ ui::screen_action intro_screen::update(ui::screen_context& ctx) {
     switch (phase_) {
     case phase::dissolving:
         dissolve_frame();
-        if (placed_ >= pixel_count) {
+        if (dissolve_.done()) {
             // (The frame after the last pixels is the one that ends the dissolve.)
             if (next_ >= pictures_.size()) {
                 phase_ = phase::done;
