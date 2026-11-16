@@ -78,6 +78,7 @@ private:
     int frame_clock_ = 0; ///< ticks of the game's clock into the frame
     int frame_length_ = 4; ///< ticks of the game's clock a frame lasts (twice that with the title)
     bool finished_ = false;
+    bool tune_started_ = false;
     /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
     /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of
     /// the PC's 18.2 Hz clock, to its end.

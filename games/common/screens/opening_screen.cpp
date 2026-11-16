@@ -10,6 +10,9 @@ namespace {
 // half ticks of the 70 Hz simulation, so it gains one tick in every seven.
 constexpr int ticks_per_frame = 4;
 constexpr int ticks_per_extra = 7;
+// The sound effects the movie asks for: its tune from the first moment, and when the credits are
+// done the sweeps are ended and a sound is started on the fifth voice.
+constexpr int movie_tune = 2, end_sweeps = 28, credits_done = 60;
 
 } // namespace
 
@@ -207,9 +210,18 @@ void opening_screen::bay_update() {
 ui::screen_action opening_screen::update(ui::screen_context& ctx) {
     if (finished_ || ctx.input.any_pressed())
         return ui::screen_action::pop();
+    if (!tune_started_) {
+        tune_started_ = true;
+        ctx.play(movie_tune);
+    }
     if (phase_ != phase::movie) {
         bay_update();
-        return finished_ ? ui::screen_action::pop() : ui::screen_action::none();
+        if (finished_) {
+            ctx.play(end_sweeps);
+            ctx.play(credits_done);
+            return ui::screen_action::pop();
+        }
+        return ui::screen_action::none();
     }
     blink_.step();
     // (A seventh tick counts twice.)
