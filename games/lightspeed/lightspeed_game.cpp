@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
+#include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"
 #include <cstdio>
 
@@ -561,15 +562,6 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.lights = lights_;
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
-        // Hostilities count against the race: one more encounter, and the contacts since are forgotten.
-        if (system != entt::null) {
-            for (const auto entity : world_.view<variables>()) {
-                auto& v = world_.get<variables>(entity).values;
-                const std::string base = race == 5 ? "fel." : "race." + std::to_string(race) + ".";
-                ++v[base + "contacts_a"];
-                v[base + "contacts_b"] = 0;
-            }
-        }
         a.on_pod = [this] { bring_pod_home(); };
         a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
         a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
@@ -582,12 +574,14 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             for (const auto entity : world_.view<trade::ship_cargo>())
                 world_.get<trade::ship_cargo>(entity).missiles = missiles;
             // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
-            if (won && system != entt::null) {
-                // (What the race has lost to the ship, by kind of fight.)
-                for (const auto entity : world_.view<variables>())
-                    ++world_.get<variables>(entity)
-                          .values[(race == 5 ? std::string("fel.") : "race." + std::to_string(race) + ".") +
-                                  "beaten." + std::to_string(std::min(level, 2))];
+            if (won && race > 1) {
+                // The fight counts against the race (and the first cluster's races take stock).
+                for (const auto entity : world_.view<variables>()) {
+                    race_bytes bytes(world_.get<variables>(entity).values);
+                    count_fight(bytes, race, level, race != 11);
+                    if (current_cluster_ == 1)
+                        settle_first_cluster(bytes);
+                }
             }
             if (won && system != entt::null && fight_takes_system(level, race))
                 take_system(system, race);
@@ -800,7 +794,6 @@ ending_state lightspeed_game::ending_state_of_world() const {
         for (std::size_t r = 0; r < 17; ++r)
             treaty[r] = vars.get("treaty." + std::to_string(r + 2)) != 0 ||
                         vars.get(treaty_variable(r)) != 0;
-        treaty[3] = treaty[3] || vars.get("fel.signed") != 0;
     }
     for (const auto e : world_.view<trade::ship_cargo>())
         for (std::size_t r = 0; r < 4; ++r)
@@ -883,10 +876,10 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     // The relations a new game starts with: the Fel stand at 12 (their second band) with no
     // contacts.
     auto& vars = world_.get<variables>(player).values;
-    vars["fel.standing"] = 12;
-    vars["fel.signed"] = 0;
-    vars["fel.contacts_a"] = 0;
-    vars["fel.contacts_b"] = 0;
+    {
+        race_bytes bytes(vars);
+        start_races(bytes);
+    }
     current_cluster_ = cluster_index;
     ticks_ = 0;
     return make_chart();
@@ -961,8 +954,6 @@ bool lightspeed_game::treaty_with(int race) const {
         const auto& vars = world_.get<variables>(e);
         const auto index = static_cast<std::size_t>(race - 2);
         if (vars.get("treaty." + std::to_string(race)) != 0 || vars.get(treaty_variable(index)) != 0)
-            return true;
-        if (race == 5 && vars.get("fel.signed") != 0)
             return true;
     }
     return false;
@@ -1242,7 +1233,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
         // time they were talked to (the score of that time is kept).
         auto& v = world_.get<variables>(player).values;
         if (v["score.total"] - v["fel.last_contact"] > 0x32) {
-            ++v["fel.contacts_b"];
+            race_bytes(v).add(race_record(5, 6), 1);
             v["fel.last_contact"] = v["score.total"];
         }
     }
@@ -1252,17 +1243,14 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
         screens::race_name(strings_, race),
         [this, race](const std::string& action,
                      std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
-            // The treaty state follows from the relations: signed, or enough contacts to be ready
-            // to sign.
+            // The races take stock of what the ship has done to them (the first cluster's: their
+            // standing, and the stage each conversation is at; for the Fel, signed or enough
+            // contacts to be ready to sign).
             if (action == "update_treaty:fel" || action == "race_events") {
-                auto get = [&](const char* name) {
-                    auto v = vars.find(name);
-                    return v == vars.end() ? 0 : v->second;
-                };
-                vars["fel.treaty"] =
-                    get("fel.signed") != 0
-                        ? 2
-                        : (get("fel.contacts_a") + get("fel.contacts_b") < 3 ? 0 : 1);
+                if (current_cluster_ == 1) {
+                    race_bytes bytes(vars);
+                    settle_first_cluster(bytes);
+                }
                 return nullptr;
             }
             if (action == "mark_score") {
@@ -1362,11 +1350,14 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] = saved->dword(F::score);
     vars["score.last"] = vars["score.total"];
-    vars["fel.standing"] = 12;
-    vars["fel.signed"] = 0;
-    vars["fel.contacts_a"] = 0;
-    vars["fel.contacts_b"] = 0;
-    // The treaties: a byte in each race's record of 29 (the eighth), for races 2 to 18.
+    // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
+    // (the treaty is the eighth).
+    race_bytes record_bytes(vars);
+    start_races(record_bytes);
+    for (std::size_t r = 0; r < 17; ++r)
+        for (unsigned i = 0; i < 29; ++i)
+            record_bytes.set(race_record(static_cast<int>(r) + 2, i),
+                             saved->byte(F::race_records, r * 29 + i));
     for (std::size_t r = 0; r < 17; ++r) {
         const bool signed_ = saved->byte(F::race_records, r * 29 + 8) != 0;
         vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
@@ -1376,7 +1367,6 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
         std::snprintf(met, sizeof met, "var.%x", 8 + 2 + 29 * static_cast<unsigned>(r));
         vars[met] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
     }
-    vars["fel.signed"] = vars["treaty.5"];
 
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();

@@ -137,7 +137,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     // information, trade, a treaty talk, leaving and a fight.
     EXPECT_EQ(talk->runner().current()->id, "s2");
     const auto player = *game.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel.treaty"),
+    EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel_stage"),
               0); // not enough contact to sign
 
     session.tap("key:return"); // INFORMATION: the topic list
@@ -218,7 +218,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_EQ(session2.screens().size(), 2u);
     EXPECT_EQ(game2.value()->world().view<games::star_system_info>().size(), 19u);
     const auto p2 = *game2.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("fel.standing"), 12);
+    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("race.5.standing"), 12);
     shot(session2, "8_loaded");
 
     // Backing out of the chart and the title ends the game.
@@ -1611,7 +1611,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     session.tap("key:return"); // the system
     session.tap("key:return"); // TALK
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
-    EXPECT_EQ(vars["fel.contacts_b"], 1) << "the score has moved on by more than fifty";
+    EXPECT_EQ(vars["race.5.contacts"], 1) << "the score has moved on by more than fifty";
     EXPECT_EQ(vars["fel.last_contact"], 60);
 }
 
@@ -1868,7 +1868,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_NE(lost, nullptr);
         EXPECT_NE(lost->text().find("(a line of the game)"), std::string::npos) << lost->text();
         EXPECT_EQ(session.screens().size(), size);
-        EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 6);
+        EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 0x18 + 6);
         const auto fuel = world.get<games::trade::ship_cargo>(player).fuel;
         session.tap("key:return"); // and on to the system (or the next meeting)
         EXPECT_LE(world.get<games::trade::ship_cargo>(player).fuel, fuel);

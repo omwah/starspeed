@@ -8,7 +8,7 @@
   {
    "when": [
     {
-     "var": "fel.treaty",
+     "var": "fel_stage",
      "op": "==",
      "value": 2
     }
@@ -18,12 +18,12 @@
   {
    "when": [
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": ">=",
      "value": 7
     },
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": "<=",
      "value": 12
     }
@@ -33,12 +33,12 @@
   {
    "when": [
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": "<=",
      "value": 18
     }
@@ -48,12 +48,12 @@
   {
    "when": [
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": ">=",
      "value": 19
     },
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "op": "<=",
      "value": 24
     }
@@ -147,7 +147,7 @@
     {
      "when": [
       {
-       "var": "fel.treaty",
+       "var": "fel_stage",
        "op": "==",
        "value": 0
       }
@@ -157,7 +157,7 @@
     {
      "when": [
       {
-       "var": "fel.treaty",
+       "var": "fel_stage",
        "op": "==",
        "value": 1
       }
@@ -199,11 +199,11 @@
      "target": "s7",
      "effects": [
       {
-       "var": "fel.treaty",
+       "var": "fel_stage",
        "set": 2
       },
       {
-       "var": "fel.signed",
+       "var": "race.5.treaty",
        "set": 1
       }
      ]
@@ -280,7 +280,7 @@
    "remember": true,
    "on_enter": [
     {
-     "var": "fel.standing",
+     "var": "race.5.standing",
      "add": 6
     }
    ],
@@ -294,7 +294,7 @@
     {
      "when": [
       {
-       "var": "fel.treaty",
+       "var": "fel_stage",
        "op": "==",
        "value": 2
       }
