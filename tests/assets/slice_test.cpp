@@ -1651,3 +1651,15 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     EXPECT_EQ(world.get<games::location>(player).system, far);
     EXPECT_EQ(session.screens().size(), 2u);
 }
+
+TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_original_does) {
+    auto c = games::dialog::parse_conversation(
+        nlohmann::json::parse(games::lightspeed::embedded_dialog("dacian2"), nullptr, false));
+    ASSERT_TRUE(c) << c.error().message;
+    const auto* state = c->find("s15_c1");
+    ASSERT_NE(state, nullptr);
+    bool signs = false;
+    for (const auto& e : state->on_enter)
+        signs = signs || (e.variable == "race.12.treaty" && e.value == 1);
+    EXPECT_TRUE(signs);
+}

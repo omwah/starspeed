@@ -4085,6 +4085,10 @@
     {
      "var": "tune.shared",
      "set": 1
+    },
+    {
+     "var": "race.12.treaty",
+     "set": 1
     }
    ]
   },
