@@ -105,6 +105,9 @@ public:
         info_ = std::move(info);
     }
 
+    /// The escape pod key: launches the pod if the ship is stranded, returning what the chart says.
+    void set_escape_pod(std::function<std::string()> pod) { pod_ = std::move(pod); }
+
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
     /// chart.
@@ -119,6 +122,7 @@ private:
     open_system open_;
     std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
+    std::function<std::string()> pod_;
     travel_fn travel_;
     std::function<std::string(entt::entity)> info_;
     bool ended_ = false;

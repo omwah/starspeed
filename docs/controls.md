@@ -52,6 +52,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
+| `game.escape_pod` | `key:p` | Chart: leave a ship that has run out of fuel in the escape pod |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
 | `flight.throttle_full` | `key:+` | Fight: full throttle |
 | `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |

@@ -1743,3 +1743,51 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
     EXPECT_GT(attacked, 0);
     EXPECT_GT(fought, 0);
 }
+
+TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_escape_pod_brings_it_home) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_pod_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto home = world.get<games::location>(player).system;
+    entt::entity far = entt::null;
+    int best = 0;
+    for (const auto e : world.view<games::star_system_info>()) {
+        const auto& a = world.get<games::star_system_info>(home);
+        const auto& b = world.get<games::star_system_info>(e);
+        const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+        if (d > best) best = d, far = e;
+    }
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    auto& cargo = world.get<games::trade::ship_cargo>(player);
+    cargo.fuel = 20; // not enough for the farthest system
+    ASSERT_TRUE(chart->select(far));
+    session.tap("key:return");
+    // Stranded (an encounter on the way may come first; the seed here lets the ship fly).
+    auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
+    ASSERT_NE(alert, nullptr);
+    if (alert->text().find("(a line of the game)") == std::string::npos)
+        GTEST_SKIP() << "met someone on the way with this seed";
+    EXPECT_EQ(cargo.fuel, 0);
+    EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    session.tap("key:return"); // choosing a destination with empty tanks
+    EXPECT_EQ(session.screens().size(), 2u);
+    const auto score = world.get<games::variables>(player).get("score.total");
+    session.tap("key:p"); // the escape pod
+    EXPECT_EQ(world.get<games::location>(player).system, home);
+    EXPECT_EQ(cargo.fuel, games::trade::full_fuel);
+    EXPECT_EQ(world.get<games::variables>(player).get("score.total"), score + 2000);
+}

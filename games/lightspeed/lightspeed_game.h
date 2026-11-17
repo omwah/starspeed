@@ -100,6 +100,13 @@ private:
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
+    /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
+    /// armour reserve grows with the time since the last visit.
+    void visit_home();
+    /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
+    /// empty if the ship is not stranded.
+    std::string launch_escape_pod();
+    combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);

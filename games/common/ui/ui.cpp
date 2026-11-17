@@ -33,6 +33,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.missile_return", {"key:r"}, "Fight: give up the craft being flown (its chassis goes back in the store)", 1},
         {"flight.match_speed", {"key:m"}, "Fight: a craft flown goes as fast as what is in its sights", 1},
         {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
+        {"game.escape_pod", {"key:p"}, "Chart: leave a ship that has run out of fuel in the escape pod", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle", 1},
         {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},

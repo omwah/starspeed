@@ -202,6 +202,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
         on_save_();
         status_ = "GAME SAVED";
     }
+    if (ctx.input.pressed("game.escape_pod") && pod_)
+        status_ = pod_();
     if (ctx.input.pressed("ui.back"))
         return screen_action::pop();
     if (ctx.input.pressed("ui.select") && !systems_.empty() && open_) {

@@ -339,7 +339,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         const auto* fitting = blob("ship.new_fitting");
         const auto* picks = blob("ship.damage_picks");
         if (fitting && picks && !fitting->empty() && !picks->empty())
-            player_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
+            player_ship_ = new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
     }
     core::byte_vector table_bytes;
     for (const auto& part : *tables)
@@ -903,6 +903,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     chart->set_travel(
         [this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); },
         [this](entt::entity to) { return journey_line(to); });
+    chart->set_escape_pod([this] { return launch_escape_pod(); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
         return expedition_complete() ? make_ending() : nullptr;
     });
@@ -971,11 +972,8 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
     journey_ = {};
     journey_.to = to;
     journey_.legs = journey_legs(distance);
-    int burn = 0;
-    for (const int leg : journey_.legs)
-        burn += spindrive_fuel(leg, working);
-    if (burn > world_.get<trade::ship_cargo>(player).fuel) {
-        refusal = "NOT ENOUGH FUEL";
+    if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
+        refusal = travel_words(13); // (a line of the game)
         return nullptr;
     }
     const auto from = ship_position();
@@ -999,13 +997,24 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
     while (journey_.active) {
         const int k = static_cast<int>(journey_.next);
         const int leg = journey_.legs[journey_.next++];
-        cargo.fuel = std::max(0, cargo.fuel - spindrive_fuel(leg, working));
+        const int burn = spindrive_fuel(leg, working);
+        if (burn > cargo.fuel) {
+            // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
+            cargo.fuel = 0;
+            journey_.active = false;
+            world_.get<location>(player).system = entt::null;
+            return std::make_unique<screens::alert_screen>(travel_words(8), 4 * 70, nullptr, nullptr);
+        }
+        cargo.fuel -= burn;
         vars["score.total"] += leg; // (the time the expedition takes)
+        vars["time.since_home"] += leg;
         if (k >= stages) {
             // The last stretch brings the ship to the system.
             journey_.active = false;
             space_position_ = destination;
             world_.get<location>(player).system = journey_.to;
+            if (target.race == 1)
+                visit_home();
             return make_system_screen(journey_.to);
         }
         journey_.at = journey_step(journey_.at, destination, stages, k);
@@ -1074,6 +1083,40 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
         // (A race that attacks on the last of several legs lets the ship through.)
     }
     return nullptr;
+}
+
+void lightspeed_game::visit_home() {
+    const auto player = ensure_player(world_);
+    auto& cargo = world_.get<trade::ship_cargo>(player);
+    cargo.fuel = trade::full_fuel;
+    cargo.missiles = trade::full_missiles;
+    world_.get_or_emplace<survey::mining_hold>(player).pods = survey::starting_pods;
+    auto& vars = world_.get<variables>(player).values;
+    player_ship_.armour() = static_cast<std::int16_t>(
+        player_ship_.armour() + std::min<std::int64_t>(vars["time.since_home"] / 50, 15));
+    vars["time.since_home"] = 0;
+}
+
+std::string lightspeed_game::launch_escape_pod() {
+    const auto player = ensure_player(world_);
+    const auto& cargo = world_.get<trade::ship_cargo>(player);
+    if (cargo.fuel > 0 || world_.get<location>(player).system != entt::null)
+        return {}; // (only a ship stranded in space has need of it)
+    entt::entity home = entt::null;
+    for (const auto e : world_.view<star_system_info>())
+        if (world_.get<star_system_info>(e).race == 1)
+            home = e;
+    if (home == entt::null)
+        return {};
+    // A new Trailblazer waits at the home base; the pod's trip costs two thousand days.
+    player_ship_ = new_ship_;
+    auto& goods = world_.get<trade::ship_cargo>(player);
+    goods.goods.components = starting_goods_.components;
+    world_.get<location>(player).system = home;
+    world_.get<variables>(player).values["score.total"] += 2000;
+    visit_home();
+    player_ship_.armour() = combat::ship_systems::new_ship_armour;
+    return "A NEW SHIP WAITS AT THE HOME BASE";
 }
 
 std::string lightspeed_game::travel_words(std::size_t index) const {
