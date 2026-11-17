@@ -1,6 +1,7 @@
 #include "games/common/screens/screens.h"
 
 #include "games/common/survey/survey.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
@@ -289,7 +290,14 @@ void system_screen::mine_next_deposit() {
     if (slot < deposits.slots.size())
         deposits.slots[slot] = site.deposit;
     switch (result) {
-    case survey::mine_result::mined:
+    case survey::mine_result::mined: {
+        // What is mined goes into the hold's resource counts (the fifth kind, a colony site, has
+        // no count of its own: it is the mined deposit).
+        const int type = survey::deposit_type(site.deposit);
+        if (auto* cargo = env_.world.try_get<trade::ship_cargo>(who);
+            cargo && type >= 0 && static_cast<std::size_t>(type) < cargo->goods.resources.size())
+            ++cargo->goods.resources[static_cast<std::size_t>(type)];
+    }
         status_ = "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
                   std::to_string(hold.pods) + " PODS LEFT";
         break;
