@@ -32,6 +32,7 @@ public:
     void play(int effect, int argument = 0) override;
     void stop() override;
     void tick() override;
+    bool closing_tune_done() const override;
 
     /// How many ticks of the driver there have been (ticks the game skips are not counted).
     int driver_ticks() const;

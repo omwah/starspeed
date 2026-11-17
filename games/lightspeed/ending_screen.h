@@ -44,7 +44,7 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
 
-    enum class phase { scene, page_in, page_wait, page_out, planet_in, fades, hold, planet_out, done };
+    enum class phase { scene, page_in, page_wait, page_out, planet_in, tune, fades, hold, planet_out, done };
     phase current() const { return phase_; }
     /// What is on the screen (320 x 200 palette indices, without the page's text), and the colours.
     const std::vector<std::uint8_t>& picture() const { return picture_; }

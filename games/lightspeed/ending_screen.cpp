@@ -265,8 +265,10 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             compose();
             if (!out) {
                 if (planet_y_ - 1 <= planet_stop) {
-                    begin_fades();
+                    // The outcome's tune plays first, and the colours wait for its end (at most a minute).
                     ctx.play(sound_outcome + std::clamp(assets_.variant, 0, 2));
+                    phase_ = phase::tune;
+                    ticks_ = 0;
                 } else {
                     --planet_y_;
                 }
@@ -279,6 +281,10 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
         }
         break;
     }
+    case phase::tune:
+        if (!ctx.sound || ctx.sound->closing_tune_done() || ++ticks_ > 70 * 60)
+            begin_fades();
+        break;
     case phase::fades: {
         auto& pass = pass_[pass_index_];
         // One group a tick (the original waits for the screen to take each colour change).

@@ -14,6 +14,9 @@ public:
     virtual void stop() = 0;
     /// Called once per simulation tick; sequencers step here.
     virtual void tick() = 0;
+    /// Whether the closing tune that was started has played to its end (a game that waits for it
+    /// polls this). A driver that plays nothing is always done.
+    virtual bool closing_tune_done() const { return true; }
 };
 
 /// The default driver: silence.

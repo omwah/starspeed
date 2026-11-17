@@ -53,6 +53,8 @@ adlib_driver::create(std::span<const std::uint8_t> driver_file, const sequencer_
     return std::unique_ptr<adlib_driver>(new adlib_driver(std::move(i)));
 }
 
+bool adlib_driver::closing_tune_done() const { return i_->sequencer->closing(); }
+
 void adlib_driver::play(int effect, int argument) {
     i_->sequencer->play(effect, argument);
 }
