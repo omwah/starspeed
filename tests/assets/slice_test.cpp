@@ -1938,8 +1938,8 @@ TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involv
     EXPECT_FALSE(games::lightspeed::second_cluster_fight(bytes, 10, 0, true, 1));
     EXPECT_EQ(bytes.get(0xF84), 1);   // (one more fight with it)
     EXPECT_EQ(bytes.get(0x17A), 2);   // (the race it is bound to)
-    EXPECT_EQ(bytes.get(0x123), -2);
-    EXPECT_EQ(bytes.get(0x1), -2);
+    EXPECT_EQ(bytes.get(0x123), 1);   // (standings are kept between 1 and 24)
+    EXPECT_EQ(bytes.get(0x1), 1);
     EXPECT_EQ(bytes.get(0xFFA), 1);   // (and a message to tell)
     EXPECT_EQ(bytes.get(0xCB), 3);   // (the Athdalde's talk has moved on)
     // ...and the next time a message is already waiting.
