@@ -1663,3 +1663,20 @@ TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_ori
         signs = signs || (e.variable == "race.12.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
 }
+
+TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_system) {
+    auto c = games::dialog::parse_conversation(
+        nlohmann::json::parse(games::lightspeed::embedded_dialog("dignee2"), nullptr, false));
+    ASSERT_TRUE(c) << c.error().message;
+    const auto* pick = c->find("s9");
+    ASSERT_NE(pick, nullptr);
+    ASSERT_FALSE(pick->branches.empty());
+    const auto* offer = c->find("s9_home");
+    ASSERT_NE(offer, nullptr);
+    EXPECT_EQ(offer->node, 8);
+    bool signs = false;
+    for (const auto& e : offer->choices[0].effects)
+        signs = signs || (e.variable == "race.13.treaty" && e.value == 1);
+    EXPECT_TRUE(signs);
+    EXPECT_EQ(c->world_inputs, std::vector<std::string>{"system.row"});
+}

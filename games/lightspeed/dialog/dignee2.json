@@ -2468,48 +2468,21 @@
    ]
   },
   "s9": {
-   "node": 9,
-   "entry": 1,
-   "music": 1,
-   "choices": [
+   "switch": [
     {
-     "target": "s1"
+     "when": [
+      {
+       "var": "system.row",
+       "op": "==",
+       "value": 22
+      }
+     ],
+     "target": "s9_home"
     },
     {
-     "target": "s19"
-    },
-    {
-     "target": "$end"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
+     "target": "s9_other"
     }
-   ],
-   "on_enter": [
-    {
-     "var": "tune.shared",
-     "set": 1
-    }
-   ],
-   "remember": true
+   ]
   },
   "s11": {
    "node": 10,
@@ -5215,6 +5188,106 @@
   },
   "s99": {
    "end": true
+  },
+  "s9_other": {
+   "node": 9,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s9_home": {
+   "node": 8,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "race.13.treaty",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s2",
+     "effects": [
+      {
+       "var": "race.13.standing",
+       "add": 6
+      }
+     ]
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    },
+    {
+     "target": "s9_home"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.shared",
+     "set": 1
+    }
+   ],
+   "remember": true
   }
  },
  "derived": {
@@ -8207,5 +8280,8 @@
     }
    ]
   }
+ ],
+ "world_inputs": [
+  "system.row"
  ]
 }

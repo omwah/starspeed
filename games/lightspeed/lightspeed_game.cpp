@@ -993,6 +993,16 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
             vars[name] = vars["score.total"] - vars["score.last"];
             continue;
         }
+        if (name == "system.row") {
+            // The row of the system the ship is at (the byte in its header that indexes its state).
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at))
+                    vars[name] = world_.get<star_system_info>(at).header_fields[1];
+            }
+            continue;
+        }
         if (!name.starts_with(prefix))
             continue;
         std::vector<int> races;
