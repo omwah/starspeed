@@ -352,3 +352,36 @@ id = "chart.gathering"
 offset = 0x66F0
 count = 1
 stride = 0x1A
+
+# What the chart says about a system, a star or a planet: the labels and answers (NUL-ended), the
+# kinds of star, temperature, atmosphere and planet as one run of names, the picture the big
+# pictures are cut from, the rectangles they are cut with and which picture each kind of planet has.
+[[blob_table]]
+id = "chart.info_words"
+offset = 0x6624
+count = 1
+stride = 0xCC
+
+[[blob_table]]
+id = "chart.info_names"
+offset = 0x60D6
+count = 1
+stride = 0x73
+
+[[blob_table]]
+id = "chart.info_picture"
+offset = 0x6156
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "chart.info_pieces"
+offset = 0x629E
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "chart.info_planet_pictures"
+offset = 0x63C8
+count = 1
+stride = 0xA

@@ -23,6 +23,7 @@ const std::vector<binding_entry>& binding_table() {
         {"chart.zoom_out", {"key:x"}, "Chart: move the view out", 4},
         {"chart.next", {"key:.", "mouse:right"}, "Chart: choose the next system out from the ship", 4},
         {"chart.previous", {"key:,", "mouse:left"}, "Chart: choose the previous system", 4},
+        {"chart.info", {"key:i"}, "Chart: what is known of the chosen system (then , . or left, right choose its star and planets, Escape goes back)", 4},
         {"chart.home", {"key:h"}, "Chart: choose the home base", 4},
         {"chart.drive", {"key:s", "key:return", "pad:south"}, "Chart: spindrive to the chosen system", 4},
         {"chart.leave", {"key:escape", "pad:east"}, "Chart: leave", 4},

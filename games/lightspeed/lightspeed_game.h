@@ -8,6 +8,7 @@
 #include "games/common/combat/brood.h"
 #include "games/common/combat/second_race.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
@@ -184,6 +185,9 @@ private:
         std::size_t next = 0;
         journey_position at;
     } journey_;
+    /// What the chart's information key needs, read from the program's data and the pictures.
+    screens::starmap_screen::assets::information load_chart_information();
+    std::map<std::string, core::byte_vector> chart_information_data_;
     bool ship_adrift_ = false; ///< the ship is a little way off its system (as a new game starts it)
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     core::msc_lcg rng_{1};

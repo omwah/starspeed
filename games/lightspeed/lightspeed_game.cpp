@@ -212,6 +212,10 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty() && (*symbols)[0].size() > 2)
         brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
+    for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
+                           "chart.info_planet_pictures"})
+        if (const auto* data = blob(id); data && !data->empty())
+            chart_information_data_[id] = (*data)[0];
     for (const char* id : {"chart.fuel", "chart.unknown", "chart.gathering"})
         if (const auto* words = blob(id); words && !words->empty())
             for (auto& part : split_strings((*words)[0]))
@@ -963,6 +967,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
             a.fuel_onboard = chart_text_[1];
             a.unknown_system = chart_text_[2];
             a.gathering = chart_text_[3];
+            a.info = load_chart_information();
             chart->set_assets(std::move(a));
         }
     }
@@ -971,6 +976,54 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         return expedition_complete() ? make_ending() : nullptr;
     });
     return chart;
+}
+
+screens::starmap_screen::assets::information lightspeed_game::load_chart_information() {
+    screens::starmap_screen::assets::information info;
+    auto first = [&](const char* id) -> const core::byte_vector* {
+        const auto it = chart_information_data_.find(id);
+        return it == chart_information_data_.end() ? nullptr : &it->second;
+    };
+    if (const auto* words = first("chart.info_words"))
+        info.words = split_strings(*words);
+    if (const auto* names = first("chart.info_names"))
+        info.names = split_strings(*names);
+    if (const auto* planets = first("chart.info_planet_pictures"))
+        for (std::size_t t = 0; t < 5 && 2 * t + 1 < planets->size(); ++t)
+            info.planet_picture.push_back((*planets)[2 * t + 1]); // (the second of each pair is the VGA one)
+    const auto* file = first("chart.info_picture");
+    const auto* pieces = first("chart.info_pieces");
+    if (!file || !pieces)
+        return info;
+    std::string name;
+    for (const auto c : *file) {
+        if (c == 0)
+            break;
+        name.push_back(static_cast<char>(c));
+    }
+    auto bytes = files_->read(name);
+    if (!bytes)
+        return info;
+    auto picture = formats::load_pic_image(*bytes);
+    if (!picture)
+        return info;
+    // Six rectangles of four words (left, top, right, bottom): the picture inside the frame.
+    for (std::size_t i = 0; i < 6 && 8 * i + 7 < pieces->size(); ++i) {
+        const auto word = [&](std::size_t at) { return (*pieces)[8 * i + at] | (*pieces)[8 * i + at + 1] << 8; };
+        const int left = word(0) + 1, top = word(2) + 1, width = word(4) - word(0) - 1, height = word(6) - word(2) - 1;
+        content::image piece;
+        piece.width = width, piece.height = height;
+        if (left + width > picture->width || top + height > picture->height || width <= 0 || height <= 0) {
+            info.pictures.push_back(std::move(piece));
+            continue;
+        }
+        for (int y = 0; y < height; ++y) {
+            const auto row = picture->pixels.begin() + (top + y) * picture->width + left;
+            piece.pixels.insert(piece.pixels.end(), row, row + width);
+        }
+        info.pictures.push_back(std::move(piece));
+    }
+    return info;
 }
 
 void lightspeed_game::load_chart_palette() {

@@ -114,14 +114,60 @@ void starmap_screen::choose(std::size_t position) {
     position_ = position;
     selected_ = order_[position_];
     status_.clear();
+    body_ = 0;
 }
 
 int starmap_screen::cost_of_selected() const {
     return fuel_cost_ && !systems_.empty() ? fuel_cost_(systems_[selected_]) : 0;
 }
 
+bool starmap_screen::visited_selected() const {
+    return !systems_.empty() && env_.world.get<star_system_info>(systems_[selected_]).trailer[1] != 0;
+}
+
+void starmap_screen::move_body(int direction) {
+    if (systems_.empty() || !env_.world.all_of<system_state>(systems_[selected_]))
+        return;
+    const auto& row = env_.world.get<system_state>(systems_[selected_]).bytes;
+    auto present = [&](int planet) { return row[static_cast<std::size_t>(21 + planet)] != 0xFF; };
+    if (direction < 0) {
+        if (body_ == 1) {
+            body_ = 0;
+        } else {
+            for (int p = body_ - 1; p > 0; --p)
+                if (present(p)) {
+                    body_ = p;
+                    break;
+                }
+        }
+    } else {
+        for (int p = body_ + 1; p <= 10; ++p)
+            if (present(p)) {
+                body_ = p;
+                break;
+            }
+    }
+    blink_ = 0;
+    flash_ = false;
+}
+
 void starmap_screen::loop(screen_context& ctx, screen_action& action) {
     (void)action;
+    if (informing_) {
+        // The chosen body blinks: now and then, for one time round, it is not there.
+        flash_ = blink_ == 0 && !flash_;
+        if (flash_)
+            blink_ = 10;
+        ++loops_;
+        if (panel_) {
+            panel_->frame();
+            const auto s = current_state();
+            if (s.systems)
+                panel_->refresh_lights(*s.systems);
+        }
+        wants_ = {};
+        return;
+    }
     // One key a time round the loop, as the original reads them.
     if (wants_.left)
         camera_.yaw = static_cast<std::uint16_t>(camera_.yaw - key_turn);
@@ -163,8 +209,20 @@ screen_action starmap_screen::update(screen_context& ctx) {
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
     const auto& in = ctx.input;
-    if (in.pressed("chart.leave"))
-        return screen_action::pop();
+    if (blink_ > 0)
+        --blink_;
+    if (in.pressed("chart.leave")) {
+        if (!informing_)
+            return screen_action::pop();
+        informing_ = false;
+        body_ = 0;
+        flash_ = false;
+    }
+    if (in.pressed("chart.info") && !informing_ && assets_ && visited_selected()) {
+        informing_ = true;
+        body_ = 0;
+        blink_ = 0;
+    }
     if (in.pressed("game.save") && on_save_) {
         on_save_();
         status_ = "GAME SAVED";
@@ -174,11 +232,18 @@ screen_action starmap_screen::update(screen_context& ctx) {
         status_ = pod_();
         status_ticks_ = message_seconds * 70;
     }
-    if (in.pressed("chart.next") && !order_.empty())
-        choose((position_ + 1) % order_.size());
-    if (in.pressed("chart.previous") && !order_.empty())
-        choose(position_ == 0 ? order_.size() - 1 : position_ - 1);
-    if (in.pressed("chart.home") && !order_.empty()) {
+    if (informing_) {
+        if (in.pressed("chart.next") || in.pressed("chart.right"))
+            move_body(1);
+        if (in.pressed("chart.previous") || in.pressed("chart.left"))
+            move_body(-1);
+    } else {
+        if (in.pressed("chart.next") && !order_.empty())
+            choose((position_ + 1) % order_.size());
+        if (in.pressed("chart.previous") && !order_.empty())
+            choose(position_ == 0 ? order_.size() - 1 : position_ - 1);
+    }
+    if (in.pressed("chart.home") && !order_.empty() && !informing_) {
         for (std::size_t i = 0; i < order_.size(); ++i)
             if (order_[i] == 0)
                 choose(i);
@@ -198,12 +263,14 @@ screen_action starmap_screen::update(screen_context& ctx) {
             return screen_action::push(std::move(next));
     }
     // The turning keys are asked for each time round the loop (and one tapped between two is kept).
-    wants_.left |= in.down("chart.left");
-    wants_.right |= in.down("chart.right");
-    wants_.up |= in.down("chart.up");
-    wants_.down |= in.down("chart.down");
-    wants_.zoom_in |= in.down("chart.zoom_in");
-    wants_.zoom_out |= in.down("chart.zoom_out");
+    if (!informing_) {
+        wants_.left |= in.down("chart.left");
+        wants_.right |= in.down("chart.right");
+        wants_.up |= in.down("chart.up");
+        wants_.down |= in.down("chart.down");
+        wants_.zoom_in |= in.down("chart.zoom_in");
+        wants_.zoom_out |= in.down("chart.zoom_out");
+    }
     if (wait_ > 0) {
         --wait_;
         return screen_action::none();
@@ -314,11 +381,14 @@ void starmap_screen::draw_below(screen_context& ctx) {
             if ((*rows)[static_cast<std::size_t>(22 + i)] != 0xFF)
                 last = i;
     const int span = last * 8 + 10;
-    chart::draw_sphere(r, v, 0x7A - span - 10, 0x21, 10, *a.math, light_angle, 0xE0);
+    if (!(flash_ && informing_ && body_ == 0))
+        chart::draw_sphere(r, v, 0x7A - span - 10, 0x21, 10, *a.math, light_angle, 0xE0);
     if (!rows)
         return;
     for (int i = 0; i < 10; ++i) {
         if ((*rows)[static_cast<std::size_t>(22 + i)] == 0xFF)
+            continue;
+        if (flash_ && informing_ && body_ == i + 1)
             continue;
         int base = 0x20, radius = 8;
         switch ((*rows)[static_cast<std::size_t>(i)]) {
@@ -331,6 +401,76 @@ void starmap_screen::draw_below(screen_context& ctx) {
         chart::draw_sphere(r, v, 0x7A - span + i * 0x11 + 0x15, 0x21, radius, *a.math, light_angle, base);
     }
     (void)s;
+}
+
+void starmap_screen::draw_information(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& info = assets_->info;
+    const auto& font = assets_->font;
+    r.fill_rect({}, {8, render::color_op::replace}, {view_x, view_y, view_w, view_h});
+    auto say = [&](int x, int y, const std::string& words) {
+        render::text_style style;
+        style.fg = 0x82;
+        r.draw_text({}, font, style, x + 1, y + 1, words);
+        style.fg = 0x9C;
+        r.draw_text({}, font, style, x, y, words);
+    };
+    auto word = [&](std::size_t i) -> const std::string& {
+        static const std::string none;
+        return i < info.words.size() ? info.words[i] : none;
+    };
+    auto name = [&](int i) -> const std::string& {
+        static const std::string none;
+        return i >= 0 && static_cast<std::size_t>(i) < info.names.size() ? info.names[static_cast<std::size_t>(i)] : none;
+    };
+    auto picture = [&](int which) {
+        if (which >= 0 && static_cast<std::size_t>(which) < info.pictures.size())
+            r.draw_sprite({}, 159 - 30, 100 / 2 - 20, info.pictures[static_cast<std::size_t>(which)]);
+    };
+    const auto entity = systems_[selected_];
+    const auto& s = env_.world.get<star_system_info>(entity);
+    const std::array<std::uint8_t, 36>* row = nullptr;
+    if (env_.world.all_of<system_state>(entity))
+        row = &env_.world.get<system_state>(entity).bytes;
+    if (body_ == 0 || !row) {
+        picture(2);
+        say(0x78, 0x32, word(9));
+        say(200, 0x32, s.race == 1 ? s.name : name(s.trailer[0]));
+        const bool no_base = (s.trailer[5] == 0xFF || s.trailer[1] == 0) && (!row || (*row)[34] == 0xFF);
+        say(0x78, 0x3C, word(no_base ? 11 : 10));
+        return;
+    }
+    const auto p = static_cast<std::size_t>(body_ - 1);
+    if ((*row)[22 + p] == 0xFF)
+        return;
+    const int temperature = (*row)[p];
+    const int pic = temperature >= 0 && temperature <= 3 ? temperature : 4;
+    picture(static_cast<std::size_t>(pic) < info.planet_picture.size() ? info.planet_picture[static_cast<std::size_t>(pic)] : -1);
+    say(100, 0x1E, word(12));
+    say(0xB4, 0x1E, name(15 + (*row)[22 + p]));
+    say(100, 0x28, word(13));
+    say(0xB4, 0x28, temperature == 0xFF ? word(14) : name(7 + temperature));
+    say(100, 0x32, word(15));
+    say(0xB4, 0x32, (*row)[11 + p] == 0xFF ? word(16) : name(11 + (*row)[11 + p]));
+    say(100, 0x41, word(0));
+    std::string found = word(1);
+    if (s.trailer[2] != 0 && env_.world.all_of<system_deposits>(entity)) {
+        const int deposit = env_.world.get<system_deposits>(entity).slots[static_cast<std::size_t>(body_)];
+        // What lies there: radioactives, water, organics, metals or a place to live.
+        std::size_t which = 7;
+        switch (deposit & 0xF) {
+        case 4: which = 2; break;
+        case 0: which = 3; break;
+        case 2: which = 4; break;
+        case 3: which = 5; break;
+        case 1: which = 6; break;
+        default: break;
+        }
+        found = word(which);
+        if (deposit != 0xFF && deposit > 0xF)
+            found += word(8);
+    }
+    say(0xB4, 0x41, found);
 }
 
 void starmap_screen::draw(screen_context& ctx) {
@@ -369,10 +509,14 @@ void starmap_screen::draw(screen_context& ctx) {
         centred_in_bar(a.gathering, 2);
         return;
     }
-    draw_view(ctx);
+    if (informing_) {
+        draw_information(ctx);
+    } else {
+        draw_view(ctx);
+        text(0x26, 0x62, a.fuel_required + std::to_string(cost_of_selected()), 7);
+        text(0xDB, 0x62, a.fuel_onboard + std::to_string(st.fuel), 7);
+    }
     draw_below(ctx);
-    text(0x26, 0x62, a.fuel_required + std::to_string(cost_of_selected()), 7);
-    text(0xDB, 0x62, a.fuel_onboard + std::to_string(st.fuel), 7);
     centred_in_bar(status_.empty() ? name_of_selected() : status_, 2);
 }
 

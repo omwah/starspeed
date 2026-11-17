@@ -43,6 +43,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `chart.zoom_out` | `key:x` | Chart: move the view out |
 | `chart.next` | `key:.`, `mouse:right` | Chart: choose the next system out from the ship |
 | `chart.previous` | `key:,`, `mouse:left` | Chart: choose the previous system |
+| `chart.info` | `key:i` | Chart: what is known of the chosen system (then , . or left, right choose its star and planets, Escape goes back) |
 | `chart.home` | `key:h` | Chart: choose the home base |
 | `chart.drive` | `key:s`, `key:return`, `pad:south` | Chart: spindrive to the chosen system |
 | `chart.leave` | `key:escape`, `pad:east` | Chart: leave |

@@ -40,6 +40,13 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         content::font font;                      ///< the small font the lines are set in
         std::string fuel_required, fuel_onboard, unknown_system, gathering;
+        /// What the information key shows.
+        struct information {
+            std::vector<content::image> pictures;   ///< the big pictures (the star's, the planets')
+            std::vector<int> planet_picture;         ///< the picture for each temperature class
+            std::vector<std::string> words;          ///< the labels and answers, in the program's order
+            std::vector<std::string> names;          ///< star kinds, temperatures, atmospheres, planet kinds
+        } info;
     };
     void set_assets(assets a);
     void set_state(std::function<state()> source) { state_ = std::move(source); }
@@ -70,6 +77,9 @@ public:
 
     /// The turn of the view and its zoom (what the keys change, and the slow spin).
     const chart::camera& camera() const { return camera_; }
+    /// The information on the chosen system is up, and what it is about (0 the star, 1.. a planet).
+    bool informing() const { return informing_; }
+    int body() const { return body_; }
     /// How many times the chart's loop has run.
     int loops() const { return loops_; }
 
@@ -82,6 +92,9 @@ private:
     void draw_view(screen_context& ctx);
     void draw_below(screen_context& ctx);
     void draw_plain(screen_context& ctx);
+    void draw_information(screen_context& ctx);
+    bool visited_selected() const;
+    void move_body(int direction);
     state current_state() const;
     int cost_of_selected() const;
 
@@ -104,12 +117,16 @@ private:
     chart::camera camera_;
     int clock_ = 0, loops_ = 0;
     int wait_ = 0; ///< ticks of "(a line of the game)" left
+    bool informing_ = false;
+    int body_ = 0;
+    int blink_ = 0;  ///< ticks until the chosen body blinks again
+    bool flash_ = false; ///< this time round the loop the chosen body is hidden
     std::string status_;
     int status_ticks_ = 0;
     // What the keys asked for since the last time round the loop.
     struct wants {
         bool left = false, right = false, up = false, down = false, zoom_in = false, zoom_out = false;
-        bool next = false, previous = false, home = false, info = false, drive = false;
+        bool next = false, previous = false, home = false, drive = false;
     } wants_;
 };
 
