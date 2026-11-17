@@ -106,6 +106,8 @@ private:
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
     std::string launch_escape_pod();
+    /// The pod's work (a new ship at the home base, for the time it takes); false if there is no home.
+    bool bring_pod_home();
     combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
     std::unique_ptr<ui::screen> make_conversation(int race);

@@ -1791,3 +1791,35 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     EXPECT_EQ(cargo.fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), score + 2000);
 }
+
+TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_ship) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_pod_fight_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto home = world.get<games::location>(player).system;
+    entt::entity elsewhere = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (e != home) elsewhere = e;
+    world.get<games::location>(player).system = elsewhere;
+    world.get<games::trade::ship_cargo>(player).fuel = 100;
+    auto fight = game.value()->make_combat(2, 2);
+    ASSERT_NE(fight, nullptr);
+    session.screens().push(std::move(fight));
+    const auto size = session.screens().size();
+    session.tap("key:p");
+    EXPECT_EQ(session.screens().size(), size - 1);
+    EXPECT_EQ(world.get<games::location>(player).system, home);
+    EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
+    EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
+}

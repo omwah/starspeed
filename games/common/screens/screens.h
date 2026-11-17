@@ -358,6 +358,8 @@ public:
         /// Called when the player leaves the fight, with the ship as the fight left it, the
         /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
+        /// Called instead when the player abandons the ship in the escape pod.
+        std::function<void()> on_pod;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }

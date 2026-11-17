@@ -343,6 +343,11 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (assets_.cockpit)
         blink_.step();
+    if (in.pressed("flight.escape_pod") && assets_.on_pod) {
+        palette_.restore(ctx.renderer);
+        assets_.on_pod();
+        return screen_action::pop();
+    }
     if (in.pressed("flight.leave") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)

@@ -570,6 +570,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                 v[base + "contacts_b"] = 0;
             }
         }
+        a.on_pod = [this] { bring_pod_home(); };
         a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
                                                bool won) {
             player_ship_ = ship;
@@ -1102,12 +1103,17 @@ std::string lightspeed_game::launch_escape_pod() {
     const auto& cargo = world_.get<trade::ship_cargo>(player);
     if (cargo.fuel > 0 || world_.get<location>(player).system != entt::null)
         return {}; // (only a ship stranded in space has need of it)
+    return bring_pod_home() ? "A NEW SHIP WAITS AT THE HOME BASE" : std::string();
+}
+
+bool lightspeed_game::bring_pod_home() {
+    const auto player = ensure_player(world_);
     entt::entity home = entt::null;
     for (const auto e : world_.view<star_system_info>())
         if (world_.get<star_system_info>(e).race == 1)
             home = e;
     if (home == entt::null)
-        return {};
+        return false;
     // A new Trailblazer waits at the home base; the pod's trip costs two thousand days.
     player_ship_ = new_ship_;
     auto& goods = world_.get<trade::ship_cargo>(player);
@@ -1116,7 +1122,7 @@ std::string lightspeed_game::launch_escape_pod() {
     world_.get<variables>(player).values["score.total"] += 2000;
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;
-    return "A NEW SHIP WAITS AT THE HOME BASE";
+    return true;
 }
 
 std::string lightspeed_game::travel_words(std::size_t index) const {
