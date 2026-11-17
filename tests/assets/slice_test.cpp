@@ -1954,3 +1954,60 @@ TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involv
     EXPECT_FALSE(games::lightspeed::second_cluster_fight(quiet, 16, 0, true, 0));
     EXPECT_TRUE(none.empty());
 }
+
+TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_settled_again) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_c2_events_test");
+    ASSERT_TRUE(game) << game.error().message;
+    game.value()->start_new_game(2);
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    auto& vars = world.get<games::variables>(player).values;
+    game.value()->seed_random(5);
+    auto home_of = [&](int race) {
+        entt::entity found = entt::null;
+        for (const auto e : world.view<games::star_system_info>())
+            if (const auto& s = world.get<games::star_system_info>(e); s.race == race && s.trailer[3] == 0)
+                found = e;
+        return found;
+    };
+    const auto athdalde = home_of(9);
+    ASSERT_TRUE(athdalde != entt::null);
+    // A taken system for the Broodmasters or the Dacians to settle again.
+    entt::entity taken = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (const auto& s = world.get<games::star_system_info>(e); s.race > 2 && s.race != 9 && s.race != 12 && s.trailer[3] == 0)
+            taken = e;
+    ASSERT_TRUE(taken != entt::null);
+    game.value()->take_system(taken, 4);
+    vars["score.total"] = 2001;
+    game.value()->second_cluster_events();
+    // The Athdalde's homeworld has moved on: the old one is a husk of no race, and another is theirs.
+    const auto& old = world.get<games::star_system_info>(athdalde);
+    EXPECT_EQ(old.race, 0);
+    EXPECT_EQ(old.trailer[3], 2);
+    EXPECT_EQ(old.trailer[5], 0xFF);
+    const auto moved = home_of(9);
+    ASSERT_TRUE(moved != entt::null);
+    EXPECT_NE(moved, athdalde);
+    EXPECT_EQ(world.get<games::star_system_info>(moved).trailer[5], 2);
+    // Not again until another 2000 days have passed.
+    vars["score.total"] = 3000;
+    game.value()->second_cluster_events();
+    EXPECT_EQ(home_of(9), moved);
+    // Some time later the taken system is settled again.
+    for (int step = 0; step < 40 && world.get<games::star_system_info>(taken).trailer[3] != 0; ++step) {
+        vars["score.total"] += 700;
+        game.value()->second_cluster_events();
+    }
+    const auto& again = world.get<games::star_system_info>(taken);
+    EXPECT_EQ(again.trailer[3], 0);
+    EXPECT_TRUE(again.race == 2 || again.race == 12) << int(again.race);
+    EXPECT_NE(again.name.find("NEW "), std::string::npos) << again.name;
+}

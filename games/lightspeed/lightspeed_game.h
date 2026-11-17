@@ -59,6 +59,9 @@ public:
     /// no longer a home or colony), its name becomes "FORMER ...", and the ship's tanks are filled.
     void take_system(entt::entity system, int race);
 
+    /// What the second cluster's races do as time passes (called on each stretch of a journey).
+    void second_cluster_events();
+
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
@@ -108,8 +111,8 @@ private:
     /// armour reserve grows with the time since the last visit.
     void visit_home();
     void first_cluster_events(int time);
-    void second_cluster_events();
     int live_worlds(int race) const;
+    void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
     std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called

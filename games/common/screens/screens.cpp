@@ -533,6 +533,13 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
     rebuild_menu();
 }
 
+std::string conversation_screen::inserted(std::string text) const {
+    const auto at = text.find("%s");
+    if (at == std::string::npos || !insert_ || runner_.node() < 0)
+        return text;
+    return text.replace(at, 2, insert_(runner_.node()));
+}
+
 void conversation_screen::rebuild_menu() {
     std::vector<ui::menu::item> items;
     option_count_ = 0;
@@ -540,7 +547,7 @@ void conversation_screen::rebuild_menu() {
         st && runner_.node() >= 0 &&
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         for (const auto& label : bin_->options(static_cast<std::size_t>(runner_.node())))
-            items.push_back({formats::unwrap_text(label), true});
+            items.push_back({inserted(formats::unwrap_text(label)), true});
         option_count_ = items.size();
     }
     if (items.empty())
@@ -582,7 +589,7 @@ void conversation_screen::draw(screen_context& ctx) {
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         const auto lines = ui::wrap_text(
             r, ctx.font,
-            formats::unwrap_text(bin_->prose(static_cast<std::size_t>(runner_.node()))), 280);
+            inserted(formats::unwrap_text(bin_->prose(static_cast<std::size_t>(runner_.node())))), 280);
         int y = 22;
         for (const auto& line : lines) {
             draw_text(ctx, 20, y, line, ctx.colors.text);

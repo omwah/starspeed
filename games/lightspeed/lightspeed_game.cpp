@@ -600,7 +600,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                     if (current_cluster_ == 1)
                         settle_first_cluster(bytes);
                     else if (current_cluster_ == 2 && race != 11) {
-                        const bool talked = bytes.get(0x0) == race;
+                        const bool talked = bytes.get(0x0) == race - 2; // (the race the Athdalde last spoke of)
                         if (second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)))
                             bytes.set(0x112, 0), bytes.set(0xF6C, 1);
                     }
@@ -1336,6 +1336,31 @@ void lightspeed_game::first_cluster_events(int time) {
     settle_first_cluster(bytes);
 }
 
+// The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
+// numbered 0, 1, 3, 9, 11, 13, 16 and 18), kept as the race's number less two.
+void lightspeed_game::pick_named_race(std::map<std::string, std::int64_t>& vars) {
+    std::vector<entt::entity> in_file_order;
+    for (const auto e : world_.view<star_system_info>())
+        in_file_order.push_back(e);
+    std::sort(in_file_order.begin(), in_file_order.end(),
+              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    if (in_file_order.empty())
+        return;
+    int named = -1;
+    do {
+        const auto& s = world_.get<star_system_info>(
+            in_file_order[static_cast<std::size_t>(rng_.next15()) % in_file_order.size()]);
+        if (s.trailer[3] != 0)
+            continue;
+        const int race = s.race;
+        named = race;
+        if (race == 9 || race == 0x10 || race == 0xd || race == 3 || race == 0x12 || race == 0xb ||
+            race == 1 || race == 0)
+            named = -1;
+    } while (named == -1);
+    race_bytes(vars).set(0x0, named - 2);
+}
+
 int lightspeed_game::live_worlds(int race) const {
     int n = 0;
     for (const auto e : world_.view<star_system_info>()) {
@@ -1457,13 +1482,15 @@ void lightspeed_game::second_cluster_events() {
         }
     }
     if (now - vars["c2.group_time"] >= 0x5dd && vars["c2.group"] != 0) {
+        // (When the first settling has just used the target up, the original writes the world
+        // "before the first one" in its table, over the program's own variables, and stops the
+        // cluster's events for good; here nothing is settled then.)
         if (target != -1) {
             auto& s = system(target);
             s.race = static_cast<std::uint8_t>(settler);
             s.trailer[5] = 1;
             s.trailer[3] = 0;
             give_name(target, settler == 2 ? 6 : 7);
-            vars["c2.target"] = 0;
         }
         vars["c2.group"] = 0;
     }
@@ -1575,7 +1602,6 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
-    race_bytes(world_.get<variables>(player).values).set(0x0, race); // (who the ship last talked to)
     if (race == 5) {
         // The Fel count a contact when the score has moved on by more than 50 since the last
         // time they were talked to (the score of that time is kept).
@@ -1601,6 +1627,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
                 }
                 return nullptr;
             }
+            if (action == "pick_named_race") {
+                pick_named_race(vars);
+                return nullptr;
+            }
             if (action == "mark_score") {
                 vars["score.last"] = vars["score.total"];
                 return nullptr;
@@ -1608,6 +1638,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
             if (action.starts_with("trade"))
                 return make_trade(race);
             return nullptr;
+        });
+    if (current_cluster_ == 2 && race == 9)
+        talk->set_insert([this, player](int node) {
+            // (The nodes that speak of the race the Athdalde named.)
+            if (node != 1 && node != 9)
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find("named_race");
+            return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
         });
     // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
     // effect stops it when the conversation is left.

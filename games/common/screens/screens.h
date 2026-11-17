@@ -152,9 +152,13 @@ public:
     /// The tune that plays through the conversation (a sound effect of the original), and the one
     /// that stops it when the conversation is left; 0 for none.
     void set_tunes(int during, int after) { tune_ = during, tune_after_ = after; }
+    /// What the node's "%s" is set to (asked with the node's number; empty for none).
+    void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
 
 private:
     void rebuild_menu();
+    std::string inserted(std::string text) const;
+    std::function<std::string(int node)> insert_;
     int tune_ = 0, tune_after_ = 0;
     bool tune_started_ = false;
     std::shared_ptr<const dialog::conversation> conversation_;

@@ -119,7 +119,10 @@
      "set": 2
     }
    ],
-   "remember": true
+   "remember": true,
+   "actions": [
+    "pick_named_race"
+   ]
   },
   "s2": {
    "node": 1,
