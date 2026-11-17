@@ -1611,6 +1611,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
             v["fel.last_contact"] = v["score.total"];
         }
     }
+    race_bytes standings(world_.get<variables>(player).values);
+    clamp_standings(standings); // (the original does it as a conversation's screen opens)
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,

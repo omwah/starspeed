@@ -146,6 +146,13 @@ void settle_first_cluster(race_bytes& b) {
             b.set(race_counter(race, i), 0);
 }
 
+void clamp_standings(race_bytes& b) {
+    for (int race = 2; race <= 18; ++race) {
+        const unsigned at = race_record(race, 1);
+        clamp_standing(b, at);
+    }
+}
+
 bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, int live_of_index) {
     const int p = race - 2;
     if (p == 0xe)
@@ -291,6 +298,7 @@ bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, in
     if (b.get(0x0) != 0)
         b.set(0xFDF, 1);
     b.set(0x0, 1);
+    clamp_standings(b);
     if (live_of_index == 0) {
         b.set(0xFDE, 1);
         if (p == 0xb)

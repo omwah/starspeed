@@ -43,6 +43,9 @@ void count_fight(race_bytes& bytes, int race, int level, bool counts_kill = true
 /// standing and the stage their conversations are at), and the counters start again.
 void settle_first_cluster(race_bytes& bytes);
 
+/// Every race's standing is kept between 1 and 24.
+void clamp_standings(race_bytes& bytes);
+
 /// What a won fight in the second cluster does to the races' standings (each race's own sheet of
 /// changes): `race` was fought at `level` (see `count_fight`); `talked_to` is that the last
 /// conversation was with it; `live_of_index` is how many worlds the original counts for the number
