@@ -106,6 +106,10 @@ private:
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();
+    void first_cluster_events(int time);
+    int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
+    std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
+    std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
     std::string launch_escape_pod();

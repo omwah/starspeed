@@ -318,3 +318,17 @@ id = "travel.text"
 offset = 0x79D6
 count = 1
 stride = 0x17F
+
+# What a system the Broodmasters settle again is called (NUL-ended), and the byte each race's
+# systems carry in their headers (indexed by race).
+[[blob_table]]
+id = "races.brood_colony"
+offset = 0x50D2
+count = 1
+stride = 0x18
+
+[[blob_table]]
+id = "races.symbols"
+offset = 0x7932
+count = 1
+stride = 8

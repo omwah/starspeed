@@ -40,6 +40,9 @@ struct encounter_world {
     std::array<std::int16_t, 3> position{};      ///< the ship
     std::function<bool(int race)> lives;         ///< the race has a system left
     std::function<bool(int race)> signed_treaty; ///< the ship has a treaty with it
+    /// A race that has made up its mind to find the ship (0 for none): the next meeting is with it,
+    /// whatever the table or the treaties say. It is cleared once it has been met.
+    int* forced = nullptr;
 };
 
 /// Whether a leg of the journey meets anyone (one in four times), and whom: a race picked by a

@@ -1890,3 +1890,54 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     EXPECT_EQ(session.screens().size(), size);
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
 }
+
+TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_time_it_takes) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_brood_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    // A system of another race is taken (a fight won), then the ship flies for a long time.
+    entt::entity taken = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (world.get<games::star_system_info>(e).race == 5)
+            taken = e;
+    ASSERT_TRUE(taken != entt::null);
+    game.value()->take_system(taken, 5);
+    ASSERT_EQ(world.get<games::star_system_info>(taken).trailer[3], 1);
+    game.value()->seed_random(7);
+    const auto home = world.get<games::location>(player).system;
+    for (int trip = 0; trip < 40 && world.get<games::star_system_info>(taken).race != 2; ++trip) {
+        world.get<games::trade::ship_cargo>(player).fuel = games::trade::full_fuel;
+        auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+        if (!chart) { session.tap("key:escape"); continue; }
+        entt::entity far = entt::null;
+        int best = 0;
+        for (const auto e : world.view<games::star_system_info>()) {
+            const auto& a = world.get<games::star_system_info>(world.get<games::location>(player).system != entt::null ? world.get<games::location>(player).system : home);
+            const auto& b = world.get<games::star_system_info>(e);
+            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            if (d > best) best = d, far = e;
+        }
+        chart->select(far);
+        session.tap("key:return");
+        while (!dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) && session.screens().size() > 1) {
+            if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) session.tap("key:escape");
+            else session.tap("key:escape");
+        }
+    }
+    const auto& after = world.get<games::star_system_info>(taken);
+    EXPECT_EQ(after.race, 2);
+    EXPECT_EQ(after.trailer[3], 0);
+    EXPECT_EQ(after.trailer[5], 1);
+    EXPECT_EQ(after.name.find("BROOD") != std::string::npos, true) << after.name;
+}

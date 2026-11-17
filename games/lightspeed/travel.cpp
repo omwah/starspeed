@@ -66,6 +66,11 @@ encounter roll_encounter(const encounter_world& w) {
     encounter out;
     if (w.random() % 4 != 0)
         return out;
+    if (w.forced && *w.forced != 0) {
+        out.race = *w.forced;
+        *w.forced = 0;
+        return out;
+    }
     const int pick = w.random() % 0x3f;
     int race = -1;
     bool near = false;

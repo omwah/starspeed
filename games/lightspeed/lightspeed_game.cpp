@@ -204,6 +204,13 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
+    if (const auto* words = blob("races.brood_colony"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            brood_colony_name_ = parts[0];
+    }
+    if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty() && (*symbols)[0].size() > 2)
+        brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
     if (const auto* words = blob("travel.text"); words && !words->empty())
         travel_text_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.former_text"); words && !words->empty()) {
@@ -1034,6 +1041,10 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
     while (journey_.active) {
         const int k = static_cast<int>(journey_.next);
         const int leg = journey_.legs[journey_.next++];
+        vars["score.total"] += leg; // (the time the expedition takes)
+        vars["time.since_home"] += leg;
+        if (current_cluster_ == 1)
+            first_cluster_events(leg);
         const int burn = spindrive_fuel(leg, working);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
@@ -1043,8 +1054,6 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             return std::make_unique<screens::alert_screen>(travel_words(8), 4 * 70, nullptr, nullptr);
         }
         cargo.fuel -= burn;
-        vars["score.total"] += leg; // (the time the expedition takes)
-        vars["time.since_home"] += leg;
         if (k >= stages) {
             // The last stretch brings the ship to the system.
             journey_.active = false;
@@ -1080,6 +1089,7 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             return false;
         };
         w.signed_treaty = [this](int race) { return treaty_with(race); };
+        w.forced = &forced_meeting_;
         const auto met = roll_encounter(w);
         if (met.race == -1)
             continue;
@@ -1120,6 +1130,57 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
         // (A race that attacks on the last of several legs lets the ship through.)
     }
     return nullptr;
+}
+
+// What the first cluster's races do as time passes (each stretch of a journey): the Broodmasters
+// come back to a system that has been taken (some time after any has been), and the Cicis, once
+// their standing is high, send a ship to find the player.
+void lightspeed_game::first_cluster_events(int time) {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    std::vector<entt::entity> in_file_order;
+    for (const auto e : world_.view<star_system_info>())
+        in_file_order.push_back(e);
+    std::sort(in_file_order.begin(), in_file_order.end(),
+              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    auto live = [&](int race) {
+        int n = 0;
+        for (const auto e : in_file_order) {
+            const auto& s = world_.get<star_system_info>(e);
+            n += s.race == race && s.trailer[3] == 0;
+        }
+        return n;
+    };
+    if (live(2) != 0) {
+        bool any_taken = false;
+        for (const auto e : in_file_order)
+            any_taken = any_taken || world_.get<star_system_info>(e).trailer[3] != 0;
+        if (any_taken)
+            vars["time.brood"] += time;
+        if (vars["time.brood"] > 800) {
+            for (const auto e : in_file_order) {
+                auto& s = world_.get<star_system_info>(e);
+                if (s.trailer[3] == 1 && s.race != 2) {
+                    vars["time.brood"] = 0;
+                    s.name = brood_colony_name_;
+                    s.race = 2;
+                    s.trailer[5] = 1; // a colony
+                    s.trailer[3] = 0; // not taken
+                    s.header_fields[2] = brood_symbol_;
+                    break;
+                }
+            }
+        }
+    }
+    race_bytes bytes(vars);
+    if (live(3) != 0) {
+        if (bytes.get(0x1E) > 0x12)
+            vars["time.cicis"] += time;
+        if (vars["time.cicis"] >= 600 && bytes.get(0x1E) > 0x12 && bytes.get(0x1F) == 0) {
+            forced_meeting_ = 3;
+            vars["time.cicis"] = 0;
+        }
+    }
+    settle_first_cluster(bytes);
 }
 
 void lightspeed_game::visit_home() {
