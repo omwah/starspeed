@@ -190,6 +190,11 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
+    if (const auto* words = blob("combat.former_text"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (parts.size() >= 2)
+            former_text_ = parts[0], new_text_ = parts[1];
+    }
     if (const auto* presence = blob("ending.presence"); presence && !presence->empty())
         ending_presence_ = (*presence)[0];
     if (const auto* name = blob("ending.picture"); name && !name->empty())
@@ -405,7 +410,8 @@ std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
     return std::make_shared<const content::image>(std::move(piece));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach) {
+std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach,
+                                                         entt::entity system) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
@@ -540,11 +546,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.lights = lights_;
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
-        a.on_end = [this](const combat::ship_systems& ship, int missiles) {
+        a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
+                                               bool won) {
             player_ship_ = ship;
             // What is left in the store goes with the ship.
             for (const auto entity : world_.view<trade::ship_cargo>())
                 world_.get<trade::ship_cargo>(entity).missiles = missiles;
+            // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
+            if (won && system != entt::null && level < 2 && race != 11)
+                take_system(system, race);
         };
         if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
             race >= 2 && at + a.salvage.size() <= salvage_table_.size())
@@ -554,6 +564,25 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                                                         static_cast<std::uint32_t>(ticks_ + 7));
     }
     return nullptr;
+}
+
+void lightspeed_game::take_system(entt::entity system, int race) {
+    (void)race;
+    if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
+        return;
+    auto& info = world_.get<star_system_info>(system);
+    info.trailer[3] = 1;    // taken
+    info.trailer[5] = 0xFF; // no longer a home or a colony
+    info.kind = 0xFF;
+    if (auto* state = world_.try_get<system_state>(system))
+        state->bytes[0x22] = 0xFF;
+    // (Its name: "FORMER " and the old name, without a "NEW " it had.)
+    std::string old = info.name;
+    if (!new_text_.empty() && old.starts_with(new_text_))
+        old.erase(0, new_text_.size());
+    info.name = (former_text_ + old).substr(0, 29);
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
@@ -851,7 +880,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
                 screens::environment{world_, strings_}, system,
                 [this](int race) { return make_conversation(race); },
                 [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); },
-                [this] { return make_flight(); });
+                [this] { return make_flight(); },
+                [this](int race, entt::entity at) {
+                    const auto& info = world_.get<star_system_info>(at);
+                    // A home world's base brings the fleet of the first kind of fight, a colony's the second.
+                    return make_combat(race, info.kind == 2 ? 0 : 1, false, at);
+                });
         },
         [this] { (void)save_game(); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {

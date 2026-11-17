@@ -52,10 +52,15 @@ public:
     /// The same for a given account of the expedition.
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
 
+    /// What a won fight against a system's base does to the system: it is taken (its flag set,
+    /// no longer a home or colony), its name becomes "FORMER ...", and the ship's tanks are filled.
+    void take_system(entt::entity system, int race);
+
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
-    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false);
+    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
+                                            entt::entity system = entt::null);
 
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
@@ -136,6 +141,7 @@ private:
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     std::vector<std::uint8_t> ending_presence_; ///< which races live in which cluster (3 bytes a race)
+    std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};

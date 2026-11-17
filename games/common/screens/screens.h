@@ -124,9 +124,11 @@ public:
     using trade_factory = std::function<std::unique_ptr<screen>(int race)>;
     /// Makes the ship viewer, or null if there are no models.
     using ship_factory = std::function<std::unique_ptr<screen>()>;
+    /// Makes the fight with `race` at this system (opened by its conversation), or null.
+    using fight_factory = std::function<std::unique_ptr<screen>(int race, entt::entity system)>;
     system_screen(environment env, entt::entity system, talk_factory talk,
                   trade_factory trade = nullptr, ship_factory ships = nullptr,
-                  ship_factory flight = nullptr);
+                  ship_factory flight = nullptr, fight_factory fight = nullptr);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -137,6 +139,8 @@ private:
     talk_factory talk_;
     trade_factory trade_;
     ship_factory ships_, flight_;
+    fight_factory fight_;
+    bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
     int owner_ = 0;
@@ -319,9 +323,9 @@ public:
         std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
         /// The colours of a light: not fitted, fitted but not working, working, and hit.
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
-        /// Called when the player leaves the fight, with the ship as the fight left it and whether
-        /// it was lost.
-        std::function<void(const combat::ship_systems&, int missiles)> on_end;
+        /// Called when the player leaves the fight, with the ship as the fight left it, the
+        /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
+        std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }

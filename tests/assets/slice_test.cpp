@@ -1508,3 +1508,64 @@ TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site
     ASSERT_EQ(session.screens().size(), 3u);
     EXPECT_NE(dynamic_cast<games::lightspeed::ending_screen*>(session.screens().top()), nullptr);
 }
+
+TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_and_a_won_one_takes_the_system) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_conquest_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    auto& world = game.value()->world();
+    // The Fel's home: find the first system of race 5.
+    entt::entity fel = entt::null;
+    std::size_t index = 0, found = 0;
+    for (const auto e : world.view<games::star_system_info>()) {
+        (void)index;
+        if (world.get<games::star_system_info>(e).race == 5)
+            fel = e, ++found;
+    }
+    ASSERT_TRUE(fel != entt::null);
+    // A conversation that ends at once, and a stand-in for the fight it opens.
+    struct ends_at_once final : games::ui::screen {
+        games::ui::screen_action update(games::ui::screen_context&) override { return games::ui::screen_action::pop(); }
+        void draw(games::ui::screen_context&) override {}
+    };
+    struct a_fight final : games::ui::screen {
+        games::ui::screen_action update(games::ui::screen_context&) override { return games::ui::screen_action::none(); }
+        void draw(games::ui::screen_context&) override {}
+    };
+    int fights = 0;
+    const auto player = *world.view<games::player_tag>().begin();
+    session.screens().push(std::make_unique<games::screens::system_screen>(
+        games::screens::environment{world, game.value()->strings()}, fel,
+        [](int) -> std::unique_ptr<games::ui::screen> { return std::make_unique<ends_at_once>(); }, nullptr, nullptr,
+        nullptr, [&](int race, entt::entity) -> std::unique_ptr<games::ui::screen> {
+            ++fights;
+            EXPECT_EQ(race, 5);
+            return std::make_unique<a_fight>();
+        }));
+    ASSERT_EQ(session.screens().size(), 3u);
+    world.get<games::variables>(player).values["hostile"] = 2;
+    session.tap("key:return"); // TALK
+    session.tick();            // it ends at once
+    session.tick();            // back at the system
+    EXPECT_EQ(fights, 1) << "hostilities open the fight";
+    EXPECT_EQ(session.screens().size(), 4u);
+    EXPECT_EQ(world.get<games::variables>(player).get("hostile"), 0);
+
+    // A won fight takes the system.
+    game.value()->take_system(fel, 5);
+    const auto& info = world.get<games::star_system_info>(fel);
+    EXPECT_EQ(info.trailer[3], 1);
+    EXPECT_EQ(info.kind, 0xFF);
+    EXPECT_EQ(info.name.rfind("FORMER ", 0), 0u) << info.name;
+    EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
+}

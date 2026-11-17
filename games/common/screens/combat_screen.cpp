@@ -346,7 +346,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (in.pressed("flight.leave") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
-            assets_.on_end(ship_, missiles_);
+            assets_.on_end(ship_, missiles_, won_);
         return screen_action::pop();
     }
     if (flash_clock_ > 0) {

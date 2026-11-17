@@ -304,3 +304,10 @@ id = "ending.presence"
 offset = 0x7C8A
 count = 1
 stride = 0x33
+
+# The words of a taken system's name: "FORMER " and "NEW " (NUL-ended, one after the other).
+[[blob_table]]
+id = "combat.former_text"
+offset = 0x7B54
+count = 1
+stride = 0xD

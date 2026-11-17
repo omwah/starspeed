@@ -247,11 +247,12 @@ void starmap_screen::draw(screen_context& ctx) {
 // ------------------------------------------------------------------ system
 
 system_screen::system_screen(environment env, entt::entity system, talk_factory talk,
-                             trade_factory trade, ship_factory ships, ship_factory flight)
+                             trade_factory trade, ship_factory ships, ship_factory flight, fight_factory fight)
     : env_(env), system_(system), talk_(std::move(talk)), trade_(std::move(trade)),
-      ships_(std::move(ships)), flight_(std::move(flight)) {
+      ships_(std::move(ships)), flight_(std::move(flight)), fight_(std::move(fight)) {
     const auto& s = env_.world.get<star_system_info>(system_);
-    owner_ = s.race;
+    // (A system whose base was destroyed is abandoned: nobody is there to talk to.)
+    owner_ = s.trailer[3] != 0 ? 0 : s.race;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
     can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
     can_mine_ = player() != entt::null && env_.world.get<location>(player()).system == system_;
@@ -315,13 +316,28 @@ void system_screen::mine_next_deposit() {
 }
 
 screen_action system_screen::update(screen_context& ctx) {
+    if (talked_) {
+        // Back from the conversation: if it ended in hostilities ("Fight"), the ship goes into
+        // battle with the system's base.
+        talked_ = false;
+        const auto who = player();
+        if (who != entt::null && fight_) {
+            if (auto* vars = env_.world.try_get<variables>(who); vars && vars->get("hostile") == 2) {
+                vars->values["hostile"] = 0;
+                if (auto next = fight_(owner_, system_))
+                    return screen_action::push(std::move(next));
+            }
+        }
+    }
     switch (menu_.handle(ctx.input)) {
     case ui::menu::result::back:
         return screen_action::pop();
     case ui::menu::result::chosen:
         if (menu_.selected() == 0 && can_talk_) {
-            if (auto next = talk_(owner_))
+            if (auto next = talk_(owner_)) {
+                talked_ = true;
                 return screen_action::push(std::move(next));
+            }
         }
         if (menu_.selected() == 1 && can_trade_) {
             if (auto next = trade_(owner_))
