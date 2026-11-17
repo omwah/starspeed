@@ -1569,3 +1569,35 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     EXPECT_EQ(info.name.rfind("FORMER ", 0), 0u) << info.name;
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
 }
+
+TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since_the_last_talk) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    entt::entity fel = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (world.get<games::star_system_info>(e).race == 5)
+            fel = e;
+    ASSERT_TRUE(fel != entt::null);
+    const auto player = *world.view<games::player_tag>().begin();
+    auto& vars = world.get<games::variables>(player).values;
+    vars["score.total"] = 60;
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    ASSERT_TRUE(chart->select(fel));
+    session.tap("key:return"); // the system
+    session.tap("key:return"); // TALK
+    EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(vars["fel.contacts_b"], 1) << "the score has moved on by more than fifty";
+    EXPECT_EQ(vars["fel.last_contact"], 60);
+}

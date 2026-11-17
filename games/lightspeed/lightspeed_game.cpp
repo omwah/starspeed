@@ -546,6 +546,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.lights = lights_;
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
+        // Hostilities count against the race: one more encounter, and the contacts since are forgotten.
+        if (system != entt::null) {
+            for (const auto entity : world_.view<variables>()) {
+                auto& v = world_.get<variables>(entity).values;
+                const std::string base = race == 5 ? "fel." : "race." + std::to_string(race) + ".";
+                ++v[base + "contacts_a"];
+                v[base + "contacts_b"] = 0;
+            }
+        }
         a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
                                                bool won) {
             player_ship_ = ship;
@@ -553,6 +562,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             for (const auto entity : world_.view<trade::ship_cargo>())
                 world_.get<trade::ship_cargo>(entity).missiles = missiles;
             // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
+            if (won && system != entt::null) {
+                // (What the race has lost to the ship, by kind of fight.)
+                for (const auto entity : world_.view<variables>())
+                    ++world_.get<variables>(entity)
+                          .values[(race == 5 ? std::string("fel.") : "race." + std::to_string(race) + ".") +
+                                  "beaten." + std::to_string(std::min(level, 2))];
+            }
             if (won && system != entt::null && level < 2 && race != 11)
                 take_system(system, race);
         };
@@ -947,6 +963,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
+    if (race == 5) {
+        // The Fel count a contact when the score has moved on by more than 50 since the last
+        // time they were talked to (the score of that time is kept).
+        auto& v = world_.get<variables>(player).values;
+        if (v["score.total"] - v["fel.last_contact"] > 0x32) {
+            ++v["fel.contacts_b"];
+            v["fel.last_contact"] = v["score.total"];
+        }
+    }
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
