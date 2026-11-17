@@ -100,6 +100,9 @@ private:
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
+    void begin_journey(entt::entity to);
+    std::string emergency_refusal(const combat::ship_systems& ship) const;
+    std::unique_ptr<ui::screen> emergency_spindrive(combat::ship_systems& ship, int missiles, core::rng& rng);
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();

@@ -360,6 +360,11 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
+        /// (damages the ship, which it is given to change) and the screen it leads to.
+        std::function<std::string(const combat::ship_systems&)> emergency_refusal;
+        std::function<std::unique_ptr<screen>(combat::ship_systems&, int missiles, core::rng&)>
+            on_emergency;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }

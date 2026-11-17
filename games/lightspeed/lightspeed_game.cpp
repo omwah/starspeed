@@ -571,6 +571,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             }
         }
         a.on_pod = [this] { bring_pod_home(); };
+        a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
+        a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
+            return emergency_spindrive(ship, missiles, rng);
+        };
         a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
                                                bool won) {
             player_ship_ = ship;
@@ -968,21 +972,62 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
     const auto player = ensure_player(world_);
     if (world_.get<location>(player).system == to)
         return nullptr; // (already there: the system opens)
-    const int distance = journey_distance(to);
-    const int working = player_ship_.working_in_fourth_group();
-    journey_ = {};
-    journey_.to = to;
-    journey_.legs = journey_legs(distance);
     if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
         refusal = travel_words(13); // (a line of the game)
         return nullptr;
     }
+    begin_journey(to);
+    return fly_on();
+}
+
+void lightspeed_game::begin_journey(entt::entity to) {
+    journey_ = {};
+    journey_.to = to;
+    journey_.legs = journey_legs(journey_distance(to));
     const auto from = ship_position();
     for (std::size_t i = 0; i < 3; ++i)
         journey_.at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
     journey_.at.whole = from;
     journey_.active = true;
-    return fly_on();
+}
+
+// Why the emergency spindrive will not do (in the order the original asks): no working navigator,
+// nowhere chosen to go, or no fuel.
+std::string lightspeed_game::emergency_refusal(const combat::ship_systems& ship) const {
+    if (ship.at(0x76) == 0) {
+        const bool none_spare = ship.spares[9] == 0 && ship.spares[20] == 0 && ship.spares[31] == 0;
+        return travel_words(none_spare ? 11 : 10);
+    }
+    const auto here = ship_position();
+    if (journey_.to == entt::null || !world_.valid(journey_.to) ||
+        !world_.all_of<star_system_info>(journey_.to))
+        return travel_words(12);
+    const auto& there = world_.get<star_system_info>(journey_.to);
+    if (there.x == here[0] && there.y == here[1] && there.z == here[2])
+        return travel_words(12);
+    for (const auto e : world_.view<trade::ship_cargo>())
+        if (world_.get<trade::ship_cargo>(e).fuel <= 0)
+            return travel_words(13);
+    return {};
+}
+
+// Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.
+std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_systems& ship,
+                                                                  int missiles, core::rng& rng) {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    vars["escape_cost"] += 6;
+    int lost = 0;
+    for (int i = 0; i < 10; ++i)
+        if (ship.damage(1, rng) == 0)
+            ++lost;
+    player_ship_ = ship;
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        world_.get<trade::ship_cargo>(entity).missiles = missiles;
+    const auto to = journey_.to;
+    return std::make_unique<screens::alert_screen>(
+        std::to_string(lost) + travel_words(16), 4 * 70,
+        [this, to]() -> std::unique_ptr<ui::screen> { begin_journey(to); return fly_on(); },
+        [this, to]() -> std::unique_ptr<ui::screen> { begin_journey(to); return fly_on(); });
 }
 
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an

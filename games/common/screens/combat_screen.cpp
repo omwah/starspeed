@@ -348,6 +348,18 @@ screen_action combat_screen::update(screen_context& ctx) {
         assets_.on_pod();
         return screen_action::pop();
     }
+    if (in.pressed("flight.emergency_drive") && assets_.on_emergency) {
+        const auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
+        if (!refusal.empty()) {
+            banner_ = refusal;
+            banner_clock_ = banner_seconds * 15;
+        } else {
+            palette_.restore(ctx.renderer);
+            if (auto next = assets_.on_emergency(ship_, missiles_, rng_))
+                return screen_action::replace(std::move(next));
+            return screen_action::pop();
+        }
+    }
     if (in.pressed("flight.leave") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)

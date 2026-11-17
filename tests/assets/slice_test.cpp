@@ -1823,3 +1823,70 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
 }
+
+TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_system_at_a_cost) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    bool done = false;
+    for (std::uint32_t seed = 1; seed <= 80 && !done; ++seed) {
+        auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
+        ASSERT_TRUE(game) << game.error().message;
+        game.value()->seed_random(seed);
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_title_screen());
+        session.tap("key:return");
+        auto& world = game.value()->world();
+        const auto player = *world.view<games::player_tag>().begin();
+        const auto home = world.get<games::location>(player).system;
+        entt::entity far = entt::null;
+        int best = 0;
+        for (const auto e : world.view<games::star_system_info>()) {
+            const auto& a = world.get<games::star_system_info>(home);
+            const auto& b = world.get<games::star_system_info>(e);
+            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            if (d > best) best = d, far = e;
+        }
+        auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+        ASSERT_NE(chart, nullptr);
+        ASSERT_TRUE(chart->select(far));
+        session.tap("key:return");
+        auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
+        if (!alert || alert->text().find("ATTACKING") == std::string::npos)
+            continue;
+        session.tap("key:return"); // the fight
+        if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
+            continue;
+        done = true;
+        const auto size = session.screens().size();
+        session.tap("key:e"); // the emergency spindrive
+        auto* lost = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
+        ASSERT_NE(lost, nullptr);
+        EXPECT_NE(lost->text().find("(a line of the game)"), std::string::npos) << lost->text();
+        EXPECT_EQ(session.screens().size(), size);
+        EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 6);
+        const auto fuel = world.get<games::trade::ship_cargo>(player).fuel;
+        session.tap("key:return"); // and on to the system (or the next meeting)
+        EXPECT_LE(world.get<games::trade::ship_cargo>(player).fuel, fuel);
+        EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) == nullptr &&
+                     dynamic_cast<games::screens::alert_screen*>(session.screens().top()) == nullptr &&
+                     dynamic_cast<games::screens::system_screen*>(session.screens().top()) == nullptr);
+    }
+    EXPECT_TRUE(done) << "no seed met an attacker";
+
+    // With nowhere chosen to go it will not do.
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    session.screens().push(game.value()->make_combat(2, 2));
+    const auto size = session.screens().size();
+    session.tap("key:e");
+    EXPECT_EQ(session.screens().size(), size);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+}

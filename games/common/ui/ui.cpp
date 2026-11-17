@@ -35,6 +35,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
         {"game.escape_pod", {"key:p"}, "Chart: leave a ship that has run out of fuel in the escape pod", 2},
         {"flight.escape_pod", {"key:p"}, "Fight: abandon the ship in the escape pod (it takes you home to a new one)", 1},
+        {"flight.emergency_drive", {"key:e"}, "Fight: emergency spindrive (out of the fight to the chosen system, at a cost in components)", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle", 1},
         {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},
