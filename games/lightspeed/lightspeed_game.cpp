@@ -1,4 +1,5 @@
 #include "games/lightspeed/lightspeed_game.h"
+#include "games/lightspeed/conquest.h"
 #include <cstdio>
 
 #include "formats/original/bin.h"
@@ -569,7 +570,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                           .values[(race == 5 ? std::string("fel.") : "race." + std::to_string(race) + ".") +
                                   "beaten." + std::to_string(std::min(level, 2))];
             }
-            if (won && system != entt::null && level < 2 && race != 11)
+            if (won && system != entt::null && fight_takes_system(level, race))
                 take_system(system, race);
         };
         if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
@@ -586,17 +587,8 @@ void lightspeed_game::take_system(entt::entity system, int race) {
     (void)race;
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
         return;
-    auto& info = world_.get<star_system_info>(system);
-    info.trailer[3] = 1;    // taken
-    info.trailer[5] = 0xFF; // no longer a home or a colony
-    info.kind = 0xFF;
-    if (auto* state = world_.try_get<system_state>(system))
-        state->bytes[0x22] = 0xFF;
-    // (Its name: "FORMER " and the old name, without a "NEW " it had.)
-    std::string old = info.name;
-    if (!new_text_.empty() && old.starts_with(new_text_))
-        old.erase(0, new_text_.size());
-    info.name = (former_text_ + old).substr(0, 29);
+    mark_taken(world_.get<star_system_info>(system), world_.try_get<system_state>(system), former_text_,
+               new_text_);
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
 }
