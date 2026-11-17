@@ -12,6 +12,7 @@
 #include "formats/original/cluster.h"
 #include "formats/original/sav.h"
 #include "games/common/combat/combat.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
@@ -96,31 +97,18 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(selected_name(*game.value(), session.screens().top()), "HOME BASE");
     EXPECT_EQ(game.value()->world().view<games::star_system_info>().size(), 19u);
 
-    // Steer the cursor to the Fel home world by pressing the arrow towards it (bounded).
+    // Choose the Fel home world with the key that goes on to the next system out (bounded).
     entt::entity target = entt::null;
     for (auto e : game.value()->world().view<games::star_system_info>()) {
         if (game.value()->world().get<games::star_system_info>(e).name == "FEL HOMEWORLD")
             target = e;
     }
     ASSERT_TRUE(target != entt::null);
-    auto& world = game.value()->world();
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
     ASSERT_NE(chart, nullptr);
-    const auto& goal = world.get<games::star_system_info>(target);
-    for (int i = 0; i < 60 && chart->selected() != target; ++i) {
-        const auto& cur = world.get<games::star_system_info>(chart->selected());
-        const int dx = goal.x - cur.x, dy = goal.y - cur.y;
-        const entt::entity before = chart->selected();
-        // World y grows upward on the chart, so "up" goes to larger y.
-        const char* first = std::abs(dx) >= std::abs(dy) ? (dx > 0 ? "key:right" : "key:left")
-                                                         : (dy > 0 ? "key:up" : "key:down");
-        const char* second = std::abs(dx) >= std::abs(dy) ? (dy > 0 ? "key:up" : "key:down")
-                                                          : (dx > 0 ? "key:right" : "key:left");
-        session.tap(first);
-        if (chart->selected() == before)
-            session.tap(second);
-    }
-    ASSERT_TRUE(chart->selected() == target) << "could not reach FEL HOMEWORLD with the arrow keys";
+    for (int i = 0; i < 25 && chart->selected() != target; ++i)
+        session.tap("key:.");
+    ASSERT_TRUE(chart->selected() == target) << "could not reach FEL HOMEWORLD with the next-system key";
     shot(session, "3_chart_fel");
 
     // (The ship is already there: the journey has its own tests.)

@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"
 #include <cstdio>
@@ -211,6 +212,10 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty() && (*symbols)[0].size() > 2)
         brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
+    for (const char* id : {"chart.fuel", "chart.unknown", "chart.gathering"})
+        if (const auto* words = blob(id); words && !words->empty())
+            for (auto& part : split_strings((*words)[0]))
+                chart_text_.push_back(std::move(part));
     if (const auto* words = blob("travel.text"); words && !words->empty())
         travel_text_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.former_text"); words && !words->empty()) {
@@ -889,6 +894,13 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
+    // A new game starts with the ship ten units off the home base's place on the chart.
+    ship_adrift_ = !systems.empty();
+    if (ship_adrift_) {
+        const auto& home = world_.get<star_system_info>(systems.front());
+        space_position_ = {static_cast<std::int16_t>(home.x + 10), static_cast<std::int16_t>(home.y + 10), home.z};
+    }
+    journey_from_ = entt::null;
     return make_chart();
 }
 
@@ -905,9 +917,55 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); },
         [this] { (void)save_game(); });
-    chart->set_travel(
-        [this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); },
-        [this](entt::entity to) { return journey_line(to); });
+    chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
+    chart->set_fuel_cost([this](entt::entity to) {
+        return spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group());
+    });
+    chart->set_state([this] {
+        screens::starmap_screen::state s;
+        s.ship = ship_position();
+        for (const auto p : world_.view<player_tag, location>()) {
+            s.here = world_.get<location>(p).system;
+            if (s.here == entt::null)
+                s.here = journey_from_;
+            const auto& cargo = world_.try_get<trade::ship_cargo>(p);
+            if (cargo)
+                s.fuel = cargo->fuel, s.missiles = cargo->missiles;
+            const auto* vars = world_.try_get<variables>(p);
+            if (vars)
+                s.race_met = [vars](int race) {
+                    return vars->get("raw." + [&] {
+                        char text[16];
+                        std::snprintf(text, sizeof text, "%x", race_record(race, 10));
+                        return std::string(text);
+                    }()) != 0;
+                };
+        }
+        s.systems = &player_ship_;
+        return s;
+    });
+    if (!cockpit_)
+        cockpit_ = load_cockpit();
+    if (!chart_palette_)
+        load_chart_palette();
+    if (chart_palette_ && ship_assets_ && flight_math_) {
+        if (cockpit_ && chart_text_.size() >= 4) {
+            screens::starmap_screen::assets a;
+            a.cockpit.picture = cockpit_;
+            a.cockpit.lights = lights_;
+            for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
+                a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
+            a.cockpit.blink_tables = blink_tables_;
+            a.palette = *chart_palette_;
+            a.math = flight_math_;
+            a.font = message_font_;
+            a.fuel_required = chart_text_[0];
+            a.fuel_onboard = chart_text_[1];
+            a.unknown_system = chart_text_[2];
+            a.gathering = chart_text_[3];
+            chart->set_assets(std::move(a));
+        }
+    }
     chart->set_escape_pod([this] { return launch_escape_pod(); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
         return expedition_complete() ? make_ending() : nullptr;
@@ -915,8 +973,37 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     return chart;
 }
 
+void lightspeed_game::load_chart_palette() {
+    auto palettes_file = files_->read("pal3d.cat");
+    if (!palettes_file || !ship_assets_ || !cockpit_)
+        return;
+    auto members = formats::parse_cat(*palettes_file);
+    if (!members)
+        return;
+    content::palette colours = ship_assets_->palette;
+    if (cockpit_->pal)
+        for (std::size_t i = 0; i < 192; ++i)
+            colours.colors[i] = cockpit_->pal->colors[i];
+    for (const auto& member : *members) {
+        std::string name = member.name;
+        for (auto& c : name)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name != "NAV.PAL")
+            continue;
+        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
+        if (!pic || !pic->palette)
+            return;
+        for (int i = pic->palette->first; i <= pic->palette->last && i < 256; ++i)
+            colours.colors[static_cast<std::size_t>(i)] = pic->palette->colors.colors[static_cast<std::size_t>(i)];
+        chart_palette_ = colours;
+        return;
+    }
+}
+
 // The ship's place: where its system is, or where the last leg left it in space.
 std::array<std::int16_t, 3> lightspeed_game::ship_position() const {
+    if (ship_adrift_)
+        return space_position_;
     for (const auto p : world_.view<player_tag, location>()) {
         const auto at = world_.get<location>(p).system;
         if (at != entt::null && world_.all_of<star_system_info>(at)) {
@@ -980,6 +1067,9 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
 
 void lightspeed_game::begin_journey(entt::entity to) {
     journey_ = {};
+    for (const auto p : world_.view<player_tag, location>())
+        if (world_.get<location>(p).system != entt::null)
+            journey_from_ = world_.get<location>(p).system;
     journey_.to = to;
     journey_.legs = journey_legs(journey_distance(to));
     const auto from = ship_position();
@@ -987,6 +1077,7 @@ void lightspeed_game::begin_journey(entt::entity to) {
         journey_.at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
     journey_.at.whole = from;
     journey_.active = true;
+    ship_adrift_ = false; // (from here the ship is wherever the journey has it)
 }
 
 // Why the emergency spindrive will not do (in the order the original asks): no working navigator,

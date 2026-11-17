@@ -35,6 +35,17 @@ same screen (a fight, or the menus and trading) that share a code.
 | `ui.right` | `key:right`, `pad:dpad_right` | Menus: move right |
 | `ui.select` | `key:return`, `key:space`, `pad:south`, `mouse:left` | Menus: choose |
 | `ui.back` | `key:escape`, `pad:east`, `mouse:right` | Menus: back out |
+| `chart.left` | `key:left` | Chart: turn the view to the left |
+| `chart.right` | `key:right` | Chart: turn the view to the right |
+| `chart.up` | `key:up` | Chart: tip the view up |
+| `chart.down` | `key:down` | Chart: tip the view down |
+| `chart.zoom_in` | `key:z` | Chart: move the view in |
+| `chart.zoom_out` | `key:x` | Chart: move the view out |
+| `chart.next` | `key:.`, `mouse:right` | Chart: choose the next system out from the ship |
+| `chart.previous` | `key:,`, `mouse:left` | Chart: choose the previous system |
+| `chart.home` | `key:h` | Chart: choose the home base |
+| `chart.drive` | `key:s`, `key:return`, `pad:south` | Chart: spindrive to the chosen system |
+| `chart.leave` | `key:escape`, `pad:east` | Chart: leave |
 | `trade.accept` | `key:a`, `pad:north` | Trading: settle the deal |
 | `trade.cancel` | `key:c`, `pad:west` | Trading: clear the table |
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |

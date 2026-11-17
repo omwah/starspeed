@@ -1,0 +1,52 @@
+#pragma once
+
+#include "games/common/flight/attitude.h"
+#include "games/common/flight/flight_math.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::screens::chart {
+
+/// Where a point of the cluster lies on the chart's view: `visible` is false for a point at or
+/// behind the eye (x and y are then -1000).
+struct point {
+    int x = -1000, y = -1000;
+    bool visible = false;
+};
+
+/// The turn of the chart: three angles (a full turn is 65536), and how far the eye is pulled back.
+struct camera {
+    std::uint16_t yaw = 0, pitch = 0, roll = 0;
+    std::int16_t zoom = 0; ///< the eye's depth: negative pulls the cluster away from it
+};
+
+/// Projects the system at (x, y, z) through `m` (the matrix of the camera's angles) with the eye
+/// `zoom` back, onto a view whose middle is (centre_x, centre_y).
+point project(const flight::matrix& m, int zoom, int x, int y, int z, int centre_x, int centre_y);
+
+/// The 32 colours a star of the given kind (0..6) shades its sphere with, as the six-bit values
+/// the palette takes: gradients from one colour to the next.
+std::array<std::array<std::uint8_t, 3>, 32> star_colours(int kind);
+
+/// How a sphere is shaded: a light from the left that has turned `angle` round, over a palette
+/// range that starts at `base` (32 colours, counted up with the light). A palette that is two
+/// ranges (base 0x50 and 0x80) switches between them as the shade passes the middle.
+class sphere_shader {
+public:
+    sphere_shader(const flight::flight_math& math, std::uint16_t angle, int radius, int base);
+    /// The colour of the point (px, py) from the sphere's middle.
+    int colour(int px, int py);
+
+private:
+    int radius_;
+    int base_;
+    std::int32_t sin_, cos_;
+};
+
+/// Draws a lit sphere of `radius` with its middle at (cx, cy) in `view`.
+void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
+                 const flight::flight_math& math, std::uint16_t angle, int base);
+
+} // namespace starspeed::games::screens::chart

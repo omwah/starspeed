@@ -1,0 +1,379 @@
+#include "games/common/screens/chart_screen.h"
+
+#include "games/common/world/components.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace starspeed::games::screens {
+
+namespace {
+// The view the stars are drawn in: a window in the cockpit, 256 x 106, its middle one column and
+// row short of the half.
+constexpr int view_x = cockpit_panel::window_x, view_y = cockpit_panel::window_y, view_w = 256, view_h = 106;
+constexpr int centre_x = 127, centre_y = 52;
+// The piece of the cockpit the system's star and planets are drawn in.
+constexpr int below_x = 0x25, below_y = 0x7B, below_w = 0xF6, below_h = 0x4D;
+// The game's loop goes round once for every three ticks of its 60 Hz clock, 3.5 ticks of ours; the
+// view turns this much each time round, and the keys turn it by 2000 and zoom it by 50.
+constexpr int spin = 300, key_turn = 2000, key_zoom = 0x32, mouse_turn = 15;
+constexpr int wait_ticks = 70; // the pause that says the data is being gathered
+constexpr int light_angle = 0x5E00;
+constexpr int message_seconds = 4;
+
+std::int32_t distance_between(const star_system_info& s, const std::array<std::int16_t, 3>& from) {
+    const std::int64_t dx = s.x - from[0], dy = s.y - from[1], dz = s.z - from[2];
+    return static_cast<std::int32_t>(std::sqrt(static_cast<double>(dx * dx + dy * dy + dz * dz)));
+}
+} // namespace
+
+starmap_screen::starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
+                               std::function<void()> on_save)
+    : env_(env), systems_(std::move(systems)), open_(std::move(open)), on_save_(std::move(on_save)) {
+    // Start on the player's current system if there is one.
+    for (auto p : env_.world.view<player_tag, location>()) {
+        const auto here = env_.world.get<location>(p).system;
+        for (std::size_t i = 0; i < systems_.size(); ++i) {
+            if (systems_[i] == here)
+                selected_ = i;
+        }
+    }
+    // The eye is pulled back by twice the farthest coordinate of any system, and a little more.
+    int farthest = 0;
+    for (const auto e : systems_) {
+        const auto& s = env_.world.get<star_system_info>(e);
+        for (const int c : {s.x, s.y, s.z})
+            farthest = std::max(farthest, std::abs(c));
+    }
+    camera_.zoom = static_cast<std::int16_t>(-2 * farthest - 0x32);
+    order_systems();
+}
+
+void starmap_screen::set_assets(assets a) {
+    assets_ = std::move(a);
+    colours_ = assets_->palette;
+    panel_ = std::make_unique<cockpit_panel>(assets_->cockpit, colours_);
+    wait_ = wait_ticks;
+}
+
+starmap_screen::state starmap_screen::current_state() const {
+    if (state_)
+        return state_();
+    state s;
+    if (!systems_.empty()) {
+        const auto& here = env_.world.get<star_system_info>(systems_[selected_]);
+        s.ship = {here.x, here.y, here.z};
+    }
+    for (auto p : env_.world.view<player_tag, location>()) {
+        const auto at = env_.world.get<location>(p).system;
+        if (at != entt::null && env_.world.all_of<star_system_info>(at)) {
+            const auto& at_info = env_.world.get<star_system_info>(at);
+            s.ship = {at_info.x, at_info.y, at_info.z};
+            s.here = at;
+        }
+    }
+    return s;
+}
+
+void starmap_screen::order_systems() {
+    // The systems nearest the ship first: each is put in before the first one at least as far.
+    const auto from = current_state().ship;
+    order_.clear();
+    std::vector<std::int32_t> far;
+    for (std::size_t i = 0; i < systems_.size(); ++i) {
+        const auto d = distance_between(env_.world.get<star_system_info>(systems_[i]), from);
+        std::size_t at = 0;
+        while (at < order_.size() && d > far[at])
+            ++at;
+        order_.insert(order_.begin() + static_cast<std::ptrdiff_t>(at), i);
+        far.insert(far.begin() + static_cast<std::ptrdiff_t>(at), d);
+    }
+    position_ = 0;
+    while (position_ < order_.size() && order_[position_] != selected_)
+        ++position_;
+    if (position_ >= order_.size())
+        position_ = 0;
+}
+
+bool starmap_screen::select(entt::entity system) {
+    for (std::size_t i = 0; i < systems_.size(); ++i) {
+        if (systems_[i] == system) {
+            selected_ = i;
+            for (std::size_t p = 0; p < order_.size(); ++p)
+                if (order_[p] == i)
+                    position_ = p;
+            return true;
+        }
+    }
+    return false;
+}
+
+void starmap_screen::choose(std::size_t position) {
+    if (order_.empty())
+        return;
+    position_ = position;
+    selected_ = order_[position_];
+    status_.clear();
+}
+
+int starmap_screen::cost_of_selected() const {
+    return fuel_cost_ && !systems_.empty() ? fuel_cost_(systems_[selected_]) : 0;
+}
+
+void starmap_screen::loop(screen_context& ctx, screen_action& action) {
+    (void)action;
+    // One key a time round the loop, as the original reads them.
+    if (wants_.left)
+        camera_.yaw = static_cast<std::uint16_t>(camera_.yaw - key_turn);
+    else if (wants_.right)
+        camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + key_turn);
+    else if (wants_.up)
+        camera_.pitch = static_cast<std::uint16_t>(camera_.pitch - key_turn);
+    else if (wants_.down)
+        camera_.pitch = static_cast<std::uint16_t>(camera_.pitch + key_turn);
+    else if (wants_.zoom_in)
+        camera_.zoom = static_cast<std::int16_t>(camera_.zoom + key_zoom);
+    else if (wants_.zoom_out)
+        camera_.zoom = static_cast<std::int16_t>(camera_.zoom - key_zoom);
+    wants_ = {};
+    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + spin);
+    // The pointer turns the view too.
+    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + ctx.input.pointer_dx() * mouse_turn);
+    camera_.pitch = static_cast<std::uint16_t>(camera_.pitch + ctx.input.pointer_dy() * mouse_turn);
+    ++loops_;
+    if (panel_) {
+        panel_->frame();
+        const auto s = current_state();
+        if (s.systems)
+            panel_->refresh_lights(*s.systems);
+    }
+}
+
+screen_action starmap_screen::update(screen_context& ctx) {
+    if (ended_)
+        return screen_action::pop();
+    if (end_check_) {
+        if (auto last = end_check_()) {
+            ended_ = true;
+            return screen_action::push(std::move(last));
+        }
+    }
+    if (panel_)
+        panel_->tick();
+    if (status_ticks_ > 0 && --status_ticks_ == 0)
+        status_.clear();
+    const auto& in = ctx.input;
+    if (in.pressed("chart.leave"))
+        return screen_action::pop();
+    if (in.pressed("game.save") && on_save_) {
+        on_save_();
+        status_ = "GAME SAVED";
+        status_ticks_ = message_seconds * 70;
+    }
+    if (in.pressed("game.escape_pod") && pod_) {
+        status_ = pod_();
+        status_ticks_ = message_seconds * 70;
+    }
+    if (in.pressed("chart.next") && !order_.empty())
+        choose((position_ + 1) % order_.size());
+    if (in.pressed("chart.previous") && !order_.empty())
+        choose(position_ == 0 ? order_.size() - 1 : position_ - 1);
+    if (in.pressed("chart.home") && !order_.empty()) {
+        for (std::size_t i = 0; i < order_.size(); ++i)
+            if (order_[i] == 0)
+                choose(i);
+    }
+    if (in.pressed("chart.drive") && !systems_.empty() && open_) {
+        if (travel_) {
+            status_.clear();
+            if (auto journey = travel_(systems_[selected_], status_)) {
+                return screen_action::push(std::move(journey));
+            }
+            if (!status_.empty()) {
+                status_ticks_ = message_seconds * 70;
+                return screen_action::none();
+            }
+        }
+        if (auto next = open_(systems_[selected_]))
+            return screen_action::push(std::move(next));
+    }
+    // The turning keys are asked for each time round the loop (and one tapped between two is kept).
+    wants_.left |= in.down("chart.left");
+    wants_.right |= in.down("chart.right");
+    wants_.up |= in.down("chart.up");
+    wants_.down |= in.down("chart.down");
+    wants_.zoom_in |= in.down("chart.zoom_in");
+    wants_.zoom_out |= in.down("chart.zoom_out");
+    if (wait_ > 0) {
+        --wait_;
+        return screen_action::none();
+    }
+    clock_ += 2;
+    screen_action action;
+    while (clock_ >= 7) {
+        clock_ -= 7;
+        loop(ctx, action);
+    }
+    return action;
+}
+
+std::string starmap_screen::name_of_selected() const {
+    if (systems_.empty())
+        return {};
+    const auto& s = env_.world.get<star_system_info>(systems_[selected_]);
+    // A system is named once it has been visited and probed, and (for a race's own) the race has
+    // been met or the system found out.
+    const bool visited = s.trailer[1] != 0, found = s.trailer[2] != 0;
+    bool met = false;
+    if (state_ && s.race >= 2) {
+        const auto st = state_();
+        met = st.race_met && st.race_met(s.race);
+    }
+    const bool unknown = s.race < 2 ? (!visited || !found) : (!visited || (!met && !found));
+    return unknown && assets_ ? assets_->unknown_system : s.name;
+}
+
+void starmap_screen::draw_plain(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    r.clear(0, ctx.colors.background);
+    render::text_style st;
+    st.fg = ctx.colors.highlight;
+    r.draw_text({}, ctx.font, st, 8, 6, "STAR CHART");
+    int y = 20;
+    for (std::size_t p = 0; p < order_.size() && y < 180; ++p, y += ctx.line_height) {
+        const auto& s = env_.world.get<star_system_info>(systems_[order_[p]]);
+        render::text_style line;
+        line.fg = p == position_ ? ctx.colors.highlight : ctx.colors.text;
+        r.draw_text({}, ctx.font, line, 8, y, (p == position_ ? "> " : "  ") + s.name);
+    }
+    render::text_style help;
+    help.fg = ctx.colors.dim;
+    r.draw_text({}, ctx.font, help, 8, 188, status_.empty() ? "COMMA PERIOD CHOOSE   S TRAVEL   ESC BACK" : status_);
+}
+
+void starmap_screen::draw_view(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& a = *assets_;
+    render::view v;
+    v.origin_x = view_x, v.origin_y = view_y, v.max_x = view_w - 1, v.max_y = view_h - 1;
+    const auto matrix = flight::matrix_from_angles(*a.math, camera_.yaw, camera_.pitch, camera_.roll);
+    auto where = [&](int x, int y, int z) {
+        return chart::project(matrix, camera_.zoom, x, y, z, centre_x, centre_y);
+    };
+    std::vector<chart::point> shown(systems_.size());
+    for (std::size_t i = 0; i < systems_.size(); ++i) {
+        const auto& s = env_.world.get<star_system_info>(systems_[i]);
+        shown[i] = where(s.x, s.y, s.z);
+        r.plot(v, {s.header_fields[2], render::color_op::replace}, shown[i].x, shown[i].y);
+    }
+    if (systems_.empty())
+        return;
+    const auto st = current_state();
+    const auto ship = where(st.ship[0], st.ship[1], st.ship[2]);
+    std::size_t here = selected_;
+    for (std::size_t i = 0; i < systems_.size(); ++i)
+        if (systems_[i] == st.here)
+            here = i;
+    const auto& at = shown[here];
+    const auto& chosen = shown[selected_];
+    auto line = [&](int x0, int y0, int x1, int y1, int colour) {
+        r.line(v, {static_cast<render::color_index>(colour), render::color_op::replace}, x0, y0, x1, y1);
+    };
+    auto box = [&](const chart::point& p, int colour) {
+        line(p.x - 2, p.y + 2, p.x + 2, p.y + 2, colour);
+        line(p.x + 2, p.y + 2, p.x + 2, p.y - 2, colour);
+        line(p.x + 2, p.y - 2, p.x - 2, p.y - 2, colour);
+        line(p.x - 2, p.y - 2, p.x - 2, p.y + 2, colour);
+    };
+    if (here != selected_ || at.x != ship.x || at.y != ship.y) {
+        // The line to the chosen system from the ship, and the way it has come.
+        line(ship.x, ship.y, chosen.x, chosen.y, 0x90);
+        line(at.x, at.y, ship.x, ship.y, 7);
+    }
+    box(ship, 2);
+    box(at, 7);
+    box(chosen, 4);
+}
+
+void starmap_screen::draw_below(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& a = *assets_;
+    if (systems_.empty())
+        return;
+    const auto entity = systems_[selected_];
+    const auto& s = env_.world.get<star_system_info>(entity);
+    render::view v;
+    v.origin_x = below_x, v.origin_y = below_y, v.max_x = below_w - 1, v.max_y = below_h - 1;
+    // The star, and the planets in a row after it: the row is centred on the middle of the piece.
+    const std::array<std::uint8_t, 36>* rows = nullptr;
+    if (env_.world.all_of<system_state>(entity))
+        rows = &env_.world.get<system_state>(entity).bytes;
+    int last = 0;
+    if (rows)
+        for (int i = 0; i < 10; ++i)
+            if ((*rows)[static_cast<std::size_t>(22 + i)] != 0xFF)
+                last = i;
+    const int span = last * 8 + 10;
+    chart::draw_sphere(r, v, 0x7A - span - 10, 0x21, 10, *a.math, light_angle, 0xE0);
+    if (!rows)
+        return;
+    for (int i = 0; i < 10; ++i) {
+        if ((*rows)[static_cast<std::size_t>(22 + i)] == 0xFF)
+            continue;
+        int base = 0x20, radius = 8;
+        switch ((*rows)[static_cast<std::size_t>(i)]) {
+        case 0: base = 0xA0, radius = 8; break;
+        case 1: base = 0xC0, radius = 7; break;
+        case 2: base = 0x50, radius = 7; break;
+        case 3: base = 0x60, radius = 8; break;
+        default: break;
+        }
+        chart::draw_sphere(r, v, 0x7A - span + i * 0x11 + 0x15, 0x21, radius, *a.math, light_angle, base);
+    }
+    (void)s;
+}
+
+void starmap_screen::draw(screen_context& ctx) {
+    if (!assets_) {
+        draw_plain(ctx);
+        return;
+    }
+    auto& r = ctx.renderer;
+    const auto& a = *assets_;
+    const auto st = current_state();
+    r.set_palette(0, colours_.colors);
+    if (!systems_.empty()) {
+        std::array<content::rgb, 32> star;
+        const auto kind = env_.world.get<star_system_info>(systems_[selected_]).trailer[0];
+        const auto shades = chart::star_colours(kind);
+        for (std::size_t i = 0; i < star.size(); ++i)
+            star[i] = content::palette::from_vga6(shades[i][0], shades[i][1], shades[i][2]);
+        r.set_palette(0xE0, star);
+    }
+    panel_->apply_colours(r);
+    r.clear(0, 0);
+    content::image picture;
+    picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
+    picture.pixels = panel_->compose(st.fuel, st.missiles);
+    r.draw_sprite({}, 0, 0, picture);
+    auto text = [&](int x, int y, const std::string& s, int colour) {
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(colour);
+        r.draw_text({}, a.font, style, x, y, s);
+    };
+    auto centred_in_bar = [&](const std::string& s, int colour) {
+        const int w = r.text_width(a.font, s);
+        text(cockpit_panel::message_x + (cockpit_panel::message_w - w) / 2, cockpit_panel::message_y, s, colour);
+    };
+    if (wait_ > 0) {
+        centred_in_bar(a.gathering, 2);
+        return;
+    }
+    draw_view(ctx);
+    draw_below(ctx);
+    text(0x26, 0x62, a.fuel_required + std::to_string(cost_of_selected()), 7);
+    text(0xDB, 0x62, a.fuel_onboard + std::to_string(st.fuel), 7);
+    centred_in_bar(status_.empty() ? name_of_selected() : status_, 2);
+}
+
+} // namespace starspeed::games::screens

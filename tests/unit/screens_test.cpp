@@ -3,6 +3,7 @@
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/intro_screen.h"
 #include "games/common/screens/slide_screen.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/common/survey/survey.h"
@@ -71,6 +72,13 @@ std::shared_ptr<const dialog::graph> make_graph() {
         "reply": { "text": "reply" } } })"));
     EXPECT_TRUE(g);
     return std::make_shared<const dialog::graph>(*g);
+}
+
+// Puts the chart's cursor on the system with this index.
+void pick(ui::screen* top, entt::entity system) {
+    auto* map = dynamic_cast<screens::starmap_screen*>(top);
+    ASSERT_NE(map, nullptr);
+    ASSERT_TRUE(map->select(system));
 }
 
 struct fixture {
@@ -153,21 +161,24 @@ TEST(title_screen, draws_its_heading_and_menu) {
     EXPECT_GT(lit, 200);
 }
 
-TEST(starmap, the_cursor_starts_on_the_players_system_and_moves_between_neighbours) {
+TEST(starmap, the_cursor_starts_on_the_players_system_and_goes_through_the_systems_by_distance) {
     fixture f;
     f.s.screens().push(f.chart());
     auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
     ASSERT_NE(map, nullptr);
     EXPECT_TRUE(map->selected() == f.systems[0]); // HOME BASE
-    f.s.tap("key:right");
-    EXPECT_TRUE(map->selected() == f.systems[1]); // EAST
-    f.s.tap("key:up");                            // up on the chart is larger y
-    EXPECT_TRUE(map->selected() == f.systems[3]); // FAR NORTHEAST
-    f.s.tap("key:left");
+    // The nearest first (the two at a hundred: the one met later comes first), then the far one.
+    f.s.tap("key:.");
     EXPECT_TRUE(map->selected() == f.systems[2]); // NORTH
-    f.s.tap("key:down");
+    f.s.tap("key:.");
+    EXPECT_TRUE(map->selected() == f.systems[1]); // EAST
+    f.s.tap("key:.");
+    EXPECT_TRUE(map->selected() == f.systems[3]); // FAR NORTHEAST
+    f.s.tap("key:.");                             // round again
     EXPECT_TRUE(map->selected() == f.systems[0]);
-    f.s.tap("key:left"); // nothing further left: stays put
+    f.s.tap("key:,");                             // and back
+    EXPECT_TRUE(map->selected() == f.systems[3]);
+    f.s.tap("key:h"); // the home base
     EXPECT_TRUE(map->selected() == f.systems[0]);
 }
 
@@ -194,7 +205,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart());
-        f.s.tap("key:right"); // EAST: owned by race 5, who can talk
+        pick(f.s.screens().top(), f.systems[1]); // EAST: owned by race 5, who can talk
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
         f.s.tap("key:return"); // TALK
@@ -203,8 +214,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart());
-        f.s.tap("key:right");
-        f.s.tap("key:up"); // FAR NORTHEAST: race 3, nobody to talk to yet
+        pick(f.s.screens().top(), f.systems[3]); // FAR NORTHEAST: race 3, nobody to talk to yet
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
         f.s.tap("key:return"); // the cursor is on LEAVE
@@ -213,7 +223,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart(false));
-        f.s.tap("key:right");
+        pick(f.s.screens().top(), f.systems[1]);
         f.s.tap("key:return");
         f.s.tap("key:escape"); // back from the system page
         EXPECT_EQ(f.s.screens().size(), 1u);
@@ -223,7 +233,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
 TEST(dialog_screen, plays_a_conversation_and_changes_the_players_variables) {
     fixture f;
     f.s.screens().push(f.chart());
-    f.s.tap("key:right");
+    pick(f.s.screens().top(), f.systems[1]);
     f.s.tap("key:return");
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 3u);
@@ -240,7 +250,7 @@ TEST(dialog_screen, plays_a_conversation_and_changes_the_players_variables) {
 TEST(dialog_screen, the_other_choice_ends_without_effects) {
     fixture f;
     f.s.screens().push(f.chart());
-    f.s.tap("key:right");
+    pick(f.s.screens().top(), f.systems[1]);
     f.s.tap("key:return");
     f.s.tap("key:return");
     f.s.tap("key:down");
@@ -253,11 +263,11 @@ TEST(dialog_screen, the_other_choice_ends_without_effects) {
 TEST(session, tap_presses_for_exactly_one_tick) {
     fixture f;
     f.s.screens().push(f.chart());
-    f.s.tap("key:right");
+    f.s.tap("key:.");
     f.s.tick(); // no key held: nothing moves
     f.s.tick();
     auto* map = dynamic_cast<screens::starmap_screen*>(f.s.screens().top());
-    EXPECT_TRUE(map->selected() == f.systems[1]);
+    EXPECT_TRUE(map->selected() == f.systems[2]);
 }
 
 // ------------------------------------------------------------------- trade
@@ -390,7 +400,7 @@ TEST(system_screen, offers_trade_with_a_race_that_trades) {
                                                                    cargo);
                 });
         }));
-    f.s.tap("key:right"); // EAST: race 5
+    pick(f.s.screens().top(), f.systems[1]); // EAST: race 5
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 2u);
     f.s.tap("key:return"); // the cursor starts on TRADE

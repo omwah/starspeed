@@ -1,0 +1,54 @@
+#pragma once
+
+#include "content/content.h"
+#include "games/common/combat/ship_systems.h"
+#include "games/common/flight/palette_cycle.h"
+#include "games/common/screens/screens.h"
+
+#include <array>
+#include <memory>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The cockpit as the ship's instruments show it when nothing is being flown: the picture, the
+/// lights on its panels for what is fitted and working, the gun's meter, the missiles carried, the
+/// fuel gauge and the red glow and blinking colours that run along the panels.
+class cockpit_panel {
+public:
+    static constexpr int width = 320, height = 200;
+    /// The view's window in the picture.
+    static constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
+    /// The bar under the view that lines are put up in.
+    static constexpr int message_x = 74, message_y = 109, message_w = 174;
+
+    struct assets {
+        std::shared_ptr<const content::image> picture;
+        std::vector<combat_screen::assets::light_rect> lights;
+        std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
+        std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
+        flight::palette_blink::tables blink_tables;
+    };
+    /// `palette` is what the screen is shown with: the glow's five entries are taken from it.
+    cockpit_panel(assets a, const content::palette& palette);
+
+    /// One tick of the game's clock: the blinking colours move on.
+    void tick() { blink_.step(); }
+    /// One frame of the game's loop: the glow moves along.
+    void frame() { glow_.step(); }
+    void refresh_lights(const combat::ship_systems& ship);
+
+    /// The picture with the lights, the meter, the missiles and the gauges as they are now, the
+    /// view and the bar under it cleared.
+    const std::vector<std::uint8_t>& compose(int fuel, int missiles);
+    /// Sets the glow's and the blinking colours in the renderer's palette.
+    void apply_colours(render::renderer& r) const;
+
+private:
+    assets assets_;
+    std::vector<std::uint8_t> panel_, picture_, light_now_;
+    flight::palette_cycle glow_;
+    flight::palette_blink blink_;
+};
+
+} // namespace starspeed::games::screens

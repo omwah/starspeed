@@ -163,6 +163,10 @@ private:
     std::vector<screens::combat_screen::assets::light_rect> lights_;
     std::shared_ptr<const content::image> bracket_; ///< the target bracket, cut from a picture
     std::shared_ptr<const content::image> load_cockpit();
+    /// The star chart's colours (the cockpit's, the ship's upper range, the chart's own over them).
+    std::optional<content::palette> chart_palette_;
+    std::vector<std::string> chart_text_; ///< "(a line of the game)", "(a line of the game)", unknown, gathering
+    void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
     combat::ship_systems player_ship_; ///< the ship as the last fight left it
     std::shared_ptr<const content::image>
@@ -180,6 +184,8 @@ private:
         std::size_t next = 0;
         journey_position at;
     } journey_;
+    bool ship_adrift_ = false; ///< the ship is a little way off its system (as a new game starts it)
+    entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     core::msc_lcg rng_{1};
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)

@@ -1,0 +1,116 @@
+#pragma once
+
+#include "games/common/screens/chart_view.h"
+#include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/screens.h"
+
+#include <array>
+#include <entt/entt.hpp>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The star chart of a cluster, as the ship's own view of it: the systems as points of light
+/// turning slowly in the view, a box round the system the ship left and another round the one
+/// chosen, a line between them and how much fuel the journey takes; under the view the chosen
+/// system's star and planets, and its name in the bar.
+class starmap_screen final : public screen {
+public:
+    using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
+    /// @param on_save called for the "game.save" action
+    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
+                   std::function<void()> on_save = nullptr);
+
+    /// What the chart shows of the ship, asked on every frame of the chart's loop.
+    struct state {
+        std::array<std::int16_t, 3> ship{};      ///< where the ship is (a system, or on the way)
+        entt::entity here = entt::null;          ///< the system the journey began at (boxed)
+        int fuel = 0, missiles = 0;
+        const combat::ship_systems* systems = nullptr; ///< what is fitted (the panels' lights)
+        std::function<bool(int race)> race_met;  ///< the race has been talked to
+    };
+    /// What is needed to show the chart as the ship does (without it the chart is a plain list).
+    struct assets {
+        cockpit_panel::assets cockpit;
+        content::palette palette;
+        std::shared_ptr<const flight::flight_math> math;
+        content::font font;                      ///< the small font the lines are set in
+        std::string fuel_required, fuel_onboard, unknown_system, gathering;
+    };
+    void set_assets(assets a);
+    void set_state(std::function<state()> source) { state_ = std::move(source); }
+    /// What the journey to a system costs in fuel.
+    void set_fuel_cost(std::function<int(entt::entity)> cost) { fuel_cost_ = std::move(cost); }
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+    bool captures_mouse() const override { return true; }
+
+    /// Asked on each tick the chart is on top: a screen to push (the end of the game), or null.
+    /// Once that screen is gone the chart leaves too.
+    void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
+
+    /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
+    /// system on arrival), or null with a `refusal` (shown in the bar) when the ship cannot go, or
+    /// null with none when there is nowhere to go (the system opens).
+    using travel_fn = std::function<std::unique_ptr<screen>(entt::entity, std::string& refusal)>;
+    void set_travel(travel_fn travel) { travel_ = std::move(travel); }
+
+    /// The escape pod key: launches the pod if the ship is stranded, returning what the chart says.
+    void set_escape_pod(std::function<std::string()> pod) { pod_ = std::move(pod); }
+
+    entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
+    /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
+    /// chart.
+    bool select(entt::entity system);
+
+    /// The turn of the view and its zoom (what the keys change, and the slow spin).
+    const chart::camera& camera() const { return camera_; }
+    /// How many times the chart's loop has run.
+    int loops() const { return loops_; }
+
+private:
+    void begin();
+    void loop(screen_context& ctx, screen_action& action);
+    void order_systems();
+    void choose(std::size_t position);
+    std::string name_of_selected() const;
+    void draw_view(screen_context& ctx);
+    void draw_below(screen_context& ctx);
+    void draw_plain(screen_context& ctx);
+    state current_state() const;
+    int cost_of_selected() const;
+
+    environment env_;
+    std::vector<entt::entity> systems_;
+    open_system open_;
+    std::function<void()> on_save_;
+    std::function<std::unique_ptr<screen>()> end_check_;
+    std::function<std::string()> pod_;
+    travel_fn travel_;
+    std::function<state()> state_;
+    std::function<int(entt::entity)> fuel_cost_;
+    std::optional<assets> assets_;
+    std::unique_ptr<cockpit_panel> panel_;
+    content::palette colours_;
+    bool ended_ = false;
+    std::size_t selected_ = 0;       ///< the chosen system (its index)
+    std::vector<std::size_t> order_; ///< the systems nearest the ship first
+    std::size_t position_ = 0;       ///< where the chosen one is in `order_`
+    chart::camera camera_;
+    int clock_ = 0, loops_ = 0;
+    int wait_ = 0; ///< ticks of "(a line of the game)" left
+    std::string status_;
+    int status_ticks_ = 0;
+    // What the keys asked for since the last time round the loop.
+    struct wants {
+        bool left = false, right = false, up = false, down = false, zoom_in = false, zoom_out = false;
+        bool next = false, previous = false, home = false, info = false, drive = false;
+    } wants_;
+};
+
+} // namespace starspeed::games::screens

@@ -332,3 +332,23 @@ id = "races.symbols"
 offset = 0x7932
 count = 1
 stride = 8
+
+# The words of the star chart: the two fuel lines (NUL-ended), the name of a system not yet known
+# and the message while the chart is made ready.
+[[blob_table]]
+id = "chart.fuel"
+offset = 0x6712
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "chart.unknown"
+offset = 0x63AE
+count = 1
+stride = 0xF
+
+[[blob_table]]
+id = "chart.gathering"
+offset = 0x66F0
+count = 1
+stride = 0x1A

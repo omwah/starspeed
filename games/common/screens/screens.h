@@ -80,57 +80,6 @@ private:
     int ticks_ = 0;
 };
 
-/// The star chart of a cluster: every system as a marker, a cursor that moves between them.
-class starmap_screen final : public screen {
-public:
-    using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
-    /// @param on_save called for the "game.save" action
-    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
-                   std::function<void()> on_save = nullptr);
-
-    screen_action update(screen_context& ctx) override;
-    void draw(screen_context& ctx) override;
-
-    /// Asked on each tick the chart is on top: a screen to push (the end of the game), or null.
-    /// Once that screen is gone the chart leaves too.
-    void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
-
-    /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
-    /// system on arrival), or null with a `refusal` (shown on the chart) when the ship cannot go,
-    /// or null with none when there is nowhere to go (the system opens). `info` gives the line
-    /// shown for the selected system (the fuel it would cost).
-    using travel_fn = std::function<std::unique_ptr<screen>(entt::entity, std::string& refusal)>;
-    void set_travel(travel_fn travel, std::function<std::string(entt::entity)> info) {
-        travel_ = std::move(travel);
-        info_ = std::move(info);
-    }
-
-    /// The escape pod key: launches the pod if the ship is stranded, returning what the chart says.
-    void set_escape_pod(std::function<std::string()> pod) { pod_ = std::move(pod); }
-
-    entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
-    /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
-    /// chart.
-    bool select(entt::entity system);
-
-private:
-    void move_cursor(int dx, int dy);
-    std::pair<int, int> project(const star_system_info& s) const;
-
-    environment env_;
-    std::vector<entt::entity> systems_;
-    open_system open_;
-    std::function<void()> on_save_;
-    std::function<std::unique_ptr<screen>()> end_check_;
-    std::function<std::string()> pod_;
-    travel_fn travel_;
-    std::function<std::string(entt::entity)> info_;
-    bool ended_ = false;
-    std::size_t selected_ = 0;
-    int min_x_ = 0, max_x_ = 1, min_y_ = 0, max_y_ = 1;
-    std::string status_;
-};
-
 /// A message over a black screen that waits for a key or runs out: each way leaves for the screen
 /// its callback makes (or just leaves, if it makes none).
 class alert_screen final : public screen {
