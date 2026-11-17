@@ -385,3 +385,11 @@ id = "chart.info_planet_pictures"
 offset = 0x63C8
 count = 1
 stride = 0xA
+
+# The names the second cluster's races give the worlds they leave and take (NUL-ended, one after
+# the other): an empty world, the Athdalde's husk and homeworld, and the new colonies.
+[[blob_table]]
+id = "races.second_names"
+offset = 0x5112
+count = 1
+stride = 0x96

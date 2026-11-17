@@ -21,6 +21,7 @@
 #include "games/lightspeed/ending_screen.h"
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "games/lightspeed/races.h"
 #include "import/manifest.h"
 
 #include <cstdlib>
@@ -1928,4 +1929,28 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
     EXPECT_EQ(after.trailer[3], 0);
     EXPECT_EQ(after.trailer[5], 1);
     EXPECT_EQ(after.name.find("BROOD") != std::string::npos, true) << after.name;
+}
+
+TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involved) {
+    std::map<std::string, std::int64_t> vars;
+    games::lightspeed::race_bytes bytes(vars);
+    // Beating a base of the race numbered 8 (race 10) at a home world: its own standing rises...
+    EXPECT_FALSE(games::lightspeed::second_cluster_fight(bytes, 10, 0, true, 1));
+    EXPECT_EQ(bytes.get(0xF84), 1);   // (one more fight with it)
+    EXPECT_EQ(bytes.get(0x17A), 2);   // (the race it is bound to)
+    EXPECT_EQ(bytes.get(0x123), -2);
+    EXPECT_EQ(bytes.get(0x1), -2);
+    EXPECT_EQ(bytes.get(0xFFA), 1);   // (and a message to tell)
+    EXPECT_EQ(bytes.get(0xCB), 3);   // (the Athdalde's talk has moved on)
+    // ...and the next time a message is already waiting.
+    games::lightspeed::second_cluster_fight(bytes, 10, 2, true, 1);
+    EXPECT_EQ(bytes.get(0xFDF), 1);
+    // A race of a number with no worlds left is noted (the Monad's remains are cleared for 13).
+    EXPECT_TRUE(games::lightspeed::second_cluster_fight(bytes, 13, 2, false, 0));
+    EXPECT_EQ(bytes.get(0xFDE), 1);
+    // Race 16 is never counted at all.
+    std::map<std::string, std::int64_t> none;
+    games::lightspeed::race_bytes quiet(none);
+    EXPECT_FALSE(games::lightspeed::second_cluster_fight(quiet, 16, 0, true, 0));
+    EXPECT_TRUE(none.empty());
 }

@@ -108,7 +108,10 @@ private:
     /// armour reserve grows with the time since the last visit.
     void visit_home();
     void first_cluster_events(int time);
+    void second_cluster_events();
+    int live_worlds(int race) const;
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
+    std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
     std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or

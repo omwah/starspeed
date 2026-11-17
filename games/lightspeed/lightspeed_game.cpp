@@ -210,6 +210,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             brood_colony_name_ = parts[0];
     }
+    if (const auto* words = blob("races.second_names"); words && !words->empty())
+        second_names_ = split_strings((*words)[0]);
     if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty() && (*symbols)[0].size() > 2)
         brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
     for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
@@ -597,6 +599,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                     count_fight(bytes, race, level, race != 11);
                     if (current_cluster_ == 1)
                         settle_first_cluster(bytes);
+                    else if (current_cluster_ == 2 && race != 11) {
+                        const bool talked = bytes.get(0x0) == race;
+                        if (second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)))
+                            bytes.set(0x112, 0), bytes.set(0xF6C, 1);
+                    }
                 }
             }
             if (won && system != entt::null && fight_takes_system(level, race))
@@ -1189,6 +1196,8 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
         vars["time.since_home"] += leg;
         if (current_cluster_ == 1)
             first_cluster_events(leg);
+        else if (current_cluster_ == 2)
+            second_cluster_events();
         const int burn = spindrive_fuel(leg, working);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
@@ -1327,6 +1336,139 @@ void lightspeed_game::first_cluster_events(int time) {
     settle_first_cluster(bytes);
 }
 
+int lightspeed_game::live_worlds(int race) const {
+    int n = 0;
+    for (const auto e : world_.view<star_system_info>()) {
+        const auto& s = world_.get<star_system_info>(e);
+        n += s.race == race && s.trailer[3] == 0;
+    }
+    return n;
+}
+
+// What the second cluster's races do as time passes: the Athdalde's homeworld moves to a new
+// system now and then (the old one is left a husk), the Broodmasters or the Dacians (whichever has
+// more worlds) settle a taken system again, and a race wiped out lets the other settle at once.
+void lightspeed_game::second_cluster_events() {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    std::vector<entt::entity> in_file_order;
+    for (const auto e : world_.view<star_system_info>())
+        in_file_order.push_back(e);
+    std::sort(in_file_order.begin(), in_file_order.end(),
+              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const int count = static_cast<int>(in_file_order.size());
+    if (count == 0 || second_names_.size() < 7)
+        return;
+    const std::int64_t now = vars["score.total"];
+    const auto random = [this] { return static_cast<int>(rng_.next15()); };
+    auto system = [&](int i) -> star_system_info& { return world_.get<star_system_info>(in_file_order[i]); };
+    auto give_name = [&](int i, std::size_t name) { system(i).name = second_names_[name]; };
+
+    // The Athdalde's homeworld moves.
+    if (now - vars["c2.moved"] > 2000) {
+        vars["c2.moved"] = now;
+        int from = -1;
+        for (int i = 0; i < count; ++i)
+            if (system(i).race == 9 && system(i).trailer[3] == 0)
+                from = i;
+        if (from != -1) {
+            int best = 16000, to = -1;
+            for (int tries = 1; tries < 0x14; ++tries) {
+                int pick = random() % count;
+                const auto& s = system(pick);
+                if (s.race == 9 || s.race == 13 || s.race == 11 || s.race == 1 || s.trailer[3] == 2)
+                    pick = -1;
+                if (pick == 0x2f)
+                    pick = -1;
+                if (pick == -1)
+                    continue;
+                using fm = flight::flight_math;
+                const auto& f = system(from);
+                const auto yz = fm::distance(static_cast<std::int16_t>(s.y - f.y), static_cast<std::int16_t>(s.z - f.z));
+                const auto d = static_cast<std::int16_t>(
+                    fm::distance(static_cast<std::int16_t>(s.x - f.x), static_cast<std::int16_t>(yz)));
+                if (d < best) {
+                    to = pick;
+                    best = d;
+                }
+            }
+            if (to != -1) {
+                auto& old = system(from);
+                old.race = 0;
+                old.trailer[5] = 0xFF;
+                old.trailer[3] = 2;
+                give_name(from, 2);
+                if (auto* deposits = world_.try_get<system_deposits>(in_file_order[to]))
+                    deposits->slots.fill(0xFF);
+                auto& s = system(to);
+                s.race = 9;
+                s.header_fields[0] = 0;
+                s.trailer[5] = 2;
+                s.trailer[3] = 0;
+                give_name(to, 3);
+            }
+        }
+    }
+
+    // The Broodmasters or the Dacians settle again.
+    int settler = -1;
+    if (live_worlds(2) != 0)
+        settler = 2;
+    if (live_worlds(2) < live_worlds(0xc))
+        settler = 0xc;
+    if (settler == -1)
+        return;
+    int target = static_cast<int>(vars["c2.target"]) - 1; // (-1: none)
+    if (target == -1) {
+        for (int i = 0; i < count; ++i) {
+            const int pick = random() % count;
+            if (system(pick).trailer[3] == 1 && system(pick).race != settler) {
+                target = pick;
+                vars["c2.target_time"] = now;
+            }
+        }
+    }
+    if (now - vars["c2.target_time"] > 0x640 && target != -1) {
+        auto& s = system(target);
+        if (s.trailer[3] == 1 && s.race != settler) {
+            s.race = static_cast<std::uint8_t>(settler);
+            s.trailer[5] = 1;
+            s.trailer[3] = 0;
+            give_name(target, settler == 2 ? 4 : 5);
+        }
+        target = -1;
+    }
+    vars["c2.target"] = target + 1;
+
+    // Once a group of the other races has no world left, the settler (if it is not at its highest
+    // standing) settles a world of its own some time later.
+    if (static_cast<std::int8_t>(bytes.get(race_record(settler, 1))) < 0x18 && vars["c2.group"] == 0) {
+        int group = 0;
+        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0)
+            group = 2;
+        if (live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+            group = 1;
+        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0 &&
+            live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+            group = 0;
+        if (group != 0) {
+            vars["c2.group"] = group;
+            vars["c2.group_time"] = now;
+        }
+    }
+    if (now - vars["c2.group_time"] >= 0x5dd && vars["c2.group"] != 0) {
+        if (target != -1) {
+            auto& s = system(target);
+            s.race = static_cast<std::uint8_t>(settler);
+            s.trailer[5] = 1;
+            s.trailer[3] = 0;
+            give_name(target, settler == 2 ? 6 : 7);
+            vars["c2.target"] = 0;
+        }
+        vars["c2.group"] = 0;
+    }
+}
+
 void lightspeed_game::visit_home() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
@@ -1433,6 +1575,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
+    race_bytes(world_.get<variables>(player).values).set(0x0, race); // (who the ship last talked to)
     if (race == 5) {
         // The Fel count a contact when the score has moved on by more than 50 since the last
         // time they were talked to (the score of that time is kept).

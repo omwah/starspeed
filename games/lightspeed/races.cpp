@@ -146,4 +146,157 @@ void settle_first_cluster(race_bytes& b) {
             b.set(race_counter(race, i), 0);
 }
 
+bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, int live_of_index) {
+    const int p = race - 2;
+    if (p == 0xe)
+        return false;
+    auto add = [&](unsigned a, int d) { b.add(a, d); };
+    // The conversation's stage with the race that was fought (the Athdalde's, byte 0 of race 9).
+    auto stage = [&] {
+        if (talked_to && b.get(0xCB) == 1)
+            b.set(0xCB, 2);
+        else
+            b.set(0xCB, 3);
+    };
+    const bool base = level == 0 || level == 1, space = level == 2 || level == 3;
+    switch (p) {
+    case 6:
+        add(0x1E, 3);
+        add(0xF83, 1);
+        if (base) {
+            if (level == 0)
+                add(0x140, 6);
+            add(0xAF, 5), add(0x1, -2), add(0x123, -4), add(0x140, 6), add(0x1D1, -4);
+            b.set(0xFF5, 1);
+            stage();
+        } else if (space) {
+            add(0xAF, 2), add(0x1, -1), add(0x123, -2), add(0x140, 2), add(0x1D1, -2);
+        }
+        break;
+    case 7:
+        if (level >= 0 && level < 4)
+            add(0x1D1, -4), add(0x1E, -4);
+        break;
+    case 8:
+        add(0xF84, 1);
+        if (base) {
+            b.set(0xFFA, 1);
+            add(0x17A, 2), add(0x123, -2), add(0x1, -2), add(0x1D1, -4);
+            stage();
+        } else if (space) {
+            add(0x123, -1), add(0x1, -1), add(0x1D1, -4);
+            if (b.get(0x0) != 0)
+                b.set(0xFFA, 1);
+        }
+        break;
+    case 9:
+        if (level >= 0 && level < 2)
+            add(0x1D1, -4);
+        else if (space)
+            add(0x1D1, -3);
+        break;
+    case 0:
+        add(0x123, b.get(0x133) == 0 ? -3 : 2);
+        if (base) {
+            if (level == 0)
+                add(0x1, 0xe);
+            b.set(0xFF6, 1), b.set(0xF99, 1);
+            add(0x140, -6), add(0x1, 6), add(0x1D1, -4);
+            stage();
+        } else if (space) {
+            add(0x1D1, -4);
+        }
+        break;
+    case 1:
+        add(0xF83, 1);
+        add(0xAF, 2);
+        if (base) {
+            if (level == 0)
+                add(0x1E, 0x15), add(0x140, 0xc);
+            add(0x123, -4), add(0x1E, 3), add(0x1, -2), add(0x1D1, -4);
+            b.set(0xFF5, 1);
+        } else if (space) {
+            add(0x123, -2), add(0x1E, 4), add(0x1, -1), add(0x140, 2), add(0x1D1, -3);
+        }
+        break;
+    case 10:
+        if (base) {
+            b.set(0xF99, 1), b.set(0xFF6, 1);
+            add(0x140, -6), add(0x123, 0xc), add(0x1D1, -4), add(0x1, 6);
+            stage();
+        } else if (space) {
+            add(0x123, 6), add(0x1D1, -3);
+        }
+        break;
+    case 11:
+        add(0x1E, 3);
+        add(0xF83, 1);
+        add(0xAF, 2);
+        if (level >= 0 && level < 2) {
+            add(0x140, 0x12);
+            b.set(0xFF5, 1);
+            add(0x123, -4), add(0x1D1, -4), add(0x1, -6);
+        } else if (space) {
+            add(0x140, 4), add(0x123, -2), add(0x1, -1), add(0x1D1, -4);
+        }
+        break;
+    case 12:
+        if (base) {
+            add(0x15D, 0xc), add(0x1D1, -4);
+            b.set(0xEB5, 1), b.set(0x2A, 0);
+            add(0x1E, -9);
+            stage();
+        } else if (space) {
+            add(0x1D1, -2), add(0x15D, 6);
+        }
+        break;
+    case 13:
+        add(0xF84, 1);
+        if (base) {
+            if (level == 0)
+                add(0x17A, 1);
+            b.set(0xFFA, 1);
+            add(0x17A, 2), add(0x123, -2), add(0x1D1, -4), add(0x1, -6);
+            stage();
+        } else if (space) {
+            add(0x17A, 1), add(0x123, -1), add(0x1, -1);
+            b.set(0xFFA, 1);
+            add(0x1D1, -4);
+        }
+        break;
+    case 15:
+        add(0xF84, 1);
+        if (b.get(0x1BB) != 0) {
+            b.set(0xFFC, 1);
+            b.set(0x1BB, 0);
+        }
+        if (base) {
+            add(0x17A, 2), add(0x123, -2), add(0x1D1, -4), add(0x1, -2);
+            stage();
+        } else if (space) {
+            add(0x123, -1), add(0x1, -1), add(0x1D1, -4);
+        }
+        break;
+    case 16:
+        if (level >= 0 && level < 2)
+            add(0x15D, -3), add(0x1, 3), add(0x1D1, -6);
+        else if (space)
+            add(0x1D1, -3);
+        break;
+    default:
+        break;
+    }
+    // Whatever the race, the fight is counted, and a race with no worlds left is noted.
+    add(0xF85, 1);
+    if (b.get(0x0) != 0)
+        b.set(0xFDF, 1);
+    b.set(0x0, 1);
+    if (live_of_index == 0) {
+        b.set(0xFDE, 1);
+        if (p == 0xb)
+            return true;
+    }
+    return false;
+}
+
 } // namespace starspeed::games::lightspeed

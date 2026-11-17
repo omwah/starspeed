@@ -43,4 +43,11 @@ void count_fight(race_bytes& bytes, int race, int level, bool counts_kill = true
 /// standing and the stage their conversations are at), and the counters start again.
 void settle_first_cluster(race_bytes& bytes);
 
+/// What a won fight in the second cluster does to the races' standings (each race's own sheet of
+/// changes): `race` was fought at `level` (see `count_fight`); `talked_to` is that the last
+/// conversation was with it; `live_of_index` is how many worlds the original counts for the number
+/// `race - 2` (it asks about that number, not the race's). @return true if the Monad's remains
+/// are to be cleared.
+bool second_cluster_fight(race_bytes& bytes, int race, int level, bool talked_to, int live_of_index);
+
 } // namespace starspeed::games::lightspeed
