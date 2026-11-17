@@ -39,6 +39,17 @@
 
 namespace starspeed::games::lightspeed {
 
+namespace {
+/// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
+/// eighth of 29, the records starting at the first alien race) that the races' graphs write.
+std::string treaty_variable(std::size_t race_index) {
+    char text[16];
+    std::snprintf(text, sizeof text, "var.%x", 8 + 29 * static_cast<unsigned>(race_index));
+    return text;
+}
+} // namespace
+
+
 using core::errc;
 using core::fail;
 
@@ -779,7 +790,8 @@ ending_state lightspeed_game::ending_state_of_world() const {
         const auto& vars = world_.get<variables>(e);
         state.score = static_cast<std::int32_t>(vars.get("score.total"));
         for (std::size_t r = 0; r < 17; ++r)
-            treaty[r] = vars.get("treaty." + std::to_string(r + 2)) != 0;
+            treaty[r] = vars.get("treaty." + std::to_string(r + 2)) != 0 ||
+                        vars.get(treaty_variable(r)) != 0;
         treaty[3] = treaty[3] || vars.get("fel.signed") != 0;
     }
     for (const auto e : world_.view<trade::ship_cargo>())
@@ -1085,8 +1097,11 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     vars["fel.contacts_a"] = 0;
     vars["fel.contacts_b"] = 0;
     // The treaties: a byte in each race's record of 29 (the eighth), for races 2 to 18.
-    for (std::size_t r = 0; r < 17; ++r)
-        vars["treaty." + std::to_string(r + 2)] = saved->byte(F::race_records, r * 29 + 8) != 0 ? 1 : 0;
+    for (std::size_t r = 0; r < 17; ++r) {
+        const bool signed_ = saved->byte(F::race_records, r * 29 + 8) != 0;
+        vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
+        vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the races' conversations read it so)
+    }
     vars["fel.signed"] = vars["treaty.5"];
 
     // The ship, as the original keeps it.

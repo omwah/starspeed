@@ -1424,6 +1424,16 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
         EXPECT_NE(page.find("Didinium"), std::string::npos) << page;
     }
+    {   // A treaty signed in a race's conversation (the Cicis' graph writes the byte of its record).
+        game.value()->world().get<games::variables>(player).values["race.3.treaty"] = 1;
+        auto ending = game.value()->make_ending();
+        const auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+        ASSERT_NE(screen, nullptr);
+        std::string page;
+        for (const auto& line : screen->lines())
+            page += line + " ";
+        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
+    }
     const auto where = game.value()->world().get<games::location>(player).system;
     std::ifstream again(dir / "clust1.bin", std::ios::binary);
     const std::vector<std::uint8_t> cluster_bytes((std::istreambuf_iterator<char>(again)),
