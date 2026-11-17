@@ -203,6 +203,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
+    if (const auto* words = blob("travel.text"); words && !words->empty())
+        travel_text_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.former_text"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (parts.size() >= 2)
@@ -896,21 +898,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
-        [this](entt::entity system) -> std::unique_ptr<ui::screen> {
-            return std::make_unique<screens::system_screen>(
-                screens::environment{world_, strings_}, system,
-                [this](int race) { return make_conversation(race); },
-                [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); },
-                [this] { return make_flight(); },
-                [this](int race, entt::entity at) {
-                    const auto& info = world_.get<star_system_info>(at);
-                    // A home world's base brings the fleet of the first kind of fight, a colony's the second.
-                    return make_combat(race, info.kind == 2 ? 0 : 1, false, at);
-                });
-        },
+        [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); },
         [this] { (void)save_game(); });
     chart->set_travel(
-        [this](entt::entity to) { return travel_to(to); },
+        [this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); },
         [this](entt::entity to) { return journey_line(to); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
         return expedition_complete() ? make_ending() : nullptr;
@@ -918,18 +909,24 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     return chart;
 }
 
+// The ship's place: where its system is, or where the last leg left it in space.
+std::array<std::int16_t, 3> lightspeed_game::ship_position() const {
+    for (const auto p : world_.view<player_tag, location>()) {
+        const auto at = world_.get<location>(p).system;
+        if (at != entt::null && world_.all_of<star_system_info>(at)) {
+            const auto& s = world_.get<star_system_info>(at);
+            return {s.x, s.y, s.z};
+        }
+    }
+    return space_position_;
+}
+
 // The journey to a system: how far it is and what the drive burns (the whole distance's cost is
 // what the chart shows; the ship burns each leg's, which can differ by a rounding).
 int lightspeed_game::journey_distance(entt::entity to) const {
-    for (const auto p : world_.view<player_tag, location>()) {
-        const auto from = world_.get<location>(p).system;
-        if (from == entt::null || from == to)
-            return 0;
-        const auto& a = world_.get<star_system_info>(from);
-        const auto& b = world_.get<star_system_info>(to);
-        return system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
-    }
-    return 0;
+    const auto& b = world_.get<star_system_info>(to);
+    const auto from = ship_position();
+    return system_distance(b.x - from[0], b.y - from[1], b.z - from[2]);
 }
 
 std::string lightspeed_game::journey_line(entt::entity to) const {
@@ -940,27 +937,147 @@ std::string lightspeed_game::journey_line(entt::entity to) const {
            std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
 }
 
-std::string lightspeed_game::travel_to(entt::entity to) {
+std::unique_ptr<ui::screen> lightspeed_game::make_system_screen(entt::entity system) {
+    return std::make_unique<screens::system_screen>(
+        screens::environment{world_, strings_}, system,
+        [this](int race) { return make_conversation(race); },
+        [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); },
+        [this] { return make_flight(); },
+        [this](int race, entt::entity at) {
+            const auto& info = world_.get<star_system_info>(at);
+            // A home world's base brings the fleet of the first kind of fight, a colony's the second.
+            return make_combat(race, info.kind == 2 ? 0 : 1, false, at);
+        });
+}
+
+bool lightspeed_game::treaty_with(int race) const {
+    for (const auto e : world_.view<variables>()) {
+        const auto& vars = world_.get<variables>(e);
+        const auto index = static_cast<std::size_t>(race - 2);
+        if (vars.get("treaty." + std::to_string(race)) != 0 || vars.get(treaty_variable(index)) != 0)
+            return true;
+        if (race == 5 && vars.get("fel.signed") != 0)
+            return true;
+    }
+    return false;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::string& refusal) {
+    const auto player = ensure_player(world_);
+    if (world_.get<location>(player).system == to)
+        return nullptr; // (already there: the system opens)
     const int distance = journey_distance(to);
-    if (distance == 0)
-        return {}; // (already there)
     const int working = player_ship_.working_in_fourth_group();
-    int burn = 0, time = 0;
-    for (const int leg : journey_legs(distance)) {
+    journey_ = {};
+    journey_.to = to;
+    journey_.legs = journey_legs(distance);
+    int burn = 0;
+    for (const int leg : journey_.legs)
         burn += spindrive_fuel(leg, working);
-        time += leg;
+    if (burn > world_.get<trade::ship_cargo>(player).fuel) {
+        refusal = "NOT ENOUGH FUEL";
+        return nullptr;
     }
-    for (const auto e : world_.view<trade::ship_cargo>()) {
-        auto& cargo = world_.get<trade::ship_cargo>(e);
-        if (burn > cargo.fuel)
-            return "NOT ENOUGH FUEL";
-        cargo.fuel -= burn;
+    const auto from = ship_position();
+    for (std::size_t i = 0; i < 3; ++i)
+        journey_.at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
+    journey_.at.whole = from;
+    journey_.active = true;
+    return fly_on();
+}
+
+// Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
+// encounter, or the system the ship arrives at.
+std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
+    const auto player = ensure_player(world_);
+    auto& cargo = world_.get<trade::ship_cargo>(player);
+    auto& vars = world_.get<variables>(player).values;
+    const auto& target = world_.get<star_system_info>(journey_.to);
+    const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
+    const int working = player_ship_.working_in_fourth_group();
+    const int stages = static_cast<int>(journey_.legs.size()) - 1; // (the last is the remainder)
+    while (journey_.active) {
+        const int k = static_cast<int>(journey_.next);
+        const int leg = journey_.legs[journey_.next++];
+        cargo.fuel = std::max(0, cargo.fuel - spindrive_fuel(leg, working));
+        vars["score.total"] += leg; // (the time the expedition takes)
+        if (k >= stages) {
+            // The last stretch brings the ship to the system.
+            journey_.active = false;
+            space_position_ = destination;
+            world_.get<location>(player).system = journey_.to;
+            return make_system_screen(journey_.to);
+        }
+        journey_.at = journey_step(journey_.at, destination, stages, k);
+        space_position_ = journey_.at.whole;
+        world_.get<location>(player).system = entt::null;
+
+        encounter_world w;
+        w.cluster = current_cluster_;
+        w.random = [this] { return static_cast<int>(rng_.next15()); };
+        std::vector<entt::entity> in_file_order;
+        for (const auto e : world_.view<star_system_info>())
+            in_file_order.push_back(e);
+        std::sort(in_file_order.begin(), in_file_order.end(),
+                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        for (const auto e : in_file_order) {
+            const auto& s = world_.get<star_system_info>(e);
+            w.systems.push_back({s.x, s.y, s.z, s.race});
+        }
+        w.position = space_position_;
+        w.lives = [this](int race) {
+            for (const auto e : world_.view<star_system_info>()) {
+                const auto& s = world_.get<star_system_info>(e);
+                if (s.race == race && s.trailer[3] == 0)
+                    return true;
+            }
+            return false;
+        };
+        w.signed_treaty = [this](int race) { return treaty_with(race); };
+        const auto met = roll_encounter(w);
+        if (met.race == -1)
+            continue;
+        const bool attacks = race_attacks(
+            current_cluster_, met.race,
+            [&](unsigned address) {
+                char name[16];
+                std::snprintf(name, sizeof name, "raw.%x", address);
+                return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
+            },
+            [this] { return static_cast<int>(rng_.next15()); });
+        const int race = met.race, level = met.level;
+        auto attack = [this, race, level]() -> std::unique_ptr<ui::screen> {
+            // The ship is pulled out of the drive; the journey ends where it is.
+            journey_.active = false;
+            return make_combat(race, level, false);
+        };
+        auto announce = [this, race, attack]() -> std::unique_ptr<ui::screen> {
+            journey_.active = false;
+            const auto& v = world_.get<variables>(ensure_player(world_)).values;
+            const unsigned met_at = 0x0 + 8 + 2 + 29u * static_cast<unsigned>(race - 2);
+            char name[16];
+            std::snprintf(name, sizeof name, "raw.%x", met_at);
+            const auto known = v.find(name);
+            const std::string text = known != v.end() && known->second != 0
+                                         ? screens::race_name(strings_, race) + travel_words(3)
+                                         : travel_words(4);
+            return std::make_unique<screens::alert_screen>(text, 4 * 70, attack, attack);
+        };
+        if (!attacks) {
+            // A race that does not attack offers the ship the chance to attack it; if the
+            // moment passes, the journey goes on.
+            return std::make_unique<screens::alert_screen>(
+                travel_words(1), 4 * 70, announce, [this] { return fly_on(); });
+        }
+        if (stages == 1 || k != stages - 1)
+            return announce();
+        // (A race that attacks on the last of several legs lets the ship through.)
     }
-    for (const auto p : world_.view<player_tag, location>()) {
-        world_.get<location>(p).system = to;
-        world_.get<variables>(p).values["score.total"] += time; // (the time the expedition takes)
-    }
-    return {};
+    return nullptr;
+}
+
+std::string lightspeed_game::travel_words(std::size_t index) const {
+    return index < travel_text_.size() ? travel_text_[index] : std::string();
 }
 
 // The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
@@ -1160,6 +1277,10 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
         const bool signed_ = saved->byte(F::race_records, r * 29 + 8) != 0;
         vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
         vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the races' conversations read it so)
+        // (Whether the race has been met is the byte two on, which a hostile ship's name needs.)
+        char met[16];
+        std::snprintf(met, sizeof met, "var.%x", 8 + 2 + 29 * static_cast<unsigned>(r));
+        vars[met] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
     }
     vars["fel.signed"] = vars["treaty.5"];
 

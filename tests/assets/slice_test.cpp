@@ -123,6 +123,8 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_TRUE(chart->selected() == target) << "could not reach FEL HOMEWORLD with the arrow keys";
     shot(session, "3_chart_fel");
 
+    // (The ship is already there: the journey has its own tests.)
+    game.value()->world().get<games::location>(*game.value()->world().view<games::player_tag>().begin()).system = target;
     session.tap("key:return"); // open the system
     ASSERT_EQ(session.screens().size(), 3u);
     shot(session, "4_system");
@@ -1605,12 +1607,12 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
     ASSERT_NE(chart, nullptr);
     ASSERT_TRUE(chart->select(fel));
+    world.get<games::location>(player).system = fel; // (already there)
     session.tap("key:return"); // the system
     session.tap("key:return"); // TALK
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
     EXPECT_EQ(vars["fel.contacts_b"], 1) << "the score has moved on by more than fifty";
-    EXPECT_EQ(vars["fel.last_contact"], vars["score.total"]) << "the journey took time too";
-    EXPECT_GT(vars["score.total"], 60);
+    EXPECT_EQ(vars["fel.last_contact"], 60);
 }
 
 TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_and_time) {
@@ -1679,4 +1681,65 @@ TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_s
         signs = signs || (e.variable == "race.13.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
     EXPECT_EQ(c->world_inputs, std::vector<std::string>{"system.row"});
+}
+
+TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_may_attack) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    int arrived = 0, offered = 0, attacked = 0, fought = 0;
+    for (std::uint32_t seed = 1; seed <= 60 && (!offered || !attacked || !arrived || !fought); ++seed) {
+        auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_meet_slice_test");
+        ASSERT_TRUE(game) << game.error().message;
+        game.value()->seed_random(seed);
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_title_screen());
+        session.tap("key:return");
+        auto& world = game.value()->world();
+        const auto player = *world.view<games::player_tag>().begin();
+        const auto home = world.get<games::location>(player).system;
+        entt::entity far = entt::null;
+        int best = 0;
+        for (const auto e : world.view<games::star_system_info>()) {
+            const auto& a = world.get<games::star_system_info>(home);
+            const auto& b = world.get<games::star_system_info>(e);
+            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            if (d > best) best = d, far = e;
+        }
+        auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+        ASSERT_NE(chart, nullptr);
+        ASSERT_TRUE(chart->select(far));
+        session.tap("key:return");
+        auto* top = session.screens().top();
+        if (dynamic_cast<games::screens::system_screen*>(top)) {
+            ++arrived;
+            EXPECT_EQ(world.get<games::location>(player).system, far);
+            continue;
+        }
+        // Met someone on the way: the ship is in space.
+        EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
+        auto* alert = dynamic_cast<games::screens::alert_screen*>(top);
+        ASSERT_NE(alert, nullptr);
+        if (alert->text().find("ATTACK") == 0 || alert->text().find("PROXIMITY") == 0) {
+            ++offered;
+            session.tap("key:return"); // attack it
+            alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
+            ASSERT_NE(alert, nullptr);
+            EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
+        } else {
+            ++attacked;
+            EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
+        }
+        session.tap("key:return"); // on to the fight
+        if (dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
+            ++fought;
+    }
+    EXPECT_GT(arrived, 0);
+    EXPECT_GT(offered, 0);
+    EXPECT_GT(attacked, 0);
+    EXPECT_GT(fought, 0);
 }

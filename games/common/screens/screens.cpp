@@ -206,7 +206,9 @@ screen_action starmap_screen::update(screen_context& ctx) {
         return screen_action::pop();
     if (ctx.input.pressed("ui.select") && !systems_.empty() && open_) {
         if (travel_) {
-            status_ = travel_(systems_[selected_]);
+            status_.clear();
+            if (auto journey = travel_(systems_[selected_], status_))
+                return screen_action::push(std::move(journey));
             if (!status_.empty())
                 return screen_action::none();
         }
@@ -249,6 +251,28 @@ void starmap_screen::draw(screen_context& ctx) {
     draw_text(ctx, 14, 188,
               status_.empty() ? "ARROWS MOVE   ENTER OPEN   F5 SAVE   ESC BACK" : status_,
               ctx.colors.dim);
+}
+
+// ------------------------------------------------------------------ alert
+
+alert_screen::alert_screen(std::string text, int ticks, next_fn on_key, next_fn on_timeout)
+    : text_(std::move(text)), ticks_(ticks), on_key_(std::move(on_key)),
+      on_timeout_(std::move(on_timeout)) {}
+
+screen_action alert_screen::update(screen_context& ctx) {
+    const bool key = ctx.input.any_pressed();
+    const bool timed_out = --ticks_ <= 0;
+    if (!key && !timed_out)
+        return screen_action::none();
+    auto& way = key ? on_key_ : on_timeout_;
+    if (auto next = way ? way() : nullptr)
+        return screen_action::replace(std::move(next));
+    return screen_action::pop();
+}
+
+void alert_screen::draw(screen_context& ctx) {
+    ctx.renderer.clear(0, ctx.colors.background);
+    draw_centered(ctx, 92, text_, ctx.colors.highlight);
 }
 
 // ------------------------------------------------------------------ system

@@ -311,3 +311,10 @@ id = "combat.former_text"
 offset = 0x7B54
 count = 1
 stride = 0xD
+
+# The words of a journey (NUL-ended, one after the other, from "(a line of the game)").
+[[blob_table]]
+id = "travel.text"
+offset = 0x79D6
+count = 1
+stride = 0x17F

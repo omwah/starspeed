@@ -10,7 +10,9 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade_components.h"
+#include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
+#include "games/lightspeed/travel.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -81,6 +83,9 @@ public:
     /// A fresh animated copy of the title backdrop (null if the files lack it).
     std::shared_ptr<screens::animated_scene> title_scene();
 
+    /// Seeds the generator behind the chances of a journey (the same seed, the same meetings).
+    void seed_random(std::uint32_t seed) { rng_.seed(seed); }
+
 private:
     lightspeed_game() = default;
     std::unique_ptr<ui::screen> make_chart();
@@ -88,8 +93,14 @@ private:
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
-    /// Flies the ship to a system, burning fuel and taking time; returns why not, or empty.
-    std::string travel_to(entt::entity to);
+    std::array<std::int16_t, 3> ship_position() const;
+    bool treaty_with(int race) const;
+    std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
+    /// Sets the ship off for a system (burning fuel and taking time leg by leg) and returns the
+    /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
+    std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
+    std::unique_ptr<ui::screen> fly_on();
+    std::string travel_words(std::size_t index) const;
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
@@ -145,6 +156,16 @@ private:
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     std::vector<std::uint8_t> ending_presence_; ///< which races live in which cluster (3 bytes a race)
+    std::vector<std::string> travel_text_; ///< the words of a journey ("(a line of the game)", ...)
+    struct {
+        bool active = false;
+        entt::entity to = entt::null;
+        std::vector<int> legs;
+        std::size_t next = 0;
+        journey_position at;
+    } journey_;
+    core::msc_lcg rng_{1};
+    std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;
     std::vector<std::string> ending_program_words_;

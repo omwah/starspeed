@@ -95,11 +95,12 @@ public:
     /// Once that screen is gone the chart leaves too.
     void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
 
-    /// Travel to the selected system: given it, returns why the ship cannot go (shown on the chart)
-    /// or an empty string once it has gone (the system then opens). `info` gives the line shown
-    /// for the selected system (the fuel it would cost).
-    void set_travel(std::function<std::string(entt::entity)> travel,
-                    std::function<std::string(entt::entity)> info) {
+    /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
+    /// system on arrival), or null with a `refusal` (shown on the chart) when the ship cannot go,
+    /// or null with none when there is nowhere to go (the system opens). `info` gives the line
+    /// shown for the selected system (the fuel it would cost).
+    using travel_fn = std::function<std::unique_ptr<screen>(entt::entity, std::string& refusal)>;
+    void set_travel(travel_fn travel, std::function<std::string(entt::entity)> info) {
         travel_ = std::move(travel);
         info_ = std::move(info);
     }
@@ -118,11 +119,28 @@ private:
     open_system open_;
     std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
-    std::function<std::string(entt::entity)> travel_, info_;
+    travel_fn travel_;
+    std::function<std::string(entt::entity)> info_;
     bool ended_ = false;
     std::size_t selected_ = 0;
     int min_x_ = 0, max_x_ = 1, min_y_ = 0, max_y_ = 1;
     std::string status_;
+};
+
+/// A message over a black screen that waits for a key or runs out: each way leaves for the screen
+/// its callback makes (or just leaves, if it makes none).
+class alert_screen final : public screen {
+public:
+    using next_fn = std::function<std::unique_ptr<screen>()>;
+    alert_screen(std::string text, int ticks, next_fn on_key, next_fn on_timeout);
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+    const std::string& text() const { return text_; }
+
+private:
+    std::string text_;
+    int ticks_;
+    next_fn on_key_, on_timeout_;
 };
 
 /// One system: its owner, what is in orbit, and what the player can do there.
