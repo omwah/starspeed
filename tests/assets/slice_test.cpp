@@ -1609,5 +1609,45 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     session.tap("key:return"); // TALK
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
     EXPECT_EQ(vars["fel.contacts_b"], 1) << "the score has moved on by more than fifty";
-    EXPECT_EQ(vars["fel.last_contact"], 60);
+    EXPECT_EQ(vars["fel.last_contact"], vars["score.total"]) << "the journey took time too";
+    EXPECT_GT(vars["score.total"], 60);
+}
+
+TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_and_time) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_travel_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto home = world.get<games::location>(player).system;
+    entt::entity far = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (e != home) far = e;
+    ASSERT_TRUE(far != entt::null);
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    ASSERT_TRUE(chart->select(far));
+    auto& cargo = world.get<games::trade::ship_cargo>(player);
+    const int fuel = cargo.fuel;
+    session.tap("key:return");
+    EXPECT_EQ(world.get<games::location>(player).system, far);
+    EXPECT_LT(cargo.fuel, fuel);
+    EXPECT_GT(world.get<games::variables>(player).get("score.total"), 0);
+    EXPECT_EQ(session.screens().size(), 3u) << "the system opens on arrival";
+    // With the tanks empty it will not go.
+    session.tap("key:escape"); // back to the chart
+    cargo.fuel = 0;
+    ASSERT_TRUE(chart->select(home));
+    session.tap("key:return");
+    EXPECT_EQ(world.get<games::location>(player).system, far);
+    EXPECT_EQ(session.screens().size(), 2u);
 }

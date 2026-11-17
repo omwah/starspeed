@@ -205,6 +205,11 @@ screen_action starmap_screen::update(screen_context& ctx) {
     if (ctx.input.pressed("ui.back"))
         return screen_action::pop();
     if (ctx.input.pressed("ui.select") && !systems_.empty() && open_) {
+        if (travel_) {
+            status_ = travel_(systems_[selected_]);
+            if (!status_.empty())
+                return screen_action::none();
+        }
         if (auto next = open_(systems_[selected_]))
             return screen_action::push(std::move(next));
     }
@@ -238,6 +243,8 @@ void starmap_screen::draw(screen_context& ctx) {
         draw_text(ctx, 14, 164, s.name, ctx.colors.highlight);
         draw_text(ctx, 14, 175, race_name(env_.strings, s.race) + "  " + kind_label(s.kind),
                   ctx.colors.text);
+        if (info_)
+            draw_text(ctx, 170, 164, info_(systems_[selected_]), ctx.colors.text);
     }
     draw_text(ctx, 14, 188,
               status_.empty() ? "ARROWS MOVE   ENTER OPEN   F5 SAVE   ESC BACK" : status_,

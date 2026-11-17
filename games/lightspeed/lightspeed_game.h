@@ -86,6 +86,10 @@ private:
     std::unique_ptr<ui::screen> make_chart();
     ending_state ending_state_of_world() const;
     bool expedition_complete() const;
+    int journey_distance(entt::entity to) const;
+    std::string journey_line(entt::entity to) const;
+    /// Flies the ship to a system, burning fuel and taking time; returns why not, or empty.
+    std::string travel_to(entt::entity to);
     std::unique_ptr<ui::screen> make_conversation(int race);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,

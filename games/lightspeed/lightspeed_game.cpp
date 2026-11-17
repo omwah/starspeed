@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
+#include "games/lightspeed/travel.h"
 #include <cstdio>
 
 #include "formats/original/bin.h"
@@ -908,10 +909,58 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
                 });
         },
         [this] { (void)save_game(); });
+    chart->set_travel(
+        [this](entt::entity to) { return travel_to(to); },
+        [this](entt::entity to) { return journey_line(to); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
         return expedition_complete() ? make_ending() : nullptr;
     });
     return chart;
+}
+
+// The journey to a system: how far it is and what the drive burns (the whole distance's cost is
+// what the chart shows; the ship burns each leg's, which can differ by a rounding).
+int lightspeed_game::journey_distance(entt::entity to) const {
+    for (const auto p : world_.view<player_tag, location>()) {
+        const auto from = world_.get<location>(p).system;
+        if (from == entt::null || from == to)
+            return 0;
+        const auto& a = world_.get<star_system_info>(from);
+        const auto& b = world_.get<star_system_info>(to);
+        return system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+    }
+    return 0;
+}
+
+std::string lightspeed_game::journey_line(entt::entity to) const {
+    int fuel = 0;
+    for (const auto e : world_.view<trade::ship_cargo>())
+        fuel = world_.get<trade::ship_cargo>(e).fuel;
+    return "FUEL " + std::to_string(fuel) + "  COST " +
+           std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
+}
+
+std::string lightspeed_game::travel_to(entt::entity to) {
+    const int distance = journey_distance(to);
+    if (distance == 0)
+        return {}; // (already there)
+    const int working = player_ship_.working_in_fourth_group();
+    int burn = 0, time = 0;
+    for (const int leg : journey_legs(distance)) {
+        burn += spindrive_fuel(leg, working);
+        time += leg;
+    }
+    for (const auto e : world_.view<trade::ship_cargo>()) {
+        auto& cargo = world_.get<trade::ship_cargo>(e);
+        if (burn > cargo.fuel)
+            return "NOT ENOUGH FUEL";
+        cargo.fuel -= burn;
+    }
+    for (const auto p : world_.view<player_tag, location>()) {
+        world_.get<location>(p).system = to;
+        world_.get<variables>(p).values["score.total"] += time; // (the time the expedition takes)
+    }
+    return {};
 }
 
 // The game is won when the hold has each of the four resources up to the cluster's goal (5 in the

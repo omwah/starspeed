@@ -95,6 +95,15 @@ public:
     /// Once that screen is gone the chart leaves too.
     void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
 
+    /// Travel to the selected system: given it, returns why the ship cannot go (shown on the chart)
+    /// or an empty string once it has gone (the system then opens). `info` gives the line shown
+    /// for the selected system (the fuel it would cost).
+    void set_travel(std::function<std::string(entt::entity)> travel,
+                    std::function<std::string(entt::entity)> info) {
+        travel_ = std::move(travel);
+        info_ = std::move(info);
+    }
+
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
     /// chart.
@@ -109,6 +118,7 @@ private:
     open_system open_;
     std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
+    std::function<std::string(entt::entity)> travel_, info_;
     bool ended_ = false;
     std::size_t selected_ = 0;
     int min_x_ = 0, max_x_ = 1, min_y_ = 0, max_y_ = 1;
