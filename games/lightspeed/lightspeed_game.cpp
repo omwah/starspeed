@@ -212,6 +212,14 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("races.second_names"); words && !words->empty())
         second_names_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.talk_words"); words && !words->empty())
+        talk_words_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.cicis_words"); words && !words->empty())
+        cicis_words_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.dignee_titles"); words && !words->empty())
+        dignee_titles_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.dignee_world"); words && !words->empty())
+        dignee_world_ = split_strings((*words)[0]);
     if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty() && (*symbols)[0].size() > 2)
         brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
     for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
@@ -1641,15 +1649,64 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
                 return make_trade(race);
             return nullptr;
         });
-    if (current_cluster_ == 2 && race == 9)
-        talk->set_insert([this, player](int node) {
+    if (current_cluster_ == 2) {
+        // What the "%s" of a second-cluster conversation stands for: the words the original sets
+        // into the text as the node is called.
+        const auto word = [](const std::vector<std::string>& words, std::size_t i) {
+            return i < words.size() ? words[i] : std::string();
+        };
+        if (race == 9) {
             // (The nodes that speak of the race the Athdalde named.)
-            if (node != 1 && node != 9)
-                return std::string();
-            const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("named_race");
-            return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
-        });
+            talk->set_insert([this, player](int node) {
+                if (node != 1 && node != 9)
+                    return std::string();
+                const auto& v = world_.get<variables>(player).values;
+                const auto at = v.find("named_race");
+                return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+            });
+        } else if (race == 2) {
+            // The Broodmasters' end of an alliance: the word set by their standing with the ship.
+            talk->set_insert([this, player, word](int node) {
+                if (node != 9)
+                    return std::string();
+                race_bytes bytes(world_.get<variables>(player).values);
+                const int kind = bytes.get(race_record(2, 0));
+                return kind == 1 ? word(talk_words_, 0) : kind == 2 ? word(talk_words_, 1) : std::string();
+            });
+        } else if (race == 3) {
+            // The Cicisbeo's word of the race the ship has been in touch with (the Halicot, else the Monad).
+            talk->set_insert([this, player, word](int node) {
+                if (node != 15)
+                    return std::string();
+                race_bytes bytes(world_.get<variables>(player).values);
+                return bytes.get(race_record(3, 7)) != 0   ? word(cicis_words_, 1)
+                       : bytes.get(race_record(3, 10)) != 0 ? word(cicis_words_, 0)
+                                                           : std::string();
+            });
+        } else if (race == 12) {
+            // The number of worlds the Broodmasters hold above the Dacians.
+            talk->set_insert([this](int node) {
+                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12)) : std::string();
+            });
+        } else if (race == 13) {
+            // The Dignee take a title as the talk begins (the homeworld's ruler is always the
+            // Potentate Supreme), and name a world.
+            int row = 0; // the header byte of the system the ship is at
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at))
+                    row = world_.get<star_system_info>(at).header_fields[1];
+            }
+            std::string title;
+            if (row == 0x16)
+                title = word(dignee_titles_, 0);
+            else
+                title = word(dignee_titles_, 1 + static_cast<std::size_t>(rng_.next15()) % 3);
+            talk->set_insert([title, world = word(dignee_world_, 0)](int node) {
+                return node == 13 ? world : (node <= 7 || node == 10) ? title : std::string();
+            });
+        }
+    }
     // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
     // effect stops it when the conversation is left.
     constexpr int race_tune_base = 28, stop_tune = 1;

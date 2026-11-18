@@ -115,6 +115,7 @@ private:
     void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
     std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take
+    std::vector<std::string> talk_words_, cicis_words_, dignee_titles_, dignee_world_;
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
     std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or

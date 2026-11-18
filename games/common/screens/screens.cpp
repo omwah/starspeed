@@ -534,10 +534,14 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
 }
 
 std::string conversation_screen::inserted(std::string text) const {
-    const auto at = text.find("%s");
+    auto at = text.find("%s");
     if (at == std::string::npos || !insert_ || runner_.node() < 0)
         return text;
-    return text.replace(at, 2, insert_(runner_.node()));
+    // (The original sets the same word at every "%s" of the text.)
+    const auto word = insert_(runner_.node());
+    for (; at != std::string::npos; at = text.find("%s", at + word.size()))
+        text.replace(at, 2, word);
+    return text;
 }
 
 void conversation_screen::rebuild_menu() {

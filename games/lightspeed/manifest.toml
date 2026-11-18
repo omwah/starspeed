@@ -393,3 +393,30 @@ id = "races.second_names"
 offset = 0x5112
 count = 1
 stride = 0x96
+
+# Words the second cluster's conversations set into their text (where it has a "%s"): what the
+# Broodmasters' end of the alliance is called, the world the Cicisbeo name, the titles the Dignee
+# take, and the world they name.
+[[blob_table]]
+id = "races.talk_words"
+offset = 0x8126
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "races.cicis_words"
+offset = 0x8165
+count = 1
+stride = 0xE
+
+[[blob_table]]
+id = "races.dignee_titles"
+offset = 0x81E6
+count = 1
+stride = 0x2B
+
+[[blob_table]]
+id = "races.dignee_world"
+offset = 0x821A
+count = 1
+stride = 0x14
