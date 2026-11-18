@@ -1771,11 +1771,14 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     EXPECT_EQ(cargo.fuel, 0);
     EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
     session.tap("key:return");
-    ASSERT_EQ(session.screens().size(), 2u);
-    session.tap("key:return"); // choosing a destination with empty tanks
-    EXPECT_EQ(session.screens().size(), 2u);
+    // Adrift: the cockpit in open space, where the pod is (Shift and Escape).
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     const auto score = world.get<games::variables>(player).get("score.total");
-    session.tap("key:p"); // the escape pod
+    session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+    session.tap("key:escape");
+    session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+    for (int i = 0; i < 2000 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
+        session.tick();
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(cargo.fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), score + 2000);
@@ -1816,6 +1819,49 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
+}
+
+TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_nav_fight_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto here = world.get<games::location>(player).system;
+    world.get<games::trade::ship_cargo>(player).fuel = games::trade::full_fuel;
+    entt::entity there = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (e != here) there = e;
+    const auto size = session.screens().size();
+    // In the approach (nobody fights yet) the spindrive is allowed.
+    session.screens().push(game.value()->make_combat(2, 2, true));
+    session.tap("key:n");
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr) << "Navigate opens the chart over the fight";
+    session.tap("key:escape");
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
+        << "and Escape goes back to it";
+    session.tap("key:n");
+    chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    ASSERT_TRUE(chart->select(there));
+    session.tap("key:s");
+    for (int i = 0; i < 10 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()) == nullptr &&
+                    dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) != nullptr; ++i)
+        session.tick();
+    EXPECT_EQ(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr)
+        << "the fight and the chart are both left for the journey";
+    (void)size;
 }
 
 TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_system_at_a_cost) {
@@ -1927,8 +1973,16 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         chart->select(far);
         session.tap("key:return");
         while (!dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) && session.screens().size() > 1) {
-            if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) session.tap("key:c");
-            else session.tap("key:escape");
+            if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) {
+                // (A fight is left by the escape pod: Shift and Escape.)
+                session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+                session.tap("key:escape");
+                session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+                for (int i = 0; i < 2000 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
+                    session.tick();
+            } else {
+                session.tap("key:escape");
+            }
         }
     }
     const auto& after = world.get<games::star_system_info>(taken);

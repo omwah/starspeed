@@ -71,7 +71,7 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get()}),
+              assets_.empty ? 0 : assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get()}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
@@ -136,7 +136,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     world_.salvage = assets_.salvage;
     if (assets_.approach)
         world_.phase = 0;
-    assets_.race->spawn_encounter(world_, assets_.level);
+    if (!assets_.empty)
+        assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
     choose_next_target();
@@ -379,6 +380,8 @@ screen_action combat_screen::update(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
         } else {
             palette_.restore(ctx.renderer);
+            if (assets_.on_end)
+                assets_.on_end(ship_, missiles_, won_);
             auto next = emergency ? assets_.on_emergency(ship_, missiles_, rng_)
                                   : assets_.on_spindrive(ship_, missiles_);
             if (next)
@@ -386,7 +389,27 @@ screen_action combat_screen::update(screen_context& ctx) {
             return screen_action::pop();
         }
     }
-    if (in.pressed("flight.chart") || over_) {
+    // The star chart (Navigate) is over the fight; a destination chosen there and the spindrive
+    // asked for ends it.
+    if (departure_ && *departure_ != 0) {
+        const bool emergency = *departure_ == 2;
+        departure_.reset();
+        palette_.restore(ctx.renderer);
+        if (assets_.on_end)
+            assets_.on_end(ship_, missiles_, won_);
+        auto next = emergency ? assets_.on_emergency(ship_, missiles_, rng_)
+                              : assets_.on_spindrive(ship_, missiles_);
+        if (next)
+            return screen_action::replace(std::move(next));
+        return screen_action::pop();
+    }
+    if (in.pressed("flight.navigate") && assets_.on_navigate && pod_phase_ < 0) {
+        auto nav = assets_.on_navigate(ship_, world_.phase == 2);
+        departure_ = nav.departure;
+        if (nav.chart)
+            return screen_action::push(std::move(nav.chart));
+    }
+    if (over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, missiles_, won_);
@@ -1166,12 +1189,12 @@ void combat_screen::draw_scene(screen_context& ctx) {
               palette_.text);
     if (won_)
         draw_text(ctx, 8, view_h + 30,
-                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  C CHART"
-                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  C CHART"
-                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  C CHART",
+                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
+                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
+                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
                   palette_.text);
     else
-        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  C CHART",
+        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  N NAVIGATE",
                   palette_.dim);
 }
 

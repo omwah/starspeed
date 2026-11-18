@@ -324,6 +324,15 @@ public:
         /// the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
         std::string spindrive_in_fight;
+        /// The ship is in open space with no enemy (the cockpit of a ship adrift).
+        bool empty = false;
+        /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
+        /// spindrive is asked for from it (2 for the emergency one).
+        struct navigation {
+            std::unique_ptr<screen> chart;
+            std::shared_ptr<int> departure;
+        };
+        std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
@@ -407,6 +416,7 @@ private:
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;
     bool pod_done_ = false;
+    std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
     bool fire_ready_ = false;      ///< the fire key was let go since the view changed

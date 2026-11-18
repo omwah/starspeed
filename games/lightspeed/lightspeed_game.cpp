@@ -458,7 +458,7 @@ std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach,
-                                                         entt::entity system) {
+                                                         entt::entity system, bool empty) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
@@ -603,6 +603,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
         a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
             return emergency_spindrive(ship, missiles, rng);
+        };
+        a.empty = empty;
+        a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
+            return navigate_from_fight(ship, fighting);
         };
         a.on_spindrive = [this](const combat::ship_systems& ship, int missiles) {
             return plain_spindrive(ship, missiles);
@@ -1001,7 +1005,6 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
             chart->set_assets(std::move(a));
         }
     }
-    chart->set_escape_pod([this] { return launch_escape_pod(); });
     chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
         return expedition_complete() ? make_ending() : nullptr;
     });
@@ -1236,7 +1239,11 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             cargo.fuel = 0;
             journey_.active = false;
             world_.get<location>(player).system = entt::null;
-            return std::make_unique<screens::alert_screen>(travel_words(8), 4 * 70, nullptr, nullptr);
+            // (Adrift: the cockpit, in open space, where the escape pod is.)
+            auto cockpit = [this]() -> std::unique_ptr<ui::screen> {
+                return make_combat(2, 2, false, entt::null, true);
+            };
+            return std::make_unique<screens::alert_screen>(travel_words(8), 4 * 70, cockpit, cockpit);
         }
         cargo.fuel -= burn;
         if (k >= stages) {
@@ -1540,12 +1547,40 @@ void lightspeed_game::visit_home() {
     vars["time.since_home"] = 0;
 }
 
-std::string lightspeed_game::launch_escape_pod() {
-    const auto player = ensure_player(world_);
-    const auto& cargo = world_.get<trade::ship_cargo>(player);
-    if (cargo.fuel > 0 || world_.get<location>(player).system != entt::null)
-        return {}; // (only a ship stranded in space has need of it)
-    return bring_pod_home() ? "A NEW SHIP WAITS AT THE HOME BASE" : std::string();
+// The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
+// each refused for the reasons the original gives; the destination chosen is the ship's.
+namespace {
+class handoff_screen final : public ui::screen {
+public:
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
+    void draw(ui::screen_context&) override {}
+};
+} // namespace
+
+screens::combat_screen::assets::navigation lightspeed_game::navigate_from_fight(
+    const combat::ship_systems& ship, bool fighting) {
+    auto go = std::make_shared<int>(0);
+    auto chart = make_chart();
+    auto* map = static_cast<screens::starmap_screen*>(chart.get());
+    const auto asking = [this, ship, fighting, go](bool emergency) {
+        return [this, ship, fighting, go, emergency](entt::entity to, std::string& refusal)
+                   -> std::unique_ptr<ui::screen> {
+            journey_.to = to;
+            auto why = emergency_refusal(ship);
+            if (why.empty() && !emergency && fighting)
+                why = travel_words(14);
+            if (!why.empty()) {
+                refusal = why;
+                return nullptr;
+            }
+            *go = emergency ? 2 : 1;
+            return std::make_unique<handoff_screen>();
+        };
+    };
+    map->set_travel(asking(false));
+    map->set_emergency(asking(true));
+    map->set_close_when([go] { return *go != 0; });
+    return {std::move(chart), go};
 }
 
 bool lightspeed_game::bring_pod_home() {

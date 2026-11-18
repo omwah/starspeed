@@ -47,6 +47,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `chart.home` | `key:h` | Chart: choose the home base |
 | `chart.drive` | `key:s`, `key:return`, `pad:south` | Chart: spindrive to the chosen system |
 | `chart.leave` | `key:escape`, `pad:east` | Chart: leave |
+| `chart.alt` | `key:left_alt`, `key:right_alt` | Chart over a fight: hold with the drive key for the emergency spindrive |
 | `trade.accept` | `key:a`, `pad:north` | Trading: settle the deal |
 | `trade.cancel` | `key:c`, `pad:west` | Trading: clear the table |
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
@@ -55,7 +56,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |
 | `flight.right` | `key:right`, `key:keypad_6` | Fight: turn right (with Shift: roll) |
 | `flight.shift` | `key:left_shift`, `key:right_shift` | Fight: hold to roll instead of turn |
-| `flight.chart` | `key:c`, `pad:east` | Fight: the star chart (it leaves the fight: choose where to go there) |
+| `flight.navigate` | `key:n`, `pad:east` | Fight: the star chart over the fight (choose where to go, S there is the spindrive, Escape goes back) |
 | `flight.alt` | `key:left_alt`, `key:right_alt` | Fight: hold with the spindrive key for the emergency spindrive |
 | `flight.fire` | `key:return`, `key:left_ctrl`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
@@ -65,7 +66,6 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
-| `game.escape_pod` | `key:p` | Chart: leave a ship that has run out of fuel in the escape pod |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |

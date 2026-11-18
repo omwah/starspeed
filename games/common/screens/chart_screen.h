@@ -67,8 +67,10 @@ public:
     using travel_fn = std::function<std::unique_ptr<screen>(entt::entity, std::string& refusal)>;
     void set_travel(travel_fn travel) { travel_ = std::move(travel); }
 
-    /// The escape pod key: launches the pod if the ship is stranded, returning what the chart says.
-    void set_escape_pod(std::function<std::string()> pod) { pod_ = std::move(pod); }
+    /// The emergency spindrive (the drive key with Alt held), asked for in the same way.
+    void set_emergency(travel_fn travel) { emergency_ = std::move(travel); }
+    /// Asked on each tick: when it says yes the chart closes (it was over a fight that is leaving).
+    void set_close_when(std::function<bool()> when) { close_when_ = std::move(when); }
 
     entt::entity selected() const { return systems_.empty() ? entt::null : systems_[selected_]; }
     /// Puts the cursor on `system` (for picking with a pointer). @return false if it is not on this
@@ -103,8 +105,8 @@ private:
     open_system open_;
     std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
-    std::function<std::string()> pod_;
-    travel_fn travel_;
+    travel_fn travel_, emergency_;
+    std::function<bool()> close_when_;
     std::function<state()> state_;
     std::function<int(entt::entity)> fuel_cost_;
     std::optional<assets> assets_;

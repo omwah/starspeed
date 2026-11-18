@@ -196,7 +196,7 @@ void starmap_screen::loop(screen_context& ctx, screen_action& action) {
 }
 
 screen_action starmap_screen::update(screen_context& ctx) {
-    if (ended_)
+    if (ended_ || (close_when_ && close_when_()))
         return screen_action::pop();
     if (end_check_) {
         if (auto last = end_check_()) {
@@ -228,10 +228,6 @@ screen_action starmap_screen::update(screen_context& ctx) {
         status_ = "GAME SAVED";
         status_ticks_ = message_seconds * 70;
     }
-    if (in.pressed("game.escape_pod") && pod_) {
-        status_ = pod_();
-        status_ticks_ = message_seconds * 70;
-    }
     if (informing_) {
         if (in.pressed("chart.next") || in.pressed("chart.right"))
             move_body(1);
@@ -249,9 +245,10 @@ screen_action starmap_screen::update(screen_context& ctx) {
                 choose(i);
     }
     if (in.pressed("chart.drive") && !systems_.empty() && open_) {
-        if (travel_) {
+        const auto& asked = in.down("chart.alt") && emergency_ ? emergency_ : travel_;
+        if (asked) {
             status_.clear();
-            if (auto journey = travel_(systems_[selected_], status_)) {
+            if (auto journey = asked(systems_[selected_], status_)) {
                 return screen_action::push(std::move(journey));
             }
             if (!status_.empty()) {

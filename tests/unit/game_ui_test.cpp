@@ -209,7 +209,7 @@ TEST(controls, the_controls_page_lists_what_the_program_does) {
 
 TEST(controls, the_mouse_buttons_do_not_leave_a_fight) {
     const auto b = default_bindings();
-    for (const auto& code : b.codes("flight.chart"))
+    for (const auto& code : b.codes("flight.navigate"))
         EXPECT_FALSE(code.starts_with("mouse:")) << code << " would end the fight when it is clicked";
     EXPECT_TRUE(binding_conflicts(b).empty());
 }

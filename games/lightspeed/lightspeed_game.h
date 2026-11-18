@@ -65,8 +65,9 @@ public:
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
+    /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
     std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
-                                            entt::entity system = entt::null);
+                                            entt::entity system = entt::null, bool empty = false);
 
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
@@ -122,7 +123,8 @@ private:
     std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
-    std::string launch_escape_pod();
+    screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_systems& ship,
+                                                                   bool fighting);
     /// The pod's work (a new ship at the home base, for the time it takes); false if there is no home.
     bool bring_pod_home();
     combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
