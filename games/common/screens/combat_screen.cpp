@@ -366,19 +366,27 @@ screen_action combat_screen::update(screen_context& ctx) {
             fly_missile(pod);
         }
     }
-    if (in.pressed("flight.emergency_drive") && assets_.on_emergency) {
-        const auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
+    if (in.pressed("flight.spindrive") &&
+        (in.down("flight.alt") ? static_cast<bool>(assets_.on_emergency) : static_cast<bool>(assets_.on_spindrive))) {
+        // S is the spindrive, Alt-S the emergency one (the refusals are the same; the plain one is also
+        // refused while the enemy is fighting).
+        const bool emergency = in.down("flight.alt");
+        auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
+        if (refusal.empty() && !emergency && world_.phase == 2)
+            refusal = assets_.spindrive_in_fight;
         if (!refusal.empty()) {
             banner_ = refusal;
             banner_clock_ = banner_seconds * 15;
         } else {
             palette_.restore(ctx.renderer);
-            if (auto next = assets_.on_emergency(ship_, missiles_, rng_))
+            auto next = emergency ? assets_.on_emergency(ship_, missiles_, rng_)
+                                  : assets_.on_spindrive(ship_, missiles_);
+            if (next)
                 return screen_action::replace(std::move(next));
             return screen_action::pop();
         }
     }
-    if ((in.pressed("flight.leave") && !pod_key) || over_) {
+    if (in.pressed("flight.chart") || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, missiles_, won_);
@@ -1158,12 +1166,12 @@ void combat_screen::draw_scene(screen_context& ctx) {
               palette_.text);
     if (won_)
         draw_text(ctx, 8, view_h + 30,
-                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  ESC LEAVE"
-                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  ESC LEAVE"
-                                      : "ALL ENEMY SHIPS DESTROYED  ESC LEAVE",
+                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  C CHART"
+                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  C CHART"
+                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  C CHART",
                   palette_.text);
     else
-        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  ESC LEAVE",
+        draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  C CHART",
                   palette_.dim);
 }
 

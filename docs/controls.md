@@ -55,7 +55,8 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.left` | `key:left`, `key:keypad_4` | Fight: turn left (with Shift: roll) |
 | `flight.right` | `key:right`, `key:keypad_6` | Fight: turn right (with Shift: roll) |
 | `flight.shift` | `key:left_shift`, `key:right_shift` | Fight: hold to roll instead of turn |
-| `flight.leave` | `key:escape`, `pad:east` | Fight: break off and leave it |
+| `flight.chart` | `key:c`, `pad:east` | Fight: the star chart (it leaves the fight: choose where to go there) |
+| `flight.alt` | `key:left_alt`, `key:right_alt` | Fight: hold with the spindrive key for the emergency spindrive |
 | `flight.fire` | `key:return`, `key:left_ctrl`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
 | `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) |
@@ -66,7 +67,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
 | `game.escape_pod` | `key:p` | Chart: leave a ship that has run out of fuel in the escape pod |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
-| `flight.emergency_drive` | `key:e` | Fight: emergency spindrive (out of the fight to the chosen system, at a cost in components) |
+| `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
 | `flight.throttle_full` | `key:+` | Fight: full throttle |
 | `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |

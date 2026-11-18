@@ -35,7 +35,8 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.left", {"key:left", "key:keypad_4"}, "Fight: turn left (with Shift: roll)", 1},
         {"flight.right", {"key:right", "key:keypad_6"}, "Fight: turn right (with Shift: roll)", 1},
         {"flight.shift", {"key:left_shift", "key:right_shift"}, "Fight: hold to roll instead of turn", 1},
-        {"flight.leave", {"key:escape", "pad:east"}, "Fight: break off and leave it", 1},
+        {"flight.chart", {"key:c", "pad:east"}, "Fight: the star chart (it leaves the fight: choose where to go there)", 1},
+        {"flight.alt", {"key:left_alt", "key:right_alt"}, "Fight: hold with the spindrive key for the emergency spindrive", 1},
         {"flight.fire", {"key:return", "key:left_ctrl", "pad:south", "mouse:left"},
          "Fight: fire the main gun, the turret's barrels or a fighter's blasters", 1},
         {"flight.view_next", {"key:space"}, "Fight: the next view: blaster turret, each craft in flight, then the ship", 1},
@@ -47,7 +48,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
         {"game.escape_pod", {"key:p"}, "Chart: leave a ship that has run out of fuel in the escape pod", 2},
         {"flight.escape_pod", {"key:escape"}, "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one)", 1},
-        {"flight.emergency_drive", {"key:e"}, "Fight: emergency spindrive (out of the fight to the chosen system, at a cost in components)", 1},
+        {"flight.spindrive", {"key:s"}, "Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components)", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle", 1},
         {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},
@@ -79,10 +80,6 @@ std::vector<std::string> binding_conflicts(const input::bindings& b) {
             const int wa = where.count(a->first) ? where[a->first] : 3;
             const int wc = where.count(c->first) ? where[c->first] : 3;
             if ((wa & wc) == 0)
-                continue;
-            // (The pod is Escape with Shift held, the way out of the fight Escape alone.)
-            if ((a->first == "flight.escape_pod" && c->first == "flight.leave") ||
-                (a->first == "flight.leave" && c->first == "flight.escape_pod"))
                 continue;
             for (const auto& code : a->second)
                 if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())

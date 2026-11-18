@@ -604,6 +604,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
             return emergency_spindrive(ship, missiles, rng);
         };
+        a.on_spindrive = [this](const combat::ship_systems& ship, int missiles) {
+            return plain_spindrive(ship, missiles);
+        };
+        a.spindrive_in_fight = travel_words(14);
         a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
                                                bool won) {
             player_ship_ = ship;
@@ -1177,6 +1181,15 @@ std::string lightspeed_game::emergency_refusal(const combat::ship_systems& ship)
         if (world_.get<trade::ship_cargo>(e).fuel <= 0)
             return travel_words(13);
     return {};
+}
+
+// Out of the fight on the drive: on to the chosen system.
+std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_systems& ship, int missiles) {
+    player_ship_ = ship;
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        world_.get<trade::ship_cargo>(entity).missiles = missiles;
+    begin_journey(journey_.to);
+    return fly_on();
 }
 
 // Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.

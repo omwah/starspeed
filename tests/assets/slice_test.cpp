@@ -1857,7 +1857,9 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
             continue;
         done = true;
         const auto size = session.screens().size();
-        session.tap("key:e"); // the emergency spindrive
+        session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+        session.tap("key:s"); // the emergency spindrive (Alt and S)
+        session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
         auto* lost = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
         ASSERT_NE(lost, nullptr);
         EXPECT_NE(lost->text().find("(a line of the game)"), std::string::npos) << lost->text();
@@ -1925,7 +1927,7 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         chart->select(far);
         session.tap("key:return");
         while (!dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) && session.screens().size() > 1) {
-            if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) session.tap("key:escape");
+            if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) session.tap("key:c");
             else session.tap("key:escape");
         }
     }

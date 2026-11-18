@@ -320,6 +320,10 @@ public:
         std::function<std::string(const combat::ship_systems&)> emergency_refusal;
         std::function<std::unique_ptr<screen>(combat::ship_systems&, int missiles, core::rng&)>
             on_emergency;
+        /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
+        /// the store; and what it says when the enemy is still fighting.
+        std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
+        std::string spindrive_in_fight;
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
