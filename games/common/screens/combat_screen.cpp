@@ -354,7 +354,9 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (assets_.cockpit)
         blink_.step();
-    if (in.pressed("flight.escape_pod") && assets_.on_pod && pod_phase_ < 0) {
+    // (The original's pod key is Escape with a Shift held.)
+    const bool pod_key = in.pressed("flight.escape_pod") && in.down("flight.shift");
+    if (pod_key && assets_.on_pod && pod_phase_ < 0) {
         // The pod needs a home base to go to; it leaves the ship and is flown for a moment.
         const auto refusal = assets_.pod_refusal ? assets_.pod_refusal() : std::string();
         if (!refusal.empty()) {
@@ -376,7 +378,7 @@ screen_action combat_screen::update(screen_context& ctx) {
             return screen_action::pop();
         }
     }
-    if (in.pressed("flight.leave") || over_) {
+    if ((in.pressed("flight.leave") && !pod_key) || over_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, missiles_, won_);

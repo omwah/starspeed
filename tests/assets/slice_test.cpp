@@ -1806,7 +1806,9 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     ASSERT_NE(fight, nullptr);
     session.screens().push(std::move(fight));
     const auto size = session.screens().size();
-    session.tap("key:p");
+    session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+    session.tap("key:escape");
+    session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
     EXPECT_EQ(session.screens().size(), size) << "the pod flies a while before the fight is left";
     for (int i = 0; i < 2000 && session.screens().size() == size; ++i)
         session.tick();

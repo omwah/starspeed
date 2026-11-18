@@ -46,7 +46,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.match_speed", {"key:m"}, "Fight: a craft flown goes as fast as what is in its sights", 1},
         {"flight.target_next", {"key:t"}, "Fight: choose the next enemy ship as the target", 1},
         {"game.escape_pod", {"key:p"}, "Chart: leave a ship that has run out of fuel in the escape pod", 2},
-        {"flight.escape_pod", {"key:p"}, "Fight: abandon the ship in the escape pod (it takes you home to a new one)", 1},
+        {"flight.escape_pod", {"key:escape"}, "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one)", 1},
         {"flight.emergency_drive", {"key:e"}, "Fight: emergency spindrive (out of the fight to the chosen system, at a cost in components)", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle", 1},
@@ -79,6 +79,10 @@ std::vector<std::string> binding_conflicts(const input::bindings& b) {
             const int wa = where.count(a->first) ? where[a->first] : 3;
             const int wc = where.count(c->first) ? where[c->first] : 3;
             if ((wa & wc) == 0)
+                continue;
+            // (The pod is Escape with Shift held, the way out of the fight Escape alone.)
+            if ((a->first == "flight.escape_pod" && c->first == "flight.leave") ||
+                (a->first == "flight.leave" && c->first == "flight.escape_pod"))
                 continue;
             for (const auto& code : a->second)
                 if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
