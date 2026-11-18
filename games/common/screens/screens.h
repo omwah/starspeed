@@ -313,6 +313,8 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// Why the pod cannot be launched (empty if it can).
+        std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
         /// (damages the ship, which it is given to change) and the screen it leads to.
         std::function<std::string(const combat::ship_systems&)> emergency_refusal;
@@ -342,6 +344,10 @@ public:
 
 private:
     void frame();
+    /// What the game's clock does between frames, and the sounds it asked for.
+    void run_clock(screen_context& ctx);
+    /// A frame of the pod's end (the ship's world stands still, the pod goes on).
+    void pod_frame();
     void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
     void draw_target_bracket(render::renderer& r, const render::view& window, int cx, int cy);
     /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
@@ -393,6 +399,10 @@ private:
     std::vector<std::uint8_t> missile_panel_;
     int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
     int flash_clock_ = 0;
+    /// The pod's end: 0 to 2 are the three stretches of it (3, 7 and 3 times the frame ticks of
+    /// frames), -1 when it has not begun; `pod_done_` when it has run out.
+    int pod_phase_ = -1, pod_frames_ = 0;
+    bool pod_done_ = false;
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
     bool fire_ready_ = false;      ///< the fire key was let go since the view changed

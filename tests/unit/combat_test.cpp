@@ -323,6 +323,26 @@ TEST(combat, a_missile_leaves_from_under_the_ship_and_a_fighter_does_no_damage_b
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(fighter)].speed, 200);
 }
 
+TEST(combat, the_escape_pod_flies_for_twice_the_frame_ticks_and_then_says_so) {
+    fixture f;
+    const int pod = f.w.launch_pod();
+    ASSERT_GT(pod, 1);
+    const auto& o = f.w.objects[static_cast<std::size_t>(pod)];
+    EXPECT_EQ(o.state(), 0x104);
+    EXPECT_EQ(o.speed, 200);
+    EXPECT_EQ(o.hull, 1);
+    const int frames = f.w.env().frame_ticks * 2;
+    f.w.events.clear();
+    for (int i = 0; i < frames - 1; ++i)
+        f.w.think_all();
+    EXPECT_TRUE(std::none_of(f.w.events.begin(), f.w.events.end(),
+                             [](const event& e) { return e.what == event::kind::pod_ready; }));
+    f.w.think_all();
+    EXPECT_TRUE(std::any_of(f.w.events.begin(), f.w.events.end(), [pod](const event& e) {
+        return e.what == event::kind::pod_ready && e.value == pod;
+    }));
+}
+
 TEST(combat, the_turret_is_a_part_of_the_ship_that_keeps_its_own_angles_while_it_is_looked_from) {
     fixture f;
     auto& ship = f.w.objects[0];

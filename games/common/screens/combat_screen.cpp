@@ -172,6 +172,9 @@ void combat_screen::frame() {
         flown.heading = look.heading, flown.pitch = look.pitch, flown.roll = look.roll;
     }
 
+    if (pod_phase_ >= 0) {
+        pod_frame();
+    } else {
     world_.shield_front = ship_.shield_front();
     world_.shield_back = ship_.shield_back();
     world_.approach.power = ship_.power_capacity() > 0;
@@ -197,6 +200,13 @@ void combat_screen::frame() {
         switch (e.what) {
         case combat::event::kind::sound:
             cues_.push_back(e.value);
+            break;
+        case combat::event::kind::pod_ready:
+            // The pod's time is up: a rush at speed 170 with the sounds of the leaving.
+            pod_phase_ = 0, pod_frames_ = 0;
+            cues_.push_back(0x10);
+            world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed = 0xaa;
+            missile_throttle_.target = 0xaa;
             break;
         case combat::event::kind::view_lost:
             leave_missile();
@@ -264,6 +274,7 @@ void combat_screen::frame() {
     }
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
+    }
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).
     {
@@ -343,10 +354,15 @@ screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (assets_.cockpit)
         blink_.step();
-    if (in.pressed("flight.escape_pod") && assets_.on_pod) {
-        palette_.restore(ctx.renderer);
-        assets_.on_pod();
-        return screen_action::pop();
+    if (in.pressed("flight.escape_pod") && assets_.on_pod && pod_phase_ < 0) {
+        // The pod needs a home base to go to; it leaves the ship and is flown for a moment.
+        const auto refusal = assets_.pod_refusal ? assets_.pod_refusal() : std::string();
+        if (!refusal.empty()) {
+            banner_ = refusal;
+            banner_clock_ = banner_seconds * 15;
+        } else if (const int pod = world_.launch_pod(); pod >= 0) {
+            fly_missile(pod);
+        }
     }
     if (in.pressed("flight.emergency_drive") && assets_.on_emergency) {
         const auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
@@ -368,6 +384,16 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     if (flash_clock_ > 0) {
         --flash_clock_; // the white-out: nothing moves
+        return screen_action::none();
+    }
+    if (pod_phase_ >= 0) {
+        // The pod's end takes no orders.
+        run_clock(ctx);
+        if (pod_done_) {
+            palette_.restore(ctx.renderer);
+            assets_.on_pod();
+            return screen_action::pop();
+        }
         return screen_action::none();
     }
     const int flown = world_.viewpoint;
@@ -471,6 +497,11 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (flown == 0 && in.pressed("flight.fighter"))
             launch(2);
     }
+    run_clock(ctx);
+    return screen_action::none();
+}
+
+void combat_screen::run_clock(screen_context& ctx) {
     // The game's clock misses one simulation tick in seven.
     if (++clock_skip_ >= ticks_per_skip)
         clock_skip_ = 0;
@@ -481,7 +512,23 @@ screen_action combat_screen::update(screen_context& ctx) {
     for (const int cue : cues_)
         ctx.play(cue);
     cues_.clear();
-    return screen_action::none();
+}
+
+void combat_screen::pod_frame() {
+    // Three stretches of frames, each with its sound; the last slows the pod. The world stands
+    // still (only the stars and the pod's speed go on).
+    constexpr int lengths[3] = {3, 7, 3};
+    if (++pod_frames_ < lengths[pod_phase_] * ticks_per_frame)
+        return;
+    pod_frames_ = 0;
+    if (++pod_phase_ == 3) {
+        pod_done_ = true;
+        pod_phase_ = 2;
+        return;
+    }
+    cues_.push_back(pod_phase_ == 1 ? 0x11 : 0x12);
+    if (pod_phase_ == 2)
+        missile_throttle_.target = 10;
 }
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {

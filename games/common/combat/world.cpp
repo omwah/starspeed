@@ -385,6 +385,29 @@ int world::launch_missile(int type, int target) {
     return n;
 }
 
+int world::launch_pod() {
+    const int n = allocate();
+    if (n < 0)
+        return -1;
+    auto& m = objects[static_cast<std::size_t>(n)];
+    const auto& p = objects[0];
+    m.want_yaw = m.want_pitch = 0;
+    m.heading = p.heading, m.pitch = p.pitch, m.roll = p.roll;
+    const auto matrix = flight::matrix_from_angles(
+        *env_.math, p.heading, static_cast<u16>(0 - p.pitch), static_cast<u16>(0 - p.roll));
+    const auto off = rotate_offset(matrix, 0, 0, w(-(env_.move_ticks * 5 + 0x50)));
+    m.x = m.previous_x = w(p.x + off.x);
+    m.y = m.previous_y = w(p.y + off.y);
+    m.z = m.previous_z = w(p.z + off.z);
+    m.speed = m.top_speed = 200;
+    m.radius = m.hull = 1;
+    m.model = 0;
+    m.set_state(0x104);
+    m.timer = static_cast<std::int16_t>(env_.frame_ticks << 1);
+    emit(event::kind::sound, 5);
+    return n;
+}
+
 int world::fire_main_gun(int damage) {
     const int n = allocate();
     if (n < 0)
@@ -564,6 +587,10 @@ void world::think_all() {
                 shot_step(i);
             } else if (o.category >= 3 && o.owner >= 2 && enemy_ai) {
                 enemy_ai(*this, i);
+            } else if (o.category == 4 && o.owner == 1) {
+                // The escape pod: when its time runs out the way home begins.
+                if (--o.timer == 0)
+                    emit(event::kind::pod_ready, i);
             }
         } else {
             // Being destroyed: the explosion counts down and goes.

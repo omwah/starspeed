@@ -420,3 +420,10 @@ id = "races.dignee_world"
 offset = 0x821A
 count = 1
 stride = 0x14
+
+# What the escape pod key says when the home base is gone.
+[[blob_table]]
+id = "combat.pod_needs_home"
+offset = 0x7C06
+count = 1
+stride = 0x20

@@ -1807,6 +1807,9 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     session.screens().push(std::move(fight));
     const auto size = session.screens().size();
     session.tap("key:p");
+    EXPECT_EQ(session.screens().size(), size) << "the pod flies a while before the fight is left";
+    for (int i = 0; i < 2000 && session.screens().size() == size; ++i)
+        session.tick();
     EXPECT_EQ(session.screens().size(), size - 1);
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);

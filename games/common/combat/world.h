@@ -24,7 +24,8 @@ struct event {
         loot,        ///< salvage from the end of the fight (value: the item, 0..16)
         surrendered, ///< the player met a demand: the fight is over (value: components given up)
         view_lost,   ///< the missile the player was flying is gone: back to the ship
-        missile_struck ///< the missile the player was flying hit a ship (it is gone from the view)
+        missile_struck, ///< the missile the player was flying hit a ship (it is gone from the view)
+        pod_ready       ///< the escape pod has flown its time (value: its object)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -100,6 +101,11 @@ public:
     /// ammunition. At most four unguided weapons may be in flight; a fifth is not made.
     /// @return the new object's index, or -1 if none was made.
     int launch_missile(int type, int target);
+
+    /// The escape pod leaves the ship (it goes from under it, as a kamikaze does) and flies for
+    /// twice the frame ticks, then an event `pod_ready` says its time is up.
+    /// @return the pod's index, or -1 if none was made.
+    int launch_pod();
 
     /// One bolt of the cannon or the blasters (`side` picks the barrel as in `fire_cannon`).
     void fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life);

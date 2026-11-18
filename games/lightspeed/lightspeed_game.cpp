@@ -212,6 +212,11 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("races.second_names"); words && !words->empty())
         second_names_ = split_strings((*words)[0]);
+    if (const auto* words = blob("combat.pod_needs_home"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            pod_home_text_ = parts[0];
+    }
     if (const auto* words = blob("races.talk_words"); words && !words->empty())
         talk_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.cicis_words"); words && !words->empty())
@@ -589,6 +594,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
         a.on_pod = [this] { bring_pod_home(); };
+        a.pod_refusal = [this] {
+            for (const auto e : world_.view<star_system_info>())
+                if (world_.get<star_system_info>(e).race == 1)
+                    return std::string();
+            return pod_home_text_;
+        };
         a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
         a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
             return emergency_spindrive(ship, missiles, rng);
