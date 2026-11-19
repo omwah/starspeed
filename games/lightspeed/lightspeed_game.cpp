@@ -618,6 +618,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.probe_launched = probe_launched_text_;
         // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
         a.probe_reply = [this] { return probe_no_reply_text_; };
+        // Arriving at a system (an empty cockpit near it) the probe reads it.
+        if (empty && system != entt::null)
+            a.probe_system = [this, system] { return make_system_screen(system); };
         a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
             return navigate_from_fight(ship, fighting);
         };
@@ -1266,6 +1269,10 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             world_.get<location>(player).system = journey_.to;
             if (target.race == 1)
                 visit_home();
+            // Near the system, in the cockpit: the probe reads it (the home base opens at once).
+            if (target.race != 1)
+                if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
+                    return cockpit;
             return make_system_screen(journey_.to);
         }
         journey_.at = journey_step(journey_.at, destination, stages, k);

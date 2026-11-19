@@ -210,8 +210,10 @@ void combat_screen::frame() {
             missile_throttle_.target = 0xaa;
             break;
         case combat::event::kind::probe_ready:
-            // The probe's time is up: what it found is said.
-            if (assets_.probe_reply)
+            // The probe's time is up: a system in reach opens; otherwise what it found is said.
+            if (assets_.probe_system)
+                probe_next_ = assets_.probe_system();
+            if (!probe_next_ && assets_.probe_reply)
                 if (auto line = assets_.probe_reply(); !line.empty()) {
                     banner_ = std::move(line);
                     banner_clock_ = banner_seconds * 15;
@@ -415,6 +417,12 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (next)
             return screen_action::replace(std::move(next));
         return screen_action::pop();
+    }
+    if (probe_next_) {
+        palette_.restore(ctx.renderer);
+        if (assets_.on_end)
+            assets_.on_end(ship_, missiles_, won_);
+        return screen_action::replace(std::move(probe_next_));
     }
     if (in.pressed("flight.navigate") && assets_.on_navigate && pod_phase_ < 0) {
         auto nav = assets_.on_navigate(ship_, world_.phase == 2);

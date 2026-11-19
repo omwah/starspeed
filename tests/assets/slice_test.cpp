@@ -235,6 +235,15 @@ bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
     return chart->select(target);
 }
 
+// Arriving at a system leaves the ship in its cockpit; the probe (P) reads the system.
+void read_by_probe(games::session& session) {
+    if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
+        return;
+    session.tap("key:p");
+    for (int i = 0; i < 600 && !dynamic_cast<games::screens::system_screen*>(session.screens().top()); ++i)
+        session.tick();
+}
+
 } // namespace
 
 TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a_save) {
@@ -260,7 +269,8 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     EXPECT_EQ(start.fuel, games::trade::full_fuel);
 
     ASSERT_TRUE(go_to(session, *game.value(), "BROODMASTER HOME"));
-    session.tap("key:return"); // the system page
+    session.tap("key:return"); // the way there, then the probe reads the system
+    read_by_probe(session);
     ASSERT_EQ(session.screens().size(), 3u);
     session.tap("key:down"); // the cursor starts on TALK: move to TRADE
     session.tap("key:return");
@@ -1633,7 +1643,10 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     EXPECT_EQ(world.get<games::location>(player).system, far);
     EXPECT_LT(cargo.fuel, fuel);
     EXPECT_GT(world.get<games::variables>(player).get("score.total"), 0);
-    EXPECT_EQ(session.screens().size(), 3u) << "the system opens on arrival";
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
+        << "the ship is in its cockpit near the system on arrival";
+    read_by_probe(session);
+    EXPECT_EQ(session.screens().size(), 3u) << "the probe opens the system";
     // With the tanks empty it will not go.
     session.tap("key:escape"); // back to the chart
     cargo.fuel = 0;
@@ -1704,7 +1717,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         ASSERT_TRUE(chart->select(far));
         session.tap("key:return");
         auto* top = session.screens().top();
-        if (dynamic_cast<games::screens::system_screen*>(top)) {
+        if (dynamic_cast<games::screens::combat_screen*>(top)) {
             ++arrived;
             EXPECT_EQ(world.get<games::location>(player).system, far);
             continue;
