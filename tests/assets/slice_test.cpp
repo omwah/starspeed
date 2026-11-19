@@ -1913,6 +1913,33 @@ TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_
     EXPECT_EQ(session.screens().size(), size) << "back in the cockpit";
 }
 
+TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_systems) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_ship_save_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    ASSERT_TRUE(game.value()->save_game());
+    std::ifstream in(game.value()->save_path());
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const auto doc = nlohmann::json::parse(text, nullptr, false);
+    ASSERT_TRUE(doc.contains("ship"));
+    EXPECT_EQ(doc["ship"]["space"].size(), 3u);
+    EXPECT_FALSE(doc["ship"]["raw"].empty());
+    auto again = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(again);
+    EXPECT_TRUE(again.value()->load_game());
+}
+
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

@@ -1874,6 +1874,26 @@ core::result<void> lightspeed_game::save_game() {
     header.tick = ticks_;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
+    // The ship: its fittings and damage, where it is between systems, and the system it left.
+    {
+        std::vector<entt::entity> in_file_order;
+        for (const auto e : world_.view<star_system_info>())
+            in_file_order.push_back(e);
+        std::sort(in_file_order.begin(), in_file_order.end(),
+                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        int from = -1;
+        for (std::size_t i = 0; i < in_file_order.size(); ++i)
+            if (in_file_order[i] == journey_from_)
+                from = static_cast<int>(i);
+        nlohmann::json ship;
+        ship["raw"] = std::vector<int>(player_ship_.raw.begin(), player_ship_.raw.end());
+        ship["kinds"] = std::vector<int>(player_ship_.kind_counts.begin(), player_ship_.kind_counts.end());
+        ship["spares"] = std::vector<int>(player_ship_.spares.begin(), player_ship_.spares.end());
+        ship["space"] = std::vector<int>(space_position_.begin(), space_position_.end());
+        ship["adrift"] = ship_adrift_;
+        ship["from"] = from;
+        doc["ship"] = std::move(ship);
+    }
     std::error_code ec;
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(save_path(), std::ios::binary);
@@ -1981,6 +2001,28 @@ core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() {
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);
     ticks_ = header->tick;
+    ship_adrift_ = false;
+    journey_from_ = entt::null;
+    if (const auto it = doc->find("ship"); it != doc->end() && it->is_object()) {
+        auto fill = [&](const char* key, auto& out) {
+            if (const auto f = it->find(key); f != it->end() && f->is_array() && f->size() == out.size())
+                for (std::size_t i = 0; i < out.size(); ++i)
+                    out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>((*f)[i].template get<int>());
+        };
+        fill("raw", player_ship_.raw);
+        fill("kinds", player_ship_.kind_counts);
+        fill("spares", player_ship_.spares);
+        fill("space", space_position_);
+        ship_adrift_ = it->value("adrift", false);
+        const int from = it->value("from", -1);
+        std::vector<entt::entity> in_file_order;
+        for (const auto e : world_.view<star_system_info>())
+            in_file_order.push_back(e);
+        std::sort(in_file_order.begin(), in_file_order.end(),
+                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
+            journey_from_ = in_file_order[static_cast<std::size_t>(from)];
+    }
     return make_chart();
 }
 
