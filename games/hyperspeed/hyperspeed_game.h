@@ -12,8 +12,8 @@
 
 namespace starspeed::games::hyperspeed {
 
-/// Hyperspeed (1991) as a game pack. Only the opening is done so far: the logos, which this
-/// game plays and then stops at a placeholder title.
+/// Hyperspeed (1991) as a game pack. Its opening is done up to the docking bay (the logos, the
+/// title's animation and the briefing); the game then stops at a placeholder title.
 class hyperspeed_game {
 public:
     /// Reads the game's data from `files` (which must hold a supported Hyperspeed release).
