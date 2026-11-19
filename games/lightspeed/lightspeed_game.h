@@ -45,6 +45,8 @@ public:
     /// The first screen: the title menu.
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
+    /// The star chart of the cluster (the ship's view of it).
+    std::unique_ptr<ui::screen> make_chart();
     std::unique_ptr<ui::screen> make_title_screen();
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
     /// single fight) listed, which the original's menu does not have.
@@ -110,7 +112,6 @@ public:
 
 private:
     lightspeed_game() = default;
-    std::unique_ptr<ui::screen> make_chart();
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();

@@ -1944,6 +1944,48 @@ TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_syste
     EXPECT_TRUE(again.value()->load_game());
 }
 
+// The information page of the first system made an empty one of the planet class 1, as the original's
+// chart was set (a frame of it is compared by hand: STARSPEED_SHOTS).
+TEST(lightspeed_slice, the_information_page_shows_the_star_then_the_planets) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_info_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    std::vector<entt::entity> in_file_order;
+    for (const auto e : world.view<games::star_system_info>())
+        in_file_order.push_back(e);
+    std::sort(in_file_order.begin(), in_file_order.end(),
+              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto first = in_file_order.front();
+    auto& info = world.get<games::star_system_info>(first);
+    info.race = 0;
+    // (The planets come from the per-system state the class names: the second system's.)
+    world.get<games::system_state>(first) = world.get<games::system_state>(in_file_order[1]);
+    info.trailer[1] = info.trailer[2] = 1;
+    auto chart = game.value()->make_chart();
+    auto* map = dynamic_cast<games::screens::starmap_screen*>(chart.get());
+    ASSERT_NE(map, nullptr);
+    map->show_information(first);
+    session.screens().push(std::move(chart));
+    for (int i = 0; i < 60; ++i)
+        session.tick();
+    shot(session, "info_star");
+    session.tap("key:right");
+    for (int i = 0; i < 60; ++i)
+        session.tick();
+    EXPECT_EQ(map->body(), 1);
+    shot(session, "info_planet_1");
+}
+
 TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_a_key_closes_it) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
