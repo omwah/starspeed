@@ -165,7 +165,7 @@ void starmap_screen::loop(screen_context& ctx, screen_action& action) {
         // The chosen body blinks: now and then, for one time round, it is not there.
         flash_ = blink_ == 0 && !flash_;
         if (flash_)
-            blink_ = 10;
+            blink_ = 12; // (the original counts 10 ticks of its 60 Hz clock; ours is 70 Hz)
         ++loops_;
         if (panel_) {
             panel_->frame();
