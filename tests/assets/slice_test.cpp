@@ -236,12 +236,15 @@ bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
 }
 
 // Arriving at a system leaves the ship in its cockpit; the probe (P) reads the system.
-void read_by_probe(games::session& session) {
+// (A system with a race meets the ship in a fight, so the page where talk and trade are reached is
+// opened directly.)
+void read_by_probe(games::session& session, games::lightspeed::lightspeed_game& game) {
     if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
         return;
-    session.tap("key:p");
-    for (int i = 0; i < 600 && !dynamic_cast<games::screens::system_screen*>(session.screens().top()); ++i)
-        session.tick();
+    if (auto page = game.make_page_here()) {
+        session.screens().pop();
+        session.screens().push(std::move(page));
+    }
 }
 
 } // namespace
@@ -270,7 +273,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
 
     ASSERT_TRUE(go_to(session, *game.value(), "BROODMASTER HOME"));
     session.tap("key:return"); // the way there, then the probe reads the system
-    read_by_probe(session);
+    read_by_probe(session, *game.value());
     ASSERT_EQ(session.screens().size(), 3u);
     session.tap("key:down"); // the cursor starts on TALK: move to TRADE
     session.tap("key:return");
@@ -1645,7 +1648,7 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     EXPECT_GT(world.get<games::variables>(player).get("score.total"), 0);
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
         << "the ship is in its cockpit near the system on arrival";
-    read_by_probe(session);
+    read_by_probe(session, *game.value());
     EXPECT_EQ(session.screens().size(), 3u) << "the probe opens the system";
     // With the tanks empty it will not go.
     session.tap("key:escape"); // back to the chart

@@ -43,6 +43,8 @@ public:
     entt::registry& world() { return world_; }
 
     /// The first screen: the title menu.
+    /// The page of the system the ship is at (null in open space): where talk and trade are reached.
+    std::unique_ptr<ui::screen> make_page_here();
     std::unique_ptr<ui::screen> make_title_screen();
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
     /// single fight) listed, which the original's menu does not have.

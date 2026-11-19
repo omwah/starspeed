@@ -652,7 +652,16 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                     map->show_information(system);
                 return chart;
             };
-            a.probe_system = [this, system] { return make_system_screen(system); };
+            // One with a race is met: the encounter begins in the same cockpit, the system's race
+            // coming to meet the ship (a home world's fleet, or a colony's).
+            a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
+                const auto& info = world_.get<star_system_info>(system);
+                if (info.race < 2)
+                    return make_system_screen(system);
+                if (auto fight = make_combat(info.race, info.kind == 2 ? 0 : 1, true, system))
+                    return fight;
+                return make_system_screen(system);
+            };
         }
         a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
             return navigate_from_fight(ship, fighting);
@@ -1402,6 +1411,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_system_screen(entt::entity sys
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
             return make_combat(race, info.kind == 2 ? 0 : 1, false, at);
         });
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_page_here() {
+    for (const auto e : world_.view<location>()) {
+        const auto at = world_.get<location>(e).system;
+        if (at != entt::null)
+            return make_system_screen(at);
+    }
+    return nullptr;
 }
 
 bool lightspeed_game::treaty_with(int race) const {
