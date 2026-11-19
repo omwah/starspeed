@@ -18,7 +18,7 @@ add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed::core nlohmann_json::nlohmann_json)
 
-add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/status_screen.cpp common/screens/cockpit_panel.cpp common/screens/combat_screen.cpp common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/opening_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp)
+add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/screens/chart_view.cpp common/screens/chart_screen.cpp common/screens/status_screen.cpp common/screens/cockpit_menu.cpp common/screens/cockpit_panel.cpp common/screens/combat_screen.cpp common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/opening_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_space3d starspeed::game_flight starspeed::game_combat starspeed::game_opening starspeed::formats)

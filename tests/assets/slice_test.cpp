@@ -368,7 +368,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up"); // counting back from the end: the second race's fleet and fight,
                                // FLEET FIGHT, VIEW STARSHIPS, PRACTICE COMBAT
@@ -430,7 +430,7 @@ TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -467,7 +467,7 @@ TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -512,7 +512,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -552,7 +552,7 @@ TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -609,7 +609,7 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -654,7 +654,7 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -713,7 +713,7 @@ TEST(lightspeed_slice, the_blaster_turret_turns_by_itself_and_fires_from_its_bar
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
         session.tap("key:up");
     session.tap("key:return");
@@ -866,7 +866,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 3; ++i)
         session.tap(
             "key:up"); // counting back from the end: the second race's fleet and fight, FLEET FIGHT
@@ -919,7 +919,7 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     session.tap("key:up"); // the last entry: the second race's fleet
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
@@ -1080,7 +1080,7 @@ TEST(lightspeed_slice, the_title_aliens_tentacles_move) {
     auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_plain_title_screen());
     const auto first = session.draw().pixels;
     for (int ticks = 0; ticks < 100; ++ticks)
         session.tap("key:+");
@@ -1963,6 +1963,35 @@ TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_
     shot(session, "status_page");
     session.tap("key:space");
     EXPECT_EQ(session.screens().size(), size) << "and a key closes it";
+}
+
+TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_alien_then_escape_leaves_the_fight) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_picker_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    ASSERT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr);
+    session.tick();
+    shot(session, "menu_options");
+    for (int i = 0; i < 3; ++i)
+        session.tap("key:down");
+    session.tap("key:return"); // practice combat
+    ASSERT_EQ(session.screens().size(), 2u);
+    session.tick();
+    shot(session, "menu_alien");
+    session.tap("key:down");   // the second race
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u) << "the picker gives way to the fight";
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().size(), 1u) << "Escape leaves a practice fight, back to the menu";
 }
 
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {

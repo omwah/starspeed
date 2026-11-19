@@ -255,6 +255,9 @@ private:
 /// each side's palette: the player's, with the enemy race's own colours over its top 64 entries.
 class combat_screen final : public screen {
 public:
+    /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
+    /// status page and probe are not there.
+    void set_practice(bool practice) { practice_ = practice; }
     struct assets {
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
         std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
@@ -410,6 +413,7 @@ private:
     bool won_ = false;
     bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
     bool over_ = false;
+    bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
     combat::ship_systems ship_;
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`

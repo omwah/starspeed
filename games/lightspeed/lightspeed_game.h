@@ -9,6 +9,7 @@
 #include "games/common/combat/second_race.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/trade/trade_components.h"
@@ -42,6 +43,9 @@ public:
 
     /// The first screen: the title menu.
     std::unique_ptr<ui::screen> make_title_screen();
+    /// A development menu: the title backdrop with the practice fights (fleets and each race's
+    /// single fight) listed, which the original's menu does not have.
+    std::unique_ptr<ui::screen> make_plain_title_screen();
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
     /// pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
@@ -95,6 +99,9 @@ public:
 private:
     lightspeed_game() = default;
     std::unique_ptr<ui::screen> make_chart();
+    bool menu_assets(screens::cockpit_menu_screen::assets& a);
+    std::unique_ptr<ui::screen> make_options_menu();
+    std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
@@ -106,6 +113,7 @@ private:
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
+    std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
     std::string status_picture_name_;
     std::string mine_from_chart(entt::entity system, int body);
     std::vector<std::string> mine_words_; ///< the mine key's refusals

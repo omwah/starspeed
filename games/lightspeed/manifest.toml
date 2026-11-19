@@ -135,6 +135,14 @@ id = "menu.title"
 offset = 0x4A9E
 count = 5
 
+# The menus drawn in the cockpit's view: the options menu's title and its five choices, then the
+# practice combat's title and the six races it offers.
+[[blob_table]]
+id = "menu.cockpit"
+offset = 0x4962
+count = 1
+stride = 0xB9
+
 # Trade: one 46-byte price row per trading race (race number - 2). Bytes 0..22 are what the
 # race sells each item for (0 = not for sale), bytes 23..45 what it pays for the player's
 # items (0 = not bought). Items: 0..17 ship components, 18 fuel, 19..22 resources.

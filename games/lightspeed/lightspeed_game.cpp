@@ -227,6 +227,10 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             probe_no_reply_text_ = parts[0];
     }
+    if (const auto* words = blob("menu.cockpit"); words && !words->empty())
+        for (auto& word : split_strings((*words)[0]))
+            if (!word.empty())
+                menu_words_.push_back(std::move(word));
     if (const auto* words = blob("status.words"); words && !words->empty())
         status_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("status.icons_picture"); words && !words->empty()) {
@@ -750,6 +754,98 @@ std::shared_ptr<const content::image> lightspeed_game::backdrop() {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
+    if (auto menu = make_options_menu())
+        return menu;
+    return make_plain_title_screen();
+}
+
+// What the original's menus are drawn on: the cockpit, with its view dark.
+bool lightspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
+    if (!cockpit_)
+        cockpit_ = load_cockpit();
+    if (!cockpit_ || !ship_assets_)
+        return false;
+    a.cockpit.picture = cockpit_;
+    a.cockpit.lights = lights_;
+    for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
+        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
+    a.cockpit.blink_tables = blink_tables_;
+    a.palette = ship_assets_->palette;
+    if (cockpit_->pal)
+        for (std::size_t i = 0; i < 192; ++i)
+            a.palette.colors[i] = cockpit_->pal->colors[i];
+    a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
+    a.font = font_;
+    a.star_tables = star_tables_;
+    a.ship = &new_ship_;
+    return true;
+}
+
+// The first menu of the game (the original's "(a line of the game)"): the cockpit's view with the title,
+// and the choices below it.
+std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
+    screens::cockpit_menu_screen::assets a;
+    const auto& list = menu_words_;
+    const auto* words = &list;
+    if (!menu_assets(a) || list.size() < 13)
+        return nullptr;
+    std::vector<screens::cockpit_menu_screen::item> items;
+    const bool fights = hit_boxes_ && brood_ && ship_assets_ && weapon_stats_;
+    items.push_back({(*words)[1], true});
+    items.push_back({(*words)[2], files_->exists("clust2.bin")});
+    items.push_back({(*words)[3], has_save()});
+    items.push_back({(*words)[4], fights});
+    items.push_back({(*words)[5], ship_assets_.has_value()});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), (*words)[0], std::move(items),
+        [this](std::size_t i) -> ui::screen_action {
+            switch (i) {
+            case 0: return ui::screen_action::push(start_new_game(1));
+            case 1: return ui::screen_action::push(start_new_game(2));
+            case 2: {
+                auto loaded = load_game();
+                return loaded ? ui::screen_action::push(std::move(*loaded)) : ui::screen_action::none();
+            }
+            case 3: {
+                auto picker = make_alien_menu();
+                return picker ? ui::screen_action::push(std::move(picker)) : ui::screen_action::none();
+            }
+            default: {
+                auto viewer = make_ship_view();
+                return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
+            }
+            }
+        });
+    menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
+    return menu;
+}
+
+// Practice combat's second menu: which alien to fight (the first cluster's six races).
+std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
+    screens::cockpit_menu_screen::assets a;
+    const auto& list = menu_words_;
+    const auto* words = &list;
+    if (!menu_assets(a) || list.size() < 13)
+        return nullptr;
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (std::size_t i = 7; i < 13; ++i)
+        items.push_back({(*words)[i], true});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
+            // (A new ship, as the original's practice gives, and the fight of a single enemy.)
+            player_ship_ = new_ship_;
+            auto fight = make_combat(static_cast<int>(i) + 2, 2);
+            if (!fight)
+                return ui::screen_action::none();
+            if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
+                screen->set_practice(true);
+            return ui::screen_action::replace(std::move(fight));
+        });
+    menu->set_back(ui::screen_action::pop());
+    return menu;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_plain_title_screen() {
     std::vector<screens::title_screen::entry> entries;
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
     entries.push_back(
