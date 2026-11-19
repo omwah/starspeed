@@ -20,6 +20,6 @@ add_executable(starspeed_asset_tests assets/asset_decode_test.cpp)
 target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation starspeed::formats starspeed::import starspeed::vfs GTest::gtest_main)
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
 
-add_executable(starspeed_slice_tests assets/slice_test.cpp)
-target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_lightspeed starspeed::formats GTest::gtest_main)
+add_executable(starspeed_slice_tests assets/slice_test.cpp assets/hyperspeed_slice_test.cpp)
+target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::formats GTest::gtest_main)
 gtest_discover_tests(starspeed_slice_tests DISCOVERY_MODE PRE_TEST)

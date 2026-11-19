@@ -37,6 +37,15 @@ public:
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
     std::size_t selected() const { return selected_; }
+    /// Shows other words (a page of the credits, say) in place of the title and choices.
+    void set_page(std::string title, std::vector<item> items) {
+        title_ = std::move(title);
+        items_ = std::move(items);
+        plain_ = true;
+    }
+    /// The brightness (0..63, the DAC's six bits) of the green the words are in: they fade in
+    /// and out by it. Negative: the colour is the palette's own.
+    void set_green_level(int level) { green_level_ = level; }
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -50,6 +59,8 @@ private:
     std::size_t selected_ = 0;
     screen_action back_;
     bool has_back_ = false;
+    bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
+    int green_level_ = -1;
 };
 
 } // namespace starspeed::games::screens

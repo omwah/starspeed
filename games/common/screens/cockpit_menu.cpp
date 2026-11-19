@@ -26,7 +26,7 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (in.pressed("ui.back") && has_back_)
         return std::move(back_);
     const auto count = items_.size();
-    if (count == 0)
+    if (count == 0 || plain_)
         return screen_action::none();
     if (in.pressed("ui.up") && selected_ > 0)
         --selected_;
@@ -52,6 +52,11 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     r.set_palette(0, assets_.palette.colors);
     panel_->apply_colours(r);
+    if (green_level_ >= 0) {
+        const auto level = static_cast<std::uint8_t>(green_level_ > 63 ? 63 : green_level_);
+        const content::rgb colour = content::palette::from_vga6(0, level, 0);
+        r.set_palette(green, std::span<const content::rgb>(&colour, 1));
+    }
     r.clear(0, 0);
     content::image picture;
     picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
@@ -77,7 +82,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     const int half = static_cast<int>((title_.size() * 5) >> 1) + 2;
     r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y, 0xA3 + half, rule_y);
     for (std::size_t i = 0; i < items_.size(); ++i)
-        line(first_y + static_cast<int>(i) * line_step, items_[i].label, i == selected_ ? white : green);
+        line(first_y + static_cast<int>(i) * line_step, items_[i].label, !plain_ && i == selected_ ? white : green);
 }
 
 } // namespace starspeed::games::screens

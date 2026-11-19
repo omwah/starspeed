@@ -2,6 +2,8 @@
 
 #include "content/content.h"
 #include "core/error.h"
+#include "games/common/combat/ship_systems.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
 #include "vfs/vfs.h"
@@ -29,6 +31,12 @@ public:
     std::unique_ptr<ui::screen> make_title_animation();
     /// The part after that: the briefing. Null if its files are not there.
     std::unique_ptr<ui::screen> make_briefing();
+    /// The part after that, in the docking bay's cockpit: the five pages of credits. Null if the
+    /// cockpit's files are not there.
+    std::unique_ptr<ui::screen> make_credits();
+    /// The first menu of the game (the original's "(a line of the game)"), in the same cockpit. Its choices
+    /// lead nowhere yet. Null if the cockpit's files are not there.
+    std::unique_ptr<ui::screen> make_options_menu();
 
 private:
     hyperspeed_game() = default;
@@ -51,6 +59,17 @@ private:
     };
     std::vector<ship_plan> ship_plans_;
     std::shared_ptr<const space3d::trig> trig_;
+    // The cockpit the credits and the menu are drawn in.
+    bool menu_assets(screens::cockpit_menu_screen::assets& a);
+    std::string cockpit_name_;
+    flight::starfield::tables star_tables_;
+    std::vector<screens::combat_screen::assets::light_rect> lights_;
+    std::array<int, 6> glow_shades_{};
+    flight::palette_blink::tables blink_tables_;
+    combat::ship_systems new_ship_;
+    std::vector<std::vector<std::string>> pages_; ///< the words of the credits' pages, then the menu's
+    std::shared_ptr<const content::image> cockpit_;
+    std::optional<content::palette> ship_palette_;
 };
 
 } // namespace starspeed::games::hyperspeed

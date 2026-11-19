@@ -220,6 +220,10 @@ int main(int argc, char** argv) {
     if (o.intro && o.fight_race == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
+            if (auto menu = hyper->make_options_menu())
+                session.screens().push(std::move(menu));
+            if (auto credits = hyper->make_credits())
+                session.screens().push(std::move(credits));
             if (auto briefing = hyper->make_briefing())
                 session.screens().push(std::move(briefing));
             if (auto animation = hyper->make_title_animation())

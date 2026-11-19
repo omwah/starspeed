@@ -1,0 +1,79 @@
+// Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
+// first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
+#include "formats/modern/png.h"
+#include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/credits_screen.h"
+#include "games/common/session.h"
+#include "games/hyperspeed/hyperspeed_game.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+
+namespace fs = std::filesystem;
+using namespace starspeed;
+
+namespace {
+
+fs::path hyperspeed_dir() {
+    if (const char* env = std::getenv("STARSPEED_DATA")) {
+        std::string s(env);
+        for (std::size_t p = 0; p <= s.size();) {
+            const auto q = std::min(s.find(':', p), s.size());
+            if (q > p) {
+                fs::path dir = s.substr(p, q - p);
+                for (const auto& e : fs::directory_iterator(dir)) {
+                    std::string name = e.path().filename().string();
+                    for (auto& c : name)
+                        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                    if (name == "hyper.exe")
+                        return dir;
+                }
+            }
+            p = q + 1;
+        }
+    }
+    return {};
+}
+
+void shot(games::session& s, const std::string& name) {
+    const auto& frame = s.draw();
+    if (const char* dir = std::getenv("STARSPEED_SHOTS")) {
+        fs::create_directories(dir);
+        if (auto png = formats::encode_png(frame)) {
+            std::ofstream out(fs::path(dir) / (name + ".png"), std::ios::binary);
+            out.write(reinterpret_cast<const char*>(png->data()), static_cast<std::streamsize>(png->size()));
+        }
+    }
+}
+
+} // namespace
+
+TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_follows) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    session.screens().push(game.value()->make_credits());
+    auto* credits = dynamic_cast<games::screens::credits_screen*>(session.screens().top());
+    ASSERT_NE(credits, nullptr);
+    EXPECT_EQ(credits->current(), 0u);
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    shot(session, "hs_credits_1");
+    // Five pages of about fifty-four ticks of the 18.2 Hz clock (about 208 updates) each.
+    for (int i = 0; i < 5 * 208 + 20; ++i)
+        session.tick();
+    EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr)
+        << "the credits are over";
+    shot(session, "hs_menu");
+}

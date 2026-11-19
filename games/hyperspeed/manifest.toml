@@ -141,3 +141,65 @@ id = "math.octants"
 offset = 0x3C60
 count = 1
 stride = 32
+
+# The cockpit's picture file name (a NUL-ended string in the program's data) and its tables: the
+# stars (colour by brightness, divisor by speed), the six glow shades, the blink tables and the 55
+# lights of the panels (the same as Lightspeed's, at other places).
+[[blob_table]]
+id = "cockpit.picture"
+offset = 0xAF6
+count = 1
+stride = 0xA
+
+[[blob_table]]
+id = "cockpit.star_tables"
+offset = 0x55C
+count = 1
+stride = 0x3A
+
+[[blob_table]]
+id = "cockpit.glow_shades"
+offset = 0xAC6
+count = 1
+stride = 0xC
+
+[[blob_table]]
+id = "cockpit.blink_tables"
+offset = 0x1A2E
+count = 1
+stride = 0x6C
+
+[[blob_table]]
+id = "cockpit.lights"
+offset = 0x62A
+count = 1
+stride = 0x1B8
+
+# What a new ship is fitted with (five groups) and which group a hit goes to by a four-bit number.
+[[blob_table]]
+id = "ship.new_fitting"
+offset = 0x57AE
+count = 1
+stride = 0x39
+
+[[blob_table]]
+id = "ship.damage_picks"
+offset = 0x472
+count = 1
+stride = 0x10
+
+# The words drawn in the cockpit's view, page after page: the five pages of credits and the first
+# menu (each a title, a blank for the rule, and the lines), as one run of strings from ... to the
+# last menu's end; and the table of how many strings each of the six pages has (a word, then
+# ten pointers, per page: 0x16 bytes each).
+[[blob_table]]
+id = "menu.pages"
+offset = 0x4C9E
+count = 1
+stride = 0x1A6
+
+[[blob_table]]
+id = "menu.page_table"
+offset = 0x4EBE
+count = 1
+stride = 0x84

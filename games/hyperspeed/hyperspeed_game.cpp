@@ -8,6 +8,7 @@
 #include "formats/original/pic.h"
 #include "formats/original/cat.h"
 #include "games/common/screens/animation_screen.h"
+#include "games/common/screens/credits_screen.h"
 #include "games/hyperspeed/briefing_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/slide_screen.h"
@@ -121,6 +122,74 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
             g->ship_plans_.push_back(std::move(plan));
         }
     }
+
+    // The cockpit the credits and the menu are drawn in: its picture, tables and lights, and what
+    // a new ship is fitted with.
+    const auto blob = [&](const char* id) -> const core::byte_vector* {
+        const auto it = content->blobs.find(id);
+        return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
+    };
+    if (const auto* name = blob("cockpit.picture"))
+        for (const auto c : *name) {
+            if (c == 0)
+                break;
+            g->cockpit_name_.push_back(static_cast<char>(c));
+        }
+    if (const auto* stars = blob("cockpit.star_tables")) {
+        const auto word = [&](std::size_t at) {
+            return at + 1 < stars->size() ? static_cast<std::int16_t>((*stars)[at] | (*stars)[at + 1] << 8)
+                                          : std::int16_t{0};
+        };
+        for (std::size_t i = 0; i < g->star_tables_.colours.size(); ++i)
+            g->star_tables_.colours[i] = word(2 * i);
+        for (std::size_t i = 0; i < g->star_tables_.speeds.size(); ++i)
+            g->star_tables_.speeds[i] = word(8 + 2 * i);
+        g->star_tables_.vga_ramp = true;
+    }
+    if (const auto* lights = blob("cockpit.lights"))
+        for (std::size_t at = 0; at + 8 <= lights->size(); at += 8)
+            g->lights_.push_back({(*lights)[at] | (*lights)[at + 1] << 8, (*lights)[at + 2] | (*lights)[at + 3] << 8,
+                                  (*lights)[at + 4], (*lights)[at + 5]});
+    if (const auto* glow = blob("cockpit.glow_shades"))
+        for (std::size_t i = 0; i < g->glow_shades_.size() && 2 * i + 1 < glow->size(); ++i)
+            g->glow_shades_[i] = (*glow)[2 * i] | (*glow)[2 * i + 1] << 8;
+    if (const auto* blink = blob("cockpit.blink_tables")) {
+        const auto colour = [&](std::size_t at) {
+            return at + 3 <= blink->size()
+                       ? flight::palette_blink::colour{(*blink)[at], (*blink)[at + 1], (*blink)[at + 2]}
+                       : flight::palette_blink::colour{};
+        };
+        for (std::size_t i = 0; i < g->blink_tables_.pulse.size(); ++i)
+            g->blink_tables_.pulse[i] = colour(3 * i);
+        for (std::size_t i = 0; i < g->blink_tables_.amber.size(); ++i)
+            g->blink_tables_.amber[i] = colour(12 + 3 * i);
+        for (std::size_t i = 0; i < g->blink_tables_.blue.size(); ++i)
+            g->blink_tables_.blue[i] = colour(60 + 3 * i);
+    }
+    if (const auto* fitting = blob("ship.new_fitting"))
+        if (const auto* picks = blob("ship.damage_picks"))
+            g->new_ship_ = combat::ship_systems(*fitting, *picks);
+    // The pages' words: the strings in a run, cut into pages by the table's counts.
+    if (const auto* words = blob("menu.pages"))
+        if (const auto* table = blob("menu.page_table")) {
+            std::vector<std::string> strings(1);
+            for (const auto c : *words) {
+                if (c == 0)
+                    strings.emplace_back();
+                else
+                    strings.back().push_back(static_cast<char>(c));
+            }
+            strings.pop_back(); // (the run ends on a NUL)
+            std::size_t next = 0;
+            for (std::size_t page = 0; (page + 1) * 0x16 <= table->size(); ++page) {
+                const std::size_t count = (*table)[page * 0x16] | (*table)[page * 0x16 + 1] << 8;
+                if (next + count > strings.size())
+                    break;
+                g->pages_.emplace_back(strings.begin() + static_cast<long>(next),
+                                       strings.begin() + static_cast<long>(next + count));
+                next += count;
+            }
+        }
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = files.read("space.fnt");
@@ -282,6 +351,82 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
         }
     }
     return std::make_unique<briefing_screen>(std::move(assets));
+}
+
+bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
+    if (cockpit_name_.empty() || pages_.size() < 6)
+        return false;
+    if (!cockpit_) {
+        auto bytes = files_->read(cockpit_name_);
+        if (!bytes)
+            return false;
+        auto img = formats::load_pic_image(*bytes);
+        if (!img)
+            return false;
+        cockpit_ = std::make_shared<const content::image>(std::move(*img));
+    }
+    if (!ship_palette_) {
+        // The colours the ships are drawn in (the catalog's US3D), under the cockpit's own.
+        auto catalog = files_->read("pal3d.cat");
+        auto members = catalog ? formats::parse_cat(*catalog) : core::result<std::vector<formats::cat_entry>>(
+                                                                    std::unexpected(catalog.error()));
+        if (!members)
+            return false;
+        for (const auto& m : *members) {
+            std::string name = m.name;
+            for (auto& c : name)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (name != "US3D.PAL")
+                continue;
+            auto pic = formats::parse_pic(formats::cat_member(*catalog, m));
+            if (pic && pic->palette)
+                ship_palette_ = pic->palette->colors;
+        }
+        if (!ship_palette_)
+            return false;
+    }
+    a.cockpit.picture = cockpit_;
+    a.cockpit.lights = lights_;
+    for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
+        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
+    a.cockpit.blink_tables = blink_tables_;
+    a.palette = *ship_palette_;
+    if (cockpit_->pal)
+        for (std::size_t i = 0; i < 192; ++i)
+            a.palette.colors[i] = cockpit_->pal->colors[i];
+    a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
+    a.font = font_;
+    a.star_tables = star_tables_;
+    a.ship = &new_ship_;
+    return true;
+}
+
+std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
+    screens::cockpit_menu_screen::assets a;
+    if (!menu_assets(a))
+        return nullptr;
+    std::vector<screens::credits_screen::page> pages;
+    // (The first five pages: a title, the blank where its rule goes, and the lines.)
+    for (std::size_t i = 0; i < 5; ++i) {
+        const auto& words = pages_[i];
+        screens::credits_screen::page page;
+        page.title = words[0];
+        page.lines.assign(words.begin() + 2, words.end());
+        pages.push_back(std::move(page));
+    }
+    return std::make_unique<screens::credits_screen>(std::move(a), std::move(pages));
+}
+
+std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
+    screens::cockpit_menu_screen::assets a;
+    if (!menu_assets(a))
+        return nullptr;
+    const auto& words = pages_[5];
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (auto it = words.begin() + 2; it != words.end(); ++it)
+        items.push_back({*it, false}); // (nothing behind them yet)
+    return std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), words[0], std::move(items), [](std::size_t) { return ui::screen_action::none(); });
 }
 
 } // namespace starspeed::games::hyperspeed
