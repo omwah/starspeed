@@ -211,9 +211,11 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::probe_ready:
             // The probe's time is up: a system in reach opens; otherwise what it found is said.
-            if (assets_.probe_system)
+            if (assets_.probe_chart)
+                probe_chart_ = assets_.probe_chart();
+            if (!probe_chart_ && assets_.probe_system)
                 probe_next_ = assets_.probe_system();
-            if (!probe_next_ && assets_.probe_reply)
+            if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
                 if (auto line = assets_.probe_reply(); !line.empty()) {
                     banner_ = std::move(line);
                     banner_clock_ = banner_seconds * 15;
@@ -418,6 +420,8 @@ screen_action combat_screen::update(screen_context& ctx) {
             return screen_action::replace(std::move(next));
         return screen_action::pop();
     }
+    if (probe_chart_)
+        return screen_action::push(std::move(probe_chart_));
     if (probe_next_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)

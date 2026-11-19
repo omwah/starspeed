@@ -101,6 +101,8 @@ private:
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int race) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
+    std::string mine_from_chart(entt::entity system, int body);
+    std::vector<std::string> mine_words_; ///< the mine key's refusals
     /// Sets the ship off for a system (burning fuel and taking time leg by leg) and returns the
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);

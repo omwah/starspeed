@@ -95,6 +95,14 @@ void starmap_screen::order_systems() {
         position_ = 0;
 }
 
+void starmap_screen::show_information(entt::entity system) {
+    if (select(system) && assets_) {
+        informing_ = true;
+        body_ = 0;
+        blink_ = 0;
+    }
+}
+
 bool starmap_screen::select(entt::entity system) {
     for (std::size_t i = 0; i < systems_.size(); ++i) {
         if (systems_[i] == system) {
@@ -222,6 +230,10 @@ screen_action starmap_screen::update(screen_context& ctx) {
         informing_ = true;
         body_ = 0;
         blink_ = 0;
+    }
+    if (in.pressed("chart.mine") && informing_ && mine_ && !systems_.empty()) {
+        status_ = mine_(systems_[selected_], body_);
+        status_ticks_ = message_seconds * 70;
     }
     if (in.pressed("game.save") && on_save_) {
         on_save_();

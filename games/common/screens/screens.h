@@ -319,6 +319,8 @@ public:
         std::function<std::string()> probe_reply;
         /// What the probe opens when it has a system to read (the system's page); null for none.
         std::function<std::unique_ptr<screen>()> probe_system;
+        /// Tried first: a screen to go over the cockpit (the chart's information), or null.
+        std::function<std::unique_ptr<screen>()> probe_chart;
         /// Why the pod cannot be launched (empty if it can).
         std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
@@ -422,7 +424,7 @@ private:
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;
     bool pod_done_ = false;
-    std::unique_ptr<screen> probe_next_; ///< the screen the probe found to open
+    std::unique_ptr<screen> probe_next_, probe_chart_; ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again

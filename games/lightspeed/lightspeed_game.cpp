@@ -227,6 +227,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             probe_no_reply_text_ = parts[0];
     }
+    if (const auto* words = blob("chart.mine_words"); words && !words->empty())
+        mine_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.talk_words"); words && !words->empty())
         talk_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.cicis_words"); words && !words->empty())
@@ -619,8 +621,21 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
         a.probe_reply = [this] { return probe_no_reply_text_; };
         // Arriving at a system (an empty cockpit near it) the probe reads it.
-        if (empty && system != entt::null)
+        if (empty && system != entt::null) {
+            // A system with no race (or one that is taken) is read: its star and planets show on
+            // the chart's information page. One with a race is met (its page).
+            a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
+                auto& info = world_.get<star_system_info>(system);
+                if (info.race != 0 && info.trailer[3] == 0)
+                    return nullptr;
+                info.trailer[2] = 1; // (surveyed)
+                auto chart = make_chart();
+                if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get()))
+                    map->show_information(system);
+                return chart;
+            };
             a.probe_system = [this, system] { return make_system_screen(system); };
+        }
         a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
             return navigate_from_fight(ship, fighting);
         };
@@ -972,6 +987,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); },
         [this] { (void)save_game(); });
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
+    chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {
         return spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group());
     });
@@ -1132,6 +1148,40 @@ std::string lightspeed_game::journey_line(entt::entity to) const {
            std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
 }
 
+std::string lightspeed_game::mine_from_chart(entt::entity system, int body) {
+    // The original's mine key on a planet's information page, refusals in its order.
+    auto word = [this](std::size_t i) { return i < mine_words_.size() ? mine_words_[i] : std::string(); };
+    const auto player = ensure_player(world_);
+    auto& info = world_.get<star_system_info>(system);
+    auto* deposits = world_.try_get<system_deposits>(system);
+    auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
+    survey::mining_site site;
+    site.is_current = world_.get<location>(player).system == system;
+    site.minable = info.trailer[2] != 0;
+    std::size_t slot = deposits ? deposits->slots.size() : 0;
+    if (body >= 1 && deposits && static_cast<std::size_t>(body - 1) < deposits->slots.size())
+        slot = static_cast<std::size_t>(body - 1);
+    site.deposit = deposits && slot < deposits->slots.size() ? deposits->slots[slot] : survey::no_deposit;
+    switch (survey::mine(hold, site)) {
+    case survey::mine_result::mined: {
+        deposits->slots[slot] = site.deposit;
+        // What is mined goes into the hold's resource counts.
+        const int type = survey::deposit_type(site.deposit);
+        if (auto* cargo = world_.try_get<trade::ship_cargo>(player);
+            cargo && type >= 0 && static_cast<std::size_t>(type) < cargo->goods.resources.size())
+            ++cargo->goods.resources[static_cast<std::size_t>(type)];
+        return {};
+    }
+    case survey::mine_result::not_in_view: return word(0);
+    case survey::mine_result::not_here: return word(1);
+    case survey::mine_result::no_pods: return word(2);
+    case survey::mine_result::not_minable: return word(3);
+    case survey::mine_result::no_deposit: return word(4);
+    case survey::mine_result::already_mined: return word(5);
+    }
+    return {};
+}
+
 std::unique_ptr<ui::screen> lightspeed_game::make_system_screen(entt::entity system) {
     return std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
@@ -1269,6 +1319,8 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             world_.get<location>(player).system = journey_.to;
             if (target.race == 1)
                 visit_home();
+            if (target.race != 1)
+                world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
             // Near the system, in the cockpit: the probe reads it (the home base opens at once).
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))

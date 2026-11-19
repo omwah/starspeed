@@ -440,3 +440,11 @@ id = "combat.probe_no_reply"
 offset = 0x7BBB
 count = 1
 stride = 0x9
+
+# The lines of the mine key on a planet's information: not in a star system, no remote mining, no
+# more mining colonies, system not yet surveyed, no available resources, resources already claimed.
+[[blob_table]]
+id = "chart.mine_words"
+offset = 0x659D
+count = 1
+stride = 0x87

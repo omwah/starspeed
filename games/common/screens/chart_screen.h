@@ -69,6 +69,11 @@ public:
 
     /// The emergency spindrive (the drive key with Alt held), asked for in the same way.
     void set_emergency(travel_fn travel) { emergency_ = std::move(travel); }
+    /// The mine key on a planet's information: what it says (a refusal, or the mining done).
+    using mine_fn = std::function<std::string(entt::entity system, int body)>;
+    void set_mine(mine_fn mine) { mine_ = std::move(mine); }
+    /// Opens on the information page of `system` (the way the probe shows what it found).
+    void show_information(entt::entity system);
     /// Asked on each tick: when it says yes the chart closes (it was over a fight that is leaving).
     void set_close_when(std::function<bool()> when) { close_when_ = std::move(when); }
 
@@ -106,6 +111,7 @@ private:
     std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
     travel_fn travel_, emergency_;
+    mine_fn mine_;
     std::function<bool()> close_when_;
     std::function<state()> state_;
     std::function<int(entt::entity)> fuel_cost_;

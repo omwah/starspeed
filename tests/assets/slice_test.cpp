@@ -1857,6 +1857,62 @@ TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_g
     EXPECT_EQ(session.screens().size(), size) << "the probe is no way out of a fight";
 }
 
+TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_the_mine_key_mines) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_mine_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    // An empty system with a deposit not yet mined.
+    entt::entity site = entt::null;
+    std::size_t planet = 0;
+    for (const auto e : world.view<games::star_system_info, games::system_deposits>()) {
+        if (world.get<games::star_system_info>(e).race != 0)
+            continue;
+        const auto& slots = world.get<games::system_deposits>(e).slots;
+        for (std::size_t i = 0; i < slots.size() && site == entt::null; ++i)
+            if (slots[i] != 0xFF && slots[i] < 0x10)
+                site = e, planet = i + 1;
+    }
+    if (site == entt::null)
+        GTEST_SKIP() << "no empty system with a deposit";
+    world.get<games::location>(player).system = site;
+    world.get<games::star_system_info>(site).trailer[1] = 1;
+    auto cockpit = game.value()->make_combat(2, 2, false, site, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    const auto size = session.screens().size();
+    session.tap("key:p");
+    for (int i = 0; i < 600 && session.screens().size() == size; ++i)
+        session.tick();
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr) << "the probe opens the chart over the cockpit";
+    EXPECT_TRUE(chart->informing());
+    EXPECT_NE(world.get<games::star_system_info>(site).trailer[2], 0) << "and the system is surveyed";
+    int before = 0;
+    for (const auto r : world.get<games::trade::ship_cargo>(player).goods.resources) before += r;
+    for (std::size_t i = 0; i < planet; ++i)
+        session.tap("key:.");
+    session.tap("key:m");
+    int after = 0;
+    for (const auto r : world.get<games::trade::ship_cargo>(player).goods.resources) after += r;
+    const auto deposit = world.get<games::system_deposits>(site).slots[planet - 1];
+    EXPECT_GE(deposit, 0x10) << "the deposit is claimed";
+    EXPECT_GE(after, before);
+    session.tap("key:escape"); // out of the information, to the chart
+    session.tap("key:escape"); // and out of the chart
+    EXPECT_EQ(session.screens().size(), size) << "back in the cockpit";
+}
+
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
