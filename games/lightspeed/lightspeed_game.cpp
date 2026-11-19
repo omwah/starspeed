@@ -1498,18 +1498,31 @@ std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_sy
                                                                   int missiles, core::rng& rng) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     vars["escape_cost"] += 6;
+    // Ten hits, each said as it lands: the components lost so far (half a second of the original's
+    // clock each).
+    auto counts = std::make_shared<std::vector<int>>();
     int lost = 0;
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 10; ++i) {
         if (ship.damage(1, rng) == 0)
             ++lost;
+        counts->push_back(lost);
+    }
     player_ship_ = ship;
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto to = journey_.to;
-    return std::make_unique<screens::alert_screen>(
-        std::to_string(lost) + travel_words(16), 4 * 70,
-        [this, to]() -> std::unique_ptr<ui::screen> { begin_journey(to); return fly_on(); },
-        [this, to]() -> std::unique_ptr<ui::screen> { begin_journey(to); return fly_on(); });
+    auto step = std::make_shared<std::function<std::unique_ptr<ui::screen>(std::size_t)>>();
+    // (The step holds itself only weakly: the screens that go on to the next hold it.)
+    *step = [this, to, counts, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
+        if (i >= counts->size()) {
+            begin_journey(to);
+            return fly_on();
+        }
+        auto next = [step = weak.lock(), i] { return (*step)(i + 1); };
+        return std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
+                                                       30 * 70 / 60, next, next);
+    };
+    return (*step)(0);
 }
 
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
