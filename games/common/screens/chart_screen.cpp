@@ -8,6 +8,7 @@
 namespace starspeed::games::screens {
 
 namespace {
+constexpr int mining_effect = 0x15;
 // The view the stars are drawn in: a window in the cockpit, 256 x 106, its middle one column and
 // row short of the half.
 constexpr int view_x = cockpit_panel::window_x, view_y = cockpit_panel::window_y, view_w = 256, view_h = 106;
@@ -233,6 +234,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
     }
     if (in.pressed("chart.mine") && informing_ && mine_ && !systems_.empty()) {
         status_ = mine_(systems_[selected_], body_);
+        if (status_.empty())
+            ctx.play(mining_effect); // (the deposit is taken)
         status_ticks_ = message_seconds * 70;
     }
     if (in.pressed("game.save") && on_save_) {

@@ -478,4 +478,4 @@ stride = 0xC
 id = "dialog.words"
 offset = 0x501A
 count = 1
-stride = 0x9C
+stride = 0xB8

@@ -840,7 +840,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
 std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
     bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
     screens::cockpit_menu_screen::assets menu;
-    if (!menu_assets(menu) || dialog_words_.size() < 9)
+    if (!menu_assets(menu) || dialog_words_.size() < 11)
         return nullptr;
     screens::file_dialog_screen::assets a;
     a.cockpit = menu.cockpit;
@@ -856,12 +856,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
             const auto file = save_file_named(name);
             if (saving) {
                 if (!save_to(file))
-                    return {dialog_words_[2], nullptr};
+                    return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                 return {};
             }
             auto loaded = load_from(file);
-            if (!loaded)
-                return {dialog_words_[2], nullptr};
+            if (!loaded) {
+                // A file that is not there cannot be opened; one that is there but is no saved game is a bad one.
+                const bool there = std::filesystem::exists(file);
+                return {there && dialog_words_.size() > 8 ? dialog_words_[8] : dialog_words_[2], nullptr};
+            }
             return {"", std::move(*loaded)};
         },
         std::move(sink));
