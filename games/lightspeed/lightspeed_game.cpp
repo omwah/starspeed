@@ -853,8 +853,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
         [this, saving](const std::string& name) -> screens::file_dialog_screen::outcome {
             if (name.empty())
                 return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
-            const auto file = save_file_named(name);
+            auto file = save_file_named(name);
             if (saving) {
+                if (file.extension() != ".json")
+                    file.replace_extension(".json"); // (a saved game of the original is not written over)
                 if (!save_to(file))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                 return {};
@@ -2099,13 +2101,26 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
 }
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
+// A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
 std::vector<std::string> lightspeed_game::saved_names() const {
     namespace fs = std::filesystem;
+    auto lower = [](std::string text) {
+        for (auto& c : text)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    };
     std::vector<std::pair<fs::file_time_type, std::string>> found;
     std::error_code ec;
-    for (const auto& entry : fs::directory_iterator(save_dir_, ec))
-        if (entry.is_regular_file(ec) && entry.path().extension() == ".json")
-            found.emplace_back(entry.last_write_time(ec), entry.path().stem().string());
+    for (const auto& entry : fs::directory_iterator(save_dir_, ec)) {
+        const auto ext = lower(entry.path().extension().string());
+        if (entry.is_regular_file(ec) && (ext == ".json" || ext == ".sav")) {
+            const auto stem = entry.path().stem().string();
+            const bool listed = std::ranges::any_of(
+                found, [&](const auto& f) { return lower(f.second) == lower(stem); });
+            if (!listed)
+                found.emplace_back(entry.last_write_time(ec), stem);
+        }
+    }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<std::string> names;
     for (const auto& [when, name] : found)
@@ -2114,15 +2129,27 @@ std::vector<std::string> lightspeed_game::saved_names() const {
     return names;
 }
 
+// The file a name is read from: this game's own save, else a saved game of the original.
 std::filesystem::path lightspeed_game::save_file_named(const std::string& name) const {
+    namespace fs = std::filesystem;
     auto lower = [](std::string text) {
         for (auto& c : text)
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         return text;
     };
-    for (const auto& have : saved_names())
-        if (lower(have) == lower(name))
-            return save_dir_ / (have + ".json");
+    std::error_code ec;
+    fs::path original;
+    for (const auto& entry : fs::directory_iterator(save_dir_, ec)) {
+        if (lower(entry.path().stem().string()) != lower(name))
+            continue;
+        const auto ext = lower(entry.path().extension().string());
+        if (ext == ".json")
+            return entry.path();
+        if (ext == ".sav")
+            original = entry.path();
+    }
+    if (!original.empty())
+        return original;
     return save_dir_ / (lower(name) + ".json");
 }
 
@@ -2247,6 +2274,8 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
 core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() { return load_from(save_path()); }
 
 core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_from(const std::filesystem::path& file) {
+    if (auto ext = file.extension().string(); ext == ".SAV" || ext == ".sav")
+        return import_original_save(file);
     std::ifstream in(file, std::ios::binary);
     if (!in)
         return fail(errc::not_found, "no saved game at " + file.string());
