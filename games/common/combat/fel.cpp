@@ -131,8 +131,9 @@ void fel::think(world& w, int index, const senses& s) const {
 void fel::think_free(world& w, int index, const senses& s) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    if (index + 1 >= world::capacity ||
-        w.objects[static_cast<std::size_t>(index + 1)].state() != 0x507) {
+    if ((!w.env().hyperspeed || self.category == 3) &&
+        (index + 1 >= world::capacity ||
+         w.objects[static_cast<std::size_t>(index + 1)].state() != 0x507)) {
         // Without its part the ship goes faster.
         self.light = 0;
         self.top_speed = 0xBE;
@@ -223,7 +224,7 @@ void fel::think_escort(world& w, int index, const senses& s) const {
     }
     if (a.gap < 2000 && abs16(a.yaw_error) < 0xAAB && abs16(a.pitch_error) < 0xAAB) {
         self.speed = 0;
-        self.light = static_cast<std::uint8_t>((self.light & 0xF9) | 4);
+        self.light = static_cast<std::uint8_t>((self.light & (w.env().hyperspeed ? 0xFD : 0xF9)) | 4);
         if (self.cooldown == 0) {
             self.cooldown = w16(frame << 2);
             fire_homing(w, index, a);
@@ -234,7 +235,7 @@ void fel::think_escort(world& w, int index, const senses& s) const {
     }
     self.cooldown = 0;
     self.speed = self.top_speed;
-    self.light = static_cast<std::uint8_t>((self.light & 0xF9) | 2);
+    self.light = static_cast<std::uint8_t>((self.light & (w.env().hyperspeed ? 0xFB : 0xF9)) | 2);
     if (s.may_dodge && a.gap < 2000) {
         self.want_pitch = (w.env().rng->next15() & 1) == 0 ? w16(0xD000) : w16(0x3000);
         self.want_yaw = 0;

@@ -69,10 +69,11 @@ void world::remove(int index) {
         if (old_guidance == 0)
             std::erase(unguided, index);
     }
-    if (old_category > 2 && old_owner == env_.race)
+    const bool counts = old_category > 2 && !(env_.hyperspeed && old_category == 7);
+    if (counts && old_owner == env_.race)
         score += hull * 2;
     // Homing weapons of the player's that were after this ship are lost with it.
-    if (old_category > 2 && old_owner == env_.race) {
+    if (counts && old_owner == env_.race) {
         for (int j = 0; j < count; ++j) {
             auto& other = objects[static_cast<std::size_t>(j)];
             if (other.state() != 0 && other.category == 2 && other.owner == 1 && other.kind != 0 &&

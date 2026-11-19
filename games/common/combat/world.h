@@ -56,6 +56,9 @@ struct environment {
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
     const weapon_stats* weapons = nullptr;
+    /// Hyperspeed's rules where they part from Lightspeed's (a part, category 7, taken out is worth
+    /// nothing to the score, and its homing pursuers are not lost).
+    bool hyperspeed = false;
 };
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.

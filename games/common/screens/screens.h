@@ -266,6 +266,8 @@ public:
         std::shared_ptr<const combat::hit_boxes> boxes;
         std::shared_ptr<const combat::enemy_race> race; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
+        /// Hyperspeed's rules where they differ from Lightspeed's.
+        bool hyperspeed = false;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.

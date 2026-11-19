@@ -596,6 +596,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.boxes = hit_boxes_;
         a.race = rules;
         a.weapons = weapon_stats_;
+        a.hyperspeed = build_id_.starts_with("hyperspeed");
         a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
         a.approach = approach;

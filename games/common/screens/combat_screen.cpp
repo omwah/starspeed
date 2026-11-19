@@ -71,7 +71,8 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.empty ? 0 : assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get()}),
+              assets_.empty ? 0 : assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get(),
+              assets_.hyperspeed}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
