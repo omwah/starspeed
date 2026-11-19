@@ -227,6 +227,13 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             probe_no_reply_text_ = parts[0];
     }
+    if (const auto* words = blob("status.words"); words && !words->empty())
+        status_words_ = split_strings((*words)[0]);
+    if (const auto* words = blob("status.icons_picture"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            status_picture_name_ = parts[0];
+    }
     if (const auto* words = blob("chart.mine_words"); words && !words->empty())
         mine_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.talk_words"); words && !words->empty())
@@ -617,6 +624,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             return emergency_spindrive(ship, missiles, rng);
         };
         a.empty = empty;
+        a.on_status = [this] { return make_status_page(); };
         a.probe_launched = probe_launched_text_;
         // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
         a.probe_reply = [this] { return probe_no_reply_text_; };
@@ -1092,12 +1100,16 @@ screens::starmap_screen::assets::information lightspeed_game::load_chart_informa
 }
 
 void lightspeed_game::load_chart_palette() {
+    chart_palette_ = load_named_palette("NAV.PAL");
+}
+
+std::optional<content::palette> lightspeed_game::load_named_palette(const std::string& wanted) {
     auto palettes_file = files_->read("pal3d.cat");
     if (!palettes_file || !ship_assets_ || !cockpit_)
-        return;
+        return std::nullopt;
     auto members = formats::parse_cat(*palettes_file);
     if (!members)
-        return;
+        return std::nullopt;
     content::palette colours = ship_assets_->palette;
     if (cockpit_->pal)
         for (std::size_t i = 0; i < 192; ++i)
@@ -1106,16 +1118,16 @@ void lightspeed_game::load_chart_palette() {
         std::string name = member.name;
         for (auto& c : name)
             c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (name != "NAV.PAL")
+        if (name != wanted)
             continue;
         auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
         if (!pic || !pic->palette)
-            return;
+            return std::nullopt;
         for (int i = pic->palette->first; i <= pic->palette->last && i < 256; ++i)
             colours.colors[static_cast<std::size_t>(i)] = pic->palette->colors.colors[static_cast<std::size_t>(i)];
-        chart_palette_ = colours;
-        return;
+        return colours;
     }
+    return std::nullopt;
 }
 
 // The ship's place: where its system is, or where the last leg left it in space.
@@ -1146,6 +1158,70 @@ std::string lightspeed_game::journey_line(entt::entity to) const {
         fuel = world_.get<trade::ship_cargo>(e).fuel;
     return "FUEL " + std::to_string(fuel) + "  COST " +
            std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
+    if (!flight_math_ || !ship_assets_ || status_words_.size() < 20)
+        return nullptr;
+    if (!cockpit_)
+        cockpit_ = load_cockpit();
+    if (!status_palette_)
+        status_palette_ = load_named_palette("US3D.PAL");
+    if (!cockpit_ || !status_palette_)
+        return nullptr;
+    screens::status_screen::assets a;
+    a.cockpit.picture = cockpit_;
+    a.cockpit.lights = lights_;
+    for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
+        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
+    a.cockpit.blink_tables = blink_tables_;
+    a.palette = *status_palette_;
+    a.math = flight_math_;
+    a.font = message_font_;
+    a.words = status_words_;
+    // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
+    if (auto bytes = files_->read(status_picture_name_))
+        if (auto picture = formats::load_pic_image(*bytes)) {
+            constexpr std::array<std::array<int, 2>, 4> at{{{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
+            for (std::size_t i = 0; i < 4; ++i) {
+                auto& icon = a.icons[i];
+                icon.width = 0x13, icon.height = 0x11;
+                if (at[i][0] + icon.width > picture->width || at[i][1] + icon.height > picture->height)
+                    continue;
+                for (int y = 0; y < icon.height; ++y) {
+                    const auto row = picture->pixels.begin() + (at[i][1] + y) * picture->width + at[i][0];
+                    icon.pixels.insert(icon.pixels.end(), row, row + icon.width);
+                }
+            }
+        }
+    const auto state = ending_state_of_world();
+    screens::status_screen::data d;
+    for (std::size_t i = 0; i < 4; ++i)
+        d.found[i] = state.resources[i];
+    d.goal = current_cluster_ == 2 ? 10 : 5;
+    d.colonies = state.colony;
+    for (std::size_t r = 0; r < 17; ++r) {
+        if (!state.in_cluster[r])
+            continue;
+        if (state.signed_treaty[r])
+            d.treaties.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+        if (state.destroyed[r])
+            d.eliminated.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+    }
+    d.time = state.score;
+    int fuel = 0, missiles = 0;
+    for (const auto e : world_.view<trade::ship_cargo>()) {
+        fuel = world_.get<trade::ship_cargo>(e).fuel;
+        missiles = world_.get<trade::ship_cargo>(e).missiles;
+    }
+    d.pods = survey::starting_pods; // (until the ship's hold says otherwise)
+    for (const auto e : world_.view<survey::mining_hold>())
+        d.pods = world_.get<survey::mining_hold>(e).pods;
+    for (const auto e : world_.view<variables>())
+        d.circuit = world_.get<variables>(e).get("carries_item") != 0;
+    const int table = current_cluster_ == 2 ? 403 : 110;
+    d.rating = std::max(0, expedition_rating(state) * 100 / table);
+    return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 
 std::string lightspeed_game::mine_from_chart(entt::entity system, int body) {

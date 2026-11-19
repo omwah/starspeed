@@ -38,6 +38,7 @@
 | `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
+| `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, races gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |

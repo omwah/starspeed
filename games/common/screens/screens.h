@@ -313,6 +313,8 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// The status page (the C key): the screen to go over the cockpit.
+        std::function<std::unique_ptr<screen>()> on_status;
         /// The probe key: what is said when it is launched, and what it finds when it has flown its
         /// time (the line to say).
         std::string probe_launched;

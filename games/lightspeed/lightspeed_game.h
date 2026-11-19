@@ -10,6 +10,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/status_screen.h"
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
@@ -101,6 +102,11 @@ private:
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int race) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
+    std::unique_ptr<ui::screen> make_status_page();
+    std::optional<content::palette> load_named_palette(const std::string& member);
+    std::optional<content::palette> status_palette_;
+    std::vector<std::string> status_words_;
+    std::string status_picture_name_;
     std::string mine_from_chart(entt::entity system, int body);
     std::vector<std::string> mine_words_; ///< the mine key's refusals
     /// Sets the ship off for a system (burning fuel and taking time leg by leg) and returns the

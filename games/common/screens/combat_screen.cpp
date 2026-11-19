@@ -379,6 +379,9 @@ screen_action combat_screen::update(screen_context& ctx) {
             fly_missile(pod);
         }
     }
+    if (in.pressed("flight.status") && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
+        if (auto page = assets_.on_status())
+            return screen_action::push(std::move(page));
     if (in.pressed("flight.probe") && pod_phase_ < 0 && world_.viewpoint == 0 &&
         world_.launch_probe() >= 0 && !assets_.probe_launched.empty()) {
         banner_ = assets_.probe_launched;

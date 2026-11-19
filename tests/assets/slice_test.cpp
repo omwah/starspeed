@@ -1940,6 +1940,31 @@ TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_syste
     EXPECT_TRUE(again.value()->load_game());
 }
 
+TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_a_key_closes_it) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_status_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto cockpit = game.value()->make_combat(2, 2, false, entt::null, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    const auto size = session.screens().size();
+    session.tap("key:c");
+    ASSERT_EQ(session.screens().size(), size + 1) << "the status page opens over the cockpit";
+    session.tick();
+    shot(session, "status_page");
+    session.tap("key:space");
+    EXPECT_EQ(session.screens().size(), size) << "and a key closes it";
+}
+
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

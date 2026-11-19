@@ -448,3 +448,17 @@ id = "chart.mine_words"
 offset = 0x659D
 count = 1
 stride = 0x87
+
+# The cluster status page's words (from " PLANET" to the slash: NUL-separated, in the program's
+# order) and the name of the picture its four resource icons are cut from.
+[[blob_table]]
+id = "status.words"
+offset = 0x6403
+count = 1
+stride = 0x9F
+
+[[blob_table]]
+id = "status.icons_picture"
+offset = 0xACA
+count = 1
+stride = 0xC

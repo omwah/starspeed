@@ -113,6 +113,13 @@ void gradient(std::array<std::array<std::uint8_t, 3>, 32>& out, int first, int c
 }
 } // namespace
 
+std::array<std::array<std::uint8_t, 3>, 32> gradient_colours(std::array<std::uint8_t, 3> from,
+                                                            std::array<std::uint8_t, 3> to) {
+    std::array<std::array<std::uint8_t, 3>, 32> out{};
+    gradient(out, 0, 32, from, to);
+    return out;
+}
+
 std::array<std::array<std::uint8_t, 3>, 32> star_colours(int kind) {
     std::array<std::array<std::uint8_t, 3>, 32> out{};
     if (kind < 0 || kind > 6)
@@ -141,6 +148,8 @@ int sphere_shader::colour(int px, int py) {
     s = rr == 0 ? 0 : mul32(sin_, s) / rr;
     s = add32(s, radius_ == 0 ? 0 : mul32(px, cos_) / radius_);
     int shade = static_cast<std::int16_t>((static_cast<std::uint32_t>(shl32(s, 5)) >> 15) & 0xFFFF);
+    if (dither_)
+        shade += dither_() % 2 - 1;
     if (shade < 0)
         shade = 0;
     if (shade > 0x1f)
@@ -153,8 +162,11 @@ int sphere_shader::colour(int px, int py) {
 }
 
 void draw_sphere(render::renderer& r, const render::view& view, int cx, int cy, int radius,
-                 const flight::flight_math& math, std::uint16_t angle, int base) {
+                 const flight::flight_math& math, std::uint16_t angle, int base,
+                 std::function<int()> dither) {
     sphere_shader shader(math, angle, radius, base);
+    if (dither)
+        shader.set_dither(std::move(dither));
     auto row = [&](int y, int half) {
         // A row of the sphere: from the middle out to `half` each way.
         for (int k = 0; k <= half; ++k) {
