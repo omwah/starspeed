@@ -417,16 +417,45 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
     return std::make_unique<screens::credits_screen>(std::move(a), std::move(pages));
 }
 
+std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
+    screens::cockpit_menu_screen::assets menu;
+    if (!trig_ || !menu_assets(menu))
+        return nullptr;
+    auto bytes = files_->read("us3d.zdt");
+    auto unpacked = bytes ? formats::unpack_data_file(*bytes) : bytes;
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    if (!catalog)
+        return nullptr;
+    screens::ship_view_screen::assets a;
+    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.trig = trig_;
+    a.palette = *ship_palette_;
+    for (int i = 0; i < 256; ++i)
+        a.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    a.title = "SHIP";
+    return std::make_unique<screens::ship_view_screen>(std::move(a));
+}
+
 std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
     const auto& words = pages_[5];
     std::vector<screens::cockpit_menu_screen::item> items;
+    const bool ships = trig_ && files_->exists("us3d.zdt");
     for (auto it = words.begin() + 2; it != words.end(); ++it)
-        items.push_back({*it, false}); // (nothing behind them yet)
+        items.push_back({*it, false}); // (nothing behind most of them yet)
+    if (items.size() >= 4)
+        items[3].enabled = ships;
     return std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [](std::size_t) { return ui::screen_action::none(); });
+        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+            if (i == 3)
+                if (auto view = make_ship_view())
+                    return ui::screen_action::push(std::move(view));
+            return ui::screen_action::none();
+        });
 }
 
 } // namespace starspeed::games::hyperspeed

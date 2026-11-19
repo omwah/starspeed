@@ -37,6 +37,8 @@ public:
     /// The first menu of the game (the original's "(a line of the game)"), in the same cockpit. Its choices
     /// lead nowhere yet. Null if the cockpit's files are not there.
     std::unique_ptr<ui::screen> make_options_menu();
+    /// The viewer of the player's ships (the menu's last choice). Null if the models are not there.
+    std::unique_ptr<ui::screen> make_ship_view();
 
 private:
     hyperspeed_game() = default;

@@ -76,4 +76,14 @@ TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_f
     EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr)
         << "the credits are over";
     shot(session, "hs_menu");
+    // The last choice shows the ships; Escape comes back.
+    session.tap("key:down");
+    session.tap("key:down");
+    session.tap("key:down");
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    EXPECT_NE(dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()), nullptr);
+    shot(session, "hs_ships");
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().size(), 1u);
 }
