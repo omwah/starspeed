@@ -51,6 +51,9 @@ public:
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
     /// single fight) listed, which the original's menu does not have.
     std::unique_ptr<ui::screen> make_plain_title_screen();
+    /// A practice fight against `race` in a new ship (Escape leaves it). Null if the fight's data
+    /// is not there.
+    std::unique_ptr<ui::screen> make_practice(int race);
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
     /// pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
@@ -170,6 +173,7 @@ private:
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
+    std::uint16_t hit_box_base_ = 0x0AEE; ///< where the collision boxes' pointers count from
     std::string build_id_;
     content::font font_;
     content::font message_font_; ///< the first font of SPACE.FNT: the small one the fight's lines use

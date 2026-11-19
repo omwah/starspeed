@@ -3,6 +3,7 @@
 #include "formats/modern/png.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 
@@ -84,6 +85,35 @@ TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_f
     ASSERT_EQ(session.screens().size(), 2u);
     EXPECT_NE(dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()), nullptr);
     shot(session, "hs_ships");
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().size(), 1u);
+}
+
+TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i) // (the menu's first tick makes it ready)
+        session.tick();
+    session.tap("key:down");
+    session.tap("key:down");
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    shot(session, "hs_aliens");
+    session.tap("key:return"); // the first of the six: the Broodmasters
+    ASSERT_EQ(session.screens().size(), 2u);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    for (int i = 0; i < 200; ++i)
+        session.tick();
+    shot(session, "hs_fight");
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 1u);
 }

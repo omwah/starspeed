@@ -80,5 +80,5 @@ target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::g
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)

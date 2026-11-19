@@ -72,7 +72,10 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
-    if (detected->build->id != "lightspeed-1990")
+    // (Hyperspeed's fights are the same engine, fed from its own program file and its own models:
+    // this loads for it only as far as a fight needs.)
+    const bool hyperspeed = detected->build->id.starts_with("hyperspeed");
+    if (detected->build->id != "lightspeed-1990" && !hyperspeed)
         return fail(errc::unsupported, "this is not Lightspeed; the pack for " +
                                            detected->build->description + " is not written yet");
 
@@ -80,6 +83,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
+    g->hit_box_base_ = hyperspeed ? 0x0B0E : 0x0AEE;
 
     // Text and tables from the program file.
     auto manifest = import::shipped_manifest(g->build_id_);
@@ -139,6 +143,8 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/races.json is not a list");
     for (const auto& entry : index) {
+        if (hyperspeed)
+            break; // (its conversations are its own; not here)
         const int race = entry.value("cluster", 1) * 100 + entry.value("race", 0);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
@@ -179,7 +185,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
-        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], 0x0AEE);
+        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], hit_box_base_);
     if (const auto* weapons = blob("combat.player_weapons");
         weapons && !weapons->empty() && (*weapons)[0].size() >= combat::weapon_stats::bytes)
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
@@ -872,6 +878,17 @@ std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
         std::move(sink));
 }
 
+std::unique_ptr<ui::screen> lightspeed_game::make_practice(int race) {
+    // (A new ship, as the original's practice gives, and the fight of a single enemy.)
+    player_ship_ = new_ship_;
+    auto fight = make_combat(race, 2);
+    if (!fight)
+        return nullptr;
+    if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
+        screen->set_practice(true);
+    return fight;
+}
+
 std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
     screens::cockpit_menu_screen::assets a;
     const auto& list = menu_words_;
@@ -883,14 +900,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
         items.push_back({(*words)[i], true});
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
-            // (A new ship, as the original's practice gives, and the fight of a single enemy.)
-            player_ship_ = new_ship_;
-            auto fight = make_combat(static_cast<int>(i) + 2, 2);
-            if (!fight)
-                return ui::screen_action::none();
-            if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
-                screen->set_practice(true);
-            return ui::screen_action::replace(std::move(fight));
+            auto fight = make_practice(static_cast<int>(i) + 2);
+            return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
         });
     menu->set_back(ui::screen_action::pop());
     return menu;

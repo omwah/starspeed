@@ -1,5 +1,7 @@
 #include "games/hyperspeed/hyperspeed_game.h"
 
+#include <filesystem>
+
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/model.h"
@@ -169,25 +171,34 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (const auto* fitting = blob("ship.new_fitting"))
         if (const auto* picks = blob("ship.damage_picks"))
             g->new_ship_ = combat::ship_systems(*fitting, *picks);
-    // The pages' words: the strings in a run, cut into pages by the table's counts.
+    // The pages' words: a run of strings, and a table that says for each page how many it has and
+    // where each is (the first page's first word is where the run begins).
     if (const auto* words = blob("menu.pages"))
-        if (const auto* table = blob("menu.page_table")) {
-            std::vector<std::string> strings(1);
-            for (const auto c : *words) {
-                if (c == 0)
-                    strings.emplace_back();
-                else
-                    strings.back().push_back(static_cast<char>(c));
-            }
-            strings.pop_back(); // (the run ends on a NUL)
-            std::size_t next = 0;
+        if (const auto* table = blob("menu.page_table"); table && table->size() >= 4) {
+            const auto word = [&](std::size_t at) {
+                return static_cast<std::size_t>((*table)[at] | (*table)[at + 1] << 8);
+            };
+            const std::size_t run_start = word(2);
             for (std::size_t page = 0; (page + 1) * 0x16 <= table->size(); ++page) {
-                const std::size_t count = (*table)[page * 0x16] | (*table)[page * 0x16 + 1] << 8;
-                if (next + count > strings.size())
+                const std::size_t count = word(page * 0x16);
+                if (count == 0 || count > 10)
                     break;
-                g->pages_.emplace_back(strings.begin() + static_cast<long>(next),
-                                       strings.begin() + static_cast<long>(next + count));
-                next += count;
+                std::vector<std::string> lines;
+                bool whole = true;
+                for (std::size_t i = 0; i < count; ++i) {
+                    const std::size_t at = word(page * 0x16 + 2 + 2 * i) - run_start;
+                    if (at >= words->size()) {
+                        whole = false;
+                        break;
+                    }
+                    std::string line;
+                    for (auto k = at; k < words->size() && (*words)[k] != 0; ++k)
+                        line.push_back(static_cast<char>((*words)[k]));
+                    lines.push_back(std::move(line));
+                }
+                if (!whole)
+                    break;
+                g->pages_.push_back(std::move(lines));
             }
         }
 
@@ -201,6 +212,10 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
+    // The fights (whatever the engine cannot load leaves the practice choice dimmed).
+    if (auto fights = lightspeed::lightspeed_game::load(
+            files, std::filesystem::temp_directory_path() / "starspeed-hyperspeed"))
+        g->fights_ = std::move(*fights);
     return g;
 }
 
@@ -438,6 +453,23 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
     return std::make_unique<screens::ship_view_screen>(std::move(a));
 }
 
+std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
+    screens::cockpit_menu_screen::assets a;
+    if (!fights_ || pages_.size() < 7 || !menu_assets(a))
+        return nullptr;
+    const auto& words = pages_[6];
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (auto it = words.begin() + 2; it != words.end(); ++it)
+        items.push_back({*it, true});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+            auto fight = fights_->make_practice(static_cast<int>(i) + 2);
+            return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
+        });
+    menu->set_back(ui::screen_action::pop());
+    return menu;
+}
+
 std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
@@ -449,11 +481,16 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         items.push_back({*it, false}); // (nothing behind most of them yet)
     if (items.size() >= 4)
         items[3].enabled = ships;
+    if (items.size() >= 3)
+        items[2].enabled = fights_ && pages_.size() > 6;
     return std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = make_ship_view())
                     return ui::screen_action::push(std::move(view));
+            if (i == 2)
+                if (auto menu = make_alien_menu())
+                    return ui::screen_action::push(std::move(menu));
             return ui::screen_action::none();
         });
 }

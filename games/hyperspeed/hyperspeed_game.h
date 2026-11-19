@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/lightspeed/lightspeed_game.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
@@ -37,6 +38,9 @@ public:
     /// The first menu of the game (the original's "(a line of the game)"), in the same cockpit. Its choices
     /// lead nowhere yet. Null if the cockpit's files are not there.
     std::unique_ptr<ui::screen> make_options_menu();
+    /// The choice of an alien for a practice fight (the menu's third choice; each choice leads to
+    /// the fight). Null if the fight's data is not there.
+    std::unique_ptr<ui::screen> make_alien_menu();
     /// The viewer of the player's ships (the menu's last choice). Null if the models are not there.
     std::unique_ptr<ui::screen> make_ship_view();
 
@@ -44,6 +48,9 @@ private:
     hyperspeed_game() = default;
 
     const vfs::vfs* files_ = nullptr;
+    /// The fights: Hyperspeed's are the same engine as Lightspeed's, fed from its own program file
+    /// and models (null if they could not be loaded).
+    std::unique_ptr<lightspeed::lightspeed_game> fights_;
     content::font font_;
     std::vector<std::string> logos_; ///< the pictures the game opens with
     std::string title_animation_;    ///< the animation file that follows them
