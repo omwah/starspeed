@@ -209,6 +209,14 @@ void combat_screen::frame() {
             world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed = 0xaa;
             missile_throttle_.target = 0xaa;
             break;
+        case combat::event::kind::probe_ready:
+            // The probe's time is up: what it found is said.
+            if (assets_.probe_reply)
+                if (auto line = assets_.probe_reply(); !line.empty()) {
+                    banner_ = std::move(line);
+                    banner_clock_ = banner_seconds * 15;
+                }
+            break;
         case combat::event::kind::view_lost:
             leave_missile();
             break;
@@ -366,6 +374,11 @@ screen_action combat_screen::update(screen_context& ctx) {
         } else if (const int pod = world_.launch_pod(); pod >= 0) {
             fly_missile(pod);
         }
+    }
+    if (in.pressed("flight.probe") && pod_phase_ < 0 && world_.viewpoint == 0 &&
+        world_.launch_probe() >= 0 && !assets_.probe_launched.empty()) {
+        banner_ = assets_.probe_launched;
+        banner_clock_ = banner_seconds * 15;
     }
     if (in.pressed("flight.spindrive") &&
         (in.down("flight.alt") ? static_cast<bool>(assets_.on_emergency) : static_cast<bool>(assets_.on_spindrive))) {

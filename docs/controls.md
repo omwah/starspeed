@@ -1,32 +1,3 @@
-# Controls
-
-Every key is an action with a name, and the game only ever asks for the action. The table below
-lists them with their default keys and buttons. It is written by `starspeed --controls` (a test
-fails when this file and the program disagree).
-
-## Changing them
-
-Put a `[bindings]` table in the settings file (`--settings <file>`, TOML). An action named there takes
-the codes you give and none of its defaults; actions you leave out keep theirs. Write the name quoted,
-or as a key in a table named for its first part:
-
-```toml
-[bindings]
-"flight.fire" = ["key:f", "pad:south"]
-"flight.view_next" = ["key:tab"]
-
-[bindings.flight]          # the same thing, another way
-kamikaze = ["key:z"]
-```
-
-A code is `key:`, `pad:` or `mouse:` and the name the platform gives the key or button, in lower
-case with spaces and dashes as `_` (`key:left_ctrl`, `pad:dpad_up`, `mouse:left`).
-
-At start the program warns about a name that is not an action, and about two actions used on the
-same screen (a fight, or the menus and trading) that share a code.
-
-## The actions
-
 | Action | Default keys and buttons | What it does |
 |---|---|---|
 | `ui.up` | `key:up`, `pad:dpad_up` | Menus: move up |
@@ -66,6 +37,7 @@ same screen (a fight, or the menus and trading) that share a code.
 | `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
+| `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |

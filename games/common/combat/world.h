@@ -25,7 +25,8 @@ struct event {
         surrendered, ///< the player met a demand: the fight is over (value: components given up)
         view_lost,   ///< the missile the player was flying is gone: back to the ship
         missile_struck, ///< the missile the player was flying hit a ship (it is gone from the view)
-        pod_ready       ///< the escape pod has flown its time (value: its object)
+        pod_ready,      ///< the escape pod has flown its time (value: its object)
+        probe_ready     ///< the probe has flown its time and is gone (value: its object)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -106,6 +107,10 @@ public:
     /// twice the frame ticks, then an event `pod_ready` says its time is up.
     /// @return the pod's index, or -1 if none was made.
     int launch_pod();
+    /// The probe (the original's P key): a craft that flies straight ahead at speed 150 for three
+    /// times the frame ticks, then is gone with an event `probe_ready`. It is not flown.
+    /// @return the probe's index, or -1 if none was made.
+    int launch_probe();
 
     /// One bolt of the cannon or the blasters (`side` picks the barrel as in `fire_cannon`).
     void fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life);

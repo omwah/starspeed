@@ -217,6 +217,16 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             pod_home_text_ = parts[0];
     }
+    if (const auto* words = blob("combat.probe_launched"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            probe_launched_text_ = parts[0];
+    }
+    if (const auto* words = blob("combat.probe_no_reply"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            probe_no_reply_text_ = parts[0];
+    }
     if (const auto* words = blob("races.talk_words"); words && !words->empty())
         talk_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.cicis_words"); words && !words->empty())
@@ -605,6 +615,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             return emergency_spindrive(ship, missiles, rng);
         };
         a.empty = empty;
+        a.probe_launched = probe_launched_text_;
+        // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
+        a.probe_reply = [this] { return probe_no_reply_text_; };
         a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
             return navigate_from_fight(ship, fighting);
         };

@@ -313,6 +313,10 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// The probe key: what is said when it is launched, and what it finds when it has flown its
+        /// time (the line to say).
+        std::string probe_launched;
+        std::function<std::string()> probe_reply;
         /// Why the pod cannot be launched (empty if it can).
         std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does

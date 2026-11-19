@@ -343,6 +343,28 @@ TEST(combat, the_escape_pod_flies_for_twice_the_frame_ticks_and_then_says_so) {
     }));
 }
 
+TEST(combat, the_probe_flies_for_three_times_the_frame_ticks_then_is_gone_and_says_so) {
+    fixture f;
+    const int probe = f.w.launch_probe();
+    ASSERT_GT(probe, 1);
+    const auto& o = f.w.objects[static_cast<std::size_t>(probe)];
+    EXPECT_EQ(o.model, 13);
+    EXPECT_EQ(o.state(), 0x104);
+    EXPECT_EQ(o.speed, 150);
+    EXPECT_EQ(f.w.viewpoint, 0) << "it is not flown";
+    const int frames = f.w.env().frame_ticks * 3;
+    f.w.events.clear();
+    for (int i = 0; i < frames - 1; ++i)
+        f.w.think_all();
+    EXPECT_TRUE(std::none_of(f.w.events.begin(), f.w.events.end(),
+                             [](const event& e) { return e.what == event::kind::probe_ready; }));
+    f.w.think_all();
+    EXPECT_TRUE(std::any_of(f.w.events.begin(), f.w.events.end(), [probe](const event& e) {
+        return e.what == event::kind::probe_ready && e.value == probe;
+    }));
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(probe)].state(), 0) << "and it is gone";
+}
+
 TEST(combat, the_turret_is_a_part_of_the_ship_that_keeps_its_own_angles_while_it_is_looked_from) {
     fixture f;
     auto& ship = f.w.objects[0];

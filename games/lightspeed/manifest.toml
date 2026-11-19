@@ -427,3 +427,16 @@ id = "combat.pod_needs_home"
 offset = 0x7C06
 count = 1
 stride = 0x20
+
+# What the probe key says when it is launched, and what comes back when nothing is there to answer.
+[[blob_table]]
+id = "combat.probe_launched"
+offset = 0x96A
+count = 1
+stride = 0xF
+
+[[blob_table]]
+id = "combat.probe_no_reply"
+offset = 0x7BBB
+count = 1
+stride = 0x9

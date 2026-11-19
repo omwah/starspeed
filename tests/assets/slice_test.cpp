@@ -1821,6 +1821,29 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
 }
 
+TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_goes_on) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_probe_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto fight = game.value()->make_combat(2, 2);
+    ASSERT_NE(fight, nullptr);
+    session.screens().push(std::move(fight));
+    const auto size = session.screens().size();
+    session.tap("key:p");
+    for (int i = 0; i < 400; ++i)
+        session.tick();
+    EXPECT_EQ(session.screens().size(), size) << "the probe is no way out of a fight";
+}
+
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
