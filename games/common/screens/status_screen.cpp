@@ -112,8 +112,8 @@ void status_screen::draw(screen_context& ctx) {
 
     // The planets settled: a lit sphere, or an empty circle.
     if (data_.colonies == 0) {
-        circle(r, 0x1D, 0x7F, 0x3C, shadow);
-        circle(r, 0x1D, 0x7E, 0x3B, fore);
+        circle(r, 0x1D, panel_x + 0x7F, panel_y + 0x3C, shadow);
+        circle(r, 0x1D, panel_x + 0x7E, panel_y + 0x3B, fore);
         say(0x9C, 0x32, word(2));
         say(0x94, 0x38, word(3));
         say(0x94, 0x3E, word(4));
@@ -124,7 +124,7 @@ void status_screen::draw(screen_context& ctx) {
             seed = seed * 214013u + 2531011u;
             return static_cast<int>((seed >> 16) & 0x7FFF);
         };
-        chart::draw_sphere(r, {}, 0x7F, 0x3C, 0x1D, *assets_.math, 0x4F00, 0x60, random);
+        chart::draw_sphere(r, {}, panel_x + 0x7F, panel_y + 0x3C, 0x1D, *assets_.math, 0x4F00, 0x60, random);
         say(0x90, 0x5D, std::to_string(data_.colonies) + word(0) + (data_.colonies > 1 ? word(1) : std::string()));
     }
 
@@ -137,7 +137,7 @@ void status_screen::draw(screen_context& ctx) {
             continue;
         const auto [x, y] = places[i];
         for (int k = std::min(count, 10) - 1; k >= 0; --k)
-            r.draw_sprite({}, x + k * 2, y - k * 2, assets_.icons[i]);
+            r.draw_sprite({}, panel_x + x + k * 2, panel_y + y - k * 2, assets_.icons[i]);
         say(x + 0x20, y + 0x14,
             word(5 + i) + std::to_string(count) + word(19) + std::to_string(data_.goal));
     }

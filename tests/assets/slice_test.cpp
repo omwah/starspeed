@@ -14,6 +14,7 @@
 #include "games/common/combat/combat.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
+#include "games/common/survey/survey.h"
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
@@ -1966,6 +1967,28 @@ TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_
     shot(session, "status_page");
     session.tap("key:space");
     EXPECT_EQ(session.screens().size(), size) << "and a key closes it";
+    // With some of the hold's resources found, two mining pods left and some time gone.
+    for (const auto e : game.value()->world().view<games::trade::ship_cargo>()) {
+        auto& resources = game.value()->world().get<games::trade::ship_cargo>(e).goods.resources;
+        resources[0] = 3, resources[1] = 1, resources[2] = 10, resources[3] = 0;
+    }
+    for (const auto e : game.value()->world().view<games::variables>())
+        game.value()->world().get<games::variables>(e).values["score.total"] = 1234;
+    for (const auto e : game.value()->world().view<games::trade::ship_cargo>())
+        game.value()->world().get_or_emplace<games::survey::mining_hold>(e).pods = 2;
+    session.tap("key:c");
+    session.tick();
+    shot(session, "status_page_found");
+    session.tap("key:space");
+    // And a colony settled.
+    for (const auto e : game.value()->world().view<games::system_deposits>()) {
+        game.value()->world().get<games::system_deposits>(e).slots[0] = 0x14;
+        break;
+    }
+    session.tap("key:c");
+    session.tick();
+    shot(session, "status_page_colony");
+    session.tap("key:space");
 }
 
 TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_alien_then_escape_leaves_the_fight) {
