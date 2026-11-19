@@ -24,6 +24,9 @@ public:
     /// Where the screens start sounds (not owned; null for silence).
     void set_sound(audio::sound_driver* sound) { sound_ = sound; }
 
+    /// Whether sounds play (Alt-V switches them, as in the original, wherever keys are read).
+    bool sound_on() const { return sound_on_; }
+
     /// Queues an input event for the next tick.
     void feed(const input::input_event& e) { state_.handle(e); }
     /// Convenience for tests and scripts: a key press and release ("key:return").
@@ -47,6 +50,7 @@ private:
     render::indexed_renderer renderer_;
     ui::screen_stack stack_;
     audio::sound_driver* sound_ = nullptr;
+    bool sound_on_ = true;
 };
 
 } // namespace starspeed::games

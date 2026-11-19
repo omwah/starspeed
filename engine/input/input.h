@@ -62,6 +62,8 @@ public:
     /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
     /// bound to (for typing).
     bool code_pressed(const input_code& code) const { return pressed_codes_.contains(code); }
+    /// Whether the input named `code` is held now, whatever it is bound to.
+    bool code_down(const input_code& code) const { return held_.contains(code); }
     int pointer_x() const { return x_; }
     int pointer_y() const { return y_; }
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).

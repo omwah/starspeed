@@ -692,3 +692,31 @@ TEST(animation_screen, a_key_ends_it) {
     s.tap("key:space");
     EXPECT_NE(s.screens().top(), show);
 }
+
+namespace {
+struct counting_driver final : audio::sound_driver {
+    int plays = 0, last = -1, stops = 0;
+    void play(int e, int) override { ++plays; last = e; }
+    void stop() override { ++stops; }
+    void tick() override {}
+};
+} // namespace
+
+TEST(session, alt_v_switches_the_sound_off_and_on) {
+    fixture f;
+    counting_driver d;
+    f.s.set_sound(&d);
+    f.s.screens().push(f.chart());
+    ASSERT_TRUE(f.s.sound_on());
+    f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    f.s.tap("key:v");
+    EXPECT_FALSE(f.s.sound_on());
+    EXPECT_EQ(d.stops, 1);
+    f.s.tap("key:v");
+    EXPECT_TRUE(f.s.sound_on());
+    EXPECT_EQ(d.last, 0x1A);
+    // Without Alt, V does nothing to it.
+    f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+    f.s.tap("key:v");
+    EXPECT_TRUE(f.s.sound_on());
+}
