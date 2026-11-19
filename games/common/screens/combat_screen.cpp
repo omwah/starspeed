@@ -384,6 +384,16 @@ screen_action combat_screen::update(screen_context& ctx) {
             fly_missile(pod);
         }
     }
+    if (assets_.on_file_dialog && in.down("flight.alt") &&
+        (in.pressed("flight.guided_missile") || in.pressed("flight.load")) && pod_phase_ < 0) {
+        if (!assets_.empty) {
+            // (Not while there is a battle.)
+            banner_ = assets_.no_save_in_battle;
+            banner_clock_ = banner_seconds * 15;
+        } else if (auto dialog = assets_.on_file_dialog(in.pressed("flight.guided_missile"), loaded_)) {
+            return screen_action::push(std::move(dialog));
+        }
+    }
     if (in.pressed("flight.status") && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
         if (auto page = assets_.on_status())
             return screen_action::push(std::move(page));
@@ -427,6 +437,11 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (next)
             return screen_action::replace(std::move(next));
         return screen_action::pop();
+    }
+    if (*loaded_) {
+        // A game was loaded from the dialog over this cockpit: it takes this one's place.
+        palette_.restore(ctx.renderer);
+        return screen_action::replace(std::move(*loaded_));
     }
     if (probe_chart_)
         return screen_action::push(std::move(probe_chart_));
@@ -558,7 +573,7 @@ screen_action combat_screen::update(screen_context& ctx) {
         // how many are in flight.)
         if (flown == 0 && in.pressed("flight.kamikaze"))
             launch(0);
-        if (flown == 0 && in.pressed("flight.guided_missile"))
+        if (flown == 0 && in.pressed("flight.guided_missile") && !in.down("flight.alt"))
             launch(1);
         if (flown == 0 && in.pressed("flight.fighter"))
             launch(2);

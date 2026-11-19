@@ -200,7 +200,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_TRUE(game2);
     ASSERT_TRUE(game2.value()->has_save());
     games::session session2(game2.value()->font(), games::ui::default_bindings());
-    session2.screens().push(game2.value()->make_title_screen());
+    session2.screens().push(game2.value()->make_plain_title_screen());
     session2.tap("key:down");
     session2.tap("key:down"); // "(a line of the game)"
     session2.tap("key:return");
@@ -309,7 +309,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     auto game2 = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game2);
     games::session session2(game2.value()->font(), games::ui::default_bindings());
-    session2.screens().push(game2.value()->make_title_screen());
+    session2.screens().push(game2.value()->make_plain_title_screen());
     session2.tap("key:down");
     session2.tap("key:down");
     session2.tap("key:return");
@@ -1992,6 +1992,45 @@ TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_al
     ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 1u) << "Escape leaves a practice fight, back to the menu";
+}
+
+TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_when_it_cannot_open_one) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_dialog_slice_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return"); // a new game, which is saved under a name from the cockpit
+    ASSERT_TRUE(game.value()->save_to(game.value()->save_file_named("first")));
+    ASSERT_EQ(game.value()->saved_names().size(), 1u);
+    session.tap("key:escape"); // back to the menu
+    ASSERT_EQ(session.screens().size(), 1u);
+    session.tap("key:down");
+    session.tap("key:down");
+    session.tap("key:return"); // load saved game: the dialog
+    ASSERT_EQ(session.screens().size(), 2u);
+    auto* dialog = dynamic_cast<games::screens::file_dialog_screen*>(session.screens().top());
+    ASSERT_NE(dialog, nullptr);
+    session.tick();
+    shot(session, "load_dialog");
+    session.tap("key:x");
+    session.tap("key:y");
+    EXPECT_EQ(dialog->typed(), "XY");
+    session.tap("key:return"); // a name that is not there
+    ASSERT_EQ(session.screens().size(), 2u) << "the error stays";
+    session.tap("key:space");  // a key, and it begins again
+    EXPECT_EQ(dialog->typed(), "");
+    session.tap("key:return"); // the file chosen from the list
+    EXPECT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
+    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
 
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {

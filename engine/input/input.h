@@ -59,6 +59,9 @@ public:
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
     /// bound to; the mouse's buttons do not count).
     bool any_pressed() const { return any_pressed_; }
+    /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
+    /// bound to (for typing).
+    bool code_pressed(const input_code& code) const { return pressed_codes_.contains(code); }
     int pointer_x() const { return x_; }
     int pointer_y() const { return y_; }
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
@@ -71,6 +74,7 @@ private:
     const bindings* bindings_;
     std::set<input_code> held_;
     std::set<std::string> pressed_, released_;
+    std::set<input_code> pressed_codes_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
     bool seen_pointer_ = false;
     bool any_pressed_ = false;

@@ -52,6 +52,8 @@ void input_state::handle(const input_event& e) {
             was_down.push_back(any_held(action));
         }
     }
+    if (e.pressed && !held_.contains(e.code))
+        pressed_codes_.insert(e.code);
     if (e.pressed)
         held_.insert(e.code);
     else
@@ -68,6 +70,7 @@ void input_state::handle(const input_event& e) {
 void input_state::end_tick() {
     pressed_.clear();
     released_.clear();
+    pressed_codes_.clear();
     dx_ = dy_ = 0;
     any_pressed_ = false;
 }

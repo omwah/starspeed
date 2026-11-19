@@ -316,6 +316,11 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// The save and load dialogs (Alt with G or L): the dialog to go over the cockpit, given where a
+        /// loaded game's screen is to be put; and what is said when there is a battle on.
+        std::function<std::unique_ptr<screen>(bool saving, std::shared_ptr<std::unique_ptr<screen>> sink)>
+            on_file_dialog;
+        std::string no_save_in_battle;
         /// The status page (the C key): the screen to go over the cockpit.
         std::function<std::unique_ptr<screen>()> on_status;
         /// The probe key: what is said when it is launched, and what it finds when it has flown its
@@ -430,7 +435,8 @@ private:
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;
     bool pod_done_ = false;
-    std::unique_ptr<screen> probe_next_, probe_chart_; ///< the screen the probe found to open
+    std::unique_ptr<screen> probe_next_, probe_chart_;
+    std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again

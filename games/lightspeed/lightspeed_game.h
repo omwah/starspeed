@@ -10,6 +10,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/trade/trade_components.h"
@@ -79,6 +80,15 @@ public:
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
+    core::result<void> save_to(const std::filesystem::path& file);
+    core::result<std::unique_ptr<ui::screen>> load_from(const std::filesystem::path& file);
+    /// The saved games (names), newest first, as the file dialog lists them.
+    std::vector<std::string> saved_names() const;
+    std::filesystem::path save_file_named(const std::string& name) const;
+    /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
+    /// put there and the dialog closes; without, the dialog is replaced by it.
+    std::unique_ptr<ui::screen> make_file_dialog(bool saving,
+                                                 std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
     /// hold, fuel, missiles and score, the prices. (The races' standing is not read yet.) Returns
@@ -113,6 +123,7 @@ private:
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
+    std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
     std::string status_picture_name_;
     std::string mine_from_chart(entt::entity system, int body);

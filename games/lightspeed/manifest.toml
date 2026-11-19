@@ -470,3 +470,12 @@ id = "status.icons_picture"
 offset = 0xACA
 count = 1
 stride = 0xC
+
+# The file dialog's words (from "(a line of the game)" to the bad-file line): the prompt, the
+# extension, the open error, the refusal in battle, the two titles with their file modes, and the
+# bad-file line.
+[[blob_table]]
+id = "dialog.words"
+offset = 0x501A
+count = 1
+stride = 0x9C

@@ -33,11 +33,12 @@
 | `flight.fire` | `key:return`, `key:left_ctrl`, `pad:south`, `mouse:left` | Fight: fire the main gun, the turret's barrels or a fighter's blasters |
 | `flight.view_next` | `key:space` | Fight: the next view: blaster turret, each craft in flight, then the ship |
 | `flight.kamikaze` | `key:k` | Fight: launch a kamikaze (a missile you fly yourself) |
-| `flight.guided_missile` | `key:g` | Fight: launch a guided missile (it follows the chosen target) |
+| `flight.guided_missile` | `key:g` | Fight: launch a guided missile (it follows the chosen target); with Alt held, the save dialog (not in battle) |
 | `flight.fighter` | `key:f` | Fight: launch a fighter (a small ship you fly, with blasters) |
 | `flight.missile_return` | `key:r` | Fight: give up the craft being flown (its chassis goes back in the store) |
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
+| `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, races gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |

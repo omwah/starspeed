@@ -1,0 +1,54 @@
+#pragma once
+
+#include "games/common/screens/cockpit_panel.h"
+#include "games/common/screens/screens.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The original's file dialog (save and load): in the cockpit's dark view, a title, "Enter File
+/// Name:" and the saved files in columns of ten, the chosen one in white. The arrows choose, typing
+/// makes a name, Return takes it and Escape gives up. A name that cannot be opened is said so
+/// (in red) and the dialog starts again.
+class file_dialog_screen final : public screen {
+public:
+    struct assets {
+        cockpit_panel::assets cockpit;
+        content::palette palette;
+        content::font font;
+        const combat::ship_systems* ship = nullptr;
+        int fuel = 500, missiles = 10;
+    };
+    /// What taking a name came to: an error to say (empty if it worked), and a screen to go on to.
+    struct outcome {
+        std::string error;
+        std::unique_ptr<screen> next;
+    };
+    using accept = std::function<outcome(const std::string& name)>;
+    /// `sink`: where the screen that follows a successful name goes (the dialog then closes);
+    /// without one the dialog is replaced by it.
+    file_dialog_screen(assets a, std::string title, std::string prompt, std::vector<std::string> files,
+                       accept on_accept, std::shared_ptr<std::unique_ptr<screen>> sink = nullptr);
+
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+    bool captures_mouse() const override { return true; }
+    const std::string& typed() const { return typed_; }
+    std::size_t selected() const { return selected_; }
+
+private:
+    assets assets_;
+    std::string title_, prompt_;
+    std::vector<std::string> files_;
+    accept on_accept_;
+    std::shared_ptr<std::unique_ptr<screen>> sink_;
+    std::unique_ptr<cockpit_panel> panel_;
+    std::string typed_, error_;
+    std::size_t selected_ = 0;
+};
+
+} // namespace starspeed::games::screens

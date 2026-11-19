@@ -231,6 +231,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         for (auto& word : split_strings((*words)[0]))
             if (!word.empty())
                 menu_words_.push_back(std::move(word));
+    if (const auto* words = blob("dialog.words"); words && !words->empty())
+        dialog_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("status.words"); words && !words->empty())
         status_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("status.icons_picture"); words && !words->empty()) {
@@ -629,6 +631,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         };
         a.empty = empty;
         a.on_status = [this] { return make_status_page(); };
+        a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+            return make_file_dialog(saving, std::move(sink));
+        };
+        a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
         a.probe_launched = probe_launched_text_;
         // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
         a.probe_reply = [this] { return probe_no_reply_text_; };
@@ -793,7 +799,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
     const bool fights = hit_boxes_ && brood_ && ship_assets_ && weapon_stats_;
     items.push_back({(*words)[1], true});
     items.push_back({(*words)[2], files_->exists("clust2.bin")});
-    items.push_back({(*words)[3], has_save()});
+    items.push_back({(*words)[3], true});
     items.push_back({(*words)[4], fights});
     items.push_back({(*words)[5], ship_assets_.has_value()});
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
@@ -803,8 +809,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
             case 0: return ui::screen_action::push(start_new_game(1));
             case 1: return ui::screen_action::push(start_new_game(2));
             case 2: {
-                auto loaded = load_game();
-                return loaded ? ui::screen_action::push(std::move(*loaded)) : ui::screen_action::none();
+                auto dialog = make_file_dialog(false);
+                return dialog ? ui::screen_action::push(std::move(dialog)) : ui::screen_action::none();
             }
             case 3: {
                 auto picker = make_alien_menu();
@@ -821,6 +827,37 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
 }
 
 // Practice combat's second menu: which alien to fight (the first cluster's six races).
+// The original's save and load dialog, in the cockpit's dark view.
+std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
+    bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+    screens::cockpit_menu_screen::assets menu;
+    if (!menu_assets(menu) || dialog_words_.size() < 9)
+        return nullptr;
+    screens::file_dialog_screen::assets a;
+    a.cockpit = menu.cockpit;
+    a.palette = menu.palette;
+    a.font = message_font_;
+    a.ship = &player_ship_;
+    const std::string title = dialog_words_[saving ? 4 : 6];
+    return std::make_unique<screens::file_dialog_screen>(
+        std::move(a), title, dialog_words_[0], saved_names(),
+        [this, saving](const std::string& name) -> screens::file_dialog_screen::outcome {
+            if (name.empty())
+                return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
+            const auto file = save_file_named(name);
+            if (saving) {
+                if (!save_to(file))
+                    return {dialog_words_[2], nullptr};
+                return {};
+            }
+            auto loaded = load_from(file);
+            if (!loaded)
+                return {dialog_words_[2], nullptr};
+            return {"", std::move(*loaded)};
+        },
+        std::move(sink));
+}
+
 std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
     screens::cockpit_menu_screen::assets a;
     const auto& list = menu_words_;
@@ -2040,7 +2077,37 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
         });
 }
 
-core::result<void> lightspeed_game::save_game() {
+// The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
+std::vector<std::string> lightspeed_game::saved_names() const {
+    namespace fs = std::filesystem;
+    std::vector<std::pair<fs::file_time_type, std::string>> found;
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(save_dir_, ec))
+        if (entry.is_regular_file(ec) && entry.path().extension() == ".json")
+            found.emplace_back(entry.last_write_time(ec), entry.path().stem().string());
+    std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<std::string> names;
+    for (const auto& [when, name] : found)
+        if (names.size() < 40)
+            names.push_back(name);
+    return names;
+}
+
+std::filesystem::path lightspeed_game::save_file_named(const std::string& name) const {
+    auto lower = [](std::string text) {
+        for (auto& c : text)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return text;
+    };
+    for (const auto& have : saved_names())
+        if (lower(have) == lower(name))
+            return save_dir_ / (have + ".json");
+    return save_dir_ / (lower(name) + ".json");
+}
+
+core::result<void> lightspeed_game::save_game() { return save_to(save_path()); }
+
+core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
     save::save_header header;
     header.game = build_id_;
     header.tick = ticks_;
@@ -2068,10 +2135,10 @@ core::result<void> lightspeed_game::save_game() {
     }
     std::error_code ec;
     std::filesystem::create_directories(save_dir_, ec);
-    std::ofstream out(save_path(), std::ios::binary);
+    std::ofstream out(file, std::ios::binary);
     out << save::to_text(doc);
     if (!out)
-        return fail(errc::io, "cannot write " + save_path().string());
+        return fail(errc::io, "cannot write " + file.string());
     return {};
 }
 
@@ -2156,10 +2223,12 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     return make_chart();
 }
 
-core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() {
-    std::ifstream in(save_path(), std::ios::binary);
+core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() { return load_from(save_path()); }
+
+core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_from(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
     if (!in)
-        return fail(errc::not_found, "no saved game at " + save_path().string());
+        return fail(errc::not_found, "no saved game at " + file.string());
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     auto doc = save::parse_text(text);
     if (!doc)
