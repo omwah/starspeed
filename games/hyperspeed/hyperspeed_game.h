@@ -25,6 +25,8 @@ public:
         const vfs::vfs& files, const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() / "starspeed-hyperspeed");
 
     const content::font& font() const { return font_; }
+    /// The shared game engine the cluster and the fights run on (null when its data is missing).
+    lightspeed::lightspeed_game* engine() const { return fights_.get(); }
 
     /// What the game stops at when the opening is over (the real title is not done).
     std::unique_ptr<ui::screen> make_title_screen();

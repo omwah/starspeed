@@ -239,8 +239,19 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
                 menu_words_.push_back(std::move(word));
     if (const auto* words = blob("dialog.words"); words && !words->empty())
         dialog_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("status.words"); words && !words->empty())
+    if (const auto* words = blob("status.words"); words && !words->empty()) {
         status_words_ = split_strings((*words)[0]);
+        // (Hyperspeed's page has two more lines, the trade permit and the trajans, before the rating:
+        // they are put at the end so that the rest keeps the order.)
+        if (status_words_.size() >= 22 && build_id_.starts_with("hyperspeed")) {
+            std::rotate(status_words_.begin() + 17, status_words_.begin() + 19, status_words_.begin() + 22);
+        }
+    }
+    for (const auto& [id, out] : {std::pair<const char*, std::vector<int>*>{"status.goals", &status_goals_},
+                                  {"status.divisors", &status_divisors_}})
+        if (const auto* words = blob(id); words && !words->empty())
+            for (std::size_t i = 0; i + 1 < (*words)[0].size(); i += 2)
+                out->push_back(static_cast<std::int16_t>((*words)[0][i] | (*words)[0][i + 1] << 8));
     if (const auto* words = blob("status.icons_picture"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
@@ -1353,6 +1364,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
                 }
             }
         }
+    if (build_id_.starts_with("hyperspeed"))
+        return make_hyperspeed_status_page(std::move(a));
     const auto state = ending_state_of_world();
     screens::status_screen::data d;
     for (std::size_t i = 0; i < 4; ++i)
@@ -1377,9 +1390,77 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
     for (const auto e : world_.view<survey::mining_hold>())
         d.pods = world_.get<survey::mining_hold>(e).pods;
     for (const auto e : world_.view<variables>())
-        d.circuit = world_.get<variables>(e).get("carries_item") != 0;
+        if (world_.get<variables>(e).get("carries_item") != 0)
+            d.carried.push_back(status_words_[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
+    return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_status_page(screens::status_screen::assets a) {
+    // Hyperspeed's page: 29 races (those that live in the cluster), the trade permit and the trajans
+    // among what is carried, and the performance set against the cluster's own best.
+    hyperspeed_expedition e;
+    e.cluster = current_cluster_;
+    std::array<int, 29> systems_left{};
+    for (const auto s : world_.view<star_system_info>()) {
+        const auto& info = world_.get<star_system_info>(s);
+        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.race - 2)];
+    }
+    screens::status_screen::data d;
+    int fuel = 0, missiles = 0;
+    const variables* vars = nullptr;
+    for (const auto p : world_.view<variables>())
+        vars = &world_.get<variables>(p);
+    auto record_byte = [&](unsigned offset) { return vars && vars->get("raw." + [&] {
+                                                   char text[16];
+                                                   std::snprintf(text, sizeof text, "%x", 0x0 + offset);
+                                                   return std::string(text);
+                                               }()) != 0; };
+    if (vars)
+        e.score = static_cast<std::int32_t>(vars->get("score.total"));
+    for (const auto p : world_.view<trade::ship_cargo>()) {
+        fuel = world_.get<trade::ship_cargo>(p).fuel;
+        missiles = world_.get<trade::ship_cargo>(p).missiles;
+        for (std::size_t r = 0; r < 4; ++r)
+            e.resources[r] = world_.get<trade::ship_cargo>(p).goods.resources[r];
+    }
+    for (const auto s : world_.view<system_deposits>())
+        for (const auto slot : world_.get<system_deposits>(s).slots)
+            if (slot == 0x14)
+                ++e.colony;
+    for (std::size_t r = 0; r < 29; ++r) {
+        e.destroyed[r] = systems_left[r] == 0;
+        e.treaty[r] = record_byte(static_cast<unsigned>(r * 29 + 8));
+        // (Which races live in the cluster is a table of the program: a byte for each of the clusters.)
+        const std::size_t at = r * 5 + static_cast<std::size_t>(current_cluster_);
+        if (ending_presence_.size() > at && ending_presence_[at] == 0)
+            continue;
+        if (e.treaty[r])
+            d.treaties.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+        if (e.destroyed[r])
+            d.eliminated.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+    }
+    for (std::size_t k = 0; k < 5; ++k)
+        e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));
+    const auto cluster = static_cast<std::size_t>(current_cluster_);
+    d.goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;
+    d.found = {e.resources[0], e.resources[1], e.resources[2], e.resources[3]};
+    d.colonies = e.colony;
+    d.two_columns = true;
+    d.time = e.score;
+    d.pods = survey::starting_pods;
+    for (const auto p : world_.view<survey::mining_hold>())
+        d.pods = world_.get<survey::mining_hold>(p).pods;
+    if (record_byte(0xF6))
+        d.carried.push_back(status_words_[16]);
+    if (record_byte(0x2FF))
+        d.carried.push_back(status_words_[20]);
+    if (record_byte(0x26E))
+        d.carried.push_back(status_words_[21]);
+    const int divisor = cluster < status_divisors_.size() ? status_divisors_[cluster] : 1;
+    d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 

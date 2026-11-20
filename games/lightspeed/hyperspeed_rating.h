@@ -1,0 +1,24 @@
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::lightspeed {
+
+/// How the expedition stands in Hyperspeed, as its performance rating reads it (four clusters, 29
+/// races). Races are the indexes 0..28 (race numbers 2..30).
+struct hyperspeed_expedition {
+    int cluster = 1; ///< 1 to 4
+    std::array<std::int16_t, 4> resources{}; ///< radioactives, water, organics, metal in the hold
+    int colony = 0;                          ///< colonies started
+    std::int32_t score = 0;                  ///< the score, with what is waiting to be added
+    std::array<bool, 29> destroyed{};        ///< none of the race's systems is left standing
+    std::array<bool, 29> treaty{};           ///< a treaty is signed with the race
+    /// The third cluster's five prizes (the bytes of one race's record that the player earns).
+    std::array<bool, 5> prizes{};
+};
+
+/// The rating (the original's, before it is set against the cluster's best).
+int hyperspeed_rating(const hyperspeed_expedition& e);
+
+} // namespace starspeed::games::lightspeed

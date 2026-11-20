@@ -26,7 +26,9 @@ public:
         std::vector<std::string> treaties, eliminated; ///< race names
         int time = 0;               ///< the score, in the unit the page counts months from
         int pods = 0;               ///< mining pods left
-        bool circuit = false;       ///< the philosopher's circuit is carried
+        std::vector<std::string> carried; ///< what else is carried (a line each, under the pods)
+        /// With nine or more races gone the names are cut to five letters and set in two columns.
+        bool two_columns = false;
         int rating = 0;             ///< the performance, in hundredths
     };
     struct assets {

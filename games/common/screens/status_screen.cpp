@@ -152,8 +152,15 @@ void status_screen::draw(screen_context& ctx) {
     if (!data_.eliminated.empty()) {
         say(0xF7, 9, word(10));
         underline(0xF7, 0x119, 0xF);
-        for (std::size_t n = 0; n < data_.eliminated.size(); ++n)
-            centred(0xF3, 0x11 + static_cast<int>(n) * 6, data_.eliminated[n], 0x2C);
+        const bool columns = data_.two_columns && data_.eliminated.size() >= 9;
+        for (std::size_t n = 0; n < data_.eliminated.size(); ++n) {
+            const int row = static_cast<int>(n);
+            if (!columns)
+                centred(0xF3, 0x11 + row * 6, data_.eliminated[n], 0x2C);
+            else
+                centred(row < 8 ? 0xF3 : 0x109, row * 6 + (row < 8 ? 0x11 : -0x1F),
+                        data_.eliminated[n].substr(0, 5), 0x14);
+        }
     }
 
     // The time, the cargo and the rating.
@@ -165,8 +172,8 @@ void status_screen::draw(screen_context& ctx) {
     say(0x2E, 0x41, word(13));
     underline(0x2E, 0x40, 0x47);
     say(0x22, 0x49, std::to_string(data_.pods) + word(14) + (data_.pods != 1 ? word(15) : std::string()));
-    if (data_.circuit)
-        say(0x22, 0x4F, word(16));
+    for (std::size_t n = 0; n < data_.carried.size(); ++n)
+        say(0x22, 0x4F + static_cast<int>(n) * 6, data_.carried[n]);
     say(0x7D, 8, word(17));
     say(0x99, 0xE, std::to_string(std::max(0, data_.rating)) + word(18));
 }

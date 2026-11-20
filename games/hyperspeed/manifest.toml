@@ -477,3 +477,30 @@ id = "travel.text"
 offset = 0x8096
 count = 1
 stride = 0x183
+
+# The cluster status page: its words (the trade permit and the trajans come before the rating), what each
+# cluster asks of each resource, what its best rating is (words, by cluster 1 to 4; the first is for none), and
+# which races live in which cluster (five bytes a race).
+[[blob_table]]
+id = "status.words"
+offset = 0x686D
+count = 1
+stride = 0xB3
+
+[[blob_table]]
+id = "status.goals"
+offset = 0x65CE
+count = 1
+stride = 0xA
+
+[[blob_table]]
+id = "status.divisors"
+offset = 0x65D8
+count = 1
+stride = 0xA
+
+[[blob_table]]
+id = "ending.presence"
+offset = 0x834C
+count = 1
+stride = 0x91

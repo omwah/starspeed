@@ -16,6 +16,7 @@
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
+#include "games/lightspeed/hyperspeed_rating.h"
 #include "games/lightspeed/travel.h"
 #include "import/detect.h"
 #include "save/save.h"
@@ -126,9 +127,11 @@ private:
     bool treaty_with(int race) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::unique_ptr<ui::screen> make_status_page();
+    std::unique_ptr<ui::screen> make_hyperspeed_status_page(screens::status_screen::assets a);
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
+    std::vector<int> status_goals_, status_divisors_; ///< Hyperspeed: by cluster (the status page)
     std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
     std::string status_picture_name_;

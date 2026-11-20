@@ -1,8 +1,12 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
 #include "formats/modern/png.h"
+#include "games/common/survey/survey.h"
+#include "games/common/trade/trade.h"
+#include "games/common/world/components.h"
 #include "formats/original/sav.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/status_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
@@ -217,4 +221,87 @@ TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_re
     EXPECT_NE(dynamic_cast<games::screens::system_screen*>(session.screens().top()), nullptr);
     session.tap("key:escape");
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+}
+
+TEST(hyperspeed_slice, the_status_page_of_a_new_cluster) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return");
+    session.tap("key:return"); // the first cluster
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    auto cockpit = game.value()->engine()->make_combat(2, 2, false, entt::null, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    const auto size = session.screens().size();
+    session.tap("key:c");
+    for (int i = 0; i < 5; ++i)
+        session.tick();
+    ASSERT_EQ(session.screens().size(), size + 1) << "the status page opens over the cockpit";
+    EXPECT_NE(dynamic_cast<games::screens::status_screen*>(session.screens().top()), nullptr);
+    shot(session, "hs_status");
+    session.tap("key:space");
+    EXPECT_EQ(session.screens().size(), size);
+}
+
+TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return");
+    session.tap("key:down");
+    session.tap("key:down"); // the third choice: the fourth cluster
+    session.tap("key:return");
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    auto& world = game.value()->engine()->world();
+    // Every race gone, treaties with five, two colonies, some of each resource, a circuit, a trade
+    // permit and the trajans, one mining pod and a score of 5,000.
+    for (const auto e : world.view<games::star_system_info>())
+        world.get<games::star_system_info>(e).trailer[3] = 1;
+    int colonies = 0;
+    for (const auto e : world.view<games::system_deposits>())
+        if (colonies < 2 && !world.get<games::system_deposits>(e).slots.empty())
+            world.get<games::system_deposits>(e).slots[0] = 0x14, ++colonies;
+    for (const auto p : world.view<games::player_tag>()) {
+        auto& vars = world.get<games::variables>(p).values;
+        vars["score.total"] = 5000;
+        for (const unsigned at : {8u, 0x5Fu, 0xB6u, 0x164u, 0x24Cu, 0xF6u, 0x2FFu, 0x26Eu}) {
+            char key[16];
+            std::snprintf(key, sizeof key, "var.%x", at);
+            vars[key] = 1;
+        }
+        auto& cargo = world.get<games::trade::ship_cargo>(p);
+        cargo.goods.resources = {3, 0, 12, 7};
+        world.emplace_or_replace<games::survey::mining_hold>(p).pods = 1;
+    }
+    auto cockpit = game.value()->engine()->make_combat(2, 2, false, entt::null, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    session.tap("key:c");
+    for (int i = 0; i < 5; ++i)
+        session.tick();
+    EXPECT_NE(dynamic_cast<games::screens::status_screen*>(session.screens().top()), nullptr);
+    shot(session, "hs_status_busy");
 }
