@@ -8,12 +8,12 @@
   {
    "when": [
     {
-     "var": "race.20.f0d",
+     "var": "panels_broken",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.20.16",
+     "var": "row.9.8",
      "op": "==",
      "value": 0
     }
@@ -23,12 +23,12 @@
   {
    "when": [
     {
-     "var": "race.20.f0d",
+     "var": "panels_broken",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.20.16",
+     "var": "row.9.8",
      "op": "!=",
      "value": 0
     }
@@ -38,12 +38,12 @@
   {
    "when": [
     {
-     "var": "race.20.f0d",
+     "var": "panels_broken",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.20.16",
+     "var": "row.9.8",
      "op": "==",
      "value": 0
     }
@@ -53,12 +53,12 @@
   {
    "when": [
     {
-     "var": "race.20.f0d",
+     "var": "panels_broken",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.20.16",
+     "var": "row.9.8",
      "op": "!=",
      "value": 0
     }
@@ -650,7 +650,7 @@
   },
   "s16": {
    "node": 15,
-   "node_var": "race.20.f0f",
+   "node_var": "race.11.f0f",
    "entry": 1,
    "music": 0,
    "music_var": "tune.hs_shared",
@@ -742,7 +742,7 @@
      "set": 0
     },
     {
-     "var": "race.20.contacts",
+     "var": "race.11.contacts",
      "add": 1
     }
    ]

@@ -8,12 +8,12 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "<=",
      "value": -1
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -23,27 +23,27 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -53,27 +53,27 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "==",
      "value": 0
     }
@@ -83,27 +83,27 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -113,22 +113,22 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "==",
      "value": 0
     }
@@ -138,22 +138,22 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -163,17 +163,17 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "<",
      "value": 2
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "==",
      "value": 0
     }
@@ -183,17 +183,17 @@
   {
    "when": [
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": ">",
      "value": -1
     },
     {
-     "var": "race.26.standing.band6m1",
+     "var": "race.14.standing.band6m1",
      "op": "<",
      "value": 2
     },
     {
-     "var": "race.26.treaty",
+     "var": "race.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -3908,7 +3908,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3917,7 +3917,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3926,7 +3926,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3935,7 +3935,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3944,7 +3944,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3953,7 +3953,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3962,7 +3962,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3971,7 +3971,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3980,7 +3980,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -3989,7 +3989,7 @@
      "target": "s8",
      "effects": [
       {
-       "var": "race.22.f0e",
+       "var": "carries_item",
        "add": 1
       }
      ]
@@ -4044,7 +4044,7 @@
     {
      "when": [
       {
-       "var": "race.26.treaty",
+       "var": "race.14.treaty",
        "op": "<=",
        "value": 0
       }
@@ -4061,8 +4061,8 @@
   }
  },
  "derived": {
-  "race.26.standing.band6m1": {
-   "of": "race.26.standing",
+  "race.14.standing.band6m1": {
+   "of": "race.14.standing",
    "add": -1,
    "div": 6
   }
@@ -4071,7 +4071,7 @@
   {
    "effects": [
     {
-     "var": "race.26.contacts",
+     "var": "race.14.contacts",
      "add": 1
     }
    ]

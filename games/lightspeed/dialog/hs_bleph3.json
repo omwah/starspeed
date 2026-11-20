@@ -22,7 +22,7 @@
      "target": "s9"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -66,7 +66,7 @@
      "target": "s5"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -104,7 +104,7 @@
    "music": 1,
    "choices": [
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -157,7 +157,7 @@
      "target": "s6"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -198,7 +198,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -282,7 +282,7 @@
      "target": "s2"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -326,7 +326,7 @@
      "target": "s2"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s97"
@@ -1428,7 +1428,7 @@
   "s97": {
    "switch": [
     {
-     "target": "s99"
+     "target": "$end"
     }
    ],
    "on_enter": [
@@ -1449,11 +1449,7 @@
    ]
   },
   "s99": {
-   "switch": [
-    {
-     "target": "s99"
-    }
-   ]
+   "end": true
   },
   "s7": {
    "end": true

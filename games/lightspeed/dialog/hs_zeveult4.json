@@ -1,0 +1,4970 @@
+{
+ "_comment": "Structure only; texts come from the player's own dialogue file.",
+ "bin": "zeveult4.bin",
+ "on_start": [
+  "race_events"
+ ],
+ "start": [
+  {
+   "state": "s1"
+  }
+ ],
+ "states": {
+  "s1_c0": {
+   "node": 3,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s1_c2": {
+   "node": 0,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s1": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s1_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s1_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s1_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s1_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s1_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s1_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s1_c2"
+    },
+    {
+     "target": "s1_c2"
+    }
+   ]
+  },
+  "s5": {
+   "node": 4,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "remember": true
+  },
+  "s6": {
+   "node": 5,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s7": {
+   "node": 6,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s8": {
+   "node": 7,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s6"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s9": {
+   "node": 8,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "$end",
+     "effects": [
+      {
+       "var": "hs_fuel",
+       "set": 244
+      },
+      {
+       "var": "hs_fuel_high",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s10": {
+   "node": 9,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "$end",
+     "actions": [
+      "undecoded:s10.0"
+     ]
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s11_c0": {
+   "node": 10,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18",
+     "effects": [
+      {
+       "var": "hs_zeveult_rotation",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s11_c8": {
+   "node": 10,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s25",
+     "effects": [
+      {
+       "var": "hs_zeveult_rotation",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s11_c128": {
+   "node": 10,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s18",
+     "effects": [
+      {
+       "var": "hs_zeveult_rotation",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 3
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s11_c136": {
+   "node": 10,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s25",
+     "effects": [
+      {
+       "var": "hs_zeveult_rotation",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 3
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s11"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s11": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      }
+     ],
+     "target": "s11_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c128"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "hs_has_trade_permit",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s11_c136"
+    },
+    {
+     "target": "s11_c136"
+    }
+   ]
+  },
+  "s12_c0": {
+   "node": 11,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20",
+     "effects": [
+      {
+       "var": "zeveult_talk.a",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s12_c4": {
+   "node": 11,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s19",
+     "effects": [
+      {
+       "var": "zeveult_talk.a",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s12_c8": {
+   "node": 11,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20",
+     "effects": [
+      {
+       "var": "zeveult_talk.a",
+       "set": 1
+      },
+      {
+       "var": "race.29.order_result",
+       "set": 4
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s12_c16": {
+   "node": 11,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s20",
+     "effects": [
+      {
+       "var": "zeveult_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s21"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ],
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  "s12": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": "<=",
+       "value": 2
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c4"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "race.29.order_target",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.29.order_result",
+       "op": ">=",
+       "value": 4
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c16"
+    },
+    {
+     "target": "s12_c16"
+    }
+   ]
+  },
+  "s13": {
+   "node": 12,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s14_c0": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 4
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c1": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 5
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c2": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c3": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 3
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c16": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 6
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c17": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 2
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14_c19": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_zeveult_rotation",
+     "set": 7
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s14": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s14_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s14_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s14_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s14_c3"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s14_c16"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s14_c17"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s14_c2"
+    },
+    {
+     "target": "s14_c19"
+    }
+   ]
+  },
+  "s15_c0": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s15_c1": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    }
+   ]
+  },
+  "s15": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s15_c0"
+    },
+    {
+     "target": "s15_c1"
+    }
+   ]
+  },
+  "s16": {
+   "node": 15,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s17": {
+   "node": 16,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$end",
+     "effects": [
+      {
+       "var": "hs_fuel",
+       "set": 244
+      },
+      {
+       "var": "hs_fuel_high",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    },
+    {
+     "target": "s17"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s18": {
+   "node": 17,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s22"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    },
+    {
+     "target": "s18"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s19": {
+   "node": 18,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s22"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    },
+    {
+     "target": "s19"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fuel",
+     "set": 244
+    },
+    {
+     "var": "hs_missile_chassis",
+     "set": 10
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s20": {
+   "node": 19,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s98"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s21": {
+   "node": 20,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s22": {
+   "node": 21,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s97"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s23": {
+   "node": 22,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    },
+    {
+     "target": "s23"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s24": {
+   "node": 23,
+   "entry": 1,
+   "music": 2,
+   "choices": [
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ],
+   "remember": true
+  },
+  "s25": {
+   "node": 24,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    },
+    {
+     "target": "s22"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fuel",
+     "set": 244
+    },
+    {
+     "var": "hs_missile_chassis",
+     "set": 10
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s97_c0": {
+   "switch": [
+    {
+     "target": "s14"
+    }
+   ]
+  },
+  "s97_c1": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "race.20.task_0",
+     "set": 192
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 226
+    },
+    {
+     "var": "race.20.task_2",
+     "set": 41
+    }
+   ]
+  },
+  "s97": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 1
+      }
+     ],
+     "target": "s97_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s97_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 1
+      }
+     ],
+     "target": "s97_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 2
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 1
+      }
+     ],
+     "target": "s97_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 1
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 2
+      }
+     ],
+     "target": "s97_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s97_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": ">=",
+       "value": 2
+      },
+      {
+       "var": "race.2.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s97_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": "<=",
+       "value": 0
+      },
+      {
+       "var": "race.2.f0d",
+       "op": ">=",
+       "value": 2
+      }
+     ],
+     "target": "s97_c0"
+    },
+    {
+     "target": "s97_c0"
+    }
+   ]
+  },
+  "s98": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fight_phase",
+     "set": 2
+    }
+   ]
+  },
+  "s99": {
+   "end": true
+  }
+ }
+}

@@ -554,7 +554,7 @@
      "target": "s7",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -563,7 +563,7 @@
      "target": "$end",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -572,7 +572,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -581,7 +581,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -590,7 +590,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -599,7 +599,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -608,7 +608,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -617,7 +617,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -626,7 +626,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -635,7 +635,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.30.f0f",
+       "var": "race.16.blessed",
        "set": 1
       }
      ]
@@ -7056,7 +7056,7 @@
        "value": 0
       },
       {
-       "var": "row.9.9",
+       "var": "race.24.f0d",
        "op": "<=",
        "value": 0
       }
@@ -7071,7 +7071,7 @@
        "value": 0
       },
       {
-       "var": "row.9.9",
+       "var": "race.24.f0d",
        "op": "<=",
        "value": 0
       }
@@ -7086,7 +7086,7 @@
        "value": 0
       },
       {
-       "var": "row.9.9",
+       "var": "race.24.f0d",
        "op": ">=",
        "value": 1
       }

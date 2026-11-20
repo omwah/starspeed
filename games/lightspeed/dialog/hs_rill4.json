@@ -28,7 +28,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s1"
@@ -54,7 +54,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s5"
@@ -98,7 +98,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s3"
@@ -139,7 +139,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s3"
@@ -167,7 +167,7 @@
     {
      "when": [
       {
-       "var": "row.29.13",
+       "var": "hs_has_trade_permit",
        "op": "<=",
        "value": 0
       }
@@ -231,7 +231,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s5"
@@ -269,7 +269,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s6"
@@ -313,7 +313,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s7"
@@ -413,7 +413,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s9"
@@ -448,7 +448,7 @@
      "target": "$end"
     },
     {
-     "target": "s99"
+     "target": "$end"
     },
     {
      "target": "s10"
@@ -517,17 +517,7 @@
    ]
   },
   "s99": {
-   "switch": [
-    {
-     "target": "$end"
-    }
-   ],
-   "on_enter": [
-    {
-     "var": "hs_fight_phase",
-     "set": 2
-    }
-   ]
+   "end": true
   },
   "s98": {
    "end": true

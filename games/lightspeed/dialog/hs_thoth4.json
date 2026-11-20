@@ -1,0 +1,939 @@
+{
+ "_comment": "Structure only; texts come from the player's own dialogue file.",
+ "bin": "thoth4.bin",
+ "on_start": [
+  "race_events"
+ ],
+ "start": [
+  {
+   "state": "s1"
+  }
+ ],
+ "states": {
+  "s1_c0": {
+   "node": 0,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ],
+   "remember": true
+  },
+  "s1_c1": {
+   "node": 1,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ],
+   "remember": true
+  },
+  "s1": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s1_c0"
+    },
+    {
+     "target": "s1_c1"
+    }
+   ]
+  },
+  "s2": {
+   "node": 2,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    }
+   ],
+   "remember": true
+  },
+  "s3": {
+   "node": 3,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    }
+   ],
+   "remember": true
+  },
+  "s4_c0": {
+   "node": 5,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s15",
+     "effects": [
+      {
+       "var": "race.22.treaty",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    }
+   ]
+  },
+  "s4_c2": {
+   "node": 4,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    }
+   ]
+  },
+  "s4": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "systems.free.29",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s4_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "systems.free.25",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.29",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s4_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "systems.free.29",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s4_c2"
+    },
+    {
+     "target": "s4_c2"
+    }
+   ]
+  },
+  "s5_c0": {
+   "node": 6,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s5",
+     "effects": [
+      {
+       "var": "race.22.f11",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "remember": true
+  },
+  "s5_c1": {
+   "node": 6,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s5",
+     "effects": [
+      {
+       "var": "race.22.f11",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "remember": true
+  },
+  "s5": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.f11",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s5_c0"
+    },
+    {
+     "target": "s5_c1"
+    }
+   ]
+  },
+  "s6_c0": {
+   "node": 7,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s6_c1": {
+   "node": 8,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s9"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s6": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s6_c0"
+    },
+    {
+     "target": "s6_c1"
+    }
+   ]
+  },
+  "s7": {
+   "node": 9,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "thoth_talk.b",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s7"
+    }
+   ],
+   "remember": true
+  },
+  "s8": {
+   "node": 10,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ]
+  },
+  "s9": {
+   "node": 11,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ],
+   "remember": true
+  },
+  "s10": {
+   "node": 12,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s5",
+     "effects": [
+      {
+       "var": "thoth_talk.a",
+       "set": 0
+      },
+      {
+       "var": "thoth_talk.c",
+       "set": 0
+      }
+     ]
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s10"
+    }
+   ],
+   "remember": true
+  },
+  "s12": {
+   "node": 13,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ],
+   "remember": true
+  },
+  "s13": {
+   "node": 14,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s13"
+    }
+   ]
+  },
+  "s14": {
+   "node": 15,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "hs_radioactives",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "hs_organics",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "hs_water",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s1",
+     "effects": [
+      {
+       "var": "hs_metal",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s14"
+    },
+    {
+     "target": "s14"
+    },
+    {
+     "target": "s14"
+    },
+    {
+     "target": "s14"
+    }
+   ]
+  },
+  "s15_c0": {
+   "node": 16,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    }
+   ],
+   "remember": true
+  },
+  "s15_c1": {
+   "node": 17,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s97"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    },
+    {
+     "target": "s15"
+    }
+   ],
+   "remember": true
+  },
+  "s15": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.treaty",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s15_c0"
+    },
+    {
+     "target": "s15_c1"
+    }
+   ]
+  },
+  "s97": {
+   "switch": [
+    {
+     "target": "$previous"
+    }
+   ],
+   "actions": [
+    "trade"
+   ]
+  },
+  "s98": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fight_phase",
+     "set": 2
+    }
+   ]
+  },
+  "s99": {
+   "end": true
+  }
+ },
+ "world_inputs": [
+  "systems.free.25",
+  "systems.free.29"
+ ]
+}

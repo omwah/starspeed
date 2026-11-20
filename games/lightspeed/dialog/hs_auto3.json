@@ -8,22 +8,22 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -33,27 +33,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -63,27 +63,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -93,27 +93,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -123,32 +123,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -158,32 +158,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -193,27 +193,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -223,32 +223,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -258,32 +258,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -293,22 +293,22 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -318,27 +318,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -348,127 +348,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -478,27 +378,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
-     "op": "==",
+     "var": "carries_item",
+     "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -508,32 +408,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -543,32 +443,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -578,22 +478,122 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.order_choice",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -603,27 +603,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -633,27 +633,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -663,27 +663,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -693,32 +693,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -728,32 +728,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -763,27 +763,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -793,32 +793,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -828,32 +828,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -863,22 +863,22 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -888,27 +888,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -918,127 +918,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0d",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.18.f12",
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -1048,27 +948,27 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
-     "op": "==",
+     "var": "carries_item",
+     "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
      "op": "==",
      "value": 0
     }
@@ -1078,32 +978,32 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.18.f10",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
      "op": "!=",
      "value": 0
     }
@@ -1113,32 +1013,132 @@
   {
    "when": [
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0f",
+     "var": "race.10.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f0e",
+     "var": "carries_item",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.18.f10",
+     "var": "race.10.order_choice",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.18.f12",
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "carries_item",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f0f",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "carries_item",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.10.f12",
      "op": "==",
      "value": 0
     }
@@ -1211,11 +1211,11 @@
        "set": 1
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 255
       }
      ]
@@ -1263,11 +1263,11 @@
        "set": 1
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 0
       }
      ]
@@ -1311,11 +1311,11 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 255
       }
      ]
@@ -1359,11 +1359,11 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 0
       }
      ]
@@ -1391,7 +1391,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "==",
        "value": 0
       },
@@ -1406,7 +1406,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "!=",
        "value": 0
       },
@@ -1421,7 +1421,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "==",
        "value": 0
       },
@@ -1541,11 +1541,11 @@
        "set": 1
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 255
       }
      ]
@@ -1593,11 +1593,11 @@
        "set": 1
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 0
       }
      ]
@@ -1641,11 +1641,11 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 255
       }
      ]
@@ -1689,11 +1689,11 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "set": 0
       }
      ]
@@ -1721,7 +1721,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "==",
        "value": 0
       },
@@ -1736,7 +1736,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "!=",
        "value": 0
       },
@@ -1751,7 +1751,7 @@
     {
      "when": [
       {
-       "var": "race.18.f0e",
+       "var": "carries_item",
        "op": "==",
        "value": 0
       },
@@ -1897,7 +1897,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 1
       }
      ]
@@ -1910,7 +1910,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 2
       }
      ]
@@ -1923,7 +1923,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 3
       }
      ]
@@ -1936,7 +1936,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 4
       }
      ]
@@ -1949,7 +1949,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 5
       }
      ]
@@ -1962,7 +1962,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 6
       }
      ]
@@ -1975,7 +1975,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 7
       }
      ]
@@ -1988,7 +1988,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 8
       }
      ]
@@ -2001,7 +2001,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 9
       }
      ]
@@ -2014,7 +2014,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 10
       }
      ]
@@ -2034,7 +2034,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 1
       }
      ]
@@ -2047,7 +2047,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 2
       }
      ]
@@ -2060,7 +2060,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 3
       }
      ]
@@ -2073,7 +2073,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 4
       }
      ]
@@ -2086,7 +2086,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 5
       }
      ]
@@ -2099,7 +2099,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 6
       }
      ]
@@ -2112,7 +2112,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 7
       }
      ]
@@ -2125,7 +2125,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 8
       }
      ]
@@ -2138,7 +2138,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 9
       }
      ]
@@ -2151,7 +2151,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 10
       }
      ]
@@ -2171,7 +2171,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 1
       }
      ]
@@ -2184,7 +2184,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 2
       }
      ]
@@ -2197,7 +2197,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 3
       }
      ]
@@ -2210,7 +2210,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 4
       }
      ]
@@ -2223,7 +2223,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 5
       }
      ]
@@ -2236,7 +2236,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 6
       }
      ]
@@ -2249,7 +2249,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 7
       }
      ]
@@ -2262,7 +2262,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 8
       }
      ]
@@ -2275,7 +2275,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 9
       }
      ]
@@ -2288,7 +2288,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 10
       }
      ]
@@ -2308,7 +2308,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 1
       }
      ]
@@ -2321,7 +2321,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 2
       }
      ]
@@ -2334,7 +2334,7 @@
        "set": 19
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 3
       }
      ]
@@ -2347,7 +2347,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 4
       }
      ]
@@ -2360,7 +2360,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 5
       }
      ]
@@ -2373,7 +2373,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 6
       }
      ]
@@ -2386,7 +2386,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 7
       }
      ]
@@ -2399,7 +2399,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 8
       }
      ]
@@ -2412,7 +2412,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 9
       }
      ]
@@ -2425,7 +2425,7 @@
        "set": 31
       },
       {
-       "var": "race.18.f10",
+       "var": "race.10.order_choice",
        "set": 10
       }
      ]
@@ -2442,7 +2442,7 @@
        "value": 0
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "op": "<=",
        "value": 0
       }
@@ -2457,7 +2457,7 @@
        "value": 0
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "op": "<=",
        "value": 0
       }
@@ -2472,7 +2472,7 @@
        "value": 0
       },
       {
-       "var": "race.18.f0d",
+       "var": "race.10.circuit_chosen",
        "op": ">=",
        "value": 1
       }
@@ -2564,7 +2564,7 @@
   },
   "s95": {
    "node": 10,
-   "node_var": "race.18.f10",
+   "node_var": "race.10.order_choice",
    "entry": 1,
    "music": 0,
    "music_var": "tune.hs_auto3",
@@ -3050,7 +3050,7 @@
   {
    "effects": [
     {
-     "var": "race.18.contacts",
+     "var": "race.10.contacts",
      "add": 1
     }
    ]

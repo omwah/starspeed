@@ -330,7 +330,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -347,7 +347,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -394,7 +394,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -411,7 +411,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -468,7 +468,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -518,7 +518,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -571,7 +571,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -588,7 +588,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -635,7 +635,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -652,7 +652,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -706,7 +706,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -723,7 +723,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -774,7 +774,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -791,7 +791,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -848,7 +848,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -902,7 +902,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -959,7 +959,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -976,7 +976,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -1027,7 +1027,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1044,7 +1044,7 @@
        "set": 1
       },
       {
-       "var": "race.10.met",
+       "var": "race.5.met",
        "set": 1
       }
      ]
@@ -1094,7 +1094,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1147,7 +1147,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1249,7 +1249,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1302,7 +1302,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1355,7 +1355,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1415,7 +1415,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1472,7 +1472,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1578,7 +1578,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1635,7 +1635,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1692,7 +1692,7 @@
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "race.3.met",
        "set": 1
       }
      ]
@@ -1901,6 +1901,9 @@
   },
   "s12": {
    "end": true
+  },
+  "s99": {
+   "end": true
   }
  },
  "init": [
@@ -1908,7 +1911,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.12.contacts",
+     "var": "race.7.contacts",
      "add": 1
     }
    ]

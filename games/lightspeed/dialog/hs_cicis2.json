@@ -13,37 +13,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -58,37 +58,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -103,37 +103,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -148,32 +148,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -188,32 +188,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -228,37 +228,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -273,37 +273,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -318,37 +318,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -363,37 +363,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -408,32 +408,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -448,32 +448,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -488,32 +488,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -528,32 +528,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -568,32 +568,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -608,32 +608,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -648,27 +648,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -683,27 +683,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -718,27 +718,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -753,27 +753,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -788,27 +788,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -823,27 +823,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -858,22 +858,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -888,22 +888,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -918,22 +918,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -948,22 +948,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -978,22 +978,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1008,22 +1008,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1038,17 +1038,17 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1063,17 +1063,17 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1088,37 +1088,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1133,37 +1133,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1178,37 +1178,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1223,32 +1223,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1263,32 +1263,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1303,37 +1303,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1348,37 +1348,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1393,37 +1393,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1438,37 +1438,37 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1483,32 +1483,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1523,32 +1523,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1563,32 +1563,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1603,32 +1603,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1643,32 +1643,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1683,32 +1683,32 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1723,27 +1723,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1758,27 +1758,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1793,27 +1793,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1828,27 +1828,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1863,27 +1863,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1898,27 +1898,27 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1933,22 +1933,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -1963,22 +1963,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -1993,22 +1993,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -2023,22 +2023,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "==",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -2053,22 +2053,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -2083,22 +2083,22 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f10",
+     "var": "race.3.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -2113,17 +2113,17 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "==",
      "value": 0
     }
@@ -2138,17 +2138,17 @@
      "other": "var.6"
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.4.f0d",
+     "var": "race.3.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "row.2.15",
+     "var": "row.1.9",
      "op": "!=",
      "value": 0
     }
@@ -2319,7 +2319,7 @@
        "value": 0
       },
       {
-       "var": "race.4.treaty",
+       "var": "race.3.treaty",
        "op": "<=",
        "value": 0
       }
@@ -2334,7 +2334,7 @@
        "value": 0
       },
       {
-       "var": "race.4.treaty",
+       "var": "race.3.treaty",
        "op": "<=",
        "value": 0
       }
@@ -2349,7 +2349,7 @@
        "value": 0
       },
       {
-       "var": "race.4.treaty",
+       "var": "race.3.treaty",
        "op": ">=",
        "value": 1
       }
@@ -2442,7 +2442,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2452,12 +2452,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2467,7 +2467,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2477,12 +2477,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2492,7 +2492,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2502,12 +2502,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2517,7 +2517,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2527,87 +2527,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s2_c2"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s2_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s2_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2617,8 +2542,58 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s2_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s2_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
+       "op": "==",
        "value": 0
       },
       {
@@ -2627,12 +2602,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2642,7 +2617,32 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s2_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2652,12 +2652,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2667,7 +2667,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2677,12 +2677,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2692,7 +2692,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2702,12 +2702,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2717,7 +2717,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2727,12 +2727,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2742,7 +2742,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2752,12 +2752,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2767,7 +2767,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2777,12 +2777,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2792,7 +2792,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2802,12 +2802,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -2900,7 +2900,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2910,12 +2910,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2925,7 +2925,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2935,12 +2935,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2950,7 +2950,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -2960,12 +2960,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -2975,7 +2975,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -2985,87 +2985,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s3_c2"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s3_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s3_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3075,8 +3000,58 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s3_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s3_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
+       "op": "==",
        "value": 0
       },
       {
@@ -3085,12 +3060,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3100,7 +3075,32 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s3_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3110,12 +3110,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3125,7 +3125,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3135,12 +3135,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3150,7 +3150,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3160,12 +3160,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3175,7 +3175,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3185,12 +3185,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3200,7 +3200,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3210,12 +3210,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3225,7 +3225,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3235,12 +3235,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3250,7 +3250,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3260,12 +3260,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3358,7 +3358,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3368,12 +3368,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3383,7 +3383,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3393,12 +3393,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3408,7 +3408,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3418,12 +3418,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3433,7 +3433,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3443,87 +3443,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s4_c2"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s4_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s4_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "race.4.standing",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3533,8 +3458,58 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s4_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s4_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
+       "op": "==",
        "value": 0
       },
       {
@@ -3543,12 +3518,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": "<=",
        "value": 0
       }
@@ -3558,7 +3533,32 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f12",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s4_c2"
+    },
+    {
+     "when": [
+      {
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3568,12 +3568,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3583,7 +3583,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3593,12 +3593,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3608,7 +3608,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3618,12 +3618,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3633,7 +3633,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3643,12 +3643,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3658,7 +3658,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3668,12 +3668,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3683,7 +3683,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "!=",
        "value": 0
       },
@@ -3693,12 +3693,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3708,7 +3708,7 @@
     {
      "when": [
       {
-       "var": "race.4.standing",
+       "var": "race.3.standing",
        "op": "==",
        "value": 0
       },
@@ -3718,12 +3718,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f12",
+       "var": "race.3.f12",
        "op": ">=",
        "value": 1
       }
@@ -3936,52 +3936,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s10_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f11",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s10_c1"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": "<=",
        "value": 0
       }
@@ -3996,12 +3956,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
+       "var": "race.3.f0e",
+       "op": "<=",
+       "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": "<=",
        "value": 0
       }
@@ -4016,12 +3976,52 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f11",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s10_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f11",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s10_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -4036,12 +4036,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -4056,12 +4056,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -4315,52 +4315,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f10",
+       "var": "race.3.f10",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f0d",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s16_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f10",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0d",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s16_c1"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f10",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f0d",
+       "var": "race.3.f0d",
        "op": "<=",
        "value": 0
       }
@@ -4375,12 +4335,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f10",
-       "op": ">=",
-       "value": 1
+       "var": "race.3.f10",
+       "op": "<=",
+       "value": 0
       },
       {
-       "var": "race.4.f0d",
+       "var": "race.3.f0d",
        "op": "<=",
        "value": 0
       }
@@ -4395,12 +4355,52 @@
        "value": 0
       },
       {
-       "var": "race.4.f10",
+       "var": "race.3.f10",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s16_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f10",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f0d",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s16_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f10",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f0d",
+       "var": "race.3.f0d",
        "op": ">=",
        "value": 1
       }
@@ -4415,12 +4415,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f10",
+       "var": "race.3.f10",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f0d",
+       "var": "race.3.f0d",
        "op": ">=",
        "value": 1
       }
@@ -4435,12 +4435,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f10",
+       "var": "race.3.f10",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f0d",
+       "var": "race.3.f0d",
        "op": ">=",
        "value": 1
       }
@@ -10865,52 +10865,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s18_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.4.f11",
-       "op": "<=",
-       "value": 0
-      }
-     ],
-     "target": "s18_c1"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": "<=",
        "value": 0
       }
@@ -10925,12 +10885,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
-       "op": ">=",
-       "value": 1
+       "var": "race.3.f0e",
+       "op": "<=",
+       "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": "<=",
        "value": 0
       }
@@ -10945,12 +10905,52 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f11",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s18_c0"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
+       "op": ">=",
+       "value": 1
+      },
+      {
+       "var": "race.3.f11",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s18_c1"
+    },
+    {
+     "when": [
+      {
+       "var": "tune.hs_shared",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -10965,12 +10965,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -10985,12 +10985,12 @@
        "value": 0
       },
       {
-       "var": "race.4.f0e",
+       "var": "race.3.f0e",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "race.4.f11",
+       "var": "race.3.f11",
        "op": ">=",
        "value": 1
       }
@@ -11030,8 +11030,8 @@
   }
  },
  "derived": {
-  "race.4.standing.band6m1": {
-   "of": "race.4.standing",
+  "race.3.standing.band6m1": {
+   "of": "race.3.standing",
    "add": -1,
    "div": 6
   }
@@ -11044,7 +11044,7 @@
      "set": 0
     },
     {
-     "var": "race.4.contacts",
+     "var": "race.3.contacts",
      "add": 1
     }
    ]

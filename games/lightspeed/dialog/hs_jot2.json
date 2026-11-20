@@ -22,7 +22,7 @@
      "target": "s4",
      "effects": [
       {
-       "var": "race.28.standing",
+       "var": "race.15.standing",
        "add": 2
       }
      ]
@@ -31,7 +31,7 @@
      "target": "s4",
      "effects": [
       {
-       "var": "race.28.standing",
+       "var": "race.15.standing",
        "add": 2
       }
      ]
@@ -343,7 +343,7 @@
        "set": 1
       },
       {
-       "var": "race.28.standing",
+       "var": "race.15.standing",
        "add": 250
       }
      ]
@@ -482,11 +482,28 @@
      "target": "s11_1",
      "effects": [
       {
+       "var": "race.2.met",
+       "set": 1
+      },
+      {
+       "var": "race.12.met",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "s11_1",
+     "effects": [
+      {
+       "var": "race.10.met",
+       "set": 1
+      },
+      {
        "var": "race.15.met",
        "set": 1
       },
       {
-       "var": "race.25.met",
+       "var": "race.17.met",
        "set": 1
       }
      ]
@@ -495,32 +512,15 @@
      "target": "s11_1",
      "effects": [
       {
-       "var": "race.23.met",
+       "var": "race.3.met",
        "set": 1
       },
       {
-       "var": "race.28.met",
+       "var": "race.8.met",
        "set": 1
       },
       {
-       "var": "race.30.met",
-       "set": 1
-      }
-     ]
-    },
-    {
-     "target": "s11_1",
-     "effects": [
-      {
-       "var": "race.16.met",
-       "set": 1
-      },
-      {
-       "var": "race.21.met",
-       "set": 1
-      },
-      {
-       "var": "race.26.met",
+       "var": "race.13.met",
        "set": 1
       }
      ]

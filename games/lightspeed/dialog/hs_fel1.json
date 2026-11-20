@@ -13,17 +13,17 @@
      "value": 2
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "==",
      "value": 3
     }
@@ -38,12 +38,12 @@
      "value": 2
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -58,7 +58,7 @@
      "value": 2
     },
     {
-     "var": "race.8.standing.band6m1",
+     "var": "race.5.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -933,11 +933,14 @@
   },
   "s12": {
    "end": true
+  },
+  "s99": {
+   "end": true
   }
  },
  "derived": {
-  "race.8.standing.band6m1": {
-   "of": "race.8.standing",
+  "race.5.standing.band6m1": {
+   "of": "race.5.standing",
    "add": -1,
    "div": 6
   }

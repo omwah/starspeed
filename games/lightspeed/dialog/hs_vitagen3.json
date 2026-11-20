@@ -13,7 +13,7 @@
      "value": 0
     },
     {
-     "var": "row.11.21",
+     "var": "race.21.f0d",
      "op": "!=",
      "value": 0
     }
@@ -28,7 +28,7 @@
      "value": 0
     },
     {
-     "var": "row.11.21",
+     "var": "race.21.f0d",
      "op": "==",
      "value": 0
     }

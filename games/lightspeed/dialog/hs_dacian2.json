@@ -506,12 +506,12 @@
     {
      "when": [
       {
-       "var": "row.23.0",
+       "var": "row.10.9",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "row.23.1",
+       "var": "row.10.10",
        "op": "<=",
        "value": 0
       }
@@ -521,12 +521,12 @@
     {
      "when": [
       {
-       "var": "row.23.0",
+       "var": "row.10.9",
        "op": ">=",
        "value": 1
       },
       {
-       "var": "row.23.1",
+       "var": "row.10.10",
        "op": "<=",
        "value": 0
       }
@@ -536,12 +536,12 @@
     {
      "when": [
       {
-       "var": "row.23.0",
+       "var": "row.10.9",
        "op": "<=",
        "value": 0
       },
       {
-       "var": "row.23.1",
+       "var": "row.10.10",
        "op": ">=",
        "value": 1
       }
@@ -2841,7 +2841,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.22.contacts",
+     "var": "race.12.contacts",
      "add": 1
     }
    ]

@@ -414,6 +414,9 @@
   },
   "s13": {
    "end": true
+  },
+  "s99": {
+   "end": true
   }
  },
  "init": [
@@ -421,7 +424,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.10.contacts",
+     "var": "race.6.contacts",
      "add": 1
     }
    ]

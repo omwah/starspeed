@@ -18,22 +18,22 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     }
@@ -53,17 +53,17 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -83,12 +83,12 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -108,7 +108,7 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     }
@@ -143,22 +143,22 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 3
     }
@@ -178,17 +178,17 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -208,12 +208,12 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -233,7 +233,7 @@
      "value": 5
     },
     {
-     "var": "race.4.standing.band6m1",
+     "var": "race.3.standing.band6m1",
      "op": "==",
      "value": 0
     }
@@ -338,7 +338,7 @@
     {
      "when": [
       {
-       "var": "race.4.treaty",
+       "var": "race.3.treaty",
        "op": "<=",
        "value": 0
       }
@@ -797,7 +797,7 @@
     {
      "when": [
       {
-       "var": "race.6.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }
@@ -894,7 +894,11 @@
      "target": "s9",
      "effects": [
       {
-       "var": "race.6.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
+       "set": 1
+      },
+      {
+       "var": "row.3.4",
        "set": 1
       }
      ]
@@ -1451,7 +1455,7 @@
     {
      "when": [
       {
-       "var": "race.6.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }
@@ -1488,11 +1492,14 @@
   },
   "s14": {
    "end": true
+  },
+  "s99": {
+   "end": true
   }
  },
  "derived": {
-  "race.4.standing.band6m1": {
-   "of": "race.4.standing",
+  "race.3.standing.band6m1": {
+   "of": "race.3.standing",
    "add": -1,
    "div": 6
   }
@@ -1501,7 +1508,7 @@
   {
    "effects": [
     {
-     "var": "race.4.contacts",
+     "var": "race.3.contacts",
      "add": 1
     }
    ]
