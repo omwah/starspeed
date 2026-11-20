@@ -35,6 +35,7 @@ struct encounter {
 /// What the world offers an encounter roll.
 struct encounter_world {
     int cluster = 1;
+    bool hyperspeed = false; ///< Hyperspeed's tables (four clusters)
     std::function<int()> random; ///< 15-bit random numbers
     std::vector<encounter_site> systems;
     std::array<std::int16_t, 3> position{};      ///< the ship

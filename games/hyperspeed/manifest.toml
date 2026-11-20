@@ -511,3 +511,37 @@ id = "ending.presence"
 offset = 0x834C
 count = 1
 stride = 0x91
+
+# The words and tables of a journey's events in Hyperspeed's clusters: the names the second and third
+# cluster's races give worlds (NUL-ended, one after the other; the first of the second cluster's
+# list is the uninhabited world), the prefix of a taken world's name and the byte each race's
+# systems carry in their headers.
+[[blob_table]]
+id = "races.uninhabited"
+offset = 0x482
+count = 1
+stride = 0x12
+
+[[blob_table]]
+id = "races.second_names"
+offset = 0x553A
+count = 1
+stride = 0x84
+
+[[blob_table]]
+id = "races.third_names"
+offset = 0x55BE
+count = 1
+stride = 0x45
+
+[[blob_table]]
+id = "combat.former_text"
+offset = 0x8ED2
+count = 1
+stride = 8
+
+[[blob_table]]
+id = "races.symbols"
+offset = 0x7F7A
+count = 1
+stride = 0x20

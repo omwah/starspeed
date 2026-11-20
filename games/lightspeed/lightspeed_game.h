@@ -75,6 +75,8 @@ public:
 
     /// What the second cluster's races do as time passes (called on each stretch of a journey).
     void second_cluster_events();
+    void third_cluster_events();
+    void fourth_cluster_events();
 
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
@@ -158,6 +160,8 @@ private:
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
+    std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
+    std::vector<std::uint8_t> race_symbols_; ///< the header byte of each race's systems
     std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.

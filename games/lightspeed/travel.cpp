@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "games/lightspeed/travel.h"
 
 #include <cmath>
@@ -46,7 +47,11 @@ std::vector<int> journey_legs(int distance) {
 namespace {
 int near_race(const encounter_world& w, int radius) {
     int best = 0x7fff, found = 0;
+    // (Only the first nineteen systems of the file are looked at, as the original does.)
+    int looked = 0;
     for (const auto& s : w.systems) {
+        if (looked++ >= 19)
+            break;
         using fm = flight::flight_math;
         const std::int16_t dy = static_cast<std::int16_t>(s.y - w.position[1]);
         const std::int16_t dz = static_cast<std::int16_t>(s.z - w.position[2]);
@@ -64,6 +69,7 @@ int near_race(const encounter_world& w, int radius) {
 
 encounter roll_encounter(const encounter_world& w) {
     encounter out;
+    const bool hyperspeed = w.hyperspeed;
     if (w.random() % 4 != 0)
         return out;
     if (w.forced && *w.forced != 0) {
@@ -92,6 +98,25 @@ encounter roll_encounter(const encounter_world& w) {
         if (pick >= 22 && pick < 25) race = 15;
         if (pick >= 25 && pick < 28) race = 17;
         if (pick >= 28 && pick < 32) race = 18;
+        if (hyperspeed && pick >= 32 && pick < 34) race = 14;
+        near = pick >= (hyperspeed ? 34 : 32);
+    } else if (w.cluster == 3 && hyperspeed) {
+        // (Hyperspeed's third cluster: ranges of the pick, later ranges over earlier ones.)
+        struct range { int low, high, race; };
+        for (const range& r : {range{0, 2, 9}, {2, 6, 10}, {6, 11, 0x13}, {11, 14, 0xc}, {14, 17, 4},
+                               {17, 19, 0xf}, {19, 22, 7}, {22, 24, 0x16}, {24, 25, 0x15}, {25, 26, 0x18},
+                               {26, 30, 0x12}, {30, 32, 0x19}, {32, 34, 0xe}})
+            if (pick >= r.low && pick < r.high)
+                race = r.race;
+        near = pick >= 34;
+    } else if (w.cluster == 4 && hyperspeed) {
+        struct range { int low, high, race; };
+        if (pick >= 12)
+            race = 0x1b;
+        for (const range& r : {range{0, 2, 8}, {2, 4, 10}, {4, 8, 2}, {8, 9, 5}, {9, 12, 6}, {13, 19, 0x1c},
+                               {19, 21, 0x16}, {21, 22, 0x11}, {22, 24, 0x18}, {24, 27, 0x19}, {27, 32, 0x1d}})
+            if (pick >= r.low && pick < r.high)
+                race = r.race;
         near = pick >= 32;
     } else {
         return out;
@@ -104,6 +129,8 @@ encounter roll_encounter(const encounter_world& w) {
     if (race != -1 && (!w.lives(race) || w.signed_treaty(race)))
         race = -1;
     if (race == 13)
+        race = -1;
+    if (hyperspeed && race == 0x1e)
         race = -1;
     out.race = race;
     return out;
@@ -125,6 +152,33 @@ bool race_attacks(int cluster, int race, const std::function<int(unsigned)>& sta
             return (random() & 3) == 0;
         default:
             return true;
+        }
+    }
+    if (cluster == 3 || cluster == 4) {
+        const unsigned base = 0x1 + 29u * static_cast<unsigned>(std::max(p, 0));
+        if (cluster == 3) {
+            if (p < 2 || p > 23)
+                return true;
+            switch (p) {
+            case 17: return signed8(base) == 2;
+            case 21: return false;
+            case 10: case 13: case 20: return signed8(base) >= (p == 10 ? 13 : p == 13 ? 4 : 7) && (random() & 1) != 0;
+            case 19: case 23: return (random() & 1) != 0;
+            case 22: return signed8(0x0 + 29u * 22 + 13) != 0 && (random() & 1) != 0;
+            case 7: case 8: return (random() & 3) == 0;
+            default: return true;
+            }
+        }
+        switch (p) {
+        case 0: case 6: case 12: return signed8(base) >= 13 && (random() & 1) != 0;
+        case 4: case 8: return (random() & 3) != 0;
+        case 20: return signed8(base) >= 7 && (random() & 1) != 0;
+        case 15: return signed8(base) > 1;
+        case 22: case 23: case 26: return (random() & 1) != 0;
+        case 27: return signed8(base) > 0x12;
+        case 9: case 24: return true;
+        case 3: case 21: case 25: return false;
+        default: return true;
         }
     }
     if (p > 0x10 || p < 0)
