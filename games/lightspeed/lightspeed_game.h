@@ -131,6 +131,7 @@ private:
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
+    std::vector<std::string> congratulation_; ///< Hyperspeed's page for a cluster ready for its colony
     std::vector<int> status_goals_, status_divisors_; ///< Hyperspeed: by cluster (the status page)
     std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices

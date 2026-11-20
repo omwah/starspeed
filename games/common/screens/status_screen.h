@@ -30,6 +30,8 @@ public:
         /// With nine or more races gone the names are cut to five letters and set in two columns.
         bool two_columns = false;
         int rating = 0;             ///< the performance, in hundredths
+        /// Hyperspeed: when the goals are met, a page of these lines follows the first key.
+        std::vector<std::string> congratulation;
     };
     struct assets {
         cockpit_panel::assets cockpit;
@@ -55,6 +57,7 @@ private:
     int fuel_, missiles_;
     std::unique_ptr<cockpit_panel> panel_;
     int ticks_ = 0;
+    bool congratulating_ = false; ///< the second page is up
 };
 
 } // namespace starspeed::games::screens

@@ -247,6 +247,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
             std::rotate(status_words_.begin() + 17, status_words_.begin() + 19, status_words_.begin() + 22);
         }
     }
+    if (const auto* words = blob("status.congratulation"); words && !words->empty())
+        congratulation_ = split_strings((*words)[0]);
     for (const auto& [id, out] : {std::pair<const char*, std::vector<int>*>{"status.goals", &status_goals_},
                                   {"status.divisors", &status_divisors_}})
         if (const auto* words = blob(id); words && !words->empty())
@@ -1461,6 +1463,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_status_page(screens
         d.carried.push_back(status_words_[21]);
     const int divisor = cluster < status_divisors_.size() ? status_divisors_[cluster] : 1;
     d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
+    // The page after this one: every resource at its goal and a colony settled.
+    if (e.colony != 0 && d.goal > 0 && std::all_of(d.found.begin(), d.found.end(), [&](int n) { return n >= d.goal; }))
+        d.congratulation = congratulation_;
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 

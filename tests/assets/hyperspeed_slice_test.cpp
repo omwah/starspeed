@@ -305,3 +305,44 @@ TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
     EXPECT_NE(dynamic_cast<games::screens::status_screen*>(session.screens().top()), nullptr);
     shot(session, "hs_status_busy");
 }
+
+TEST(hyperspeed_slice, a_cluster_with_its_goals_met_is_congratulated_after_the_status_page) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return");
+    session.tap("key:return"); // the first cluster (goals of 5)
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    auto& world = game.value()->engine()->world();
+    int colonies = 0;
+    for (const auto e : world.view<games::system_deposits>())
+        if (colonies < 1 && !world.get<games::system_deposits>(e).slots.empty())
+            world.get<games::system_deposits>(e).slots[0] = 0x14, ++colonies;
+    for (const auto p : world.view<games::player_tag>())
+        world.get<games::trade::ship_cargo>(p).goods.resources = {5, 6, 7, 5};
+    auto cockpit = game.value()->engine()->make_combat(2, 2, false, entt::null, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    session.tap("key:c");
+    for (int i = 0; i < 5; ++i)
+        session.tick();
+    auto* status = dynamic_cast<games::screens::status_screen*>(session.screens().top());
+    ASSERT_NE(status, nullptr);
+    const auto depth = session.screens().size();
+    session.tap("key:return");
+    EXPECT_EQ(session.screens().size(), depth); // the congratulation is up
+    shot(session, "hs_congratulation");
+    session.tap("key:return");
+    EXPECT_EQ(session.screens().size(), depth - 1);
+}

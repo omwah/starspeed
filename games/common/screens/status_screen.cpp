@@ -74,8 +74,13 @@ std::string status_screen::word(std::size_t i) const {
 screen_action status_screen::update(screen_context& ctx) {
     panel_->tick();
     ++ticks_;
-    if (ctx.input.any_pressed() && ticks_ > 1)
+    if (ctx.input.any_pressed() && ticks_ > 1) {
+        if (!data_.congratulation.empty() && !congratulating_) {
+            congratulating_ = true;
+            return screen_action::none();
+        }
         return screen_action::pop();
+    }
     return screen_action::none();
 }
 
@@ -176,6 +181,14 @@ void status_screen::draw(screen_context& ctx) {
         say(0x22, 0x4F + static_cast<int>(n) * 6, data_.carried[n]);
     say(0x7D, 8, word(17));
     say(0x99, 0xE, std::to_string(std::max(0, data_.rating)) + word(18));
+
+    // The congratulation: the window cleared and five lines centred in it.
+    if (congratulating_) {
+        r.fill_rect({}, {8, render::color_op::replace}, {panel_x, panel_y, panel_w, panel_h});
+        constexpr int rows[] = {0x1A, 0x26, 0x2E, 0x36, 0x3E};
+        for (std::size_t n = 0; n < data_.congratulation.size() && n < 5; ++n)
+            centred(panel_x, rows[n], data_.congratulation[n], panel_w);
+    }
 }
 
 } // namespace starspeed::games::screens

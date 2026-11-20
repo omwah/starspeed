@@ -481,6 +481,13 @@ stride = 0x183
 # The cluster status page: its words (the trade permit and the trajans come before the rating), what each
 # cluster asks of each resource, what its best rating is (words, by cluster 1 to 4; the first is for none), and
 # which races live in which cluster (five bytes a race).
+# The page that follows the status page when the cluster's goals are met (five lines).
+[[blob_table]]
+id = "status.congratulation"
+offset = 0x6920
+count = 1
+stride = 0xFB
+
 [[blob_table]]
 id = "status.words"
 offset = 0x686D
