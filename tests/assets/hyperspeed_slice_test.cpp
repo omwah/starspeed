@@ -15,6 +15,7 @@
 #include "games/lightspeed/hyperspeed_ending.h"
 
 #include <cstdlib>
+#include <entt/entt.hpp>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -422,4 +423,36 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     EXPECT_NE(page.paragraphs[1].find("(a line of the game)"), std::string::npos);
     EXPECT_NE(page.paragraphs[2].find("(a line of the game)"), std::string::npos);
     EXPECT_EQ(page.prompt, "(a line of the game)");
+}
+
+TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems_page) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    auto& engine = *game.value()->engine();
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(engine.start_new_game(1));
+    for (int i = 0; i < 100; ++i) session.tick();
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    entt::entity cicis = entt::null;
+    for (const auto e : engine.world().view<games::star_system_info>())
+        if (engine.world().get<games::star_system_info>(e).race == 3)
+            cicis = e;
+    ASSERT_TRUE(cicis != entt::null);
+    ASSERT_TRUE(chart->select(cicis));
+    for (const auto p : engine.world().view<games::player_tag, games::location>())
+        engine.world().get<games::location>(p).system = cicis; // (the ship is there)
+    session.tap("key:return");
+    for (int i = 0; i < 20; ++i) session.tick();
+    ASSERT_NE(dynamic_cast<games::screens::system_screen*>(session.screens().top()), nullptr);
+    session.tap("key:return"); // TALK
+    for (int i = 0; i < 20; ++i) session.tick();
+    EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
 }

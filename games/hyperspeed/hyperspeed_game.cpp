@@ -1,4 +1,6 @@
 #include "games/hyperspeed/hyperspeed_game.h"
+#include <cstdio>
+#include <cstdlib>
 
 #include <filesystem>
 
@@ -214,9 +216,11 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
-    if (auto fights = lightspeed::lightspeed_game::load(
-            files, save_dir))
+    auto fights = lightspeed::lightspeed_game::load(files, save_dir);
+    if (fights)
         g->fights_ = std::move(*fights);
+    else if (std::getenv("STARSPEED_DEBUG"))
+        std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());
     return g;
 }
 

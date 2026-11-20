@@ -1,0 +1,430 @@
+{
+ "_comment": "Structure only; texts come from the player's own dialogue file.",
+ "bin": "lutin1.bin",
+ "on_start": [
+  "race_events"
+ ],
+ "start": [
+  {
+   "when": [],
+   "state": "s1"
+  }
+ ],
+ "states": {
+  "s1": {
+   "node": 0,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    }
+   ],
+   "remember": true
+  },
+  "s2": {
+   "node": 1,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s2"
+    }
+   ],
+   "remember": true
+  },
+  "s3": {
+   "node": 2,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "s3"
+    }
+   ],
+   "remember": true
+  },
+  "s4": {
+   "node": 3,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    },
+    {
+     "target": "s4"
+    }
+   ],
+   "remember": true
+  },
+  "s5": {
+   "node": 4,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s2"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "remember": true
+  },
+  "s6": {
+   "node": 5,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "s6"
+    }
+   ],
+   "remember": true
+  },
+  "s7": {
+   "node": 6,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "$end"
+    }
+   ],
+   "remember": true
+  },
+  "s8": {
+   "node": 7,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s10"
+    },
+    {
+     "target": "s6"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ],
+   "remember": true
+  },
+  "s9": {
+   "node": 8,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ]
+  },
+  "s10": {
+   "node": 9,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    },
+    {
+     "target": "s12"
+    }
+   ]
+  },
+  "s11": {
+   "switch": [
+    {
+     "target": "$previous"
+    }
+   ],
+   "actions": [
+    "trade"
+   ]
+  },
+  "s12": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fight_phase",
+     "set": 2
+    }
+   ]
+  },
+  "s13": {
+   "end": true
+  }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.10.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
+}

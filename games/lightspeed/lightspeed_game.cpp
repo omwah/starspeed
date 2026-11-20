@@ -139,12 +139,10 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
 
     // The races that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `races.json` lists them.
-    const auto index = nlohmann::json::parse(embedded_dialog("races"), nullptr, false);
+    const auto index = nlohmann::json::parse(embedded_dialog(hyperspeed ? "hs_races" : "races"), nullptr, false);
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/races.json is not a list");
     for (const auto& entry : index) {
-        if (hyperspeed)
-            break; // (its conversations are its own; not here)
         const int race = entry.value("cluster", 1) * 100 + entry.value("race", 0);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
