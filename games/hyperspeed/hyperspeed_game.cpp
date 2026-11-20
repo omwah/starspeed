@@ -222,6 +222,11 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_title_screen() {
     std::vector<screens::title_screen::entry> entries;
+    if (pages_.size() > 5 && !pages_[5].empty())
+        entries.push_back({pages_[5][0], true, [this]() {
+                               auto menu = make_options_menu();
+                               return menu ? ui::screen_action::push(std::move(menu)) : ui::screen_action::none();
+                           }});
     entries.push_back({"QUIT", true, []() { return ui::screen_action::quit(); }});
     return std::make_unique<screens::title_screen>("HYPERSPEED", std::move(entries));
 }

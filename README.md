@@ -8,7 +8,7 @@ Status: M3 (a vertical slice) done: the engine reads the original files, renders
 renderer verified against the original's graphics driver, runs the original animation
 scripts, and plays a thin path through Lightspeed (title menu, star chart, system page,
 a sample conversation, trading with the aliens by the original's rules, save and load). Flight,
-combat and Hyperspeed are not written yet. See `docs/architecture.md`.
+combat are not written yet. Hyperspeed starts from the original's menu (new cluster, saved game, practice combat). See `docs/architecture.md`.
 
 ## Build
 
