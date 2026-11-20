@@ -545,3 +545,11 @@ id = "races.symbols"
 offset = 0x7F7A
 count = 1
 stride = 0x20
+
+# The names a Trajan delivery gives a world (NUL-ended, one after the other): the fourth cluster's
+# world it is made at, the third cluster's colony and the homeworld of the others.
+[[blob_table]]
+id = "races.trajan_names"
+offset = 0x8002
+count = 1
+stride = 0x3C

@@ -76,6 +76,8 @@ public:
     /// What the second cluster's races do as time passes (called on each stretch of a journey).
     void second_cluster_events();
     void third_cluster_events();
+    void arrival_events(entt::entity system);
+    std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
     /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four

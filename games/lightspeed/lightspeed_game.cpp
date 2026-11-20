@@ -226,6 +226,8 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("races.third_names"); words && !words->empty())
         third_names_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.trajan_names"); words && !words->empty())
+        trajan_names_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.pod_needs_home"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
@@ -1677,6 +1679,8 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             journey_.active = false;
             space_position_ = destination;
             world_.get<location>(player).system = journey_.to;
+            if (build_id_.starts_with("hyperspeed"))
+                arrival_events(journey_.to);
             if (target.race == 1)
                 visit_home();
             if (target.race != 1)
@@ -2091,6 +2095,51 @@ void lightspeed_game::fourth_cluster_events() {
         seize(0x1E, 2);
     for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
         bytes.set(0x0 + at, 0);
+}
+
+// What Hyperspeed does when a journey ends at a system: a ship carrying the trajans leaves them at a
+// taken or empty world (at the named world of the fourth cluster), which becomes theirs; and the races'
+// records note that the ship has come to the world they asked it to.
+void lightspeed_game::arrival_events(entt::entity system) {
+    if (!world_.valid(system) || !world_.all_of<star_system_info>(system) || trajan_names_.size() < 3)
+        return;
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    auto& s = world_.get<star_system_info>(system);
+    constexpr unsigned base = 0x0;
+    if (bytes.get(base + 0x26E) != 0) {
+        const bool here = current_cluster_ == 4 ? s.name == trajan_names_[0] : (s.trailer[3] != 0 || s.race == 0);
+        if (here) {
+            if (current_cluster_ == 3) {
+                s.name = trajan_names_[1];
+                s.trailer[5] = 1;
+            } else {
+                s.name = trajan_names_[2];
+                s.trailer[5] = 2;
+            }
+            if (s.header_fields[0] == 0 || s.header_fields[0] == 0xC)
+                s.header_fields[0] = 0xF;
+            s.race = 0x17;
+            if (race_symbols_.size() > 0x17)
+                s.header_fields[2] = race_symbols_[0x17];
+            s.trailer[4] = 2;
+            s.trailer[3] = 0;
+            bytes.set(base + 0x26E, 0);
+            bytes.add(base + 0x262, -3);
+        }
+    }
+    // The world a race asked for: its record notes the arrival.
+    if (bytes.get(base + 0x254) != 0) {
+        const int wanted = bytes.get(base + 0x252);
+        const int race_here = s.trailer[3] == 0 ? s.race : 0;
+        bool there = false;
+        if (current_cluster_ == 3)
+            there = s.trailer[5] == 2 && race_here == wanted;
+        else if (current_cluster_ == 4)
+            there = s.header_fields[1] == wanted;
+        if (there)
+            bytes.set(base + 0x253, 1);
+    }
 }
 
 void lightspeed_game::visit_home() {
