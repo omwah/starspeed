@@ -346,3 +346,42 @@ TEST(hyperspeed_slice, a_cluster_with_its_goals_met_is_congratulated_after_the_s
     session.tap("key:return");
     EXPECT_EQ(session.screens().size(), depth - 1);
 }
+
+TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_save_slice_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game);
+    auto& engine = *game.value()->engine();
+    for (int cluster = 1; cluster <= 4; ++cluster) {
+        ASSERT_NE(engine.start_new_game(cluster), nullptr);
+        std::size_t systems = 0;
+        for (const auto e : engine.world().view<games::star_system_info>()) {
+            (void)e;
+            ++systems;
+        }
+        for (const auto p : engine.world().view<games::player_tag>())
+            engine.world().get<games::variables>(p).values["c3.moved"] = 1234 + cluster;
+        const auto file = save_dir / ("c" + std::to_string(cluster) + ".json");
+        ASSERT_TRUE(engine.save_to(file));
+        ASSERT_NE(engine.start_new_game(cluster == 4 ? 1 : cluster + 1), nullptr); // (a different game in between)
+        auto loaded = engine.load_from(file);
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        std::size_t again = 0;
+        for (const auto e : engine.world().view<games::star_system_info>()) {
+            (void)e;
+            ++again;
+        }
+        EXPECT_EQ(again, systems) << "cluster " << cluster;
+        for (const auto p : engine.world().view<games::player_tag>())
+            EXPECT_EQ(engine.world().get<games::variables>(p).values["c3.moved"], 1234 + cluster);
+    }
+}
