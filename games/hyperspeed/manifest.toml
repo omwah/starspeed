@@ -553,3 +553,11 @@ id = "races.trajan_names"
 offset = 0x8002
 count = 1
 stride = 0x3C
+
+# The program's own pieces of the ending's text: the time's words, the closing lines and the joins
+# of the lists (NUL-ended strings one after another).
+[[blob_table]]
+id = "ending.words"
+offset = 0x8649
+count = 1
+stride = 0xE7

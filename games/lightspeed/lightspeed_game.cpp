@@ -1089,16 +1089,82 @@ ending_state lightspeed_game::ending_state_of_world() const {
     return state;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_ending() { return make_ending(ending_state_of_world()); }
+std::unique_ptr<ui::screen> lightspeed_game::make_ending() {
+    if (build_id_.starts_with("hyperspeed"))
+        return make_hyperspeed_ending(hyperspeed_ending_state_of_world());
+    return make_ending(ending_state_of_world());
+}
+
+hyperspeed_ending_state lightspeed_game::hyperspeed_ending_state_of_world() const {
+    hyperspeed_ending_state out;
+    auto& e = out.expedition;
+    e.cluster = current_cluster_;
+    std::array<int, 29> systems_left{};
+    for (const auto s : world_.view<star_system_info>()) {
+        const auto& info = world_.get<star_system_info>(s);
+        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.race - 2)];
+    }
+    const variables* vars = nullptr;
+    for (const auto p : world_.view<variables>())
+        vars = &world_.get<variables>(p);
+    auto record_byte = [&](unsigned offset) {
+        char text[16];
+        std::snprintf(text, sizeof text, "var.%x", offset);
+        return vars && vars->get(text) != 0;
+    };
+    if (vars)
+        e.score = static_cast<std::int32_t>(vars->get("score.total"));
+    for (const auto p : world_.view<trade::ship_cargo>())
+        for (std::size_t r = 0; r < 4; ++r)
+            e.resources[r] = world_.get<trade::ship_cargo>(p).goods.resources[r];
+    for (const auto s : world_.view<system_deposits>())
+        for (const auto slot : world_.get<system_deposits>(s).slots)
+            if (slot == 0x14)
+                ++e.colony;
+    for (std::size_t r = 0; r < 29; ++r) {
+        e.destroyed[r] = systems_left[r] == 0;
+        e.treaty[r] = record_byte(static_cast<unsigned>(r * 29 + 8));
+        const std::size_t at = r * 5 + static_cast<std::size_t>(current_cluster_);
+        out.in_cluster[r] = ending_presence_.size() <= at || ending_presence_[at] != 0;
+    }
+    for (std::size_t k = 0; k < 5; ++k)
+        e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));
+    return out;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_ending(const hyperspeed_ending_state& state) {
+    auto strings_file = files_->read("ending.bin");
+    if (!strings_file)
+        return nullptr;
+    hyperspeed_ending_words words;
+    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
+    words.program = ending_program_words_;
+    if (!words.complete())
+        return nullptr;
+    return make_ending_screen(make_hyperspeed_ending_page(state, words, static_cast<int>(ticks_)),
+                              hyperspeed_ending_variant(state));
+}
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& state) {
+    auto strings_file = files_->read("ending.bin");
+    if (!strings_file)
+        return nullptr;
+    ending_words words;
+    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
+    words.program = ending_program_words_;
+    if (!words.complete())
+        return nullptr;
+    return make_ending_screen(make_ending_page(state, words, static_cast<int>(ticks_)), ending_variant(state));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_ending_screen(ending_page page, int variant) {
     if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
         return nullptr;
-    auto strings_file = files_->read("ending.bin");
     auto pan_file = files_->read("ending.pan");
     auto pic_file = files_->read(ending_picture_name_);
     auto font_file = files_->read("aliens.fnt");
-    if (!strings_file || !pan_file || !pic_file || !font_file)
+    if (!pan_file || !pic_file || !font_file)
         return nullptr;
     auto pan = formats::parse_pan(*pan_file);
     auto pic_parsed = formats::parse_pic(*pic_file);
@@ -1106,12 +1172,6 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& sta
     if (!pan || !pic_parsed || !pic_parsed->image || !fonts || fonts->size() < 9)
         return nullptr;
     auto pic = &*pic_parsed->image;
-    ending_words words;
-    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
-    words.program = ending_program_words_;
-    if (!words.complete())
-        return nullptr;
-
     ending_screen::assets a;
     a.scene = std::make_shared<const formats::pan_file>(std::move(*pan));
     // (The picture carries the upper colours; the scene's animation has the lower.)
@@ -1128,8 +1188,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& sta
             a.planet.pixels[static_cast<std::size_t>(y * a.planet.width + x)] =
                 pic->pixels[static_cast<std::size_t>(y * pic->width + 0x28 + x)];
     a.font = (*fonts)[8]; // (the ninth font: the program asks for number 9 of the file)
-    a.page = make_ending_page(state, words, static_cast<int>(ticks_));
-    a.variant = ending_variant(state);
+    a.page = std::move(page);
+    a.variant = variant;
     a.groups = ending_groups_;
     a.math = flight_math_;
     a.star_tables = star_tables_;

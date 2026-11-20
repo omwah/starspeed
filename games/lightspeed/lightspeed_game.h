@@ -16,6 +16,7 @@
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
+#include "games/lightspeed/hyperspeed_ending.h"
 #include "games/lightspeed/hyperspeed_rating.h"
 #include "games/lightspeed/travel.h"
 #include "import/detect.h"
@@ -124,6 +125,9 @@ private:
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
+    hyperspeed_ending_state hyperspeed_ending_state_of_world() const;
+    std::unique_ptr<ui::screen> make_hyperspeed_ending(const hyperspeed_ending_state& state);
+    std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;

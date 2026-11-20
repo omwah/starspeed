@@ -12,6 +12,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
+#include "games/lightspeed/hyperspeed_ending.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -384,4 +385,41 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
         for (const auto p : engine.world().view<games::player_tag>())
             EXPECT_EQ(engine.world().get<games::variables>(p).values["c3.moved"], 1234 + cluster);
     }
+}
+
+TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_original) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto data = files.read("ending.bin");
+    ASSERT_TRUE(data);
+    using namespace games::lightspeed;
+    hyperspeed_ending_words words;
+    words.file = parse_ending_strings(std::vector<std::uint8_t>(data->begin(), data->end()));
+    ASSERT_EQ(words.file.size(), 67u);
+    words.program = {" year", "s", ", ", " ", " month", "s", ", ", " ", " day", "s", " ", "", "", "",
+                     "(a line of the game)", "(a line of the game)", ". ", ", ", " and ",
+                     ". ", "y", "ies", ". ", ", ", " and ", ". ", "", "", "", ""};
+    hyperspeed_ending_state s;
+    s.expedition.cluster = 3;
+    s.expedition.resources = {1, 0, 0, 1};
+    s.expedition.score = 4 * (365 * 2 + 31);
+    s.expedition.treaty[5] = true;
+    s.expedition.destroyed[9] = true;
+    s.in_cluster[5] = s.in_cluster[9] = true;
+    const auto page = make_hyperspeed_ending_page(s, words, 0);
+    ASSERT_EQ(page.paragraphs.size(), 4u);
+    EXPECT_NE(page.paragraphs[0].find("(a line of the game)"), std::string::npos);
+    EXPECT_NE(page.paragraphs[0].find("(a line of the game)"), std::string::npos);
+    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"),
+              std::string::npos);
+    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"),
+              std::string::npos);
+    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"), std::string::npos);
+    EXPECT_NE(page.paragraphs[2].find("(a line of the game)"), std::string::npos);
+    EXPECT_EQ(page.prompt, "(a line of the game)");
 }

@@ -252,12 +252,9 @@ int main(int argc, char** argv) {
         session.screens().push(std::move(*chart));
     }
     if (o.ending) {
-        if (hyper) {
-            std::fprintf(stderr, "Hyperspeed has no ending yet\n");
-            return 1;
-        }
-        (void)game->start_new_game(1);
-        auto ending = game->make_ending();
+        auto* engine = hyper ? hyper->engine() : game.get();
+        (void)engine->start_new_game(1);
+        auto ending = engine->make_ending();
         if (!ending) {
             std::fprintf(stderr, "this copy of the game lacks what the ending needs\n");
             return 1;
