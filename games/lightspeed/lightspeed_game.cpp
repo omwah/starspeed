@@ -2227,7 +2227,7 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
     // Which cluster it is: the one whose systems have its names.
     int cluster_index = 0;
-    for (const int candidate : {1, 2}) {
+    for (const int candidate : {1, 2, 3, 4}) {
         auto data = files_->read("clust" + std::to_string(candidate) + ".bin");
         if (!data)
             continue;
@@ -2263,11 +2263,12 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     // (the treaty is the eighth).
     race_bytes record_bytes(vars);
     start_races(record_bytes);
-    for (std::size_t r = 0; r < 17; ++r)
+    const std::size_t race_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more races)
+    for (std::size_t r = 0; r < race_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
             record_bytes.set(race_record(static_cast<int>(r) + 2, i),
                              saved->byte(F::race_records, r * 29 + i));
-    for (std::size_t r = 0; r < 17; ++r) {
+    for (std::size_t r = 0; r < race_count; ++r) {
         const bool signed_ = saved->byte(F::race_records, r * 29 + 8) != 0;
         vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
         vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the races' conversations read it so)
@@ -2285,7 +2286,7 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
         player_ship_.spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
     // What each race charges and pays.
-    for (std::size_t row = 0; row < prices_.size() && row < 17; ++row) {
+    for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
         const auto& b = saved->blocks[F::prices].bytes;
         if (auto parsed = trade::price_row::from_bytes(
                 std::span<const std::uint8_t>(b).subspan(row * 46, 46)))

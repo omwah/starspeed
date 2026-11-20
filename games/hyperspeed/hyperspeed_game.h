@@ -9,6 +9,7 @@
 #include "games/common/ui/screen.h"
 #include "vfs/vfs.h"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -20,7 +21,8 @@ namespace starspeed::games::hyperspeed {
 class hyperspeed_game {
 public:
     /// Reads the game's data from `files` (which must hold a supported Hyperspeed release).
-    static core::result<std::unique_ptr<hyperspeed_game>> load(const vfs::vfs& files);
+    static core::result<std::unique_ptr<hyperspeed_game>> load(
+        const vfs::vfs& files, const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() / "starspeed-hyperspeed");
 
     const content::font& font() const { return font_; }
 

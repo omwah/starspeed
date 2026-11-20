@@ -370,3 +370,10 @@ id = "chart.mine_words"
 offset = 0x6A1B
 count = 1
 stride = 0x87
+
+# The save and load dialog's words (the same ones as Lightspeed's, NUL-ended, one after the other).
+[[blob_table]]
+id = "dialog.words"
+offset = 0x5442
+count = 1
+stride = 0xB8

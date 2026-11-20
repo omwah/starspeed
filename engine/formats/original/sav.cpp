@@ -3,6 +3,7 @@
 #include "formats/original/cluster.h"
 
 #include <algorithm>
+#include <span>
 
 namespace starspeed::formats {
 
@@ -21,12 +22,38 @@ constexpr std::array<shape, original_save::field_count> shapes = {{
 }};
 static_assert(shapes.size() == original_save::field_count);
 
+/// Hyperspeed's save (version 3) has the same blocks in the same order, but for 29 races where
+/// Lightspeed has 17, the engine room's slots only by their first word, and ten more blocks at the
+/// end (the extra ones are what Hyperspeed adds to the ship's state).
+constexpr std::array<shape, original_save::field_count + original_save::extra_blocks> hyperspeed_shapes = [] {
+    std::array<shape, original_save::field_count + original_save::extra_blocks> out{};
+    for (std::size_t i = 0; i < shapes.size(); ++i)
+        out[i] = shapes[i];
+    out[original_save::prices] = {46, 29};
+    out[original_save::race_records] = {29, 29};
+    out[original_save::race_records_b] = {23, 29};
+    out[original_save::hold_a] = {2, 12};
+    out[original_save::hold_b] = {2, 13};
+    out[original_save::hold_c] = {2, 13};
+    out[original_save::hold_d] = {2, 7};
+    out[original_save::hold_e] = {2, 10};
+    constexpr shape extra[original_save::extra_blocks] = {{4, 1}, {4, 1}, {3, 1}, {3, 1}, {4, 1},
+                                                          {4, 1}, {3, 1}, {3, 1}, {4, 1}, {4, 1}};
+    for (std::size_t i = 0; i < original_save::extra_blocks; ++i)
+        out[original_save::field_count + i] = extra[i];
+    return out;
+}();
+
 std::uint16_t u16(core::byte_view v, std::size_t at) {
     return static_cast<std::uint16_t>(v[at] | (v[at + 1] << 8));
 }
 } // namespace
 
-std::array<std::uint16_t, 2> sav_field_shape(field f) {
+std::array<std::uint16_t, 2> sav_field_shape(field f, std::uint16_t version) {
+    if (version == 3) {
+        const auto& s = hyperspeed_shapes[static_cast<std::size_t>(f)];
+        return {s.size, s.count};
+    }
     const auto& s = shapes[static_cast<std::size_t>(f)];
     return {s.size, s.count};
 }
@@ -38,7 +65,7 @@ core::result<original_save> parse_sav(core::byte_view file) {
         return fail(errc::bad_format, "saved game: too short");
     original_save out;
     out.version = u16(file, 0);
-    if (out.version != 1)
+    if (out.version != 1 && out.version != 3)
         return fail(errc::unsupported, "saved game: unknown version " + std::to_string(out.version));
     const std::size_t count = u16(file, 2);
     // The cluster's file is its count and the three tables; the save has the same after the version.
@@ -50,7 +77,9 @@ core::result<original_save> parse_sav(core::byte_view file) {
         return std::unexpected(cluster.error());
     out.cluster = std::move(*cluster);
     std::size_t at = 2 + cluster_bytes;
-    for (const auto& s : shapes) {
+    const std::span<const shape> table = out.version == 3 ? std::span<const shape>(hyperspeed_shapes)
+                                                          : std::span<const shape>(shapes);
+    for (const auto& s : table) {
         const std::size_t n = static_cast<std::size_t>(s.size) * s.count;
         if (at + n > file.size())
             return fail(errc::bad_format, "saved game: cut short");

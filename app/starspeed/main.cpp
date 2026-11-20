@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
     std::unique_ptr<games::lightspeed::lightspeed_game> game;
     std::unique_ptr<games::hyperspeed::hyperspeed_game> hyper;
     if (hyperspeed) {
-        auto loaded = games::hyperspeed::hyperspeed_game::load(files);
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files, o.save_dir);
         if (!loaded) {
             std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
             return 1;

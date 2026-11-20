@@ -37,7 +37,8 @@ std::string name_of(const core::byte_vector& row) {
 }
 } // namespace
 
-core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::vfs& files) {
+core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::vfs& files,
+                                                                       const std::filesystem::path& save_dir) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
@@ -214,7 +215,7 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     g->font_ = (*fonts)[1];
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
     if (auto fights = lightspeed::lightspeed_game::load(
-            files, std::filesystem::temp_directory_path() / "starspeed-hyperspeed"))
+            files, save_dir))
         g->fights_ = std::move(*fights);
     return g;
 }
@@ -502,11 +503,16 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         items[2].enabled = fights_ && pages_.size() > 6;
     if (items.size() >= 1)
         items[0].enabled = fights_ && pages_.size() > 7;
+    if (items.size() >= 2)
+        items[1].enabled = fights_ != nullptr;
     return std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = make_ship_view())
                     return ui::screen_action::push(std::move(view));
+            if (i == 1)
+                if (auto dialog = fights_->make_file_dialog(false))
+                    return ui::screen_action::push(std::move(dialog));
             if (i == 0)
                 if (auto menu = make_cluster_menu())
                     return ui::screen_action::push(std::move(menu));

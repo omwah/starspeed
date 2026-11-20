@@ -11,7 +11,7 @@
 namespace starspeed::formats {
 
 /// A saved game of the original (`*.SAV`): the game writes its state as a run of raw blocks, each a
-/// size and a count, in a fixed order. The first is a version (1), the second the number of systems
+/// size and a count, in a fixed order. The first is a version (1 for Lightspeed, 3 for Hyperspeed), the second the number of systems
 /// of the cluster, and then come the cluster's three tables (the same records as the cluster data
 /// file: systems, per-system state, deposits). The rest are the player's variables and the ship.
 ///
@@ -63,6 +63,8 @@ struct original_save {
         long_a, long_b, word_c, long_d, word_e, long_f, word_g, long_h, long_i, byte_j, word_k,
         field_count
     };
+    /// A Hyperspeed save (version 3) has this many blocks more after those of `field`.
+    static constexpr std::size_t extra_blocks = 10;
 
     content::cluster cluster;
     std::uint16_t version = 0;
@@ -78,7 +80,7 @@ struct original_save {
 };
 
 /// The (size, count) of the blocks after the cluster's tables, for `field`.
-std::array<std::uint16_t, 2> sav_field_shape(original_save::field f);
+std::array<std::uint16_t, 2> sav_field_shape(original_save::field f, std::uint16_t version = 1);
 
 core::result<original_save> parse_sav(core::byte_view file);
 

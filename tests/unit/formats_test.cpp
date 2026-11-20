@@ -779,6 +779,28 @@ bytes sample_sav() {
 }
 } // namespace
 
+TEST(sav, a_hyperspeed_save_has_29_races_and_ten_blocks_more) {
+    bytes file{3, 0};
+    const auto cluster = formats::write_cluster(sample_cluster());
+    file.insert(file.end(), cluster.begin(), cluster.end());
+    using F = formats::original_save;
+    for (std::size_t f = 0; f < F::field_count + F::extra_blocks; ++f) {
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f), 3);
+        for (std::size_t i = 0; i < std::size_t{size} * count; ++i)
+            file.push_back(static_cast<std::uint8_t>(f == F::fuel ? (i == 0 ? 0xF4 : 1) : f + i));
+    }
+    auto save = formats::parse_sav(file);
+    ASSERT_TRUE(save) << save.error().message;
+    EXPECT_EQ(save->version, 3);
+    EXPECT_EQ(save->word(F::fuel), 500);
+    EXPECT_EQ(save->blocks[F::prices].bytes.size(), 46u * 29);
+    EXPECT_EQ(save->blocks[F::race_records].bytes.size(), 29u * 29);
+    EXPECT_EQ(save->blocks[F::race_records_b].bytes.size(), 23u * 29);
+    EXPECT_EQ(save->blocks.size(), std::size_t{F::field_count + F::extra_blocks});
+    file.push_back(0);
+    EXPECT_FALSE(formats::parse_sav(file));
+}
+
 TEST(sav, reads_the_cluster_and_the_blocks_after_it) {
     const auto file = sample_sav();
     auto save = formats::parse_sav(file);

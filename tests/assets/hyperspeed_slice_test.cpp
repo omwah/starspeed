@@ -1,6 +1,7 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
 #include "formats/modern/png.h"
+#include "formats/original/sav.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -143,5 +144,52 @@ TEST(hyperspeed_slice, a_new_cluster_is_chosen_and_its_chart_opens) {
     for (int i = 0; i < 100; ++i)
         session.tick();
     shot(session, "hs_chart");
+    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+}
+
+TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_load_slice_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    // A saved game of the first cluster as the original lays it out (version 3), with the ship at
+    // the second system and fuel 321.
+    std::ifstream in(dir / "CLUST1.BIN", std::ios::binary);
+    std::vector<std::uint8_t> file{3, 0};
+    file.insert(file.end(), std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    using F = formats::original_save;
+    for (std::size_t f = 0; f < F::field_count + F::extra_blocks; ++f) {
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f), 3);
+        std::vector<std::uint8_t> block(std::size_t{size} * count, 0);
+        if (f == F::current_system)
+            block[0] = 1;
+        if (f == F::fuel)
+            block[0] = 321 & 255, block[1] = 321 >> 8;
+        file.insert(file.end(), block.begin(), block.end());
+    }
+    {
+        std::ofstream out(save_dir / "TEST.SAV", std::ios::binary);
+        out.write(reinterpret_cast<const char*>(file.data()), static_cast<std::streamsize>(file.size()));
+    }
+    if (const char* real = std::getenv("STARSPEED_HS_SAVE")) // (a save the original wrote, to try)
+        fs::copy_file(real, save_dir / "TEST.SAV", fs::copy_options::overwrite_existing);
+    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:down");
+    session.tap("key:return"); // (a line of the game)
+    ASSERT_EQ(session.screens().size(), 2u);
+    shot(session, "hs_load_dialog");
+    session.tap("key:return"); // the file from the list
+    ASSERT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
