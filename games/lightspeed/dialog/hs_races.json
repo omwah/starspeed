@@ -27,6 +27,7 @@
  {"cluster": 3, "race": 16, "graph": "hs_monad3", "bin": "monad3.bin"},
  {"cluster": 3, "race": 18, "graph": "hs_vort3", "bin": "vort3.bin"},
  {"cluster": 3, "race": 19, "graph": "hs_bleph3", "bin": "bleph3.bin"},
+ {"cluster": 3, "race": 20, "graph": "hs_human3", "bin": "human3.bin"},
  {"cluster": 3, "race": 21, "graph": "hs_vitagen3", "bin": "vitagen3.bin"},
  {"cluster": 3, "race": 22, "graph": "hs_thoth3", "bin": "thoth3.bin"},
  {"cluster": 3, "race": 23, "graph": "hs_trajan3", "bin": "trajan3.bin"},
