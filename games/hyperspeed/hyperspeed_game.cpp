@@ -470,6 +470,23 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
     return menu;
 }
 
+std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
+    screens::cockpit_menu_screen::assets a;
+    if (!fights_ || pages_.size() < 8 || !menu_assets(a))
+        return nullptr;
+    const auto& words = pages_[7];
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (auto it = words.begin() + 2; it != words.end(); ++it)
+        items.push_back({*it, true});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+            auto chart = fights_->start_new_game(static_cast<int>(i) + 1);
+            return chart ? ui::screen_action::replace(std::move(chart)) : ui::screen_action::none();
+        });
+    menu->set_back(ui::screen_action::pop());
+    return menu;
+}
+
 std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
@@ -483,11 +500,16 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         items[3].enabled = ships;
     if (items.size() >= 3)
         items[2].enabled = fights_ && pages_.size() > 6;
+    if (items.size() >= 1)
+        items[0].enabled = fights_ && pages_.size() > 7;
     return std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = make_ship_view())
                     return ui::screen_action::push(std::move(view));
+            if (i == 0)
+                if (auto menu = make_cluster_menu())
+                    return ui::screen_action::push(std::move(menu));
             if (i == 2)
                 if (auto menu = make_alien_menu())
                     return ui::screen_action::push(std::move(menu));

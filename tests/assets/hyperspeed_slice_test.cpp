@@ -1,6 +1,7 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
 #include "formats/modern/png.h"
+#include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
@@ -116,4 +117,31 @@ TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     shot(session, "hs_fight");
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 1u);
+}
+
+TEST(hyperspeed_slice, a_new_cluster_is_chosen_and_its_chart_opens) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return"); // ENTER NEW CLUSTER
+    ASSERT_EQ(session.screens().size(), 2u);
+    shot(session, "hs_clusters");
+    session.tap("key:down");
+    session.tap("key:down"); // the third cluster (new to Hyperspeed)
+    session.tap("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    shot(session, "hs_chart");
+    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }

@@ -41,6 +41,7 @@ public:
     /// The choice of an alien for a practice fight (the menu's third choice; each choice leads to
     /// the fight). Null if the fight's data is not there.
     std::unique_ptr<ui::screen> make_alien_menu();
+    std::unique_ptr<ui::screen> make_cluster_menu();
     /// The viewer of the player's ships (the menu's last choice). Null if the models are not there.
     std::unique_ptr<ui::screen> make_ship_view();
 

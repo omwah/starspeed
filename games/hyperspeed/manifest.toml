@@ -315,3 +315,58 @@ count = 29
 id = "race.short_name"
 offset = 0x7F9E
 count = 29
+
+# The star chart's words and what its information page is made of (see the Lightspeed manifest for what each is).
+[[blob_table]]
+id = "chart.fuel"
+offset = 0x6B90
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "chart.unknown"
+offset = 0x6818
+count = 1
+stride = 0xF
+
+[[blob_table]]
+id = "chart.gathering"
+offset = 0x6B6E
+count = 1
+stride = 0x1A
+
+[[blob_table]]
+id = "chart.info_words"
+offset = 0x6AA2
+count = 1
+stride = 0xCC
+
+[[blob_table]]
+id = "chart.info_names"
+offset = 0x6532
+count = 1
+stride = 0x73
+
+[[blob_table]]
+id = "chart.info_picture"
+offset = 0x65B2
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "chart.info_pieces"
+offset = 0x6702
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "chart.info_planet_pictures"
+offset = 0x6832
+count = 1
+stride = 0xA
+
+[[blob_table]]
+id = "chart.mine_words"
+offset = 0x6A1B
+count = 1
+stride = 0x87
