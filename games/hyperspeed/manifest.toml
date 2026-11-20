@@ -377,3 +377,103 @@ id = "dialog.words"
 offset = 0x5442
 count = 1
 stride = 0xB8
+
+# Tables the shared screens read, at Hyperspeed's places (found by their contents; see the Lightspeed manifest).
+[[string_array]]
+id = "terrain.picture"
+offset = 0x2E6
+count = 34
+
+[[string_array]]
+id = "ship.system"
+offset = 0x83C
+count = 5
+
+[[string_array]]
+id = "survey.term"
+offset = 0x6732
+count = 12
+
+[[string_array]]
+id = "rank.title"
+offset = 0x89B4
+count = 4
+
+[[blob_table]]
+id = "trade.price"
+offset = 0x6D4A
+count = 29
+stride = 0x2E
+
+[[blob_table]]
+id = "trade.start_grid"
+offset = 0x62C0
+count = 1
+stride = 0x42
+
+[[blob_table]]
+id = "ending.picture"
+offset = 0x85C2
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "ending.fades"
+offset = 0x8456
+count = 13
+stride = 0x1C
+
+[[blob_table]]
+id = "races.brood_colony"
+offset = 0x54FA
+count = 1
+stride = 0x18
+
+[[blob_table]]
+id = "races.talk_words"
+offset = 0x88C8
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "races.cicis_words"
+offset = 0x8907
+count = 1
+stride = 0xE
+
+[[blob_table]]
+id = "races.dignee_titles"
+offset = 0x8988
+count = 1
+stride = 0x2B
+
+[[blob_table]]
+id = "races.dignee_world"
+offset = 0x89BC
+count = 1
+stride = 0x14
+
+[[blob_table]]
+id = "status.icons_picture"
+offset = 0xAEA
+count = 1
+stride = 0xC
+
+[[table]]
+id = "trade.item_slot"
+offset = 0x6D26
+count = 18
+stride = 2
+fields = [{ name = "group", type = "u8", offset = 0 }, { name = "slot", type = "u8", offset = 1 }]
+
+[[string_array]]
+id = "item.name"
+offset = 0x7280
+count = 23
+
+# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line says "(a line of the game)").
+[[blob_table]]
+id = "travel.text"
+offset = 0x8096
+count = 1
+stride = 0x183

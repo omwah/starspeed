@@ -193,3 +193,28 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     ASSERT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
+
+TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_returns_to_the_chart) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i) session.tick();
+    session.tap("key:return");
+    session.tap("key:return");
+    for (int i = 0; i < 100; ++i) session.tick();
+    session.tap("key:return"); // the first system
+    for (int i = 0; i < 50; ++i) session.tick();
+    shot(session, "hs_sys1");
+    ASSERT_EQ(session.screens().size(), 3u);
+    EXPECT_NE(dynamic_cast<games::screens::system_screen*>(session.screens().top()), nullptr);
+    session.tap("key:escape");
+    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+}
