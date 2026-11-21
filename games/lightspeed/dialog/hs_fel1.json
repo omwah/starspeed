@@ -8,9 +8,54 @@
   {
    "when": [
     {
+     "var": "fel_contact_stage",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "fel_contact_stage",
+     "op": "!=",
+     "value": 2
+    },
+    {
      "var": "race.5.standing",
-     "op": "<",
-     "value": 14
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s_none"
+  },
+  {
+   "when": [
+    {
+     "var": "fel_contact_stage",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 6
+    }
+   ],
+   "state": "s_none"
+  },
+  {
+   "when": [
+    {
+     "var": "fel_contact_stage",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 12
     }
    ],
    "state": "s2"
@@ -18,12 +63,35 @@
   {
    "when": [
     {
+     "var": "fel_contact_stage",
+     "op": "!=",
+     "value": 2
+    },
+    {
      "var": "race.5.standing",
-     "op": ">=",
-     "value": 14
+     "op": "<=",
+     "value": 18
     }
    ],
    "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "fel_contact_stage",
+     "op": "!=",
+     "value": 2
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "state": "s_none"
   }
  ],
  "states": {
@@ -892,6 +960,13 @@
   },
   "s99": {
    "end": true
+  },
+  "s_none": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ]
   }
  },
  "derived": {
