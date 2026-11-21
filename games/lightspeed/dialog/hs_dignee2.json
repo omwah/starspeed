@@ -13,27 +13,12 @@
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
      "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
      "op": "<",
      "value": 1
     }
@@ -46,6 +31,36 @@
      "var": "race.3.standing",
      "op": "<",
      "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -56,11 +71,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "state": "s2"
@@ -73,6 +83,56 @@
      "value": 19
     },
     {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
      "var": "race.13.standing",
      "op": ">=",
      "value": 6
@@ -80,12 +140,7 @@
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
+     "value": 7
     }
    ],
    "state": "s1"
@@ -98,22 +153,22 @@
      "value": 19
     },
     {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 13
+     "value": 7
     },
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
+     "value": 13
     }
    ],
-   "state": "s3"
+   "state": "s1"
   },
   {
    "when": [
@@ -123,6 +178,11 @@
      "value": 19
     },
     {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
      "var": "race.13.standing",
      "op": ">=",
      "value": 13
@@ -131,11 +191,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
     }
    ],
    "state": "s2"
@@ -145,6 +200,11 @@
     {
      "var": "race.3.standing",
      "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
      "value": 1
     },
     {
@@ -155,322 +215,22 @@
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
      "value": 25
     }
    ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
    "state": "s3"
   },
   {
    "when": [
     {
      "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
      "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 25
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
      "var": "race.13.f0e",
      "op": ">=",
      "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
     },
     {
      "var": "race.13.standing",
@@ -488,37 +248,12 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
      "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
      "op": "<",
      "value": 1
     }
@@ -533,9 +268,34 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
+     "var": "race.13.f0e",
      "op": "<",
-     "value": 127
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s96"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -546,11 +306,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "state": "s3"
@@ -563,57 +318,37 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
+     "var": "race.13.f0e",
      "op": "<",
-     "value": 127
+     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
      "value": 13
     },
     {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 127
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
      "var": "race.13.f0e",
      "op": ">=",
      "value": 1
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
     },
     {
      "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.13.f0e",
      "op": "<",
      "value": 1
     }
@@ -625,7 +360,37 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 127
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s96"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -636,36 +401,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
     }
    ],
    "state": "s96"
@@ -678,9 +413,9 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -690,42 +425,7 @@
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
      "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
     }
    ],
    "state": "s3"
@@ -738,169 +438,9 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
      "var": "race.13.f0e",
      "op": ">=",
      "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 127
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
     },
     {
      "var": "race.13.standing",
@@ -4268,40 +3808,12 @@
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
      "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
      "op": "<",
-     "value": 19
+     "value": 1
     },
     {
      "var": "race.13.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
-     "var": "race.13.f0e",
      "op": "<",
      "value": 1
     }
@@ -4323,6 +3835,45 @@
      "var": "race.3.standing",
      "op": "<",
      "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -4333,11 +3884,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "effects": [
@@ -4363,46 +3909,9 @@
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
      "var": "race.13.f0e",
-     "op": ">=",
+     "op": "<",
      "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
     },
     {
      "var": "race.13.standing",
@@ -4413,11 +3922,6 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "effects": [
@@ -4443,48 +3947,7 @@
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
      "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
      "op": "<",
      "value": 1
     },
@@ -4492,16 +3955,6 @@
      "var": "race.13.standing",
      "op": ">=",
      "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "effects": [
@@ -4524,628 +3977,22 @@
     {
      "var": "race.3.standing",
      "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
      "value": 19
     },
     {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
      "var": "race.13.f0e",
      "op": ">=",
      "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 13
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 18
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 25
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 13
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 18
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 25
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 13
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 24
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 18
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 25
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
      "value": 6
     },
     {
-     "var": "race.13.f0e",
+     "var": "race.13.standing",
      "op": "<",
-     "value": 1
+     "value": 7
     }
    ],
    "effects": [
@@ -5154,20 +4001,16 @@
      "set": 14
     },
     {
-     "var": "race.13.standing",
-     "set": 12
-    },
-    {
      "var": "race.13.contacts",
      "set": 1
     },
     {
-     "var": "race.13.f0e",
-     "set": 1
+     "var": "race.13.standing",
+     "add": -6
     },
     {
-     "var": "tune.hs_shared",
-     "set": 1
+     "var": "race.13.f0e",
+     "set": 0
     }
    ]
   },
@@ -5175,13 +4018,13 @@
    "when": [
     {
      "var": "race.3.standing",
-     "op": ">=",
+     "op": "<",
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -5192,9 +4035,174 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
     },
     {
      "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 25
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
      "op": "<",
      "value": 1
     }
@@ -5203,14 +4211,56 @@
     {
      "var": "hs_emptied_mark.0",
      "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
     },
     {
      "var": "race.13.standing",
      "add": 6
     },
     {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
      "var": "race.13.contacts",
      "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
     },
     {
      "var": "race.13.f0e",
@@ -5230,120 +4280,9 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 6
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 6
-    },
-    {
      "var": "race.13.f0e",
      "op": "<",
      "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 12
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
     },
     {
      "var": "race.13.standing",
@@ -5354,66 +4293,23 @@
      "var": "race.13.standing",
      "op": "<",
      "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
     }
    ],
    "effects": [
     {
      "var": "hs_emptied_mark.0",
      "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
     },
     {
      "var": "race.13.standing",
      "add": 6
     },
     {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
      "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
      "set": 1
     },
     {
@@ -5430,9 +4326,9 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
+     "var": "race.13.f0e",
      "op": "<",
-     "value": 127
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -5442,12 +4338,7 @@
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
+     "value": 127
     }
    ],
    "effects": [
@@ -5456,12 +4347,12 @@
      "set": 14
     },
     {
-     "var": "race.13.standing",
-     "set": 19
-    },
-    {
      "var": "race.13.contacts",
      "set": 1
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
     },
     {
      "var": "race.13.f0e",
@@ -5481,9 +4372,110 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
      "op": "<",
-     "value": 127
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 13
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 14
+    },
+    {
+     "var": "race.13.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
@@ -5493,12 +4485,7 @@
     {
      "var": "race.13.standing",
      "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
+     "value": 19
     }
    ],
    "effects": [
@@ -5524,284 +4511,9 @@
      "value": 19
     },
     {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 24
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
      "var": "race.13.f0e",
      "op": ">=",
      "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 127
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 19
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.standing",
-     "set": 24
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 2
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "race.13.standing",
-     "op": "==",
-     "value": 18
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
-     "var": "race.13.contacts",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 127
     },
     {
      "var": "race.13.standing",
@@ -5872,186 +4584,6 @@
     {
      "var": "hs_emptied_mark.0",
      "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 29
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 6
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 29
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 29
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 29
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 42
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 5
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 29
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 42
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 42
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 5
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 42
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
     }
    ]
   }
