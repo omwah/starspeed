@@ -1226,22 +1226,5 @@
     }
    ]
   }
- ],
- "on_end": [
-  {
-   "when": [
-    {
-     "var": "race.25.standing",
-     "op": "<",
-     "value": 23
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.25.standing",
-     "add": 1
-    }
-   ]
-  }
  ]
 }

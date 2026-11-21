@@ -487,15 +487,5 @@
   "s99": {
    "end": true
   }
- },
- "on_end": [
-  {
-   "effects": [
-    {
-     "var": "hs_system.21.f03",
-     "set": 14
-    }
-   ]
-  }
- ]
+ }
 }

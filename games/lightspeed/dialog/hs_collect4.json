@@ -10,13 +10,6 @@
   }
  ],
  "states": {
-  "s0": {
-   "switch": [
-    {
-     "target": "$end"
-    }
-   ]
-  },
   "s1": {
    "node": 0,
    "entry": 1,
@@ -409,6 +402,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.26.standing",
+     "add": 1
     }
    ],
    "remember": true
@@ -563,6 +560,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.26.standing",
+     "add": 1
     }
    ],
    "remember": true
@@ -754,6 +755,14 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.26.standing",
+     "add": 1
+    },
+    {
+     "var": "race.26.ship_in_museum",
+     "set": 1
     }
    ],
    "remember": true
@@ -876,6 +885,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.26.standing",
+     "add": 2
     }
    ],
    "remember": true
@@ -2054,16 +2067,6 @@
    "effects": [
     {
      "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  }
- ],
- "on_end": [
-  {
-   "effects": [
-    {
-     "var": "race.26.standing",
      "set": 1
     }
    ]
