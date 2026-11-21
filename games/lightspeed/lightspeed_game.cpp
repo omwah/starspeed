@@ -1218,6 +1218,7 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     if (!cluster)
         return nullptr;
     world_.clear();
+    forced_meeting_ = 0; // (a meeting waiting in the game before is not this one's)
     const auto systems = spawn_cluster(world_, *cluster);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(
@@ -1867,14 +1868,18 @@ void lightspeed_game::first_cluster_events(int time) {
     }
     race_bytes bytes(vars);
     if (live(3) != 0) {
-        if (bytes.get(0x1E) > 0x12)
+        const bool standing_high = static_cast<std::int8_t>(bytes.get(0x1E)) > 0x12; // (a signed byte)
+        if (standing_high)
             vars["time.cicis"] += time;
-        if (vars["time.cicis"] >= 600 && bytes.get(0x1E) > 0x12 && bytes.get(0x1F) == 0) {
+        if (vars["time.cicis"] >= 600 && standing_high && bytes.get(0x1F) == 0) {
             forced_meeting_ = 3;
             vars["time.cicis"] = 0;
         }
     }
-    settle_first_cluster(bytes);
+    if (build_id_.starts_with("hyperspeed"))
+        hyperspeed_race_events(vars);
+    else
+        settle_first_cluster(bytes);
 }
 
 // The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
@@ -1936,7 +1941,7 @@ void lightspeed_game::second_cluster_events() {
                 const auto& s = system(pick);
                 if (s.race == 9 || s.race == 13 || s.race == 11 || s.race == 1 || s.trailer[5] == 2)
                     pick = -1;
-                if (pick == 0x2f && !build_id_.starts_with("hyperspeed"))
+                if (pick == 0x2f)
                     pick = -1;
                 if (pick == -1)
                     continue;

@@ -76,6 +76,9 @@ public:
 
     /// What the second cluster's races do as time passes (called on each stretch of a journey).
     void second_cluster_events();
+    void first_cluster_events(int time);
+    /// The race that is about to find the ship (0 when none).
+    [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
     void third_cluster_events();
     void arrival_events(entt::entity system);
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
@@ -163,7 +166,6 @@ private:
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();
-    void first_cluster_events(int time);
     int live_worlds(int race) const;
     void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
