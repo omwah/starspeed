@@ -10,7 +10,17 @@
     {
      "var": "race.9.stage",
      "op": "<",
-     "value": 2
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.9.stage",
+     "op": "==",
+     "value": 1
     }
    ],
    "state": "s10"
@@ -38,14 +48,42 @@
  ],
  "states": {
   "s1": {
-   "switch": [
+   "node": 0,
+   "entry": 1,
+   "music": 2,
+   "choices": [
+    {
+     "target": "s2"
+    },
+    {
+     "target": "s3"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s98"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
+    {
+     "target": "s1"
+    },
     {
      "target": "s1"
     }
    ],
-   "actions": [
-    "undecoded:s1"
-   ]
+   "remember": true
   },
   "s2": {
    "node": 1,
@@ -2437,7 +2475,26 @@
     {
      "var": "race.9.stage",
      "op": "<",
-     "value": 2
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.9.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_athdal2",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.9.stage",
+     "op": "==",
+     "value": 1
     }
    ],
    "effects": [
