@@ -547,6 +547,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "race.14.treaty",
+     "set": 1
     }
    ],
    "remember": true

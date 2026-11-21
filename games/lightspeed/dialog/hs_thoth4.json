@@ -317,13 +317,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s5",
-     "effects": [
-      {
-       "var": "race.22.f11",
-       "set": 1
-      }
-     ]
+     "target": "s5"
     },
     {
      "target": "s13"
@@ -710,6 +704,12 @@
     },
     {
      "target": "s12"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "race.22.scout_asked",
+     "set": 1
     }
    ],
    "remember": true

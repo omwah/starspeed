@@ -219,6 +219,10 @@
     {
      "var": "tune.hs_athdal3",
      "set": 2
+    },
+    {
+     "var": "race.9.stage",
+     "set": 1
     }
    ],
    "remember": true
@@ -262,6 +266,10 @@
    "on_enter": [
     {
      "var": "tune.hs_athdal3",
+     "set": 1
+    },
+    {
+     "var": "race.9.stage",
      "set": 1
     }
    ],
@@ -483,6 +491,10 @@
     {
      "var": "tune.hs_athdal3",
      "set": 2
+    },
+    {
+     "var": "race.9.stage",
+     "set": 0
     }
    ],
    "remember": true
@@ -571,6 +583,10 @@
     {
      "var": "tune.hs_athdal3",
      "set": 2
+    },
+    {
+     "var": "race.9.stage",
+     "set": 0
     }
    ],
    "remember": true

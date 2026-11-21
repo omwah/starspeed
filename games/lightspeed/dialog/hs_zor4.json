@@ -550,6 +550,14 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "race.25.treaty",
+     "set": 1
+    },
+    {
+     "var": "race.25.sacrificed",
+     "set": 1
     }
    ],
    "remember": true

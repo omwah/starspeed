@@ -8,109 +8,14 @@
   {
    "when": [
     {
-     "var": "hs_video_mode_code",
-     "op": "!=",
-     "other": "var.6"
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 7
     },
     {
      "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 3
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "!=",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 2
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "!=",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 1
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "!=",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 4
     }
    ],
    "state": "s1"
@@ -118,9 +23,24 @@
   {
    "when": [
     {
-     "var": "hs_video_mode_code",
-     "op": "!=",
-     "other": "var.6"
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "conversation_stage",
@@ -133,109 +53,14 @@
   {
    "when": [
     {
-     "var": "hs_video_mode_code",
-     "op": "==",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
+     "var": "race.3.standing",
+     "op": "<",
      "value": 1
     },
     {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 3
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "==",
-     "other": "var.6"
-    },
-    {
      "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 2
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "==",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 1
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "hs_video_mode_code",
-     "op": "==",
-     "other": "var.6"
-    },
-    {
-     "var": "conversation_stage",
-     "op": "!=",
-     "value": 5
-    },
-    {
-     "var": "race.3.standing.band6m1",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 6
     }
    ],
    "state": "s1"
@@ -243,9 +68,34 @@
   {
    "when": [
     {
-     "var": "hs_video_mode_code",
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
      "op": "==",
-     "other": "var.6"
+     "value": 4
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
     },
     {
      "var": "conversation_stage",
@@ -254,6 +104,116 @@
     }
    ],
    "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 5
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s2"
   }
  ],
  "states": {
@@ -498,6 +458,12 @@
     },
     {
      "target": "s5"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "race.3.treaty",
+     "set": 1
     }
    ],
    "remember": true
@@ -1506,10 +1472,339 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
    "effects": [
     {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
      "var": "race.3.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 6
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 0
     }
    ]
   }

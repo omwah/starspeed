@@ -1747,6 +1747,12 @@
      "target": "s9"
     }
    ],
+   "on_enter": [
+    {
+     "var": "race.3.treaty",
+     "set": 1
+    }
+   ],
    "remember": true
   },
   "s10_c0": {

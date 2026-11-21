@@ -581,6 +581,10 @@
     {
      "var": "expedition_stage",
      "set": 2
+    },
+    {
+     "var": "race.2.treaty",
+     "set": 1
     }
    ],
    "remember": true

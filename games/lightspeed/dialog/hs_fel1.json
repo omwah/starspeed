@@ -343,6 +343,12 @@
      "target": "$end"
     }
    ],
+   "on_enter": [
+    {
+     "var": "race.5.standing",
+     "add": 6
+    }
+   ],
    "remember": true
   },
   "s9_c0": {

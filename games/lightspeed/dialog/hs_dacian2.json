@@ -137,13 +137,6 @@
   }
  ],
  "states": {
-  "s0": {
-   "switch": [
-    {
-     "target": "$end"
-    }
-   ]
-  },
   "s1": {
    "node": 0,
    "entry": 1,
@@ -808,6 +801,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "set": 1
     }
    ],
    "remember": true
@@ -905,6 +902,10 @@
    "on_enter": [
     {
      "var": "tune.hs_shared",
+     "set": 1
+    },
+    {
+     "var": "race.12.boast_heard",
      "set": 1
     }
    ],
@@ -1108,6 +1109,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "race.12.standing",
+     "add": 3
     }
    ],
    "remember": true
@@ -2961,6 +2966,13 @@
   },
   "s99": {
    "end": true
+  }
+ },
+ "derived": {
+  "race.12.standing.band6m1": {
+   "of": "race.12.standing",
+   "add": -1,
+   "div": 6
   }
  },
  "init": [

@@ -7436,6 +7436,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "race.17.standing",
+     "set": 10
     }
    ],
    "remember": true
@@ -7480,6 +7484,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "race.17.standing",
+     "set": 10
     }
    ],
    "remember": true
@@ -7612,6 +7620,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "race.17.standing",
+     "set": 10
     }
    ],
    "remember": true
@@ -7655,6 +7667,10 @@
    "on_enter": [
     {
      "var": "tune.hs_shared",
+     "set": 1
+    },
+    {
+     "var": "race.17.on_probation",
      "set": 1
     }
    ],
@@ -7964,6 +7980,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "race.17.treaty",
+     "set": 1
     }
    ],
    "remember": true
@@ -8052,6 +8072,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.17.on_probation",
+     "set": 0
     }
    ],
    "remember": true
@@ -8507,6 +8531,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "race.17.standing",
+     "set": 10
     }
    ],
    "remember": true
@@ -9062,6 +9090,18 @@
    "on_enter": [
     {
      "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "set": 0
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "set": 0
+    },
+    {
+     "var": "race.17.vow_acari",
      "set": 0
     }
    ],
