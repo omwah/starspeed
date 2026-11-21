@@ -894,7 +894,15 @@ std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
             if (name.empty())
                 return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
             auto file = save_file_named(name);
+            if (saving && name.size() > 4 && (name.ends_with(".SAV") || name.ends_with(".sav")))
+                file = save_dir_ / name; // (a name typed with .SAV asks for the original's format)
             if (saving) {
+                const auto ext = file.extension().string();
+                if (ext == ".SAV" || ext == ".sav") { // (typing a name that ends .SAV writes the original's format)
+                    if (!export_original_save(file))
+                        return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
+                    return {};
+                }
                 if (file.extension() != ".json")
                     file.replace_extension(".json"); // (a saved game of the original is not written over)
                 if (!save_to(file))
@@ -2557,6 +2565,73 @@ core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(file, std::ios::binary);
     out << save::to_text(doc);
+    if (!out)
+        return fail(errc::io, "cannot write " + file.string());
+    return {};
+}
+
+core::result<void> lightspeed_game::export_original_save(const std::filesystem::path& file) {
+    using F = formats::original_save;
+    if (std::filesystem::exists(file))
+        return fail(errc::invalid, "a saved game of the original is not written over");
+    const bool hs = build_id_.starts_with("hyperspeed");
+    auto data = files_->read("clust" + std::to_string(current_cluster_) + ".bin");
+    if (!data)
+        return fail(errc::not_found, "no cluster to save");
+    auto cluster = formats::parse_cluster(*data);
+    if (!cluster)
+        return std::unexpected(cluster.error());
+    auto saved = formats::blank_sav(hs ? 3 : 1);
+    saved.cluster = *cluster;
+    const auto player = ensure_player(world_);
+    std::vector<entt::entity> in_file_order;
+    for (const auto e : world_.view<star_system_info>())
+        in_file_order.push_back(e);
+    std::sort(in_file_order.begin(), in_file_order.end(),
+              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto where = world_.get<location>(player).system;
+    std::size_t here = 0;
+    for (std::size_t i = 0; i < in_file_order.size(); ++i)
+        if (in_file_order[i] == where)
+            here = i;
+    saved.blocks[F::current_system].bytes[0] = static_cast<std::uint8_t>(here);
+    saved.blocks[F::destination].bytes[0] = static_cast<std::uint8_t>(here);
+    const auto& cargo = world_.get<trade::ship_cargo>(player);
+    formats::set_sav_word(saved, F::fuel, 0, static_cast<std::uint16_t>(cargo.fuel));
+    formats::set_sav_word(saved, F::missiles, 0, static_cast<std::uint16_t>(cargo.missiles));
+    for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
+        formats::set_sav_word(saved, F::resource_counts, r, static_cast<std::uint16_t>(cargo.goods.resources[r]));
+    auto& vars = world_.get<variables>(player).values;
+    formats::set_sav_dword(saved, F::score, static_cast<std::uint32_t>(vars["score.total"]));
+    for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
+        formats::set_sav_word(saved, F::spares, k, static_cast<std::uint16_t>(player_ship_.spares[k]));
+    for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
+        saved.blocks[F::kind_counts].bytes[k] = static_cast<std::uint8_t>(player_ship_.kind_counts[k]);
+    race_bytes record_bytes(vars);
+    const std::size_t race_count = hs ? 29 : 17;
+    for (std::size_t r = 0; r < race_count; ++r)
+        for (unsigned i = 0; i < 29; ++i)
+            saved.blocks[F::race_records].bytes[r * 29 + i] =
+                static_cast<std::uint8_t>(record_bytes.get(race_record(static_cast<int>(r) + 2, i)));
+    for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
+        auto& b = saved.blocks[F::prices].bytes;
+        std::copy(prices_[row].sells.begin(), prices_[row].sells.end(), b.begin() + row * 46);
+        std::copy(prices_[row].buys.begin(), prices_[row].buys.end(), b.begin() + row * 46 + 23);
+    }
+    // The ship, in the groups the original keeps it in (with the spare byte after the third and fourth).
+    std::size_t at = 0;
+    for (std::size_t g = F::ship_group_0; g <= F::ship_group_4; ++g) {
+        auto& b = saved.blocks[g].bytes;
+        for (auto& v : b)
+            v = at < player_ship_.raw.size() ? player_ship_.raw[at++] : 0;
+        if (g == F::ship_group_2 || g == F::ship_group_3)
+            ++at;
+    }
+    auto bytes = formats::write_sav(saved);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
     if (!out)
         return fail(errc::io, "cannot write " + file.string());
     return {};

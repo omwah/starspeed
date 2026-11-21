@@ -1447,6 +1447,21 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     ASSERT_TRUE(cluster);
     EXPECT_EQ(game.value()->world().get<games::star_system_info>(where).name, cluster->systems[2].name);
 
+    {   // The game writes the original's format too, and reads its own file back.
+        const fs::path out = save_dir / "OUT.SAV";
+        fs::remove(out);
+        ASSERT_TRUE(game.value()->export_original_save(out));
+        EXPECT_FALSE(game.value()->export_original_save(out)); // (it does not write over a saved game)
+        game.value()->world().get<games::trade::ship_cargo>(player).fuel = 1;
+        auto again_chart = game.value()->import_original_save(out);
+        ASSERT_TRUE(again_chart) << again_chart.error().message;
+        const auto p2 = *game.value()->world().view<games::player_tag>().begin();
+        const auto& c2 = game.value()->world().get<games::trade::ship_cargo>(p2);
+        EXPECT_EQ(c2.fuel, 300);
+        EXPECT_EQ(c2.missiles, 4);
+        EXPECT_EQ(game.value()->world().get<games::variables>(p2).values["treaty.4"], 1);
+    }
+
     // A file that is not one is refused.
     std::ofstream(save_dir / "BAD.SAV", std::ios::binary) << "no";
     EXPECT_FALSE(game.value()->import_original_save(save_dir / "BAD.SAV"));

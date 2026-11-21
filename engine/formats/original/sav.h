@@ -89,4 +89,10 @@ core::result<original_save> parse_sav(core::byte_view file);
 /// read, this writes back byte for byte.
 core::result<core::byte_vector> write_sav(const original_save& save);
 
+/// A save of the given version (1 or 3) with every block zeroed, for a caller to fill in.
+original_save blank_sav(std::uint16_t version);
+/// Puts a little-endian number into a block of `save` (a word is 2 bytes, a dword 4).
+void set_sav_word(original_save& save, original_save::field f, std::size_t index, std::uint16_t value);
+void set_sav_dword(original_save& save, original_save::field f, std::uint32_t value);
+
 } // namespace starspeed::formats

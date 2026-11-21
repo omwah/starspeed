@@ -119,6 +119,33 @@ core::result<core::byte_vector> write_sav(const original_save& save) {
     return out;
 }
 
+original_save blank_sav(std::uint16_t version) {
+    original_save save;
+    save.version = version;
+    const std::size_t count = version == 3 ? original_save::field_count + original_save::extra_blocks
+                                           : original_save::field_count;
+    save.blocks.resize(count);
+    for (std::size_t f = 0; f < count; ++f) {
+        const auto [size, n] = sav_field_shape(static_cast<original_save::field>(f), version);
+        save.blocks[f].bytes.assign(std::size_t{size} * n, 0);
+    }
+    return save;
+}
+
+void set_sav_word(original_save& save, original_save::field f, std::size_t index, std::uint16_t value) {
+    auto& b = save.blocks[f].bytes;
+    if (index * 2 + 1 >= b.size())
+        return;
+    b[index * 2] = static_cast<std::uint8_t>(value & 0xff);
+    b[index * 2 + 1] = static_cast<std::uint8_t>(value >> 8);
+}
+
+void set_sav_dword(original_save& save, original_save::field f, std::uint32_t value) {
+    auto& b = save.blocks[f].bytes;
+    for (std::size_t i = 0; i < 4 && i < b.size(); ++i)
+        b[i] = static_cast<std::uint8_t>(value >> (8 * i));
+}
+
 std::uint16_t original_save::word(field f, std::size_t index) const {
     const auto& b = blocks[static_cast<std::size_t>(f)];
     return static_cast<std::uint16_t>(b.bytes[index * 2] | (b.bytes[index * 2 + 1] << 8));
