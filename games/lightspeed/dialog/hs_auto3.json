@@ -3483,5 +3483,807 @@
     }
    ]
   }
+ ],
+ "on_end": [
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  }
  ]
 }

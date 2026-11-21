@@ -6,7 +6,6 @@
  ],
  "start": [
   {
-   "when": [],
    "state": "s1"
   }
  ],
@@ -1908,11 +1907,80 @@
  },
  "init": [
   {
-   "when": [],
    "effects": [
     {
+     "var": "hs_emptied_mark.2",
+     "set": 9
+    },
+    {
+     "var": "hs_emptied_mark.3",
+     "set": 3
+    },
+    {
+     "var": "hs_emptied_mark.5",
+     "set": 10
+    },
+    {
      "var": "race.7.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.2",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.3",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.5",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "race.5.met",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_system.5.f03",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_system.7.f23",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_system.8.f23",
+     "set": 1
     }
    ]
   }

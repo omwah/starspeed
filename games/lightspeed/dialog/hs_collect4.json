@@ -6,7 +6,7 @@
  ],
  "start": [
   {
-   "state": "s0"
+   "state": "s1"
   }
  ],
  "states": {
@@ -2048,5 +2048,25 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "race.26.standing",
+     "set": 1
+    }
+   ]
+  }
+ ]
 }

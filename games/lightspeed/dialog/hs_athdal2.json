@@ -9,39 +9,14 @@
    "when": [
     {
      "var": "race.9.stage",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.9.stage",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.9.stage",
-     "op": "!=",
+     "op": "<",
      "value": 2
-    },
-    {
-     "var": "race.9.stage",
-     "op": "==",
-     "value": 3
     }
    ],
-   "state": "s11"
+   "state": "s10"
   },
   {
    "when": [
-    {
-     "var": "race.9.stage",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.9.stage",
-     "op": "!=",
-     "value": 1
-    },
     {
      "var": "race.9.stage",
      "op": "==",
@@ -54,26 +29,11 @@
    "when": [
     {
      "var": "race.9.stage",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.9.stage",
-     "op": "==",
-     "value": 1
+     "op": ">=",
+     "value": 3
     }
    ],
-   "state": "s10"
-  },
-  {
-   "when": [
-    {
-     "var": "race.9.stage",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s1"
+   "state": "s11"
   }
  ],
  "states": {
@@ -2457,10 +2417,63 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.9.stage",
+     "op": "<",
+     "value": 2
+    }
+   ],
    "effects": [
     {
      "var": "race.9.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.9.stage",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.9.stage",
+     "set": 0
+    },
+    {
+     "var": "race.9.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_athdal2",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.9.stage",
+     "op": ">=",
+     "value": 3
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.9.stage",
+     "set": 0
+    },
+    {
+     "var": "race.9.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_athdal2",
+     "set": 2
     }
    ]
   }

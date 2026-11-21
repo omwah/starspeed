@@ -6,7 +6,7 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "state": "s15"
   }
  ],
  "states": {
@@ -935,5 +935,49 @@
  "world_inputs": [
   "systems.free.25",
   "systems.free.29"
+ ],
+ "init": [
+  {
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.b",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.c",
+     "set": 1
+    }
+   ]
+  }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "thoth_talk.b",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "thoth_talk.c",
+     "set": 0
+    }
+   ]
+  }
  ]
 }

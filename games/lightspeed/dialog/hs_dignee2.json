@@ -4463,5 +4463,203 @@
     }
    ]
   }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.0",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 29
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 6
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": 6
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 29
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 29
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": 6
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 29
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 42
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 5
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": -6
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 29
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 42
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": -6
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 42
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 5
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": -6
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 42
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.standing",
+     "add": -6
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  }
  ]
 }
