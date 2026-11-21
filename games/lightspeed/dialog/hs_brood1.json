@@ -6,7 +6,39 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
    "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 29
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 29
+    }
+   ],
+   "state": "s4"
   }
  ],
  "states": {

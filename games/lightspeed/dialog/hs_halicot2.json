@@ -8,174 +8,14 @@
   {
    "when": [
     {
-     "var": "race.14.standing.band6m1",
-     "op": "<=",
-     "value": -1
-    },
-    {
      "var": "race.14.treaty",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.14.treaty",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.14.treaty",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.14.treaty",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.14.treaty",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.14.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.14.treaty",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
-    },
-    {
-     "var": "race.14.standing.band6m1",
      "op": "<",
-     "value": 2
+     "value": 1
     },
     {
-     "var": "race.14.treaty",
-     "op": "==",
-     "value": 0
+     "var": "race.14.standing",
+     "op": "<",
+     "value": 13
     }
    ],
    "state": "s1"
@@ -183,19 +23,24 @@
   {
    "when": [
     {
-     "var": "race.14.standing.band6m1",
-     "op": ">",
-     "value": -1
+     "var": "race.14.treaty",
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "race.14.standing.band6m1",
-     "op": "<",
-     "value": 2
-    },
+     "var": "race.14.standing",
+     "op": ">=",
+     "value": 13
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
     {
      "var": "race.14.treaty",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s4"

@@ -6,7 +6,24 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.12.opposed",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.opposed",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s2"
   }
  ],
  "states": {

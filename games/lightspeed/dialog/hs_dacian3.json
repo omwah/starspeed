@@ -6,7 +6,44 @@
  ],
  "start": [
   {
-   "state": "s0"
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 18
+    }
+   ],
+   "state": "s21"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    }
+   ],
+   "state": "s22"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s24"
   }
  ],
  "states": {

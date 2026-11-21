@@ -8,14 +8,19 @@
   {
    "when": [
     {
-     "var": "row.22.8",
-     "op": "==",
-     "value": 0
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
     },
     {
      "var": "race.29.order_given",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s2"
@@ -23,19 +28,49 @@
   {
    "when": [
     {
-     "var": "row.22.8",
-     "op": "==",
-     "value": 0
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
     },
     {
      "var": "race.29.order_given",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
+    {
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
     {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 13
+     "value": 22
+    },
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s2"
@@ -43,77 +78,17 @@
   {
    "when": [
     {
-     "var": "row.22.8",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.29.order_given",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.29.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "row.22.8",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.29.order_given",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "row.22.8",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.29.order_given",
-     "op": "!=",
-     "value": 0
-    },
-    {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 13
+     "value": 22
+    },
+    {
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "row.22.8",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.29.order_given",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.29.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s1"
   }
  ],
  "states": {

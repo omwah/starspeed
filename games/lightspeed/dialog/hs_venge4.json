@@ -9,190 +9,21 @@
    "when": [
     {
      "var": "row.15.2",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.14",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">",
+     "op": "<",
      "value": 1
     }
    ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.12",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "row.15.13",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.10",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.24",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_acari",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.25",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.10",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s29"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.24",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s30"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.vow_acari",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "systems.free.25",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s31"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.treaty",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "panels_broken",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s33"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.treaty",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.17.f0e",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.7",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s8"
-  },
-  {
-   "when": [],
    "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s3"
   }
  ],
  "states": {

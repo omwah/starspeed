@@ -6,7 +6,104 @@
  ],
  "start": [
   {
-   "state": "s0"
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s12"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s33"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s13"
   }
  ],
  "states": {

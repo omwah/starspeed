@@ -8,14 +8,14 @@
   {
    "when": [
     {
-     "var": "panels_broken",
-     "op": "==",
-     "value": 0
+     "var": "row.9.8",
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "row.9.8",
-     "op": "==",
-     "value": 0
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s1"
@@ -23,29 +23,14 @@
   {
    "when": [
     {
-     "var": "panels_broken",
-     "op": "==",
-     "value": 0
+     "var": "row.9.8",
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "row.9.8",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s8"
-  },
-  {
-   "when": [
-    {
      "var": "panels_broken",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "row.9.8",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s4"
@@ -53,14 +38,9 @@
   {
    "when": [
     {
-     "var": "panels_broken",
-     "op": "!=",
-     "value": 0
-    },
-    {
      "var": "row.9.8",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s8"

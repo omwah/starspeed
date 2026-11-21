@@ -8,14 +8,9 @@
   {
    "when": [
     {
-     "var": "systems.free.10",
-     "op": "==",
-     "value": 0
-    },
-    {
      "var": "race.21.f0d",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s29"
@@ -23,14 +18,9 @@
   {
    "when": [
     {
-     "var": "systems.free.10",
-     "op": "==",
-     "value": 0
-    },
-    {
      "var": "race.21.f0d",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s31"

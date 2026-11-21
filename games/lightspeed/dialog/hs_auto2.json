@@ -6,7 +6,44 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s6"
   }
  ],
  "states": {

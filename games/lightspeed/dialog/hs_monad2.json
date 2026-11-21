@@ -6,7 +6,44 @@
  ],
  "start": [
   {
-   "state": "s0"
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s6"
   }
  ],
  "states": {

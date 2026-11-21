@@ -8,59 +8,9 @@
   {
    "when": [
     {
-     "var": "fel_contact_stage",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "==",
-     "value": 3
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "fel_contact_stage",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "==",
-     "value": 2
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "fel_contact_stage",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.5.standing.band6m1",
-     "op": "==",
-     "value": 1
+     "var": "race.5.standing",
+     "op": "<",
+     "value": 14
     }
    ],
    "state": "s2"
@@ -68,12 +18,12 @@
   {
    "when": [
     {
-     "var": "fel_contact_stage",
-     "op": "==",
-     "value": 2
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 14
     }
    ],
-   "state": "s1"
+   "state": "s3"
   }
  ],
  "states": {

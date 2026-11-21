@@ -6,7 +6,24 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "race.23.standing",
+     "op": "<",
+     "value": 21
+    }
+   ],
    "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.23.standing",
+     "op": ">=",
+     "value": 21
+    }
+   ],
+   "state": "s2"
   }
  ],
  "states": {

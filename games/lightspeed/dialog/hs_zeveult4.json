@@ -6,7 +6,24 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.29.f1a",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s16"
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.f1a",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s24"
   }
  ],
  "states": {

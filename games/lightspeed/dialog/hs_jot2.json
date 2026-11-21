@@ -6,7 +6,49 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s95"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 7
+    }
+   ],
+   "state": "s5"
   }
  ],
  "states": {

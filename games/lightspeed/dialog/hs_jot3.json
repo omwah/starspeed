@@ -6,7 +6,24 @@
  ],
  "start": [
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.15.treaty",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.treaty",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s10"
   }
  ],
  "states": {
