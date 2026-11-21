@@ -35,7 +35,7 @@
     {
      "var": "race.29.standing",
      "op": "<",
-     "value": 22
+     "value": 13
     }
    ],
    "state": "s1"
@@ -55,7 +55,7 @@
     {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 22
+     "value": 13
     }
    ],
    "state": "s2"
@@ -90,7 +90,7 @@
     {
      "var": "race.29.standing",
      "op": "<",
-     "value": 22
+     "value": 13
     }
    ],
    "state": "s1"
@@ -110,7 +110,7 @@
     {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 22
+     "value": 13
     }
    ],
    "state": "s3"
@@ -153,7 +153,8 @@
      "target": "s1"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "vorc_talk.a"
   },
   "s2": {
    "node": 1,
@@ -191,7 +192,8 @@
      "target": "s2"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "vorc_talk.a"
   },
   "s3": {
    "node": 2,
@@ -229,7 +231,8 @@
      "target": "$end"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "vorc_talk.a"
   },
   "s4": {
    "node": 3,
@@ -266,7 +269,8 @@
     {
      "target": "$previous"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s5": {
    "node": 4,
@@ -303,7 +307,8 @@
     {
      "target": "$previous"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s6": {
    "node": 5,
@@ -343,7 +348,8 @@
     {
      "target": "s6"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96": {
    "node": 6,
@@ -380,7 +386,8 @@
     {
      "target": "s96_9"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_1": {
    "node": 8,
@@ -417,7 +424,8 @@
     {
      "target": "s96_11"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_2": {
    "node": 9,
@@ -454,7 +462,8 @@
     {
      "target": "s96_13"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_3": {
    "node": 10,
@@ -491,7 +500,8 @@
     {
      "target": "s96_15"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_4": {
    "node": 11,
@@ -528,7 +538,8 @@
     {
      "target": "s96_17"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_5": {
    "node": 12,
@@ -565,7 +576,8 @@
     {
      "target": "s96_19"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_6": {
    "node": 13,
@@ -602,7 +614,8 @@
     {
      "target": "s96_21"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_7": {
    "node": 7,
@@ -639,7 +652,8 @@
     {
      "target": "s96_30"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_8": {
    "node": 6,
@@ -676,7 +690,8 @@
     {
      "target": "s96_9"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_9": {
    "node": 6,
@@ -713,7 +728,8 @@
     {
      "target": "s96_9"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_10": {
    "node": 8,
@@ -750,7 +766,8 @@
     {
      "target": "s96_11"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_11": {
    "node": 8,
@@ -787,7 +804,8 @@
     {
      "target": "s96_11"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_12": {
    "node": 9,
@@ -824,7 +842,8 @@
     {
      "target": "s96_13"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_13": {
    "node": 9,
@@ -861,7 +880,8 @@
     {
      "target": "s96_13"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_14": {
    "node": 10,
@@ -898,7 +918,8 @@
     {
      "target": "s96_15"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_15": {
    "node": 10,
@@ -935,7 +956,8 @@
     {
      "target": "s96_15"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_16": {
    "node": 11,
@@ -972,7 +994,8 @@
     {
      "target": "s96_17"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_17": {
    "node": 11,
@@ -1009,7 +1032,8 @@
     {
      "target": "s96_17"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_18": {
    "node": 12,
@@ -1046,7 +1070,8 @@
     {
      "target": "s96_19"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_19": {
    "node": 12,
@@ -1083,7 +1108,8 @@
     {
      "target": "s96_19"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_20": {
    "node": 13,
@@ -1120,7 +1146,8 @@
     {
      "target": "s96_21"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_21": {
    "node": 13,
@@ -1157,7 +1184,8 @@
     {
      "target": "s96_21"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_22": {
    "node": 14,
@@ -1194,7 +1222,8 @@
     {
      "target": "s96_32"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_23": {
    "node": 15,
@@ -1231,7 +1260,8 @@
     {
      "target": "s96_34"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_24": {
    "node": 16,
@@ -1268,7 +1298,8 @@
     {
      "target": "s96_36"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_25": {
    "node": 17,
@@ -1305,7 +1336,8 @@
     {
      "target": "s96_38"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_26": {
    "node": 18,
@@ -1342,7 +1374,8 @@
     {
      "target": "s96_40"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_27": {
    "node": 19,
@@ -1379,7 +1412,8 @@
     {
      "target": "s96_42"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_28": {
    "node": 6,
@@ -1416,7 +1450,8 @@
     {
      "target": "s96_9"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_29": {
    "node": 7,
@@ -1453,7 +1488,8 @@
     {
      "target": "s96_30"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_30": {
    "node": 7,
@@ -1490,7 +1526,8 @@
     {
      "target": "s96_30"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_31": {
    "node": 14,
@@ -1527,7 +1564,8 @@
     {
      "target": "s96_32"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_32": {
    "node": 14,
@@ -1564,7 +1602,8 @@
     {
      "target": "s96_32"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_33": {
    "node": 15,
@@ -1601,7 +1640,8 @@
     {
      "target": "s96_34"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_34": {
    "node": 15,
@@ -1638,7 +1678,8 @@
     {
      "target": "s96_34"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_35": {
    "node": 16,
@@ -1675,7 +1716,8 @@
     {
      "target": "s96_36"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_36": {
    "node": 16,
@@ -1712,7 +1754,8 @@
     {
      "target": "s96_36"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_37": {
    "node": 17,
@@ -1749,7 +1792,8 @@
     {
      "target": "s96_38"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_38": {
    "node": 17,
@@ -1786,7 +1830,8 @@
     {
      "target": "s96_38"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_39": {
    "node": 18,
@@ -1823,7 +1868,8 @@
     {
      "target": "s96_40"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_40": {
    "node": 18,
@@ -1860,7 +1906,8 @@
     {
      "target": "s96_40"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_41": {
    "node": 19,
@@ -1897,7 +1944,8 @@
     {
      "target": "s96_42"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s96_42": {
    "node": 19,
@@ -1934,12 +1982,13 @@
     {
      "target": "s96_42"
     }
-   ]
+   ],
+   "music_var": "vorc_talk.a"
   },
   "s97": {
    "switch": [
     {
-     "target": "s97"
+     "target": "$previous"
     }
    ],
    "actions": [
@@ -1971,6 +2020,10 @@
     {
      "var": "race.24.contacts",
      "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
+     "set": 1
     }
    ]
   },
@@ -1989,12 +2042,16 @@
     {
      "var": "race.29.standing",
      "op": "<",
-     "value": 22
+     "value": 13
     }
    ],
    "effects": [
     {
      "var": "race.24.contacts",
+     "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
      "set": 1
     }
    ]
@@ -2014,12 +2071,16 @@
     {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 22
+     "value": 13
     }
    ],
    "effects": [
     {
      "var": "race.24.contacts",
+     "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
      "set": 1
     }
    ]
@@ -2041,6 +2102,10 @@
     {
      "var": "race.24.contacts",
      "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
+     "set": 1
     }
    ]
   },
@@ -2059,12 +2124,16 @@
     {
      "var": "race.29.standing",
      "op": "<",
-     "value": 22
+     "value": 13
     }
    ],
    "effects": [
     {
      "var": "race.24.contacts",
+     "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
      "set": 1
     }
    ]
@@ -2084,12 +2153,16 @@
     {
      "var": "race.29.standing",
      "op": ">=",
-     "value": 22
+     "value": 13
     }
    ],
    "effects": [
     {
      "var": "race.24.contacts",
+     "set": 1
+    },
+    {
+     "var": "vorc_talk.a",
      "set": 1
     }
    ]

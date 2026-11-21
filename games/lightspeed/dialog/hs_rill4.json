@@ -509,7 +509,7 @@
   "s97": {
    "switch": [
     {
-     "target": "s97"
+     "target": "$previous"
     }
    ],
    "actions": [
