@@ -3130,5 +3130,41 @@
  },
  "world_inputs": [
   "systems.free.10"
+ ],
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.21.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.21.f0d",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.21.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.21.f0d",
+     "set": 0
+    }
+   ]
+  }
  ]
 }

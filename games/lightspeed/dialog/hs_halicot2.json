@@ -3914,10 +3914,57 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.14.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.14.standing",
+     "op": "<",
+     "value": 13
+    }
+   ],
    "effects": [
     {
      "var": "race.14.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.14.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.14.standing",
+     "op": ">=",
+     "value": 13
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.14.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.14.treaty",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.14.contacts",
+     "set": 1
     }
    ]
   }

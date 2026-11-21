@@ -13,6 +13,11 @@
      "value": 1
     },
     {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.12.standing",
      "op": "<",
      "value": 18
@@ -28,9 +33,54 @@
      "value": 1
     },
     {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.12.standing",
      "op": ">=",
      "value": 18
+    }
+   ],
+   "state": "s22"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 20
+    }
+   ],
+   "state": "s19"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 20
     }
    ],
    "state": "s22"
@@ -8995,5 +9045,107 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 20
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 20
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  }
+ ]
 }

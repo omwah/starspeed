@@ -11,9 +11,114 @@
      "var": "row.1.9",
      "op": "<",
      "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 7
     }
    ],
    "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 15
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 15
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s16"
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s16"
   },
   {
    "when": [
@@ -8908,14 +9013,157 @@
  },
  "init": [
   {
-   "effects": [
+   "when": [
     {
-     "var": "tune.hs_shared",
-     "set": 0
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
     },
     {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
      "var": "race.3.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 15
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 15
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.3.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.1.9",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.3.contacts",
+     "set": 1
     }
    ]
   }

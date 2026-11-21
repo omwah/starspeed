@@ -2249,14 +2249,57 @@
  },
  "init": [
   {
-   "effects": [
+   "when": [
     {
-     "var": "tune.hs_shared",
-     "set": 0
+     "var": "row.9.8",
+     "op": "<",
+     "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
      "var": "race.11.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.9.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.11.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.9.8",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.11.contacts",
+     "set": 1
     }
    ]
   }

@@ -4983,5 +4983,41 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.29.f1a",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.f1a",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.29.f1a",
+     "set": 0
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  }
+ ]
 }

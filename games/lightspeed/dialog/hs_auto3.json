@@ -8,24 +8,24 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s1"
@@ -33,29 +33,59 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s1"
@@ -63,539 +93,24 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s6"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s2"
@@ -603,29 +118,59 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s2"
@@ -633,254 +178,24 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "carries_item",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "==",
-     "value": 0
-    }
-   ],
-   "state": "s7"
-  },
-  {
-   "when": [
-    {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s3"
@@ -888,29 +203,59 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s3"
@@ -918,29 +263,54 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
-     "var": "race.10.f0f",
-     "op": "==",
-     "value": 0
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s7"
@@ -948,99 +318,84 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
     }
    ],
-   "state": "s6"
+   "state": "s3"
   },
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
-   "state": "s6"
+   "state": "s4"
   },
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s7"
@@ -1048,102 +403,287 @@
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
     }
    ],
-   "state": "s6"
+   "state": "s4"
   },
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f12",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
-   "state": "s6"
+   "state": "s5"
   },
   {
    "when": [
     {
-     "var": "carries_item",
-     "op": "!=",
-     "value": 0
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.circuit_chosen",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.10.f0f",
-     "op": "!=",
-     "value": 0
+     "op": "<",
+     "value": 1
     },
     {
      "var": "carries_item",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.order_choice",
-     "op": "!=",
-     "value": 0
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.10.f12",
-     "op": "==",
-     "value": 0
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s6"
   }
  ],
  "states": {
@@ -3048,10 +2588,898 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
    "effects": [
     {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
      "var": "race.10.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "race.10.contacts",
+     "set": 1
     }
    ]
   }

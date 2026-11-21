@@ -8,17 +8,12 @@
   {
    "when": [
     {
-     "var": "race.29.standing",
-     "op": "<",
-     "value": 22
-    },
-    {
-     "var": "race.29.order_given",
+     "var": "row.22.8",
      "op": "<",
      "value": 1
     },
     {
-     "var": "row.22.8",
+     "var": "race.29.order_given",
      "op": "<",
      "value": 1
     }
@@ -28,18 +23,53 @@
   {
    "when": [
     {
-     "var": "race.29.standing",
-     "op": "<",
-     "value": 22
-    },
-    {
-     "var": "race.29.order_given",
+     "var": "row.22.8",
      "op": "<",
      "value": 1
     },
     {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": ">=",
+     "value": 22
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
      "var": "row.22.8",
      "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": "<",
      "value": 1
     }
    ],
@@ -48,14 +78,19 @@
   {
    "when": [
     {
-     "var": "race.29.standing",
-     "op": "<",
-     "value": 22
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.29.order_given",
      "op": ">=",
      "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
     }
    ],
    "state": "s1"
@@ -63,29 +98,19 @@
   {
    "when": [
     {
-     "var": "race.29.standing",
+     "var": "row.22.8",
      "op": ">=",
-     "value": 22
+     "value": 1
     },
     {
-     "var": "row.22.8",
-     "op": "<",
+     "var": "race.29.order_given",
+     "op": ">=",
      "value": 1
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
+    },
     {
      "var": "race.29.standing",
      "op": ">=",
      "value": 22
-    },
-    {
-     "var": "row.22.8",
-     "op": ">=",
-     "value": 1
     }
    ],
    "state": "s3"
@@ -1930,10 +1955,142 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": "<",
+     "value": 1
+    }
+   ],
    "effects": [
     {
      "var": "race.24.contacts",
-     "add": 1
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.24.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": ">=",
+     "value": 22
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.24.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.24.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": "<",
+     "value": 22
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.24.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "row.22.8",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.standing",
+     "op": ">=",
+     "value": 22
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.24.contacts",
+     "set": 1
     }
    ]
   }

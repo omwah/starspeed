@@ -2594,5 +2594,22 @@
  },
  "world_inputs": [
   "systems.free.15"
+ ],
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_auto2",
+     "set": 1
+    }
+   ]
+  }
  ]
 }

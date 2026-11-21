@@ -16,9 +16,64 @@
      "var": "row.14.7",
      "op": "<",
      "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "hs_score_high",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "hs_score_high",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s1"
   },
   {
    "when": [
@@ -7138,5 +7193,155 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "hs_score_high",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_goal.2.0",
+     "set": 10
+    },
+    {
+     "var": "hs_fuel",
+     "set": 244
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "hs_score_high",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_goal.2.0",
+     "set": 10
+    },
+    {
+     "var": "hs_fuel",
+     "set": 244
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.8",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_goal.2.0",
+     "set": 10
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.14.7",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_goal.2.0",
+     "set": 10
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.16.blessed",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_goal.2.0",
+     "set": 10
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  }
+ ]
 }

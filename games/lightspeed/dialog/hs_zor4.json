@@ -1190,5 +1190,41 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [
+    {
+     "var": "race.25.standing",
+     "op": "<",
+     "value": 23
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.25.standing",
+     "add": -1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.25.standing",
+     "op": ">=",
+     "value": 23
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.25.standing",
+     "set": 22
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  }
+ ]
 }

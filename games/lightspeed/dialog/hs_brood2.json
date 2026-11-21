@@ -3723,14 +3723,32 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
    "effects": [
     {
-     "var": "tune.hs_shared",
-     "set": 0
-    },
+     "var": "race.2.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 7
+    }
+   ],
+   "effects": [
     {
      "var": "race.2.contacts",
-     "add": 1
+     "set": 1
     }
    ]
   }
