@@ -1926,5 +1926,39 @@
     }
    ]
   }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.2",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.3",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_emptied_mark.5",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "effects": [
+    {
+     "var": "hs_system.5.f03",
+     "set": 0
+    }
+   ]
+  }
  ]
 }

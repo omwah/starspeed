@@ -8,6 +8,11 @@
   {
    "when": [
     {
+     "var": "systems.free.15",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.10.circuit_chosen",
      "op": "<",
      "value": 1
@@ -22,6 +27,11 @@
   },
   {
    "when": [
+    {
+     "var": "systems.free.15",
+     "op": "<",
+     "value": 1
+    },
     {
      "var": "race.10.circuit_chosen",
      "op": "<",
@@ -38,12 +48,72 @@
   {
    "when": [
     {
+     "var": "systems.free.15",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.10.circuit_chosen",
      "op": ">=",
      "value": 1
     }
    ],
    "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.15",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.15",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.15",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s3"
   }
  ],
  "states": {
@@ -2598,6 +2668,31 @@
  "init": [
   {
    "when": [
+    {
+     "var": "systems.free.15",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_auto2",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.15",
+     "op": ">=",
+     "value": 1
+    },
     {
      "var": "race.10.circuit_chosen",
      "op": ">=",

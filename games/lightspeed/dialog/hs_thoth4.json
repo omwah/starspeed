@@ -6,7 +6,94 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": "<",
+     "value": 1
+    }
+   ],
    "state": "s15"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.22.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.22.standing",
+     "op": ">=",
+     "value": 7
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.f0f",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.f0f",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s14"
   }
  ],
  "states": {
@@ -222,7 +309,7 @@
     }
    ]
   },
-  "s4_c2": {
+  "s4_c1": {
    "node": 4,
    "entry": 1,
    "music": 0,
@@ -289,7 +376,7 @@
        "value": 0
       }
      ],
-     "target": "s4_c0"
+     "target": "s4_c1"
     },
     {
      "when": [
@@ -304,10 +391,10 @@
        "value": 0
       }
      ],
-     "target": "s4_c2"
+     "target": "s4_c1"
     },
     {
-     "target": "s4_c2"
+     "target": "s4_c1"
     }
    ]
   },
@@ -317,7 +404,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s5"
+     "target": "s12"
     },
     {
      "target": "s13"
@@ -355,7 +442,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s5",
+     "target": "s12",
      "effects": [
       {
        "var": "race.22.f11",
@@ -938,6 +1025,13 @@
  ],
  "init": [
   {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": "<",
+     "value": 1
+    }
+   ],
    "effects": [
     {
      "var": "thoth_talk.a",
@@ -950,6 +1044,142 @@
     {
      "var": "thoth_talk.c",
      "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.22.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.b",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.c",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.22.standing",
+     "op": ">=",
+     "value": 7
+    }
+   ],
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.b",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.c",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.f0f",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.b",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.c",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.22.f0f",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "thoth_talk.a",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.b",
+     "set": 1
+    },
+    {
+     "var": "thoth_talk.c",
+     "set": 1
+    },
+    {
+     "var": "race.22.scout_asked",
+     "set": 0
     }
    ]
   }
