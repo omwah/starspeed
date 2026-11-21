@@ -25,7 +25,17 @@
     {
      "var": "race.2.standing",
      "op": "<",
-     "value": 29
+     "value": 12
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": "==",
+     "value": 12
     }
    ],
    "state": "s2"
@@ -35,7 +45,22 @@
     {
      "var": "race.2.standing",
      "op": ">=",
-     "value": 29
+     "value": 13
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 19
     }
    ],
    "state": "s4"

@@ -31,9 +31,29 @@
      "var": "race.14.standing",
      "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.14.standing",
+     "op": "<",
+     "value": 19
     }
    ],
    "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.14.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.14.standing",
+     "op": ">=",
+     "value": 19
+    }
+   ],
+   "state": "s3"
   },
   {
    "when": [
@@ -3948,11 +3968,40 @@
      "var": "race.14.standing",
      "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.14.standing",
+     "op": "<",
+     "value": 19
     }
    ],
    "effects": [
     {
      "var": "race.14.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.14.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.14.standing",
+     "op": ">=",
+     "value": 19
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.14.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
      "set": 1
     }
    ]

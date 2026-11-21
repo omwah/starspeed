@@ -178,9 +178,14 @@
      "value": 7
     },
     {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
      "var": "conversation_stage",
      "op": "<",
-     "value": 5
+     "value": 4
     }
    ],
    "state": "s2"
@@ -191,6 +196,31 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
     },
     {
      "var": "conversation_stage",
@@ -208,12 +238,262 @@
      "value": 7
     },
     {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
      "var": "conversation_stage",
      "op": ">=",
      "value": 6
     }
    ],
    "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 5
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "state": "s4"
   }
  ],
  "states": {
@@ -1734,9 +2014,14 @@
      "value": 7
     },
     {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
      "var": "conversation_stage",
      "op": "<",
-     "value": 5
+     "value": 4
     }
    ],
    "effects": [
@@ -1756,6 +2041,40 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
     },
     {
      "var": "conversation_stage",
@@ -1780,6 +2099,391 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 7
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 12
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "==",
+     "value": 18
+    },
+    {
+     "var": "conversation_stage",
+     "op": ">=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "conversation_stage",
+     "op": "<",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "conversation_stage",
+     "op": "==",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_video_mode_code",
+     "set": 5
+    },
+    {
+     "var": "race.3.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
     },
     {
      "var": "conversation_stage",
