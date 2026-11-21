@@ -375,6 +375,12 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
             engine.world().get<games::variables>(p).values["c3.moved"] = 1234 + cluster;
         const auto file = save_dir / ("c" + std::to_string(cluster) + ".json");
         ASSERT_TRUE(engine.save_to(file));
+        {   // The original's format too (with EXPORT_SAV_DIR set the file is kept for the original's own loader).
+            const auto sav = save_dir / ("C" + std::to_string(cluster) + ".SAV");
+            ASSERT_TRUE(engine.export_original_save(sav));
+            if (const char* keep = std::getenv("EXPORT_SAV_DIR"))
+                fs::copy_file(sav, fs::path(keep) / sav.filename(), fs::copy_options::overwrite_existing);
+        }
         ASSERT_NE(engine.start_new_game(cluster == 4 ? 1 : cluster + 1), nullptr); // (a different game in between)
         auto loaded = engine.load_from(file);
         ASSERT_TRUE(loaded) << loaded.error().message;
