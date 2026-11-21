@@ -2342,6 +2342,22 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
             vars[name] = count;
             continue;
         }
+        if (name == "system.home") {
+            // Which of the zeveult home worlds the ship is at (1 to 3), or none (0).
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at == entt::null || !world_.all_of<star_system_info>(at))
+                    continue;
+                std::string text = world_.get<star_system_info>(at).name;
+                for (auto& ch : text)
+                    ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+                for (int k = 1; k <= 3; ++k)
+                    if (text == "ZEVEULT HOME " + std::to_string(k))
+                        vars[name] = k;
+            }
+            continue;
+        }
         if (name == "ship.kept" || name == "ship.cleared") {
             // What the ship carries that is not fitted, with its spares: the original counts, in each of five
             // tables (of 10, 12, 13, 13 and 7 items), a present byte whose fitted byte is clear, and adds the
