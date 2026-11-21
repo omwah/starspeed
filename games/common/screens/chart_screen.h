@@ -51,6 +51,8 @@ public:
     void set_assets(assets a);
     void set_state(std::function<state()> source) { state_ = std::move(source); }
     /// What the journey to a system costs in fuel.
+    /// Moves the eye by `by` along the view (Hyperspeed's third cluster is viewed from 400 nearer).
+    void move_eye(int by) { camera_.zoom = static_cast<std::int16_t>(camera_.zoom + by); }
     void set_fuel_cost(std::function<int(entt::entity)> cost) { fuel_cost_ = std::move(cost); }
 
     screen_action update(screen_context& ctx) override;

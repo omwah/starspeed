@@ -1249,6 +1249,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); },
         [this] { (void)save_game(); });
+    if (current_cluster_ == 3 && build_id_.starts_with("hyperspeed"))
+        chart->move_eye(400);
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {

@@ -343,7 +343,9 @@ void starmap_screen::draw_view(screen_context& ctx) {
     for (std::size_t i = 0; i < systems_.size(); ++i) {
         const auto& s = env_.world.get<star_system_info>(systems_[i]);
         shown[i] = where(s.x, s.y, s.z);
-        r.plot(v, {s.header_fields[2], render::color_op::replace}, shown[i].x, shown[i].y);
+        // (A point outside the window is not drawn: the original clips the stars to it.)
+        if (shown[i].x >= 0 && shown[i].x <= v.max_x && shown[i].y >= 0 && shown[i].y <= v.max_y)
+            r.plot(v, {s.header_fields[2], render::color_op::replace}, shown[i].x, shown[i].y);
     }
     if (systems_.empty())
         return;
