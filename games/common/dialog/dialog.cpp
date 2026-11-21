@@ -344,6 +344,11 @@ core::result<conversation> parse_conversation(const json& doc) {
             d.of = dj["of"].get<std::string>();
             d.add = dj.value("add", std::int64_t{0});
             d.div = dj.value("div", std::int64_t{1});
+            if (dj.contains("plus"))
+                d.plus = dj["plus"].get<std::vector<std::string>>();
+            if (dj.contains("table"))
+                d.table = dj["table"].get<std::vector<std::int64_t>>();
+            d.tail = dj.value("tail", std::int64_t{0});
             c.derived[name] = d;
         }
     }
@@ -526,7 +531,17 @@ void conversation_runner::finish() {
 void conversation_runner::refresh_derived() {
     for (const auto& [name, d] : conv_->derived) {
         auto it = variables_->find(d.of);
-        const std::int64_t base = it == variables_->end() ? 0 : it->second;
+        std::int64_t base = it == variables_->end() ? 0 : it->second;
+        for (const auto& more : d.plus) {
+            const auto m = variables_->find(more);
+            base += m == variables_->end() ? 0 : m->second;
+        }
+        if (!d.table.empty()) {
+            (*variables_)[name] = base >= 0 && base < static_cast<std::int64_t>(d.table.size())
+                                      ? d.table[static_cast<std::size_t>(base)]
+                                      : base - d.tail;
+            continue;
+        }
         (*variables_)[name] = d.div == 0 ? 0 : (base + d.add) / d.div;
     }
 }

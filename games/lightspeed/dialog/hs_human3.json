@@ -369,12 +369,13 @@
      "var": "hs_colonies",
      "set": 1
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s1_c1": {
    "node": 0,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s2"
@@ -413,7 +414,8 @@
      "var": "hs_colonies",
      "set": 1
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s1": {
    "switch": [
@@ -604,12 +606,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c1": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -648,12 +651,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c2": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -692,12 +696,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c3": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -736,12 +741,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c4": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -780,12 +786,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c5": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -824,12 +831,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c6": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -868,12 +876,13 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2_c7": {
    "node": 1,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s5"
@@ -912,7 +921,8 @@
      "var": "var.3",
      "set": 5
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s2": {
    "switch": [
@@ -1097,12 +1107,13 @@
      "target": "s3"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune"
   },
   "s3_c1": {
    "node": 2,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "s2"
@@ -1135,7 +1146,8 @@
      "target": "s3"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune"
   },
   "s3": {
    "switch": [
@@ -1319,12 +1331,13 @@
     {
      "target": "s4"
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s4_c1": {
    "node": 3,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "$previous"
@@ -1356,7 +1369,8 @@
     {
      "target": "s4"
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s4": {
    "switch": [
@@ -1566,12 +1580,13 @@
     {
      "target": "s13"
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s13_c1": {
    "node": 12,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "$previous"
@@ -1603,7 +1618,8 @@
     {
      "target": "s13"
     }
-   ]
+   ],
+   "music_var": "tune"
   },
   "s13": {
    "switch": [
@@ -1807,12 +1823,13 @@
      "target": "s11"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune"
   },
   "s11_c1": {
    "node": 10,
    "entry": 1,
-   "music": 1,
+   "music": 0,
    "choices": [
     {
      "target": "$end",
@@ -1851,7 +1868,8 @@
      "target": "s11"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune"
   },
   "s11": {
    "switch": [
@@ -2077,6 +2095,10 @@
      "set": 255
     },
     {
+     "var": "race.20.f0e",
+     "set": 0
+    },
+    {
      "var": "race.20.f0f",
      "set": 0
     },
@@ -2087,6 +2109,10 @@
     {
      "var": "race.20.task_0",
      "set": 0
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 1
     }
    ]
   },
@@ -2118,6 +2144,10 @@
      "set": 255
     },
     {
+     "var": "race.20.f0d",
+     "set": 0
+    },
+    {
      "var": "race.20.f0f",
      "set": 0
     },
@@ -2128,6 +2158,10 @@
     {
      "var": "race.20.task_0",
      "set": 0
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 1
     }
    ]
   },
@@ -2164,12 +2198,24 @@
      "set": 255
     },
     {
+     "var": "race.20.f0d",
+     "set": 0
+    },
+    {
+     "var": "race.20.f0e",
+     "set": 0
+    },
+    {
      "var": "race.20.f10",
      "set": 0
     },
     {
      "var": "race.20.task_0",
      "set": 0
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 1
     }
    ]
   },
@@ -2211,12 +2257,24 @@
      "set": 255
     },
     {
+     "var": "race.20.f0d",
+     "set": 0
+    },
+    {
+     "var": "race.20.f0e",
+     "set": 0
+    },
+    {
      "var": "race.20.f0f",
      "set": 0
     },
     {
      "var": "race.20.task_0",
      "set": 0
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 1
     }
    ]
   },
@@ -2263,12 +2321,24 @@
      "set": 255
     },
     {
+     "var": "race.20.f0d",
+     "set": 0
+    },
+    {
+     "var": "race.20.f0e",
+     "set": 0
+    },
+    {
      "var": "race.20.f0f",
      "set": 0
     },
     {
      "var": "race.20.f10",
      "set": 0
+    },
+    {
+     "var": "race.20.task_1",
+     "set": 1
     }
    ]
   },
@@ -2512,5 +2582,25 @@
     }
    ]
   }
- ]
+ ],
+ "derived": {
+  "tune": {
+   "of": "race.20.f0d",
+   "plus": [
+    "race.20.f0e",
+    "race.20.f0f",
+    "race.20.f10",
+    "race.20.task_0"
+   ],
+   "table": [
+    0,
+    1,
+    1,
+    1,
+    2,
+    2
+   ],
+   "tail": 5
+  }
+ }
 }

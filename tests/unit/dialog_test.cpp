@@ -272,6 +272,22 @@ TEST(conversation_runner, derived_variables_and_variable_comparisons_steer_the_s
     EXPECT_EQ(conversation_runner(*c, v).current()->id, "low"); // -1 / 6 truncates to 0
 }
 
+TEST(conversation_runner, a_derived_variable_can_be_a_table_of_a_sum_and_steer_the_tune) {
+    auto c = parse_conversation(json::parse(R"({"bin":"x",
+      "derived": { "tune": { "of": "a", "plus": ["b", "c"], "table": [0, 1, 1, 2], "tail": 2 } },
+      "start": [ { "state": "s" } ],
+      "states": { "s": {"node":0, "music":0, "music_var":"tune"} } })"));
+    ASSERT_TRUE(c) << c.error().message;
+    auto tune = [&](std::int64_t a, std::int64_t b, std::int64_t cc) {
+        std::map<std::string, std::int64_t> v{{"a", a}, {"b", b}, {"c", cc}};
+        return conversation_runner(*c, v).music();
+    };
+    EXPECT_EQ(tune(0, 0, 0), 0);
+    EXPECT_EQ(tune(1, 1, 0), 1);
+    EXPECT_EQ(tune(1, 1, 1), 2);
+    EXPECT_EQ(tune(4, 3, 2), 7); // beyond the table: the sum less the tail
+}
+
 TEST(conversation_runner, init_rules_and_the_start_state_are_decided_from_the_values_as_given) {
     auto c = parse_conversation(json::parse(R"({"bin":"x",
       "init": [ { "when": [ { "var": "free", "op": "==", "value": 0 } ], "effects": [ { "var": "stage", "set": 2 } ] },

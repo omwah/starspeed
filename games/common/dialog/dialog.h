@@ -157,6 +157,12 @@ struct derived_var {
     std::string of;
     std::int64_t add = 0;
     std::int64_t div = 1;
+    /// More variables added to `of` before anything else is done (a count over several bytes).
+    std::vector<std::string> plus;
+    /// If not empty, the value is `table[sum]` for a sum inside it, and `sum - tail` beyond it (a
+    /// computed tune: the original's function of a count).
+    std::vector<std::int64_t> table;
+    std::int64_t tail = 0;
 };
 
 /// Assignments made before the first state is chosen: when every condition holds, the effects
