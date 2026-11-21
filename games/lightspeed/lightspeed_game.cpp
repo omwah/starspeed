@@ -1553,7 +1553,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_status_page(screens
     d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
     // The page after this one: every resource at its goal and a colony settled.
     if (e.colony != 0 && d.goal > 0 && std::all_of(d.found.begin(), d.found.end(), [&](int n) { return n >= d.goal; }))
+    {
         d.congratulation = congratulation_;
+        d.congratulated = [this] {
+            for (const auto p : world_.view<variables>())
+                world_.get<variables>(p).values["status.congratulated"] = 1;
+        };
+    }
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 
@@ -2289,6 +2295,19 @@ std::string lightspeed_game::travel_words(std::size_t index) const {
 // The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
 // first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
 bool lightspeed_game::expedition_complete() const {
+    if (build_id_.starts_with("hyperspeed")) {
+        // Hyperspeed ends the game at the colony's site once the congratulation page has been read.
+        bool read = false;
+        for (const auto p : world_.view<variables>())
+            read = read || world_.get<variables>(p).get("status.congratulated") != 0;
+        if (!read)
+            return false;
+        for (const auto e : world_.view<system_deposits>())
+            for (const auto slot : world_.get<system_deposits>(e).slots)
+                if (slot == 0x14)
+                    return true;
+        return false;
+    }
     const int goal = current_cluster_ == 2 ? 10 : 5;
     bool site = false;
     for (const auto e : world_.view<system_deposits>())

@@ -79,6 +79,8 @@ screen_action status_screen::update(screen_context& ctx) {
             congratulating_ = true;
             return screen_action::none();
         }
+        if (congratulating_ && data_.congratulated)
+            data_.congratulated();
         return screen_action::pop();
     }
     return screen_action::none();

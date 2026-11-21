@@ -348,6 +348,9 @@ TEST(hyperspeed_slice, a_cluster_with_its_goals_met_is_congratulated_after_the_s
     shot(session, "hs_congratulation");
     session.tap("key:return");
     EXPECT_EQ(session.screens().size(), depth - 1);
+    // Reading the page sets the flag the colony ship follows.
+    for (const auto p : world.view<games::player_tag>())
+        EXPECT_EQ(world.get<games::variables>(p).values["status.congratulated"], 1);
 }
 
 TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
