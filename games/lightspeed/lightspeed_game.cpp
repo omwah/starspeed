@@ -252,6 +252,9 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
     for (int i = 0; i < 12; ++i)
         if (const auto* label = strings_.find("trade.ui.label." + std::to_string(i)))
             a.labels.push_back(*label);
+    for (int i = 0; i < 4; ++i)
+        if (const auto* label = strings_.find("trade.ui.resource_label." + std::to_string(i)))
+            a.resource_labels.push_back(*label);
     a.title = text("trade.ui.title");
     a.resource_title = text("trade.ui.resource_title");
     a.count_format = text("trade.ui.count_format");

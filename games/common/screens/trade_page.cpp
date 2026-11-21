@@ -120,9 +120,8 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
     }
 }
 
-void trade_page::draw_value_bar(render::renderer& r, const state& s) const {
+void trade_page::draw_value_bar(render::renderer& r, const state& s, trade::category c) const {
     const auto v = whole_screen();
-    const auto c = trade::category::components;
     const int offered = s.session->offered_value(c), requested = s.session->requested_value(c);
     const int diff = std::clamp(requested - offered, -6, 6);
     const render::pen line{text_colour, render::color_op::replace};
@@ -161,8 +160,75 @@ void trade_page::draw_table(render::renderer& r, const state& s) const {
     r.line(v, {text_colour, render::color_op::replace}, 0x9c, 0xb, 0x9c, 0x72);
 }
 
+void trade_page::draw_resources(render::renderer& r, const state& s) const {
+    const auto v = whole_screen();
+    const render::pen black{0, render::color_op::replace};
+    const render::pen line{text_colour, render::color_op::replace};
+    r.fill_rect(v, black, {1, 1, 0x130, 0x82});
+    r.fill_rect(v, {0x16, render::color_op::replace}, {1, 0x8c, 0x13a, 0x3a}); // (the panel under the buttons, cleared)
+    for (std::size_t i = 0; i < 4 && i < assets_.buttons.size() && i < assets_.resource_labels.size(); ++i) {
+        const auto& b = assets_.buttons[i];
+        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, button_);
+        render::text_style st;
+        st.fg = shadow_colour;
+        r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24 + 1, b.area.y0 + 4 + 1, assets_.resource_labels[i]);
+        st.fg = button_text_colour;
+        r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24, b.area.y0 + 4, assets_.resource_labels[i]);
+    }
+    render::text_style ts;
+    ts.fg = text_colour;
+    r.draw_text(v, assets_.label_font, ts, 2, 2, assets_.resource_title);
+    r.draw_text(v, assets_.label_font, ts, 0xfa, 2, s.race_name);
+    r.line(v, line, 2, 9, 0x3c, 9);
+    r.line(v, line, 0xfa, 9, 0x130, 9);
+    r.line(v, line, 0x3c, 0xb, 0x3c, 0x72);
+    r.line(v, line, 0xfa, 0xb, 0xfa, 0x72);
+    r.line(v, line, 0x9c, 0xb, 0x9c, 0x72);
+    const auto picture = [&](int index) -> const content::image& { return pictures_[static_cast<std::size_t>(index)]; };
+    r.fill_rect(v, black, {0, 10, 0x36, 0x6a});
+    std::size_t n = 0;
+    for (int item = trade::first_resource; item < trade::item_count; ++item) {
+        const int have = s.session->available(item);
+        if (have == 0 || n >= assets_.left_resource_slots.size())
+            continue;
+        const auto& at = assets_.left_resource_slots[n++];
+        r.draw_sprite(v, at.x, at.y, picture(item - 1));
+        render::text_style t;
+        t.fg = text_colour;
+        r.draw_text(v, assets_.label_font, t, at.x + 0x18, at.y + 6,
+                    fill_format(assets_.resource_count_format, have, s.session->prices().buys[static_cast<std::size_t>(item)]));
+    }
+    r.fill_rect(v, black, {0x101, 10, 0x31, 0x69});
+    n = 0;
+    for (int item = trade::first_resource; item < trade::item_count; ++item) {
+        const int price = s.session->prices().sells[static_cast<std::size_t>(item)];
+        if (price == 0 || n >= assets_.right_resource_slots.size())
+            continue;
+        const auto& at = assets_.right_resource_slots[n++];
+        r.draw_sprite(v, at.x, at.y, picture(item - 1));
+        render::text_style t;
+        t.fg = text_colour;
+        r.draw_text(v, assets_.label_font, t, at.x + 0x18, at.y + 6, std::to_string(price));
+    }
+    draw_value_bar(r, s, trade::category::resources);
+    const auto table = [&](const std::vector<place>& slots, const std::vector<int>& items) {
+        for (std::size_t i = 0; i < items.size() && i < slots.size(); ++i)
+            r.draw_sprite(v, slots[i].x, slots[i].y,
+                          picture(assets_.item_picture[static_cast<std::size_t>(items[i])]));
+    };
+    table(assets_.offer_resource_slots, s.session->offered(trade::category::resources));
+    table(assets_.request_resource_slots, s.session->requested(trade::category::resources));
+}
+
 void trade_page::draw(render::renderer& r, const state& s) const {
     const auto v = whole_screen();
+    if (s.resources) {
+        state under = s;
+        under.resources = false;
+        draw(r, under);
+        draw_resources(r, s);
+        return;
+    }
     r.clear(0, 0);
     r.draw_sprite(v, 0, 0, *assets_.backdrop);
     // The buttons: a grey one each (the marked one red), the words beside.
@@ -188,7 +254,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     r.line(v, line, 2, 9, 0x3c, 9);
     r.line(v, line, 0xfa, 9, 0x130, 9);
     draw_lists(r, s);
-    draw_value_bar(r, s);
+    draw_value_bar(r, s, trade::category::components);
     draw_table(r, s);
     // The mark on the row the pointer (or the keys) rests on, and the name of what is there.
     const auto left = left_items(*s.session);
@@ -236,18 +302,50 @@ int original_trade_screen::row_at(const std::vector<trade_page::cut>& slots, int
     return -1;
 }
 
+int original_trade_screen::resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const {
+    for (std::size_t i = 0; i < slots.size() && i < 4; ++i)
+        if (slots[i].x < x && x < slots[i].x + 0x14 && slots[i].y < y && y < slots[i].y + 0x11)
+            return static_cast<int>(i);
+    return -1;
+}
+
 int original_trade_screen::button_at(int x, int y) const {
     const auto& buttons = page_->data().buttons;
-    for (std::size_t i = 0; i < buttons.size() && i < 5; ++i)
+    bool resources_too = false;
+    for (int i = trade::first_resource; i < trade::item_count; ++i)
+        resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
+                        session_.prices().buys[static_cast<std::size_t>(i)] != 0;
+    const std::size_t shown = resources_ ? 4 : resources_too ? 6 : 5;
+    for (std::size_t i = 0; i < buttons.size() && i < shown; ++i)
         if (buttons[i].area.x0 < x && x < buttons[i].area.x1 && buttons[i].area.y0 < y && y < buttons[i].area.y1)
             return static_cast<int>(i);
     return -1;
 }
 
 ui::screen_action original_trade_screen::press(int button) {
+    const auto kind = resources_ ? trade::category::resources : trade::category::components;
+    bool resources_too = false;
+    for (int i = trade::first_resource; i < trade::item_count; ++i)
+        resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
+                        session_.prices().buys[static_cast<std::size_t>(i)] != 0;
+    if (resources_) {
+        if (button == 3) { // back to the components
+            resources_ = false;
+            return ui::screen_action::none();
+        }
+    } else if (resources_too) {
+        if (button == 2) { // to the resources
+            resources_ = true;
+            return ui::screen_action::none();
+        }
+        if (button == 5)
+            return ui::screen_action::pop();
+        if (button >= 3 && button <= 4)
+            return ui::screen_action::none(); // (the engine room and the values are not here)
+    }
     switch (button) {
     case 0: {
-        const auto d = session_.accept(trade::category::components);
+        const auto d = session_.accept(kind);
         if (d.accepted) {
             cargo_->goods = session_.committed();
             cargo_->fuel = session_.fuel_level();
@@ -257,10 +355,12 @@ ui::screen_action original_trade_screen::press(int button) {
         break;
     }
     case 1:
-        session_.cancel(trade::category::components);
+        session_.cancel(kind);
         break;
     case 4:
-        return ui::screen_action::pop();
+        if (!resources_ && !resources_too)
+            return ui::screen_action::pop();
+        break;
     default:
         break; // (the engine room and the values are not here)
     }
@@ -268,8 +368,15 @@ ui::screen_action original_trade_screen::press(int button) {
 }
 
 ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
-    const auto left = trade_page::left_items(session_);
-    const auto right = trade_page::right_items(session_);
+    auto resource_items = [&](bool selling) {
+        std::vector<int> out;
+        for (int i = trade::first_resource; i < trade::item_count; ++i)
+            if (selling ? session_.prices().sells[static_cast<std::size_t>(i)] != 0 : session_.available(i) != 0)
+                out.push_back(i);
+        return out;
+    };
+    const auto left = resources_ ? resource_items(false) : trade_page::left_items(session_);
+    const auto right = resources_ ? resource_items(true) : trade_page::right_items(session_);
     auto clamp_offset = [](int& offset, std::size_t count) {
         offset = std::clamp(offset, 0, std::max(static_cast<int>(count) - list_rows, 0));
     };
@@ -277,8 +384,10 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     clamp_offset(right_offset_, right.size());
     const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
     const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
-    hover_left_ = row_at(page_->data().left_slots, px, py);
-    hover_right_ = row_at(page_->data().right_slots, px, py);
+    hover_left_ = resources_ ? resource_row_at(page_->data().left_resource_slots, px, py)
+                             : row_at(page_->data().left_slots, px, py);
+    hover_right_ = resources_ ? resource_row_at(page_->data().right_resource_slots, px, py)
+                              : row_at(page_->data().right_slots, px, py);
     if (moved)
         keyed_ = false;
 
@@ -333,6 +442,7 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     ctx.renderer.set_palette(0, page_->palette().colors);
     trade_page::state st;
     st.session = &session_;
+    st.resources = resources_;
     st.race_name = race_;
     const auto& prices = session_.prices();
     for (int i = trade::first_resource; i < trade::item_count; ++i)

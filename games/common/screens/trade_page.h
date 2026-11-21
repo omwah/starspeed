@@ -44,6 +44,7 @@ public:
             request_resource_slots;
         std::vector<int> marker_places; ///< where the value marker rests (13 places)
         std::vector<std::string> labels; ///< the buttons' words: two sets of six
+        std::vector<std::string> resource_labels; ///< the resources page's four buttons
         std::string title, resource_title, count_format, price_format, resource_count_format;
         std::vector<std::string> item_names; ///< what is said of each item below the table
     };
@@ -53,6 +54,7 @@ public:
         bool deals_in_resources = false; ///< the race has resources too (the page has another button)
         int left_offset = 0, right_offset = 0; ///< how far each list is scrolled
         int hovered_left = -1, hovered_right = -1; ///< the row the pointer is on, if any
+        bool resources = false;                    ///< the resources page is up (the components page under it)
         int selected_button = -1;                  ///< the button marked (the keys move it)
         std::string caption;                       ///< what is said under the value bar
     };
@@ -72,7 +74,8 @@ private:
     std::vector<content::image> pictures_;
     content::image button_, marker_, bar_;
     void draw_lists(render::renderer& r, const state& s) const;
-    void draw_value_bar(render::renderer& r, const state& s) const;
+    void draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
+    void draw_resources(render::renderer& r, const state& s) const;
     void draw_table(render::renderer& r, const state& s) const;
 };
 
@@ -93,6 +96,7 @@ public:
 private:
     int row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
     int button_at(int x, int y) const;
+    int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
     ui::screen_action press(int button);
 
     std::shared_ptr<const trade_page> page_;
@@ -100,7 +104,7 @@ private:
     trade::ship_cargo* cargo_;
     trade::session session_;
     std::function<void(const trade::deal&)> on_deal_;
-    bool right_ = false, keyed_ = false;
+    bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int hover_left_ = -1, hover_right_ = -1;
 };
