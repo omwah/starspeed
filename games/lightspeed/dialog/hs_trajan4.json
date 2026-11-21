@@ -10,7 +10,7 @@
     {
      "var": "race.23.standing",
      "op": "<",
-     "value": 21
+     "value": 13
     }
    ],
    "state": "s1"
@@ -20,7 +20,7 @@
     {
      "var": "race.23.standing",
      "op": ">=",
-     "value": 21
+     "value": 13
     }
    ],
    "state": "s2"
