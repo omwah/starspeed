@@ -2192,6 +2192,168 @@
    ]
   },
   "s23": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "balath_talk.a",
+       "op": "<=",
+       "value": 0
+      }
+     ],
+     "target": "s23_a"
+    },
+    {
+     "target": "s23_b"
+    }
+   ]
+  },
+  "s97": {
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_fight_phase",
+     "set": 2
+    }
+   ]
+  },
+  "s99": {
+   "end": true
+  },
+  "s23_a": {
+   "node": 22,
+   "node_var": "race.11.f0f",
+   "entry": 1,
+   "music": 0,
+   "music_var": "tune.hs_shared",
+   "choices": [
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    },
+    {
+     "target": "$previous",
+     "actions": [
+      "event:0"
+     ],
+     "effects": [
+      {
+       "var": "balath_talk.a",
+       "set": 1
+      }
+     ]
+    }
+   ]
+  },
+  "s23_b": {
    "node": 22,
    "node_var": "race.11.f0f",
    "entry": 1,
@@ -2229,22 +2391,6 @@
      "target": "$previous"
     }
    ]
-  },
-  "s97": {
-   "switch": [
-    {
-     "target": "$end"
-    }
-   ],
-   "on_enter": [
-    {
-     "var": "hs_fight_phase",
-     "set": 2
-    }
-   ]
-  },
-  "s99": {
-   "end": true
   }
  },
  "init": [
