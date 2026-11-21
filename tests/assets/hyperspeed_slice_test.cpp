@@ -456,3 +456,21 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     for (int i = 0; i < 20; ++i) session.tick();
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
 }
+
+TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    const auto& lines = game.value()->engine()->combat_messages();
+    EXPECT_EQ(lines[0], "(a line of the game)");
+    EXPECT_EQ(lines[1], "(a line of the game)");
+    EXPECT_EQ(lines[2], "(a line of the game)");
+    EXPECT_EQ(lines[3], "(a line of the game)");
+    EXPECT_EQ(lines[11], "DO NOT ATTACK OTHER HUMANS");
+}

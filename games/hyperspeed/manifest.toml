@@ -256,6 +256,14 @@ offset = 0x9292
 count = 1
 stride = 0x3C
 
+# The lines the approach to a fight puts up (NUL-separated text from ... to ...): the warning, the
+# treaty refusal, the refusal of the Dignee, the refusal of the Human, the opening of hostilities.
+[[blob_table]]
+id = "combat.messages"
+offset = 0x88A
+count = 1
+stride = 0x96
+
 [[blob_table]]
 id = "combat.demand_text"
 offset = 0xA5D

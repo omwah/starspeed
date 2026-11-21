@@ -140,7 +140,8 @@ public:
         // 5..7 are the pieces of the demand lines (see `combat_screen::assets::messages`).
         scavenge_surrender = 8, ///< the leader is destroyed: the aliens surrender
         scavenge_gone = 9,      ///< the enemy ran and none is left
-        scavenge_destroyed = 10 ///< the last enemy ship is destroyed
+        scavenge_destroyed = 10, ///< the last enemy ship is destroyed
+        forbidden_second = 11    ///< the second race that will not allow combat (Hyperspeed's Human)
     };
     /// What the approach depends on that the fight itself does not decide.
     struct approach_facts {
@@ -152,6 +153,8 @@ public:
     std::int16_t warning_clock = 0;
     /// The race that forbids combat altogether (a treaty-like refusal instead of a warning).
     static constexpr int peaceful_race = 13;
+    /// A second such race (Hyperspeed forbids fighting the Human, race 20; -1: none).
+    int second_peaceful_race = -1;
     /// One frame of the approach: in phase 0, with a ship picked out and power in the ship, the
     /// enemy warns the player off (unless a treaty or the peaceful race forbids it) and phase 1
     /// begins; in phase 1 the warning counts down (back to 0 if the power fails), and when it ends

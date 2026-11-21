@@ -274,7 +274,7 @@ public:
         bool approach = false;
         /// The lines: one for each `combat::world::message`, in that order, then what comes
         /// before and after the number in a demand and after it when it is met (empty: none shown).
-        std::array<std::string, 11> messages;
+        std::array<std::string, 12> messages;
         /// The small font the lines in the bar under the view are set in (empty: the body font).
         content::font message_font;
         /// What the enemy race's wreckage can give (an item of the ship's spares each, 0xFF: none).

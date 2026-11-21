@@ -392,11 +392,17 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
         // refusal of the race that never fights).
         const auto& bytes = (*lines)[0];
-        const std::array<std::size_t, 4> at{0x8d4 - 0x892, 0x8f6 - 0x892, 0x892 - 0x892,
-                                            0x8bb - 0x892};
+        // (Hyperspeed's stretch begins at the warning, and has a second refusal, for the Human.)
+        const bool hs = build_id_.starts_with("hyperspeed");
+        const std::array<std::size_t, 4> at = hs ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
+                                                 : std::array<std::size_t, 4>{0x8d4 - 0x892, 0x8f6 - 0x892,
+                                                                              0x892 - 0x892, 0x8bb - 0x892};
         for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
             for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
                 combat_messages_[i].push_back(static_cast<char>(bytes[k]));
+        if (hs && 0x66 < bytes.size())
+            for (auto k = std::size_t{0x66}; k < bytes.size() && bytes[k] != 0; ++k)
+                combat_messages_[11].push_back(static_cast<char>(bytes[k]));
     }
     if (const auto* demand = blob("combat.demand_text"); demand && !demand->empty()) {
         const auto& bytes = (*demand)[0];

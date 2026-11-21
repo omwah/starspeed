@@ -85,6 +85,8 @@ public:
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
+    /// The lines the approach to a fight puts up (see `combat::world::message`).
+    const std::array<std::string, 12>& combat_messages() const { return combat_messages_; }
     std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
                                             entt::entity system = entt::null, bool empty = false);
 
@@ -209,7 +211,7 @@ private:
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
-    std::array<std::string, 11> combat_messages_;
+    std::array<std::string, 12> combat_messages_;
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
     std::string cockpit_name_, bracket_picture_name_;

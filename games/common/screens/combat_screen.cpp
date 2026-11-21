@@ -76,6 +76,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = 0xC0;
+    if (assets_.hyperspeed)
+        world_.second_peaceful_race = 20;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
@@ -269,7 +271,7 @@ void combat_screen::frame() {
             banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
             banner_clock_ = banner_seconds * 15;
             // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
-            if (e.value >= 8)
+            if (e.value >= 8 && e.value <= 10)
                 ends_with_banner_ = true;
             break;
         default:

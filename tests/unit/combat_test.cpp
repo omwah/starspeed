@@ -756,6 +756,23 @@ TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_race
     EXPECT_EQ(w.phase, 1);
 }
 
+TEST(combat, a_second_peaceful_race_is_refused_with_its_own_line) {
+    fixture f;
+    auto env = f.env;
+    env.race = 20;
+    world w(env);
+    w.second_peaceful_race = 20;
+    w.phase = 0;
+    EXPECT_FALSE(w.weapon_chosen(3));
+    EXPECT_EQ(w.phase, 0);
+    ASSERT_FALSE(w.events.empty());
+    EXPECT_EQ(w.events.back().value, static_cast<int>(world::message::forbidden_second));
+    world other(env);   // without it the race is fought like any other
+    other.phase = 0;
+    EXPECT_TRUE(other.weapon_chosen(3));
+    EXPECT_EQ(other.phase, 2);
+}
+
 TEST(combat, the_fight_is_unchanged_once_it_has_begun) {
     fixture f; // phase 2: neither call does anything
     f.w.approach_step();

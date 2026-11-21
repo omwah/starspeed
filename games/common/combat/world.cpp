@@ -233,6 +233,8 @@ void world::approach_step() {
             emit(event::kind::message, static_cast<int>(message::treaty));
         } else if (env_.race == peaceful_race) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
+        } else if (second_peaceful_race >= 0 && env_.race == second_peaceful_race) {
+            emit(event::kind::message, static_cast<int>(message::forbidden_second));
         } else {
             emit(event::kind::message, static_cast<int>(message::cease_approach));
             warning_clock = static_cast<std::int16_t>(env_.frame_ticks * 5);
@@ -258,6 +260,10 @@ bool world::weapon_chosen(int weapon) {
         }
         if (env_.race == peaceful_race) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
+            return false;
+        }
+        if (second_peaceful_race >= 0 && env_.race == second_peaceful_race) {
+            emit(event::kind::message, static_cast<int>(message::forbidden_second));
             return false;
         }
         emit(event::kind::message, static_cast<int>(message::hostilities));
