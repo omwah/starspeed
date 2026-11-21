@@ -1,6 +1,7 @@
 #include "games/common/screens/trade_page.h"
 
 #include <algorithm>
+#include <ranges>
 
 namespace starspeed::games::screens {
 
@@ -63,6 +64,7 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
         pictures_.push_back(slice(*assets_.sheet, c.x0, c.y0 + 1, c.x1 - c.x0 - 1, c.y1 - c.y0 - 1));
     // The button (marked or not), the value marker and the lists' scroll bar are cut from the same sheet.
     button_ = slice(*assets_.sheet, 41, 63, 34, 18);
+    marked_button_ = slice(*assets_.sheet, 41, 82, 34, 18);
     marker_ = slice(*assets_.sheet, 42, 53, 12, 7);
     bar_ = slice(*assets_.sheet, 78, 50, 9, 104);
 }
@@ -220,8 +222,77 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     table(assets_.request_resource_slots, s.session->requested(trade::category::resources));
 }
 
+void trade_page::draw_values(render::renderer& r, const state& s) const {
+    const auto v = whole_screen();
+    const render::pen black{0, render::color_op::replace};
+    const render::pen line{text_colour, render::color_op::replace};
+    const bool resources = s.values->of_resources;
+    r.fill_rect(v, black, {0x73, 0x7f, 0xbe, 5}); // (the name under the bar goes: the pointer is on none)
+    r.fill_rect(v, black, {0x41, 0xb, 0xb5, 0x68});
+    r.line(v, line, 0x41, 0xb, 0xf5, 0xb);
+    r.line(v, line, 0xf5, 0xb, 0xf5, 0x72);
+    r.line(v, line, 0xf5, 0x72, 0x41, 0x72);
+    r.line(v, line, 0x41, 0x72, 0x41, 0xb);
+    r.line(v, line, 0x9c, 0x18, 0x9c, 0x6d);
+    r.fill_rect(v, {0x16, render::color_op::replace}, {1, 0x8c, 0x13a, 0x3a});
+    for (int i = 0; i < 3 && static_cast<std::size_t>(i) < assets_.buttons.size(); ++i) {
+        const auto& b = assets_.buttons[static_cast<std::size_t>(i)];
+        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, button_);
+        const int word = resources && i == 2 ? 3 : i;
+        const auto& label = assets_.value_labels[static_cast<std::size_t>(word)];
+        render::text_style st;
+        st.fg = shadow_colour;
+        r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24 + 1, b.area.y0 + 4 + 1, label);
+        st.fg = button_text_colour;
+        r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24, b.area.y0 + 4, label);
+    }
+    // (the first button is the marked one)
+    r.draw_sprite(v, assets_.buttons[0].area.x0 - 1, assets_.buttons[0].area.y0 - 1, marked_button_);
+    // 2ebc: the inner part
+    r.fill_rect(v, black, {0x42, 0xc, 0xb2, 0x65});
+    r.line(v, line, 0x9c, 0x18, 0x9c, 100);
+    r.line(v, line, 0x46, 0x20, 0xf0, 0x20);
+    render::text_style t;
+    t.fg = text_colour;
+    const auto centred = [&](int x, int y, int width, const std::string& text) {
+        r.draw_text(v, assets_.label_font, t, x + (width - r.text_width(assets_.label_font, text)) / 2, y, text);
+    };
+    centred(0x42, 0xf, 0xb2, s.values->race_name + (resources ? assets_.value_resource_words : assets_.value_trade_words));
+    if (!resources)
+        centred(0x41, 0x6b, 0xb4, assets_.value_other);
+    centred(0x41, 0x1a, 0x5c, assets_.value_valued);
+    centred(0x9d, 0x1a, 0x5c, assets_.value_offered);
+    const auto& prices = *s.values->prices;
+    std::size_t valued = 0, offered = 0;
+    const auto put = [&](const place& at, int item, int number) {
+        r.draw_sprite(v, at.x, at.y + 4, pictures_[static_cast<std::size_t>(assets_.item_picture[static_cast<std::size_t>(item)])]);
+        r.draw_text(v, assets_.label_font, t, at.x + 0x16, at.y + 10, std::to_string(number));
+    };
+    const auto& valued_slots = resources ? std::vector<place>(assets_.value_resource_slots.begin(), assets_.value_resource_slots.begin() + std::min<std::size_t>(4, assets_.value_resource_slots.size())) : assets_.offer_resource_slots;
+    const auto& offered_slots = resources ? std::vector<place>(assets_.value_resource_slots.begin() + std::min<std::size_t>(4, assets_.value_resource_slots.size()), assets_.value_resource_slots.end()) : assets_.request_resource_slots;
+    const int first = resources ? trade::first_resource : 0, last = resources ? trade::item_count : trade::fuel_item;
+    for (int item = first; item < last; ++item) {
+        const int pays = prices.buys[static_cast<std::size_t>(item)], asks = prices.sells[static_cast<std::size_t>(item)];
+        if (resources ? pays != 0 : pays > 1) {
+            if (valued < valued_slots.size())
+                put(valued_slots[valued++], item, pays);
+        }
+        if (resources ? asks != 0 : asks > 0) {
+            if (offered < offered_slots.size())
+                put(offered_slots[offered++], item, asks);
+        }
+    }
+}
+
 void trade_page::draw(render::renderer& r, const state& s) const {
     const auto v = whole_screen();
+    if (s.values) {
+        state under = s;
+        under.values.reset();
+        draw(r, under);
+        draw_values(r, s);
+        return;
+    }
     if (s.resources) {
         state under = s;
         under.resources = false;
@@ -290,9 +361,38 @@ namespace starspeed::games::screens {
 
 original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
                                              const trade::price_row& prices, trade::ship_cargo& cargo,
-                                             std::function<void(const trade::deal&)> on_deal)
+                                             std::function<void(const trade::deal&)> on_deal,
+                                             std::function<std::vector<known_race>()> known, int row)
     : page_(std::move(page)), race_(std::move(race)), cargo_(&cargo),
-      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)) {}
+      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)), known_(std::move(known)), row_(row) {}
+
+namespace {
+bool deals_in_resources(const trade::price_row& p) {
+    for (int i = trade::first_resource; i < trade::item_count; ++i)
+        if (p.sells[static_cast<std::size_t>(i)] != 0 || p.buys[static_cast<std::size_t>(i)] != 0)
+            return true;
+    return false;
+}
+} // namespace
+
+void original_trade_screen::open_values(bool of_resources) {
+    shown_ = known_ ? known_() : std::vector<known_race>{};
+    std::erase_if(shown_, [&](const known_race& k) { return of_resources && !deals_in_resources(k.prices); });
+    std::ranges::sort(shown_, {}, &known_race::row);
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < shown_.size(); ++i)
+        if (shown_[i].row == row_)
+            at = i;
+    if (shown_.empty())
+        shown_.push_back({row_, race_, session_.prices()}), at = 0;
+    viewing_ = at;
+    values_of_resources_ = of_resources;
+}
+
+void original_trade_screen::step_values(int by) {
+    if (viewing_ && !shown_.empty())
+        viewing_ = (*viewing_ + shown_.size() + static_cast<std::size_t>(by + static_cast<int>(shown_.size()))) % shown_.size();
+}
 
 int original_trade_screen::row_at(const std::vector<trade_page::cut>& slots, int x, int y) const {
     // (The original's tests are strict: the border pixels belong to no row.)
@@ -315,7 +415,7 @@ int original_trade_screen::button_at(int x, int y) const {
     for (int i = trade::first_resource; i < trade::item_count; ++i)
         resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
                         session_.prices().buys[static_cast<std::size_t>(i)] != 0;
-    const std::size_t shown = resources_ ? 4 : resources_too ? 6 : 5;
+    const std::size_t shown = viewing_ ? 3 : resources_ ? 4 : resources_too ? 6 : 5;
     for (std::size_t i = 0; i < buttons.size() && i < shown; ++i)
         if (buttons[i].area.x0 < x && x < buttons[i].area.x1 && buttons[i].area.y0 < y && y < buttons[i].area.y1)
             return static_cast<int>(i);
@@ -324,11 +424,24 @@ int original_trade_screen::button_at(int x, int y) const {
 
 ui::screen_action original_trade_screen::press(int button) {
     const auto kind = resources_ ? trade::category::resources : trade::category::components;
+    if (viewing_) {
+        if (button == 0)
+            step_values(1);
+        else if (button == 1)
+            step_values(-1);
+        else if (button == 2)
+            viewing_.reset();
+        return ui::screen_action::none();
+    }
     bool resources_too = false;
     for (int i = trade::first_resource; i < trade::item_count; ++i)
         resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
                         session_.prices().buys[static_cast<std::size_t>(i)] != 0;
     if (resources_) {
+        if (button == 2) {
+            open_values(true);
+            return ui::screen_action::none();
+        }
         if (button == 3) { // back to the components
             resources_ = false;
             return ui::screen_action::none();
@@ -340,8 +453,17 @@ ui::screen_action original_trade_screen::press(int button) {
         }
         if (button == 5)
             return ui::screen_action::pop();
-        if (button >= 3 && button <= 4)
-            return ui::screen_action::none(); // (the engine room and the values are not here)
+        if (button == 4) {
+            open_values(false);
+            return ui::screen_action::none();
+        }
+        if (button == 3)
+            return ui::screen_action::none(); // (the engine room is not here)
+    } else if (button == 3) {
+        open_values(false);
+        return ui::screen_action::none();
+    } else if (button == 2) {
+        return ui::screen_action::none(); // (the engine room is not here)
     }
     switch (button) {
     case 0: {
@@ -391,6 +513,20 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     if (moved)
         keyed_ = false;
 
+    if (viewing_) {
+        if (ctx.input.pressed("ui.back"))
+            viewing_.reset();
+        else if (ctx.input.pressed("ui.right") || ctx.input.pressed("ui.down"))
+            step_values(1);
+        else if (ctx.input.pressed("ui.left") || ctx.input.pressed("ui.up"))
+            step_values(-1);
+        else if (ctx.input.pressed("ui.select") && !keyed_) {
+            const int button = button_at(px, py);
+            if (button >= 0)
+                return press(button);
+        }
+        return ui::screen_action::none();
+    }
     if (ctx.input.pressed("ui.back"))
         return ui::screen_action::pop();
     // The keys: left and right change list, up and down walk it.
@@ -469,6 +605,8 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     }
     if (shown_item >= 0 && static_cast<std::size_t>(shown_item) < page_->data().item_names.size())
         st.caption = page_->data().item_names[static_cast<std::size_t>(shown_item)];
+    if (viewing_ && *viewing_ < shown_.size())
+        st.values = trade_page::values_view{shown_[*viewing_].name, &shown_[*viewing_].prices, values_of_resources_};
     page_->draw(ctx.renderer, st);
 }
 

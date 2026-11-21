@@ -255,6 +255,15 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
     for (int i = 0; i < 4; ++i)
         if (const auto* label = strings_.find("trade.ui.resource_label." + std::to_string(i)))
             a.resource_labels.push_back(*label);
+    for (int i = 0; i < 4; ++i)
+        if (const auto* label = strings_.find("trade.ui.value_label." + std::to_string(i)))
+            a.value_labels.push_back(*label);
+    a.value_resource_slots = places("trade.ui.value_resource_slots");
+    a.value_trade_words = text("trade.ui.value_trade_words");
+    a.value_other = text("trade.ui.value_other");
+    a.value_resource_words = text("trade.ui.value_resource_words");
+    a.value_valued = text("trade.ui.value_valued");
+    a.value_offered = text("trade.ui.value_offered");
     a.title = text("trade.ui.title");
     a.resource_title = text("trade.ui.resource_title");
     a.count_format = text("trade.ui.count_format");
@@ -263,7 +272,7 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
     for (int i = 0; i < 23; ++i)
         if (const auto* name = strings_.find("item.name." + std::to_string(i)))
             a.item_names.push_back(*name);
-    if (a.labels.size() < 12 || a.marker_places.size() < 13) {
+    if (a.labels.size() < 12 || a.marker_places.size() < 13 || a.value_labels.size() < 4) {
         if (std::getenv("STARSPEED_DEBUG"))
             std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(), a.marker_places.size());
         return;
@@ -2636,8 +2645,22 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
     if (trade_ui_) {
         if (!trade_page_)
             trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
+        // The races the ship has traded with (the original marks a race as it opens the page).
+        auto& met = world_.get<variables>(player).values;
+        met["trade.met." + std::to_string(row)] = 1;
+        auto known = [this, player]() {
+            std::vector<screens::original_trade_screen::known_race> out;
+            const auto& vars = world_.get<variables>(player).values;
+            for (std::size_t i = 0; i < prices_.size(); ++i) {
+                const auto at = vars.find("trade.met." + std::to_string(i));
+                if (at != vars.end() && at->second != 0)
+                    out.push_back({static_cast<int>(i), screens::race_name(strings_, static_cast<int>(i) + 2), prices_[i]});
+            }
+            return out;
+        };
         return std::make_unique<screens::original_trade_screen>(
-            trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
+            trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
+            known, row);
     }
     return std::make_unique<screens::trade_screen>(
         strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);

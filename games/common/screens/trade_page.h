@@ -10,6 +10,7 @@
 #include <functional>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,11 +45,21 @@ public:
             request_resource_slots;
         std::vector<int> marker_places; ///< where the value marker rests (13 places)
         std::vector<std::string> labels; ///< the buttons' words: two sets of six
+        std::vector<std::string> value_labels;    ///< the values view's buttons (four words)
+        std::vector<place> value_resource_slots;  ///< the values view of the resources: valued (4), then offered (4)
+        std::string value_trade_words, value_other, value_resource_words, value_valued, value_offered;
         std::vector<std::string> resource_labels; ///< the resources page's four buttons
         std::string title, resource_title, count_format, price_format, resource_count_format;
         std::vector<std::string> item_names; ///< what is said of each item below the table
     };
+    /// What a race pays and asks for, for the values view.
+    struct values_view {
+        std::string race_name;
+        const trade::price_row* prices = nullptr;
+        bool of_resources = false; ///< the resources' values, not the components'
+    };
     struct state {
+        std::optional<values_view> values; ///< the values view is up over the page
         const trade::session* session = nullptr;
         std::string race_name;
         bool deals_in_resources = false; ///< the race has resources too (the page has another button)
@@ -72,10 +83,11 @@ public:
 private:
     assets assets_;
     std::vector<content::image> pictures_;
-    content::image button_, marker_, bar_;
+    content::image button_, marked_button_, marker_, bar_;
     void draw_lists(render::renderer& r, const state& s) const;
     void draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
     void draw_resources(render::renderer& r, const state& s) const;
+    void draw_values(render::renderer& r, const state& s) const;
     void draw_table(render::renderer& r, const state& s) const;
 };
 
@@ -85,9 +97,16 @@ private:
 /// original are not here.
 class original_trade_screen final : public ui::screen {
 public:
+    /// A race the ship has traded with, for the values view's "next" and "previous".
+    struct known_race {
+        int row = 0;
+        std::string name;
+        trade::price_row prices;
+    };
     original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
                           const trade::price_row& prices, trade::ship_cargo& cargo,
-                          std::function<void(const trade::deal&)> on_deal = nullptr);
+                          std::function<void(const trade::deal&)> on_deal = nullptr,
+                          std::function<std::vector<known_race>()> known = nullptr, int row = 0);
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
@@ -104,6 +123,13 @@ private:
     trade::ship_cargo* cargo_;
     trade::session session_;
     std::function<void(const trade::deal&)> on_deal_;
+    std::function<std::vector<known_race>()> known_;
+    int row_ = 0;
+    std::optional<std::size_t> viewing_;   ///< the values view is up: which of `shown_` it shows
+    std::vector<known_race> shown_;
+    bool values_of_resources_ = false;
+    void open_values(bool of_resources);
+    void step_values(int by);
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int hover_left_ = -1, hover_right_ = -1;

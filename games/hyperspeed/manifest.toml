@@ -580,6 +580,48 @@ count = 4
 stride = 4
 
 [[blob_table]]
+id = "trade.ui.value_resource_slots"
+offset = 0x7646
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "trade.ui.value_trade_words"
+offset = 0x788D
+count = 1
+stride = 0x12
+
+[[blob_table]]
+id = "trade.ui.value_other"
+offset = 0x789F
+count = 1
+stride = 0x26
+
+[[blob_table]]
+id = "trade.ui.value_resource_words"
+offset = 0x78C5
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.value_valued"
+offset = 0x78DA
+count = 1
+stride = 0x7
+
+[[blob_table]]
+id = "trade.ui.value_offered"
+offset = 0x78E1
+count = 1
+stride = 0x8
+
+[[string_array]]
+id = "trade.ui.value_label"
+offset = 0x7926
+count = 4
+stride = 4
+
+[[blob_table]]
 id = "trade.ui.title"
 offset = 0x776F
 count = 1
