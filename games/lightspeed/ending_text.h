@@ -30,6 +30,7 @@ std::vector<std::string> split_strings(const std::vector<std::uint8_t>& bytes);
 struct ending_page {
     std::vector<std::string> paragraphs;
     std::string prompt;
+    std::string narration; ///< Hyperspeed: the line set over the scene while the mother ship arrives
 };
 ending_page make_ending_page(const ending_state& state, const ending_words& words, int random);
 

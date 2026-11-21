@@ -121,6 +121,9 @@ public:
     /// Seeds the generator behind the chances of a journey (the same seed, the same meetings).
     void seed_random(std::uint32_t seed) { rng_.seed(seed); }
 
+    /// Hyperspeed's ending for an expedition (for tests; the game builds it when the colony is made).
+    std::unique_ptr<ui::screen> make_hyperspeed_ending(const hyperspeed_ending_state& state);
+
 private:
     lightspeed_game() = default;
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
@@ -128,7 +131,6 @@ private:
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
     hyperspeed_ending_state hyperspeed_ending_state_of_world() const;
-    std::unique_ptr<ui::screen> make_hyperspeed_ending(const hyperspeed_ending_state& state);
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;

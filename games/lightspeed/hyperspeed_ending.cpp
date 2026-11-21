@@ -26,7 +26,7 @@ enum : std::size_t {
     f_accumulated = 28, f_quantities, f_radioactives, f_organics, f_water, f_metal, f_thus,
     f_destroyed, f_species, f_comprising, f_signed, f_treat, f_friendly, f_to_wit, f_in_the_end,
     f_cluster, f_for_colony, f_took, f_complete, f_during, f_percent, f_outcome = 49,
-    f_cluster_names = 54, f_resource_verdicts = 59, f_danger_verdicts = 62
+    f_cluster_names = 54, f_resource_verdicts = 59, f_danger_verdicts = 62, f_narration = 66
 };
 } // namespace
 
@@ -123,6 +123,7 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
     auto here = [&](std::size_t i) { return st.in_cluster[i]; };
     ending_page page;
     page.prompt = p[p_prompt];
+    page.narration = f[f_narration];
     const auto& r = e.resources;
     page.paragraphs.push_back(
         f[f_accumulated] + std::to_string(sum_of(st)) + f[f_quantities] + std::to_string(r[0]) +

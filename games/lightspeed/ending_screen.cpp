@@ -10,6 +10,7 @@ namespace {
 constexpr int width = 320, height = 200;
 constexpr int centre_x = 160, centre_y = 100;
 constexpr int text_pen = 10;
+constexpr int narration_top = 20, narration_from_step = 0x33;
 constexpr int pitch_drift = -65;     // the stars' slide, in 64ths of a pixel a frame
 constexpr int drift_steps = 0x34;    // ... for this many steps of the scene
 constexpr int planet_x = 0x28, planet_start = 0x7D, planet_stop = 1, planet_gone = -200;
@@ -82,6 +83,18 @@ void ending_screen::layout_page() {
     for (const auto& p : assets_.page.paragraphs)
         paragraph(p);
     put(assets_.page.prompt);
+    if (!assets_.page.narration.empty()) {
+        // (Hyperspeed sets it from the twenty-first line down while the scene plays, broken the same way.)
+        const auto keep_lines = std::move(lines_);
+        const auto keep_y = std::move(line_y_);
+        lines_.clear(), line_y_.clear();
+        y = narration_top;
+        paragraph(assets_.page.narration);
+        lines_.pop_back(); // (the blank line's slot)
+        narration_ = std::move(lines_);
+        narration_y_ = std::move(line_y_);
+        lines_ = keep_lines, line_y_ = keep_y;
+    }
 }
 
 void ending_screen::move_stars() {
@@ -332,12 +345,20 @@ void ending_screen::draw(ui::screen_context& ctx) {
     std::array<content::rgb, 256> colours;
     for (std::size_t i = 0; i < 256; ++i)
         colours[i] = content::palette::from_vga6(dac_[i][0], dac_[i][1], dac_[i][2]);
+    if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty())
+        colours[text_pen] = content::palette::from_vga6(0, 63, 0); // (the narration's colour)
     r.set_palette(0, colours);
     r.clear(0, 0);
     content::image shot;
     shot.width = width, shot.height = height;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
+    if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty()) {
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(text_pen);
+        for (std::size_t i = 0; i < narration_.size(); ++i)
+            r.draw_text({}, assets_.font, style, 0, narration_y_[i], narration_[i]);
+    }
     if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(text_pen);

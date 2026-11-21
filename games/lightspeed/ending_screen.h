@@ -52,6 +52,7 @@ public:
     std::array<int, 3> colour(int entry) const;
     /// The lines of the page, as broken for the font.
     const std::vector<std::string>& lines() const { return lines_; }
+    const std::vector<std::string>& narration() const { return narration_; }
     int planet_y() const { return planet_y_; }
     int scene_steps() const { return scene_steps_; }
 
@@ -80,6 +81,8 @@ private:
     bool drifting_ = true;
     int level_ = 0; ///< the text colour's green
     std::vector<std::string> lines_;
+    std::vector<std::string> narration_;
+    std::vector<int> narration_y_;
     std::vector<int> line_y_;
     int planet_y_ = 125;
     int planet_end_ = 1;
