@@ -87,6 +87,12 @@ core::result<import_manifest> parse_import_manifest(std::string_view toml_text) 
                 return std::unexpected(cnt.error());
             s.offset = static_cast<std::uint16_t>(*off);
             s.count = *cnt;
+            if (e->contains("stride")) {
+                auto stride = read_uint(*e, "stride", 65535, s.id);
+                if (!stride)
+                    return std::unexpected(stride.error());
+                s.stride = *stride;
+            }
             m.string_arrays.push_back(std::move(s));
         }
     }
@@ -208,14 +214,15 @@ core::result<content::game_content> extract_content(const formats::program_image
     };
 
     for (const auto& arr : manifest.string_arrays) {
-        const auto table = prog.data(arr.offset, std::size_t{arr.count} * 2);
-        if (table.size() != std::size_t{arr.count} * 2) {
+        const auto table = prog.data(arr.offset, std::size_t{arr.count} * arr.stride);
+        if (table.size() != std::size_t{arr.count} * arr.stride) {
             return fail(errc::bad_format,
                         "string_array '" + arr.id + "' lies outside the data segment");
         }
         for (std::uint32_t i = 0; i < arr.count; ++i) {
             const std::string where = "string_array '" + arr.id + "' entry " + std::to_string(i);
-            const auto ptr = static_cast<std::uint16_t>(table[2 * i] | table[2 * i + 1] << 8);
+            const auto at = std::size_t{i} * arr.stride;
+            const auto ptr = static_cast<std::uint16_t>(table[at] | table[at + 1] << 8);
             auto s = read_string(ptr, where);
             if (!s)
                 return std::unexpected(s.error());

@@ -163,10 +163,109 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->load_ship_assets(*content);
+    g->load_trade_page(*content);
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
     survey::add_mining_serializer(g->serializers_);
     return g;
+}
+
+/// The original's trading page: its picture and sheet, the places it puts things at and its words.
+void lightspeed_game::load_trade_page(const content::game_content& content) {
+    auto blob = [&](const char* id) -> const core::byte_vector* {
+        const auto it = content.blobs.find(id);
+        return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
+    };
+    auto words = [&](const char* id) {
+        std::vector<int> out;
+        if (const auto* b = blob(id))
+            for (std::size_t i = 0; i + 1 < b->size(); i += 2)
+                out.push_back(static_cast<std::int16_t>((*b)[i] | (*b)[i + 1] << 8));
+        return out;
+    };
+    auto text = [&](const char* id) {
+        std::string out;
+        if (const auto* b = blob(id))
+            for (const auto c : *b) {
+                if (c == 0)
+                    break;
+                out.push_back(static_cast<char>(c));
+            }
+        return out;
+    };
+    screens::trade_page::assets a;
+    for (const auto* id : {"trade.ui.sprites", "trade.ui.buttons", "trade.ui.left_slots"})
+        if (!blob(id))
+            return;
+    const auto sheet_name = text("trade.ui.sheet"), backdrop_name = text("trade.ui.backdrop");
+    auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
+        if (name.empty())
+            return nullptr;
+        auto bytes = files_->read(name);
+        if (!bytes)
+            return nullptr;
+        auto image = formats::load_pic_image(*bytes);
+        return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
+    };
+    a.sheet = load_picture(sheet_name);
+    a.backdrop = load_picture(backdrop_name);
+    if (!a.sheet || !a.backdrop || !a.backdrop->pal) {
+        if (std::getenv("STARSPEED_DEBUG"))
+            std::fprintf(stderr, "trade page: pictures '%s' '%s' not loaded\n", sheet_name.c_str(), backdrop_name.c_str());
+        return;
+    }
+    a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
+    for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
+        a.palette.colors[static_cast<std::size_t>(i)] = a.backdrop->pal->colors[static_cast<std::size_t>(i)];
+    a.label_font = message_font_;
+    a.button_font = font_;
+    auto cuts = [&](const char* id) {
+        std::vector<screens::trade_page::cut> out;
+        const auto w = words(id);
+        for (std::size_t i = 0; i + 3 < w.size(); i += 4)
+            out.push_back({w[i], w[i + 1], w[i + 2], w[i + 3]});
+        return out;
+    };
+    auto places = [&](const char* id) {
+        std::vector<screens::trade_page::place> out;
+        const auto w = words(id);
+        for (std::size_t i = 0; i + 1 < w.size(); i += 2)
+            out.push_back({w[i], w[i + 1]});
+        return out;
+    };
+    a.item_cuts = cuts("trade.ui.sprites");
+    if (const auto* b = blob("trade.ui.item_picture"))
+        for (const auto c : *b)
+            a.item_picture.push_back(c);
+    const auto buttons = words("trade.ui.buttons");
+    for (std::size_t i = 0; i + 4 < buttons.size(); i += 5)
+        a.buttons.push_back({{buttons[i], buttons[i + 1], buttons[i + 2], buttons[i + 3]}, buttons[i + 4]});
+    a.left_slots = cuts("trade.ui.left_slots");
+    a.right_slots = cuts("trade.ui.right_slots");
+    a.offer_slots = places("trade.ui.offer_slots");
+    a.request_slots = places("trade.ui.request_slots");
+    a.left_resource_slots = places("trade.ui.left_resource_slots");
+    a.right_resource_slots = places("trade.ui.right_resource_slots");
+    a.offer_resource_slots = places("trade.ui.offer_resource_slots");
+    a.request_resource_slots = places("trade.ui.request_resource_slots");
+    a.marker_places = words("trade.ui.marker_places");
+    for (int i = 0; i < 12; ++i)
+        if (const auto* label = strings_.find("trade.ui.label." + std::to_string(i)))
+            a.labels.push_back(*label);
+    a.title = text("trade.ui.title");
+    a.resource_title = text("trade.ui.resource_title");
+    a.count_format = text("trade.ui.count_format");
+    a.price_format = text("trade.ui.price_format");
+    a.resource_count_format = text("trade.ui.resource_count_format");
+    for (int i = 0; i < 23; ++i)
+        if (const auto* name = strings_.find("item.name." + std::to_string(i)))
+            a.item_names.push_back(*name);
+    if (a.labels.size() < 12 || a.marker_places.size() < 13) {
+        if (std::getenv("STARSPEED_DEBUG"))
+            std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(), a.marker_places.size());
+        return;
+    }
+    trade_ui_ = std::move(a);
 }
 
 /// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.

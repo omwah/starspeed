@@ -26,6 +26,7 @@ struct string_array_spec {
     std::string id;
     std::uint16_t offset = 0;
     std::uint32_t count = 0;
+    std::uint32_t stride = 2; ///< bytes between entries (the pointer is the first two)
 };
 
 /// An array of fixed-size records in the data segment.

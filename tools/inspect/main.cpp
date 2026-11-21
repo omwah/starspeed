@@ -5,7 +5,9 @@
 //   starspeed-inspect <game-dir> summary
 //   starspeed-inspect <game-dir> strings [min-length]
 //   starspeed-inspect <game-dir> dump <hex-offset> <length>     (default data segment)
+//   starspeed-inspect <game-dir> pic <file.pic> <out.ppm> [index]  (the picture as a PPM, in its own colours or as its colour numbers)
 #include "formats/original/exe.h"
+#include "formats/original/pic.h"
 #include "import/detect.h"
 #include "vfs/vfs.h"
 
@@ -21,7 +23,8 @@ namespace {
 int usage() {
     std::fprintf(stderr, "usage: starspeed-inspect <game-dir> summary\n"
                          "       starspeed-inspect <game-dir> strings [min-length]\n"
-                         "       starspeed-inspect <game-dir> dump <hex-offset> <length>\n");
+                         "       starspeed-inspect <game-dir> dump <hex-offset> <length>\n"
+                         "       starspeed-inspect <game-dir> pic <file.pic> <out.ppm>\n");
     return 2;
 }
 
@@ -80,6 +83,29 @@ int main(int argc, char** argv) {
                 run.clear();
             }
         }
+        return 0;
+    }
+    if (cmd == "pic" && argc >= 5) {
+        auto bytes = files.read(argv[3]);
+        if (!bytes) {
+            std::fprintf(stderr, "%s\n", bytes.error().message.c_str());
+            return 1;
+        }
+        auto img = formats::load_pic_image(*bytes);
+        if (!img) {
+            std::fprintf(stderr, "%s\n", img.error().message.c_str());
+            return 1;
+        }
+        std::FILE* f = std::fopen(argv[4], "wb");
+        if (!f)
+            return 1;
+        std::fprintf(f, "P6\n%d %d\n255\n", img->width, img->height);
+        for (const auto px : img->pixels) {
+            const auto c = img->pal && argc < 6 ? img->pal->colors[px] : content::rgb{px, px, px};
+            std::fputc(c.r, f), std::fputc(c.g, f), std::fputc(c.b, f);
+        }
+        std::fclose(f);
+        std::printf("%dx%d, colours %d..%d\n", img->width, img->height, img->pal_first, img->pal_last);
         return 0;
     }
     if (cmd == "dump" && argc >= 5) {

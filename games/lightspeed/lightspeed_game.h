@@ -13,6 +13,7 @@
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
+#include "games/common/screens/trade_page.h"
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
@@ -43,6 +44,8 @@ public:
     const content::font& font() const { return font_; }
     const content::string_table& strings() const { return strings_; }
     entt::registry& world() { return world_; }
+    /// What the original's trading page is drawn from (null when the program has none of it).
+    const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
 
     /// The first screen: the title menu.
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
@@ -213,6 +216,8 @@ private:
     std::shared_ptr<const content::image> backdrop_;
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
+    std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
+    void load_trade_page(const content::game_content& content);
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
