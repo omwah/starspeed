@@ -1368,6 +1368,27 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     EXPECT_EQ(session.screens().size(), 1u);
 }
 
+TEST(lightspeed_slice, a_new_game_is_written_in_the_originals_format) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_ls_new_sav_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    ASSERT_NE(game.value()->start_new_game(1), nullptr);
+    const auto out = save_dir / "LSNEW.SAV";
+    ASSERT_TRUE(game.value()->export_original_save(out));
+    if (const char* keep = std::getenv("EXPORT_SAV_DIR"))
+        fs::copy_file(out, fs::path(keep) / out.filename(), fs::copy_options::overwrite_existing);
+    EXPECT_EQ(fs::file_size(out), 4775u); // (a new game of the first cluster, 19 systems)
+}
+
 TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

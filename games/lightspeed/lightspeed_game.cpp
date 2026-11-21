@@ -2647,6 +2647,41 @@ core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
     return {};
 }
 
+// The engine room's slots as a new game of the first game has them (16 bytes a slot: the slot's place on
+// the panel and what sits there), in the five blocks of the saved game, as hexadecimal.
+constexpr const char* new_game_slots[5] = {
+        "140009002a001e001300ac53c4530500540009006a001e001300aa53c2530500"
+        "340052004a0065001300ab53c35305001900200026002c002d00af53c7530200"
+        "5900200066002c002d00ad53c55302003900410046004d002d00ae53c6530200"
+        "17002d00270037001800b253ca53070057002d00670037001800b053c8530700"
+        "3700350047003f001800b153c95307002800300036003e003800b453cc530600"
+        "4800300056003e003900b353cb530600300029004e0032000900b553cd530400",
+        "9c000900b2001d001300d953f35305009c003900b2004d001300d853f2530500"
+        "f000090006011d001300d653f0530500f000390006014d001300d753f1530500"
+        "ba000a00c4001e001c00d153eb530300de000a00e8001e001c00ce53e8530300"
+        "ba003a00c4004e001c00d053ea530300de003a00e8004e001c00cf53e9530300"
+        "b8002000c6002c003800d553ef530600b8002d00c6003a003900d453ee530600"
+        "dc002000ea002c003900d253ec530600dc002d00ea003a003800d353ed530600"
+        "c6002500dc0033000e00da53f4530800",
+        "290080005500ad00060002541c54090046007100590083002500f65310540000"
+        "4600a9005a00bb002500f853125400005a008d006c009f002500f75311540000"
+        "2600a9003900bb002500f9531354000012008d0025009f002500fa5314540000"
+        "26007100390083002500fb531554000039006c00460078002d00fc5316540200"
+        "59007c00660088002d00fd53175402005900a4006600b0002d00fe5318540200"
+        "3a00b5004600c0002d00ff53195402001900a5002600b1002d0000541a540200"
+        "19007c00260088002d0001541b540200",
+        "740067008200750039001e542c540600840067009200750038001f542d540600"
+        "7400780093008200090020542e5404007b0084008b008e00180021542f540700"
+        "7a0090008d00a20025002254305400007d00a3008a00af002d00235431540200"
+        "7800b0008f00c5001300245432540500",
+        "9e007900b1008b0025008f53a3530000f600790009018b0025008e53a2530000"
+        "c4006100e3006b0009008c53a0530400c4009900e300a30009008d53a1530400"
+        "be007900d1008b0029009453a8530100ca006d00dc00800029009553a9530100"
+        "d6007900e8008b0029009253a6530100ca008400dd00980029009353a7530100"
+        "b2007a00bd008a0016009153a5530700ea007a00f5008a0016009053a4530700"};
+
+std::uint8_t hex_nibble(char c) { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); }
+
 core::result<void> lightspeed_game::export_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
     if (std::filesystem::exists(file))
@@ -2722,6 +2757,14 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
         put(F::word_e, {0xFFFF});
         put(F::word_g, {0xFFFF});
         put(F::long_h, {0xFF9C, 0xFFFF});
+        if (!hs) {
+            for (std::size_t k = 0; k < 5; ++k) {
+                auto& b = saved.blocks[F::hold_a + k].bytes;
+                const char* text = new_game_slots[k];
+                for (std::size_t i = 0; i < b.size(); ++i)
+                    b[i] = static_cast<std::uint8_t>(hex_nibble(text[2 * i]) * 16 + hex_nibble(text[2 * i + 1]));
+            }
+        }
         if (hs) {
             put(F::hold_a, {5, 5, 5, 2, 2, 2, 7, 7, 7, 6, 6, 4});
             put(F::hold_b, {5, 5, 5, 5, 3, 3, 3, 3, 6, 6, 6, 6, 8});
