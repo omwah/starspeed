@@ -20,6 +20,8 @@ struct star_system_info {
     std::array<std::uint8_t, 4> header_reserved{};
     std::array<std::uint8_t, 3> header_fields{};
     std::array<std::uint8_t, 6> trailer{};
+    /// Where the system is in the cluster file (entity ids are recycled, so they do not keep that order).
+    std::uint16_t index = 0xFFFF;
 };
 
 /// The system's 11 resource deposits: 0xFF none, low nibble type 0-4, +0x10 once mined.
@@ -52,6 +54,9 @@ struct player_tag {};
 
 /// Builds the entities of a cluster in `registry`, one per system, in file order.
 std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content::cluster& cluster);
+
+/// The cluster's systems in the order of the cluster file.
+std::vector<entt::entity> systems_in_file_order(entt::registry& registry);
 
 /// The player entity, created on first use, standing at `start` (or nowhere).
 entt::entity ensure_player(entt::registry& registry, entt::entity start = entt::null);

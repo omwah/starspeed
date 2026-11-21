@@ -1242,13 +1242,7 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
-    std::vector<entt::entity> systems;
-    for (auto e : world_.view<star_system_info>())
-        systems.push_back(e);
-    // View order is newest first; the chart wants file order.
-    std::sort(systems.begin(), systems.end(), [](entt::entity a, entt::entity b) {
-        return entt::to_integral(a) < entt::to_integral(b);
-    });
+    auto systems = systems_in_file_order(world_);
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
@@ -1778,11 +1772,7 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
         w.cluster = current_cluster_;
         w.hyperspeed = build_id_.starts_with("hyperspeed");
         w.random = [this] { return static_cast<int>(rng_.next15()); };
-        std::vector<entt::entity> in_file_order;
-        for (const auto e : world_.view<star_system_info>())
-            in_file_order.push_back(e);
-        std::sort(in_file_order.begin(), in_file_order.end(),
-                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        const auto in_file_order = systems_in_file_order(world_);
         for (const auto e : in_file_order) {
             const auto& s = world_.get<star_system_info>(e);
             w.systems.push_back({s.x, s.y, s.z, s.race});
@@ -1845,11 +1835,7 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
 // their standing is high, send a ship to find the player.
 void lightspeed_game::first_cluster_events(int time) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     auto live = [&](int race) {
         int n = 0;
         for (const auto e : in_file_order) {
@@ -1894,11 +1880,7 @@ void lightspeed_game::first_cluster_events(int time) {
 // The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
 // numbered 0, 1, 3, 9, 11, 13, 16 and 18), kept as the race's number less two.
 void lightspeed_game::pick_named_race(std::map<std::string, std::int64_t>& vars) {
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     if (in_file_order.empty())
         return;
     int named = -1;
@@ -1931,11 +1913,7 @@ int lightspeed_game::live_worlds(int race) const {
 void lightspeed_game::second_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     const int count = static_cast<int>(in_file_order.size());
     if (count == 0 || second_names_.size() < 7)
         return;
@@ -2056,11 +2034,7 @@ void lightspeed_game::second_cluster_events() {
 // the Vorc (race 24, once the Vorc are known) settle a new world each some time after the last.
 void lightspeed_game::third_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     const int count = static_cast<int>(in_file_order.size());
     if (count == 0 || third_names_.size() < 4)
         return;
@@ -2150,11 +2124,7 @@ void lightspeed_game::third_cluster_events() {
 void lightspeed_game::fourth_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     auto seize = [&](int race, int kind) {
         for (const auto e : in_file_order) {
             auto& s = world_.get<star_system_info>(e);
@@ -2620,11 +2590,7 @@ core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
     doc["cluster"] = current_cluster_;
     // The ship: its fittings and damage, where it is between systems, and the system it left.
     {
-        std::vector<entt::entity> in_file_order;
-        for (const auto e : world_.view<star_system_info>())
-            in_file_order.push_back(e);
-        std::sort(in_file_order.begin(), in_file_order.end(),
-                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        const auto in_file_order = systems_in_file_order(world_);
         int from = -1;
         for (std::size_t i = 0; i < in_file_order.size(); ++i)
             if (in_file_order[i] == journey_from_)
@@ -2696,11 +2662,7 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
     auto saved = formats::blank_sav(hs ? 3 : 1);
     saved.cluster = *cluster;
     const auto player = ensure_player(world_);
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world_.view<star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = systems_in_file_order(world_);
     const auto where = world_.get<location>(player).system;
     std::size_t here = 0;
     for (std::size_t i = 0; i < in_file_order.size(); ++i)
@@ -2745,15 +2707,15 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
             for (const auto w : words)
                 formats::set_sav_word(saved, f, k++, w);
         };
-        put(F::first_unknown, {10});
-        put(F::second_unknown, {10});
-        put(F::third_unknown, {200});
         put(F::engine_class, {3});
         put(F::stage, {16});
         put(F::unknown_e, {2});
         put(F::unknown_f, {3});
         put(F::triple, {0, 5, 10});
-        put(F::last_system_state, {1});
+        put(F::last_system_state, {static_cast<std::uint16_t>(current_cluster_)});
+        put(F::first_unknown, {static_cast<std::uint16_t>(space_position_[0])});
+        put(F::second_unknown, {static_cast<std::uint16_t>(space_position_[1])});
+        put(F::third_unknown, {static_cast<std::uint16_t>(space_position_[2])});
         put(F::word_e, {0xFFFF});
         put(F::word_g, {0xFFFF});
         put(F::long_h, {0xFF9C, 0xFFFF});
@@ -2906,11 +2868,7 @@ core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_from(const std::
         fill("space", space_position_);
         ship_adrift_ = it->value("adrift", false);
         const int from = it->value("from", -1);
-        std::vector<entt::entity> in_file_order;
-        for (const auto e : world_.view<star_system_info>())
-            in_file_order.push_back(e);
-        std::sort(in_file_order.begin(), in_file_order.end(),
-                  [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+        const auto in_file_order = systems_in_file_order(world_);
         if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
             journey_from_ = in_file_order[static_cast<std::size_t>(from)];
     }

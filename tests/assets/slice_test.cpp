@@ -1996,11 +1996,7 @@ TEST(lightspeed_slice, the_information_page_shows_the_star_then_the_planets) {
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
     auto& world = game.value()->world();
-    std::vector<entt::entity> in_file_order;
-    for (const auto e : world.view<games::star_system_info>())
-        in_file_order.push_back(e);
-    std::sort(in_file_order.begin(), in_file_order.end(),
-              [](auto a, auto b) { return entt::to_integral(a) < entt::to_integral(b); });
+    const auto in_file_order = games::systems_in_file_order(world);
     const auto first = in_file_order.front();
     auto& info = world.get<games::star_system_info>(first);
     info.race = 0;

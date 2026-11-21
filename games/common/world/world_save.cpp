@@ -38,7 +38,8 @@ save::component_serializers world_serializers() {
                         {"kind", v.kind},
                         {"header_reserved", bytes_to_json(v.header_reserved)},
                         {"header_fields", bytes_to_json(v.header_fields)},
-                        {"trailer", bytes_to_json(v.trailer)}};
+                        {"trailer", bytes_to_json(v.trailer)},
+                        {"index", v.index}};
         },
         [](const json& j, const entity_index&) {
             star_system_info v;
@@ -49,6 +50,7 @@ save::component_serializers world_serializers() {
             v.header_reserved = bytes_from_json<4>(j.at("header_reserved"));
             v.header_fields = bytes_from_json<3>(j.at("header_fields"));
             v.trailer = bytes_from_json<6>(j.at("trailer"));
+            v.index = j.value("index", std::uint16_t{0xFFFF}); // (older saves keep the order they were written in)
             return v;
         });
     s.add<system_deposits>(
