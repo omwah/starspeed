@@ -551,6 +551,22 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     if (ctx.input.pressed("trade.cancel"))
         return press(1);
 
+    if (ctx.input.pressed("ui.select") && !resources_ && !keyed_ && page_->data().buttons.size() >= 10) {
+        // The arrows at the ends of the scroll bars move a list one row.
+        const auto& arrows = page_->data().buttons;
+        for (int k = 6; k < 10; ++k) {
+            const auto& a = arrows[static_cast<std::size_t>(k)].area;
+            if (a.x0 < px && px < a.x1 && a.y0 < py && py < a.y1) {
+                auto& off = k < 8 ? left_offset_ : right_offset_;
+                const int count = static_cast<int>(k < 8 ? left.size() : right.size());
+                if (k % 2 == 0 && off > 0)
+                    --off;
+                if (k % 2 == 1 && count - off >= 7)
+                    ++off;
+                return ui::screen_action::none();
+            }
+        }
+    }
     if (ctx.input.pressed("ui.select")) {
         const int button = button_at(px, py);
         if (button >= 0 && !keyed_)

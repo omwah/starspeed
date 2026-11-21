@@ -505,7 +505,7 @@ stride = 0xF8
 id = "trade.ui.buttons"
 offset = 0x73BE
 count = 1
-stride = 0x3C
+stride = 0xDC
 
 [[blob_table]]
 id = "trade.ui.left_slots"
