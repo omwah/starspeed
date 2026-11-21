@@ -84,4 +84,9 @@ std::array<std::uint16_t, 2> sav_field_shape(original_save::field f, std::uint16
 
 core::result<original_save> parse_sav(core::byte_view file);
 
+/// The bytes of a saved game: its version, the cluster, then the blocks in the order of `field` (those of
+/// Hyperspeed's version 3 included). Fails if the blocks are not the sizes the version has. What `parse_sav`
+/// read, this writes back byte for byte.
+core::result<core::byte_vector> write_sav(const original_save& save);
+
 } // namespace starspeed::formats

@@ -814,6 +814,30 @@ TEST(sav, reads_the_cluster_and_the_blocks_after_it) {
     EXPECT_EQ(save->dword(F::score), 0x0A090807u); // the bytes 7, 8, 9, 10 the sample puts there
 }
 
+TEST(sav, writes_back_what_it_reads) {
+    const auto file = sample_sav();
+    auto save = formats::parse_sav(file);
+    ASSERT_TRUE(save) << save.error().message;
+    auto again = formats::write_sav(*save);
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_EQ(*again, file);
+    // ... and Hyperspeed's version too.
+    bytes hs{3, 0};
+    const auto cluster = formats::write_cluster(sample_cluster());
+    hs.insert(hs.end(), cluster.begin(), cluster.end());
+    using F = formats::original_save;
+    for (std::size_t f = 0; f < F::field_count + F::extra_blocks; ++f) {
+        const auto [size, count] = formats::sav_field_shape(static_cast<F::field>(f), 3);
+        for (std::size_t i = 0; i < std::size_t{size} * count; ++i) hs.push_back(static_cast<std::uint8_t>(f * 7 + i));
+    }
+    auto hs_save = formats::parse_sav(hs);
+    ASSERT_TRUE(hs_save) << hs_save.error().message;
+    EXPECT_EQ(*formats::write_sav(*hs_save), hs);
+    // A block of the wrong size is refused.
+    save->blocks[F::fuel].bytes.pop_back();
+    EXPECT_EQ(formats::write_sav(*save).error().code, errc::invalid);
+}
+
 TEST(sav, rejects_what_is_not_a_saved_game) {
     auto file = sample_sav();
     EXPECT_FALSE(formats::parse_sav({}));

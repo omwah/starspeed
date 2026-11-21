@@ -95,6 +95,30 @@ core::result<original_save> parse_sav(core::byte_view file) {
     return out;
 }
 
+core::result<core::byte_vector> write_sav(const original_save& save) {
+    using core::fail;
+    using core::errc;
+    if (save.version != 1 && save.version != 3)
+        return fail(errc::unsupported, "saved game: cannot write version " + std::to_string(save.version));
+    const std::span<const shape> table = save.version == 3 ? std::span<const shape>(hyperspeed_shapes)
+                                                           : std::span<const shape>(shapes);
+    if (save.blocks.size() != table.size())
+        return fail(errc::invalid, "saved game: a version " + std::to_string(save.version) + " save has " +
+                                       std::to_string(table.size()) + " blocks, not " + std::to_string(save.blocks.size()));
+    core::byte_vector out;
+    out.push_back(static_cast<std::uint8_t>(save.version & 0xff));
+    out.push_back(static_cast<std::uint8_t>(save.version >> 8));
+    const auto cluster = write_cluster(save.cluster);
+    out.insert(out.end(), cluster.begin(), cluster.end());
+    for (std::size_t i = 0; i < table.size(); ++i) {
+        const auto& b = save.blocks[i];
+        if (b.bytes.size() != static_cast<std::size_t>(table[i].size) * table[i].count)
+            return fail(errc::invalid, "saved game: block " + std::to_string(i) + " is not the size the format has");
+        out.insert(out.end(), b.bytes.begin(), b.bytes.end());
+    }
+    return out;
+}
+
 std::uint16_t original_save::word(field f, std::size_t index) const {
     const auto& b = blocks[static_cast<std::size_t>(f)];
     return static_cast<std::uint16_t>(b.bytes[index * 2] | (b.bytes[index * 2 + 1] << 8));
