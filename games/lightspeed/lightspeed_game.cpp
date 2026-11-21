@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
+#include "games/lightspeed/hyperspeed_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"
@@ -2360,6 +2361,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
             // The races take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
             // contacts to be ready to sign).
+            if (action == "race_events" && build_id_.starts_with("hyperspeed")) {
+                hyperspeed_race_events(vars);
+                return nullptr;
+            }
             if (action == "update_treaty:fel" || action == "race_events") {
                 if (current_cluster_ == 1) {
                     race_bytes bytes(vars);

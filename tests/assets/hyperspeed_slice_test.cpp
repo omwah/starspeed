@@ -13,6 +13,7 @@
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/lightspeed/hyperspeed_ending.h"
+#include "games/lightspeed/hyperspeed_events.h"
 
 #include <cstdlib>
 #include <entt/entt.hpp>
@@ -473,4 +474,36 @@ TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
     EXPECT_EQ(lines[2], "(a line of the game)");
     EXPECT_EQ(lines[3], "(a line of the game)");
     EXPECT_EQ(lines[11], "DO NOT ATTACK OTHER HUMANS");
+}
+
+namespace {
+std::string record_name(unsigned offset) {
+    char text[16];
+    std::snprintf(text, sizeof text, "var.%x", offset);
+    return text;
+}
+} // namespace
+
+TEST(hyperspeed_slice, the_races_take_stock_of_the_expedition_when_a_conversation_opens) {
+    using games::lightspeed::hyperspeed_race_events;
+    std::map<std::string, std::int64_t> v;
+    hyperspeed_race_events(v);
+    EXPECT_EQ(v["expedition_stage"], 0);
+    EXPECT_EQ(v[record_name(0x1)], 1); // a standing is kept between 1 and 24
+    // A race already allied is the first stage; talking to the second and third races, the fifth.
+    v[record_name(0x25)] = 1;
+    hyperspeed_race_events(v);
+    EXPECT_EQ(v["conversation_stage"], 1);
+    v[record_name(0x25)] = 0;
+    v[record_name(0x5c)] = 1;
+    hyperspeed_race_events(v);
+    EXPECT_EQ(v["conversation_stage"], 5);
+    EXPECT_EQ(v["fel_contact_stage"], 0);
+    // The one-time events in the table are used up: they raise a standing once and are cleared.
+    v[record_name(0x349)] = 1;
+    hyperspeed_race_events(v);
+    EXPECT_EQ(v[record_name(0x1)], 7);
+    EXPECT_EQ(v[record_name(0x349)], 0);
+    hyperspeed_race_events(v);
+    EXPECT_EQ(v[record_name(0x1)], 7);
 }
