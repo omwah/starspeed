@@ -13,14 +13,19 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "systems.free.10",
      "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": "<",
-     "value": 18
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s21"
@@ -33,14 +38,24 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "systems.free.10",
      "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
      "value": 18
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
     }
    ],
    "state": "s22"
@@ -53,14 +68,19 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
-     "op": ">=",
+     "var": "systems.free.10",
+     "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": "<",
-     "value": 20
+     "value": 18
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s19"
@@ -73,17 +93,262 @@
      "value": 1
     },
     {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 24
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s22"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 20
+    },
+    {
      "var": "race.12.f0d",
      "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s19"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": ">=",
      "value": 20
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 24
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
     }
    ],
    "state": "s22"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 24
+    }
+   ],
+   "state": "s22"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.24.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.24.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 13
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 19
+    }
+   ],
+   "state": "s6"
   },
   {
    "when": [
@@ -9033,12 +9298,14 @@
   "s97": {
    "switch": [
     {
-     "target": "$previous"
+     "target": "$end"
     }
    ],
-   "actions": [
-    "undecoded:s97",
-    "trade"
+   "on_enter": [
+    {
+     "var": "hs_fight_phase",
+     "set": 2
+    }
    ]
   },
   "s98": {
@@ -9071,14 +9338,19 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "systems.free.10",
      "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": "<",
-     "value": 18
+     "value": 13
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
     }
    ],
    "effects": [
@@ -9096,14 +9368,24 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "systems.free.10",
      "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
      "value": 18
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
     }
    ],
    "effects": [
@@ -9121,14 +9403,19 @@
      "value": 1
     },
     {
-     "var": "race.12.f0d",
-     "op": ">=",
+     "var": "systems.free.10",
+     "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": "<",
-     "value": 20
+     "value": 18
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
     }
    ],
    "effects": [
@@ -9146,14 +9433,174 @@
      "value": 1
     },
     {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 24
+    },
+    {
+     "var": "race.12.f0d",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 18
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 20
+    },
+    {
      "var": "race.12.f0d",
      "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
      "value": 1
     },
     {
      "var": "race.12.standing",
      "op": ">=",
      "value": 20
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 24
+    },
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 24
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "systems.free.10",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": ">=",
+     "value": 19
     }
    ],
    "effects": [
