@@ -60,7 +60,27 @@
     {
      "var": "race.2.standing",
      "op": "<",
-     "value": 13
+     "value": 12
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": "==",
+     "value": 12
     }
    ],
    "state": "s3"
@@ -81,9 +101,34 @@
      "var": "race.2.standing",
      "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 19
     }
    ],
    "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 19
+    }
+   ],
+   "state": "s5"
   },
   {
    "when": [
@@ -3020,7 +3065,36 @@
     {
      "var": "race.2.standing",
      "op": "<",
-     "value": 13
+     "value": 12
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.2.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": "==",
+     "value": 12
     }
    ],
    "effects": [
@@ -3050,6 +3124,40 @@
      "var": "race.2.standing",
      "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.2.contacts",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 2
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 19
     }
    ],
    "effects": [
