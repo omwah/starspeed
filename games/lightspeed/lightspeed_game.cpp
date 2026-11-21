@@ -2326,6 +2326,48 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
             }
             continue;
         }
+        if (name == "ship.parts") {
+            // How many of the ship's armour and engine parts are carried and not fitted (the original counts
+            // the third table's twelve and the fifth's thirteen places, the latter running past its seven).
+            std::int64_t count = 0;
+            for (std::size_t i = 0; i < 12; ++i)
+                if (player_ship_.raw[66 + i] != 0 && player_ship_.raw[66 + 26 + i] == 0)
+                    ++count;
+            for (std::size_t i = 0; i < 13; ++i) {
+                const auto present = 146 + i < player_ship_.raw.size() ? player_ship_.raw[146 + i] : 0;
+                const auto fitted = 160 + i < player_ship_.raw.size() ? player_ship_.raw[160 + i] : 0;
+                if (present != 0 && fitted == 0)
+                    ++count;
+            }
+            vars[name] = count;
+            continue;
+        }
+        if (name == "ship.kept" || name == "ship.cleared") {
+            // What the ship carries that is not fitted, with its spares: the original counts, in each of five
+            // tables (of 10, 12, 13, 13 and 7 items), a present byte whose fitted byte is clear, and adds the
+            // spares' words. Taking the parts off for a refit (a conversation does) clears the third and fifth
+            // tables and four of the spares; `ship.cleared` is what that takes away, `ship.kept` the rest.
+            struct table {
+                std::size_t at, fitted_at, count;
+                bool cleared;
+            };
+            constexpr table tables[] = {{0, 20, 10, false}, {30, 24, 12, false}, {66, 26, 13, true},
+                                        {106, 26, 13, false}, {146, 14, 7, true}};
+            const bool want_cleared = name == "ship.cleared";
+            std::int64_t count = 0;
+            for (const auto& t : tables)
+                if (t.cleared == want_cleared)
+                    for (std::size_t i = 0; i < t.count; ++i)
+                        if (player_ship_.raw[t.at + i] != 0 && player_ship_.raw[t.at + t.fitted_at + i] == 0)
+                            ++count;
+            for (std::size_t k = 0; k < player_ship_.spares.size(); ++k) {
+                const bool cleared = k == 3 || k == 8 || k == 14 || k == 25;
+                if (cleared == want_cleared)
+                    count += player_ship_.spares[k];
+            }
+            vars[name] = count;
+            continue;
+        }
         if (!name.starts_with(prefix))
             continue;
         std::vector<int> races;
