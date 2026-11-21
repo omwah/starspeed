@@ -31,7 +31,7 @@ constexpr unsigned race_counter(int race, unsigned index) {
 }
 
 /// What a new game starts the races at: each one's standing.
-void start_races(race_bytes& bytes);
+void start_races(race_bytes& bytes, bool hyperspeed = false);
 
 /// A won fight against a race, of this level (0 and 1 the fights at a home world's and a colony's
 /// base, 2 and 3 in space): the race has had another encounter, its contacts since are forgotten,

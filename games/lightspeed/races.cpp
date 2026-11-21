@@ -22,13 +22,20 @@ void race_bytes::set(unsigned address, int value) {
     (*vars_)[name_of(address)] = value & 0xFF;
 }
 
-void start_races(race_bytes& b) {
+void start_races(race_bytes& b, bool hyperspeed) {
     // The first byte after each record's start is its standing.
     static constexpr struct { int race, standing; } starts[] = {
         {2, 0xf}, {3, 0x12}, {4, 0},    {5, 0xc},  {6, 0},   {7, 0},   {8, 4}, {9, 0},
         {10, 0},  {11, 0},   {12, 0x10}, {13, 0xc}, {14, 9}, {15, 2}, {16, 0}, {17, 0}, {18, 0x18}};
     for (const auto& s : starts)
         b.set(race_record(s.race, 1), s.standing);
+    if (!hyperspeed)
+        return;
+    // Hyperspeed's twelve more races (19 to 30), the last with a second byte set.
+    static constexpr int more[] = {0, 0, 0, 6, 8, 0, 12, 1, 12, 0, 8, 9};
+    for (int k = 0; k < 12; ++k)
+        b.set(race_record(19 + k, 1), more[k]);
+    b.set(race_record(27, 15), 2);
 }
 
 void count_fight(race_bytes& b, int race, int level, bool counts_kill) {

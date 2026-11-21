@@ -1227,7 +1227,7 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     auto& vars = world_.get<variables>(player).values;
     {
         race_bytes bytes(vars);
-        start_races(bytes);
+        start_races(bytes, build_id_.starts_with("hyperspeed"));
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
@@ -2685,6 +2685,38 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
         if (g == F::ship_group_2 || g == F::ship_group_3)
             ++at;
     }
+    {   // What a new game of the original holds in the blocks this game does not keep (the same for every cluster).
+        const auto put = [&](F::field f, std::initializer_list<std::uint16_t> words) {
+            std::size_t k = 0;
+            for (const auto w : words)
+                formats::set_sav_word(saved, f, k++, w);
+        };
+        put(F::first_unknown, {10});
+        put(F::second_unknown, {10});
+        put(F::third_unknown, {200});
+        put(F::engine_class, {3});
+        put(F::stage, {16});
+        put(F::unknown_e, {2});
+        put(F::unknown_f, {3});
+        put(F::triple, {0, 5, 10});
+        put(F::last_system_state, {1});
+        put(F::word_e, {0xFFFF});
+        put(F::word_g, {0xFFFF});
+        put(F::long_h, {0xFF9C, 0xFFFF});
+        if (hs) {
+            put(F::hold_a, {5, 5, 5, 2, 2, 2, 7, 7, 7, 6, 6, 4});
+            put(F::hold_b, {5, 5, 5, 5, 3, 3, 3, 3, 6, 6, 6, 6, 8});
+            put(F::hold_c, {9, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2});
+            put(F::hold_d, {6, 6, 4, 7, 0, 2, 5});
+            put(F::hold_e, {0, 0, 4, 4, 1, 1, 1, 1, 7, 7});
+            const std::uint8_t more[10][4] = {{2, 1, 1, 4}, {0, 0, 0, 0}, {7, 6, 1, 0}, {0, 0, 0, 0}, {4, 3, 4, 2},
+                                              {0, 0, 0, 0}, {2, 1, 1, 0}, {0, 0, 0, 0}, {2, 2, 2, 2}, {0, 0, 0, 0}};
+            for (std::size_t k = 0; k < 10; ++k) {
+                auto& b = saved.blocks[F::field_count + k].bytes;
+                std::copy(more[k], more[k] + b.size(), b.begin());
+            }
+        }
+    }
     auto bytes = formats::write_sav(saved);
     if (!bytes)
         return std::unexpected(bytes.error());
@@ -2742,7 +2774,7 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
     // (the treaty is the eighth).
     race_bytes record_bytes(vars);
-    start_races(record_bytes);
+    start_races(record_bytes, saved->version == 3);
     const std::size_t race_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more races)
     for (std::size_t r = 0; r < race_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
