@@ -2,9 +2,12 @@
 
 #include "content/content.h"
 #include "games/common/trade/trade.h"
+#include "games/common/trade/trade_components.h"
+#include "games/common/ui/screen.h"
 #include "render/renderer.h"
 
 #include <array>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -71,6 +74,35 @@ private:
     void draw_lists(render::renderer& r, const state& s) const;
     void draw_value_bar(render::renderer& r, const state& s) const;
     void draw_table(render::renderer& r, const state& s) const;
+};
+
+/// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
+/// table, a button to settle, clear or leave) or with the keys (the arrows pick an item, select puts it on
+/// the table; accept, cancel and back do what the buttons do). The engine-room and value views of the
+/// original are not here.
+class original_trade_screen final : public ui::screen {
+public:
+    original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
+                          const trade::price_row& prices, trade::ship_cargo& cargo,
+                          std::function<void(const trade::deal&)> on_deal = nullptr);
+
+    ui::screen_action update(ui::screen_context& ctx) override;
+    void draw(ui::screen_context& ctx) override;
+    const trade::session& session() const { return session_; }
+
+private:
+    int row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
+    int button_at(int x, int y) const;
+    ui::screen_action press(int button);
+
+    std::shared_ptr<const trade_page> page_;
+    std::string race_;
+    trade::ship_cargo* cargo_;
+    trade::session session_;
+    std::function<void(const trade::deal&)> on_deal_;
+    bool right_ = false, keyed_ = false;
+    int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
+    int hover_left_ = -1, hover_right_ = -1;
 };
 
 } // namespace starspeed::games::screens

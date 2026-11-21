@@ -216,6 +216,7 @@ private:
     std::shared_ptr<const content::image> backdrop_;
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
+    std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
     std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
     void load_trade_page(const content::game_content& content);
     std::shared_ptr<const flight::flight_math> flight_math_;

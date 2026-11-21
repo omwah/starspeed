@@ -31,7 +31,7 @@ content::image slice(const content::image& from, int x, int y, int w, int h) {
 }
 
 /// The original's formats take up to two numbers: "%d", "%2d", "%02d" among other words.
-std::string format(const std::string& pattern, int a, int b) {
+std::string fill_format(const std::string& pattern, int a, int b) {
     std::string out;
     int next = 0;
     for (std::size_t i = 0; i < pattern.size(); ++i) {
@@ -106,7 +106,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const auto& slot = assets_.left_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, pictures_[static_cast<std::size_t>(assets_.item_picture[static_cast<std::size_t>(item)])]);
         put_text(slot.x0 + 0x17, slot.y0 + 5,
-                 format(assets_.count_format, s.session->available(item), s.session->prices().buys[static_cast<std::size_t>(item)]));
+                 fill_format(assets_.count_format, s.session->available(item), s.session->prices().buys[static_cast<std::size_t>(item)]));
     }
     const auto right = right_items(*s.session);
     r.fill_rect(v, replace0, {0x101, 10, 0x31, 0x69});
@@ -116,7 +116,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const int item = right[i];
         const auto& slot = assets_.right_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, pictures_[static_cast<std::size_t>(assets_.item_picture[static_cast<std::size_t>(item)])]);
-        put_text(slot.x0 + 0x17, slot.y0 + 5, format(assets_.price_format, s.session->prices().sells[static_cast<std::size_t>(item)], 0));
+        put_text(slot.x0 + 0x17, slot.y0 + 5, fill_format(assets_.price_format, s.session->prices().sells[static_cast<std::size_t>(item)], 0));
     }
 }
 
@@ -201,12 +201,165 @@ void trade_page::draw(render::renderer& r, const state& s) const {
         r.line(v, box, x1, y1, x1, y0);
         r.line(v, box, x1, y0, x0, y0);
     }
+    if (s.hovered_right >= 0 && s.hovered_right < list_rows) {
+        const auto& slot = assets_.right_slots[static_cast<std::size_t>(s.hovered_right)];
+        const render::pen box{0xc, render::color_op::replace};
+        const int x0 = slot.x0 - 1, y0 = slot.y0 - 1, x1 = slot.x0 + 0x13, y1 = slot.y0 + 0x10;
+        r.line(v, box, x0, y0, x0, y1);
+        r.line(v, box, x0, y1, x1, y1);
+        r.line(v, box, x1, y1, x1, y0);
+        r.line(v, box, x1, y0, x0, y0);
+    }
     if (!s.caption.empty()) {
         render::text_style cs;
         cs.fg = text_colour;
         r.draw_text(v, assets_.label_font, cs, (0x13a - r.text_width(assets_.label_font, s.caption)) / 2, 0x7f, s.caption);
     }
     (void)left;
+}
+
+} // namespace starspeed::games::screens
+
+namespace starspeed::games::screens {
+
+original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
+                                             const trade::price_row& prices, trade::ship_cargo& cargo,
+                                             std::function<void(const trade::deal&)> on_deal)
+    : page_(std::move(page)), race_(std::move(race)), cargo_(&cargo),
+      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)) {}
+
+int original_trade_screen::row_at(const std::vector<trade_page::cut>& slots, int x, int y) const {
+    // (The original's tests are strict: the border pixels belong to no row.)
+    for (std::size_t i = 0; i < slots.size() && i < 6; ++i)
+        if (slots[i].x0 < x && x < slots[i].x1 && slots[i].y0 < y && y < slots[i].y1)
+            return static_cast<int>(i);
+    return -1;
+}
+
+int original_trade_screen::button_at(int x, int y) const {
+    const auto& buttons = page_->data().buttons;
+    for (std::size_t i = 0; i < buttons.size() && i < 5; ++i)
+        if (buttons[i].area.x0 < x && x < buttons[i].area.x1 && buttons[i].area.y0 < y && y < buttons[i].area.y1)
+            return static_cast<int>(i);
+    return -1;
+}
+
+ui::screen_action original_trade_screen::press(int button) {
+    switch (button) {
+    case 0: {
+        const auto d = session_.accept(trade::category::components);
+        if (d.accepted) {
+            cargo_->goods = session_.committed();
+            cargo_->fuel = session_.fuel_level();
+            if (on_deal_)
+                on_deal_(d);
+        }
+        break;
+    }
+    case 1:
+        session_.cancel(trade::category::components);
+        break;
+    case 4:
+        return ui::screen_action::pop();
+    default:
+        break; // (the engine room and the values are not here)
+    }
+    return ui::screen_action::none();
+}
+
+ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
+    const auto left = trade_page::left_items(session_);
+    const auto right = trade_page::right_items(session_);
+    auto clamp_offset = [](int& offset, std::size_t count) {
+        offset = std::clamp(offset, 0, std::max(static_cast<int>(count) - list_rows, 0));
+    };
+    clamp_offset(left_offset_, left.size());
+    clamp_offset(right_offset_, right.size());
+    const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
+    const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
+    hover_left_ = row_at(page_->data().left_slots, px, py);
+    hover_right_ = row_at(page_->data().right_slots, px, py);
+    if (moved)
+        keyed_ = false;
+
+    if (ctx.input.pressed("ui.back"))
+        return ui::screen_action::pop();
+    // The keys: left and right change list, up and down walk it.
+    auto& items = right_ ? right : left;
+    if (ctx.input.pressed("ui.left"))
+        right_ = false, cursor_ = 0, keyed_ = true;
+    if (ctx.input.pressed("ui.right"))
+        right_ = true, cursor_ = 0, keyed_ = true;
+    if (ctx.input.pressed("ui.up") && cursor_ > 0)
+        --cursor_, keyed_ = true;
+    if (ctx.input.pressed("ui.down") && cursor_ + 1 < static_cast<int>(items.size()))
+        ++cursor_, keyed_ = true;
+    if (!items.empty())
+        cursor_ = std::clamp(cursor_, 0, static_cast<int>(items.size()) - 1);
+    auto& offset = right_ ? right_offset_ : left_offset_;
+    if (cursor_ < offset)
+        offset = cursor_;
+    if (cursor_ >= offset + list_rows)
+        offset = cursor_ - list_rows + 1;
+    if (ctx.input.pressed("trade.accept"))
+        return press(0);
+    if (ctx.input.pressed("trade.cancel"))
+        return press(1);
+
+    if (ctx.input.pressed("ui.select")) {
+        const int button = button_at(px, py);
+        if (button >= 0 && !keyed_)
+            return press(button);
+        const auto put = [&](const std::vector<int>& list, int offset_now, int row, bool asking) {
+            const auto at = static_cast<std::size_t>(offset_now + row);
+            if (row < 0 || at >= list.size()) {
+                ctx.play(0x1b);
+                return;
+            }
+            const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
+            ctx.play(result == trade::status::ok ? 0x1a : 0x1b);
+        };
+        if (!keyed_ && hover_left_ >= 0)
+            put(left, left_offset_, hover_left_, false);
+        else if (!keyed_ && hover_right_ >= 0)
+            put(right, right_offset_, hover_right_, true);
+        else if (keyed_)
+            put(items, 0, cursor_, right_);
+    }
+    return ui::screen_action::none();
+}
+
+void original_trade_screen::draw(ui::screen_context& ctx) {
+    ctx.renderer.set_palette(0, page_->palette().colors);
+    trade_page::state st;
+    st.session = &session_;
+    st.race_name = race_;
+    const auto& prices = session_.prices();
+    for (int i = trade::first_resource; i < trade::item_count; ++i)
+        st.deals_in_resources = st.deals_in_resources || prices.sells[static_cast<std::size_t>(i)] != 0 ||
+                                prices.buys[static_cast<std::size_t>(i)] != 0;
+    st.left_offset = left_offset_;
+    st.right_offset = right_offset_;
+    const auto left = trade_page::left_items(session_);
+    const auto right = trade_page::right_items(session_);
+    int shown_item = -1;
+    if (keyed_) {
+        const auto& list = right_ ? right : left;
+        const int offset = right_ ? right_offset_ : left_offset_;
+        if (cursor_ < static_cast<int>(list.size())) {
+            (right_ ? st.hovered_right : st.hovered_left) = cursor_ - offset;
+            shown_item = list[static_cast<std::size_t>(cursor_)];
+        }
+    } else if (hover_left_ >= 0 && left_offset_ + hover_left_ < static_cast<int>(left.size())) {
+        st.hovered_left = hover_left_;
+        shown_item = left[static_cast<std::size_t>(left_offset_ + hover_left_)];
+    } else if (hover_right_ >= 0 && right_offset_ + hover_right_ < static_cast<int>(right.size())) {
+        st.hovered_right = hover_right_;
+        shown_item = right[static_cast<std::size_t>(right_offset_ + hover_right_)];
+    }
+    if (shown_item >= 0 && static_cast<std::size_t>(shown_item) < page_->data().item_names.size())
+        st.caption = page_->data().item_names[static_cast<std::size_t>(shown_item)];
+    page_->draw(ctx.renderer, st);
 }
 
 } // namespace starspeed::games::screens

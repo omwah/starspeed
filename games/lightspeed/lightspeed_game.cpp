@@ -2625,12 +2625,19 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
     if (!world_.all_of<trade::ship_cargo>(player))
         world_.emplace<trade::ship_cargo>(player,
                                           trade::ship_cargo{starting_goods_, trade::full_fuel});
+    const auto on_deal = [this](const trade::deal&) {
+        auto& vars = world_.get<variables>(ensure_player(world_)).values;
+        ++vars["trade.deals"];
+    };
+    // The original's page when the program has it; otherwise the slice's own.
+    if (trade_ui_) {
+        if (!trade_page_)
+            trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
+        return std::make_unique<screens::original_trade_screen>(
+            trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
+    }
     return std::make_unique<screens::trade_screen>(
-        strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player),
-        [this](const trade::deal&) {
-            auto& vars = world_.get<variables>(ensure_player(world_)).values;
-            ++vars["trade.deals"];
-        });
+        strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
 }
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
