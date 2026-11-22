@@ -39,6 +39,14 @@ int session::offered_units(int item) const {
     return static_cast<int>(std::count(list.begin(), list.end(), item));
 }
 
+void session::set_holdings(const holdings& player) {
+    player_ = player;
+    for (auto* t : {&components_, &resources_})
+        for (std::size_t i = t->offered.size(); i-- > 0;)
+            if (offered_units(t->offered[i]) > player_.count(t->offered[i]))
+                t->offered.erase(t->offered.begin() + static_cast<std::ptrdiff_t>(i));
+}
+
 int session::available(int item) const {
     if (item < 0 || item >= item_count || item == fuel_item)
         return 0;

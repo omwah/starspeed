@@ -501,8 +501,7 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     if (engine_open_) {
         // Back from the engine room: what the ship holds may have changed (the table is cleared).
         engine_open_ = false;
-        const auto prices = session_.prices();
-        session_ = trade::session(prices, cargo_->goods, cargo_->fuel);
+        session_.set_holdings(cargo_->goods);
     }
     auto resource_items = [&](bool selling) {
         std::vector<int> out;

@@ -84,6 +84,9 @@ public:
     /// The player's holdings as committed (before what is on the table).
     const holdings& committed() const { return player_; }
     int fuel_level() const { return fuel_; }
+    /// The holdings changed away from the table (parts fitted or taken off): the table stays, less any offered
+    /// item the ship no longer has.
+    void set_holdings(const holdings& player);
 
     /// Units of `item` the player could still put on the table.
     int available(int item) const;
