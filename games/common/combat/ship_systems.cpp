@@ -34,6 +34,25 @@ ship_systems::ship_systems(std::span<const std::uint8_t> fitting,
     refresh();
 }
 
+std::uint8_t& ship_systems::fitted_at(int g, int i) {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].fitted + i));
+}
+std::uint8_t& ship_systems::working_at(int g, int i) {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].working + i));
+}
+std::uint8_t& ship_systems::stamp_at(int g, int i) {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].stamp + i));
+}
+std::uint8_t ship_systems::fitted_at(int g, int i) const {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].fitted + i));
+}
+std::uint8_t ship_systems::working_at(int g, int i) const {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].working + i));
+}
+std::uint8_t ship_systems::stamp_at(int g, int i) const {
+    return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].stamp + i));
+}
+
 void ship_systems::refresh() {
     // What is working starts as a copy of what is fitted...
     for (int g = 0; g < group_count; ++g)

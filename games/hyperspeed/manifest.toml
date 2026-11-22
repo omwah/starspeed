@@ -419,6 +419,57 @@ offset = 0x62C0
 count = 1
 stride = 0x42
 
+# The engine room of the original (the ship's fittings laid out over a circuit board): the picture and the two sheets
+# the pieces come from, where each piece is cut from its sheet (rectangles of four words), the lists of frames the
+# pieces animate through, which place each cell of the spares' rows is drawn at and the places themselves.
+[[blob_table]]
+id = "engine.ui.backdrop"
+offset = 0x6519
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "engine.ui.sheet_a"
+offset = 0x5788
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "engine.ui.sheet_b"
+offset = 0x57A1
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "engine.ui.rects_a"
+offset = 0x5D20
+count = 1
+stride = 0x2B8
+
+[[blob_table]]
+id = "engine.ui.rects_b"
+offset = 0x5FD8
+count = 1
+stride = 0xA0
+
+[[blob_table]]
+id = "engine.ui.frames"
+offset = 0x60BE
+count = 1
+stride = 0x1F4
+
+[[blob_table]]
+id = "engine.ui.cells"
+offset = 0x6302
+count = 1
+stride = 0x21
+
+[[blob_table]]
+id = "engine.ui.places"
+offset = 0x5C00
+count = 1
+stride = 0x120
+
 [[blob_table]]
 id = "ending.picture"
 offset = 0x85C2

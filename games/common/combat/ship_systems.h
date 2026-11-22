@@ -53,6 +53,14 @@ public:
     std::int16_t armour() const { return spares[10]; }
     std::array<std::uint8_t, pick_entries> picks{};
 
+    /// The three arrays of a group (0..4), slot by slot: what is fitted, what is working, and when it was last hit.
+    std::uint8_t& fitted_at(int group, int slot);
+    std::uint8_t& working_at(int group, int slot);
+    std::uint8_t& stamp_at(int group, int slot);
+    std::uint8_t fitted_at(int group, int slot) const;
+    std::uint8_t working_at(int group, int slot) const;
+    std::uint8_t stamp_at(int group, int slot) const;
+
     /// The byte at a data-segment address in the block.
     std::uint8_t& at(std::uint16_t address) {
         return raw[static_cast<std::size_t>(address - base)];

@@ -164,6 +164,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     }
     g->load_ship_assets(*content);
     g->load_trade_page(*content);
+    g->load_engine_room(*content);
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
     survey::add_mining_serializer(g->serializers_);
@@ -278,6 +279,60 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
         return;
     }
     trade_ui_ = std::move(a);
+}
+
+/// The original's engine room: its picture and sheets, where each piece is cut from, and the lists of frames.
+void lightspeed_game::load_engine_room(const content::game_content& content) {
+    auto blob = [&](const char* id) -> const core::byte_vector* {
+        const auto it = content.blobs.find(id);
+        return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
+    };
+    auto text = [&](const char* id) {
+        std::string out;
+        if (const auto* b = blob(id))
+            for (const auto c : *b) {
+                if (c == 0)
+                    break;
+                out.push_back(static_cast<char>(c));
+            }
+        return out;
+    };
+    for (const auto* id : {"engine.ui.rects_a", "engine.ui.rects_b", "engine.ui.frames", "engine.ui.cells", "engine.ui.places"})
+        if (!blob(id))
+            return;
+    auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
+        if (name.empty())
+            return nullptr;
+        auto bytes = files_->read(name);
+        if (!bytes)
+            return nullptr;
+        auto image = formats::load_pic_image(*bytes);
+        return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
+    };
+    screens::engine_room::assets a;
+    a.backdrop = load_picture(text("engine.ui.backdrop"));
+    a.sheet_a = load_picture(text("engine.ui.sheet_a"));
+    a.sheet_b = load_picture(text("engine.ui.sheet_b"));
+    if (!a.backdrop || !a.sheet_a || !a.sheet_b || !a.backdrop->pal)
+        return;
+    a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
+    for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
+        a.palette.colors[static_cast<std::size_t>(i)] = a.backdrop->pal->colors[static_cast<std::size_t>(i)];
+    const auto cuts = [&](const char* id) {
+        std::vector<screens::engine_room::cut> out;
+        const auto& b = *blob(id);
+        for (std::size_t i = 0; i + 7 < b.size(); i += 8) {
+            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>(b[i + k] | b[i + k + 1] << 8); };
+            out.push_back({w(0), w(2), w(4), w(6)});
+        }
+        return out;
+    };
+    a.rects_a = cuts("engine.ui.rects_a");
+    a.rects_b = cuts("engine.ui.rects_b");
+    a.frames.assign(blob("engine.ui.frames")->begin(), blob("engine.ui.frames")->end());
+    a.cells.assign(blob("engine.ui.cells")->begin(), blob("engine.ui.cells")->end());
+    a.places.assign(blob("engine.ui.places")->begin(), blob("engine.ui.places")->end());
+    engine_ui_ = std::move(a);
 }
 
 /// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.
@@ -2658,9 +2713,16 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
             }
             return out;
         };
+        std::function<std::unique_ptr<ui::screen>()> engine;
+        if (engine_ui_)
+            engine = [this]() -> std::unique_ptr<ui::screen> {
+                if (!engine_room_)
+                    engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
+                return std::make_unique<screens::engine_room_screen>(engine_room_, player_ship_);
+            };
         return std::make_unique<screens::original_trade_screen>(
             trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
-            known, row);
+            known, row, engine);
     }
     return std::make_unique<screens::trade_screen>(
         strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);

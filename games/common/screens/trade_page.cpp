@@ -362,9 +362,11 @@ namespace starspeed::games::screens {
 original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
                                              const trade::price_row& prices, trade::ship_cargo& cargo,
                                              std::function<void(const trade::deal&)> on_deal,
-                                             std::function<std::vector<known_race>()> known, int row)
+                                             std::function<std::vector<known_race>()> known, int row,
+                                             std::function<std::unique_ptr<ui::screen>()> engine)
     : page_(std::move(page)), race_(std::move(race)), cargo_(&cargo),
-      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)), known_(std::move(known)), row_(row) {}
+      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)), known_(std::move(known)), row_(row),
+      engine_(std::move(engine)) {}
 
 namespace {
 bool deals_in_resources(const trade::price_row& p) {
@@ -457,13 +459,15 @@ ui::screen_action original_trade_screen::press(int button) {
             open_values(false);
             return ui::screen_action::none();
         }
-        if (button == 3)
-            return ui::screen_action::none(); // (the engine room is not here)
+        if (button == 3 && engine_)
+            return ui::screen_action::push(engine_());
     } else if (button == 3) {
         open_values(false);
         return ui::screen_action::none();
     } else if (button == 2) {
-        return ui::screen_action::none(); // (the engine room is not here)
+        if (engine_)
+            return ui::screen_action::push(engine_());
+        return ui::screen_action::none();
     }
     switch (button) {
     case 0: {
