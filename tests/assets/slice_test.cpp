@@ -1519,6 +1519,9 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         std::ifstream f3(out3, std::ios::binary);
         const std::vector<std::uint8_t> bytes3((std::istreambuf_iterator<char>(f3)), std::istreambuf_iterator<char>());
         EXPECT_EQ(bytes3, bytes);
+        // (STARSPEED_KEEP_SAV=file keeps the written file, for another program to read.)
+        if (const char* keep = std::getenv("STARSPEED_KEEP_SAV"))
+            fs::copy_file(out, keep, fs::copy_options::overwrite_existing);
     }
 
     // A file that is not one is refused.
