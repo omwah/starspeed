@@ -325,12 +325,18 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
         }
         // A place that is lit up cannot be filled.
         for (std::size_t f = 0; f < an.flash.size(); ++f)
-            if (an.flash[f] != 0 && flash_slot(static_cast<int>(f)) == std::pair{hit.group, hit.slot})
+            if (an.flash[f] != 0 && flash_slot(static_cast<int>(f)) == std::pair{hit.group, hit.slot}) {
+                ship.refresh();
                 return 0;
+            }
         const int row = an.row[std::min<std::size_t>(column, spare_columns - 2)];
         auto& spare = ship.spares[static_cast<std::size_t>(row) * spare_columns + column];
-        if (spare == 0)
+        if (spare == 0) {
+            if (ship.stamp_at(hit.group, hit.slot) == 1)
+                ship.stamp_at(hit.group, hit.slot) = 0;
+            ship.refresh();
             return 0x1b;
+        }
         --spare;
         ++ship.kind_counts[column];
         fitted = static_cast<std::uint8_t>(row + 1);
