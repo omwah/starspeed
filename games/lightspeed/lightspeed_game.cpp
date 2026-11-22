@@ -2838,6 +2838,7 @@ core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
         ship["raw"] = std::vector<int>(player_ship_.raw.begin(), player_ship_.raw.end());
         ship["kinds"] = std::vector<int>(player_ship_.kind_counts.begin(), player_ship_.kind_counts.end());
         ship["spares"] = std::vector<int>(player_ship_.spares.begin(), player_ship_.spares.end());
+        ship["flash"] = std::vector<int>(player_ship_.flash.begin(), player_ship_.flash.end());
         ship["space"] = std::vector<int>(space_position_.begin(), space_position_.end());
         ship["adrift"] = ship_adrift_;
         ship["from"] = from;
@@ -3137,6 +3138,7 @@ core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_from(const std::
         fill("raw", player_ship_.raw);
         fill("kinds", player_ship_.kind_counts);
         fill("spares", player_ship_.spares);
+        fill("flash", player_ship_.flash);
         fill("space", space_position_);
         ship_adrift_ = it->value("adrift", false);
         const int from = it->value("from", -1);

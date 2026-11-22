@@ -2016,9 +2016,22 @@ TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_syste
     ASSERT_TRUE(doc.contains("ship"));
     EXPECT_EQ(doc["ship"]["space"].size(), 3u);
     EXPECT_FALSE(doc["ship"]["raw"].empty());
+    ASSERT_EQ(doc["ship"]["flash"].size(), 8u);
+    {   // The engine room's lit places are kept: one lit in the file comes out lit in the original's format.
+        auto edited = doc;
+        edited["ship"]["flash"][2] = 3;
+        std::ofstream(game.value()->save_path()) << edited.dump();
+    }
     auto again = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(again);
-    EXPECT_TRUE(again.value()->load_game());
+    ASSERT_TRUE(again.value()->load_game());
+    const fs::path out = save_dir / "LIT.SAV";
+    ASSERT_TRUE(again.value()->export_original_save(out));
+    std::ifstream f(out, std::ios::binary);
+    const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    auto parsed = formats::parse_sav(bytes);
+    ASSERT_TRUE(parsed);
+    EXPECT_EQ(parsed->word(formats::original_save::eight_words, 2), 3);
 }
 
 // The information page of the first system made an empty one of the planet class 1, as the original's
