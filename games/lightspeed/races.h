@@ -13,6 +13,8 @@ public:
     explicit race_bytes(std::map<std::string, std::int64_t>& vars) : vars_(&vars) {}
     /// The byte at an address as a signed number (the original's arithmetic on them is signed).
     int get(unsigned address) const;
+    /// Whether the byte has been given a value.
+    bool has(unsigned address) const;
     void set(unsigned address, int value);
     void add(unsigned address, int delta) { set(address, get(address) + delta); }
 

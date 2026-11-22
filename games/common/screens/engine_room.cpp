@@ -363,7 +363,10 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
 
 engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
                                        std::function<void()> on_leave)
-    : room_(std::move(room)), ship_(&ship), on_leave_(std::move(on_leave)), animation_(room_->start()) {}
+    : room_(std::move(room)), ship_(&ship), on_leave_(std::move(on_leave)), animation_(room_->start()) {
+    for (std::size_t i = 0; i < animation_.flash.size(); ++i)
+        animation_.flash[i] = ship.flash[i];
+}
 
 ui::screen_action engine_room_screen::leave() {
     if (on_leave_)

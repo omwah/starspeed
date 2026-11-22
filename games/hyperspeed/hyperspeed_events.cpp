@@ -1,4 +1,4 @@
-#include "games/lightspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_events.h"
 
 #include <algorithm>
 #include <cstdio>

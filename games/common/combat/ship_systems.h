@@ -49,6 +49,8 @@ public:
     std::array<std::uint8_t, length> raw{};
     std::array<std::uint8_t, kinds> kind_counts{};
     std::array<std::int16_t, spare_cells> spares{};
+    /// The engine room's eight places that can be lit up (0: plain), as a saved game of the original keeps them.
+    std::array<std::int16_t, 8> flash{};
     std::int16_t& armour() { return spares[10]; }
     std::int16_t armour() const { return spares[10]; }
     std::array<std::uint8_t, pick_entries> picks{};

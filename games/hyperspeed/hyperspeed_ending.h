@@ -1,7 +1,7 @@
 #pragma once
 
 #include "games/lightspeed/ending_text.h"
-#include "games/lightspeed/hyperspeed_rating.h"
+#include "games/hyperspeed/hyperspeed_rating.h"
 
 #include <array>
 #include <cstdint>

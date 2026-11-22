@@ -1426,6 +1426,16 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put + 2 * 29 + 8] = 1; // a treaty with race 4
         if (f == F::resource_counts)
             file[file.size() - put] = 7;
+        if (f == F::race_records_b)
+            file[file.size() - put + 23 * 3 + 5] = 9; // what the ship has done to race 5
+        if (f == F::byte_e)
+            file[file.size() - put] = 4;              // a standing the conversations read (0x0)
+        if (f == F::stage)
+            file[file.size() - put] = 21;
+        if (f == F::eight_words)
+            file[file.size() - put + 2 * 3] = 2;      // the fourth place lit
+        if (f == F::ship_group_1)
+            file[file.size() - put + 3] = 3;          // a part fitted in the second group's fourth place
     }
     (void)blocks_at;
     const fs::path sav = save_dir / "TEST.SAV";
@@ -1481,6 +1491,34 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_EQ(c2.fuel, 300);
         EXPECT_EQ(c2.missiles, 4);
         EXPECT_EQ(game.value()->world().get<games::variables>(p2).values["treaty.4"], 1);
+    }
+    {   // What the races keep, the lit places and the engine room's fittings are read, and written back.
+        const auto now = *game.value()->world().view<games::player_tag>().begin();
+        const auto& values = game.value()->world().get<games::variables>(now).values;
+        EXPECT_EQ(values.at("tally.5.5"), 9);   // (the counters sit at 0xE95, 23 to a race: race 5, the sixth byte)
+        EXPECT_EQ(values.at("cicis_stage"), 4);
+        EXPECT_EQ(values.at("saved.stage.low"), 21);
+        const fs::path out = save_dir / "OUT2.SAV";
+        fs::remove(out);
+        ASSERT_TRUE(game.value()->export_original_save(out));
+        std::ifstream f(out, std::ios::binary);
+        const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        auto parsed = formats::parse_sav(bytes);
+        ASSERT_TRUE(parsed);
+        EXPECT_EQ(parsed->byte(F::race_records_b, 23 * 3 + 5), 9);
+        EXPECT_EQ(parsed->byte(F::byte_e), 4);
+        EXPECT_EQ(parsed->word(F::stage), 21);
+        EXPECT_EQ(parsed->word(F::eight_words, 3), 2);
+        EXPECT_EQ(parsed->blocks[F::ship_group_1].bytes[3], 3);
+        // Read back and written again, it is the same file (what the port keeps of a saved game is all of this one).
+        auto chart = game.value()->import_original_save(out);
+        ASSERT_TRUE(chart) << chart.error().message;
+        const fs::path out3 = save_dir / "OUT3.SAV";
+        fs::remove(out3);
+        ASSERT_TRUE(game.value()->export_original_save(out3));
+        std::ifstream f3(out3, std::ios::binary);
+        const std::vector<std::uint8_t> bytes3((std::istreambuf_iterator<char>(f3)), std::istreambuf_iterator<char>());
+        EXPECT_EQ(bytes3, bytes);
     }
 
     // A file that is not one is refused.

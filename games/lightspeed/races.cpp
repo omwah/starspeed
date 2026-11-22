@@ -18,6 +18,8 @@ int race_bytes::get(unsigned address) const {
     return found == vars_->end() ? 0 : static_cast<std::int8_t>(found->second & 0xFF);
 }
 
+bool race_bytes::has(unsigned address) const { return vars_->find(name_of(address)) != vars_->end(); }
+
 void race_bytes::set(unsigned address, int value) {
     (*vars_)[name_of(address)] = value & 0xFF;
 }

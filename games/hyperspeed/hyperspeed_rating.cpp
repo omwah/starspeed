@@ -1,4 +1,4 @@
-#include "games/lightspeed/hyperspeed_rating.h"
+#include "games/hyperspeed/hyperspeed_rating.h"
 
 namespace starspeed::games::lightspeed {
 

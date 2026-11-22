@@ -1,4 +1,4 @@
-#include "games/lightspeed/hyperspeed_ending.h"
+#include "games/hyperspeed/hyperspeed_ending.h"
 
 #include "games/lightspeed/ending_report.h"
 

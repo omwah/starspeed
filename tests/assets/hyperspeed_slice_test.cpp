@@ -12,8 +12,8 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
-#include "games/lightspeed/hyperspeed_ending.h"
-#include "games/lightspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_ending.h"
+#include "games/hyperspeed/hyperspeed_events.h"
 
 #include <cstdlib>
 #include <entt/entt.hpp>

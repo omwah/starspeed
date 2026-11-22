@@ -1,6 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
-#include "games/lightspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"
@@ -2887,6 +2887,21 @@ constexpr const char* new_game_slots[5] = {
 
 std::uint8_t hex_nibble(char c) { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); }
 
+/// The saved game's loose numbers the races' conversations read, by the address the original keeps them at (bytes, or
+/// words with the low byte first).
+struct loose_field {
+    formats::original_save::field field;
+    unsigned address;
+    unsigned bytes;
+};
+constexpr loose_field loose_fields[] = {
+    {formats::original_save::byte_a, 0x0, 1}, {formats::original_save::byte_b, 0x0, 1},
+    {formats::original_save::byte_c, 0x0, 1}, {formats::original_save::byte_d, 0x0, 1},
+    {formats::original_save::byte_e, 0x0, 1}, {formats::original_save::byte_f, 0x0, 1},
+    {formats::original_save::stage, 0x0, 2},   {formats::original_save::unknown_e, 0x0, 2},
+    {formats::original_save::unknown_f, 0x0, 2},
+};
+
 core::result<void> lightspeed_game::export_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
     if (std::filesystem::exists(file))
@@ -2926,6 +2941,12 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
         for (unsigned i = 0; i < 29; ++i)
             saved.blocks[F::race_records].bytes[r * 29 + i] =
                 static_cast<std::uint8_t>(record_bytes.get(race_record(static_cast<int>(r) + 2, i)));
+    for (std::size_t r = 0; r < race_count; ++r)   // (what the ship has done to each race since the counters were settled)
+        for (unsigned i = 0; i < 23; ++i)
+            saved.blocks[F::race_records_b].bytes[r * 23 + i] =
+                static_cast<std::uint8_t>(record_bytes.get(race_counter(static_cast<int>(r) + 2, i)));
+    for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
+        formats::set_sav_word(saved, F::eight_words, k, static_cast<std::uint16_t>(player_ship_.flash[k]));
     for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
         auto& b = saved.blocks[F::prices].bytes;
         std::copy(prices_[row].sells.begin(), prices_[row].sells.end(), b.begin() + row * 46);
@@ -2955,6 +2976,10 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
         put(F::first_unknown, {static_cast<std::uint16_t>(space_position_[0])});
         put(F::second_unknown, {static_cast<std::uint16_t>(space_position_[1])});
         put(F::third_unknown, {static_cast<std::uint16_t>(space_position_[2])});
+        for (const auto& l : loose_fields)   // (what the races' conversations have kept replaces the new game's)
+            if (record_bytes.has(l.address))
+                for (unsigned i = 0; i < l.bytes; ++i)
+                    saved.blocks[l.field].bytes[i] = static_cast<std::uint8_t>(record_bytes.get(l.address + i));
         put(F::word_e, {0xFFFF});
         put(F::word_g, {0xFFFF});
         put(F::long_h, {0xFF9C, 0xFFFF});
@@ -3053,8 +3078,16 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
         vars[met] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
     }
 
+    for (std::size_t r = 0; r < race_count; ++r)
+        for (unsigned i = 0; i < 23; ++i)
+            record_bytes.set(race_counter(static_cast<int>(r) + 2, i), saved->byte(F::race_records_b, r * 23 + i));
+    for (const auto& l : loose_fields)
+        for (unsigned i = 0; i < l.bytes; ++i)
+            record_bytes.set(l.address + i, saved->byte(l.field, i));
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();
+    for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
+        player_ship_.flash[k] = static_cast<std::int16_t>(saved->word(F::eight_words, k));
     std::copy(ship.begin(), ship.end(), player_ship_.raw.begin());
     for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
         player_ship_.kind_counts[k] = saved->byte(F::kind_counts, k);
