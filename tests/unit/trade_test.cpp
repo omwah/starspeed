@@ -181,3 +181,11 @@ TEST(trade_session, a_refused_deal_leaves_the_table_as_it_was) {
     EXPECT_EQ(s.offered(category::components), before);
     EXPECT_EQ(s.requested(category::components).size(), 1u);
 }
+
+TEST(trade_session, a_price_is_a_signed_byte_in_the_totals) {
+    auto row = make_row();
+    row.buys[1] = 249;  // -7 as the original reads it
+    session s(row, make_holdings(), 100);
+    EXPECT_EQ(s.offer(1), status::ok);
+    EXPECT_EQ(s.offered_value(category::components), -7);
+}

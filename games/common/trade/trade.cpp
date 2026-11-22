@@ -107,14 +107,14 @@ status session::request(int item) {
 int session::offered_value(category c) const {
     int total = 0;
     for (int item : table(c).offered)
-        total += prices_.buys[static_cast<std::size_t>(item)];
+        total += static_cast<std::int8_t>(prices_.buys[static_cast<std::size_t>(item)]);   // (the original adds a price as the signed byte it is)
     return total;
 }
 
 int session::requested_value(category c) const {
     int total = 0;
     for (int item : table(c).requested)
-        total += prices_.sells[static_cast<std::size_t>(item)];
+        total += static_cast<std::int8_t>(prices_.sells[static_cast<std::size_t>(item)]);
     return total;
 }
 

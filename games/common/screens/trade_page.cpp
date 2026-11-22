@@ -143,9 +143,11 @@ void trade_page::draw_value_bar(render::renderer& r, const state& s, trade::cate
     }
     if (colour >= 0)
         r.fill_rect(v, {static_cast<render::color_index>(colour), render::color_op::replace}, {where + 2, 0x77, 9, 3});
-    if (offered < requested)
+    // (the original compares the two totals as unsigned words, so a negative one counts as a large one)
+    const auto o16 = static_cast<std::uint16_t>(offered), r16 = static_cast<std::uint16_t>(requested);
+    if (o16 < r16)
         r.fill_rect(v, {4, render::color_op::replace}, {at + 2, 0x77, 9, 3});
-    if (requested < offered)
+    if (r16 < o16)
         r.fill_rect(v, {2, render::color_op::replace}, {at + 2, 0x77, 9, 3});
 }
 
@@ -194,7 +196,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
         if (have == 0 || n >= assets_.left_resource_slots.size())
             continue;
         const auto& at = assets_.left_resource_slots[n++];
-        r.draw_sprite(v, at.x, at.y, picture(item - 1));
+        r.draw_sprite(v, at.x, at.y, picture(assets_.item_picture[static_cast<std::size_t>(item)]));
         render::text_style t;
         t.fg = text_colour;
         r.draw_text(v, assets_.label_font, t, at.x + 0x18, at.y + 6,
@@ -203,11 +205,11 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     r.fill_rect(v, black, {0x101, 10, 0x31, 0x69});
     n = 0;
     for (int item = trade::first_resource; item < trade::item_count; ++item) {
-        const int price = s.session->prices().sells[static_cast<std::size_t>(item)];
-        if (price == 0 || n >= assets_.right_resource_slots.size())
+        const int price = static_cast<std::int8_t>(s.session->prices().sells[static_cast<std::size_t>(item)]);   // (a signed byte; only a positive one is on the page)
+        if (price <= 0 || n >= assets_.right_resource_slots.size())
             continue;
         const auto& at = assets_.right_resource_slots[n++];
-        r.draw_sprite(v, at.x, at.y, picture(item - 1));
+        r.draw_sprite(v, at.x, at.y, picture(assets_.item_picture[static_cast<std::size_t>(item)]));
         render::text_style t;
         t.fg = text_colour;
         r.draw_text(v, assets_.label_font, t, at.x + 0x18, at.y + 6, std::to_string(price));
