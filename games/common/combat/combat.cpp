@@ -15,8 +15,8 @@ i16 w(int v) {
 }
 } // namespace
 
-hit_boxes::hit_boxes(core::byte_view data, std::uint16_t base)
-    : data_(data.begin(), data.end()), base_(base) {}
+hit_boxes::hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers)
+    : data_(data.begin(), data.end()), base_(base), pointers_(pointers) {}
 
 std::int16_t hit_boxes::word(std::uint16_t address) const {
     const auto at = static_cast<std::size_t>(static_cast<std::uint16_t>(address - base_));
@@ -28,8 +28,8 @@ std::int16_t hit_boxes::word(std::uint16_t address) const {
 std::vector<hit_box> hit_boxes::boxes_for(std::uint16_t model, int race) const {
     const unsigned file = static_cast<std::int16_t>(model) >> 8;
     const std::uint16_t table =
-        file == 0 ? static_cast<std::uint16_t>(word(0x1376))
-                  : static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(0x137A + 2 * race)));
+        file == 0 ? static_cast<std::uint16_t>(word(pointers_))
+                  : static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(pointers_ + 4 + 2 * race)));
     std::uint16_t at =
         static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(table + (model & 0x7F) * 2)));
     std::vector<hit_box> out;
@@ -119,11 +119,11 @@ bool paths_cross(const object& a, const object& b) {
 }
 
 bool touches(const flight::flight_math&, const space3d::trig& trig, const object& a,
-             const object& b, std::span<const hit_box> boxes) {
+             const object& b, std::span<const hit_box> boxes, bool hyperspeed) {
     // Where `a` is in `b`'s own frame.
     const space3d::vec3 offset_from_b{w(a.x - b.x), w(a.z - b.z), w(b.y - a.y)};
     const auto m = space3d::rotation_zyx(trig, b.heading, static_cast<u16>(0 - b.pitch), b.roll);
-    const auto local = space3d::transform(offset_from_b, m);
+    const auto local = hyperspeed ? space3d::transform_hyperspeed(offset_from_b, m) : space3d::transform(offset_from_b, m);
     const i16 va = local[0], vc = local[1], ve = local[2];
     const i16 r = w(a.radius + (a.step >> 1));
     for (const auto& box : boxes) {

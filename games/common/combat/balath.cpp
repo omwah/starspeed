@@ -52,7 +52,7 @@ void balath::think(world& w, int index, const senses&) const {
     if (a.gap >= 0x32 || !paths_cross(self, player))
         return;
     const auto boxes = w.env().boxes->boxes_for(player.model, w.env().race);
-    if (!touches(*w.env().math, *w.env().trig, self, player, boxes))
+    if (!touches(*w.env().math, *w.env().trig, self, player, boxes, w.env().hyperspeed))
         return;
     // Rammed: the player is shaken, something in its cockpit is damaged, and the ship is gone.
     w.emit(event::kind::sound, 10);

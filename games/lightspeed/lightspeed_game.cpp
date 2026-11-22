@@ -379,7 +379,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
-        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], hit_box_base_);
+        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], hit_box_base_, hit_box_base_ == 0x0B0E ? 0x1670 : 0x1376);
     if (const auto* weapons = blob("combat.player_weapons");
         weapons && !weapons->empty() && (*weapons)[0].size() >= combat::weapon_stats::bytes)
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);

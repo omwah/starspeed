@@ -548,7 +548,7 @@ void world::shot_step(int index) {
         if (!paths_cross(self, other))
             continue;
         const auto boxes = env_.boxes->boxes_for(other.model, env_.race);
-        if (!touches(*env_.math, *env_.trig, self, other, boxes))
+        if (!touches(*env_.math, *env_.trig, self, other, boxes, env_.hyperspeed))
             continue;
         self.timer = 1;
         if (i == 0) {

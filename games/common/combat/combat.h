@@ -57,7 +57,8 @@ struct hit_box {
 /// a short list of boxes. A blob of the program's data segment starting at `base`.
 class hit_boxes {
 public:
-    hit_boxes(core::byte_view data, std::uint16_t base);
+    /// `pointers` is where the program keeps the table of the files' box lists (the player's, then one for each enemy race).
+    hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers = 0x1376);
     /// The boxes for `model` (object in the low 7 bits, file in the high byte). File 0 is the
     /// player's own; file 1 belongs to the enemy race `race`.
     std::vector<hit_box> boxes_for(std::uint16_t model, int race) const;
@@ -65,7 +66,7 @@ public:
 private:
     std::int16_t word(std::uint16_t address) const;
     std::vector<std::uint8_t> data_;
-    std::uint16_t base_;
+    std::uint16_t base_, pointers_;
 };
 
 /// How a ship sees its target.
@@ -92,7 +93,7 @@ void steer(object& o, std::int16_t frame_ticks);
 bool paths_cross(const object& a, const object& b);
 /// Is `a` (a point with the radius and travelled distance of its own) inside any of `b`'s boxes?
 bool touches(const flight::flight_math& math, const space3d::trig& trig, const object& a,
-             const object& b, std::span<const hit_box> boxes);
+             const object& b, std::span<const hit_box> boxes, bool hyperspeed = false);
 
 /// A forward offset from a craft turned by `m` (`x` to its right, `y` ahead, `z` up).
 struct offset {
