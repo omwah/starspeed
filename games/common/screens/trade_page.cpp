@@ -108,7 +108,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const auto& slot = assets_.left_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, pictures_[static_cast<std::size_t>(assets_.item_picture[static_cast<std::size_t>(item)])]);
         put_text(slot.x0 + 0x17, slot.y0 + 5,
-                 fill_format(assets_.count_format, s.session->available(item), s.session->prices().buys[static_cast<std::size_t>(item)]));
+                 fill_format(assets_.count_format, s.session->available(item), static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(item)])));   // (the original shows a price as a signed byte)
     }
     const auto right = right_items(*s.session);
     r.fill_rect(v, replace0, {0x101, 10, 0x31, 0x69});
@@ -118,7 +118,7 @@ void trade_page::draw_lists(render::renderer& r, const state& s) const {
         const int item = right[i];
         const auto& slot = assets_.right_slots[static_cast<std::size_t>(shown)];
         r.draw_sprite(v, slot.x0, slot.y0, pictures_[static_cast<std::size_t>(assets_.item_picture[static_cast<std::size_t>(item)])]);
-        put_text(slot.x0 + 0x17, slot.y0 + 5, fill_format(assets_.price_format, s.session->prices().sells[static_cast<std::size_t>(item)], 0));
+        put_text(slot.x0 + 0x17, slot.y0 + 5, fill_format(assets_.price_format, static_cast<std::int8_t>(s.session->prices().sells[static_cast<std::size_t>(item)]), 0));
     }
 }
 
@@ -198,7 +198,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
         render::text_style t;
         t.fg = text_colour;
         r.draw_text(v, assets_.label_font, t, at.x + 0x18, at.y + 6,
-                    fill_format(assets_.resource_count_format, have, s.session->prices().buys[static_cast<std::size_t>(item)]));
+                    fill_format(assets_.resource_count_format, have, static_cast<std::int8_t>(s.session->prices().buys[static_cast<std::size_t>(item)])));   // (the original shows a price as a signed byte)
     }
     r.fill_rect(v, black, {0x101, 10, 0x31, 0x69});
     n = 0;

@@ -281,7 +281,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     ASSERT_EQ(session.screens().size(), 4u);
     shot(session, "9_trade");
 
-    auto* table = dynamic_cast<games::screens::trade_screen*>(session.screens().top());
+    auto* table = dynamic_cast<games::screens::original_trade_screen*>(session.screens().top());
     ASSERT_NE(table, nullptr);
     // Ask for the first thing the Broodmasters sell; pay with data casings, one unit at a time.
     session.tap("key:right");

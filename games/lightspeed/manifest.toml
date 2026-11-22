@@ -479,3 +479,279 @@ id = "dialog.words"
 offset = 0x501A
 count = 1
 stride = 0xB8
+
+# The engine room of the original (the ship's fittings laid out over a circuit board): the picture and the two sheets
+# the pieces come from, where each piece is cut from its sheet (rectangles of four words), the lists of frames the
+# pieces animate through, which place each cell of the spares' rows is drawn at and the places themselves.
+[[blob_table]]
+id = "engine.ui.backdrop"
+offset = 0x60BD
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "engine.ui.sheet_a"
+offset = 0x532C
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "engine.ui.sheet_b"
+offset = 0x5345
+count = 1
+stride = 0xB
+
+[[blob_table]]
+id = "engine.ui.rects_a"
+offset = 0x58C4
+count = 1
+stride = 0x2B8
+
+[[blob_table]]
+id = "engine.ui.rects_b"
+offset = 0x5B7C
+count = 1
+stride = 0xA0
+
+[[blob_table]]
+id = "engine.ui.frames"
+offset = 0x5C62
+count = 1
+stride = 0x1F4
+
+[[blob_table]]
+id = "engine.ui.cells"
+offset = 0x5EA6
+count = 1
+stride = 0x21
+
+[[blob_table]]
+id = "engine.ui.places"
+offset = 0x57A4
+count = 1
+stride = 0x120
+
+# The engine room's places that can be pointed at (the boxes where the board is named, a box and a pointer to the
+# name), the words the spare parts are listed in, and the places each group's fittings can be picked at.
+[[blob_table]]
+id = "engine.ui.zones"
+offset = 0x5C1C
+count = 1
+stride = 0x46
+
+[[string_array]]
+id = "engine.ui.zone_text"
+offset = 0x5C24
+count = 7
+stride = 10
+
+[[blob_table]]
+id = "engine.ui.words"
+offset = 0x5ED6
+count = 1
+stride = 0x1EE
+
+[[blob_table]]
+id = "engine.ui.hits_1"
+offset = 0x5434
+count = 1
+stride = 0xC0
+
+[[blob_table]]
+id = "engine.ui.hits_2"
+offset = 0x54F4
+count = 1
+stride = 0xD0
+
+[[blob_table]]
+id = "engine.ui.hits_3"
+offset = 0x55C4
+count = 1
+stride = 0xD0
+
+[[blob_table]]
+id = "engine.ui.hits_4"
+offset = 0x5694
+count = 1
+stride = 0x70
+
+[[blob_table]]
+id = "engine.ui.hits_0"
+offset = 0x5704
+count = 1
+stride = 0xA0
+
+
+# The trade page of the original (the overlay that opens a deal): where the pictures of the items are cut from the
+# sheet (rectangles of four words), the buttons (rectangle and a number, five words), the places the lists and the
+# table put the pieces in (corners, or the top-left corner), the places the value marker rests at, which picture each
+# item has, the labels (two sets of six, as far pointers) and the page's other words.
+[[blob_table]]
+id = "trade.ui.sheet"
+offset = 0x7075
+count = 1
+stride = 0xD
+
+[[blob_table]]
+id = "trade.ui.backdrop"
+offset = 0x7163
+count = 1
+stride = 0xC
+
+[[blob_table]]
+id = "trade.ui.sprites"
+offset = 0x6CAE
+count = 1
+stride = 0xF8
+
+[[blob_table]]
+id = "trade.ui.buttons"
+offset = 0x6DBE
+count = 1
+stride = 0xDC
+
+[[blob_table]]
+id = "trade.ui.left_slots"
+offset = 0x6F26
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "trade.ui.right_slots"
+offset = 0x6F56
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "trade.ui.offer_slots"
+offset = 0x6F86
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "trade.ui.request_slots"
+offset = 0x6FB6
+count = 1
+stride = 0x30
+
+[[blob_table]]
+id = "trade.ui.left_resource_slots"
+offset = 0x6FE6
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.right_resource_slots"
+offset = 0x6FF6
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.offer_resource_slots"
+offset = 0x7006
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "trade.ui.request_resource_slots"
+offset = 0x7026
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "trade.ui.marker_places"
+offset = 0x7096
+count = 1
+stride = 0x1A
+
+[[blob_table]]
+id = "trade.ui.item_picture"
+offset = 0x6914
+count = 1
+stride = 0x18
+
+[[string_array]]
+id = "trade.ui.label"
+offset = 0x7180
+count = 12
+stride = 4
+
+[[string_array]]
+id = "trade.ui.resource_label"
+offset = 0x7392
+count = 4
+stride = 4
+
+[[blob_table]]
+id = "trade.ui.value_resource_slots"
+offset = 0x7046
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "trade.ui.value_trade_words"
+offset = 0x728D
+count = 1
+stride = 0x12
+
+[[blob_table]]
+id = "trade.ui.value_other"
+offset = 0x729F
+count = 1
+stride = 0x26
+
+[[blob_table]]
+id = "trade.ui.value_resource_words"
+offset = 0x72C5
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.value_valued"
+offset = 0x72DA
+count = 1
+stride = 0x7
+
+[[blob_table]]
+id = "trade.ui.value_offered"
+offset = 0x72E1
+count = 1
+stride = 0x8
+
+[[string_array]]
+id = "trade.ui.value_label"
+offset = 0x7326
+count = 4
+stride = 4
+
+[[blob_table]]
+id = "trade.ui.title"
+offset = 0x716F
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.resource_title"
+offset = 0x7383
+count = 1
+stride = 0x10
+
+[[blob_table]]
+id = "trade.ui.count_format"
+offset = 0x7082
+count = 1
+stride = 0xE
+
+[[blob_table]]
+id = "trade.ui.price_format"
+offset = 0x7090
+count = 1
+stride = 0x4
+
+[[blob_table]]
+id = "trade.ui.resource_count_format"
+offset = 0x7336
+count = 1
+stride = 0x9
+
+# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line says "(a line of the game)").
