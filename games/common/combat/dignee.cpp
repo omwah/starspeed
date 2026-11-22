@@ -53,6 +53,8 @@ void fire_spread(world& w, int index, const flight::matrix& m, i16 reach, u16 he
         missile.damage_dealt = 0x30;
         missile.turn_rate = 0x7FFF;
         missile.kind = w.env().rng->below(4) == 0;
+        if (w.env().hyperspeed && reach == 0)   // (Hyperspeed's side volley is given the ship's own target)
+            missile.target = static_cast<std::int16_t>(std::max<int>(ship.target, 0));
     }
     w.emit(event::kind::sound, 0xD);
 }
