@@ -459,14 +459,18 @@ ui::screen_action original_trade_screen::press(int button) {
             open_values(false);
             return ui::screen_action::none();
         }
-        if (button == 3 && engine_)
+        if (button == 3 && engine_) {
+            engine_open_ = true;
             return ui::screen_action::push(engine_());
+        }
     } else if (button == 3) {
         open_values(false);
         return ui::screen_action::none();
     } else if (button == 2) {
-        if (engine_)
+        if (engine_) {
+            engine_open_ = true;
             return ui::screen_action::push(engine_());
+        }
         return ui::screen_action::none();
     }
     switch (button) {
@@ -494,6 +498,12 @@ ui::screen_action original_trade_screen::press(int button) {
 }
 
 ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
+    if (engine_open_) {
+        // Back from the engine room: what the ship holds may have changed (the table is cleared).
+        engine_open_ = false;
+        const auto prices = session_.prices();
+        session_ = trade::session(prices, cargo_->goods, cargo_->fuel);
+    }
     auto resource_items = [&](bool selling) {
         std::vector<int> out;
         for (int i = trade::first_resource; i < trade::item_count; ++i)

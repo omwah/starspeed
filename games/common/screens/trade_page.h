@@ -126,6 +126,7 @@ private:
     std::function<void(const trade::deal&)> on_deal_;
     std::function<std::vector<known_race>()> known_;
     std::function<std::unique_ptr<ui::screen>()> engine_;
+    bool engine_open_ = false;
     int row_ = 0;
     std::optional<std::size_t> viewing_;   ///< the values view is up: which of `shown_` it shows
     std::vector<known_race> shown_;

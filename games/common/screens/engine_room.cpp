@@ -117,6 +117,26 @@ constexpr std::array<slot_art, 55> board{{
     {0, 8, 0xbe, 0x79, 7, style::kinds, false, false, -1, {tall_a, tall_b, tall_c}, 0},
 }};
 
+// Which fitting each of a group's pick boxes is, in the order the boxes are listed.
+constexpr std::array<std::array<int, 13>, 5> pick_slot{{
+    {3, 2, 0, 1, 8, 9, 6, 7, 5, 4, 0, 0, 0},
+    {2, 0, 1, 5, 3, 4, 8, 6, 7, 10, 9, 11, 0},
+    {11, 10, 8, 9, 3, 0, 2, 1, 7, 6, 4, 5, 12},
+    {12, 0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11},
+    {0, 1, 2, 3, 4, 5, 6, 0, 0, 0, 0, 0, 0},
+}};
+
+// The words each column of spares is listed in: which of the words are the names of its tiers (and whether the
+// name takes "y"/"ies" for its ending rather than "s").
+struct tiers {
+    std::array<int, 3> name;
+    bool ies;
+};
+constexpr std::array<tiers, 11> listing{{{{0, -1, -1}, false},  {{2, 4, 6}, false},  {{8, -1, -1}, false},
+                                        {{10, 12, -1}, false}, {{16, 20, -1}, true}, {{22, -1, -1}, false},
+                                        {{24, -1, -1}, false}, {{26, -1, -1}, false}, {{28, 30, 32}, false},
+                                        {{34, 36, -1}, false}, {{38, -1, -1}, false}}};
+
 } // namespace
 
 engine_room::engine_room(assets a) : assets_(std::move(a)) {
@@ -161,7 +181,8 @@ void engine_room::sprite_b(render::renderer& r, int index, int x, int y) const {
         r.draw_sprite(whole_screen(), x + 1, y + 1, b_[static_cast<std::size_t>(index)]);
 }
 
-void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, animation& an) const {
+void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, animation& an, int pointer_x,
+                       int pointer_y) const {
     const auto v = whole_screen();
     r.clear(0, 0);
     r.draw_sprite(v, 0, 0, *assets_.backdrop);
@@ -224,20 +245,151 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
         const auto rec = static_cast<std::size_t>(assets_.cells[static_cast<std::size_t>(cell)]) * 16;
         sprite_a(r, assets_.places[rec + 8], word(assets_.places, rec), word(assets_.places, rec + 2));
     }
+    // What the pointer is on: a column of spares is listed, any other part of the board is named.
+    render::text_style style;
+    style.fg = 2;
+    const auto say = [&](int x, int y, const std::string& text, int colour) {
+        style.fg = static_cast<render::color_index>(colour);
+        r.draw_text(v, assets_.font, style, x, y, text);
+    };
+    const auto here = at(pointer_x, pointer_y);
+    if (here.what == target::kind::spares && here.column < static_cast<int>(listing.size())) {
+        const auto& l = listing[static_cast<std::size_t>(here.column)];
+        int tier_count = 0;
+        for (const int n : l.name)
+            tier_count += n >= 0;
+        for (int t = 0; t < tier_count; ++t) {
+            const int count = ship.spares[static_cast<std::size_t>(t * spare_columns + here.column)];
+            const auto word_at = [&](int i) {
+                return static_cast<std::size_t>(i) < assets_.words.size() ? assets_.words[static_cast<std::size_t>(i)] : std::string();
+            };
+            std::string name = word_at(l.name[static_cast<std::size_t>(t)]);
+            if (l.ies)
+                name += count == 1 ? word_at(l.name[static_cast<std::size_t>(t)] - 2) : word_at(l.name[static_cast<std::size_t>(t)] - 1);
+            else
+                name += count == 1 ? " " : "s";
+            const bool shown = tier_count == 1 || an.row[static_cast<std::size_t>(std::min(here.column, spare_columns - 2))] == t;
+            say(0x9f, 0xad + 6 * t, std::to_string(count) + " ... " + (l.ies ? name : name), shown ? 10 : 2);
+        }
+    } else {
+        for (std::size_t z = 0; z < assets_.zones.size() && z < assets_.zone_text.size(); ++z) {
+            const auto& b = assets_.zones[z];
+            if (pointer_x >= b.x0 && pointer_y >= b.y0 && pointer_x <= b.x1 && pointer_y <= b.y1) {
+                const int width = r.text_width(assets_.font, assets_.zone_text[z]);
+                say(0x9c + (0x6e - width) / 2, 0xb3, assets_.zone_text[z], 2);
+                break;
+            }
+        }
+    }
 }
 
-engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship)
-    : room_(std::move(room)), ship_(&ship), animation_(room_->start()) {}
+std::pair<int, int> engine_room::flash_slot(int flash) {
+    for (const auto& s : board)
+        if (s.flash == flash)
+            return {s.group, s.slot};
+    return {-1, -1};
+}
+
+engine_room::target engine_room::at(int x, int y) const {
+    const auto inside = [&](const assets::box& b) { return x >= b.x0 && y >= b.y0 && x <= b.x1 && y <= b.y1; };
+    // The groups are tried in the order the original tries them.
+    for (const int g : {1, 2, 3, 4, 0}) {
+        const auto& list = assets_.picks[static_cast<std::size_t>(g)];
+        for (std::size_t i = 0; i < list.size(); ++i)
+            if (inside(list[i].area))
+                return {target::kind::slot, g, pick_slot[static_cast<std::size_t>(g)][i], list[i].column};
+    }
+    for (int c = 0; c < spare_columns; ++c) {
+        const auto rec = static_cast<std::size_t>(c) * 16;
+        if (rec + 7 < assets_.places.size() &&
+            inside({word(assets_.places, rec), word(assets_.places, rec + 2), word(assets_.places, rec + 4),
+                    word(assets_.places, rec + 6)}))
+            return {target::kind::spares, 0, 0, c};
+    }
+    return {};
+}
+
+int engine_room::click(combat::ship_systems& ship, animation& an, sources& from, int x, int y) const {
+    const auto hit = at(x, y);
+    if (hit.what == target::kind::slot) {
+        auto& fitted = ship.fitted_at(hit.group, hit.slot);
+        auto& source = from[static_cast<std::size_t>(hit.group)][static_cast<std::size_t>(hit.slot)];
+        const auto column = static_cast<std::size_t>(hit.column);
+        if (fitted != 0) {
+            --ship.kind_counts[column];
+            ++ship.spares[static_cast<std::size_t>(source) * spare_columns + column];
+            fitted = 0;
+            ship.stamp_at(hit.group, hit.slot) = 0;
+            ship.refresh();
+            return 0x1a;
+        }
+        // A place that is lit up cannot be filled.
+        for (std::size_t f = 0; f < an.flash.size(); ++f)
+            if (an.flash[f] != 0 && flash_slot(static_cast<int>(f)) == std::pair{hit.group, hit.slot})
+                return 0;
+        const int row = an.row[std::min<std::size_t>(column, spare_columns - 2)];
+        auto& spare = ship.spares[static_cast<std::size_t>(row) * spare_columns + column];
+        if (spare == 0)
+            return 0x1b;
+        --spare;
+        ++ship.kind_counts[column];
+        fitted = static_cast<std::uint8_t>(row + 1);
+        source = row;
+        if (ship.stamp_at(hit.group, hit.slot) == 1)
+            ship.stamp_at(hit.group, hit.slot) = 0;
+        ship.refresh();
+        return 0x1a;
+    }
+    if (hit.what == target::kind::spares && hit.column < spare_columns - 1) {
+        // The column's next row that has something in it.
+        auto& row = an.row[static_cast<std::size_t>(hit.column)];
+        int next = row;
+        for (int t = 0; t < 3; ++t) {
+            next = (next + 1) % spare_rows;
+            if (ship.spares[static_cast<std::size_t>(next) * spare_columns + static_cast<std::size_t>(hit.column)] != 0) {
+                row = next;
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
+                                       std::function<void()> on_leave)
+    : room_(std::move(room)), ship_(&ship), on_leave_(std::move(on_leave)), animation_(room_->start()) {}
+
+ui::screen_action engine_room_screen::leave() {
+    if (on_leave_)
+        on_leave_();
+    return ui::screen_action::pop();
+}
 
 ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
     if (ctx.input.pressed("ui.back"))
-        return ui::screen_action::pop();
+        return leave();
+    const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
+    if (moved || pointer_x_ < 0)
+        pointer_x_ = ctx.input.pointer_x(), pointer_y_ = ctx.input.pointer_y();
+    // The keys move the pointer about the board.
+    constexpr int step = 8;
+    if (ctx.input.pressed("ui.left"))
+        pointer_x_ = std::max(pointer_x_ - step, 0);
+    if (ctx.input.pressed("ui.right"))
+        pointer_x_ = std::min(pointer_x_ + step, screen_w - 1);
+    if (ctx.input.pressed("ui.up"))
+        pointer_y_ = std::max(pointer_y_ - step, 0);
+    if (ctx.input.pressed("ui.down"))
+        pointer_y_ = std::min(pointer_y_ + step, screen_h - 1);
+    if (ctx.input.pressed("ui.select"))
+        if (const int sound = room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_))
+            ctx.play(sound);
     return ui::screen_action::none();
 }
 
 void engine_room_screen::draw(ui::screen_context& ctx) {
     ctx.renderer.set_palette(0, room_->palette().colors);
-    room_->draw(ctx.renderer, *ship_, animation_);
+    room_->draw(ctx.renderer, *ship_, animation_, pointer_x_, pointer_y_);
 }
 
 } // namespace starspeed::games::screens

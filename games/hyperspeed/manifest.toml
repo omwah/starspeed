@@ -470,6 +470,56 @@ offset = 0x5C00
 count = 1
 stride = 0x120
 
+# The engine room's places that can be pointed at (the boxes where the board is named, a box and a pointer to the
+# name), the words the spare parts are listed in, and the places each group's fittings can be picked at.
+[[blob_table]]
+id = "engine.ui.zones"
+offset = 0x6078
+count = 1
+stride = 0x46
+
+[[string_array]]
+id = "engine.ui.zone_text"
+offset = 0x6080
+count = 7
+stride = 10
+
+[[blob_table]]
+id = "engine.ui.words"
+offset = 0x6332
+count = 1
+stride = 0x1EE
+
+[[blob_table]]
+id = "engine.ui.hits_1"
+offset = 0x5890
+count = 1
+stride = 0xC0
+
+[[blob_table]]
+id = "engine.ui.hits_2"
+offset = 0x5950
+count = 1
+stride = 0xD0
+
+[[blob_table]]
+id = "engine.ui.hits_3"
+offset = 0x5A20
+count = 1
+stride = 0xD0
+
+[[blob_table]]
+id = "engine.ui.hits_4"
+offset = 0x5AF0
+count = 1
+stride = 0x70
+
+[[blob_table]]
+id = "engine.ui.hits_0"
+offset = 0x5B60
+count = 1
+stride = 0xA0
+
 [[blob_table]]
 id = "ending.picture"
 offset = 0x85C2

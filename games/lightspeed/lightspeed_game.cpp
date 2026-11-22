@@ -332,6 +332,35 @@ void lightspeed_game::load_engine_room(const content::game_content& content) {
     a.frames.assign(blob("engine.ui.frames")->begin(), blob("engine.ui.frames")->end());
     a.cells.assign(blob("engine.ui.cells")->begin(), blob("engine.ui.cells")->end());
     a.places.assign(blob("engine.ui.places")->begin(), blob("engine.ui.places")->end());
+    const std::array<const char*, 5> hit_ids{"engine.ui.hits_0", "engine.ui.hits_1", "engine.ui.hits_2", "engine.ui.hits_3",
+                                             "engine.ui.hits_4"};
+    for (std::size_t g = 0; g < hit_ids.size(); ++g) {
+        const auto* b = blob(hit_ids[g]);
+        if (!b)
+            return;
+        for (std::size_t i = 0; i + 15 < b->size(); i += 16) {
+            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>((*b)[i + k] | (*b)[i + k + 1] << 8); };
+            a.picks[g].push_back({{w(0), w(2), w(4), w(6)}, (*b)[i + 14]});
+        }
+    }
+    if (const auto* z = blob("engine.ui.zones"))
+        for (std::size_t i = 0; i + 9 < z->size(); i += 10) {
+            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>((*z)[i + k] | (*z)[i + k + 1] << 8); };
+            a.zones.push_back({w(0), w(2), w(4), w(6)});
+        }
+    for (int i = 0; i < 7; ++i)
+        if (const auto* t = strings_.find("engine.ui.zone_text." + std::to_string(i)))
+            a.zone_text.push_back(*t);
+    if (const auto* w = blob("engine.ui.words")) {
+        std::string word;
+        for (const auto c : *w) {
+            if (c == 0)
+                a.words.push_back(std::move(word)), word.clear();
+            else
+                word.push_back(static_cast<char>(c));
+        }
+    }
+    a.font = message_font_;
     engine_ui_ = std::move(a);
 }
 
@@ -2715,10 +2744,19 @@ std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
         };
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (engine_ui_)
-            engine = [this]() -> std::unique_ptr<ui::screen> {
+            engine = [this, player]() -> std::unique_ptr<ui::screen> {
                 if (!engine_room_)
                     engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
-                return std::make_unique<screens::engine_room_screen>(engine_room_, player_ship_);
+                // The components the ship carries are the spares in the engine room: what the table holds
+                // goes in, and what is fitted or taken off comes back out.
+                auto& cargo = world_.get<trade::ship_cargo>(player);
+                for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
+                    player_ship_.spares[spare_cell_[item]] = cargo.goods.components[item];
+                return std::make_unique<screens::engine_room_screen>(engine_room_, player_ship_, [this, player] {
+                    auto& cargo = world_.get<trade::ship_cargo>(player);
+                    for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
+                        cargo.goods.components[item] = player_ship_.spares[spare_cell_[item]];
+                });
             };
         return std::make_unique<screens::original_trade_screen>(
             trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
