@@ -225,14 +225,28 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         window.max_y = window_h - 1;
         const int pitch = tr_->text_font.rows();
         const int k = pitch / 3;
-        const int step = scroll_dir_ == 0 ? 3 : std::min((elapsed - scroll_from_) / 2, 3);
-        int y = scroll_dir_ == 1 ? -3 * k + step * k : scroll_dir_ == 2 ? 3 * k - pitch - step * k : 0;
+        const int moved = elapsed - scroll_from_;
+        // (a scroll down shows the old first line moving up, a scroll up the new one coming down)
+        int step = 3, first_line = scrolled_, y = 0;
+        if (scroll_dir_ == 2) {
+            step = moved >= 7 ? 3 : moved >= 5 ? 2 : moved >= 2 ? 1 : 0;
+            first_line = step == 3 ? scrolled_ + 1 : scrolled_;
+            y = step == 3 ? 0 : 3 * k - pitch - step * k;
+        } else if (scroll_dir_ == 1) {
+            if (moved < 2) {
+                first_line = scrolled_ + 1; // (the old words until the first frame)
+            } else {
+                step = moved >= 8 ? 3 : moved >= 7 ? 2 : moved >= 5 ? 1 : 0;
+                y = -3 * k + step * k;
+            }
+        }
         int line_number = 0;
+        (void)step;
         std::size_t from = 0;
         while (from <= text.size()) {
             auto to = text.find('\r', from);
             const auto line = text.substr(from, to == std::string::npos ? std::string::npos : to - from);
-            if (line_number++ >= scrolled_) {
+            if (line_number++ >= first_line) {
                 int x = text_x;
                 if (tr_->centred)
                     x += (0xf6 - r.text_width(tr_->text_font, line)) / 2;
@@ -272,7 +286,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
 
     // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when the
     // words can be scrolled that way).
-    if (place_ >= 1 && place_ <= 10 && rel >= first_toggle_ && taken_ < 0) {
+    if (place_ >= 1 && place_ <= 10 && (rel >= first_toggle_ || lit_) && taken_ < 0 && scroll_dir_ == 0) {
         const auto at = region_of(tr_->regions, place_);
         r.draw_sprite({}, at.cx, at.cy, sprites_[place_ == 1 ? 6 : place_ == 2 ? 7 : picked_sprite]);
         const bool flashes = place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);

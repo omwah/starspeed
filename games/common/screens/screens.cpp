@@ -565,6 +565,7 @@ void conversation_screen::rebuild_menu() {
 void conversation_screen::restart_flash(int first) {
     node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     first_toggle_ = first;
+    lit_ = false;
     toggles_seen_ = 0;
     flash_phase_ = 0;
 }
@@ -581,6 +582,16 @@ void conversation_screen::begin_scroll(int button) {
     click_ = true;
     scroll_dir_ = button;
     scroll_from_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+    // The lit button comes back on the first tick after the scroll that is four ticks into an eight-tick beat
+    // (read off the original's frames).
+    int back = scroll_from_ + 8;
+    while (back % 8 != 4)
+        ++back;
+    node_tick_ = back;
+    lit_ = false;
+    first_toggle_ = 0;
+    toggles_seen_ = 0;
+    flash_phase_ = 0;
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
@@ -603,12 +614,13 @@ screen_action conversation_screen::update(screen_context& ctx) {
                 flicker_turns_ = 0;
             }
         }
-        // The words scroll in four frames, two ticks apiece; the line they move to counts at the end of a
-        // scroll down and at the start of a scroll up.
-        if (scroll_dir_ != 0 && elapsed >= scroll_from_ + 8) {
+        // The words scroll in four frames (read off the original's: a scroll down shows its frames 0, 2, 5 and 7
+        // ticks after the key, a scroll up 2, 5, 7 and 8); the selection starts over 11 ticks after the key.
+        if (scroll_dir_ != 0 && elapsed >= scroll_from_ + 11) {
             if (scroll_dir_ == 2)
                 ++scrolled_;
             scroll_dir_ = 0;
+            lit_ = true; // (the button shows lit, not yet red, as the scroll ends)
         }
     }
     if (!tune_started_) {
@@ -691,6 +703,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return leave();
         rebuild_menu();
         placed_ = false;
+        lit_ = false;
         toggles_seen_ = 0;
         if (pending_)
             return screen_action::push(std::move(pending_));

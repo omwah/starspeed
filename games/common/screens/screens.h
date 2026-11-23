@@ -222,7 +222,7 @@ private:
     // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), when
     // it began, and whether the words go on above and below the window (as the last drawing found).
     int scroll_dir_ = 0, scroll_from_ = 0;
-    bool click_ = false;
+    bool click_ = false, lit_ = false;
     // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks, then
     // are set back, once in a while (one tick in twenty starts it).
     int flicker_seen_ = 0, flicker_left_ = 0, flicker_turns_ = 0;
