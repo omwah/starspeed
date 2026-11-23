@@ -842,3 +842,15 @@ id = "ending.words"
 offset = 0x8649
 count = 1
 stride = 0xE7
+
+[[blob_table]]
+id = "refit.text"
+offset = 0x4FF1
+count = 1
+stride = 0x18
+
+[[blob_table]]
+id = "refit.doors_picture"
+offset = 0x4FE4
+count = 1
+stride = 0xD

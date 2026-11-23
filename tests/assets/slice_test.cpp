@@ -2505,3 +2505,30 @@ TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_se
     EXPECT_TRUE(again.race == 2 || again.race == 12) << int(again.race);
     EXPECT_NE(again.name.find("NEW "), std::string::npos) << again.name;
 }
+
+TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_its_cockpit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_docking_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto arrival = game.value()->make_arrival(entt::null);
+    ASSERT_NE(arrival, nullptr);
+    session.screens().push(std::move(arrival));
+    bool cockpit = false;
+    for (int i = 0; i < 8000 && !cockpit; ++i) {
+        session.tick();
+        const auto* top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        cockpit = top != nullptr;
+        if (i < 50)
+            EXPECT_FALSE(cockpit) << "the movie comes first";
+    }
+    EXPECT_TRUE(cockpit) << "the ship leaves the bay into its cockpit";
+}

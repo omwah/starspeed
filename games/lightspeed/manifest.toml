@@ -755,3 +755,9 @@ count = 1
 stride = 0x9
 
 # The journey's lines (the same ones in the same order as Lightspeed's; the first attack line says "(a line of the game)").
+
+[[blob_table]]
+id = "refit.text"
+offset = 0x4B5B
+count = 1
+stride = 0x18

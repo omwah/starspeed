@@ -612,6 +612,13 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
                 break;
             bracket_picture_name_.push_back(static_cast<char>(c));
         }
+    for (auto [id, into] : {std::pair{"refit.text", &refit_text_}, std::pair{"refit.doors_picture", &doors_picture_name_}})
+        if (const auto* text = blob(id); text && !text->empty())
+            for (const auto c : (*text)[0]) {
+                if (c == 0)
+                    break;
+                into->push_back(static_cast<char>(c));
+            }
     if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
         // The four lines sit at fixed places in the stretch; they are kept in the order of
         // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
@@ -863,6 +870,14 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         if (!cockpit_)
             cockpit_ = load_cockpit();
         a.cockpit = cockpit_;
+        if (leaving_bay_) {
+            leaving_bay_ = false;
+            a.arrival_banner = refit_text_;
+            if (!doors_picture_name_.empty())
+                if (auto bytes = files_->read(doors_picture_name_))
+                    if (auto doors = formats::load_pic_image(*bytes))
+                        a.doors = std::make_shared<const content::image>(std::move(*doors));
+        }
         if (!bracket_)
             bracket_ = load_bracket();
         a.bracket = bracket_;
@@ -1302,6 +1317,19 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
                 logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
     return std::make_unique<screens::opening_screen>(std::move(a),
                                                      static_cast<std::uint32_t>(ticks_ + 11));
+}
+
+// The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
+std::unique_ptr<ui::screen> lightspeed_game::make_arrival(entt::entity home) {
+    auto docking = make_docking();
+    if (!docking)
+        return nullptr;
+    return std::make_unique<then_screen>(std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
+        leaving_bay_ = true;
+        if (auto cockpit = make_combat(2, 2, false, home, true))
+            return cockpit;
+        return make_system_screen(home);
+    });
 }
 
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
@@ -2059,14 +2087,9 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.
-            const auto to = journey_.to;
             if (target.race == 1)
-                if (auto docking = make_docking())
-                    return std::make_unique<then_screen>(std::move(docking), [this, to]() -> std::unique_ptr<ui::screen> {
-                        if (auto cockpit = make_combat(2, 2, false, to, true))
-                            return cockpit;
-                        return make_system_screen(to);
-                    });
+                if (auto arrival = make_arrival(journey_.to))
+                    return arrival;
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return cockpit;

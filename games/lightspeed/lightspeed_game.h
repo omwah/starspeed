@@ -70,6 +70,8 @@ public:
     /// The ship's arrival at the home base (the movie's last stretch, the bay, the doors); null if
     /// the game's files lack what it needs.
     std::unique_ptr<ui::screen> make_docking();
+    /// The docking and then the cockpit the ship leaves the bay into.
+    std::unique_ptr<ui::screen> make_arrival(entt::entity home);
 
     /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
     /// expedition went is read from the world (the resources in the hold, the score, the races
@@ -239,6 +241,9 @@ private:
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
     std::string cockpit_name_, bracket_picture_name_;
+    std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)
+    bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
+
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;

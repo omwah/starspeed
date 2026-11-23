@@ -346,6 +346,10 @@ public:
         std::string spindrive_in_fight;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
+        /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
+        /// in Hyperspeed, the doors (a picture of two panels) that slide apart over the view.
+        std::string arrival_banner;
+        std::shared_ptr<const content::image> doors;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
         struct navigation {
@@ -440,6 +444,8 @@ private:
     std::unique_ptr<screen> probe_next_, probe_chart_;
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
+    int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
+    void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
     bool fire_ready_ = false;      ///< the fire key was let go since the view changed

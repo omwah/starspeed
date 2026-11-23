@@ -368,6 +368,16 @@ void combat_screen::launch(int type) {
 
 screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
+    if (!assets_.arrival_banner.empty()) {
+        // The line stays up for 111 ticks of the PC's clock (the doors begin to move at once).
+        ++arrival_updates_;
+        if (arrival_updates_ * 182065LL / 700000 < 111) {
+            banner_ = assets_.arrival_banner;
+            banner_clock_ = 2;
+        } else if (banner_ == assets_.arrival_banner) {
+            banner_clock_ = 0;
+        }
+    }
     if (assets_.cockpit)
         blink_.step();
     // A practice fight is left with Escape (the original's pod key does that there).
@@ -1106,6 +1116,36 @@ void combat_screen::apply_palettes(screen_context& ctx) {
     }
 }
 
+// The doors of the bay, closed over the view as the cockpit appears and drawn apart a step a tick
+// of the PC's clock (the places the left panel's edge is at, read from the original's frames).
+void combat_screen::draw_doors() {
+    static constexpr int edge[] = {153, 149, 147, 145, 141, 139, 137, 135, 133, 131, 129, 127, 125, 123, 121, 117,
+                                   115, 113, 111, 109, 107, 105, 103, 101, 99,  97,  95,  93,  91,  87,  85,  83,
+                                   81,  79,  77,  75,  73,  71,  67,  67,  63,  61,  59,  57,  55,  53,  51,  49,
+                                   47,  43,  41,  39,  37,  35,  33,  31};
+    constexpr int count = static_cast<int>(sizeof edge / sizeof edge[0]);
+    if (!assets_.doors || arrival_updates_ == 0)
+        return;
+    const int tick = static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000);
+    if (tick >= count)
+        return;
+    const auto& doors = *assets_.doors;
+    // The left panel is the picture's first 154 columns, the right one the rest from column 166
+    // (between them it is black); each is moved so that its inner edge is at the gap.
+    const int left_shift = edge[tick] - 153, right_shift = 153 - edge[tick];
+    for (int y = window_y; y < window_y + window_h && y < doors.height; ++y)
+        for (int x = 0; x < doors.width; ++x) {
+            const int shift = x < 154 ? left_shift : right_shift;
+            if (x >= 154 && x < 166)
+                continue;
+            const int fx = x + shift;
+            if (fx < window_x || fx >= window_x + window_w)
+                continue;
+            picture_[static_cast<std::size_t>(y) * screen_w + static_cast<std::size_t>(fx)] =
+                doors.pixels[static_cast<std::size_t>(y) * doors.width + x];
+        }
+}
+
 void combat_screen::draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
     apply_palettes(ctx);
@@ -1182,6 +1222,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     draw_objects(0, attitude_);
     if (assets_.cockpit)
         draw_target_model();
+    draw_doors();
     content::image shot;
     shot.width = screen_w;
     shot.height = assets_.cockpit ? screen_h : view_h;
@@ -1212,7 +1253,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
             // (Set in the small font, centred in the bar's width, as the original puts it up.)
             const auto& font = assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
             render::text_style st;
-            st.fg = palette_.highlight;
+            st.fg = 2; // (the cockpit's green, as the original's frames have it)
             const int width = ctx.renderer.text_width(font, line);
             ctx.renderer.draw_text({}, font, st, message_x + (message_clear_w - width) / 2, message_y,
                                    line);
