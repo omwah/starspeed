@@ -944,11 +944,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
                 const auto& info = world_.get<star_system_info>(system);
                 if (info.race < 2)
-                    return make_system_screen(system);
+                    return nullptr;
                 const int race = info.race, level = info.kind == 2 ? 0 : 1;
                 auto contact = make_conversation(race);
                 if (!contact)
-                    return make_system_screen(system);
+                    return nullptr; // (no one answers: the probe's "(a line of the game)")
                 return std::make_unique<then_screen>(
                     std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
                         bool fight = false;
@@ -1577,8 +1577,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
-        [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); },
-        [this] { (void)save_game(); });
+        [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); });
     if (current_cluster_ == 3 && build_id_.starts_with("hyperspeed"))
         chart->move_eye(400);
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });

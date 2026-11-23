@@ -28,9 +28,8 @@ std::int32_t distance_between(const star_system_info& s, const std::array<std::i
 }
 } // namespace
 
-starmap_screen::starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
-                               std::function<void()> on_save)
-    : env_(env), systems_(std::move(systems)), open_(std::move(open)), on_save_(std::move(on_save)) {
+starmap_screen::starmap_screen(environment env, std::vector<entt::entity> systems, open_system open)
+    : env_(env), systems_(std::move(systems)), open_(std::move(open)) {
     // Start on the player's current system if there is one.
     for (auto p : env_.world.view<player_tag, location>()) {
         const auto here = env_.world.get<location>(p).system;
@@ -236,11 +235,6 @@ screen_action starmap_screen::update(screen_context& ctx) {
         status_ = mine_(systems_[selected_], body_);
         if (status_.empty())
             ctx.play(mining_effect); // (the deposit is taken)
-        status_ticks_ = message_seconds * 70;
-    }
-    if (in.pressed("game.save") && on_save_) {
-        on_save_();
-        status_ = "GAME SAVED";
         status_ticks_ = message_seconds * 70;
     }
     if (informing_) {

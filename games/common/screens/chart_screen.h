@@ -21,9 +21,7 @@ namespace starspeed::games::screens {
 class starmap_screen final : public screen {
 public:
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
-    /// @param on_save called for the "game.save" action
-    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open,
-                   std::function<void()> on_save = nullptr);
+    starmap_screen(environment env, std::vector<entt::entity> systems, open_system open);
 
     /// What the chart shows of the ship, asked on every frame of the chart's loop.
     struct state {
@@ -110,7 +108,6 @@ private:
     environment env_;
     std::vector<entt::entity> systems_;
     open_system open_;
-    std::function<void()> on_save_;
     std::function<std::unique_ptr<screen>()> end_check_;
     travel_fn travel_, emergency_;
     mine_fn mine_;

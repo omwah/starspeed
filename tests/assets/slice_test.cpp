@@ -202,8 +202,8 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 2u); // the chart
 
-    // Save with F5, then load into a fresh game and session.
-    session.tap("key:f5");
+    // Save, then load into a fresh game and session.
+    ASSERT_TRUE(game.value()->save_game());
     ASSERT_TRUE(fs::exists(game.value()->save_path()));
     shot(session, "7_saved");
 
@@ -320,7 +320,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     // Leave, save, and load into a new game: the cargo is still there.
     session.tap("key:escape");
     session.tap("key:escape");
-    session.tap("key:f5");
+    ASSERT_TRUE(game.value()->save_game());
     auto game2 = games::lightspeed::lightspeed_game::load(files, save_dir);
     ASSERT_TRUE(game2);
     games::session session2(game2.value()->font(), games::ui::default_bindings());

@@ -49,5 +49,3 @@
 | `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down |
 | `flight.radar_out` | `key:.` | Fight: the radar sees twice as far |
 | `flight.radar_in` | `key:,` | Fight: the radar sees half as far |
-| `game.save` | `key:f5` | Save the game |
-| `game.load` | `key:f9` | Load the game |

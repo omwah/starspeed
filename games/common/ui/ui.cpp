@@ -59,8 +59,6 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.throttle_down", {"key:_", "key:keypad__"}, "Fight: throttle down", 1},
         {"flight.radar_out", {"key:."}, "Fight: the radar sees twice as far", 1},
         {"flight.radar_in", {"key:,"}, "Fight: the radar sees half as far", 1},
-        {"game.save", {"key:f5"}, "Save the game", 3},
-        {"game.load", {"key:f9"}, "Load the game", 3},
     };
     return table;
 }

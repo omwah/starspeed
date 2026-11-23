@@ -103,10 +103,8 @@ struct fixture {
                         return std::make_unique<screens::dialog_screen>(
                             make_graph(), world.get<variables>(player).values, strings, "FEL");
                     });
-            },
-            [this] { saved = true; });
+            });
     }
-    bool saved = false;
 };
 
 } // namespace
@@ -182,11 +180,9 @@ TEST(starmap, the_cursor_starts_on_the_players_system_and_goes_through_the_syste
     EXPECT_TRUE(map->selected() == f.systems[0]);
 }
 
-TEST(starmap, the_save_key_calls_back_and_escape_leaves) {
+TEST(starmap, escape_leaves) {
     fixture f;
     f.s.screens().push(f.chart());
-    f.s.tap("key:f5");
-    EXPECT_TRUE(f.saved);
     f.s.tap("key:escape");
     EXPECT_TRUE(f.s.screens().empty());
 }
