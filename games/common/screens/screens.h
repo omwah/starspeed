@@ -25,6 +25,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -148,12 +149,27 @@ public:
     void draw(screen_context& ctx) override;
 
     const dialog::conversation_runner& runner() const { return runner_; }
+    /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
+    void pick(std::size_t n) { picked_ = static_cast<int>(n); }
 
     /// The tune that plays through the conversation (a sound effect of the original), and the one
     /// that stops it when the conversation is left; 0 for none.
     void set_tunes(int during, int after) { tune_ = during, tune_after_ = after; }
     /// What the node's "%s" is set to (asked with the node's number; empty for none).
     void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
+
+    /// What the original's translator display is drawn from: the scene (a terrain picture with the
+    /// race's animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
+    struct translator {
+        std::shared_ptr<const content::image> backdrop, buttons;
+        std::shared_ptr<const formats::pan_file> pan;
+        content::font text_font, label_font;
+        /// The original's tables of the panel: its places, their corners, the layout of each count of
+        /// choices and where each key leads from a place.
+        std::vector<std::uint8_t> regions, places, classes, navigation;
+    };
+    /// `terrain` is the system's record byte that chose the picture.
+    void set_translator(translator t, int terrain);
 
 private:
     void rebuild_menu();
@@ -169,6 +185,29 @@ private:
     dialog::conversation_runner runner_;
     ui::menu menu_;
     std::size_t option_count_ = 0;
+
+    // The translator display.
+    void draw_translator(screen_context& ctx);
+    // The translator's pointer: the place it is on (1..10, 99 for none) and what to do on a key or click.
+    int place_at(int x, int y) const;
+    bool place_usable(int place) const;
+    int first_place() const;
+    int start_place() const;
+    void move_place(int direction);
+    /// The choice a place stands for, -1 for none.
+    int choice_of(int place) const;
+    int lines_of_text() const;
+    std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
+    std::optional<translator> tr_;
+    std::unique_ptr<animated_scene> scene_;
+    std::array<content::image, 9> sprites_;
+    int updates_ = 0, scene_steps_ = 0, terrain_ = 0, turned_ = 0, place_ = 99, scrolled_ = 0;
+    bool placed_ = false, keyed_ = true;
+    // The flashing of the lit button: when the node began (in ticks of the 18.2 Hz clock), how many of the
+    // toggles it makes have been seen, which way the next one goes, and when the last red one began.
+    int node_tick_ = 0, toggles_seen_ = 0, flash_phase_ = 0, red_since_ = -100, first_toggle_ = 2;
+    // A choice takes effect two ticks after it is made (the old words stay, without the lit button).
+    int taken_ = -1, taken_at_ = 0, picked_ = -1;
 };
 
 /// The palette a 3D screen runs on. The ship palette owns all 256 colours, so the screen's text

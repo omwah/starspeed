@@ -140,18 +140,25 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel_stage"),
               0); // not enough contact to sign
 
+    // (A choice takes effect a couple of ticks of the original's clock after it is made.)
+    auto settle = [&] {
+        for (int i = 0; i < 12; ++i)
+            session.tick();
+    };
     session.tap("key:return"); // INFORMATION: the topic list
+    settle();
     EXPECT_EQ(talk->runner().current()->id, "hub_n");
     shot(session, "6_dialog_info");
     session.tap("key:return"); // the first topic
+    settle();
     EXPECT_EQ(talk->runner().current()->id, "tn0");
-    for (int i = 0; i < 6; ++i)
-        session.tap("key:down");
-    session.tap("key:return");                     // the last option leaves the topics
+    talk->pick(6); // the last option leaves the topics
+    settle();
     EXPECT_EQ(talk->runner().current()->id, "s2"); // back at the menu it came from
 
     session.tap("key:down");
     session.tap("key:return"); // TRADE: opens the trade table
+    settle();
     EXPECT_EQ(session.screens().size(), 5u);
     session.tap("key:escape");
     EXPECT_EQ(session.screens().size(), 4u);
@@ -160,11 +167,11 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     session.tap("key:down");
     session.tap("key:down"); // (a line of the game): they do not know us well enough yet
     session.tap("key:return");
+    settle();
     EXPECT_EQ(talk->runner().current()->id, "s5a");
     shot(session, "6_dialog_treaty");
-    session.tap("key:down");
-    session.tap("key:down");
-    session.tap("key:return");               // LEAVE
+    talk->pick(2); // LEAVE
+    settle();
     EXPECT_EQ(session.screens().size(), 3u); // the conversation ended: back on the system page
 
     // VIEW SHIP: the 3D viewer turns with the arrow keys and steps through the catalog.
@@ -1997,8 +2004,11 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
     shot(session, "contact_0");
     // Whatever the first screen offers, the last choice leaves: pick it until the cockpit is back.
     for (int i = 0; i < 40 && !dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i) {
-        session.tap("key:up");
+        static const char* const moves[] = {"key:right", "key:down", "key:down", "key:left", "key:up"};
+        session.tap(moves[i % 5]);
         session.tap("key:return");
+        for (int j = 0; j < 12; ++j)
+            session.tick();
     }
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
         << "leaving the conversation returns to the cockpit";

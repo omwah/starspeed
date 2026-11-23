@@ -557,9 +557,21 @@ void conversation_screen::rebuild_menu() {
     if (items.empty())
         items.push_back({"CONTINUE", true});
     menu_.set_items(std::move(items));
+    // (The scene's script reads the node's tune variant from its first variable, as the original sets it.)
+    if (scene_)
+        scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
+    if (scene_) {
+        // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
+        // colours turn one place on the tick before it.
+        ++updates_;
+        const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+        for (; scene_steps_ < elapsed / 2; ++scene_steps_)
+            scene_->step();
+        turned_ = (elapsed + 1) / 2;
+    }
     if (!tune_started_) {
         tune_started_ = true;
         if (tune_ != 0)
@@ -572,18 +584,91 @@ screen_action conversation_screen::update(screen_context& ctx) {
     };
     if (runner_.finished())
         return leave();
-    if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
-        runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(menu_.selected()));
+    int chosen = -1;
+    if (tr_ && scene_ && taken_ >= 0) {
+        // (a choice is on its way)
+    } else if (tr_ && scene_) {
+        // The translator's pointer: where the state starts it, and the keys and the mouse move it.
+        const auto& in = ctx.input;
+        if (!placed_) {
+            placed_ = true;
+            place_ = start_place();
+            scrolled_ = 0;
+        }
+        const bool moved = in.pointer_dx() != 0 || in.pointer_dy() != 0;
+        if (moved) {
+            keyed_ = false;
+            if (const int under = place_at(in.pointer_x(), in.pointer_y()); under != 99)
+                place_ = under;
+        }
+        for (int direction = 0; direction < 4; ++direction) {
+            static constexpr const char* keys[4] = {"ui.up", "ui.down", "ui.right", "ui.left"};
+            if (in.pressed(keys[direction]))
+                move_place(direction), keyed_ = true;
+        }
+        if (in.pressed("ui.select")) {
+            int at = place_;
+            if (!keyed_)
+                if (const int under = place_at(in.pointer_x(), in.pointer_y()); under != 99)
+                    at = under;
+            if (at == 1)
+                scrolled_ = std::max(scrolled_ - 1, 0);
+            else if (at == 2)
+                scrolled_ = std::min(scrolled_ + 1, std::max(lines_of_text() - 1, 0));
+            else
+                chosen = choice_of(at);
+        }
+    } else if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
+        chosen = menu_.selected();
+    }
+    if (picked_ >= 0) {
+        chosen = option_count_ > 0 ? std::min<int>(picked_, static_cast<int>(option_count_) - 1) : 0;
+        picked_ = -1;
+    }
+    if (tr_ && scene_) {
+        const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+        if (taken_ < 0 && chosen >= 0)
+            taken_ = chosen, taken_at_ = elapsed, chosen = -1;
+        else if (taken_ >= 0 && elapsed >= taken_at_ + 2)
+            chosen = taken_, taken_ = -1;
+        else
+            chosen = -1;
+        if (chosen >= 0) {
+            node_tick_ = elapsed;
+            first_toggle_ = 0;
+        }
+    }
+    if (chosen >= 0) {
+        runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen));
         if (runner_.finished())
             return leave();
         rebuild_menu();
+        placed_ = false;
+        toggles_seen_ = 0;
         if (pending_)
             return screen_action::push(std::move(pending_));
+    }
+    if (scene_) {
+        // The lit button toggles two ticks after the node begins and every four after that (the tick a
+        // choice is made counts for nothing).
+        const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+        for (const int rel = elapsed - node_tick_;
+             taken_ < 0 && rel >= first_toggle_ && toggles_seen_ < (rel - first_toggle_) / 4 + 1;) {
+            const int at = node_tick_ + first_toggle_ + 4 * toggles_seen_;
+            ++toggles_seen_;
+            if (flash_phase_ == 0)
+                red_since_ = at;
+            flash_phase_ ^= 1;
+        }
     }
     return screen_action::none();
 }
 
 void conversation_screen::draw(screen_context& ctx) {
+    if (tr_ && scene_) {
+        draw_translator(ctx);
+        return;
+    }
     auto& r = ctx.renderer;
     r.clear(0, ctx.colors.background);
     draw_centered(ctx, 6, speaker_, ctx.colors.highlight);

@@ -854,3 +854,31 @@ id = "refit.doors_picture"
 offset = 0x4FE4
 count = 1
 stride = 0xD
+
+# The translator display of the races' conversations (the shared dialog panel): the table of its eleven places
+# (seven words each: left, right, top and bottom of the place, the corner of its button, and its number), the
+# corners of the ten buttons, the table that says which layout a count of choices has and the table of where each
+# key takes the pointer from each place (four bytes for a place, ten places for a layout).
+[[blob_table]]
+id = "talk.regions"
+offset = 0x7DBC
+count = 1
+stride = 0x9A
+
+[[blob_table]]
+id = "talk.places"
+offset = 0x7A42
+count = 1
+stride = 0x28
+
+[[blob_table]]
+id = "talk.classes"
+offset = 0x7A6A
+count = 1
+stride = 0x14
+
+[[blob_table]]
+id = "talk.navigation"
+offset = 0x7A7C
+count = 1
+stride = 0x348

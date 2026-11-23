@@ -188,12 +188,14 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
             return fail(conversation.error().code,
                         graph + " conversation: " + conversation.error().message);
         g->dialog_files_[race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        g->talk_scenes_[race] = entry.value("pan", "");
         g->conversations_[race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     g->load_ship_assets(*content);
     g->load_trade_page(*content);
     g->load_engine_room(*content);
+    g->load_talk_tables(*content);
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
     survey::add_mining_serializer(g->serializers_);
@@ -308,6 +310,18 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
         return;
     }
     trade_ui_ = std::move(a);
+}
+
+/// The tables of the translator display's panel (its places, the key moves between them).
+void lightspeed_game::load_talk_tables(const content::game_content& content) {
+    auto blob = [&](const char* id) {
+        const auto it = content.blobs.find(id);
+        return it == content.blobs.end() || it->second.empty() ? core::byte_vector{} : it->second[0];
+    };
+    talk_regions_ = blob("talk.regions");
+    talk_places_ = blob("talk.places");
+    talk_classes_ = blob("talk.classes");
+    talk_navigation_ = blob("talk.navigation");
 }
 
 /// The original's engine room: its picture and sheets, where each piece is cut from, and the lists of frames.
@@ -946,7 +960,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                 if (info.race < 2)
                     return nullptr;
                 const int race = info.race, level = info.kind == 2 ? 0 : 1;
-                auto contact = make_conversation(race);
+                auto contact = make_conversation(race, info.kind);
                 if (!contact)
                     return nullptr; // (no one answers: the probe's "(a line of the game)")
                 return std::make_unique<then_screen>(
@@ -2737,7 +2751,48 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
     }
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
+// The original's translator display for a race: the terrain picture its system's record names, the
+// race's animation over it, the buttons' sprites and the two fonts.
+std::optional<screens::conversation_screen::translator> lightspeed_game::make_translator(int key, int kind) {
+    const auto scene = talk_scenes_.find(key);
+    if (scene == talk_scenes_.end() || scene->second.empty())
+        return std::nullopt;
+    const auto* terrain = strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
+    if (!terrain)
+        return std::nullopt;
+    if (!talk_view_) {
+        auto fonts_bytes = files_->read("aliens.fnt");
+        auto buttons_bytes = files_->read("buttons.pic");
+        if (!fonts_bytes || !buttons_bytes)
+            return std::nullopt;
+        auto fonts = formats::parse_fnt(*fonts_bytes);
+        auto buttons = formats::load_pic_image(*buttons_bytes);
+        if (!fonts || fonts->size() < 4 || !buttons)
+            return std::nullopt;
+        screens::conversation_screen::translator t;
+        t.buttons = std::make_shared<const content::image>(std::move(*buttons));
+        t.text_font = (*fonts)[talk_text_font_]; // (the fourth font of ALIENS.FNT, as the original's window)
+        t.label_font = message_font_;
+        t.regions = talk_regions_, t.places = talk_places_, t.classes = talk_classes_, t.navigation = talk_navigation_;
+        if (t.regions.size() < 154 || t.classes.size() < 20 || t.navigation.size() < 840)
+            return std::nullopt;
+        talk_view_ = std::move(t);
+    }
+    auto pic_bytes = files_->read(*terrain);
+    auto pan_bytes = files_->read(scene->second);
+    if (!pic_bytes || !pan_bytes)
+        return std::nullopt;
+    auto pic = formats::load_pic_image(*pic_bytes);
+    auto pan = formats::parse_pan(*pan_bytes);
+    if (!pic || !pan)
+        return std::nullopt;
+    auto t = *talk_view_;
+    t.backdrop = std::make_shared<const content::image>(std::move(*pic));
+    t.pan = std::make_shared<const formats::pan_file>(std::move(*pan));
+    return t;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kind) {
     const int key = current_cluster_ * 100 + race;
     auto it = conversations_.find(key);
     auto bin = dialog_files_.find(key);
@@ -2849,6 +2904,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race) {
     // effect stops it when the conversation is left.
     constexpr int race_tune_base = 28, stop_tune = 1;
     talk->set_tunes(race_tune_base + race, stop_tune);
+    if (auto translator = make_translator(key, kind))
+        talk->set_translator(std::move(*translator), kind);
     return talk;
 }
 

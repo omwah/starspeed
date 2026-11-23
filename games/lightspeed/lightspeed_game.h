@@ -54,6 +54,9 @@ public:
     std::unique_ptr<ui::screen> make_page_here();
     /// The star chart of the cluster (the ship's view of it).
     std::unique_ptr<ui::screen> make_chart();
+    /// The ship's translator with the race (null if the race has no talk in this cluster); `kind` is
+    /// the system's record byte that picks the scene (1 a colony, 2 a home world).
+    std::unique_ptr<ui::screen> meet(int race, int kind) { return make_conversation(race, kind); }
     std::unique_ptr<ui::screen> make_title_screen();
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
     /// single fight) listed, which the original's menu does not have.
@@ -199,7 +202,9 @@ private:
     bool bring_pod_home();
     combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
-    std::unique_ptr<ui::screen> make_conversation(int race);
+    /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home world).
+    std::unique_ptr<ui::screen> make_conversation(int race, int kind = 1);
+    std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
@@ -217,6 +222,10 @@ private:
     entt::registry world_;
     save::component_serializers serializers_;
     std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by race number
+    std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
+    int talk_text_font_ = 3;
+    core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;
+    std::map<int, std::string> talk_scenes_;                                  ///< the race's animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files_; // the race's dialogue file
     std::vector<trade::price_row>
@@ -233,6 +242,7 @@ private:
     std::shared_ptr<const screens::engine_room> engine_room_;
     void load_trade_page(const content::game_content& content);
     void load_engine_room(const content::game_content& content);
+    void load_talk_tables(const content::game_content& content);
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;

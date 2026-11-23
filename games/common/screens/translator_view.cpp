@@ -1,0 +1,270 @@
+// The original's translator display: the scene of the race (a terrain picture with the race's
+// animation, which draws the panel too), the lines the alien says in the window, and the choices
+// on buttons under it. Positions and colours are the original's own (read from its code and checked
+// against its frames).
+#include "games/common/screens/screens.h"
+
+#include "games/common/ui/ui.h"
+
+#include <algorithm>
+
+namespace starspeed::games::screens {
+
+namespace {
+// The sprites cut from the buttons' picture: (y, width, height); all are at x = 0.
+struct cut {
+    int y, w, h;
+};
+constexpr cut cuts[9] = {{0, 11, 19}, {20, 11, 19}, {40, 1, 1},   {60, 1, 1},  {80, 1, 1},
+                         {100, 13, 7}, {120, 11, 19}, {140, 11, 19}, {160, 13, 7}};
+constexpr int scroll_up_sprite = 0, scroll_down_sprite = 1, button_sprite = 5, picked_sprite = 8;
+
+// Where the translator's parts are on the screen.
+constexpr int window_x = 0x3f, window_y = 0x6f, window_w = 0xf8, window_h = 0x3d, text_x = 0x41;
+constexpr int bar_fill = 0x16, button_area_fill = 0x15, text_colour = 10;
+constexpr int label_colour = 15, label_shadow = 8, line_flash = 0x0c, button_colour = 0x1d;
+constexpr int no_place = 99;
+
+// The panel's places, from its table: seven words each (left, right, top, bottom, the corner of the
+// sprite, the number).
+struct region {
+    int x1, x2, y1, y2, cx, cy, id;
+};
+region region_of(const std::vector<std::uint8_t>& table, int id) {
+    auto word = [&](int at) {
+        const auto i = static_cast<std::size_t>(id * 14 + at * 2);
+        return i + 1 < table.size() ? static_cast<int>(static_cast<std::int16_t>(table[i] | table[i + 1] << 8)) : 0;
+    };
+    return {word(0), word(1), word(2), word(3), word(4), word(5), word(6)};
+}
+
+// The colours the scene's terrain turns (the original's lists, one for each kind of terrain: the first
+// colour, how many, which way).
+struct turning {
+    int first, count, way;
+};
+std::vector<turning> turns_of(int terrain) {
+    switch (terrain) {
+    case 1: return {{0xC0, 16, 1}};
+    case 3: return {{0xB0, 32, 1}};
+    case 4: return {{0xD0, 16, 1}, {0xB0, 16, 1}};
+    case 5: return {{0xE0, 4, 1}};
+    case 6: return {{0xF0, 12, 1}};
+    case 8: return {{0x80, 32, 1}};
+    case 9: return {{0xD0, 32, -1}};
+    case 10: return {{0xD0, 32, 1}};
+    case 13: case 14: return {{0xD0, 16, 1}};
+    case 15: case 16: return {{0x90, 32, 1}};
+    case 19: return {{0x70, 16, 1}};
+    default: return {};
+    }
+}
+
+content::image crop(const content::image& from, const cut& c) {
+    content::image out;
+    out.width = c.w, out.height = c.h;
+    out.pixels.resize(static_cast<std::size_t>(c.w * c.h));
+    for (int y = 0; y < c.h; ++y)
+        for (int x = 0; x < c.w; ++x)
+            out.pixels[static_cast<std::size_t>(y * c.w + x)] =
+                from.pixels[static_cast<std::size_t>((c.y + y) * from.width + x)];
+    return out;
+}
+} // namespace
+
+void conversation_screen::set_translator(translator t, int terrain) {
+    tr_ = std::move(t);
+    terrain_ = terrain;
+    if (!tr_->backdrop || !tr_->pan || !tr_->buttons) {
+        tr_.reset();
+        return;
+    }
+    scene_ = std::make_unique<animated_scene>(*tr_->backdrop, tr_->pan);
+    scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
+    for (std::size_t i = 0; i < sprites_.size(); ++i)
+        sprites_[i] = crop(*tr_->buttons, cuts[i]);
+}
+
+std::array<content::rgb, 256> conversation_screen::cycled_colours(
+    const std::array<content::rgb, 256>& base) const {
+    auto out = base;
+    for (const auto& t : turns_of(terrain_)) {
+        const int k = ((turned_ % t.count) + t.count) % t.count;
+        for (int i = 0; i < t.count; ++i) {
+            const int from = ((i - t.way * k) % t.count + t.count) % t.count;
+            out[static_cast<std::size_t>(t.first + i)] = base[static_cast<std::size_t>(t.first + from)];
+        }
+    }
+    return out;
+}
+
+// The place of the panel a point is in (its number, 1..10), or none; as the original finds it, a place
+// beyond what the node offers is none.
+int conversation_screen::place_at(int x, int y) const {
+    for (int id = 1; id <= 10; ++id) {
+        const auto r = region_of(tr_->regions, id);
+        if (r.x1 < x && x < r.x2 && r.y1 < y && y < r.y2)
+            return place_usable(id) ? id : no_place;
+    }
+    return no_place;
+}
+
+bool conversation_screen::place_usable(int place) const {
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return false;
+    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    return place < 9 ? place <= n.left_count + 2 : place <= n.right_count + 8;
+}
+
+// Where the pointer starts in a node: the place the state's entry number names.
+int conversation_screen::start_place() const {
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || !runner_.current())
+        return no_place;
+    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const int index = (n.left_count == 0 ? 7 : 1) + runner_.current()->entry; // (the place's number less one)
+    if (index < 0 || index >= 10)
+        return no_place;
+    const auto r = region_of(tr_->regions, index + 1);
+    return place_at(r.cx + 3, r.cy + 2);
+}
+
+int conversation_screen::first_place() const {
+    for (const int id : {3, 9, 1})
+        if (place_usable(id))
+            return id;
+    return no_place;
+}
+
+// A key moves the pointer to the place the original's table leads to.
+void conversation_screen::move_place(int direction) {
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return;
+    if (place_ < 1 || place_ > 10) {
+        place_ = first_place();
+        return;
+    }
+    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const auto layout_at = static_cast<std::size_t>(n.right_count + n.left_count * 3);
+    if (layout_at >= tr_->classes.size())
+        return;
+    const int layout = tr_->classes[layout_at];
+    const auto at = static_cast<std::size_t>(direction + (layout * 10 + place_) * 4);
+    if (at >= tr_->navigation.size())
+        return;
+    const auto to = region_of(tr_->regions, tr_->navigation[at] + 1);
+    if (const int found = place_at(to.cx + 3, to.cy + 2); found != no_place)
+        place_ = found;
+}
+
+int conversation_screen::choice_of(int place) const {
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || place < 3 || place > 10)
+        return -1;
+    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    return place < 9 ? place - 3 : n.left_count + (place - 9);
+}
+
+int conversation_screen::lines_of_text() const {
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return 0;
+    const auto text = inserted(bin_->prose(static_cast<std::size_t>(node)));
+    return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
+}
+
+void conversation_screen::draw_translator(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& scene = scene_->image();
+    ui::install_image_palette(r, scene);
+    if (scene.pal)
+        r.set_palette(0, cycled_colours(scene.pal->colors));
+    r.clear(0, 0);
+    r.draw_sprite({}, 0, 0, scene);
+    const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+    const int rel = elapsed - node_tick_;
+    if (elapsed < 1)
+        return; // (the scene is up a tick before the words are)
+
+    // The bar under the window is drawn afresh with the node's choices.
+    r.fill_rect({}, {bar_fill, render::color_op::replace}, {0x3c, 0xae, 0xd0, 0x1a});
+    r.fill_rect({}, {button_area_fill, render::color_op::replace}, {0x110, 0xb0, 0x29, 0x15});
+    r.draw_sprite({}, 0x31, 0x78, sprites_[scroll_up_sprite]);
+    r.draw_sprite({}, 0x31, 0x8c, sprites_[scroll_down_sprite]);
+
+    const int node = runner_.node();
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
+        return;
+    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+
+    // The words, a line to each of the original's line breaks, from the line the window is scrolled to.
+    r.fill_rect({}, {0, render::color_op::replace}, {window_x, window_y, window_w, window_h});
+    bool more_below = false;
+    {
+        std::string text = inserted(bin_->prose(static_cast<std::size_t>(node)));
+        render::text_style st;
+        st.fg = text_colour;
+        render::view window;
+        window.origin_y = window_y;
+        window.max_x = window_x + window_w - 1;
+        window.max_y = window_h - 1;
+        int y = 0, line_number = 0;
+        const int pitch = tr_->text_font.rows();
+        std::size_t from = 0;
+        while (from <= text.size()) {
+            auto to = text.find('\r', from);
+            const auto line = text.substr(from, to == std::string::npos ? std::string::npos : to - from);
+            if (line_number++ >= scrolled_) {
+                r.draw_text(window, tr_->text_font, st, text_x, y, line);
+                y += pitch;
+                if (y > 0x3c) {
+                    more_below = to != std::string::npos;
+                    break;
+                }
+            }
+            if (to == std::string::npos)
+                break;
+            from = to + 1;
+        }
+    }
+    const bool more_above = scrolled_ > 0;
+
+    // The choices: the left list in two columns, the right-hand buttons under each other.
+    auto label = [&](int x, int y, const std::string& text) {
+        render::text_style shadow, lit;
+        shadow.fg = label_shadow;
+        lit.fg = label_colour;
+        r.draw_text({}, tr_->label_font, shadow, x + 1, y + 1, text);
+        r.draw_text({}, tr_->label_font, lit, x, y, text);
+    };
+    for (int e = 0; e < n.left_count && e < 6; ++e) {
+        const auto at = region_of(tr_->regions, 3 + e);
+        r.draw_sprite({}, at.cx, at.cy, sprites_[button_sprite]);
+        label(at.cx + 0x11, at.cy + 1, inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
+    }
+    for (int e = 0; e < n.right_count && e < 2; ++e) {
+        const auto at = region_of(tr_->regions, 9 + e);
+        r.draw_sprite({}, at.cx, at.cy, sprites_[button_sprite]);
+        label(0x121, at.cy + 1, inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
+    }
+
+    // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when the
+    // words can be scrolled that way).
+    if (place_ >= 1 && place_ <= 10 && rel >= first_toggle_ && taken_ < 0) {
+        const auto at = region_of(tr_->regions, place_);
+        r.draw_sprite({}, at.cx, at.cy, sprites_[place_ == 1 ? 6 : place_ == 2 ? 7 : picked_sprite]);
+        const bool flashes = place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);
+        if (flashes && elapsed >= red_since_ && elapsed < red_since_ + 2)
+            r.replace_color({}, {at.x1 + 2, at.y1 + 2, at.x2 - at.x1 - 2, at.y2 - at.y1 - 2},
+                            place_ > 2 ? button_colour : 0x13, place_ > 2 ? line_flash : 0x11);
+    }
+    // Scrolling arrows light when there are more words that way.
+    if (more_above && place_ != 1 && elapsed >= red_since_ && elapsed < red_since_ + 2)
+        r.replace_color({}, {0x32, 0x79, 9, 0x12}, 0x13, 0x11);
+    if (more_below && place_ != 2 && elapsed >= red_since_ && elapsed < red_since_ + 2)
+        r.replace_color({}, {0x32, 0x8d, 9, 0x12}, 0x13, 0x11);
+}
+
+} // namespace starspeed::games::screens
