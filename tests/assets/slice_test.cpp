@@ -73,6 +73,15 @@ std::string selected_name(games::lightspeed::lightspeed_game& g, games::ui::scre
 
 } // namespace
 
+namespace {
+/// A new game opens in the cockpit with its opening fight; these tests are about the chart after it,
+/// so they take the fight's place with the chart (the stack the same as the menu leaves it).
+void into_chart(games::session& session, games::lightspeed::lightspeed_game& game) {
+    session.screens().pop();
+    session.screens().push(game.make_chart());
+}
+} // namespace
+
 TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
@@ -94,6 +103,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 
     // "(a line of the game)" is not available before anything was saved: the cursor starts on entry 0.
     session.tap("key:return"); // enter the first cluster
+    into_chart(session, *game.value());
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "2_chart");
     EXPECT_EQ(selected_name(*game.value(), session.screens().top()), "HOME BASE");
@@ -267,6 +277,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // enter the first cluster
+    into_chart(session, *game.value());
     const auto player = *game.value()->world().view<games::player_tag>().begin();
     const auto& start = game.value()->world().get<games::trade::ship_cargo>(player);
     EXPECT_EQ(start.goods.count(games::trade::currency_item), 15); // the program's starting grid
@@ -1586,6 +1597,7 @@ TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // a new game in the first cluster
+    into_chart(session, *game.value());
     ASSERT_EQ(session.screens().size(), 2u);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
@@ -1675,6 +1687,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    into_chart(session, *game.value());
     auto& world = game.value()->world();
     entt::entity fel = entt::null;
     for (const auto e : world.view<games::star_system_info>())
@@ -1708,6 +1721,7 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    into_chart(session, *game.value());
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     const auto home = world.get<games::location>(player).system;
@@ -1782,6 +1796,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         games::session session(game.value()->font(), games::ui::default_bindings());
         session.screens().push(game.value()->make_title_screen());
         session.tap("key:return");
+    into_chart(session, *game.value());
         auto& world = game.value()->world();
         const auto player = *world.view<games::player_tag>().begin();
         const auto home = world.get<games::location>(player).system;
@@ -1840,6 +1855,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    into_chart(session, *game.value());
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     const auto home = world.get<games::location>(player).system;
@@ -2163,6 +2179,7 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // a new game, which is saved under a name from the cockpit
+    into_chart(session, *game.value());
     ASSERT_TRUE(game.value()->save_to(game.value()->save_file_named("first")));
     ASSERT_EQ(game.value()->saved_names().size(), 1u);
     session.tap("key:escape"); // back to the menu
@@ -2246,6 +2263,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         games::session session(game.value()->font(), games::ui::default_bindings());
         session.screens().push(game.value()->make_title_screen());
         session.tap("key:return");
+    into_chart(session, *game.value());
         auto& world = game.value()->world();
         const auto player = *world.view<games::player_tag>().begin();
         const auto home = world.get<games::location>(player).system;
@@ -2312,6 +2330,7 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    into_chart(session, *game.value());
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     // A system of another race is taken (a fight won), then the ship flies for a long time.

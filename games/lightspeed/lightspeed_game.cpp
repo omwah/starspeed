@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <functional>
 #include <sstream>
 
 namespace starspeed::games::lightspeed {
@@ -51,6 +52,34 @@ std::string treaty_variable(std::size_t race_index) {
     std::snprintf(text, sizeof text, "var.%x", 8 + 29 * static_cast<unsigned>(race_index));
     return text;
 }
+
+/// Plays one screen, and when it is done goes on to the next the factory makes (the stack then holds
+/// the next in its place). Whatever the first screen pushes or replaces with is its own business.
+class then_screen final : public ui::screen {
+public:
+    then_screen(std::unique_ptr<ui::screen> first, std::function<std::unique_ptr<ui::screen>()> next)
+        : inner_(std::move(first)), next_(std::move(next)) {}
+    ui::screen_action update(ui::screen_context& ctx) override {
+        auto action = inner_->update(ctx);
+        switch (action.what) {
+        case ui::screen_action::kind::pop: {
+            auto next = next_();
+            return next ? ui::screen_action::replace(std::move(next)) : ui::screen_action::pop();
+        }
+        case ui::screen_action::kind::replace:
+            inner_ = std::move(action.next);
+            return ui::screen_action::none();
+        default:
+            return action;
+        }
+    }
+    void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
+    bool captures_mouse() const override { return inner_->captures_mouse(); }
+
+private:
+    std::unique_ptr<ui::screen> inner_;
+    std::function<std::unique_ptr<ui::screen>()> next_;
+};
 } // namespace
 
 
@@ -717,7 +746,7 @@ std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach,
-                                                         entt::entity system, bool empty) {
+                                                         entt::entity system, bool empty, bool opening) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
@@ -905,14 +934,14 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             return plain_spindrive(ship, missiles);
         };
         a.spindrive_in_fight = travel_words(14);
-        a.on_end = [this, system, race, level](const combat::ship_systems& ship, int missiles,
+        a.on_end = [this, system, race, level, opening](const combat::ship_systems& ship, int missiles,
                                                bool won) {
             player_ship_ = ship;
             // What is left in the store goes with the ship.
             for (const auto entity : world_.view<trade::ship_cargo>())
                 world_.get<trade::ship_cargo>(entity).missiles = missiles;
             // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
-            if (won && race > 1) {
+            if (won && race > 1 && !opening) {
                 // The fight counts against the race (and the first cluster's races take stock).
                 for (const auto entity : world_.view<variables>()) {
                     race_bytes bytes(world_.get<variables>(entity).values);
@@ -1050,8 +1079,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
         std::move(a), (*words)[0], std::move(items),
         [this](std::size_t i) -> ui::screen_action {
             switch (i) {
-            case 0: return ui::screen_action::push(start_new_game(1));
-            case 1: return ui::screen_action::push(start_new_game(2));
+            case 0: return ui::screen_action::push(begin_new_game(1));
+            case 1: return ui::screen_action::push(begin_new_game(2));
             case 2: {
                 auto dialog = make_file_dialog(false);
                 return dialog ? ui::screen_action::push(std::move(dialog)) : ui::screen_action::none();
@@ -1148,9 +1177,9 @@ std::unique_ptr<ui::screen> lightspeed_game::make_plain_title_screen() {
     std::vector<screens::title_screen::entry> entries;
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
     entries.push_back(
-        {label(0), true, [this] { return ui::screen_action::push(start_new_game(1)); }});
+        {label(0), true, [this] { return ui::screen_action::push(begin_new_game(1)); }});
     entries.push_back({label(1), files_->exists("clust2.bin"),
-                       [this] { return ui::screen_action::push(start_new_game(2)); }});
+                       [this] { return ui::screen_action::push(begin_new_game(2)); }});
     entries.push_back({label(2), has_save(), [this]() -> ui::screen_action {
                            auto loaded = load_game();
                            return loaded ? ui::screen_action::push(std::move(*loaded))
@@ -1435,6 +1464,23 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     }
     journey_from_ = entt::null;
     return make_chart();
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::begin_new_game(int cluster_index) {
+    auto chart = start_new_game(cluster_index);
+    if (!chart)
+        return nullptr;
+    // A new game starts in the cockpit with the Monad's test (the single ship of the third level,
+    // already fighting); when it is over the ship is adrift in its cockpit, ten units from the home
+    // base, and the chart is one key away.
+    auto fight = make_combat(16, 3, false, entt::null, false, true);
+    if (!fight)
+        return chart;
+    return std::make_unique<then_screen>(std::move(fight), [this]() -> std::unique_ptr<ui::screen> {
+        if (auto cockpit = make_combat(2, 2, false, entt::null, true))
+            return cockpit;
+        return make_chart();
+    });
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_chart() {

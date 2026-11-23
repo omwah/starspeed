@@ -96,10 +96,14 @@ public:
     /// The lines the approach to a fight puts up (see `combat::world::message`).
     const std::array<std::string, 12>& combat_messages() const { return combat_messages_; }
     std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
-                                            entt::entity system = entt::null, bool empty = false);
+                                            entt::entity system = entt::null, bool empty = false,
+                                            bool opening = false);
 
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
+    /// What the menus start: a new game as the original begins it, in the cockpit with the opening fight
+    /// (the Monad's), then the ship adrift in its cockpit. (With the fight's assets missing, the chart.)
+    std::unique_ptr<ui::screen> begin_new_game(int cluster_index);
 
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();

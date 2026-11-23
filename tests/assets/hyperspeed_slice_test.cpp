@@ -150,6 +150,10 @@ TEST(hyperspeed_slice, a_new_cluster_is_chosen_and_its_chart_opens) {
     ASSERT_EQ(session.screens().size(), 2u);
     for (int i = 0; i < 100; ++i)
         session.tick();
+    // The first screen of a new game is the opening fight, not the chart.
+    EXPECT_EQ(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    session.screens().pop();
+    session.screens().push(game.value()->engine()->make_chart());
     shot(session, "hs_chart");
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
@@ -216,6 +220,8 @@ TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_re
     for (int i = 0; i < 3; ++i) session.tick();
     session.tap("key:return");
     session.tap("key:return");
+    session.screens().pop(); // (the opening fight; this is about the chart after it)
+    session.screens().push(game.value()->engine()->make_chart());
     for (int i = 0; i < 100; ++i) session.tick();
     session.tap("key:return"); // the first system
     for (int i = 0; i < 50; ++i) session.tick();
@@ -465,6 +471,25 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     session.tap("key:return"); // TALK
     for (int i = 0; i < 20; ++i) session.tick();
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
+}
+
+TEST(hyperspeed_slice, a_new_game_starts_in_the_cockpit_with_the_opening_fight) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    auto& engine = *game.value()->engine();
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(engine.begin_new_game(1));
+    for (int i = 0; i < 100; ++i) session.tick();
+    // (The original's first screen after choosing a cluster is a fight, not the chart.)
+    ASSERT_NE(session.screens().top(), nullptr);
+    EXPECT_EQ(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
 
 TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
