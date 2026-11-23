@@ -143,14 +143,10 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
-        // The spindrive: the ship rushes at the pod's speed with the stars streaming past.
+        // The spindrive: the original's code sets the ship's speed to 10 and its target to 190 (0xBE),
+        // and the stars stream past while it picks up speed.
         drive_left_ = assets_.drive_frames;
-        throttle_.target = 0xaa;
-        world_.objects[0].speed = 0xaa;
-    }
-    if (!assets_.arrival_banner.empty() && assets_.drive_frames == 0) {
-        // Out of the bay the ship coasts at the speed the departure left it (10): the stars drift.
-        throttle_.target = 10;
+        throttle_.target = 190;
         world_.objects[0].speed = 10;
     }
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
@@ -396,6 +392,18 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (!assets_.arrival_banner.empty()) {
         // The line stays up for 111 ticks of the PC's clock (the doors begin to move at once).
         ++arrival_updates_;
+        // Hyperspeed: once the doors are open (58 ticks of the original's clock after the cockpit appears) the
+        // ship is at speed 150 for 40 ticks, then slows by ten a tick to a stop: the stars rush and
+        // settle (read off the original's own speed word).
+        if (assets_.doors) {
+            const int open_at = 58 * 700000 / 182065;
+            if (arrival_updates_ >= open_at && arrival_updates_ < open_at + 53 * 700000 / 182065) {
+                const int open_ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
+                const int speed = open_ticks < 40 ? 150 : std::max(0, 150 - 10 * (open_ticks - 39));
+                throttle_.target = static_cast<std::int16_t>(speed);
+                world_.objects[0].speed = static_cast<std::int16_t>(speed);
+            }
+        }
         if (arrival_updates_ * 182065LL / 700000 < 111) {
             banner_ = assets_.arrival_banner;
             banner_clock_ = 2;
@@ -1249,7 +1257,27 @@ void combat_screen::draw_scene(screen_context& ctx) {
         // window's).
         for (int i = 0; i < flight::starfield::count; ++i) {
             const auto s = stars_.at(i);
-            const int x = (window_w - 1) / 2 + s.x, y = (window_h - 1) / 2 + s.y;
+            const auto l = stars_.streak_of(i);
+            // A star pushed out leaves a line (from where the push began to where it ended).
+            const int mx = (window_w - 1) / 2, my = (window_h - 1) / 2;
+            int x0 = mx + l.x0, y0 = my + l.y0;
+            const int x1 = mx + l.x1, y1 = my + l.y1;
+            const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+            int err = dx + dy;
+            const bool streak = l.x0 != l.x1 || l.y0 != l.y1;
+            for (int guard = 0; streak && guard < 400; ++guard) {
+                if (x0 >= 0 && x0 < window_w && y0 >= 0 && y0 < window_h)
+                    picture_[static_cast<std::size_t>(window_y + y0) * screen_w +
+                             static_cast<std::size_t>(window_x + x0)] = static_cast<std::uint8_t>(s.colour);
+                if (x0 == x1 && y0 == y1)
+                    break;
+                const int e2 = 2 * err;
+                if (e2 >= dy) err += dy, x0 += sx;
+                if (e2 <= dx) err += dx, y0 += sy;
+            }
+            if (streak)
+                continue;
+            const int x = mx + s.x, y = my + s.y;
             if (x >= 0 && x < window_w && y >= 0 && y < window_h)
                 picture_[static_cast<std::size_t>(window_y + y) * screen_w +
                          static_cast<std::size_t>(window_x + x)] =

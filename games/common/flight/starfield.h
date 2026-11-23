@@ -61,11 +61,19 @@ public:
         int colour = 0;
     };
     star at(int i) const;
+    /// What the last step drew a star as: a line from where the push began to where it ended
+    /// (the same point when the ship is not pushing), in pixels from the middle of the view.
+    struct streak {
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    };
+    streak streak_of(int i) const;
 
     // The raw state, as the game keeps it (positions in 64ths of a pixel).
     std::array<std::int16_t, count> x{}, y{};
     std::array<std::uint16_t, count> depth{}; ///< 0..4: the nearer, the faster
     std::array<std::int16_t, count> colour{};
+    /// The ends of each star's last push (64ths of a pixel); both are the star's place when it was not pushed.
+    std::array<std::int16_t, count> from_x{}, from_y{}, to_x{}, to_y{};
 };
 
 } // namespace starspeed::games::flight

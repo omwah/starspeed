@@ -45,6 +45,8 @@ void starfield::step(const flight_math& math, core::rng& rng, const tables& t, c
         const auto k = static_cast<std::size_t>(i);
         if (m.odd_only && i % 2 == 0)
             continue;
+        from_x[k] = to_x[k] = x[k];
+        from_y[k] = to_y[k] = y[k];
         if (push != 0) {
             // Forward: out from the middle by a share that grows with the star's depth.
             const i16 share = static_cast<i16>(
@@ -54,6 +56,11 @@ void starfield::step(const flight_math& math, core::rng& rng, const tables& t, c
             if (outside(x[k], across) || outside(y[k], down)) {
                 x[k] = random_spot(rng, (window_width + 1) >> 1);
                 y[k] = random_spot(rng, (window_height + 1) >> 1);
+                from_x[k] = x[k], from_y[k] = y[k]; // (the line starts at the new spot and is pushed from it)
+                to_x[k] = static_cast<i16>(x[k] + x[k] / share);
+                to_y[k] = static_cast<i16>(y[k] + y[k] / share);
+            } else {
+                to_x[k] = x[k], to_y[k] = y[k];
             }
         }
         y[k] = static_cast<i16>(y[k] + m.pitch);
@@ -105,6 +112,11 @@ starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, 
         x[k] = r.to_x, y[k] = r.to_y;
     }
     return out;
+}
+
+starfield::streak starfield::streak_of(int i) const {
+    const auto k = static_cast<std::size_t>(i);
+    return {pixels(from_x[k]), pixels(from_y[k]), pixels(to_x[k]), pixels(to_y[k])};
 }
 
 starfield::star starfield::at(int i) const {

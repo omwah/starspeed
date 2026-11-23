@@ -414,7 +414,7 @@ public:
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
-        /// frames (the ship at the pod's rush speed), then `after_drive`'s screen replaces it.
+        /// frames (the ship picking up speed from 10 toward 190), then `after_drive`'s screen replaces it.
         int drive_frames = 0;
         std::function<std::unique_ptr<screen>()> after_drive;
         /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
