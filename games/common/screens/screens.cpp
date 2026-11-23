@@ -522,7 +522,7 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
                                          std::map<std::string, std::int64_t>& variables,
                                          std::string speaker, action_handler actions)
     : conversation_(std::move(conversation)), bin_(std::move(bin)), speaker_(std::move(speaker)),
-      handler_(std::move(actions)),
+      handler_(std::move(actions)), vars_(&variables),
       runner_(*conversation_, variables,
               [this](const std::string& action, std::map<std::string, std::int64_t>& vars) {
                   if (!handler_)
@@ -582,6 +582,17 @@ screen_action conversation_screen::update(screen_context& ctx) {
         for (; scene_steps_ < elapsed / 2; ++scene_steps_)
             scene_->step();
         turned_ = (elapsed + 1) / 2;
+        for (; terrain_ == 2 && flicker_seen_ < turned_; ++flicker_seen_) {
+            if (flicker_left_ > 0) {
+                ++flicker_turns_;
+                --flicker_left_;
+            }
+            flicker_seed_ = flicker_seed_ * 1103515245u + 12345u;
+            if ((flicker_seed_ >> 16) % 20 == 0) {
+                flicker_left_ = 16;
+                flicker_turns_ = 0;
+            }
+        }
         // The words scroll in four frames, two ticks apiece; the line they move to counts at the end of a
         // scroll down and at the start of a scroll up.
         if (scroll_dir_ != 0 && elapsed >= scroll_from_ + 8) {

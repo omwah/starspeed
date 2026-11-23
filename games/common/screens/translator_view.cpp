@@ -88,8 +88,11 @@ void conversation_screen::set_translator(translator t, int terrain) {
 std::array<content::rgb, 256> conversation_screen::cycled_colours(
     const std::array<content::rgb, 256>& base) const {
     auto out = base;
-    for (const auto& t : turns_of(terrain_)) {
-        const int k = ((turned_ % t.count) + t.count) % t.count;
+    auto turns = turns_of(terrain_);
+    if (terrain_ == 2)
+        turns = {{0xB0, 16, 1}, {0xC0, 16, 1}, {0xD0, 16, 1}};
+    for (const auto& t : turns) {
+        const int k = terrain_ == 2 ? flicker_turns_ % t.count : ((turned_ % t.count) + t.count) % t.count;
         for (int i = 0; i < t.count; ++i) {
             const int from = ((i - t.way * k) % t.count + t.count) % t.count;
             out[static_cast<std::size_t>(t.first + i)] = base[static_cast<std::size_t>(t.first + from)];
@@ -109,12 +112,22 @@ int conversation_screen::place_at(int x, int y) const {
     return no_place;
 }
 
+int conversation_screen::right_count_of(const formats::dialog_node& n) const {
+    if (n.right_count == 2 && vars_ && !tr_->fight_flag.empty()) {
+        const auto flag = vars_->find(tr_->fight_flag);
+        if (flag != vars_->end() && flag->second != 0 &&
+            inserted(bin_->text_at(n.right[1])) == "FIGHT")
+            return 1;
+    }
+    return n.right_count;
+}
+
 bool conversation_screen::place_usable(int place) const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return false;
     const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
-    return place < 9 ? place <= n.left_count + 2 : place <= n.right_count + 8;
+    return place < 9 ? place <= n.left_count + 2 : place <= right_count_of(n) + 8;
 }
 
 // Where the pointer starts in a node: the place the state's entry number names.
@@ -147,7 +160,7 @@ void conversation_screen::move_place(int direction) {
         return;
     }
     const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
-    const auto layout_at = static_cast<std::size_t>(n.right_count + n.left_count * 3);
+    const auto layout_at = static_cast<std::size_t>(right_count_of(n) + n.left_count * 3);
     if (layout_at >= tr_->classes.size())
         return;
     const int layout = tr_->classes[layout_at];
@@ -220,7 +233,10 @@ void conversation_screen::draw_translator(screen_context& ctx) {
             auto to = text.find('\r', from);
             const auto line = text.substr(from, to == std::string::npos ? std::string::npos : to - from);
             if (line_number++ >= scrolled_) {
-                r.draw_text(window, tr_->text_font, st, text_x, y, line);
+                int x = text_x;
+                if (tr_->centred)
+                    x += (0xf6 - r.text_width(tr_->text_font, line)) / 2;
+                r.draw_text(window, tr_->text_font, st, x, y, line);
                 y += pitch;
                 if (y > 0x3c) {
                     more_below = true;
@@ -248,7 +264,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         r.draw_sprite({}, at.cx, at.cy, sprites_[button_sprite]);
         label(at.cx + 0x11, at.cy + 1, inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
     }
-    for (int e = 0; e < n.right_count && e < 2; ++e) {
+    for (int e = 0; e < right_count_of(n) && e < 2; ++e) {
         const auto at = region_of(tr_->regions, 9 + e);
         r.draw_sprite({}, at.cx, at.cy, sprites_[button_sprite]);
         label(0x121, at.cy + 1, inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));

@@ -2904,8 +2904,11 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
     // effect stops it when the conversation is left.
     constexpr int race_tune_base = 28, stop_tune = 1;
     talk->set_tunes(race_tune_base + race, stop_tune);
-    if (auto translator = make_translator(key, kind))
+    if (auto translator = make_translator(key, kind)) {
+        translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
+        translator->centred = race == 13 || race == 28;
         talk->set_translator(std::move(*translator), kind);
+    }
     return talk;
 }
 
