@@ -67,6 +67,9 @@ public:
     /// The opening movie (what is done of it), which the game plays after the logos; null if the
     /// game's files lack what it needs.
     std::unique_ptr<ui::screen> make_opening();
+    /// The ship's arrival at the home base (the movie's last stretch, the bay, the doors); null if
+    /// the game's files lack what it needs.
+    std::unique_ptr<ui::screen> make_docking();
 
     /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
     /// expedition went is read from the world (the resources in the hold, the score, the races

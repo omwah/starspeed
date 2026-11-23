@@ -48,7 +48,7 @@ public:
         flight::palette_blink::tables blink_tables;
     };
     /// `seed` starts the stars (the original seeds its generator from the clock).
-    opening_screen(assets a, std::uint32_t seed);
+    opening_screen(assets a, std::uint32_t seed, bool arrival = false);
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
@@ -79,6 +79,7 @@ private:
     int frame_clock_ = 0; ///< ticks of the game's clock into the frame
     int frame_length_ = 4; ///< ticks of the game's clock a frame lasts (twice that with the title)
     bool finished_ = false;
+    bool arrival_ = false; ///< the ship's arrival at the home base: the movie's last stretch, the bay, the doors
     bool tune_started_ = false;
     /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
     /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of

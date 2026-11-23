@@ -1304,6 +1304,45 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
                                                      static_cast<std::uint32_t>(ticks_ + 11));
 }
 
+// The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
+// ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
+std::unique_ptr<ui::screen> lightspeed_game::make_docking() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    auto models_file = files_->read("title3d1.zdt");
+    auto cockpit = load_cockpit();
+    if (!models_file || !cockpit || !cockpit->pal)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    if (!catalog)
+        return nullptr;
+    screens::opening_screen::assets a;
+    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.trig = ship_assets_->trig;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    // The colours: the ships' (the catalog's US3D) under the cockpit's own.
+    a.palette = ship_assets_->palette;
+    for (std::size_t i = 0; i < 192; ++i)
+        a.palette.colors[i] = cockpit->pal->colors[i];
+    if (auto pan_bytes = files_->read("refit.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            if (pan->background)
+                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.cockpit = cockpit;
+    if (auto pan_bytes = files_->read("out1.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.glow_shades = glow_shades_;
+    a.blink_tables = blink_tables_;
+    return std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11), true);
+}
+
 ending_state lightspeed_game::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
@@ -2018,7 +2057,16 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
                 visit_home();
             if (target.race != 1)
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
-            // Near the system, in the cockpit: the probe reads it (the home base opens at once).
+            // Near the system, in the cockpit: the probe reads it. At the home base the ship first
+            // docks (the original's arrival movie), and leaves the bay into the cockpit.
+            const auto to = journey_.to;
+            if (target.race == 1)
+                if (auto docking = make_docking())
+                    return std::make_unique<then_screen>(std::move(docking), [this, to]() -> std::unique_ptr<ui::screen> {
+                        if (auto cockpit = make_combat(2, 2, false, to, true))
+                            return cockpit;
+                        return make_system_screen(to);
+                    });
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return cockpit;

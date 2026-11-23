@@ -248,12 +248,49 @@ void space_scene::advance(int measured_ticks) {
         run_clock();
     }
     script_ending();
+    if (arrival_) {
+        script_arrival();
+        return;
+    }
     script_first_crafts();
     script_third_body();
     script_fourth_body();
     script_last_body();
     if (part_ == part::logo_out)
         script_logo();
+}
+
+void space_scene::begin_arrival() {
+    begin();
+    arrival_ = true;
+    part_ = part::logo_out;
+    clock = 0x1E5;
+    objects.objects[eye].speed = 0x28;
+    objects.objects[third].y = 20000;
+}
+
+// The last body's coming and its slowing, as the movie's last stretch has them (without the title).
+void space_scene::script_arrival() {
+    auto& t = objects.objects[third];
+    const int d = w(env_.frame_rate * 3);
+    if (clock > 0x1E9 && !logo_placed_) {
+        place_marker(20000, -45);
+        t.target = marker;
+        t.speed = 2000;
+        t.z = 300;
+        t.y = 300;
+        t.x = 0;
+        t.pitch = w(0xF800);
+        t.heading = 0;
+        t.damage_taken = 0;
+        logo_placed_ = true;
+    }
+    if (clock > 0x1F1 && clock < 0x212) {
+        t.speed = 200;
+        t.pitch = w(0xFF80);
+        if (static_cast<i16>(t.roll) > -0x1000)
+            t.roll = w(t.roll - 0x1000 / d);
+    }
 }
 
 void space_scene::begin_logo() {

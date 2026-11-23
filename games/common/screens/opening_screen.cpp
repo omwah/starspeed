@@ -16,14 +16,23 @@ constexpr int movie_tune = 2, end_sweeps = 28, credits_done = 60;
 
 } // namespace
 
-opening_screen::opening_screen(assets a, std::uint32_t seed)
+opening_screen::opening_screen(assets a, std::uint32_t seed, bool arrival)
     : assets_(std::move(a)),
       scene_({assets_.math.get(), &assets_.star_tables, &rng_, 15, ticks_per_frame}),
       view_(*assets_.trig),
       palette_(opening::space_view::movie_palette(assets_.palette)),
       picture_(static_cast<std::size_t>(opening::space_scene::screen_width *
-                                        opening::space_scene::screen_height)) {
+                                        opening::space_scene::screen_height)),
+      arrival_(arrival) {
     rng_.seed(seed);
+    if (arrival_) {
+        // The arrival at the home base plays the movie's last stretch (no title) and the bay.
+        scene_.begin_arrival();
+        scene_.set_frame_timing(4, ticks_per_frame);
+        frame_length_ = 2 * ticks_per_frame;
+        frame();
+        return;
+    }
     if (assets_.title_animation) {
         // The picture the animation is drawn on is black: the movie draws it afresh every frame.
         content::image black;
@@ -43,7 +52,12 @@ opening_screen::opening_screen(assets a, std::uint32_t seed)
 }
 
 void opening_screen::frame() {
-    if (scene_.current_part() == opening::space_scene::part::space) {
+    if (arrival_) {
+        scene_.prepare();
+        view_.draw(scene_, *assets_.models, picture_);
+        scene_.advance(ticks_per_frame);
+        scene_.advance_second_call(ticks_per_frame);
+    } else if (scene_.current_part() == opening::space_scene::part::space) {
         scene_.prepare();
         view_.draw(scene_, *assets_.models, picture_);
         scene_.advance(ticks_per_frame);

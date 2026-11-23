@@ -62,6 +62,10 @@ public:
     /// The space scene is over (its clock reached 400): the logo comes in. The bodies leave and the
     /// camera slows to a crawl.
     void begin_logo();
+    /// The movie's last stretch alone, as the ship's arrival at the home base plays it: the same
+    /// set-up, but the clock starts at 0x1E5 (the logo part, with no title), and none of the movie's
+    /// own script runs but the last body's coming and the ending.
+    void begin_arrival();
     /// The second timing call of a frame of the logo parts (it comes once the frame is shown).
     void advance_second_call(int ticks);
     /// The frames the logo has been coming in for, and where the title sits once it flies (rows).
@@ -125,6 +129,8 @@ private:
     // What the script has done already.
     part part_ = part::space;
     bool logo_placed_ = false;
+    bool arrival_ = false;
+    void script_arrival();
     bool fourth_placed_ = false, marker_placed_ = false, camera_set_ = false, last_placed_ = false,
          last_set_ = false, ending_begun_ = false, drifting_ = false;
 
