@@ -562,6 +562,11 @@ void conversation_screen::rebuild_menu() {
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
 
+void conversation_screen::set_pan_variable(int i, int v) {
+    if (scene_)
+        scene_->set_variable(i, static_cast<std::int16_t>(v));
+}
+
 void conversation_screen::jump(const std::string& id) {
     runner_.jump(id);
     rebuild_menu();
@@ -570,7 +575,7 @@ void conversation_screen::jump(const std::string& id) {
     scroll_dir_ = 0;
     lit_ = false;
     toggles_seen_ = 0;
-    first_toggle_ = 0;
+    first_toggle_ = updates_ == 0 ? 2 : 0; // (a talk's first node waits two ticks, the next ones none)
     node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
 }
 

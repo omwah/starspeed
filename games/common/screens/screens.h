@@ -151,6 +151,8 @@ public:
     const dialog::conversation_runner& runner() const { return runner_; }
     /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
     void pick(std::size_t n) { picked_ = static_cast<int>(n); }
+    /// Sets a variable of the race's animation script (for tests).
+    void set_pan_variable(int i, int v);
     /// Goes to a state of the conversation (for scripts and tests).
     void jump(const std::string& id);
     const dialog::conversation& script() const { return *conversation_; }
