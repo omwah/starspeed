@@ -879,6 +879,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
         a.approach = approach;
+        for (const auto e : world_.view<variables>()) {
+            const auto& vars = world_.get<variables>(e);
+            if (race >= 2 && race < 19)
+                a.treaty = vars.get("treaty." + std::to_string(race)) != 0 ||
+                           vars.get(treaty_variable(static_cast<std::size_t>(race - 2))) != 0;
+        }
         a.messages = combat_messages_;
         a.message_font = message_font_;
         a.ship = player_ship_;
@@ -945,7 +951,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
         a.probe_reply = [this] { return probe_no_reply_text_; };
         // Arriving at a system (an empty cockpit near it) the probe reads it.
-        if (empty && system != entt::null) {
+        if ((empty || approach) && system != entt::null) {
             // A system with no race (or one that is taken) is read: its star and planets show on
             // the chart's information page. One with a race is met (its page).
             a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
@@ -2139,6 +2145,11 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             if (target.race == 1)
                 if (auto arrival = make_arrival(journey_.to))
                     return arrival;
+            // A system with a race that is not taken shows its base and ships (the approach: the
+            // enemy warns the ship off unless there is a treaty; the original shows them on arrival).
+            if (target.race >= 2 && target.trailer[3] == 0)
+                if (auto near = make_combat(target.race, target.kind == 2 ? 0 : 1, true, journey_.to))
+                    return near;
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return cockpit;

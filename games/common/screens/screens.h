@@ -336,6 +336,8 @@ public:
         int level = 2; ///< which set-up of the enemy fleet
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
         bool approach = false;
+        /// The race has a treaty with the player (the approach does not warn the ship off).
+        bool treaty = false;
         /// The lines: one for each `combat::world::message`, in that order, then what comes
         /// before and after the number in a demand and after it when it is met (empty: none shown).
         std::array<std::string, 12> messages;
