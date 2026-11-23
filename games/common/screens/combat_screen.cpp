@@ -148,6 +148,11 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         throttle_.target = 0xaa;
         world_.objects[0].speed = 0xaa;
     }
+    if (!assets_.arrival_banner.empty() && assets_.drive_frames == 0) {
+        // Out of the bay the ship coasts at the speed the departure left it (10): the stars drift.
+        throttle_.target = 10;
+        world_.objects[0].speed = 10;
+    }
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
     choose_next_target();
 }
