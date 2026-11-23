@@ -1102,6 +1102,15 @@ void combat_screen::shake_screen(render::renderer& r, int pixels) {
 void combat_screen::apply_palettes(screen_context& ctx) {
     auto& r = ctx.renderer;
     palette_.apply(r, palette_colours_, ctx.colors);
+    // The bay's doors bring their own colours with them until the refit line is down.
+    if (assets_.doors && assets_.doors->pal) {
+        if (arrival_updates_ * 182065LL / 700000 < 111)
+            r.set_palette(0, assets_.doors->pal->colors);
+        else if (!doors_colours_gone_) {
+            doors_colours_gone_ = true;
+            r.set_palette(0, std::span<const content::rgb>(palette_colours_.colors.data(), 256));
+        }
+    }
     if (assets_.cockpit) {
         std::array<content::rgb, flight::palette_cycle::length> glow;
         for (std::size_t i = 0; i < glow.size(); ++i)
@@ -1232,7 +1241,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
-    if (assets_.cockpit) {
+    // (While the bay's doors open and the refit line is up the sight and the radar are not yet drawn.)
+    const bool leaving_bay = !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
+    if (assets_.cockpit && !leaving_bay) {
         draw_cockpit_sight(r, window_x + (window_w + 1) / 2, window_y + (window_h + 1) / 2, 0, 0x960);
         render::view window;
         window.origin_x = window_x, window.origin_y = window_y;
@@ -1240,7 +1251,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         draw_target_bracket(r, window, window_w / 2, window_h / 2);
         draw_radar(r, 0, radar_x, radar_y);
         draw_target_hull(r);
-    } else {
+    } else if (!assets_.cockpit) {
         const int cx = view_w / 2, cy = view_h / 2;
         r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
         r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);
