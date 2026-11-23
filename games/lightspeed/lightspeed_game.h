@@ -56,6 +56,8 @@ public:
     std::unique_ptr<ui::screen> make_chart();
     /// The ship's translator with the race (null if the race has no talk in this cluster); `kind` is
     /// the system's record byte that picks the scene (1 a colony, 2 a home world).
+    /// Speaks the dialogue of another cluster in the world already made (for tests that compare with the original's probe).
+    void speak_as_cluster(int cluster) { current_cluster_ = cluster; }
     std::unique_ptr<ui::screen> meet(int race, int kind) { return make_conversation(race, kind); }
     std::unique_ptr<ui::screen> make_title_screen();
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
