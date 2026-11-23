@@ -210,8 +210,11 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         window.origin_y = window_y;
         window.max_x = window_x + window_w - 1;
         window.max_y = window_h - 1;
-        int y = 0, line_number = 0;
         const int pitch = tr_->text_font.rows();
+        const int k = pitch / 3;
+        const int step = scroll_dir_ == 0 ? 3 : std::min((elapsed - scroll_from_) / 2, 3);
+        int y = scroll_dir_ == 1 ? -3 * k + step * k : scroll_dir_ == 2 ? 3 * k - pitch - step * k : 0;
+        int line_number = 0;
         std::size_t from = 0;
         while (from <= text.size()) {
             auto to = text.find('\r', from);
@@ -220,7 +223,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                 r.draw_text(window, tr_->text_font, st, text_x, y, line);
                 y += pitch;
                 if (y > 0x3c) {
-                    more_below = to != std::string::npos;
+                    more_below = true;
                     break;
                 }
             }
@@ -230,6 +233,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         }
     }
     const bool more_above = scrolled_ > 0;
+    more_above_ = more_above, more_below_ = more_below;
 
     // The choices: the left list in two columns, the right-hand buttons under each other.
     auto label = [&](int x, int y, const std::string& text) {

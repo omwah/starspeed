@@ -197,6 +197,7 @@ private:
     /// The choice a place stands for, -1 for none.
     int choice_of(int place) const;
     int lines_of_text() const;
+    void begin_scroll(int button);
     std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
     std::optional<translator> tr_;
     std::unique_ptr<animated_scene> scene_;
@@ -208,6 +209,10 @@ private:
     int node_tick_ = 0, toggles_seen_ = 0, flash_phase_ = 0, red_since_ = -100, first_toggle_ = 2;
     // A choice takes effect two ticks after it is made (the old words stay, without the lit button).
     int taken_ = -1, taken_at_ = 0, picked_ = -1;
+    // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), when
+    // it began, and whether the words go on above and below the window (as the last drawing found).
+    int scroll_dir_ = 0, scroll_from_ = 0;
+    bool more_above_ = false, more_below_ = false;
 };
 
 /// The palette a 3D screen runs on. The ship palette owns all 256 colours, so the screen's text

@@ -2014,6 +2014,39 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
         << "leaving the conversation returns to the cockpit";
 }
 
+// A race with no talk answers the probe with nothing: the cockpit stays (no engine-made page).
+TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_noreply_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    entt::entity site = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (world.get<games::star_system_info>(e).trailer[3] == 0)
+            site = e;
+    ASSERT_TRUE(site != entt::null);
+    world.get<games::star_system_info>(site).race = 60; // (a race nobody talks to)
+    ASSERT_EQ(game.value()->meet(60, 1), nullptr);
+    world.get<games::location>(player).system = site;
+    session.screens().push(game.value()->make_combat(2, 2, false, site, true));
+    const auto size = session.screens().size();
+    session.tap("key:p");
+    for (int i = 0; i < 600; ++i)
+        session.tick();
+    EXPECT_EQ(session.screens().size(), size);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+}
+
 TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_the_mine_key_mines) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

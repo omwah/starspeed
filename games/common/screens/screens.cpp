@@ -562,6 +562,17 @@ void conversation_screen::rebuild_menu() {
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
 
+void conversation_screen::begin_scroll(int button) {
+    if (scroll_dir_ != 0)
+        return;
+    if (button == 1 && more_above_)
+        --scrolled_;
+    else if (!(button == 2 && more_below_))
+        return;
+    scroll_dir_ = button;
+    scroll_from_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+}
+
 screen_action conversation_screen::update(screen_context& ctx) {
     if (scene_) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
@@ -571,6 +582,13 @@ screen_action conversation_screen::update(screen_context& ctx) {
         for (; scene_steps_ < elapsed / 2; ++scene_steps_)
             scene_->step();
         turned_ = (elapsed + 1) / 2;
+        // The words scroll in four frames, two ticks apiece; the line they move to counts at the end of a
+        // scroll down and at the start of a scroll up.
+        if (scroll_dir_ != 0 && elapsed >= scroll_from_ + 8) {
+            if (scroll_dir_ == 2)
+                ++scrolled_;
+            scroll_dir_ = 0;
+        }
     }
     if (!tune_started_) {
         tune_started_ = true;
@@ -585,8 +603,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (runner_.finished())
         return leave();
     int chosen = -1;
-    if (tr_ && scene_ && taken_ >= 0) {
-        // (a choice is on its way)
+    if (tr_ && scene_ && (taken_ >= 0 || scroll_dir_ != 0)) {
+        // (a choice is on its way, or the words are scrolling)
     } else if (tr_ && scene_) {
         // The translator's pointer: where the state starts it, and the keys and the mouse move it.
         const auto& in = ctx.input;
@@ -611,12 +629,17 @@ screen_action conversation_screen::update(screen_context& ctx) {
             if (!keyed_)
                 if (const int under = place_at(in.pointer_x(), in.pointer_y()); under != 99)
                     at = under;
-            if (at == 1)
-                scrolled_ = std::max(scrolled_ - 1, 0);
-            else if (at == 2)
-                scrolled_ = std::min(scrolled_ + 1, std::max(lines_of_text() - 1, 0));
+            if (at == 1 || at == 2)
+                begin_scroll(at);
             else
                 chosen = choice_of(at);
+        }
+        // Page Up and Page Down scroll the words and leave the pointer on the scroll button.
+        if (in.code_pressed("key:pageup") || in.code_pressed("key:pagedown")) {
+            const int at = in.code_pressed("key:pageup") ? 1 : 2;
+            place_ = at;
+            keyed_ = true;
+            begin_scroll(at);
         }
     } else if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
         chosen = menu_.selected();
