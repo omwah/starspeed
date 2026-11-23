@@ -598,3 +598,33 @@ TEST(hyperspeed_slice, the_races_take_stock_of_the_expedition_when_a_conversatio
     hyperspeed_race_events(v);
     EXPECT_EQ(v[record_name(0x1)], 7);
 }
+
+// The terrain kinds the original has no picture for (17 and 18 name empty slots of its table, 20 to
+// 22 point past it at the races' names) abort the original's talk; the port draws a plain
+// conversation instead, and the kinds with a picture (1 to 16 and 19) draw the translator.
+TEST(hyperspeed_slice, a_talk_on_ground_with_no_picture_is_plain_and_one_with_a_picture_is_the_translator) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto* engine = game.value()->engine();
+    ASSERT_NE(engine, nullptr);
+    (void)engine->begin_new_game(1);
+    for (const int kind : {1, 8, 16, 19}) {
+        auto talk = engine->meet(5, kind);
+        auto* convo = dynamic_cast<games::screens::conversation_screen*>(talk.get());
+        ASSERT_NE(convo, nullptr) << kind;
+        EXPECT_TRUE(convo->has_translator()) << "kind " << kind;
+    }
+    for (const int kind : {17, 18, 20, 21, 22}) {
+        auto talk = engine->meet(5, kind);
+        auto* convo = dynamic_cast<games::screens::conversation_screen*>(talk.get());
+        ASSERT_NE(convo, nullptr) << kind;
+        EXPECT_FALSE(convo->has_translator()) << "kind " << kind;
+    }
+}
