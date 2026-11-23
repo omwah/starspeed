@@ -206,6 +206,7 @@ private:
     /// The right-hand buttons a node shows (FIGHT goes when the race's flag is set).
     int right_count_of(const formats::dialog_node& n) const;
     void begin_scroll(int button);
+    void restart_flash(int first);
     std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
     std::optional<translator> tr_;
     std::unique_ptr<animated_scene> scene_;
@@ -221,6 +222,7 @@ private:
     // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), when
     // it began, and whether the words go on above and below the window (as the last drawing found).
     int scroll_dir_ = 0, scroll_from_ = 0;
+    bool click_ = false;
     // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks, then
     // are set back, once in a while (one tick in twenty starts it).
     int flicker_seen_ = 0, flicker_left_ = 0, flicker_turns_ = 0;

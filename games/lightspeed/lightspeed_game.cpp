@@ -2907,7 +2907,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
     constexpr int race_tune_base = 28, stop_tune = 1;
     talk->set_tunes(race_tune_base + race, stop_tune);
     if (auto translator = make_translator(key, kind)) {
-        translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
+        // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
+        // offer FIGHT.)
+        static constexpr int no_flag[] = {202, 216, 218, 310, 315, 316, 319, 324};
+        const bool flagless = build_id_.starts_with("hyperspeed") &&
+                              std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
+        if (!flagless)
+            translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
         translator->centred = race == 13 || race == 28;
         talk->set_translator(std::move(*translator), kind);
     }

@@ -562,13 +562,23 @@ void conversation_screen::rebuild_menu() {
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
 
+void conversation_screen::restart_flash(int first) {
+    node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+    first_toggle_ = first;
+    toggles_seen_ = 0;
+    flash_phase_ = 0;
+}
+
 void conversation_screen::begin_scroll(int button) {
     if (scroll_dir_ != 0)
         return;
     if (button == 1 && more_above_)
         --scrolled_;
-    else if (!(button == 2 && more_below_))
+    else if (!(button == 2 && more_below_)) {
+        restart_flash(3); // (nothing to scroll: the original's selection loop starts over)
         return;
+    }
+    click_ = true;
     scroll_dir_ = button;
     scroll_from_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
 }
@@ -648,9 +658,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         // Page Up and Page Down scroll the words and leave the pointer on the scroll button.
         if (in.code_pressed("key:pageup") || in.code_pressed("key:pagedown")) {
             const int at = in.code_pressed("key:pageup") ? 1 : 2;
-            place_ = at;
-            keyed_ = true;
-            begin_scroll(at);
+            begin_scroll(at); // (the pointer stays where it is)
         }
     } else if (menu_.handle(ctx.input) == ui::menu::result::chosen) {
         chosen = menu_.selected();
@@ -670,6 +678,11 @@ screen_action conversation_screen::update(screen_context& ctx) {
         if (chosen >= 0) {
             node_tick_ = elapsed;
             first_toggle_ = 0;
+            click_ = true; // (a choice is heard as the original's effect 26)
+        }
+        if (click_) {
+            click_ = false;
+            ctx.play(26);
         }
     }
     if (chosen >= 0) {
