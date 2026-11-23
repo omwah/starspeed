@@ -223,7 +223,7 @@ private:
     save::component_serializers serializers_;
     std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by race number
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
-    int talk_text_font_ = 3;
+    std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each race's words are set in the font of its number less two
     core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;
     std::map<int, std::string> talk_scenes_;                                  ///< the race's animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>

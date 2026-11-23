@@ -2771,7 +2771,8 @@ std::optional<screens::conversation_screen::translator> lightspeed_game::make_tr
             return std::nullopt;
         screens::conversation_screen::translator t;
         t.buttons = std::make_shared<const content::image>(std::move(*buttons));
-        t.text_font = (*fonts)[talk_text_font_]; // (the fourth font of ALIENS.FNT, as the original's window)
+        talk_fonts_ = std::move(*fonts);
+        t.text_font = talk_fonts_[0];
         t.label_font = message_font_;
         t.regions = talk_regions_, t.places = talk_places_, t.classes = talk_classes_, t.navigation = talk_navigation_;
         if (t.regions.size() < 154 || t.classes.size() < 20 || t.navigation.size() < 840)
@@ -2787,6 +2788,7 @@ std::optional<screens::conversation_screen::translator> lightspeed_game::make_tr
     if (!pic || !pan)
         return std::nullopt;
     auto t = *talk_view_;
+    t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(key % 100 - 2, 0)), talk_fonts_.size() - 1)];
     t.backdrop = std::make_shared<const content::image>(std::move(*pic));
     t.pan = std::make_shared<const formats::pan_file>(std::move(*pan));
     return t;
