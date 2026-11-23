@@ -237,7 +237,8 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
             const auto* s = content->strings.find(a.id + "." + std::to_string(i));
             ASSERT_NE(s, nullptr);
             // (The trade page's button words have a sixth, empty one in the set for races without resources.)
-            if (a.id != "trade.ui.label")
+            // (Hyperspeed's picture table has four empty slots, for kinds of ground the original has no picture of.)
+            if (a.id != "trade.ui.label" && a.id != "terrain.picture")
                 EXPECT_FALSE(s->empty()) << a.id << "." << i;
         }
     }
@@ -245,7 +246,7 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
     for (std::uint32_t i = 0; content->strings.find("terrain.picture." + std::to_string(i)); ++i) {
         const auto& name = content->strings.get("terrain.picture." + std::to_string(i));
         // (Hyperspeed's disk has no EGA pictures: the table still names them, and nothing reads them.)
-        if (name.find("ega.") != std::string::npos && !files.exists(name))
+        if (name.empty() || (name.find("ega.") != std::string::npos && !files.exists(name)))
             continue;
         EXPECT_TRUE(files.exists(name)) << name;
     }

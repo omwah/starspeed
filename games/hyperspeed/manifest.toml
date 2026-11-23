@@ -390,7 +390,7 @@ stride = 0xB8
 [[string_array]]
 id = "terrain.picture"
 offset = 0x2E6
-count = 34
+count = 40
 
 [[string_array]]
 id = "ship.system"
