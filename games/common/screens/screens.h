@@ -174,6 +174,8 @@ public:
     };
     /// `terrain` is the system's record byte that chose the picture.
     void set_translator(translator t, int terrain);
+    /// Whether the original's translator display is what is drawn.
+    bool has_translator() const { return tr_.has_value() && scene_ != nullptr; }
 
 private:
     void rebuild_menu();

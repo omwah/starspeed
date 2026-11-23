@@ -2047,6 +2047,47 @@ TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
 }
 
+// Lightspeed's conversations are drawn as the original's translator display too, and their choices
+// are reached with its keys.
+TEST(lightspeed_slice, the_races_conversations_are_the_translator_display) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_translator_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    int shown = 0;
+    for (int race = 2; race <= 20; ++race) {
+        auto talk = game.value()->meet(race, 1);
+        if (!talk)
+            continue;
+        auto* convo = dynamic_cast<games::screens::conversation_screen*>(talk.get());
+        ASSERT_NE(convo, nullptr);
+        EXPECT_TRUE(convo->has_translator()) << "race " << race;
+        session.screens().push(std::move(talk));
+        for (int i = 0; i < 30; ++i)
+            session.tick();
+        const auto& frame = session.draw();
+        // The words are in the window (the original's text colour, 10, is in it).
+        bool words = false;
+        for (int y = 0x6f; y < 0x6f + 0x3d && !words; ++y)
+            for (int x = 0x3f; x < 0x3f + 0xf8; ++x)
+                if (frame.pixels[static_cast<std::size_t>(y * 320 + x)] == 10)
+                    words = true;
+        EXPECT_TRUE(words) << "race " << race;
+        session.tap("key:escape");
+        session.screens().pop();
+        ++shown;
+    }
+    EXPECT_GT(shown, 0);
+}
+
 TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_the_mine_key_mines) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
