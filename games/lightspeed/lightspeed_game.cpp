@@ -916,15 +916,31 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                     map->show_information(system);
                 return chart;
             };
-            // One with a race is met: the encounter begins in the same cockpit, the system's race
-            // coming to meet the ship (a home world's fleet, or a colony's).
+            // One with a race is met: the probe goes down and the ship's translator opens the
+            // conversation (the original's probe handler sets the race and asks for the dialog
+            // while no enemy is out). Leaving it brings the ship back to its cockpit; "Fight" opens
+            // hostilities with the system's defenders.
             a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
                 const auto& info = world_.get<star_system_info>(system);
                 if (info.race < 2)
                     return make_system_screen(system);
-                if (auto fight = make_combat(info.race, info.kind == 2 ? 0 : 1, true, system))
-                    return fight;
-                return make_system_screen(system);
+                const int race = info.race, level = info.kind == 2 ? 0 : 1;
+                auto contact = make_conversation(race);
+                if (!contact)
+                    return make_system_screen(system);
+                return std::make_unique<then_screen>(
+                    std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
+                        bool fight = false;
+                        for (const auto e : world_.view<variables>()) {
+                            auto& v = world_.get<variables>(e).values;
+                            if (v["hostile"] == 2)
+                                fight = true, v["hostile"] = 0;
+                        }
+                        if (fight)
+                            if (auto battle = make_combat(race, level, false, system))
+                                return battle;
+                        return make_combat(2, 2, false, system, true);
+                    });
             };
         }
         a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {

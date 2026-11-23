@@ -247,8 +247,8 @@ bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
 }
 
 // Arriving at a system leaves the ship in its cockpit; the probe (P) reads the system.
-// (A system with a race meets the ship in a fight, so the page where talk and trade are reached is
-// opened directly.)
+// (The page where talk and trade are reached from is opened directly here, a shortcut to the trade
+// table; the probe's own way, by the conversation, has its own test.)
 void read_by_probe(games::session& session, games::lightspeed::lightspeed_game& game) {
     if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
         return;
@@ -1952,6 +1952,54 @@ TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_g
     for (int i = 0; i < 400; ++i)
         session.tick();
     EXPECT_EQ(session.screens().size(), size) << "the probe is no way out of a fight";
+}
+
+// The probe at a system with a race opens the conversation (the original's probe handler asks for
+// the race's dialog while no enemy is out), not a fight; leaving it brings the ship back to its
+// cockpit.
+TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_and_leaving_it_returns_to_the_cockpit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    entt::entity site = entt::null;
+    for (const auto e : world.view<games::star_system_info>()) {
+        const auto& info = world.get<games::star_system_info>(e);
+        if (info.race == 2 && info.trailer[3] == 0)
+            site = e;
+    }
+    ASSERT_TRUE(site != entt::null);
+    world.get<games::location>(player).system = site;
+    auto cockpit = game.value()->make_combat(2, 2, false, site, true);
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(cockpit));
+    const auto size = session.screens().size();
+    session.tap("key:p");
+    bool opened = false;
+    for (int i = 0; i < 600 && !opened; ++i) {
+        session.tick();
+        opened = !dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    }
+    ASSERT_TRUE(opened) << "the probe's time is up and the conversation opens";
+    EXPECT_EQ(session.screens().size(), size) << "it takes the cockpit's place";
+    shot(session, "contact_0");
+    // Whatever the first screen offers, the last choice leaves: pick it until the cockpit is back.
+    for (int i = 0; i < 40 && !dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i) {
+        session.tap("key:up");
+        session.tap("key:return");
+    }
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
+        << "leaving the conversation returns to the cockpit";
 }
 
 TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_the_mine_key_mines) {
