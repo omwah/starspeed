@@ -562,6 +562,18 @@ void conversation_screen::rebuild_menu() {
         scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
 }
 
+void conversation_screen::jump(const std::string& id) {
+    runner_.jump(id);
+    rebuild_menu();
+    placed_ = false;
+    scrolled_ = 0;
+    scroll_dir_ = 0;
+    lit_ = false;
+    toggles_seen_ = 0;
+    first_toggle_ = 0;
+    node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+}
+
 void conversation_screen::restart_flash(int first) {
     node_tick_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
     first_toggle_ = first;

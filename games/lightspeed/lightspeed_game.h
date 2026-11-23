@@ -225,6 +225,7 @@ private:
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
     std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each race's words are set in the font of its number less two
     core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;
+    std::map<int, int> talk_font_; ///< which font of ALIENS.FNT sets the race's words (the original names it per conversation)
     std::map<int, std::string> talk_scenes_;                                  ///< the race's animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files_; // the race's dialogue file

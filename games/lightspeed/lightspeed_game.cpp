@@ -189,6 +189,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
                         graph + " conversation: " + conversation.error().message);
         g->dialog_files_[race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         g->talk_scenes_[race] = entry.value("pan", "");
+        g->talk_font_[race] = entry.value("font", race % 100 - 2);
         g->conversations_[race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
@@ -2788,7 +2789,8 @@ std::optional<screens::conversation_screen::translator> lightspeed_game::make_tr
     if (!pic || !pan)
         return std::nullopt;
     auto t = *talk_view_;
-    t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(key % 100 - 2, 0)), talk_fonts_.size() - 1)];
+    const auto font_at = talk_font_.find(key);
+    t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];
     t.backdrop = std::make_shared<const content::image>(std::move(*pic));
     t.pan = std::make_shared<const formats::pan_file>(std::move(*pan));
     return t;

@@ -151,6 +151,9 @@ public:
     const dialog::conversation_runner& runner() const { return runner_; }
     /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
     void pick(std::size_t n) { picked_ = static_cast<int>(n); }
+    /// Goes to a state of the conversation (for scripts and tests).
+    void jump(const std::string& id);
+    const dialog::conversation& script() const { return *conversation_; }
 
     /// The tune that plays through the conversation (a sound effect of the original), and the one
     /// that stops it when the conversation is left; 0 for none.

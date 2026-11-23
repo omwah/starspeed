@@ -231,6 +231,8 @@ public:
     const std::string& previous() const { return previous_; }
     /// Takes option `n` of the current state's node. @return false if there is no such option.
     bool choose(std::size_t n);
+    /// Enters a state as if the conversation had come to it (for scripts and tests).
+    void jump(const std::string& id) { enter(id); }
     /// Every state's node, so a caller can check the dialogue file has them.
     static std::vector<int> nodes_used(const conversation& c);
 

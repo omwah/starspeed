@@ -28,7 +28,7 @@
  {"cluster": 3, "race": 18, "graph": "hs_vort3", "bin": "vort3.bin", "pan": "vortc.pan"},
  {"cluster": 3, "race": 19, "graph": "hs_bleph3", "bin": "bleph3.bin", "pan": "blep.pan"},
  {"cluster": 3, "race": 20, "graph": "hs_human3", "bin": "human3.bin", "pan": "babe2.pan"},
- {"cluster": 3, "race": 21, "graph": "hs_vitagen3", "bin": "vitagen3.bin", "pan": "toak.pan"},
+ {"cluster": 3, "race": 21, "graph": "hs_vitagen3", "bin": "vitagen3.bin", "pan": "toak.pan", "font": 0},
  {"cluster": 3, "race": 22, "graph": "hs_thoth3", "bin": "thoth3.bin", "pan": "thoth.pan"},
  {"cluster": 3, "race": 23, "graph": "hs_trajan3", "bin": "trajan3.bin", "pan": "trajan.pan"},
  {"cluster": 3, "race": 24, "graph": "hs_vorc3", "bin": "vorc3.bin", "pan": "vorc.pan"},
