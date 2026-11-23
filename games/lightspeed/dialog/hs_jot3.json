@@ -9,21 +9,169 @@
    "when": [
     {
      "var": "race.15.treaty",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "race.15.treaty",
      "op": ">=",
      "value": 1
     }
    ],
    "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<=",
+     "value": 2
+    },
+    {
+     "var": "rand.3",
+     "op": "<=",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<=",
+     "value": 2
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 3
+    },
+    {
+     "var": "rand.2",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 3
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 4
+    },
+    {
+     "var": "rand.3",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 4
+    },
+    {
+     "var": "rand.3",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": "==",
+     "value": 4
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "rand.3",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<=",
+     "value": 6
+    },
+    {
+     "var": "rand.3",
+     "op": "==",
+     "value": 1
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.15.standing",
+     "op": ">=",
+     "value": 5
+    },
+    {
+     "var": "race.15.standing",
+     "op": "<=",
+     "value": 6
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "state": "s5"
   }
  ],
  "states": {
@@ -630,5 +778,9 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "world_inputs": [
+  "rand.2",
+  "rand.3"
+ ]
 }

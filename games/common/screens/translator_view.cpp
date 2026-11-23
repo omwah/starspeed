@@ -79,8 +79,7 @@ void conversation_screen::set_translator(translator t, int terrain) {
         tr_.reset();
         return;
     }
-    scene_ = std::make_unique<animated_scene>(*tr_->backdrop, tr_->pan);
-    scene_->set_variable(0, static_cast<std::int16_t>(runner_.music()));
+    scene_ = std::make_unique<animated_scene>(*tr_->backdrop, tr_->pan, static_cast<std::int16_t>(runner_.music()));
     for (std::size_t i = 0; i < sprites_.size(); ++i)
         sprites_[i] = crop(*tr_->buttons, cuts[i]);
 }

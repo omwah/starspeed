@@ -9,8 +9,18 @@
    "when": [
     {
      "var": "race.29.f1a",
-     "op": "<",
+     "op": ">=",
      "value": 1
+    }
+   ],
+   "state": "s24"
+  },
+  {
+   "when": [
+    {
+     "var": "systems.free.8+2+5+14+27+22+23+17",
+     "op": "<=",
+     "value": 0
     }
    ],
    "state": "s16"
@@ -18,12 +28,85 @@
   {
    "when": [
     {
-     "var": "race.29.f1a",
+     "var": "race.29.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.29.f0f",
+     "op": "<",
+     "value": 2
+    }
+   ],
+   "state": "s9"
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.f0e",
      "op": ">=",
      "value": 1
     }
    ],
-   "state": "s24"
+   "state": "s10"
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s8"
+  },
+  {
+   "when": [
+    {
+     "var": "zeveult.stage",
+     "op": ">=",
+     "value": 0
+    },
+    {
+     "var": "zeveult.stage",
+     "op": "<=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": "<=",
+     "value": 0
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "zeveult.stage",
+     "op": ">=",
+     "value": 0
+    },
+    {
+     "var": "zeveult.stage",
+     "op": "<=",
+     "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "zeveult.stage",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "state": "s7"
   }
  ],
  "states": {
@@ -5018,6 +5101,56 @@
      "set": 2
     }
    ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.29.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.29.f10",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "zeveult.stage",
+     "op": ">=",
+     "value": 0
+    },
+    {
+     "var": "zeveult.stage",
+     "op": "<=",
+     "value": 1
+    },
+    {
+     "var": "race.29.order_given",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.29.order_given",
+     "set": 0
+    }
+   ]
   }
+ ],
+ "derived": {
+  "zeveult.stage": {
+   "of": "race.29.standing",
+   "add": -1,
+   "div": 6
+  }
+ },
+ "world_inputs": [
+  "systems.free.8+2+5+14+27+22+23+17"
  ]
 }

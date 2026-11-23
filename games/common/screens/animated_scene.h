@@ -15,6 +15,8 @@ namespace starspeed::games::screens {
 class animated_scene {
 public:
     animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan);
+    /// With the script's first variable set before its first step (a script that spawns its actors by it).
+    animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan, std::int16_t first_variable);
 
     /// One tick of the animation. By default the control script is started over when it ends, so
     /// the scene never runs dry; after `play_once` it stops there instead.

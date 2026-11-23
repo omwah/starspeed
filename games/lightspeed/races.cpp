@@ -155,8 +155,8 @@ void settle_first_cluster(race_bytes& b) {
             b.set(race_counter(race, i), 0);
 }
 
-void clamp_standings(race_bytes& b) {
-    for (int race = 2; race <= 18; ++race) {
+void clamp_standings(race_bytes& b, int last_race) {
+    for (int race = 2; race <= last_race; ++race) {
         const unsigned at = race_record(race, 1);
         clamp_standing(b, at);
     }

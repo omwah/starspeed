@@ -2662,7 +2662,29 @@ bool lightspeed_game::expedition_complete() const {
 void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation,
                                         std::map<std::string, std::int64_t>& vars) {
     constexpr std::string_view prefix = "systems.free.";
+    int drawn = -1;
     for (const auto& name : conversation.world_inputs) {
+        if (name == "ship.away") {
+            // Whether the ship is anywhere but the home base (the first system of the cluster): the
+            // original compares the system it is at with the base's.
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at) && world_.get<star_system_info>(at).index != 0)
+                    vars[name] = 1;
+            }
+            continue;
+        }
+        if (name.starts_with("rand.")) {
+            // A number from the original's random generator, taken modulo the one named (its routines
+            // choose a first node by `rand() % n`).
+            // (One draw per conversation, however many moduli its rules ask for: the original draws once.)
+            if (drawn < 0)
+                drawn = static_cast<int>(rng_.next15());
+            const int n = std::max(1, std::atoi(name.c_str() + 5));
+            vars[name] = drawn % n;
+            continue;
+        }
         if (name == "score.gain") {
             // How far the player's score has moved on since the last conversation.
             vars[name] = vars["score.total"] - vars["score.last"];
@@ -2813,7 +2835,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
         }
     }
     race_bytes standings(world_.get<variables>(player).values);
-    clamp_standings(standings); // (the original does it as a conversation's screen opens)
+    // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
+    clamp_standings(standings, build_id_.starts_with("hyperspeed") ? 30 : 18);
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,

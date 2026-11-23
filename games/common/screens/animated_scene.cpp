@@ -5,7 +5,12 @@
 namespace starspeed::games::screens {
 
 animated_scene::animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan)
+    : animated_scene(std::move(picture), std::move(pan), 0) {}
+
+animated_scene::animated_scene(content::image picture, std::shared_ptr<const formats::pan_file> pan,
+                               std::int16_t first_variable)
     : picture_(std::move(picture)), pan_(std::move(pan)), system_(pan_->control) {
+    system_.set_variable(0, first_variable);
     if (pan_->palette && !picture_.pal) { // (a picture without colours of its own: the animation's are all there are)
         picture_.pal = pan_->palette->colors;
         picture_.pal_first = pan_->palette->first;

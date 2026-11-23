@@ -7229,7 +7229,7 @@
     },
     {
      "var": "tune.hs_shared",
-     "set": 1
+     "copy": "ship.away"
     }
    ]
   },
@@ -7267,7 +7267,7 @@
     },
     {
      "var": "tune.hs_shared",
-     "set": 1
+     "copy": "ship.away"
     }
    ]
   },
@@ -7296,7 +7296,7 @@
     },
     {
      "var": "tune.hs_shared",
-     "set": 1
+     "copy": "ship.away"
     }
    ]
   },
@@ -7320,7 +7320,7 @@
     },
     {
      "var": "tune.hs_shared",
-     "set": 1
+     "copy": "ship.away"
     }
    ]
   },
@@ -7339,7 +7339,7 @@
     },
     {
      "var": "tune.hs_shared",
-     "set": 1
+     "copy": "ship.away"
     }
    ]
   }
@@ -7353,5 +7353,8 @@
     }
    ]
   }
+ ],
+ "world_inputs": [
+  "ship.away"
  ]
 }
