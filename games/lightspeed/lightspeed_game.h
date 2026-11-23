@@ -105,6 +105,9 @@ public:
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
     /// The lines the approach to a fight puts up (see `combat::world::message`).
     const std::array<std::string, 12>& combat_messages() const { return combat_messages_; }
+    /// The spindrive's rush (the cockpit with the stars streaming past) for `frames` game frames,
+    /// then `next`. (With the cockpit's assets missing, `next` itself.)
+    std::unique_ptr<ui::screen> drive_view(std::unique_ptr<ui::screen> next, int frames);
     std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
                                             entt::entity system = entt::null, bool empty = false,
                                             bool opening = false);
@@ -301,6 +304,8 @@ private:
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};
     int current_cluster_ = 1;
+    int drive_frames_ = 0; ///< asked of the next cockpit made (see `drive_view`)
+    std::shared_ptr<std::unique_ptr<ui::screen>> drive_next_;
     std::uint64_t ticks_ = 0;
 };
 

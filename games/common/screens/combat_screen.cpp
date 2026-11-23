@@ -142,6 +142,12 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     if (!assets_.empty)
         assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
+    if (assets_.drive_frames > 0) {
+        // The spindrive: the ship rushes at the pod's speed with the stars streaming past.
+        drive_left_ = assets_.drive_frames;
+        throttle_.target = 0xaa;
+        world_.objects[0].speed = 0xaa;
+    }
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
     choose_next_target();
 }
@@ -368,6 +374,20 @@ void combat_screen::launch(int type) {
 
 screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
+    if (drive_left_ > 0) {
+        // The spindrive takes no orders: the stars rush by, and then on to where it leads.
+        const int before = frames_;
+        run_clock(ctx);
+        drive_left_ -= frames_ - before;
+        if (drive_left_ <= 0) {
+            palette_.restore(ctx.renderer);
+            if (assets_.after_drive)
+                if (auto next = assets_.after_drive())
+                    return screen_action::replace(std::move(next));
+            return screen_action::pop();
+        }
+        return screen_action::none();
+    }
     if (!assets_.arrival_banner.empty()) {
         // The line stays up for 111 ticks of the PC's clock (the doors begin to move at once).
         ++arrival_updates_;

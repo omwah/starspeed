@@ -45,6 +45,8 @@
 namespace starspeed::games::lightspeed {
 
 namespace {
+// The spindrive's rush before the first stretch: the original flies two runs of twelve frames.
+constexpr int drive_rush_frames = 24;
 /// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
 /// eighth of 29, the records starting at the first alien race) that the races' graphs write.
 std::string treaty_variable(std::size_t race_index) {
@@ -930,6 +932,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
             return emergency_spindrive(ship, missiles, rng);
         };
         a.empty = empty;
+        if (drive_frames_ > 0) {
+            a.drive_frames = drive_frames_;
+            a.after_drive = [next = std::move(drive_next_)]() mutable { return std::move(*next); };
+            drive_frames_ = 0;
+            drive_next_.reset();
+        }
         a.on_status = [this] { return make_status_page(); };
         a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
             return make_file_dialog(saving, std::move(sink));
@@ -1987,7 +1995,7 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
         return nullptr;
     }
     begin_journey(to);
-    return fly_on();
+    return drive_view(fly_on(), drive_rush_frames);
 }
 
 void lightspeed_game::begin_journey(entt::entity to) {
@@ -2031,7 +2039,7 @@ std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     begin_journey(journey_.to);
-    return fly_on();
+    return drive_view(fly_on(), drive_rush_frames);
 }
 
 // Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.
@@ -2057,13 +2065,28 @@ std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_sy
     *step = [this, to, counts, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
         if (i >= counts->size()) {
             begin_journey(to);
-            return fly_on();
+            return drive_view(fly_on(), drive_rush_frames);
         }
         auto next = [step = weak.lock(), i] { return (*step)(i + 1); };
         return std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
                                                        30 * 70 / 60, next, next);
     };
     return (*step)(0);
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::drive_view(std::unique_ptr<ui::screen> next, int frames) {
+    if (!next)
+        return next;
+    drive_frames_ = frames;
+    drive_next_ = std::make_shared<std::unique_ptr<ui::screen>>(std::move(next));
+    auto rush = make_combat(2, 2, false, entt::null, true);
+    drive_frames_ = 0;
+    if (!rush) {
+        auto kept = std::move(*drive_next_);
+        drive_next_.reset();
+        return kept;
+    }
+    return rush;
 }
 
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an

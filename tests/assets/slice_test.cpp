@@ -82,6 +82,16 @@ void into_chart(games::session& session, games::lightspeed::lightspeed_game& gam
 }
 } // namespace
 
+// The spindrive's rush (the stars streaming past the cockpit) runs before a journey's result shows.
+static void let_the_drive_rush(games::session& session) {
+    for (int i = 0; i < 4000; ++i) {
+        auto* rush = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        if (!rush || !rush->driving())
+            return;
+        session.tick();
+    }
+}
+
 TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
@@ -1819,6 +1829,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         ASSERT_NE(chart, nullptr);
         ASSERT_TRUE(chart->select(far));
         session.tap("key:return");
+        let_the_drive_rush(session);
         auto* top = session.screens().top();
         if (dynamic_cast<games::screens::combat_screen*>(top)) {
             ++arrived;
@@ -1880,6 +1891,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     cargo.fuel = 20; // not enough for the farthest system
     ASSERT_TRUE(chart->select(far));
     session.tap("key:return");
+    let_the_drive_rush(session);
     // Stranded (an encounter on the way may come first; the seed here lets the ship fly).
     auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
     ASSERT_NE(alert, nullptr);
@@ -2413,6 +2425,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_NE(chart, nullptr);
         ASSERT_TRUE(chart->select(far));
         session.tap("key:return");
+        let_the_drive_rush(session);
         auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
         if (!alert || alert->text().find("ATTACKING") == std::string::npos)
             continue;
@@ -2431,6 +2444,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 0x18 + 6);
         const auto fuel = world.get<games::trade::ship_cargo>(player).fuel;
         session.tap("key:return"); // and on to the system (or the next meeting)
+        let_the_drive_rush(session);
         EXPECT_LE(world.get<games::trade::ship_cargo>(player).fuel, fuel);
         EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) == nullptr &&
                      dynamic_cast<games::screens::alert_screen*>(session.screens().top()) == nullptr &&
@@ -2627,6 +2641,47 @@ TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_it
     EXPECT_TRUE(cockpit) << "the ship leaves the bay into its cockpit";
 }
 
+TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_rush_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    into_chart(session, *game.value());
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto home = world.get<games::location>(player).system;
+    entt::entity far = entt::null;
+    int best = 0;
+    for (const auto e : world.view<games::star_system_info>()) {
+        const auto& a = world.get<games::star_system_info>(home);
+        const auto& b = world.get<games::star_system_info>(e);
+        const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+        if (d > best) best = d, far = e;
+    }
+    auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
+    ASSERT_NE(chart, nullptr);
+    ASSERT_TRUE(chart->select(far));
+    session.tap("key:return");
+    auto* rush = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(rush, nullptr);
+    EXPECT_TRUE(rush->driving());
+    const auto before = rush->stars().at(0);
+    for (int i = 0; i < 30; ++i)
+        session.tick();
+    EXPECT_TRUE(before.x != rush->stars().at(0).x || before.y != rush->stars().at(0).y);
+    let_the_drive_rush(session);
+    EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr &&
+                 dynamic_cast<games::screens::combat_screen*>(session.screens().top())->driving());
+}
+
 TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
@@ -2647,7 +2702,8 @@ TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page)
     bool cockpit = false;
     for (int i = 0; i < 12000 && !cockpit; ++i) {
         session.tick();
-        cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr;
+        auto* top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        cockpit = top != nullptr && !top->driving();
     }
     ASSERT_TRUE(cockpit);
     session.tap("key:n");

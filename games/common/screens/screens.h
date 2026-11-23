@@ -413,6 +413,10 @@ public:
         std::string spindrive_in_fight;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
+        /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
+        /// frames (the ship at the pod's rush speed), then `after_drive`'s screen replaces it.
+        int drive_frames = 0;
+        std::function<std::unique_ptr<screen>()> after_drive;
         /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
         /// in Hyperspeed, the doors (a picture of two panels) that slide apart over the view.
         std::string arrival_banner;
@@ -427,6 +431,8 @@ public:
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
+    /// The spindrive's rush is on (the stars streaming past, no orders taken).
+    bool driving() const { return drive_left_ > 0; }
     /// The missiles left in the ship's store (one for every kind).
     int missiles() const { return missiles_; }
     /// What the blasters of a craft have to fire with (0 to 0x800).
@@ -512,6 +518,7 @@ private:
     std::shared_ptr<std::unique_ptr<screen>> loaded_ = std::make_shared<std::unique_ptr<screen>>(); ///< the screen the probe found to open
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     bool doors_colours_gone_ = false;
+    int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
