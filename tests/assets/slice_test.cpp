@@ -2682,6 +2682,43 @@ TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit)
                  dynamic_cast<games::screens::combat_screen*>(session.screens().top())->driving());
 }
 
+TEST(lightspeed_slice, the_spindrive_asked_for_from_the_cockpits_chart_rushes_and_arrives_at_the_new_sector) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_navdrive_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    into_chart(session, *game.value());
+    session.tap("key:s");
+    for (int i = 0; i < 12000; ++i) {
+        session.tick();
+        auto* top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        if (top && !top->driving())
+            break;
+    }
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    for (int i = 0; i < 400; ++i)
+        session.tick(); // (the doors and the line)
+    session.tap("key:n");
+    for (int i = 0; i < 5; ++i)
+        session.tick();
+    ASSERT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    session.tap("key:.");
+    session.tap("key:s");
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    auto* rush = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(rush, nullptr) << "the drive from the cockpit's chart shows the rush";
+    EXPECT_TRUE(rush->driving());
+}
+
 TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

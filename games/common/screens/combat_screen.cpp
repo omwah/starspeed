@@ -143,11 +143,11 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
-        // The spindrive: the original's code sets the ship's speed to 10 and its target to 190 (0xBE),
-        // and the stars stream past while it picks up speed.
+        // The spindrive: the original's ship is at speed 190 from the first frame of it (recorded) with the
+        // stars streaming past as lines.
         drive_left_ = assets_.drive_frames;
         throttle_.target = 190;
-        world_.objects[0].speed = 10;
+        world_.objects[0].speed = 190;
     }
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
     choose_next_target();

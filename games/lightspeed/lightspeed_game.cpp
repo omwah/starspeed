@@ -45,8 +45,6 @@
 namespace starspeed::games::lightspeed {
 
 namespace {
-// The spindrive's rush before the first stretch: the original flies two runs of twelve frames.
-constexpr int drive_rush_frames = 24;
 /// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
 /// eighth of 29, the records starting at the first alien race) that the races' graphs write.
 std::string treaty_variable(std::size_t race_index) {
@@ -1995,7 +1993,7 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
         return nullptr;
     }
     begin_journey(to);
-    return drive_view(fly_on(), drive_rush_frames);
+    return drive_view(fly_on(), 36 + 4 * (static_cast<int>(journey_.legs.size()) - 1));
 }
 
 void lightspeed_game::begin_journey(entt::entity to) {
@@ -2039,7 +2037,7 @@ std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     begin_journey(journey_.to);
-    return drive_view(fly_on(), drive_rush_frames);
+    return drive_view(fly_on(), 36 + 4 * (static_cast<int>(journey_.legs.size()) - 1));
 }
 
 // Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.
@@ -2065,7 +2063,7 @@ std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_sy
     *step = [this, to, counts, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
         if (i >= counts->size()) {
             begin_journey(to);
-            return drive_view(fly_on(), drive_rush_frames);
+            return drive_view(fly_on(), 36 + 4 * (static_cast<int>(journey_.legs.size()) - 1));
         }
         auto next = [step = weak.lock(), i] { return (*step)(i + 1); };
         return std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
