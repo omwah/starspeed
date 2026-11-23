@@ -486,7 +486,10 @@ TEST(hyperspeed_slice, a_new_game_starts_in_the_cockpit_with_the_opening_fight) 
     auto& engine = *game.value()->engine();
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(engine.begin_new_game(1));
-    for (int i = 0; i < 100; ++i) session.tick();
+    for (int i = 0; i < 100; ++i) {
+        session.tick();
+        if (i == 0 || i == 40 || i == 99) shot(session, "hs_opening_" + std::to_string(i));
+    }
     // (The original's first screen after choosing a cluster is a fight, not the chart.)
     ASSERT_NE(session.screens().top(), nullptr);
     EXPECT_EQ(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
