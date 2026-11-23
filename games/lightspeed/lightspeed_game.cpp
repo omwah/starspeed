@@ -987,6 +987,10 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
                         if (fight)
                             if (auto battle = make_combat(race, level, false, system))
                                 return battle;
+                        // Leaving the talk brings the ship back to where it was: the race's base and ships
+                        // are still there.
+                        if (auto again = make_combat(race, level, true, system))
+                            return again;
                         return make_combat(2, 2, false, system, true);
                     });
             };

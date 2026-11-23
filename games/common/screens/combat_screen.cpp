@@ -190,7 +190,8 @@ void combat_screen::frame() {
     } else {
     world_.shield_front = ship_.shield_front();
     world_.shield_back = ship_.shield_back();
-    world_.approach.power = ship_.power_capacity() > 0;
+    // (the enemy warns only a ship that moves.)
+    world_.approach.power = world_.objects[0].speed != 0;
     world_.approach_step();
     world_.advance_beat();
     world_.move_all();
