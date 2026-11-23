@@ -375,6 +375,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
             assets.ships.push_back(std::move(set));
         }
     }
+    assets.after = [this] { return make_credits(); }; // (the briefing dissolves into the credits)
     return std::make_unique<briefing_screen>(std::move(assets));
 }
 

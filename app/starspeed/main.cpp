@@ -223,10 +223,11 @@ int main(int argc, char** argv) {
     if (o.intro && o.fight_race == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
-            if (auto credits = hyper->make_credits())
-                session.screens().push(std::move(credits));
+            // (The briefing dissolves into the credits itself; without a briefing they come alone.)
             if (auto briefing = hyper->make_briefing())
                 session.screens().push(std::move(briefing));
+            else if (auto credits = hyper->make_credits())
+                session.screens().push(std::move(credits));
             if (auto animation = hyper->make_title_animation())
                 session.screens().push(std::move(animation));
             if (auto intro = hyper->make_intro())

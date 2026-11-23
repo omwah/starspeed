@@ -9,6 +9,7 @@
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/screens/dissolve_into.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
@@ -59,6 +60,59 @@ void shot(games::session& s, const std::string& name) {
 }
 
 } // namespace
+
+TEST(hyperspeed_slice, the_briefing_ends_by_dissolving_into_the_credits) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    session.screens().push(game.value()->make_briefing());
+    // (The briefing runs about 8,000 ticks of the 18.2 Hz clock; the dissolve and the credits follow.)
+    bool dissolved = false;
+    for (int i = 0; i < 40000 && !dissolved; ++i) {
+        session.tick();
+        dissolved = dynamic_cast<games::screens::dissolve_into*>(session.screens().top()) != nullptr;
+    }
+    ASSERT_TRUE(dissolved);
+    shot(session, "hs_dissolve_0");
+    for (int i = 0; i < 70; ++i)
+        session.tick();
+    shot(session, "hs_dissolve_70");
+    // (About 140 updates of 457 pixels cover the screen; then the credits are up.)
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    EXPECT_NE(dynamic_cast<games::screens::credits_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(session.screens().size(), 2u);
+}
+
+TEST(hyperspeed_slice, a_key_in_the_briefing_goes_straight_to_the_credits) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    session.screens().push(game.value()->make_briefing());
+    for (int i = 0; i < 10; ++i)
+        session.tick();
+    session.tap("key:return");
+    EXPECT_NE(dynamic_cast<games::screens::credits_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(session.screens().size(), 2u);
+}
 
 TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_follows) {
     const auto dir = hyperspeed_dir();

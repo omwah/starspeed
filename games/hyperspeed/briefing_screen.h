@@ -8,6 +8,7 @@
 #include "games/common/ui/screen.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,6 +37,9 @@ struct briefing_assets {
     /// animations after it (a figure walking, a ship being dropped).
     content::palette end_colours;
     std::shared_ptr<const formats::pan_file> walk, drop;
+    /// The screen that follows (the credits in the docking bay's cockpit): the last picture of the
+    /// drop is dissolved into its first. Null: the briefing just ends.
+    std::function<std::unique_ptr<ui::screen>()> after;
 };
 
 /// The briefing that follows the title: an officer walks into a green wireframe room, a portrait

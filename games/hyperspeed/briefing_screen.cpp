@@ -1,5 +1,7 @@
 #include "games/hyperspeed/briefing_screen.h"
 
+#include "games/common/screens/dissolve_into.h"
+
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -22,6 +24,11 @@ constexpr window ship_windows[4] = {{0x19, 2, 0x62, 0x5c}, {0xc, 0x5c, 0x7e, 0x2
                                     {0xaf, 0x5c, 0x7b, 0x26}, {0x9c, 2, 0x90, 0x5a}};
 constexpr window big_window = {8, 10, 0x96, 0x78};
 constexpr int big_view_distance = 0x8fc;
+// Updates the last picture stays before it is dissolved into the credits' cockpit (measured against
+// the original's frames).
+constexpr int wait_before_dissolve = 14;
+// ... and the updates the credits' cockpit stays still after it, before the first page's words come up.
+constexpr int hold_after_dissolve = 2;
 
 content::rgb green(int level) {
     // (The original sets a DAC entry to 0, level, 0; the palette here holds 8-bit colours.)
@@ -76,6 +83,10 @@ void briefing_screen::apply_colours() {
 ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
     if (finished_ || ctx.input.any_pressed()) {
         finished_ = true;
+        // (A key goes straight on to what follows; the end dissolves into it.)
+        if (assets_.after)
+            if (auto next = assets_.after())
+                return ui::screen_action::replace(std::move(next));
         return ui::screen_action::pop();
     }
     ++ticks_;
@@ -299,6 +310,15 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         break;
     case phase::done:
         finished_ = true;
+        if (assets_.after)
+            if (auto next = assets_.after()) {
+                content::image last = shown_;
+                last.pal = now_;
+                last.pal_first = 0;
+                last.pal_last = 255;
+                return ui::screen_action::replace(
+                    std::make_unique<screens::dissolve_into>(std::move(last), std::move(next), wait_before_dissolve, hold_after_dissolve));
+            }
         return ui::screen_action::pop();
     }
     return ui::screen_action::none();
