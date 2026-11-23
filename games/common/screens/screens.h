@@ -318,6 +318,9 @@ public:
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
+        /// What follows the pod's end instead of going back where the fight began (the ship's
+        /// arrival at the home base); null for nothing.
+        std::function<std::unique_ptr<screen>()> after_pod;
         /// The save and load dialogs (Alt with G or L): the dialog to go over the cockpit, given where a
         /// loaded game's screen is to be put; and what is said when there is a battle on.
         std::function<std::unique_ptr<screen>(bool saving, std::shared_ptr<std::unique_ptr<screen>> sink)>

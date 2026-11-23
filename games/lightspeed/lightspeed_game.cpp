@@ -898,6 +898,12 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.glow_shades = glow_shades_;
         a.blink_tables = blink_tables_;
         a.on_pod = [this] { bring_pod_home(); };
+        // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
+        // destroyed or abandoned goes on to the home base's arrival).
+        a.after_pod = [this]() -> std::unique_ptr<ui::screen> {
+            const auto player = ensure_player(world_);
+            return make_arrival(world_.get<location>(player).system);
+        };
         a.pod_refusal = [this] {
             for (const auto e : world_.view<star_system_info>())
                 if (world_.get<star_system_info>(e).race == 1)
@@ -1952,8 +1958,16 @@ bool lightspeed_game::treaty_with(int race) const {
 
 std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::string& refusal) {
     const auto player = ensure_player(world_);
-    if (world_.get<location>(player).system == to)
-        return nullptr; // (already there: the system opens)
+    {
+        // The chosen system is where the ship is: the original's drive key says there is nowhere
+        // to go (the system has no page of its own).
+        const auto& there = world_.get<star_system_info>(to);
+        const auto here = ship_position();
+        if (there.x == here[0] && there.y == here[1] && there.z == here[2]) {
+            refusal = travel_words(12); // NO (a line of the game)
+            return nullptr;
+        }
+    }
     if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
         refusal = travel_words(13); // (a line of the game)
         return nullptr;

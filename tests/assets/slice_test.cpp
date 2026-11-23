@@ -125,7 +125,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 
     // (The ship is already there: the journey has its own tests.)
     game.value()->world().get<games::location>(*game.value()->world().view<games::player_tag>().begin()).system = target;
-    session.tap("key:return"); // open the system
+    session.screens().push(game.value()->make_page_here()); // (the original has no page for the chart's current system; it is the probe's)
     ASSERT_EQ(session.screens().size(), 3u);
     shot(session, "4_system");
     session.tap("key:return"); // TALK
@@ -1701,7 +1701,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     ASSERT_NE(chart, nullptr);
     ASSERT_TRUE(chart->select(fel));
     world.get<games::location>(player).system = fel; // (already there)
-    session.tap("key:return"); // the system
+    session.screens().push(game.value()->make_page_here()); // the system
     session.tap("key:return"); // TALK
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
     EXPECT_EQ(vars["race.5.contacts"], 1) << "the score has moved on by more than fifty";
@@ -1923,9 +1923,11 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     session.tap("key:escape");
     session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
     EXPECT_EQ(session.screens().size(), size) << "the pod flies a while before the fight is left";
-    for (int i = 0; i < 2000 && session.screens().size() == size; ++i)
+    for (int i = 0; i < 2000 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
         session.tick();
-    EXPECT_EQ(session.screens().size(), size - 1);
+    // (The way ends at the home base: the docking takes the fight's place.)
+    EXPECT_EQ(session.screens().size(), size);
+    EXPECT_EQ(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
     EXPECT_EQ(world.get<games::variables>(player).get("score.total"), 2000);
@@ -2407,6 +2409,14 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         session.tap("key:return");
         while (!dynamic_cast<games::screens::starmap_screen*>(session.screens().top()) && session.screens().size() > 1) {
             if (dynamic_cast<games::screens::combat_screen*>(session.screens().top())) {
+                const auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+                if (cockpit->world().phase != 2) {
+                    // (An empty cockpit, as the pod's way ends in: N opens the chart.)
+                    session.tap("key:n");
+                    for (int i = 0; i < 120; ++i)
+                        session.tick();
+                    continue;
+                }
                 // (A fight is left by the escape pod: Shift and Escape.)
                 session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
                 session.tap("key:escape");
@@ -2531,4 +2541,39 @@ TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_it
             EXPECT_FALSE(cockpit) << "the movie comes first";
     }
     EXPECT_TRUE(cockpit) << "the ship leaves the bay into its cockpit";
+}
+
+TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_nodest_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    into_chart(session, *game.value());
+    // (A new game's ship is adrift near the home base, which the chart has chosen: the drive takes
+    // it there, the docking plays, and the cockpit follows.)
+    session.tap("key:s");
+    bool cockpit = false;
+    for (int i = 0; i < 12000 && !cockpit; ++i) {
+        session.tick();
+        cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr;
+    }
+    ASSERT_TRUE(cockpit);
+    session.tap("key:n");
+    for (int i = 0; i < 20; ++i)
+        session.tick();
+    ASSERT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    const auto depth = session.screens().size();
+    session.tap("key:s");
+    for (int i = 0; i < 20; ++i)
+        session.tick();
+    EXPECT_EQ(session.screens().size(), depth) << "the original says there is nowhere to go and opens nothing";
+    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }

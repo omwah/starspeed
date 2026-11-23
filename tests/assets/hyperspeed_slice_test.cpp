@@ -277,7 +277,7 @@ TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_re
     session.screens().pop(); // (the opening fight; this is about the chart after it)
     session.screens().push(game.value()->engine()->make_chart());
     for (int i = 0; i < 100; ++i) session.tick();
-    session.tap("key:return"); // the first system
+    session.screens().push(game.value()->engine()->make_page_here()); // (the page of the system the ship is at: the chart has none for it)
     for (int i = 0; i < 50; ++i) session.tick();
     shot(session, "hs_sys1");
     ASSERT_EQ(session.screens().size(), 3u);
@@ -519,7 +519,7 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     ASSERT_TRUE(chart->select(cicis));
     for (const auto p : engine.world().view<games::player_tag, games::location>())
         engine.world().get<games::location>(p).system = cicis; // (the ship is there)
-    session.tap("key:return");
+    session.screens().push(engine.make_page_here());
     for (int i = 0; i < 20; ++i) session.tick();
     ASSERT_NE(dynamic_cast<games::screens::system_screen*>(session.screens().top()), nullptr);
     session.tap("key:return"); // TALK

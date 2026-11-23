@@ -137,8 +137,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     combat::spawn_player(world_);
     world_.level = assets_.level;
     world_.salvage = assets_.salvage;
-    if (assets_.approach)
-        world_.phase = 0;
+    if (assets_.approach || assets_.empty)
+        world_.phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
     if (!assets_.empty)
         assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
@@ -486,6 +486,9 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (pod_done_) {
             palette_.restore(ctx.renderer);
             assets_.on_pod();
+            if (assets_.after_pod)
+                if (auto next = assets_.after_pod())
+                    return screen_action::replace(std::move(next));
             return screen_action::pop();
         }
         return screen_action::none();
