@@ -143,11 +143,12 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         assets_.race->spawn_encounter(world_, assets_.level);
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
-        // The spindrive: the original's ship is at speed 190 from the first frame of it (recorded) with the
-        // stars streaming past as lines.
+        // The spindrive (recorded from the original's routine after the opening fight, the ship standing
+        // still): the speed goes from 10 up to 190 by about 7 a frame, is held, and falls to 110 over
+        // the last nine frames. The stars stream past as lines.
         drive_left_ = assets_.drive_frames;
-        throttle_.target = 190;
-        world_.objects[0].speed = 190;
+        world_.objects[0].speed = 10;
+        throttle_.target = 10;
     }
     // One of the enemy ships is always the target; to begin with it is the first (the largest).
     choose_next_target();
@@ -378,6 +379,14 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (drive_left_ > 0) {
         // The spindrive takes no orders: the stars rush by, and then on to where it leads.
         const int before = frames_;
+        {
+            const int elapsed = assets_.drive_frames - drive_left_;
+            const int speed = std::min(190, 10 + 7 * elapsed);
+            const int slowing = 9 - drive_left_;
+            const int now = slowing > 0 ? std::max(110, 190 - 7 * slowing) : speed;
+            throttle_.target = static_cast<std::int16_t>(std::min(speed, now));
+            world_.objects[0].speed = throttle_.target;
+        }
         run_clock(ctx);
         drive_left_ -= frames_ - before;
         if (drive_left_ <= 0) {
