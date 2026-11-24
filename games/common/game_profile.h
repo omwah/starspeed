@@ -1,0 +1,45 @@
+#pragma once
+// What differs between the games the lightspeed engine runs, named by what it changes, so the engine asks
+// "does this game rotate its status words?" and never "is this Hyperspeed?". The one place that looks at which
+// game it is is `game_profile::for_build`.
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace starspeed::games {
+
+struct game_profile {
+    const char* dialog_set = "races";   ///< which race-dialog table the game uses
+    std::uint16_t hit_box_base = 0x0AEE; ///< where the collision boxes' pointers count from
+    int standings_cap = 18;             ///< how many races a conversation's screen clamps standings for
+    bool hyperspeed_combat_rules = false; ///< the fight rules and approach lines of the later game
+    bool rotated_status_words = false;  ///< the status page's words are reordered
+    bool reads_new_text = true;         ///< the ending's text has a second (new) part
+    bool warning_first_refusals = false; ///< the approach's stretch begins at the warning, with a second refusal
+    bool own_ending = false;            ///< the ending and status page are the game's own screens
+    bool extra_races = false;           ///< the second set of races is started with the world
+    bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
+    bool arrival_events = false;        ///< arriving at a system can raise events
+    bool event_driven_races = false;    ///< races act through the events table, not the first cluster's settling
+    bool flagless_talks = false;        ///< some talks do not set the fight flag
+    bool v3_save_layout = false;        ///< the original's saved game has the later layout
+
+    /// The profile for a game build, or nothing if the engine does not run it.
+    static std::optional<game_profile> for_build(std::string_view id) {
+        game_profile p;
+        if (id == "lightspeed-1990")
+            return p;
+        if (!id.starts_with("hyperspeed"))
+            return std::nullopt;
+        p.dialog_set = "hs_races";
+        p.hit_box_base = 0x0B0E;
+        p.standings_cap = 30;
+        p.hyperspeed_combat_rules = p.rotated_status_words = p.warning_first_refusals = p.own_ending = true;
+        p.extra_races = p.later_clusters = p.arrival_events = p.event_driven_races = p.flagless_talks = true;
+        p.v3_save_layout = true;
+        p.reads_new_text = false;
+        return p;
+    }
+};
+
+} // namespace starspeed::games

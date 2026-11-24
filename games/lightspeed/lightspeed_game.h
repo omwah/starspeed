@@ -1,4 +1,5 @@
 #pragma once
+#include "games/common/game_profile.h"
 
 #include "content/cluster.h"
 #include "content/content.h"
@@ -221,6 +222,7 @@ private:
     std::filesystem::path save_dir_;
     std::uint16_t hit_box_base_ = 0x0AEE; ///< where the collision boxes' pointers count from
     std::string build_id_;
+    game_profile profile_; ///< what differs in this game
     content::font font_;
     content::font message_font_; ///< the first font of SPACE.FNT: the small one the fight's lines use
     content::string_table strings_;

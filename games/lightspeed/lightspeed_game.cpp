@@ -1,5 +1,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
+#include "games/common/game_profile.h"
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
@@ -104,8 +105,8 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
         return std::unexpected(detected.error());
     // (Hyperspeed's fights are the same engine, fed from its own program file and its own models:
     // this loads for it only as far as a fight needs.)
-    const bool hyperspeed = detected->build->id.starts_with("hyperspeed");
-    if (detected->build->id != "lightspeed-1990" && !hyperspeed)
+    const auto profile = game_profile::for_build(detected->build->id);
+    if (!profile)
         return fail(errc::unsupported, "this is not Lightspeed; the pack for " +
                                            detected->build->description + " is not written yet");
 
@@ -113,7 +114,8 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
-    g->hit_box_base_ = hyperspeed ? 0x0B0E : 0x0AEE;
+    g->profile_ = *profile;
+    g->hit_box_base_ = profile->hit_box_base;
 
     // Text and tables from the program file.
     auto manifest = import::shipped_manifest(g->build_id_);
@@ -169,7 +171,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
 
     // The races that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `races.json` lists them.
-    const auto index = nlohmann::json::parse(embedded_dialog(hyperspeed ? "hs_races" : "races"), nullptr, false);
+    const auto index = nlohmann::json::parse(embedded_dialog(profile->dialog_set), nullptr, false);
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/races.json is not a list");
     for (const auto& entry : index) {
@@ -491,7 +493,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         status_words_ = split_strings((*words)[0]);
         // (Hyperspeed's page has two more lines, the trade permit and the trajans, before the rating:
         // they are put at the end so that the rest keeps the order.)
-        if (status_words_.size() >= 22 && build_id_.starts_with("hyperspeed")) {
+        if (status_words_.size() >= 22 && profile_.rotated_status_words) {
             std::rotate(status_words_.begin() + 17, status_words_.begin() + 19, status_words_.begin() + 22);
         }
     }
@@ -536,7 +538,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
             former_text_ = parts[0];
-        if (parts.size() >= 2 && !build_id_.starts_with("hyperspeed"))
+        if (parts.size() >= 2 && profile_.reads_new_text)
             new_text_ = parts[1];
     }
     if (const auto* presence = blob("ending.presence"); presence && !presence->empty())
@@ -640,7 +642,7 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         // refusal of the race that never fights).
         const auto& bytes = (*lines)[0];
         // (Hyperspeed's stretch begins at the warning, and has a second refusal, for the Human.)
-        const bool hs = build_id_.starts_with("hyperspeed");
+        const bool hs = profile_.warning_first_refusals;
         const std::array<std::size_t, 4> at = hs ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
                                                  : std::array<std::size_t, 4>{0x8d4 - 0x892, 0x8f6 - 0x892,
                                                                               0x892 - 0x892, 0x8bb - 0x892};
@@ -875,7 +877,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
         a.boxes = hit_boxes_;
         a.race = rules;
         a.weapons = weapon_stats_;
-        a.hyperspeed = build_id_.starts_with("hyperspeed");
+        a.hyperspeed = profile_.hyperspeed_combat_rules;
         a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
         a.approach = approach;
@@ -1447,7 +1449,7 @@ ending_state lightspeed_game::ending_state_of_world() const {
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ending() {
-    if (build_id_.starts_with("hyperspeed"))
+    if (profile_.own_ending)
         return make_hyperspeed_ending(hyperspeed_ending_state_of_world());
     return make_ending(ending_state_of_world());
 }
@@ -1572,7 +1574,7 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     auto& vars = world_.get<variables>(player).values;
     {
         race_bytes bytes(vars);
-        start_races(bytes, build_id_.starts_with("hyperspeed"));
+        start_races(bytes, profile_.extra_races);
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
@@ -1609,7 +1611,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); });
-    if (current_cluster_ == 3 && build_id_.starts_with("hyperspeed"))
+    if (current_cluster_ == 3 && profile_.later_clusters)
         chart->move_eye(400);
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
@@ -1811,7 +1813,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
                 }
             }
         }
-    if (build_id_.starts_with("hyperspeed"))
+    if (profile_.own_ending)
         return make_hyperspeed_status_page(std::move(a));
     const auto state = ending_state_of_world();
     screens::status_screen::data d;
@@ -2116,9 +2118,9 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             first_cluster_events(leg);
         else if (current_cluster_ == 2)
             second_cluster_events();
-        else if (current_cluster_ == 3 && build_id_.starts_with("hyperspeed"))
+        else if (current_cluster_ == 3 && profile_.later_clusters)
             third_cluster_events();
-        else if (current_cluster_ == 4 && build_id_.starts_with("hyperspeed"))
+        else if (current_cluster_ == 4 && profile_.later_clusters)
             fourth_cluster_events();
         const int burn = spindrive_fuel(leg, working);
         if (burn > cargo.fuel) {
@@ -2138,7 +2140,7 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
             journey_.active = false;
             space_position_ = destination;
             world_.get<location>(player).system = journey_.to;
-            if (build_id_.starts_with("hyperspeed"))
+            if (profile_.arrival_events)
                 arrival_events(journey_.to);
             if (target.race == 1)
                 visit_home();
@@ -2165,7 +2167,7 @@ std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
 
         encounter_world w;
         w.cluster = current_cluster_;
-        w.hyperspeed = build_id_.starts_with("hyperspeed");
+        w.hyperspeed = profile_.hyperspeed_combat_rules;
         w.random = [this] { return static_cast<int>(rng_.next15()); };
         const auto in_file_order = systems_in_file_order(world_);
         for (const auto e : in_file_order) {
@@ -2270,7 +2272,7 @@ void lightspeed_game::first_cluster_events(int time) {
             vars["time.cicis"] = 0;
         }
     }
-    if (build_id_.starts_with("hyperspeed"))
+    if (profile_.event_driven_races)
         hyperspeed_race_events(vars);
     else
         settle_first_cluster(bytes);
@@ -2664,7 +2666,7 @@ std::string lightspeed_game::travel_words(std::size_t index) const {
 // The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
 // first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
 bool lightspeed_game::expedition_complete() const {
-    if (build_id_.starts_with("hyperspeed")) {
+    if (profile_.own_ending) {
         // Hyperspeed ends the game at the colony's site once the congratulation page has been read.
         bool read = false;
         for (const auto p : world_.view<variables>())
@@ -2872,7 +2874,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
     }
     race_bytes standings(world_.get<variables>(player).values);
     // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
-    clamp_standings(standings, build_id_.starts_with("hyperspeed") ? 30 : 18);
+    clamp_standings(standings, profile_.standings_cap);
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
@@ -2882,7 +2884,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
             // The races take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
             // contacts to be ready to sign).
-            if (action == "race_events" && build_id_.starts_with("hyperspeed")) {
+            if (action == "race_events" && profile_.event_driven_races) {
                 hyperspeed_race_events(vars);
                 return nullptr;
             }
@@ -2971,7 +2973,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
         // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
         // offer FIGHT.)
         static constexpr int no_flag[] = {202, 216, 218, 310, 315, 316, 319, 324};
-        const bool flagless = build_id_.starts_with("hyperspeed") &&
+        const bool flagless = profile_.flagless_talks &&
                               std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
         if (!flagless)
             translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
@@ -3182,7 +3184,7 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
     using F = formats::original_save;
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
-    const bool hs = build_id_.starts_with("hyperspeed");
+    const bool hs = profile_.v3_save_layout;
     auto data = files_->read("clust" + std::to_string(current_cluster_) + ".bin");
     if (!data)
         return fail(errc::not_found, "no cluster to save");
