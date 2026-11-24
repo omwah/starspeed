@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/automata.h"
 
 namespace starspeed::games::combat {
@@ -5,12 +6,6 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
-i16 abs16(i16 v) {
-    return v < 0 ? w16(-v) : v;
-}
 // Where each table starts, as offsets from the first byte of the stretch (0xBE).
 constexpr int category_table = 0x00, model_table = 0x0A, part_model_table = 0x14,
               top_speed_table = 0x1E, turn_table = 0x28, size_table = 0x32;

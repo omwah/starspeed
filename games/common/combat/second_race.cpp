@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/second_race.h"
 
 namespace starspeed::games::combat {
@@ -5,13 +6,7 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 /// The original's absolute value: -0x8000 stays negative.
-i16 abs16(i16 v) {
-    return v < 0 ? w16(-v) : v;
-}
 
 /// A turret riding on the object `parent`, at `offset` from it, spinning about its pitch axis.
 int add_turret(world& w, int parent, std::uint16_t model, std::int16_t radius,

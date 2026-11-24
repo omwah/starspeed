@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/acari.h"
 
 namespace starspeed::games::combat {
@@ -5,9 +6,6 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 
 /// A part riding on `parent`, at its position and angles, with no hull to speak of.
 object& add_part(world& w, int parent, std::uint16_t model, std::uint16_t state) {

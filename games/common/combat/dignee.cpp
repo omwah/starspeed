@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/dignee.h"
 
 namespace starspeed::games::combat {
@@ -5,12 +6,6 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
-i16 abs16(i16 v) {
-    return v < 0 ? w16(-v) : v;
-}
 /// How far to the side each of the three missiles of a spread starts (the game's table).
 constexpr std::array<std::int16_t, 3> spread = {0, -300, 300};
 

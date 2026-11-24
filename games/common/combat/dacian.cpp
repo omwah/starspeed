@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/dacian.h"
 
 #include "games/common/flight/attitude.h"
@@ -7,9 +8,6 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 
 /// Plus or minus a quarter turn, by the toss of the game's random number.
 i16 quarter_turn(world& w) {

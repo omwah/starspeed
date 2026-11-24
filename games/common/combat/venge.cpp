@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/venge.h"
 
 namespace starspeed::games::combat {
@@ -5,9 +6,6 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 
 /// A part riding on `parent`. A turret has a reach (its top speed, times sixteen) and a cone (its
 /// turn rate); an armour plate (`plate`) has neither and is left alone by the AI.

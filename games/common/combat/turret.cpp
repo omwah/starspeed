@@ -1,12 +1,10 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/enemy_race.h"
 
 namespace starspeed::games::combat {
 
 namespace {
 using i16 = std::int16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 } // namespace
 
 void think_turret(world& w, int index) {

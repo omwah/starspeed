@@ -1,3 +1,4 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/didin.h"
 
 namespace starspeed::games::combat {
@@ -6,12 +7,6 @@ namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
 using M = flight::flight_math;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
-i16 abs16(i16 v) {
-    return v < 0 ? w16(-v) : v;
-}
 } // namespace
 
 int didin::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {

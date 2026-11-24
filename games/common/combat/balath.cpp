@@ -1,12 +1,10 @@
+#include "games/common/combat/race_kit.h"
 #include "games/common/combat/balath.h"
 
 namespace starspeed::games::combat {
 
 namespace {
 using i16 = std::int16_t;
-i16 w16(int v) {
-    return static_cast<i16>(v);
-}
 } // namespace
 
 int balath::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z,
