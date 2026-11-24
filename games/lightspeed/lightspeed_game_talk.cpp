@@ -1,0 +1,353 @@
+#include "games/lightspeed/game_internal.h"
+
+namespace starspeed::games::lightspeed {
+
+/// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
+/// systems owned by race A or B whose contact flag is still clear.
+void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation,
+                                        std::map<std::string, std::int64_t>& vars) {
+    constexpr std::string_view prefix = "systems.free.";
+    int drawn = -1;
+    for (const auto& name : conversation.world_inputs) {
+        if (name == "ship.away") {
+            // Whether the ship is anywhere but the home base (the first system of the cluster): the
+            // original compares the system it is at with the base's.
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at) && world_.get<star_system_info>(at).index != 0)
+                    vars[name] = 1;
+            }
+            continue;
+        }
+        if (name.starts_with("rand.")) {
+            // A number from the original's random generator, taken modulo the one named (its routines
+            // choose a first node by `rand() % n`).
+            // (One draw per conversation, however many moduli its rules ask for: the original draws once.)
+            if (drawn < 0)
+                drawn = static_cast<int>(rng_.next15());
+            const int n = std::max(1, std::atoi(name.c_str() + 5));
+            vars[name] = drawn % n;
+            continue;
+        }
+        if (name == "score.gain") {
+            // How far the player's score has moved on since the last conversation.
+            vars[name] = vars["score.total"] - vars["score.last"];
+            continue;
+        }
+        if (name == "system.row") {
+            // The row of the system the ship is at (the byte in its header that indexes its state).
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at))
+                    vars[name] = world_.get<star_system_info>(at).header_fields[1];
+            }
+            continue;
+        }
+        if (name == "ship.parts") {
+            // How many of the ship's armour and engine parts are carried and not fitted (the original counts
+            // the third table's twelve and the fifth's thirteen places, the latter running past its seven).
+            std::int64_t count = 0;
+            for (std::size_t i = 0; i < 12; ++i)
+                if (player_ship_.raw[66 + i] != 0 && player_ship_.raw[66 + 26 + i] == 0)
+                    ++count;
+            for (std::size_t i = 0; i < 13; ++i) {
+                const auto present = 146 + i < player_ship_.raw.size() ? player_ship_.raw[146 + i] : 0;
+                const auto fitted = 160 + i < player_ship_.raw.size() ? player_ship_.raw[160 + i] : 0;
+                if (present != 0 && fitted == 0)
+                    ++count;
+            }
+            vars[name] = count;
+            continue;
+        }
+        if (name == "system.home") {
+            // Which of the zeveult home worlds the ship is at (1 to 3), or none (0).
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at == entt::null || !world_.all_of<star_system_info>(at))
+                    continue;
+                std::string text = world_.get<star_system_info>(at).name;
+                for (auto& ch : text)
+                    ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+                for (int k = 1; k <= 3; ++k)
+                    if (text == "ZEVEULT HOME " + std::to_string(k))
+                        vars[name] = k;
+            }
+            continue;
+        }
+        if (name == "ship.kept" || name == "ship.cleared") {
+            // What the ship carries that is not fitted, with its spares: the original counts, in each of five
+            // tables (of 10, 12, 13, 13 and 7 items), a present byte whose fitted byte is clear, and adds the
+            // spares' words. Taking the parts off for a refit (a conversation does) clears the third and fifth
+            // tables and four of the spares; `ship.cleared` is what that takes away, `ship.kept` the rest.
+            struct table {
+                std::size_t at, fitted_at, count;
+                bool cleared;
+            };
+            constexpr table tables[] = {{0, 20, 10, false}, {30, 24, 12, false}, {66, 26, 13, true},
+                                        {106, 26, 13, false}, {146, 14, 7, true}};
+            const bool want_cleared = name == "ship.cleared";
+            std::int64_t count = 0;
+            for (const auto& t : tables)
+                if (t.cleared == want_cleared)
+                    for (std::size_t i = 0; i < t.count; ++i)
+                        if (player_ship_.raw[t.at + i] != 0 && player_ship_.raw[t.at + t.fitted_at + i] == 0)
+                            ++count;
+            for (std::size_t k = 0; k < player_ship_.spares.size(); ++k) {
+                const bool cleared = k == 3 || k == 8 || k == 14 || k == 25;
+                if (cleared == want_cleared)
+                    count += player_ship_.spares[k];
+            }
+            vars[name] = count;
+            continue;
+        }
+        if (!name.starts_with(prefix))
+            continue;
+        std::vector<int> races;
+        std::stringstream parts(name.substr(prefix.size()));
+        for (std::string part; std::getline(parts, part, '+');)
+            races.push_back(std::stoi(part));
+        std::int64_t count = 0;
+        for (auto e : world_.view<star_system_info>()) {
+            const auto& s = world_.get<star_system_info>(e);
+            if (s.trailer[3] == 0 && std::find(races.begin(), races.end(), s.race) != races.end())
+                ++count;
+        }
+        vars[name] = count;
+    }
+}
+
+// The original's translator display for a race: the terrain picture its system's record names, the
+// race's animation over it, the buttons' sprites and the two fonts.
+std::optional<screens::conversation_screen::translator> lightspeed_game::make_translator(int key, int kind) {
+    const auto scene = talk_scenes_.find(key);
+    if (scene == talk_scenes_.end() || scene->second.empty())
+        return std::nullopt;
+    const auto* terrain = strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
+    if (!terrain)
+        return std::nullopt;
+    if (!talk_view_) {
+        auto fonts_bytes = files_->read("aliens.fnt");
+        auto buttons_bytes = files_->read("buttons.pic");
+        if (!fonts_bytes || !buttons_bytes)
+            return std::nullopt;
+        auto fonts = formats::parse_fnt(*fonts_bytes);
+        auto buttons = formats::load_pic_image(*buttons_bytes);
+        if (!fonts || fonts->size() < 4 || !buttons)
+            return std::nullopt;
+        screens::conversation_screen::translator t;
+        t.buttons = std::make_shared<const content::image>(std::move(*buttons));
+        talk_fonts_ = std::move(*fonts);
+        t.text_font = talk_fonts_[0];
+        t.label_font = message_font_;
+        t.regions = talk_regions_, t.places = talk_places_, t.classes = talk_classes_, t.navigation = talk_navigation_;
+        if (t.regions.size() < 154 || t.classes.size() < 20 || t.navigation.size() < 840)
+            return std::nullopt;
+        talk_view_ = std::move(t);
+    }
+    auto pic_bytes = files_->read(*terrain);
+    auto pan_bytes = files_->read(scene->second);
+    if (!pic_bytes || !pan_bytes)
+        return std::nullopt;
+    auto pic = formats::load_pic_image(*pic_bytes);
+    auto pan = formats::parse_pan(*pan_bytes);
+    if (!pic || !pan)
+        return std::nullopt;
+    auto t = *talk_view_;
+    const auto font_at = talk_font_.find(key);
+    t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];
+    t.backdrop = std::make_shared<const content::image>(std::move(*pic));
+    t.pan = std::make_shared<const formats::pan_file>(std::move(*pan));
+    return t;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kind) {
+    const int key = current_cluster_ * 100 + race;
+    auto it = conversations_.find(key);
+    auto bin = dialog_files_.find(key);
+    if (it == conversations_.end() || bin == dialog_files_.end())
+        return nullptr;
+    const auto player = ensure_player(world_);
+    if (race == 5) {
+        // The Fel count a contact when the score has moved on by more than 50 since the last
+        // time they were talked to (the score of that time is kept).
+        auto& v = world_.get<variables>(player).values;
+        if (v["score.total"] - v["fel.last_contact"] > 0x32) {
+            race_bytes(v).add(race_record(5, 6), 1);
+            v["fel.last_contact"] = v["score.total"];
+        }
+    }
+    race_bytes standings(world_.get<variables>(player).values);
+    // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
+    clamp_standings(standings, profile_.standings_cap);
+    fill_world_inputs(*it->second, world_.get<variables>(player).values);
+    auto talk = std::make_unique<screens::conversation_screen>(
+        it->second, bin->second, world_.get<variables>(player).values,
+        screens::race_name(strings_, race),
+        [this, race](const std::string& action,
+                     std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
+            // The races take stock of what the ship has done to them (the first cluster's: their
+            // standing, and the stage each conversation is at; for the Fel, signed or enough
+            // contacts to be ready to sign).
+            if (action == "race_events" && profile_.event_driven_races) {
+                hyperspeed_race_events(vars);
+                return nullptr;
+            }
+            if (action == "update_treaty:fel" || action == "race_events") {
+                if (current_cluster_ == 1) {
+                    race_bytes bytes(vars);
+                    settle_first_cluster(bytes);
+                }
+                return nullptr;
+            }
+            if (action == "pick_named_race") {
+                pick_named_race(vars);
+                return nullptr;
+            }
+            if (action == "mark_score") {
+                vars["score.last"] = vars["score.total"];
+                return nullptr;
+            }
+            if (action.starts_with("trade"))
+                return make_trade(race);
+            return nullptr;
+        });
+    if (current_cluster_ == 2) {
+        // What the "%s" of a second-cluster conversation stands for: the words the original sets
+        // into the text as the node is called.
+        const auto word = [](const std::vector<std::string>& words, std::size_t i) {
+            return i < words.size() ? words[i] : std::string();
+        };
+        if (race == 9) {
+            // (The nodes that speak of the race the Athdalde named.)
+            talk->set_insert([this, player](int node) {
+                if (node != 1 && node != 9)
+                    return std::string();
+                const auto& v = world_.get<variables>(player).values;
+                const auto at = v.find("named_race");
+                return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+            });
+        } else if (race == 2) {
+            // The Broodmasters' end of an alliance: the word set by their standing with the ship.
+            talk->set_insert([this, player, word](int node) {
+                if (node != 9)
+                    return std::string();
+                race_bytes bytes(world_.get<variables>(player).values);
+                const int kind = bytes.get(race_record(2, 0));
+                return kind == 1 ? word(talk_words_, 0) : kind == 2 ? word(talk_words_, 1) : std::string();
+            });
+        } else if (race == 3) {
+            // The Cicisbeo's word of the race the ship has been in touch with (the Halicot, else the Monad).
+            talk->set_insert([this, player, word](int node) {
+                if (node != 15)
+                    return std::string();
+                race_bytes bytes(world_.get<variables>(player).values);
+                return bytes.get(race_record(3, 7)) != 0   ? word(cicis_words_, 1)
+                       : bytes.get(race_record(3, 10)) != 0 ? word(cicis_words_, 0)
+                                                           : std::string();
+            });
+        } else if (race == 12) {
+            // The number of worlds the Broodmasters hold above the Dacians.
+            talk->set_insert([this](int node) {
+                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12)) : std::string();
+            });
+        } else if (race == 13) {
+            // The Dignee take a title as the talk begins (the homeworld's ruler is always the
+            // Potentate Supreme), and name a world.
+            int row = 0; // the header byte of the system the ship is at
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at))
+                    row = world_.get<star_system_info>(at).header_fields[1];
+            }
+            std::string title;
+            if (row == 0x16)
+                title = word(dignee_titles_, 0);
+            else
+                title = word(dignee_titles_, 1 + static_cast<std::size_t>(rng_.next15()) % 3);
+            talk->set_insert([title, world = word(dignee_world_, 0)](int node) {
+                return node == 13 ? world : (node <= 7 || node == 10) ? title : std::string();
+            });
+        }
+    }
+    // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
+    // effect stops it when the conversation is left.
+    constexpr int race_tune_base = 28, stop_tune = 1;
+    talk->set_tunes(race_tune_base + race, stop_tune);
+    if (auto translator = make_translator(key, kind)) {
+        // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
+        // offer FIGHT.)
+        static constexpr int no_flag[] = {202, 216, 218, 310, 315, 316, 319, 324};
+        const bool flagless = profile_.flagless_talks &&
+                              std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
+        if (!flagless)
+            translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
+        translator->centred = race == 13 || race == 28;
+        talk->set_translator(std::move(*translator), kind);
+    }
+    return talk;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
+    // A race's price row is indexed by its number less 2 (the first alien race is number 2).
+    const int row = race - 2;
+    if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
+        return nullptr;
+    const auto& prices = prices_[static_cast<std::size_t>(row)];
+    const bool trades =
+        std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
+        std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
+    if (!trades)
+        return nullptr;
+    const auto player = ensure_player(world_);
+    if (!world_.all_of<trade::ship_cargo>(player))
+        world_.emplace<trade::ship_cargo>(player,
+                                          trade::ship_cargo{starting_goods_, trade::full_fuel});
+    const auto on_deal = [this](const trade::deal&) {
+        auto& vars = world_.get<variables>(ensure_player(world_)).values;
+        ++vars["trade.deals"];
+    };
+    // The original's page when the program has it; otherwise the slice's own.
+    if (trade_ui_) {
+        if (!trade_page_)
+            trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
+        // The races the ship has traded with (the original marks a race as it opens the page).
+        auto& met = world_.get<variables>(player).values;
+        met["trade.met." + std::to_string(row)] = 1;
+        auto known = [this, player]() {
+            std::vector<screens::original_trade_screen::known_race> out;
+            const auto& vars = world_.get<variables>(player).values;
+            for (std::size_t i = 0; i < prices_.size(); ++i) {
+                const auto at = vars.find("trade.met." + std::to_string(i));
+                if (at != vars.end() && at->second != 0)
+                    out.push_back({static_cast<int>(i), screens::race_name(strings_, static_cast<int>(i) + 2), prices_[i]});
+            }
+            return out;
+        };
+        std::function<std::unique_ptr<ui::screen>()> engine;
+        if (engine_ui_)
+            engine = [this, player]() -> std::unique_ptr<ui::screen> {
+                if (!engine_room_)
+                    engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
+                // The components the ship carries are the spares in the engine room: what the table holds
+                // goes in, and what is fitted or taken off comes back out.
+                auto& cargo = world_.get<trade::ship_cargo>(player);
+                for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
+                    player_ship_.spares[spare_cell_[item]] = cargo.goods.components[item];
+                return std::make_unique<screens::engine_room_screen>(engine_room_, player_ship_, [this, player] {
+                    auto& cargo = world_.get<trade::ship_cargo>(player);
+                    for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
+                        cargo.goods.components[item] = player_ship_.spares[spare_cell_[item]];
+                });
+            };
+        return std::make_unique<screens::original_trade_screen>(
+            trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
+            known, row, engine);
+    }
+    return std::make_unique<screens::trade_screen>(
+        strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
+}
+
+} // namespace starspeed::games::lightspeed

@@ -1,0 +1,466 @@
+#include "games/lightspeed/game_internal.h"
+
+namespace starspeed::games::lightspeed {
+
+// What the first cluster's races do as time passes (each stretch of a journey): the Broodmasters
+// come back to a system that has been taken (some time after any has been), and the Cicis, once
+// their standing is high, send a ship to find the player.
+void lightspeed_game::first_cluster_events(int time) {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    const auto in_file_order = systems_in_file_order(world_);
+    auto live = [&](int race) {
+        int n = 0;
+        for (const auto e : in_file_order) {
+            const auto& s = world_.get<star_system_info>(e);
+            n += s.race == race && s.trailer[3] == 0;
+        }
+        return n;
+    };
+    if (live(2) != 0) {
+        bool any_taken = false;
+        for (const auto e : in_file_order)
+            any_taken = any_taken || world_.get<star_system_info>(e).trailer[3] != 0;
+        if (any_taken)
+            vars["time.brood"] += time;
+        if (vars["time.brood"] > 800) {
+            for (const auto e : in_file_order) {
+                auto& s = world_.get<star_system_info>(e);
+                if (s.trailer[3] == 1 && s.race != 2) {
+                    vars["time.brood"] = 0;
+                    s.name = brood_colony_name_;
+                    s.race = 2;
+                    s.trailer[5] = 1; // a colony
+                    s.trailer[3] = 0; // not taken
+                    s.header_fields[2] = brood_symbol_;
+                    break;
+                }
+            }
+        }
+    }
+    race_bytes bytes(vars);
+    if (live(3) != 0) {
+        const bool standing_high = static_cast<std::int8_t>(bytes.get(0x1E)) > 0x12; // (a signed byte)
+        if (standing_high)
+            vars["time.cicis"] += time;
+        if (vars["time.cicis"] >= 600 && standing_high && bytes.get(0x1F) == 0) {
+            forced_meeting_ = 3;
+            vars["time.cicis"] = 0;
+        }
+    }
+    if (profile_.event_driven_races)
+        hyperspeed_race_events(vars);
+    else
+        settle_first_cluster(bytes);
+}
+
+// The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
+// numbered 0, 1, 3, 9, 11, 13, 16 and 18), kept as the race's number less two.
+void lightspeed_game::pick_named_race(std::map<std::string, std::int64_t>& vars) {
+    const auto in_file_order = systems_in_file_order(world_);
+    if (in_file_order.empty())
+        return;
+    int named = -1;
+    do {
+        const auto& s = world_.get<star_system_info>(
+            in_file_order[static_cast<std::size_t>(rng_.next15()) % in_file_order.size()]);
+        if (s.trailer[3] != 0)
+            continue;
+        const int race = s.race;
+        named = race;
+        if (race == 9 || race == 0x10 || race == 0xd || race == 3 || race == 0x12 || race == 0xb ||
+            race == 1 || race == 0)
+            named = -1;
+    } while (named == -1);
+    race_bytes(vars).set(0x0, named - 2);
+}
+
+int lightspeed_game::live_worlds(int race) const {
+    int n = 0;
+    for (const auto e : world_.view<star_system_info>()) {
+        const auto& s = world_.get<star_system_info>(e);
+        n += s.race == race && s.trailer[3] == 0;
+    }
+    return n;
+}
+
+// What the second cluster's races do as time passes: the Athdalde's homeworld moves to a new
+// system now and then (the old one is left a husk), the Broodmasters or the Dacians (whichever has
+// more worlds) settle a taken system again, and a race wiped out lets the other settle at once.
+void lightspeed_game::second_cluster_events() {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    const auto in_file_order = systems_in_file_order(world_);
+    const int count = static_cast<int>(in_file_order.size());
+    if (count == 0 || second_names_.size() < 7)
+        return;
+    const std::int64_t now = vars["score.total"];
+    const auto random = [this] { return static_cast<int>(rng_.next15()); };
+    auto system = [&](int i) -> star_system_info& { return world_.get<star_system_info>(in_file_order[i]); };
+    auto give_name = [&](int i, std::size_t name) { system(i).name = second_names_[name]; };
+
+    // The Athdalde's homeworld moves.
+    if (now - vars["c2.moved"] > 2000) {
+        vars["c2.moved"] = now;
+        int from = -1;
+        for (int i = 0; i < count; ++i)
+            if (system(i).race == 9 && system(i).trailer[3] == 0)
+                from = i;
+        if (from != -1) {
+            int best = 16000, to = -1;
+            for (int tries = 1; tries < 0x14; ++tries) {
+                int pick = random() % count;
+                const auto& s = system(pick);
+                if (s.race == 9 || s.race == 13 || s.race == 11 || s.race == 1 || s.trailer[5] == 2)
+                    pick = -1;
+                if (pick == 0x2f)
+                    pick = -1;
+                if (pick == -1)
+                    continue;
+                using fm = flight::flight_math;
+                const auto& f = system(from);
+                const auto yz = fm::distance(static_cast<std::int16_t>(s.y - f.y), static_cast<std::int16_t>(s.z - f.z));
+                const auto d = static_cast<std::int16_t>(
+                    fm::distance(static_cast<std::int16_t>(s.x - f.x), static_cast<std::int16_t>(yz)));
+                if (d < best) {
+                    to = pick;
+                    best = d;
+                }
+            }
+            if (to != -1) {
+                auto& old = system(from);
+                old.race = 0;
+                old.trailer[5] = 0xFF;
+                old.trailer[3] = 2;
+                give_name(from, 2);
+                if (auto* deposits = world_.try_get<system_deposits>(in_file_order[to]))
+                    deposits->slots.fill(0xFF);
+                auto& s = system(to);
+                s.race = 9;
+                s.header_fields[0] = 0;
+                s.trailer[5] = 2;
+                s.trailer[3] = 0;
+                give_name(to, 3);
+            }
+        }
+    }
+
+    // The Broodmasters or the Dacians settle again.
+    int settler = -1;
+    if (live_worlds(2) != 0)
+        settler = 2;
+    if (live_worlds(2) < live_worlds(0xc))
+        settler = 0xc;
+    if (settler == -1)
+        return;
+    int target = static_cast<int>(vars["c2.target"]) - 1; // (-1: none)
+    if (target == -1) {
+        for (int i = 0; i < count; ++i) {
+            const int pick = random() % count;
+            if (system(pick).trailer[3] == 1 && system(pick).race != settler) {
+                target = pick;
+                vars["c2.target_time"] = now;
+            }
+        }
+    }
+    if (now - vars["c2.target_time"] > 0x640 && target != -1) {
+        auto& s = system(target);
+        if (s.trailer[3] == 1 && s.race != settler) {
+            s.race = static_cast<std::uint8_t>(settler);
+            s.trailer[5] = 1;
+            s.trailer[3] = 0;
+            give_name(target, settler == 2 ? 4 : 5);
+        }
+        target = -1;
+    }
+    vars["c2.target"] = target + 1;
+
+    // Once a group of the other races has no world left, the settler (if it is not at its highest
+    // standing) settles a world of its own some time later.
+    if (static_cast<std::int8_t>(bytes.get(race_record(settler, 1))) < 0x18 && vars["c2.group"] == 0) {
+        int group = 0;
+        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0)
+            group = 2;
+        if (live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+            group = 1;
+        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0 &&
+            live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+            group = 0;
+        if (group != 0) {
+            vars["c2.group"] = group;
+            vars["c2.group_time"] = now;
+        }
+    }
+    if (now - vars["c2.group_time"] >= 0x5dd && vars["c2.group"] != 0) {
+        // (When the first settling has just used the target up, the original writes the world
+        // "before the first one" in its table, over the program's own variables, and stops the
+        // cluster's events for good; here nothing is settled then.)
+        if (target != -1) {
+            auto& s = system(target);
+            s.race = static_cast<std::uint8_t>(settler);
+            s.trailer[5] = 1;
+            s.trailer[3] = 0;
+            give_name(target, settler == 2 ? 6 : 7);
+        }
+        vars["c2.group"] = 0;
+    }
+}
+
+// Hyperspeed's third cluster: the Athdalde's homeworld moves, as in the second cluster (here
+// leaving out the races 9, 20 and 1 as places to move to), the Automata (race 10, once the score is high) and
+// the Vorc (race 24, once the Vorc are known) settle a new world each some time after the last.
+void lightspeed_game::third_cluster_events() {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    const auto in_file_order = systems_in_file_order(world_);
+    const int count = static_cast<int>(in_file_order.size());
+    if (count == 0 || third_names_.size() < 4)
+        return;
+    const std::int64_t now = vars["score.total"];
+    const auto random = [this] { return static_cast<int>(rng_.next15()); };
+    auto system = [&](int i) -> star_system_info& { return world_.get<star_system_info>(in_file_order[static_cast<std::size_t>(i)]); };
+    auto excluded = [&](const star_system_info& s, int race) {
+        return s.race == race || s.race == 0x14 || s.race == 1 || s.trailer[5] == 2;
+    };
+
+    if (now - vars["c3.moved"] > 4000) {
+        vars["c3.moved"] = now;
+        int from = -1;
+        for (int i = 0; i < count; ++i)
+            if (system(i).race == 9 && system(i).trailer[3] == 0)
+                from = i;
+        if (from != -1) {
+            int best = 16000, to = -1;
+            for (int tries = 1; tries < 0x14; ++tries) {
+                const int pick = random() % count;
+                const auto& s = system(pick);
+                if (excluded(s, 9))
+                    continue;
+                using fm = flight::flight_math;
+                const auto& f = system(from);
+                const auto yz = fm::distance(static_cast<std::int16_t>(s.y - f.y), static_cast<std::int16_t>(s.z - f.z));
+                const auto d = static_cast<std::int16_t>(
+                    fm::distance(static_cast<std::int16_t>(s.x - f.x), static_cast<std::int16_t>(yz)));
+                if (d < best) {
+                    to = pick;
+                    best = d;
+                }
+            }
+            if (to != -1) {
+                auto& old = system(from);
+                old.race = 0;
+                old.trailer[5] = 0xFF;
+                old.trailer[3] = 2;
+                old.name = third_names_[0];
+                if (auto* deposits = world_.try_get<system_deposits>(in_file_order[static_cast<std::size_t>(to)]))
+                    deposits->slots.fill(0xFF);
+                auto& s = system(to);
+                s.race = 9;
+                s.header_fields[0] = 0;
+                s.trailer[5] = 2;
+                s.trailer[3] = 0;
+                s.name = third_names_[1];
+            }
+        }
+    }
+
+    // A colony of the Automata (race 10) or of the Vorc (race 24): a world picked at random (the
+    // first of nineteen tries that is not already theirs, a home or the player's) is settled.
+    race_bytes bytes(vars);
+    struct colony { int race; bool ready; const char* timer; std::size_t name; bool fresh_symbol; };
+    const bool automata_ready = live_worlds(10) != 0 && now >= 20000; // (the banked score, here the whole)
+    const bool vorc_ready = live_worlds(0x18) != 0 && bytes.get(0x0 + 0x28B) != 0;
+    for (const colony& c : {colony{10, automata_ready, "c3.automata", 2, false}, {0x18, vorc_ready, "c3.vorc", 3, true}}) {
+        if (!c.ready || now - vars[c.timer] <= 4000)
+            continue;
+        vars[c.timer] = now;
+        int picked = -1;
+        for (int tries = 1; tries < 0x14 && picked == -1; ++tries) {
+            const int pick = random() % count;
+            if (!excluded(system(pick), c.race))
+                picked = pick;
+        }
+        if (picked == -1)
+            continue;
+        auto& s = system(picked);
+        s.race = static_cast<std::uint8_t>(c.race);
+        s.trailer[5] = 1;
+        if (c.fresh_symbol) {
+            if (s.header_fields[0] == 0xC || s.header_fields[0] == 0)
+                s.header_fields[0] = static_cast<std::uint8_t>(random() % 0xB + 1);
+        } else {
+            s.header_fields[0] = 0xC;
+        }
+        s.trailer[3] = 0;
+        s.name = third_names_[c.name];
+    }
+}
+
+// Hyperspeed's fourth cluster: what the conversations ordered is carried out as time passes: the
+// first world of a race that is not taken is taken (its name becomes "FORMER " and what it was) when a
+// flag of the races' records says so.
+void lightspeed_game::fourth_cluster_events() {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    const auto in_file_order = systems_in_file_order(world_);
+    auto seize = [&](int race, int kind) {
+        for (const auto e : in_file_order) {
+            auto& s = world_.get<star_system_info>(e);
+            if (s.race != race || s.trailer[3] != 0 || (kind != 0 && s.trailer[5] != kind))
+                continue;
+            mark_taken(s, world_.try_get<system_state>(e), former_text_, "");
+            if (!race_symbols_.empty())
+                s.header_fields[2] = race_symbols_[0];
+            return;
+        }
+    };
+    if (bytes.get(0x0 + 0x2E7) != 0)
+        seize(0x1B, 0);
+    if (bytes.get(0x0 + 0x2E5) != 0)
+        seize(0x1D, 1);
+    if (bytes.get(0x0 + 0x2E6) != 0)
+        seize(0x1E, 2);
+    for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
+        bytes.set(0x0 + at, 0);
+}
+
+// What Hyperspeed does when a journey ends at a system: a ship carrying the trajans leaves them at a
+// taken or empty world (at the named world of the fourth cluster), which becomes theirs; and the races'
+// records note that the ship has come to the world they asked it to.
+void lightspeed_game::arrival_events(entt::entity system) {
+    if (!world_.valid(system) || !world_.all_of<star_system_info>(system) || trajan_names_.size() < 3)
+        return;
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    auto& s = world_.get<star_system_info>(system);
+    constexpr unsigned base = 0x0;
+    if (bytes.get(base + 0x26E) != 0) {
+        const bool here = current_cluster_ == 4 ? s.name == trajan_names_[0] : (s.trailer[3] != 0 || s.race == 0);
+        if (here) {
+            if (current_cluster_ == 3) {
+                s.name = trajan_names_[1];
+                s.trailer[5] = 1;
+            } else {
+                s.name = trajan_names_[2];
+                s.trailer[5] = 2;
+            }
+            if (s.header_fields[0] == 0 || s.header_fields[0] == 0xC)
+                s.header_fields[0] = 0xF;
+            s.race = 0x17;
+            if (race_symbols_.size() > 0x17)
+                s.header_fields[2] = race_symbols_[0x17];
+            s.trailer[4] = 2;
+            s.trailer[3] = 0;
+            bytes.set(base + 0x26E, 0);
+            bytes.add(base + 0x262, -3);
+        }
+    }
+    // The world a race asked for: its record notes the arrival.
+    if (bytes.get(base + 0x254) != 0) {
+        const int wanted = bytes.get(base + 0x252);
+        const int race_here = s.trailer[3] == 0 ? s.race : 0;
+        bool there = false;
+        if (current_cluster_ == 3)
+            there = s.trailer[5] == 2 && race_here == wanted;
+        else if (current_cluster_ == 4)
+            there = s.header_fields[1] == wanted;
+        if (there)
+            bytes.set(base + 0x253, 1);
+    }
+}
+
+void lightspeed_game::visit_home() {
+    const auto player = ensure_player(world_);
+    auto& cargo = world_.get<trade::ship_cargo>(player);
+    cargo.fuel = trade::full_fuel;
+    cargo.missiles = trade::full_missiles;
+    world_.get_or_emplace<survey::mining_hold>(player).pods = survey::starting_pods;
+    auto& vars = world_.get<variables>(player).values;
+    player_ship_.armour() = static_cast<std::int16_t>(
+        player_ship_.armour() + std::min<std::int64_t>(vars["time.since_home"] / 50, 15));
+    vars["time.since_home"] = 0;
+}
+
+// The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
+// each refused for the reasons the original gives; the destination chosen is the ship's.
+
+screens::combat_screen::assets::navigation lightspeed_game::navigate_from_fight(
+    const combat::ship_systems& ship, bool fighting) {
+    auto go = std::make_shared<int>(0);
+    auto chart = make_chart();
+    auto* map = static_cast<screens::starmap_screen*>(chart.get());
+    const auto asking = [this, ship, fighting, go](bool emergency) {
+        return [this, ship, fighting, go, emergency](entt::entity to, std::string& refusal)
+                   -> std::unique_ptr<ui::screen> {
+            journey_.to = to;
+            auto why = emergency_refusal(ship);
+            if (why.empty() && !emergency && fighting)
+                why = travel_words(14);
+            if (!why.empty()) {
+                refusal = why;
+                return nullptr;
+            }
+            *go = emergency ? 2 : 1;
+            return std::make_unique<handoff_screen>();
+        };
+    };
+    map->set_travel(asking(false));
+    map->set_emergency(asking(true));
+    map->set_close_when([go] { return *go != 0; });
+    return {std::move(chart), go};
+}
+
+bool lightspeed_game::bring_pod_home() {
+    const auto player = ensure_player(world_);
+    entt::entity home = entt::null;
+    for (const auto e : world_.view<star_system_info>())
+        if (world_.get<star_system_info>(e).race == 1)
+            home = e;
+    if (home == entt::null)
+        return false;
+    // A new Trailblazer waits at the home base; the pod's trip costs two thousand days.
+    player_ship_ = new_ship_;
+    auto& goods = world_.get<trade::ship_cargo>(player);
+    goods.goods.components = starting_goods_.components;
+    world_.get<location>(player).system = home;
+    world_.get<variables>(player).values["score.total"] += 2000;
+    visit_home();
+    player_ship_.armour() = combat::ship_systems::new_ship_armour;
+    return true;
+}
+
+std::string lightspeed_game::travel_words(std::size_t index) const {
+    return index < travel_text_.size() ? travel_text_[index] : std::string();
+}
+
+// The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
+// first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
+bool lightspeed_game::expedition_complete() const {
+    if (profile_.own_ending) {
+        // Hyperspeed ends the game at the colony's site once the congratulation page has been read.
+        bool read = false;
+        for (const auto p : world_.view<variables>())
+            read = read || world_.get<variables>(p).get("status.congratulated") != 0;
+        if (!read)
+            return false;
+        for (const auto e : world_.view<system_deposits>())
+            for (const auto slot : world_.get<system_deposits>(e).slots)
+                if (slot == 0x14)
+                    return true;
+        return false;
+    }
+    const int goal = current_cluster_ == 2 ? 10 : 5;
+    bool site = false;
+    for (const auto e : world_.view<system_deposits>())
+        for (const auto slot : world_.get<system_deposits>(e).slots)
+            site = site || slot == 0x14;
+    if (!site)
+        return false;
+    bool enough = false;
+    for (const auto e : world_.view<trade::ship_cargo>()) {
+        enough = true;
+        for (const auto r : world_.get<trade::ship_cargo>(e).goods.resources)
+            enough = enough && r >= goal;
+    }
+    return enough;
+}
+
+} // namespace starspeed::games::lightspeed

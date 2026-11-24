@@ -1,0 +1,685 @@
+#include "games/lightspeed/game_internal.h"
+
+namespace starspeed::games::lightspeed {
+
+/// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
+/// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
+/// fights against one or two single ships.
+std::shared_ptr<const content::image> lightspeed_game::load_cockpit() {
+    std::string name;
+    if (!cockpit_name_.empty())
+        name = cockpit_name_;
+    else
+        return nullptr;
+    auto bytes = files_->read(name);
+    if (!bytes)
+        return nullptr;
+    auto img = formats::load_pic_image(*bytes);
+    if (!img)
+        return nullptr;
+    return std::make_shared<const content::image>(std::move(*img));
+}
+
+std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
+    // The target bracket is a 17 x 11 piece of a picture, at (0x74, 0x93).
+    constexpr int left = 0x74, top = 0x93, width = 0x11, height = 0x0B;
+    if (bracket_picture_name_.empty())
+        return nullptr;
+    auto bytes = files_->read(bracket_picture_name_);
+    if (!bytes)
+        return nullptr;
+    auto picture = formats::load_pic_image(*bytes);
+    if (!picture || picture->width < left + width || picture->height < top + height)
+        return nullptr;
+    content::image piece;
+    piece.width = width;
+    piece.height = height;
+    for (int y = 0; y < height; ++y) {
+        const auto row = picture->pixels.begin() + (top + y) * picture->width + left;
+        piece.pixels.insert(piece.pixels.end(), row, row + width);
+    }
+    return std::make_shared<const content::image>(std::move(piece));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach,
+                                                         entt::entity system, bool empty, bool opening) {
+    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
+        return nullptr;
+    // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
+    // the single-ship fights (levels 2 and 3) the second. The others have one, named after the
+    // race's short name.
+    std::shared_ptr<const combat::enemy_race> rules;
+    std::string stem;
+    switch (race) {
+    case 2:
+        rules = brood_;
+        break;
+    case 3:
+        rules = std::make_shared<const combat::second_race>();
+        break;
+    case 4:
+        rules = std::make_shared<const combat::didin>();
+        break;
+    case 5:
+        rules = std::make_shared<const combat::fel>();
+        break;
+    case 6:
+        rules = std::make_shared<const combat::lutin>();
+        break;
+    case 7:
+        rules = std::make_shared<const combat::stentor>();
+        break;
+    case 8:
+        rules = std::make_shared<const combat::acari>();
+        break;
+    case 9:
+        rules = std::make_shared<const combat::athdal>();
+        break;
+    case 10:
+        rules = drone_race_;
+        break;
+    case 11:
+        rules = std::make_shared<const combat::balath>();
+        break;
+    case 12:
+        rules = std::make_shared<const combat::dacian>();
+        break;
+    case 13:
+        rules = std::make_shared<const combat::dignee>();
+        break;
+    case 14:
+        rules = std::make_shared<const combat::halicot>();
+        break;
+    case 15:
+        rules = std::make_shared<const combat::jot>();
+        break;
+    case 16:
+        rules = std::make_shared<const combat::monad>();
+        break;
+    case 17:
+        rules = std::make_shared<const combat::venge>();
+        break;
+    case 18:
+        rules = std::make_shared<const combat::vort>();
+        break;
+    default:
+        return nullptr;
+    }
+    if (!rules)
+        return nullptr;
+    if (race == 2) {
+        stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    } else {
+        const auto* short_name = strings_.find("race.short_name." + std::to_string(race - 2));
+        if (!short_name)
+            return nullptr;
+        stem = *short_name;
+        for (auto& c : stem)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        stem += "3d";
+    }
+    auto models_file = files_->read(stem + ".zdt");
+    auto palettes_file = files_->read("pal3d.cat");
+    if (!models_file || !palettes_file)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    auto members = formats::parse_cat(*palettes_file);
+    if (!catalog || !members)
+        return nullptr;
+    std::string wanted = stem + ".pal";
+    for (auto& c : wanted)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    for (const auto& member : *members) {
+        std::string name = member.name;
+        for (auto& c : name)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name != wanted)
+            continue;
+        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
+        if (!pic || !pic->palette)
+            return nullptr;
+        screens::combat_screen::assets a;
+        a.player = *ship_assets_;
+        a.enemy = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        a.enemy_palette = pic->palette->colors;
+        a.math = flight_math_;
+        a.boxes = hit_boxes_;
+        a.race = rules;
+        a.weapons = weapon_stats_;
+        a.hyperspeed = profile_.hyperspeed_combat_rules;
+        a.enemy_name = screens::race_name(strings_, race);
+        a.level = level;
+        a.approach = approach;
+        for (const auto e : world_.view<variables>()) {
+            const auto& vars = world_.get<variables>(e);
+            if (race >= 2 && race < 19)
+                a.treaty = vars.get("treaty." + std::to_string(race)) != 0 ||
+                           vars.get(treaty_variable(static_cast<std::size_t>(race - 2))) != 0;
+        }
+        a.messages = combat_messages_;
+        a.message_font = message_font_;
+        a.ship = player_ship_;
+        if (!cockpit_)
+            cockpit_ = load_cockpit();
+        a.cockpit = cockpit_;
+        if (leaving_bay_) {
+            leaving_bay_ = false;
+            a.arrival_banner = refit_text_;
+            if (!doors_picture_name_.empty())
+                if (auto bytes = files_->read(doors_picture_name_))
+                    if (auto doors = formats::load_pic_image(*bytes))
+                        a.doors = std::make_shared<const content::image>(std::move(*doors));
+        }
+        if (!bracket_)
+            bracket_ = load_bracket();
+        a.bracket = bracket_;
+        if (!missile_panel_ && !bracket_picture_name_.empty())
+            if (auto bytes = files_->read(bracket_picture_name_))
+                if (auto picture = formats::load_pic_image(*bytes))
+                    missile_panel_ =
+                        std::make_shared<const content::image>(std::move(*picture));
+        a.missile_panel = missile_panel_;
+        a.gauge_bars = gauge_bars_;
+        for (const auto entity : world_.view<trade::ship_cargo>()) {
+            a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
+            a.missiles = world_.get<trade::ship_cargo>(entity).missiles;
+        }
+        a.star_tables = star_tables_;
+        a.radar_tables = radar_tables_;
+        a.lights = lights_;
+        a.glow_shades = glow_shades_;
+        a.blink_tables = blink_tables_;
+        a.on_pod = [this] { bring_pod_home(); };
+        // The pod's way ends at the home base: the docking, then the cockpit (the original's ship
+        // destroyed or abandoned goes on to the home base's arrival).
+        a.after_pod = [this]() -> std::unique_ptr<ui::screen> {
+            const auto player = ensure_player(world_);
+            return make_arrival(world_.get<location>(player).system);
+        };
+        a.pod_refusal = [this] {
+            for (const auto e : world_.view<star_system_info>())
+                if (world_.get<star_system_info>(e).race == 1)
+                    return std::string();
+            return pod_home_text_;
+        };
+        a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
+        a.on_emergency = [this](combat::ship_systems& ship, int missiles, core::rng& rng) {
+            return emergency_spindrive(ship, missiles, rng);
+        };
+        a.empty = empty;
+        if (drive_frames_ > 0) {
+            a.drive_frames = drive_frames_;
+            a.after_drive = [next = std::move(drive_next_)]() mutable { return std::move(*next); };
+            drive_frames_ = 0;
+            drive_next_.reset();
+        }
+        a.on_status = [this] { return make_status_page(); };
+        a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+            return make_file_dialog(saving, std::move(sink));
+        };
+        a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
+        a.probe_launched = probe_launched_text_;
+        // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
+        a.probe_reply = [this] { return probe_no_reply_text_; };
+        // Arriving at a system (an empty cockpit near it) the probe reads it.
+        if ((empty || approach) && system != entt::null) {
+            // A system with no race (or one that is taken) is read: its star and planets show on
+            // the chart's information page. One with a race is met (its page).
+            a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
+                auto& info = world_.get<star_system_info>(system);
+                if (info.race != 0 && info.trailer[3] == 0)
+                    return nullptr;
+                info.trailer[2] = 1; // (surveyed)
+                auto chart = make_chart();
+                if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get()))
+                    map->show_information(system);
+                return chart;
+            };
+            // One with a race is met: the probe goes down and the ship's translator opens the
+            // conversation (the original's probe handler sets the race and asks for the dialog
+            // while no enemy is out). Leaving it brings the ship back to its cockpit; "Fight" opens
+            // hostilities with the system's defenders.
+            a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
+                const auto& info = world_.get<star_system_info>(system);
+                if (info.race < 2)
+                    return nullptr;
+                const int race = info.race, level = info.kind == 2 ? 0 : 1;
+                auto contact = make_conversation(race, info.kind);
+                if (!contact)
+                    return nullptr; // (no one answers: the probe's "(a line of the game)")
+                return std::make_unique<then_screen>(
+                    std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
+                        bool fight = false;
+                        for (const auto e : world_.view<variables>()) {
+                            auto& v = world_.get<variables>(e).values;
+                            if (v["hostile"] == 2)
+                                fight = true, v["hostile"] = 0;
+                        }
+                        if (fight)
+                            if (auto battle = make_combat(race, level, false, system))
+                                return battle;
+                        // Leaving the talk brings the ship back to where it was: the race's base and ships
+                        // are still there.
+                        if (auto again = make_combat(race, level, true, system))
+                            return again;
+                        return make_combat(2, 2, false, system, true);
+                    });
+            };
+        }
+        a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
+            return navigate_from_fight(ship, fighting);
+        };
+        a.on_spindrive = [this](const combat::ship_systems& ship, int missiles) {
+            return plain_spindrive(ship, missiles);
+        };
+        a.spindrive_in_fight = travel_words(14);
+        a.on_end = [this, system, race, level, opening](const combat::ship_systems& ship, int missiles,
+                                               bool won) {
+            player_ship_ = ship;
+            // What is left in the store goes with the ship.
+            for (const auto entity : world_.view<trade::ship_cargo>())
+                world_.get<trade::ship_cargo>(entity).missiles = missiles;
+            // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
+            if (won && race > 1 && !opening) {
+                // The fight counts against the race (and the first cluster's races take stock).
+                for (const auto entity : world_.view<variables>()) {
+                    race_bytes bytes(world_.get<variables>(entity).values);
+                    count_fight(bytes, race, level, race != 11);
+                    if (current_cluster_ == 1)
+                        settle_first_cluster(bytes);
+                    else if (current_cluster_ == 2 && race != 11) {
+                        const bool talked = bytes.get(0x0) == race - 2; // (the race the Athdalde last spoke of)
+                        if (second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)))
+                            bytes.set(0x112, 0), bytes.set(0xF6C, 1);
+                    }
+                }
+            }
+            if (won && system != entt::null && fight_takes_system(level, race))
+                take_system(system, race);
+        };
+        if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
+            race >= 2 && at + a.salvage.size() <= salvage_table_.size())
+            std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
+                        a.salvage.begin());
+        return std::make_unique<screens::combat_screen>(std::move(a),
+                                                        static_cast<std::uint32_t>(ticks_ + 7));
+    }
+    return nullptr;
+}
+
+void lightspeed_game::take_system(entt::entity system, int race) {
+    (void)race;
+    if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
+        return;
+    mark_taken(world_.get<star_system_info>(system), world_.try_get<system_state>(system), former_text_,
+               new_text_);
+    for (const auto entity : world_.view<trade::ship_cargo>())
+        world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    return std::make_unique<screens::flight_screen>(
+        screens::flight_screen::assets{*ship_assets_,
+                                       flight_math_,
+                                       // The player's people's ships (0, 1, 2) as the original's
+                                       // ship gallery lists them (the other entries are shots,
+                                       // impacts and explosion frames, or not traced yet).
+                                       {0, 1, 2}});
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
+    if (!ship_assets_)
+        return nullptr;
+    return std::make_unique<screens::ship_view_screen>(*ship_assets_);
+}
+
+std::shared_ptr<screens::animated_scene> lightspeed_game::title_scene() {
+    if (!backdrop_picture_) {
+        // The title backdrop: the first terrain picture the program names, a conversation scene
+        // whose alien comes from the animation file the program also names.
+        const auto* name = strings_.find("terrain.picture.1");
+        if (!name)
+            return nullptr;
+        auto bytes = files_->read(*name);
+        if (!bytes)
+            return nullptr;
+        auto img = formats::load_pic_image(*bytes);
+        if (!img)
+            return nullptr;
+        backdrop_picture_ = std::make_shared<const content::image>(std::move(*img));
+        if (!backdrop_animation_.empty()) {
+            if (auto pan_bytes = files_->read(backdrop_animation_)) {
+                if (auto pan = formats::parse_pan(*pan_bytes))
+                    backdrop_pan_ = std::make_shared<const formats::pan_file>(std::move(*pan));
+            }
+        }
+    }
+    if (!backdrop_pan_)
+        return nullptr;
+    return std::make_shared<screens::animated_scene>(*backdrop_picture_, backdrop_pan_);
+}
+
+std::shared_ptr<const content::image> lightspeed_game::backdrop() {
+    if (backdrop_)
+        return backdrop_;
+    if (auto scene = title_scene())
+        backdrop_ = std::make_shared<const content::image>(scene->image());
+    else if (backdrop_picture_)
+        backdrop_ = backdrop_picture_;
+    return backdrop_;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
+    if (auto menu = make_options_menu())
+        return menu;
+    return make_plain_title_screen();
+}
+
+// What the original's menus are drawn on: the cockpit, with its view dark.
+bool lightspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
+    if (!cockpit_)
+        cockpit_ = load_cockpit();
+    if (!cockpit_ || !ship_assets_)
+        return false;
+    a.cockpit.picture = cockpit_;
+    a.cockpit.lights = lights_;
+    for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
+        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
+    a.cockpit.blink_tables = blink_tables_;
+    a.palette = ship_assets_->palette;
+    if (cockpit_->pal)
+        for (std::size_t i = 0; i < 192; ++i)
+            a.palette.colors[i] = cockpit_->pal->colors[i];
+    a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
+    a.font = font_;
+    a.star_tables = star_tables_;
+    a.ship = &new_ship_;
+    return true;
+}
+
+// The first menu of the game (the original's "(a line of the game)"): the cockpit's view with the title,
+// and the choices below it.
+std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
+    screens::cockpit_menu_screen::assets a;
+    const auto& list = menu_words_;
+    const auto* words = &list;
+    if (!menu_assets(a) || list.size() < 13)
+        return nullptr;
+    std::vector<screens::cockpit_menu_screen::item> items;
+    const bool fights = hit_boxes_ && brood_ && ship_assets_ && weapon_stats_;
+    items.push_back({(*words)[1], true});
+    items.push_back({(*words)[2], files_->exists("clust2.bin")});
+    items.push_back({(*words)[3], true});
+    items.push_back({(*words)[4], fights});
+    items.push_back({(*words)[5], ship_assets_.has_value()});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), (*words)[0], std::move(items),
+        [this](std::size_t i) -> ui::screen_action {
+            switch (i) {
+            case 0: return ui::screen_action::push(begin_new_game(1));
+            case 1: return ui::screen_action::push(begin_new_game(2));
+            case 2: {
+                auto dialog = make_file_dialog(false);
+                return dialog ? ui::screen_action::push(std::move(dialog)) : ui::screen_action::none();
+            }
+            case 3: {
+                auto picker = make_alien_menu();
+                return picker ? ui::screen_action::push(std::move(picker)) : ui::screen_action::none();
+            }
+            default: {
+                auto viewer = make_ship_view();
+                return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
+            }
+            }
+        });
+    menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
+    return menu;
+}
+
+// Practice combat's second menu: which alien to fight (the first cluster's six races).
+// The original's save and load dialog, in the cockpit's dark view.
+std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
+    bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+    screens::cockpit_menu_screen::assets menu;
+    if (!menu_assets(menu) || dialog_words_.size() < 11)
+        return nullptr;
+    screens::file_dialog_screen::assets a;
+    a.cockpit = menu.cockpit;
+    a.palette = menu.palette;
+    a.font = message_font_;
+    a.ship = &player_ship_;
+    const std::string title = dialog_words_[saving ? 4 : 6];
+    return std::make_unique<screens::file_dialog_screen>(
+        std::move(a), title, dialog_words_[0], saved_names(),
+        [this, saving](const std::string& name) -> screens::file_dialog_screen::outcome {
+            if (name.empty())
+                return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
+            auto file = save_file_named(name);
+            if (saving && name.size() > 4 && (name.ends_with(".SAV") || name.ends_with(".sav")))
+                file = save_dir_ / name; // (a name typed with .SAV asks for the original's format)
+            if (saving) {
+                const auto ext = file.extension().string();
+                if (ext == ".SAV" || ext == ".sav") { // (typing a name that ends .SAV writes the original's format)
+                    if (!export_original_save(file))
+                        return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
+                    return {};
+                }
+                if (file.extension() != ".json")
+                    file.replace_extension(".json"); // (a saved game of the original is not written over)
+                if (!save_to(file))
+                    return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
+                return {};
+            }
+            auto loaded = load_from(file);
+            if (!loaded) {
+                // A file that is not there cannot be opened; one that is there but is no saved game is a bad one.
+                const bool there = std::filesystem::exists(file);
+                return {there && dialog_words_.size() > 8 ? dialog_words_[8] : dialog_words_[2], nullptr};
+            }
+            return {"", std::move(*loaded)};
+        },
+        std::move(sink));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_practice(int race) {
+    // (A new ship, as the original's practice gives, and the fight of a single enemy.)
+    player_ship_ = new_ship_;
+    auto fight = make_combat(race, 2);
+    if (!fight)
+        return nullptr;
+    if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
+        screen->set_practice(true);
+    return fight;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
+    screens::cockpit_menu_screen::assets a;
+    const auto& list = menu_words_;
+    const auto* words = &list;
+    if (!menu_assets(a) || list.size() < 13)
+        return nullptr;
+    std::vector<screens::cockpit_menu_screen::item> items;
+    for (std::size_t i = 7; i < 13; ++i)
+        items.push_back({(*words)[i], true});
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
+            auto fight = make_practice(static_cast<int>(i) + 2);
+            return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
+        });
+    menu->set_back(ui::screen_action::pop());
+    return menu;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_plain_title_screen() {
+    std::vector<screens::title_screen::entry> entries;
+    auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
+    entries.push_back(
+        {label(0), true, [this] { return ui::screen_action::push(begin_new_game(1)); }});
+    entries.push_back({label(1), files_->exists("clust2.bin"),
+                       [this] { return ui::screen_action::push(begin_new_game(2)); }});
+    entries.push_back({label(2), has_save(), [this]() -> ui::screen_action {
+                           auto loaded = load_game();
+                           return loaded ? ui::screen_action::push(std::move(*loaded))
+                                         : ui::screen_action::none();
+                       }});
+    entries.push_back({label(3), hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
+                       [this]() -> ui::screen_action {
+                           auto fight = make_combat(2, 2);
+                           return fight ? ui::screen_action::push(std::move(fight))
+                                        : ui::screen_action::none();
+                       }});
+    entries.push_back({label(4), ship_assets_.has_value(), [this]() -> ui::screen_action {
+                           auto viewer = make_ship_view();
+                           return viewer ? ui::screen_action::push(std::move(viewer))
+                                         : ui::screen_action::none();
+                       }});
+    // Not one of the original's menu entries: the fleet fight, named here.
+    entries.push_back({"FLEET FIGHT", hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
+                       [this]() -> ui::screen_action {
+                           auto fight = make_combat(2, 0);
+                           return fight ? ui::screen_action::push(std::move(fight))
+                                        : ui::screen_action::none();
+                       }});
+    for (const int level : {2, 0}) {
+        entries.push_back({screens::race_name(strings_, 3) + (level == 2 ? " FIGHT" : " FLEET"),
+                           hit_boxes_ && ship_assets_ && flight_math_ && weapon_stats_,
+                           [this, level]() -> ui::screen_action {
+                               auto fight = make_combat(3, level);
+                               return fight ? ui::screen_action::push(std::move(fight))
+                                            : ui::screen_action::none();
+                           }});
+    }
+    auto menu = std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
+                                                        title_scene());
+    // The original's menu repeats one sound about every three seconds (54.7 ticks of the PC's
+    // clock), the first a little over three seconds after the movie's end.
+    constexpr int menu_effect = 61, menu_first = 223, menu_period = 210;
+    menu->set_pulse(menu_effect, menu_first, menu_period);
+    return menu;
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
+    if (intro_pictures_.empty())
+        return nullptr;
+    std::vector<std::shared_ptr<const content::image>> pictures;
+    for (const auto& name : intro_pictures_) {
+        auto bytes = files_->read(name);
+        if (!bytes)
+            return nullptr;
+        auto img = formats::load_pic_image(*bytes);
+        if (!img)
+            return nullptr;
+        pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
+    }
+    return std::make_unique<screens::intro_screen>(std::move(pictures));
+}
+
+std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    auto models_file = files_->read("title3d1.zdt");
+    auto logo_file = files_->read("lspdlogo.pic");
+    if (!models_file || !logo_file)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    auto logo = formats::load_pic_image(*logo_file);
+    if (!catalog || !logo || !logo->pal)
+        return nullptr;
+    screens::opening_screen::assets a;
+    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.trig = ship_assets_->trig;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    a.palette = *logo->pal;
+    if (auto pan_bytes = files_->read("ces7.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.title_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    if (auto pan_bytes = files_->read("refit.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            if (pan->background)
+                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.cockpit = load_cockpit();
+    if (auto pan_bytes = files_->read("out1.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    if (auto pan_bytes = files_->read("out2.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.credits_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.glow_shades = glow_shades_;
+    a.blink_tables = blink_tables_;
+    // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
+    a.logo.width = 0x127, a.logo.height = 0x24;
+    a.logo.pixels.resize(static_cast<std::size_t>(a.logo.width * a.logo.height));
+    for (int y = 0; y < a.logo.height; ++y)
+        for (int x = 0; x < a.logo.width; ++x)
+            a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
+                logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
+    return std::make_unique<screens::opening_screen>(std::move(a),
+                                                     static_cast<std::uint32_t>(ticks_ + 11));
+}
+
+// The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
+std::unique_ptr<ui::screen> lightspeed_game::make_arrival(entt::entity home) {
+    auto docking = make_docking();
+    if (!docking)
+        return nullptr;
+    return std::make_unique<then_screen>(std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
+        leaving_bay_ = true;
+        if (auto cockpit = make_combat(2, 2, false, home, true))
+            return cockpit;
+        return make_system_screen(home);
+    });
+}
+
+// The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
+// ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
+std::unique_ptr<ui::screen> lightspeed_game::make_docking() {
+    if (!ship_assets_ || !flight_math_)
+        return nullptr;
+    auto models_file = files_->read("title3d1.zdt");
+    auto cockpit = load_cockpit();
+    if (!models_file || !cockpit || !cockpit->pal)
+        return nullptr;
+    auto unpacked = formats::unpack_data_file(*models_file);
+    if (!unpacked)
+        return nullptr;
+    auto catalog = formats::parse_model_catalog(*unpacked);
+    if (!catalog)
+        return nullptr;
+    screens::opening_screen::assets a;
+    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.trig = ship_assets_->trig;
+    a.math = flight_math_;
+    a.star_tables = star_tables_;
+    // The colours: the ships' (the catalog's US3D) under the cockpit's own.
+    a.palette = ship_assets_->palette;
+    for (std::size_t i = 0; i < 192; ++i)
+        a.palette.colors[i] = cockpit->pal->colors[i];
+    if (auto pan_bytes = files_->read("refit.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            if (pan->background)
+                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.cockpit = cockpit;
+    if (auto pan_bytes = files_->read("out1.pan")) {
+        if (auto pan = formats::parse_pan(*pan_bytes))
+            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
+    }
+    a.glow_shades = glow_shades_;
+    a.blink_tables = blink_tables_;
+    return std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11), true);
+}
+
+} // namespace starspeed::games::lightspeed

@@ -1,0 +1,106 @@
+#pragma once
+// What the pieces of lightspeed_game*.cpp share: their includes and the small helpers their methods use.
+#include "games/lightspeed/lightspeed_game.h"
+#include "games/lightspeed/conquest.h"
+#include "games/common/game_profile.h"
+#include "games/hyperspeed/hyperspeed_events.h"
+#include "games/common/screens/chart_screen.h"
+#include "games/lightspeed/races.h"
+#include "games/lightspeed/travel.h"
+#include <cstdio>
+
+#include "formats/original/bin.h"
+#include "formats/original/cat.h"
+#include "formats/original/cluster.h"
+#include "formats/original/sav.h"
+#include "formats/original/exe.h"
+#include "formats/original/fnt.h"
+#include "formats/original/packed.h"
+#include "formats/original/pan.h"
+#include "formats/original/pic.h"
+#include "games/common/combat/acari.h"
+#include "games/common/screens/intro_screen.h"
+#include "games/common/screens/opening_screen.h"
+#include "games/common/combat/athdal.h"
+#include "games/common/combat/balath.h"
+#include "games/common/combat/dacian.h"
+#include "games/common/combat/didin.h"
+#include "games/common/combat/dignee.h"
+#include "games/common/combat/fel.h"
+#include "games/common/combat/halicot.h"
+#include "games/common/combat/jot.h"
+#include "games/common/combat/lutin.h"
+#include "games/common/combat/monad.h"
+#include "games/common/combat/stentor.h"
+#include "games/common/combat/venge.h"
+#include "games/common/combat/vort.h"
+#include "games/common/survey/survey.h"
+#include "games/common/world/world_save.h"
+#include "games/lightspeed/embedded_dialogs.h"
+#include "import/manifest.h"
+
+#include <algorithm>
+#include <cctype>
+#include <fstream>
+#include <functional>
+#include <sstream>
+
+namespace starspeed::games::lightspeed {
+
+using core::errc;
+using core::fail;
+
+namespace detail {
+/// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
+/// eighth of 29, the records starting at the first alien race) that the races' graphs write.
+inline std::string treaty_variable(std::size_t race_index) {
+    char text[16];
+    std::snprintf(text, sizeof text, "var.%x", 8 + 29 * static_cast<unsigned>(race_index));
+    return text;
+}
+
+/// Plays one screen, and when it is done goes on to the next the factory makes (the stack then holds
+/// the next in its place). Whatever the first screen pushes or replaces with is its own business.
+class then_screen final : public ui::screen {
+public:
+    then_screen(std::unique_ptr<ui::screen> first, std::function<std::unique_ptr<ui::screen>()> next)
+        : inner_(std::move(first)), next_(std::move(next)) {}
+    ui::screen_action update(ui::screen_context& ctx) override {
+        auto action = inner_->update(ctx);
+        switch (action.what) {
+        case ui::screen_action::kind::pop: {
+            auto next = next_();
+            return next ? ui::screen_action::replace(std::move(next)) : ui::screen_action::pop();
+        }
+        case ui::screen_action::kind::replace:
+            inner_ = std::move(action.next);
+            return ui::screen_action::none();
+        default:
+            return action;
+        }
+    }
+    void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
+    bool captures_mouse() const override { return inner_->captures_mouse(); }
+
+private:
+    std::unique_ptr<ui::screen> inner_;
+    std::function<std::unique_ptr<ui::screen>()> next_;
+};
+
+/// Race numbers of the species that have a sample conversation.
+constexpr int race_fel = 5;
+
+inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
+    return files.read(name);
+}
+
+class handoff_screen final : public ui::screen {
+public:
+    ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
+    void draw(ui::screen_context&) override {}
+};
+} // namespace detail
+
+using namespace detail;
+
+} // namespace starspeed::games::lightspeed
