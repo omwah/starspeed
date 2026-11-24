@@ -42,59 +42,8 @@ ending_state lightspeed_game::ending_state_of_world() const {
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ending() {
     if (profile_.own_ending)
-        return make_hyperspeed_ending(hyperspeed_ending_state_of_world());
+        return ext_ ? ext_->ending(*this) : nullptr;
     return make_ending(ending_state_of_world());
-}
-
-hyperspeed_ending_state lightspeed_game::hyperspeed_ending_state_of_world() const {
-    hyperspeed_ending_state out;
-    auto& e = out.expedition;
-    e.cluster = current_cluster_;
-    std::array<int, 29> systems_left{};
-    for (const auto s : world_.view<star_system_info>()) {
-        const auto& info = world_.get<star_system_info>(s);
-        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
-            ++systems_left[static_cast<std::size_t>(info.race - 2)];
-    }
-    const variables* vars = nullptr;
-    for (const auto p : world_.view<variables>())
-        vars = &world_.get<variables>(p);
-    auto record_byte = [&](unsigned offset) {
-        char text[16];
-        std::snprintf(text, sizeof text, "var.%x", offset);
-        return vars && vars->get(text) != 0;
-    };
-    if (vars)
-        e.score = static_cast<std::int32_t>(vars->get("score.total"));
-    for (const auto p : world_.view<trade::ship_cargo>())
-        for (std::size_t r = 0; r < 4; ++r)
-            e.resources[r] = world_.get<trade::ship_cargo>(p).goods.resources[r];
-    for (const auto s : world_.view<system_deposits>())
-        for (const auto slot : world_.get<system_deposits>(s).slots)
-            if (slot == 0x14)
-                ++e.colony;
-    for (std::size_t r = 0; r < 29; ++r) {
-        e.destroyed[r] = systems_left[r] == 0;
-        e.treaty[r] = record_byte(static_cast<unsigned>(r * 29 + 8));
-        const std::size_t at = r * 5 + static_cast<std::size_t>(current_cluster_);
-        out.in_cluster[r] = ending_presence_.size() <= at || ending_presence_[at] != 0;
-    }
-    for (std::size_t k = 0; k < 5; ++k)
-        e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));
-    return out;
-}
-
-std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_ending(const hyperspeed_ending_state& state) {
-    auto strings_file = files_->read("ending.bin");
-    if (!strings_file)
-        return nullptr;
-    hyperspeed_ending_words words;
-    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
-    words.program = ending_program_words_;
-    if (!words.complete())
-        return nullptr;
-    return make_ending_screen(make_hyperspeed_ending_page(state, words, static_cast<int>(ticks_)),
-                              hyperspeed_ending_variant(state));
 }
 
 std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& state) {
@@ -406,7 +355,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
             }
         }
     if (profile_.own_ending)
-        return make_hyperspeed_status_page(std::move(a));
+        return ext_ ? ext_->status_page(*this, std::move(a)) : nullptr;
     const auto state = ending_state_of_world();
     screens::status_screen::data d;
     for (std::size_t i = 0; i < 4; ++i)
@@ -435,82 +384,6 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
             d.carried.push_back(status_words_[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
-    return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
-}
-
-std::unique_ptr<ui::screen> lightspeed_game::make_hyperspeed_status_page(screens::status_screen::assets a) {
-    // Hyperspeed's page: 29 races (those that live in the cluster), the trade permit and the trajans
-    // among what is carried, and the performance set against the cluster's own best.
-    hyperspeed_expedition e;
-    e.cluster = current_cluster_;
-    std::array<int, 29> systems_left{};
-    for (const auto s : world_.view<star_system_info>()) {
-        const auto& info = world_.get<star_system_info>(s);
-        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
-            ++systems_left[static_cast<std::size_t>(info.race - 2)];
-    }
-    screens::status_screen::data d;
-    int fuel = 0, missiles = 0;
-    const variables* vars = nullptr;
-    for (const auto p : world_.view<variables>())
-        vars = &world_.get<variables>(p);
-    auto record_byte = [&](unsigned offset) { return vars && vars->get("raw." + [&] {
-                                                   char text[16];
-                                                   std::snprintf(text, sizeof text, "%x", 0x0 + offset);
-                                                   return std::string(text);
-                                               }()) != 0; };
-    if (vars)
-        e.score = static_cast<std::int32_t>(vars->get("score.total"));
-    for (const auto p : world_.view<trade::ship_cargo>()) {
-        fuel = world_.get<trade::ship_cargo>(p).fuel;
-        missiles = world_.get<trade::ship_cargo>(p).missiles;
-        for (std::size_t r = 0; r < 4; ++r)
-            e.resources[r] = world_.get<trade::ship_cargo>(p).goods.resources[r];
-    }
-    for (const auto s : world_.view<system_deposits>())
-        for (const auto slot : world_.get<system_deposits>(s).slots)
-            if (slot == 0x14)
-                ++e.colony;
-    for (std::size_t r = 0; r < 29; ++r) {
-        e.destroyed[r] = systems_left[r] == 0;
-        e.treaty[r] = record_byte(static_cast<unsigned>(r * 29 + 8));
-        // (Which races live in the cluster is a table of the program: a byte for each of the clusters.)
-        const std::size_t at = r * 5 + static_cast<std::size_t>(current_cluster_);
-        if (ending_presence_.size() > at && ending_presence_[at] == 0)
-            continue;
-        if (e.treaty[r])
-            d.treaties.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
-        if (e.destroyed[r])
-            d.eliminated.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
-    }
-    for (std::size_t k = 0; k < 5; ++k)
-        e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));
-    const auto cluster = static_cast<std::size_t>(current_cluster_);
-    d.goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;
-    d.found = {e.resources[0], e.resources[1], e.resources[2], e.resources[3]};
-    d.colonies = e.colony;
-    d.two_columns = true;
-    d.time = e.score;
-    d.pods = survey::starting_pods;
-    for (const auto p : world_.view<survey::mining_hold>())
-        d.pods = world_.get<survey::mining_hold>(p).pods;
-    if (record_byte(0xF6))
-        d.carried.push_back(status_words_[16]);
-    if (record_byte(0x2FF))
-        d.carried.push_back(status_words_[20]);
-    if (record_byte(0x26E))
-        d.carried.push_back(status_words_[21]);
-    const int divisor = cluster < status_divisors_.size() ? status_divisors_[cluster] : 1;
-    d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
-    // The page after this one: every resource at its goal and a colony settled.
-    if (e.colony != 0 && d.goal > 0 && std::all_of(d.found.begin(), d.found.end(), [&](int n) { return n >= d.goal; }))
-    {
-        d.congratulation = congratulation_;
-        d.congratulated = [this] {
-            for (const auto p : world_.view<variables>())
-                world_.get<variables>(p).values["status.congratulated"] = 1;
-        };
-    }
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 

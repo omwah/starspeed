@@ -3,7 +3,6 @@
 #include "games/lightspeed/lightspeed_game.h"
 #include "games/lightspeed/conquest.h"
 #include "games/common/game_profile.h"
-#include "games/hyperspeed/hyperspeed_events.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"

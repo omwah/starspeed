@@ -37,8 +37,8 @@ foreach(path IN LISTS lightspeed_dialogs)
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
   starspeed::games::lightspeed::embedded_dialog ${lightspeed_dialog_specs})
-add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp lightspeed/lightspeed_game_screens.cpp lightspeed/lightspeed_game_chart.cpp lightspeed/lightspeed_game_events.cpp lightspeed/lightspeed_game_talk.cpp lightspeed/lightspeed_game_save.cpp lightspeed/lightspeed_sound.cpp lightspeed/ending_report.cpp hyperspeed/hyperspeed_rating.cpp lightspeed/conquest.cpp lightspeed/travel.cpp lightspeed/races.cpp lightspeed/ending_text.cpp hyperspeed/hyperspeed_ending.cpp
-    hyperspeed/hyperspeed_events.cpp lightspeed/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
+add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp lightspeed/lightspeed_game_screens.cpp lightspeed/lightspeed_game_chart.cpp lightspeed/lightspeed_game_events.cpp lightspeed/lightspeed_game_talk.cpp lightspeed/lightspeed_game_save.cpp lightspeed/lightspeed_sound.cpp lightspeed/ending_report.cpp lightspeed/conquest.cpp lightspeed/travel.cpp lightspeed/races.cpp lightspeed/ending_text.cpp
+    lightspeed/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
@@ -78,7 +78,7 @@ target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat starspeed::game_space3d starspeed::formats)
 
 # Hyperspeed (1991): only its opening so far.
-add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
+add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_extension.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed)

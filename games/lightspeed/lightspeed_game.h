@@ -20,8 +20,8 @@
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
 #include "games/lightspeed/ending_screen.h"
-#include "games/hyperspeed/hyperspeed_ending.h"
-#include "games/hyperspeed/hyperspeed_rating.h"
+#include "games/lightspeed/game_extension.h"
+#include "games/lightspeed/ending_text.h"
 #include "games/lightspeed/travel.h"
 #include "import/detect.h"
 #include "save/save.h"
@@ -150,8 +150,8 @@ public:
     /// Seeds the generator behind the chances of a journey (the same seed, the same meetings).
     void seed_random(std::uint32_t seed) { rng_.seed(seed); }
 
-    /// Hyperspeed's ending for an expedition (for tests; the game builds it when the colony is made).
-    std::unique_ptr<ui::screen> make_hyperspeed_ending(const hyperspeed_ending_state& state);
+    /// What differs in a game built on this campaign (null for Lightspeed itself).
+    void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }
 
 private:
     lightspeed_game() = default;
@@ -159,7 +159,6 @@ private:
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
-    hyperspeed_ending_state hyperspeed_ending_state_of_world() const;
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
@@ -168,7 +167,8 @@ private:
     bool treaty_with(int race) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::unique_ptr<ui::screen> make_status_page();
-    std::unique_ptr<ui::screen> make_hyperspeed_status_page(screens::status_screen::assets a);
+    std::shared_ptr<const game_extension> ext_;
+    friend class hyperspeed_extension;
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;

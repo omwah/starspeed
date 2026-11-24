@@ -192,7 +192,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
             // standing, and the stage each conversation is at; for the Fel, signed or enough
             // contacts to be ready to sign).
             if (action == "race_events" && profile_.event_driven_races) {
-                hyperspeed_race_events(vars);
+                if (ext_)
+                    ext_->race_events(vars);
                 return nullptr;
             }
             if (action == "update_treaty:fel" || action == "race_events") {

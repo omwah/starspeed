@@ -48,7 +48,8 @@ void lightspeed_game::first_cluster_events(int time) {
         }
     }
     if (profile_.event_driven_races)
-        hyperspeed_race_events(vars);
+        if (ext_)
+            ext_->race_events(vars);
     else
         settle_first_cluster(bytes);
 }

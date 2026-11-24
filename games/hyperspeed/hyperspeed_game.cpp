@@ -1,4 +1,5 @@
 #include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/hyperspeed_extension.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -217,8 +218,10 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     g->font_ = (*fonts)[1];
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
     auto fights = lightspeed::lightspeed_game::load(files, save_dir);
-    if (fights)
+    if (fights) {
         g->fights_ = std::move(*fights);
+        g->fights_->set_extension(std::make_shared<const lightspeed::hyperspeed_extension>());
+    }
     else if (std::getenv("STARSPEED_DEBUG"))
         std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());
     return g;
