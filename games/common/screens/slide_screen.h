@@ -16,9 +16,10 @@ class slide_screen final : public ui::screen {
 public:
     /// How many display frames the first picture is held, and each of the rest. (The first holds
     /// longer: the original is still loading while it is shown.)
-    static constexpr int first_hold = 131, hold = 121;
+    static constexpr int default_first_hold = 131, hold = 121;
 
-    explicit slide_screen(std::vector<std::shared_ptr<const content::image>> pictures);
+    /// `first_hold` is how long the first picture stays: Hyperspeed's does not hold longer (121).
+    explicit slide_screen(std::vector<std::shared_ptr<const content::image>> pictures, int first_hold = default_first_hold);
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
@@ -32,6 +33,7 @@ private:
     std::vector<std::shared_ptr<const content::image>> pictures_;
     std::size_t picture_ = 0; ///< the picture on the screen
     std::size_t palette_ = 0; ///< the picture whose colours are loaded
+    int first_hold_;          ///< display frames the first picture is held
     int frame_ = 0;           ///< display frames since the first picture appeared
     bool finished_ = false;
 };

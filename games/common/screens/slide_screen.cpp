@@ -4,8 +4,8 @@
 
 namespace starspeed::games::screens {
 
-slide_screen::slide_screen(std::vector<std::shared_ptr<const content::image>> pictures)
-    : pictures_(std::move(pictures)) {
+slide_screen::slide_screen(std::vector<std::shared_ptr<const content::image>> pictures, int first_hold)
+    : pictures_(std::move(pictures)), first_hold_(first_hold) {
     finished_ = pictures_.empty();
 }
 
@@ -20,7 +20,7 @@ ui::screen_action slide_screen::update(ui::screen_context& ctx) {
     // would be loaded.
     const int n = static_cast<int>(pictures_.size());
     for (int i = 1; i <= n; ++i) {
-        const int loaded = first_hold - 1 + (i - 1) * hold;
+        const int loaded = first_hold_ - 1 + (i - 1) * hold;
         if (frame_ == loaded) {
             if (i == n) {
                 finished_ = true;

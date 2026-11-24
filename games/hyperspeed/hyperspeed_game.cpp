@@ -248,7 +248,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
             return nullptr;
         pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
     }
-    return std::make_unique<screens::slide_screen>(std::move(pictures));
+    return std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_title_animation() {
