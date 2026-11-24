@@ -45,7 +45,7 @@ private:
 
 void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     records r(vars);
-    // The first stage of the expedition.
+    // The first stage of the expedition (a byte of the game state).
     if (r.get(0x8) != 0) {
         r.ds(0xc342, 2);
     } else if (r.get(0x2) == 0 && r.get(0x3) == 0) {
@@ -91,7 +91,7 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     if (r.get(0x361) != 0)
         r.add(0x1e, 0x18);
     r.clamp(0x1e);
-    // A further byte.
+    // A byte of the game state.
     if (r.get(0x5f) != 0)
         r.ds(0xba0c, 2);
     else if (r.get(0x5d) + r.get(0x5c) < 3)

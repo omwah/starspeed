@@ -357,7 +357,7 @@ public:
         /// across the top and the missile's own instruments below.
         std::shared_ptr<const content::image> missile_panel;
         /// The bars on the missile panel that show how the ship's systems are doing: the position
-        /// and size of each, and what it counts up to.
+        /// and size of each, and what it counts up to (the original's tables).
         std::array<std::uint8_t, 29> gauge_bars{};
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;

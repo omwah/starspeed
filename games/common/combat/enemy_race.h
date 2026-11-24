@@ -20,7 +20,7 @@ public:
     /// The race's number (2 and up; the player's own people are 1).
     virtual int number() const = 0;
     /// The ships of a practice fight at `level` (0..3, the original's four difficulty levels). The
-    /// world's `level` should be the same. `stage` is a game variable that
+    /// world's `level` should be the same. `stage` is a game variable (not decoded) that
     /// some set-ups read.
     virtual void spawn_encounter(world& w, int level, int stage = 0) const = 0;
     /// One frame's decision for the ship (or part) at `index`.

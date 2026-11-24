@@ -158,8 +158,8 @@ turrets are shared (see the Brood's).
 ### Running away
 
 From level 2, a ship that has taken more than its hull in damage (but is not yet destroyed) turns about
-and runs. The first time any ship does, the fight changes state: the enemy are retreating (`phase` 3),
-the score at that moment is kept (the reward is worked out from it), and when a
+and runs. The first time any ship does, the fight changes state: the enemy are retreating (`phase` 3, the
+original's fight state), the score at that moment is kept (the reward is worked out from it), and when a
 runner is more than 4000 units away it is taken out of the fight. While the enemy is retreating the
 fighters stop hunting: each keeps off the player and falls in behind the first ship, a little further
 back for each place in the object table, slowing to that ship's speed once close. The fight ends as
@@ -220,7 +220,7 @@ as in the original).
 
 ## The end of a fight and the salvage
 
-The end is announced once (`world::finish`): when the leader (a
+The end is announced once (`world::finish`; the original's `over` flag): when the leader (a
 carrier or mothership) is destroyed ("(a line of the game)"), or when the last enemy
 ship goes, either destroyed or having run ("(a line of the game)" in phase 3, "(a line of the game)" otherwise;
 the ship that runs is removed before the phase turns to 3, as in the original). The fight's phase then
@@ -330,7 +330,7 @@ Not done: the sound cue of the right-panel gauges (and the cue that goes with a 
 ## Flying a kamikaze or a fighter
 
 A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the
-controls and the view go to it (`world::viewpoint`; 0 is the ship). The
+controls and the view go to it (`world::viewpoint`, the original's viewpoint; 0 is the ship). The
 launch was compared with the original: the craft that is made becomes the
 viewpoint, and the throttle's target is its speed. A guided missile leaves the controls with the
 ship. While one is flown no other is launched.

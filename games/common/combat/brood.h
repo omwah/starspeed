@@ -27,7 +27,7 @@ public:
 
     /// A set-up the way the game makes one for the practice fights (0..3 are its four difficulty
     /// levels): 0 and 1 a carrier with an escort, 2 and 3 one or two single ships. `stage` is a
-    /// game variable that only level 0 reads: below 2 the escort starts
+    /// game variable (not decoded) that only level 0 reads: below 2 the escort starts
     /// 4000 units behind the player's side of the field, otherwise 2000.
     void spawn_encounter(world& w, int level, int stage = 0) const override;
 

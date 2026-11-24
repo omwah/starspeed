@@ -208,7 +208,7 @@ private:
     std::vector<projected> proj_;
     std::vector<edge_words> edges_;
 
-    // ---- clipping and filling state
+    // ---- clipping and filling state (the original's variable)
     i16 clip_dx_ = 0, clip_dy_ = 0;
     u8 overflow_ = 0;
     u16 code_a_ = 0, code_b_ = 0;

@@ -123,7 +123,7 @@ public:
     /// @return the bolt's index, or -1 if the table is full.
     int fire_main_gun(int damage);
 
-    /// The state of the fight: 2 is the fight itself; 3 means an enemy
+    /// The state of the fight (the original's variable): 2 is the fight itself; 3 means an enemy
     /// ship has been hurt past its hull and is running (the fight ends when none are left, and the
     /// reward is worked out from `retreat_score`, the score at that moment). 0 and 1 are the
     /// approach: nobody has fired yet, and in 1 the enemy has warned the player off and is counting
@@ -165,7 +165,7 @@ public:
     /// @return false if the weapon may not be used just now.
     bool weapon_chosen(int weapon);
     int retreat_score = 0;
-    /// Damage the player's ship's systems have taken so far: it adds to
+    /// Damage the player's ship's systems have taken so far (the original's variable): it adds to
     /// what the wreckage gives up.
     int absorbed = 0;
     /// The seven items (or 0xFF for none) this race's wreckage can give, one picked at random for
@@ -175,13 +175,13 @@ public:
     /// score and on what the player's ship has suffered, picked at random from `salvage`) and
     /// puts the phase back to 0.
     void finish(message text);
-    /// Has the end of the fight been announced? It is, once the enemy's
+    /// Has the end of the fight been announced (the original's variable)? It is, once the enemy's
     /// leader (a carrier or mothership) is destroyed: then every enemy and shot is cleared away.
     bool over = false;
     /// Which of the original's four set-ups this fight is; a hurt ship runs only from
     /// level 2.
     int level = 2;
-    /// How far the player's ship can see its fight-mates: 250 from the
+    /// How far the player's ship can see its fight-mates (the original's variable): 250 from the
     /// ship's seat.
     int sight = 250;
 
@@ -234,7 +234,7 @@ public:
     std::vector<int> launched, unguided;
 
     /// The object the player is looking from and steering: 0 is the ship, anything else a missile
-    /// of the player's. When it is gone, or hits something, this goes
+    /// of the player's (the original's variable). When it is gone, or hits something, this goes
     /// back to 0 and an event says so.
     int viewpoint = 0;
     int last_struck = 0; ///< the flown missile that hit most recently
