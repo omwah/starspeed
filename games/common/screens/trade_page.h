@@ -68,6 +68,7 @@ public:
         bool resources = false;                    ///< the resources page is up (the components page under it)
         int selected_button = -1;                  ///< the button marked (the keys move it)
         std::string caption;                       ///< what is said under the value bar
+        bool box_alternate = false;                ///< the mark on the resting row is in its other colour (it blinks)
     };
 
     explicit trade_page(assets a);
@@ -136,6 +137,8 @@ private:
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int hover_left_ = -1, hover_right_ = -1;
+    bool box_alternate_ = false; ///< the resting row's mark is in its other colour
+    int box_wait_ = 13;          ///< ticks until the mark changes colour (the original waits more than 10 of its 60 Hz clock; ours is 70 Hz)
 };
 
 } // namespace starspeed::games::screens

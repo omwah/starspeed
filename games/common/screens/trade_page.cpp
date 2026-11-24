@@ -10,6 +10,7 @@ namespace {
 constexpr int screen_w = 320, screen_h = 200;
 constexpr int list_rows = 6;
 constexpr int text_colour = 2, bar_colour = 4, shadow_colour = 8, button_text_colour = 15;
+constexpr int box_colour = 0xc, box_alternate_colour = 0xbe; ///< the mark on the resting row, and the colour it blinks to
 
 render::view whole_screen() {
     render::view v;
@@ -333,7 +334,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     const auto left = left_items(*s.session);
     if (s.hovered_left >= 0 && s.hovered_left < list_rows) {
         const auto& slot = assets_.left_slots[static_cast<std::size_t>(s.hovered_left)];
-        const render::pen box{0xc, render::color_op::replace};
+        const render::pen box{static_cast<std::uint8_t>(s.box_alternate ? box_alternate_colour : box_colour), render::color_op::replace};
         const int x0 = slot.x0 - 1, y0 = slot.y0 - 1, x1 = slot.x0 + 0x13, y1 = slot.y0 + 0x10;
         r.line(v, box, x0, y0, x0, y1);
         r.line(v, box, x0, y1, x1, y1);
@@ -342,7 +343,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     }
     if (s.hovered_right >= 0 && s.hovered_right < list_rows) {
         const auto& slot = assets_.right_slots[static_cast<std::size_t>(s.hovered_right)];
-        const render::pen box{0xc, render::color_op::replace};
+        const render::pen box{static_cast<std::uint8_t>(s.box_alternate ? box_alternate_colour : box_colour), render::color_op::replace};
         const int x0 = slot.x0 - 1, y0 = slot.y0 - 1, x1 = slot.x0 + 0x13, y1 = slot.y0 + 0x10;
         r.line(v, box, x0, y0, x0, y1);
         r.line(v, box, x0, y1, x1, y1);
@@ -527,6 +528,8 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                               : row_at(page_->data().right_slots, px, py);
     if (moved)
         keyed_ = false;
+    if (--box_wait_ <= 0)
+        box_alternate_ = !box_alternate_, box_wait_ = 13;
 
     if (viewing_) {
         if (ctx.input.pressed("ui.back"))
@@ -610,6 +613,7 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     trade_page::state st;
     st.session = &session_;
     st.resources = resources_;
+    st.box_alternate = box_alternate_;
     st.race_name = race_;
     const auto& prices = session_.prices();
     for (int i = trade::first_resource; i < trade::item_count; ++i)
