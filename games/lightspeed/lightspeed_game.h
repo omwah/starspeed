@@ -5,6 +5,7 @@
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
+#include "games/common/combat/race_registry.h"
 #include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/second_race.h"
@@ -255,6 +256,7 @@ private:
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
+    combat::race_registry races_ = combat::race_registry::standard();   ///< the rules of each enemy race by number
     std::array<std::string, 12> combat_messages_;
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture

@@ -48,63 +48,8 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
     // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
     // the single-ship fights (levels 2 and 3) the second. The others have one, named after the
     // race's short name.
-    std::shared_ptr<const combat::enemy_race> rules;
     std::string stem;
-    switch (race) {
-    case 2:
-        rules = brood_;
-        break;
-    case 3:
-        rules = std::make_shared<const combat::second_race>();
-        break;
-    case 4:
-        rules = std::make_shared<const combat::didin>();
-        break;
-    case 5:
-        rules = std::make_shared<const combat::fel>();
-        break;
-    case 6:
-        rules = std::make_shared<const combat::lutin>();
-        break;
-    case 7:
-        rules = std::make_shared<const combat::stentor>();
-        break;
-    case 8:
-        rules = std::make_shared<const combat::acari>();
-        break;
-    case 9:
-        rules = std::make_shared<const combat::athdal>();
-        break;
-    case 10:
-        rules = drone_race_;
-        break;
-    case 11:
-        rules = std::make_shared<const combat::balath>();
-        break;
-    case 12:
-        rules = std::make_shared<const combat::dacian>();
-        break;
-    case 13:
-        rules = std::make_shared<const combat::dignee>();
-        break;
-    case 14:
-        rules = std::make_shared<const combat::halicot>();
-        break;
-    case 15:
-        rules = std::make_shared<const combat::jot>();
-        break;
-    case 16:
-        rules = std::make_shared<const combat::monad>();
-        break;
-    case 17:
-        rules = std::make_shared<const combat::venge>();
-        break;
-    case 18:
-        rules = std::make_shared<const combat::vort>();
-        break;
-    default:
-        return nullptr;
-    }
+    const auto rules = races_.make(race);
     if (!rules)
         return nullptr;
     if (race == 2) {

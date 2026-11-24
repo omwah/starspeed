@@ -335,8 +335,12 @@ void lightspeed_game::load_ship_assets(const content::game_content& content) {
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
+    if (brood_)
+        races_.add(2, [fleet = brood_] { return fleet; });
     if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
         drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
+    if (drone_race_)
+        races_.add(10, [drones = drone_race_] { return drones; });
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
         for (const auto c :
              (*anim)[0]) { // the file's name: a NUL-ended string in the program's data
