@@ -7,6 +7,7 @@
 #include "games/common/screens/chart_screen.h"
 #include "games/lightspeed/races.h"
 #include "games/lightspeed/travel.h"
+#include "games/lightspeed/world_vars.h"
 #include <cstdio>
 
 #include "formats/original/bin.h"

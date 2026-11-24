@@ -226,7 +226,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
                 if (node != 1 && node != 9)
                     return std::string();
                 const auto& v = world_.get<variables>(player).values;
-                const auto at = v.find("named_race");
+                const auto at = v.find(world_var::named_race);
                 return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
             });
         } else if (race == 2) {

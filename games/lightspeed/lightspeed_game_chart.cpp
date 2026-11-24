@@ -431,7 +431,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
     for (const auto e : world_.view<survey::mining_hold>())
         d.pods = world_.get<survey::mining_hold>(e).pods;
     for (const auto e : world_.view<variables>())
-        if (world_.get<variables>(e).get("carries_item") != 0)
+        if (world_.get<variables>(e).get(world_var::carries_item) != 0)
             d.carried.push_back(status_words_[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
@@ -648,7 +648,7 @@ std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_
 std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_systems& ship,
                                                                   int missiles, core::rng& rng) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    vars["escape_cost"] += 6;
+    vars[world_var::escape_cost] += 6;
     // Ten hits, each said as it lands: the components lost so far (half a second of the original's
     // clock each).
     auto counts = std::make_shared<std::vector<int>>();
