@@ -6,6 +6,16 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "systems.met",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s5"
+  },
+  {
    "state": "s1"
   }
  ],
@@ -455,5 +465,8 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "world_inputs": [
+  "systems.met"
+ ]
 }

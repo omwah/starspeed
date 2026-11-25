@@ -104,6 +104,15 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             vars[name] = count;
             continue;
         }
+        if (name == "systems.met") {
+            // How many of the cluster's systems have their contact flag set (the original looks for the first).
+            std::int64_t met = 0;
+            for (auto e : world_.view<star_system_info>())
+                if (world_.get<star_system_info>(e).trailer[3] != 0)
+                    ++met;
+            vars[name] = met;
+            continue;
+        }
         if (!name.starts_with(prefix))
             continue;
         std::vector<int> races;
