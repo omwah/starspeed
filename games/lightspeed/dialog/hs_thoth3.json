@@ -6,6 +6,31 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "race.22.scout_asked",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.22.f0f",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s14"
+  },
+  {
+   "when": [
+    {
+     "var": "race.22.scout_asked",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s3"
+  },
+  {
    "state": "s1"
   }
  ],
@@ -750,6 +775,30 @@
     {
      "var": "race.22.contacts",
      "add": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.22.scout_asked",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.22.f0f",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.22.scout_asked",
+     "set": 0
+    },
+    {
+     "var": "race.22.f0f",
+     "set": 0
     }
    ]
   }
