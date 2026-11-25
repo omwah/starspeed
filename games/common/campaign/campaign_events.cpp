@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/home_refit.h"
 #include "games/common/campaign/world_vars.h"
 
 namespace starspeed::games::common {
@@ -385,13 +386,17 @@ void campaign::give_gift(int part) {
 void campaign::visit_home() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
-    cargo.fuel = trade::full_fuel;
-    cargo.missiles = trade::full_missiles;
-    world_.get_or_emplace<survey::mining_hold>(player).pods = survey::starting_pods;
+    auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
     auto& vars = world_.get<variables>(player).values;
-    player_ship_.armour() = static_cast<std::int16_t>(
-        player_ship_.armour() + std::min<std::int64_t>(vars["time.since_home"] / 50, 15));
-    vars["time.since_home"] = 0;
+    home_refit_state state;
+    state.armour = player_ship_.armour();
+    state.since_home = static_cast<std::int16_t>(vars["time.since_home"]);   // (a signed word)
+    state = home_refit(state);
+    cargo.fuel = state.fuel;
+    cargo.missiles = state.missiles;
+    hold.pods = state.pods;
+    player_ship_.armour() = static_cast<std::int16_t>(state.armour);
+    vars["time.since_home"] = state.since_home;
 }
 
 // The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
