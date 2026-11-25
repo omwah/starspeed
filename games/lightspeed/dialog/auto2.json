@@ -153,7 +153,8 @@
      "target": "s1"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s2_c0": {
    "node": 1,
@@ -205,7 +206,8 @@
      "target": "s2"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s2_c1": {
    "node": 1,
@@ -257,7 +259,8 @@
      "target": "s2"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s2": {
    "switch": [
@@ -312,7 +315,8 @@
      "target": "s3"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s4": {
    "node": 3,
@@ -350,7 +354,8 @@
      "target": "s4"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s5_c0": {
    "node": 4,
@@ -398,7 +403,8 @@
      "target": "s5"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s5_c1": {
    "node": 4,
@@ -446,7 +452,8 @@
      "target": "s5"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s5": {
    "switch": [
@@ -501,7 +508,8 @@
      "target": "s6"
     }
    ],
-   "remember": true
+   "remember": true,
+   "music_var": "tune.auto2"
   },
   "s7": {
    "node": 6,
@@ -538,7 +546,8 @@
     {
      "target": "$previous"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0": {
    "node": 7,
@@ -575,7 +584,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_1": {
    "node": 8,
@@ -612,7 +622,8 @@
     {
      "target": "s8_c0"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_2": {
    "node": 11,
@@ -649,7 +660,8 @@
     {
      "target": "s8_c0_10"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_3": {
    "node": 10,
@@ -686,7 +698,8 @@
     {
      "target": "s8_c0_11"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_4": {
    "node": 7,
@@ -723,7 +736,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_5": {
    "node": 7,
@@ -760,7 +774,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_6": {
    "node": 7,
@@ -797,7 +812,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_7": {
    "node": 7,
@@ -834,7 +850,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_8": {
    "node": 7,
@@ -871,7 +888,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_9": {
    "node": 7,
@@ -908,7 +926,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_10": {
    "node": 7,
@@ -945,7 +964,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c0_11": {
    "node": 7,
@@ -982,7 +1002,8 @@
     {
      "target": "s8_c0_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2": {
    "node": 7,
@@ -1019,7 +1040,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_1": {
    "node": 8,
@@ -1056,7 +1078,8 @@
     {
      "target": "s8_c2"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_2": {
    "node": 9,
@@ -1093,7 +1116,8 @@
     {
      "target": "s8_c2_10"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_3": {
    "node": 10,
@@ -1130,7 +1154,8 @@
     {
      "target": "s8_c2_11"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_4": {
    "node": 7,
@@ -1167,7 +1192,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_5": {
    "node": 7,
@@ -1204,7 +1230,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_6": {
    "node": 7,
@@ -1241,7 +1268,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_7": {
    "node": 7,
@@ -1278,7 +1306,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_8": {
    "node": 7,
@@ -1315,7 +1344,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_9": {
    "node": 7,
@@ -1352,7 +1382,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_10": {
    "node": 7,
@@ -1389,7 +1420,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8_c2_11": {
    "node": 7,
@@ -1426,7 +1458,8 @@
     {
      "target": "s8_c2_9"
     }
-   ]
+   ],
+   "music_var": "tune.auto2"
   },
   "s8": {
    "switch": [
