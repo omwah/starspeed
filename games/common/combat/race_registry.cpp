@@ -16,6 +16,7 @@
 #include "games/common/combat/rill.h"
 #include "games/common/combat/second_race.h"
 #include "games/common/combat/stentor.h"
+#include "games/common/combat/thoth.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
 #include "games/common/combat/zor.h"
@@ -47,6 +48,7 @@ race_registry race_registry::standard() {
     r.add(17, made<venge>());
     r.add(18, made<vort>());
     r.add(20, made<human>());
+    r.add(22, made<thoth>());
     r.add(25, made<zor>());
     r.add(26, made<collector>());
     r.add(28, made<rill>());
