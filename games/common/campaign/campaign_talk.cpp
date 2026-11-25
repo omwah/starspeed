@@ -250,6 +250,17 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 vars[name] = static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
                 return nullptr;
             }
+            if (action == "pick_scout_target") {
+                std::vector<dialog::seen_system> seen;
+                for (const auto e : systems_in_file_order(world_)) {
+                    const auto& s = world_.get<star_system_info>(e);
+                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                }
+                const int found = dialog::draw_scout_target(seen, [this] { return static_cast<unsigned>(rng_.next15()); });
+                if (found >= 0)
+                    vars["race.22.f0e"] = found;
+                return nullptr;
+            }
             if (action.starts_with("mark_system:")) {
                 for (const auto p : world_.view<player_tag, location>()) {
                     const auto at = world_.get<location>(p).system;
@@ -331,6 +342,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 return node == 13 ? world : (node <= 7 || node == 10) ? title : std::string();
             });
         }
+    }
+    if (current_cluster_ == 3 && race == 22) {
+        // The Thoth name the race they send the ship after.
+        talk->set_insert([this, player](int node) {
+            if (node != 13)
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find("race.22.f0e");
+            return at == v.end() ? std::string() : screens::race_name(strings_, static_cast<int>(at->second));
+        });
     }
     if (!it->second->insert_race.empty()) {
         // The nodes that name a race the talk has chosen (the graph says which, and where its place is kept).

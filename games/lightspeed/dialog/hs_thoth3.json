@@ -245,21 +245,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s5",
-     "effects": [
-      {
-       "var": "race.20.task_0",
-       "set": 192
-      },
-      {
-       "var": "race.20.task_1",
-       "set": 226
-      },
-      {
-       "var": "race.20.task_2",
-       "set": 41
-      }
-     ]
+     "target": "s12_pick"
     },
     {
      "target": "s1"
@@ -577,7 +563,13 @@
      "target": "s12"
     }
    ],
-   "remember": true
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "race.22.scout_asked",
+     "set": 1
+    }
+   ]
   },
   "s13": {
    "node": 14,
@@ -622,7 +614,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s1",
+     "target": "s14_after",
      "effects": [
       {
        "var": "hs_radioactives",
@@ -631,7 +623,7 @@
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_after",
      "effects": [
       {
        "var": "hs_organics",
@@ -640,7 +632,7 @@
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_after",
      "effects": [
       {
        "var": "hs_water",
@@ -649,7 +641,7 @@
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_after",
      "effects": [
       {
        "var": "hs_metal",
@@ -766,6 +758,38 @@
   },
   "s99": {
    "end": true
+  },
+  "s14_after": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.standing",
+       "op": ">=",
+       "value": 7
+      },
+      {
+       "var": "race.22.standing",
+       "op": "<",
+       "value": 128
+      }
+     ],
+     "target": "s2"
+    },
+    {
+     "target": "s1"
+    }
+   ]
+  },
+  "s12_pick": {
+   "switch": [
+    {
+     "target": "s12"
+    }
+   ],
+   "actions": [
+    "pick_scout_target"
+   ]
   }
  },
  "init": [

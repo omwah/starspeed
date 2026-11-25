@@ -42,6 +42,33 @@ inline std::vector<colour_run> standing_colours(std::uint8_t standing) {
     }
 }
 
+/// A system of the cluster as a conversation sees it when it picks a race for the ship to seek out.
+struct seen_system {
+    int race = 0;
+    bool free = false;     ///< not yet taken from its race
+    std::uint8_t mark = 0; ///< the header byte after the visit mark
+};
+
+/// The race the Thoth of the third cluster send the ship after: systems are drawn until one is
+/// free, marked 2, and of a race they will name. -1 if the cluster has none such.
+inline int draw_scout_target(const std::vector<seen_system>& systems, const std::function<unsigned()>& next) {
+    const auto fits = [](const seen_system& s) {
+        for (const int race : {22, 11, 19, 16, 20, 1, 0})
+            if (s.race == race)
+                return false;
+        return s.free && s.mark == 2;
+    };
+    bool any = false;
+    for (const auto& s : systems)
+        any = any || fits(s);
+    while (any) {
+        const auto& s = systems[next() % systems.size()];
+        if (fits(s))
+            return s.race;
+    }
+    return -1;
+}
+
 struct effect {
     enum class kind { set, add, copy, clamp };
     std::string variable;
