@@ -135,6 +135,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     }
     stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
+    world_.system_number = assets_.system_number;
     world_.level = assets_.level;
     world_.approach.treaty = assets_.treaty;
     world_.salvage = assets_.salvage;

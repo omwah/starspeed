@@ -5,7 +5,7 @@
 #include "games/common/combat/balath.h"
 #include "games/common/combat/blephar.h"
 #include "games/common/combat/collector.h"
-#include "games/common/combat/colossus.h"
+#include "games/common/combat/archzeveult.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
 #include "games/common/combat/dignee.h"
@@ -22,6 +22,7 @@
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
 #include "games/common/combat/vorc.h"
+#include "games/common/combat/zeveult.h"
 #include "games/common/combat/zor.h"
 
 namespace starspeed::games::combat {
@@ -57,7 +58,8 @@ race_registry race_registry::standard() {
     r.add(25, made<zor>());
     r.add(26, made<collector>());
     r.add(28, made<rill>());
-    r.add(30, made<colossus>());
+    r.add(29, made<zeveult>());
+    r.add(30, made<archzeveult>());
     return r;
 }
 

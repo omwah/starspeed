@@ -334,6 +334,8 @@ public:
         bool hyperspeed = false;
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
+        /// The number of the fight's system among its cluster's.
+        int system_number = 0;
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
         bool approach = false;
         /// The race has a treaty with the player (the approach does not warn the ship off).

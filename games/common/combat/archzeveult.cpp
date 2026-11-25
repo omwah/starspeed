@@ -1,9 +1,9 @@
-#include "games/common/combat/colossus.h"
+#include "games/common/combat/archzeveult.h"
 #include "games/common/combat/race_kit.h"
 
 namespace starspeed::games::combat {
 
-void colossus::spawn_encounter(world& w, int, int) const {
+void archzeveult::spawn_encounter(world& w, int, int) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
     apply(s, craft_stats);
@@ -14,7 +14,7 @@ void colossus::spawn_encounter(world& w, int, int) const {
     s.z = s.previous_z = 1000;
 }
 
-void colossus::think(world& w, int index, const senses&) const {
+void archzeveult::think(world& w, int index, const senses&) const {
     if (w.phase != 2)
         return;
     auto& self = w.objects[static_cast<std::size_t>(index)];

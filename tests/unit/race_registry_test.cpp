@@ -7,7 +7,7 @@ using namespace starspeed::games::combat;
 TEST(race_registry, builds_every_standard_race_under_its_own_number) {
     const auto races = race_registry::standard();
     const auto numbers = races.numbers();
-    EXPECT_EQ(numbers.size(), 23u);   // (the first race and the automata come from the player's data files)
+    EXPECT_EQ(numbers.size(), 24u);   // (the first race and the automata come from the player's data files)
     for (const int number : numbers) {
         const auto rules = races.make(number);
         ASSERT_TRUE(rules) << "race " << number;

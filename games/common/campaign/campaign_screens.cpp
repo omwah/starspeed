@@ -97,6 +97,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         a.hyperspeed = profile_.hyperspeed_combat_rules;
         a.enemy_name = screens::race_name(strings_, race);
         a.level = level;
+        if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system))
+            a.system_number = world_.get<star_system_info>(system).index;
         a.approach = approach;
         for (const auto e : world_.view<variables>()) {
             const auto& vars = world_.get<variables>(e);

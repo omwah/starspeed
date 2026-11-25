@@ -79,6 +79,8 @@ public:
     /// What the ship has fitted in the third place of its fifth group (see ship_systems): with the item of grade 2
     /// there, Hyperspeed's race 30 cannot bring its weapons to bear.
     std::uint8_t fifth_group_third = 0;
+    /// The number of the system the fight is at, among its cluster's (one race's set-up is picked by it).
+    int system_number = 0;
 
     environment& env() { return env_; }
     const environment& env() const { return env_; }
