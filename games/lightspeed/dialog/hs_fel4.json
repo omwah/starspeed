@@ -18,14 +18,19 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
-     "op": "<",
-     "value": 2
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 12
     }
    ],
    "state": "s2"
@@ -33,14 +38,24 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
-     "op": "==",
-     "value": 2
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 18
     }
    ],
    "state": "s4"
@@ -48,14 +63,24 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
+     "var": "race.5.standing",
      "op": ">=",
-     "value": 3
+     "value": 19
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "state": "s6"
@@ -63,14 +88,39 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
-     "op": "<",
-     "value": 2
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 12
     }
    ],
    "state": "s3"
@@ -78,14 +128,24 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
-     "op": "==",
-     "value": 2
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 18
     }
    ],
    "state": "s5"
@@ -93,20 +153,227 @@
   {
    "when": [
     {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing.band6m1",
+     "var": "race.5.standing",
      "op": ">=",
-     "value": 3
+     "value": 19
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "state": "s6"
   },
   {
-   "state": "s1"
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 13
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 14
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 19
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 20
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 25
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 253
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 13
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 14
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 19
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 20
+    },
+    {
+     "var": "race.5.standing",
+     "op": "<=",
+     "value": 25
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.5.standing",
+     "op": ">=",
+     "value": 253
+    }
+   ],
+   "state": "s3"
   }
  ],
  "states": {
@@ -6529,6 +6796,32 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.5.contacts",
+     "add": 1
+    },
+    {
+     "var": "race.5.standing",
+     "add": -1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.5.contacts",
+     "op": "==",
+     "value": 0
+    }
+   ],
    "effects": [
     {
      "var": "race.5.contacts",

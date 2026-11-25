@@ -1056,42 +1056,26 @@
    ]
   },
   "s8": {
-   "node": 12,
-   "entry": 1,
-   "music": 0,
-   "choices": [
+   "switch": [
     {
-     "target": "s11"
+     "when": [
+      {
+       "var": "conversation_stage",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "conversation_stage",
+       "op": "<=",
+       "value": 4
+      }
+     ],
+     "target": "s8_c1"
     },
     {
-     "target": "s7"
-    },
-    {
-     "target": "$end"
-    },
-    {
-     "target": "s13"
-    },
-    {
-     "target": "s8"
-    },
-    {
-     "target": "s8"
-    },
-    {
-     "target": "s8"
-    },
-    {
-     "target": "s8"
-    },
-    {
-     "target": "s8"
-    },
-    {
-     "target": "s8"
+     "target": "s8_c0"
     }
-   ],
-   "remember": true
+   ]
   },
   "s9": {
    "node": 14,
@@ -1741,6 +1725,82 @@
   },
   "s99": {
    "end": true
+  },
+  "s8_c0": {
+   "node": 12,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ],
+   "remember": true
+  },
+  "s8_c1": {
+   "node": 13,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s13"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s8"
+    }
+   ],
+   "remember": true
   }
  },
  "derived": {

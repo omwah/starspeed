@@ -9,43 +9,238 @@
    "when": [
     {
      "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 6
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
      "op": ">=",
      "value": 19
     },
     {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
     {
      "var": "race.3.standing",
-     "op": ">",
+     "op": "<=",
      "value": 18
     },
     {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
      "var": "race.13.standing",
-     "op": "<",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 30
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 6
     }
    ],
    "state": "s96"
@@ -58,32 +253,52 @@
      "value": 19
     },
     {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
      "op": "==",
-     "value": 3
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
     },
     {
      "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
      "op": "<=",
      "value": 18
     }
@@ -98,39 +313,104 @@
      "value": 19
     },
     {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
      "op": "==",
-     "value": 3
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 122
+    }
+   ],
+   "state": "s96"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
     },
     {
      "var": "race.3.standing",
-     "op": ">",
-     "value": 18
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s96"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
      "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "state": "s4"
@@ -143,39 +423,19 @@
      "value": 19
     },
     {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
+     "op": ">=",
      "value": 1
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
      "var": "race.13.standing",
-     "op": "<",
-     "value": 13
+     "op": ">=",
+     "value": 128
     }
    ],
    "state": "s96"
@@ -185,237 +445,22 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
+     "value": 255
     },
     {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
      "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
+     "value": 0
     },
     {
      "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
+     "value": 6
     }
    ],
    "state": "s1"
@@ -425,67 +470,12 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
+     "value": 128
     },
     {
      "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
+     "op": "<=",
+     "value": 255
     },
     {
      "var": "race.13.f0e",
@@ -493,44 +483,29 @@
      "value": 0
     },
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
      "var": "race.13.standing",
-     "op": "<",
+     "op": ">=",
      "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
     }
    ],
-   "state": "s96"
+   "state": "s2"
   },
   {
    "when": [
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
     },
     {
      "var": "race.13.f0e",
@@ -538,29 +513,44 @@
      "value": 0
     },
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
     },
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "state": "s4"
@@ -570,7 +560,12 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
     },
     {
      "var": "race.13.f0e",
@@ -578,1332 +573,132 @@
      "value": 0
     },
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
     {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
     },
     {
      "var": "race.3.standing",
-     "op": ">",
-     "value": 18
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 7
+     "value": 2
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 30
     }
    ],
    "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "state": "s3"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "state": "s2"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "state": "s96"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "state": "s96"
   }
  ],
  "states": {
@@ -2753,24 +1548,9 @@
     {
      "when": [
       {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
        "var": "tally.13.7",
        "op": "<=",
        "value": 0
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 12
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 12
       }
      ],
      "target": "s14_c0"
@@ -2778,16 +1558,6 @@
     {
      "when": [
       {
-       "var": "emptied_mark.0",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": "<=",
-       "value": 0
-      },
-      {
        "var": "race.13.standing",
        "op": ">=",
        "value": 12
@@ -2795,203 +1565,13 @@
       {
        "var": "race.13.standing",
        "op": "<=",
-       "value": 12
-      }
-     ],
-     "target": "s14_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 12
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 12
+       "value": 127
       }
      ],
      "target": "s14_c18"
     },
     {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 12
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 12
-      }
-     ],
-     "target": "s14_c18"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 11
-      }
-     ],
-     "target": "s14_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 11
-      }
-     ],
-     "target": "s14_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 11
-      }
-     ],
      "target": "s14_c2"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.13.standing",
-       "op": "<=",
-       "value": 11
-      }
-     ],
-     "target": "s14_c2"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 13
-      }
-     ],
-     "target": "s14_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 13
-      }
-     ],
-     "target": "s14_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "emptied_mark.0",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "tally.13.7",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.13.standing",
-       "op": ">=",
-       "value": 13
-      }
-     ],
-     "target": "s14_c18"
-    },
-    {
-     "target": "s14_c18"
     }
    ]
   },
@@ -5309,6 +3889,689 @@
  },
  "init": [
   {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 251
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 30
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 18
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 31
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 6
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 18
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 121
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 122
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": 6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
    "effects": [
     {
      "var": "race.13.contacts",
@@ -5328,43 +4591,34 @@
      "value": 19
     },
     {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 127
+    },
+    {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
+     "op": ">=",
      "value": 1
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 13
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
+     "var": "race.13.standing",
      "op": "<=",
      "value": 18
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -5374,151 +4628,36 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -5528,146 +4667,36 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
+     "value": 127
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 127
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -5677,174 +4706,31 @@
      "var": "race.3.standing",
      "op": ">=",
      "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
+     "value": 127
     },
     {
      "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
+     "op": ">=",
      "value": 1
     },
     {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 13
+     "value": 128
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -5853,74 +4739,32 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 6
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -5929,191 +4773,37 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 3
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
+     "value": 255
     },
     {
      "var": "race.13.f0e",
      "op": "==",
      "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
      "op": ">=",
      "value": 7
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "add": 6
+     "var": "race.13.contacts",
+     "add": 1
     },
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -6122,883 +4812,37 @@
     {
      "var": "race.3.standing",
      "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
+     "value": 255
     },
     {
      "var": "race.13.f0e",
      "op": "==",
      "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": ">=",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6p5",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 7
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": 6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
      "op": ">=",
      "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
      "op": "<=",
      "value": 18
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
     }
    ]
   },
@@ -7006,8 +4850,13 @@
    "when": [
     {
      "var": "race.3.standing",
-     "op": "<",
-     "value": 19
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
     },
     {
      "var": "race.13.f0e",
@@ -7015,139 +4864,233 @@
      "value": 0
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 19
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
     },
     {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
     {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
     },
     {
      "var": "race.3.standing",
-     "op": ">",
-     "value": 18
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 251
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": "==",
+     "value": 0
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 252
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.13.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 12
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
+     "var": "race.13.standing",
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.3.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.3.standing",
+     "op": "<=",
+     "value": 255
+    },
+    {
+     "var": "race.13.f0e",
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
      "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
      "op": "<=",
      "value": 18
     }
    ],
    "effects": [
     {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
      "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
     }
    ]
   },
@@ -7155,176 +5098,46 @@
    "when": [
     {
      "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
      "op": ">=",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
+     "value": 255
     },
     {
      "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
+     "op": ">=",
      "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 13
+     "value": 19
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 24
     }
    ],
    "effects": [
     {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
      "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
     }
    ]
   },
@@ -7332,113 +5145,46 @@
    "when": [
     {
      "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
+     "op": ">=",
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
+     "value": 255
     },
     {
      "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
+     "op": ">=",
+     "value": 1
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 13
+     "value": 25
+    },
+    {
+     "var": "race.13.standing",
+     "op": "<=",
+     "value": 30
     }
    ],
    "effects": [
     {
+     "var": "race.13.contacts",
+     "add": 1
+    },
+    {
+     "var": "dignee_talk.a",
+     "set": 0
+    },
+    {
      "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "add": -6
+    },
+    {
+     "var": "race.13.f0e",
+     "set": 0
     }
    ]
   },
@@ -7446,833 +5192,37 @@
    "when": [
     {
      "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m1",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 13
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 3
+     "op": ">=",
+     "value": 128
     },
     {
      "var": "race.3.standing",
      "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
+     "value": 255
     },
     {
      "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
+     "op": ">=",
      "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
     },
     {
      "var": "race.13.standing",
      "op": ">=",
-     "value": 19
+     "value": 31
     }
    ],
    "effects": [
     {
-     "var": "race.13.standing",
-     "add": -6
+     "var": "race.13.contacts",
+     "add": 1
     },
     {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
+     "var": "dignee_talk.a",
      "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
     },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "effects": [
     {
      "var": "race.13.standing",
      "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 2
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 3
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 1
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 2
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": "<=",
-     "value": 18
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": ">=",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
-    },
-    {
-     "var": "race.13.f0e",
-     "set": 0
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.3.standing",
-     "op": "<",
-     "value": 19
-    },
-    {
-     "var": "race.13.f0e",
-     "op": "!=",
-     "value": 0
-    },
-    {
-     "var": "race.13.standing.band6m7",
-     "op": "==",
-     "value": 0
-    },
-    {
-     "var": "race.3.standing",
-     "op": ">",
-     "value": 18
-    },
-    {
-     "var": "race.13.standing",
-     "op": "<",
-     "value": 19
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.13.standing",
-     "add": -6
-    },
-    {
-     "var": "race.13.standing",
-     "clamp": [
-      1,
-      24
-     ]
     },
     {
      "var": "race.13.f0e",

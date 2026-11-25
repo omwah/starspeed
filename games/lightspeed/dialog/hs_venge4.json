@@ -73,6 +73,61 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -128,6 +183,61 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.7",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s8"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -163,7 +273,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -208,7 +368,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -248,7 +453,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -313,6 +558,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -348,7 +643,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -393,7 +738,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -433,7 +823,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -498,6 +928,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -533,7 +1013,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -578,7 +1108,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -618,7 +1193,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -683,6 +1298,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -718,7 +1383,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -763,7 +1478,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -803,7 +1563,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -963,7 +1763,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1008,7 +1808,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1048,7 +1848,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1148,7 +1948,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1193,7 +1993,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1233,7 +2033,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1333,7 +2133,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1378,7 +2178,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1418,7 +2218,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1518,7 +2318,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1563,7 +2363,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1603,7 +2403,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1656,6 +2456,61 @@
      "var": "row.15.7",
      "op": "<",
      "value": 1
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.7",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
     }
    ],
    "state": "s1"
@@ -1728,6 +2583,61 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.7",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s8"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -1763,7 +2673,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1808,7 +2768,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1848,7 +2853,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1913,6 +2958,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -1948,7 +3043,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -1993,7 +3138,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2033,7 +3223,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2098,6 +3328,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s33"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -2133,7 +3413,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2178,7 +3508,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2218,7 +3593,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2283,6 +3698,56 @@
      "value": 1
     },
     {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s33"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
      "var": "race.17.standing",
      "op": "<",
      "value": 1
@@ -2318,7 +3783,57 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2363,7 +3878,52 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2403,7 +3963,47 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2563,7 +4163,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2608,7 +4208,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2648,7 +4248,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2748,7 +4348,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2793,7 +4393,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2833,7 +4433,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -2865,191 +4465,6 @@
     {
      "var": "race.17.f0e",
      "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s33"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": "==",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
      "value": 1
     },
     {
@@ -3099,6 +4514,191 @@
     },
     {
      "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32_pick"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_vorticella",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_broodmasters",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.vow_acari",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s33"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
      "op": ">=",
      "value": 1
     },
@@ -3118,7 +4718,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3163,7 +4763,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3203,7 +4803,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3225,7 +4825,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3290,7 +4890,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3355,7 +4955,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3393,7 +4993,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3415,7 +5015,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3448,7 +5048,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3470,7 +5070,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3498,7 +5098,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3520,7 +5120,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3580,7 +5180,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3618,7 +5218,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3640,7 +5240,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3673,7 +5273,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3695,7 +5295,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3723,7 +5323,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3745,7 +5345,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3805,7 +5405,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3843,7 +5443,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3865,7 +5465,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3898,7 +5498,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3920,7 +5520,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -3948,7 +5548,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -3970,7 +5570,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -4030,7 +5630,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -4068,7 +5668,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -4090,7 +5690,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -4123,7 +5723,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -4145,7 +5745,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -4173,892 +5773,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.7",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.7",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s8"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5080,7 +5795,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5145,7 +5860,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5210,7 +5925,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5248,7 +5963,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5270,7 +5985,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5303,7 +6018,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5325,7 +6040,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5353,7 +6068,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5375,7 +6090,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5435,7 +6150,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5473,7 +6188,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5495,7 +6210,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5528,7 +6243,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5550,7 +6265,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5578,7 +6293,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5600,7 +6315,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5660,7 +6375,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5698,7 +6413,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5720,7 +6435,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5753,7 +6468,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5775,7 +6490,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5803,7 +6518,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5825,7 +6540,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5885,7 +6600,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5923,7 +6638,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -5945,7 +6660,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -5978,7 +6693,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -6000,7 +6715,7 @@
     {
      "var": "race.17.standing",
      "op": "<",
-     "value": 127
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -6028,892 +6743,7 @@
      "value": 1
     }
    ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.7",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s1"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.7",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s8"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s5"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s33"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s33"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
+   "state": "s32_pick"
   },
   {
    "when": [
@@ -6966,6 +6796,36 @@
      "var": "race.17.standing",
      "op": "<",
      "value": 2
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "row.15.13",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
     }
    ],
    "state": "s7"
@@ -7066,6 +6926,36 @@
      "var": "race.17.standing",
      "op": "<",
      "value": 2
+    }
+   ],
+   "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "row.15.13",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
     }
    ],
    "state": "s7"
@@ -7195,6 +7085,36 @@
     {
      "var": "race.17.standing",
      "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "row.15.13",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
      "value": 2
     },
     {
@@ -7266,6 +7186,36 @@
      "var": "race.17.standing",
      "op": "<",
      "value": 2
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "row.15.13",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 128
     }
    ],
    "state": "s6"
@@ -16798,16 +16748,6 @@
     }
    ]
   },
-  "s94_c0": {
-   "switch": [
-    {
-     "target": "s94"
-    }
-   ],
-   "actions": [
-    "undecoded:s94_c0"
-   ]
-  },
   "s94_c4": {
    "node": 17,
    "entry": 1,
@@ -16856,11 +16796,6 @@
     {
      "when": [
       {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
        "var": "systems.free.10",
        "op": "==",
        "value": 0
@@ -16869,132 +16804,27 @@
        "var": "systems.free.24",
        "op": "==",
        "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
       }
      ],
-     "target": "s94_c0"
+     "target": "s17"
     },
     {
      "when": [
       {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
+       "var": "rand.3",
        "op": "==",
        "value": 0
       }
      ],
-     "target": "s94_c0"
+     "target": "s17"
     },
     {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "==",
-       "value": 0
-      }
-     ],
-     "target": "s94_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "==",
-       "value": 0
-      }
-     ],
-     "target": "s94_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "!=",
-       "value": 0
-      }
-     ],
-     "target": "s94_c4"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "!=",
-       "value": 0
-      }
-     ],
-     "target": "s94_c4"
-    },
-    {
-     "when": [
-      {
-       "var": "tune.hs_shared",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.10",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "!=",
-       "value": 0
-      }
-     ],
-     "target": "s94_c4"
-    },
-    {
-     "target": "s94_c4"
+     "target": "s18_c4"
     }
    ]
   },
@@ -17074,7 +16904,7 @@
      "when": [
       {
        "var": "systems.free.10",
-       "op": "!=",
+       "op": "==",
        "value": 0
       },
       {
@@ -17084,11 +16914,11 @@
       },
       {
        "var": "systems.free.25",
-       "op": "==",
+       "op": "!=",
        "value": 0
       }
      ],
-     "target": "s95_c0"
+     "target": "s22"
     },
     {
      "when": [
@@ -17108,67 +16938,7 @@
        "value": 0
       }
      ],
-     "target": "s95_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "systems.free.10",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.25",
-       "op": "==",
-       "value": 0
-      }
-     ],
-     "target": "s95_c0"
-    },
-    {
-     "when": [
-      {
-       "var": "systems.free.10",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.25",
-       "op": "!=",
-       "value": 0
-      }
-     ],
-     "target": "s95_c4"
-    },
-    {
-     "when": [
-      {
-       "var": "systems.free.10",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "systems.free.24",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "systems.free.25",
-       "op": "!=",
-       "value": 0
-      }
-     ],
-     "target": "s95_c4"
+     "target": "s23"
     },
     {
      "when": [
@@ -17188,10 +16958,87 @@
        "value": 0
       }
      ],
-     "target": "s95_c4"
+     "target": "s24"
     },
     {
-     "target": "s95_c4"
+     "when": [
+      {
+       "var": "systems.free.10",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s25"
+    },
+    {
+     "when": [
+      {
+       "var": "systems.free.10",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s26"
+    },
+    {
+     "when": [
+      {
+       "var": "systems.free.10",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s27"
+    },
+    {
+     "when": [
+      {
+       "var": "systems.free.10",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s28"
     }
    ]
   },
@@ -17224,13 +17071,111 @@
   },
   "s99": {
    "end": true
+  },
+  "s32_pick": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.17.vow_vorticella",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.10",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s32"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.vow_broodmasters",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s32"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.vow_acari",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s32"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.vow_vorticella",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.10",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s29"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.vow_broodmasters",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.24",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s30"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.vow_acari",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "systems.free.25",
+       "op": "!=",
+       "value": 0
+      }
+     ],
+     "target": "s31"
+    },
+    {
+     "target": "s32"
+    }
+   ]
   }
  },
  "world_inputs": [
   "systems.free.1",
   "systems.free.10",
   "systems.free.24",
-  "systems.free.25"
+  "systems.free.25",
+  "rand.3"
  ],
  "init": [
   {
