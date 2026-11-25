@@ -179,6 +179,9 @@ void campaign::load_trade_page(const content::game_content& content) {
     const auto buttons = words("trade.ui.buttons");
     for (std::size_t i = 0; i + 4 < buttons.size(); i += 5)
         a.buttons.push_back({{buttons[i], buttons[i + 1], buttons[i + 2], buttons[i + 3]}, buttons[i + 4]});
+    const auto hits = words("trade.ui.resource_hits");
+    for (std::size_t i = 0; i + 4 < hits.size(); i += 5)
+        a.resource_hits.push_back({{hits[i], hits[i + 1], hits[i + 2], hits[i + 3]}, hits[i + 4]});
     a.left_slots = cuts("trade.ui.left_slots");
     a.right_slots = cuts("trade.ui.right_slots");
     a.offer_slots = places("trade.ui.offer_slots");

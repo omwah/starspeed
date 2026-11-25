@@ -519,10 +519,16 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     clamp_offset(right_offset_, right.size());
     const int px = ctx.input.pointer_x(), py = ctx.input.pointer_y();
     const bool moved = ctx.input.pointer_dx() != 0 || ctx.input.pointer_dy() != 0;
-    hover_left_ = resources_ ? resource_row_at(page_->data().left_resource_slots, px, py)
-                             : row_at(page_->data().left_slots, px, py);
-    hover_right_ = resources_ ? resource_row_at(page_->data().right_resource_slots, px, py)
-                              : row_at(page_->data().right_slots, px, py);
+    // (The resources page tests the original's table of fourteen click areas: the rows of the left list are the seventh to tenth,
+    // the right list's the eleventh to fourteenth; the last of them starts a pixel earlier than the others.)
+    const int area = resources_ && !page_->data().resource_hits.empty() ? trade_page::button_hit(page_->data().resource_hits, 14, px, py) : -1;
+    const bool areas = resources_ && !page_->data().resource_hits.empty();
+    hover_left_ = areas ? (area >= 6 && area < 10 ? area - 6 : -1)
+                        : resources_ ? resource_row_at(page_->data().left_resource_slots, px, py)
+                                     : row_at(page_->data().left_slots, px, py);
+    hover_right_ = areas ? (area >= 10 && area < 14 ? area - 10 : -1)
+                         : resources_ ? resource_row_at(page_->data().right_resource_slots, px, py)
+                                      : row_at(page_->data().right_slots, px, py);
     if (moved)
         keyed_ = false;
     if (--box_wait_ <= 0)

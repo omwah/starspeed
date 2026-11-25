@@ -609,6 +609,12 @@ count = 1
 stride = 0xDC
 
 [[blob_table]]
+id = "trade.ui.resource_hits"
+offset = 0x749A
+count = 1
+stride = 0x8C
+
+[[blob_table]]
 id = "trade.ui.left_slots"
 offset = 0x7526
 count = 1

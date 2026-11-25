@@ -46,6 +46,7 @@ public:
         std::vector<cut> item_cuts;    ///< where each picture is cut from the sheet
         std::vector<int> item_picture; ///< which picture each item has
         std::vector<button> buttons;
+        std::vector<button> resource_hits;   ///< the resources page's 14 click areas: six for its buttons, then the four rows of each list
         std::vector<cut> left_slots, right_slots; ///< the lists' rows (corners)
         std::vector<place> offer_slots, request_slots;
         std::vector<place> left_resource_slots, right_resource_slots, offer_resource_slots,
