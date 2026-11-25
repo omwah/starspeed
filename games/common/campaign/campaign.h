@@ -34,10 +34,6 @@
 #include <memory>
 #include <optional>
 
-namespace starspeed::games::hyperspeed {
-class hyperspeed_extension;
-}
-
 namespace starspeed::games::common {
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
@@ -52,6 +48,20 @@ public:
     const content::font& font() const { return font_; }
     const content::string_table& strings() const { return strings_; }
     entt::registry& world() { return world_; }
+    const entt::registry& world() const { return world_; }
+    // What a game's extension reads of the campaign's state.
+    const vfs::vfs& files() const { return *files_; }
+    const std::vector<std::string>& ending_program_words() const { return ending_program_words_; }
+    std::uint64_t ticks() const { return ticks_; }
+    /// Builds the ending's screen for a page (a game's extension decides the page).
+    std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
+    int current_cluster() const { return current_cluster_; }
+    const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
+    const std::vector<std::string>& status_words() const { return status_words_; }
+    const std::vector<std::string>& congratulation() const { return congratulation_; }
+    const std::vector<int>& status_goals() const { return status_goals_; }
+    const std::vector<int>& status_divisors() const { return status_divisors_; }
+    const combat::ship_systems& player_ship() const { return player_ship_; }
     /// A conversation's world change (the action `event:<spec>` of its graph).
     void apply_event(const std::string& spec);
     /// What the original's trading page is drawn from (null when the program has none of it).
@@ -166,7 +176,6 @@ private:
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
-    std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
@@ -175,7 +184,6 @@ private:
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::unique_ptr<ui::screen> make_status_page();
     std::shared_ptr<const game_extension> ext_;
-    friend class hyperspeed::hyperspeed_extension;
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;

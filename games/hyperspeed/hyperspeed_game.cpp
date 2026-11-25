@@ -219,8 +219,8 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
     auto fights = common::campaign::load(files, save_dir);
     if (fights) {
-        g->fights_ = std::move(*fights);
-        g->fights_->set_extension(std::make_shared<const hyperspeed_extension>());
+        g->campaign_ = std::move(*fights);
+        g->campaign_->set_extension(std::make_shared<const hyperspeed_extension>());
     }
     else if (std::getenv("STARSPEED_DEBUG"))
         std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());
@@ -469,7 +469,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
     screens::cockpit_menu_screen::assets a;
-    if (!fights_ || pages_.size() < 7 || !menu_assets(a))
+    if (!campaign_ || pages_.size() < 7 || !menu_assets(a))
         return nullptr;
     const auto& words = pages_[6];
     std::vector<screens::cockpit_menu_screen::item> items;
@@ -477,7 +477,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
         items.push_back({*it, true});
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
-            auto fight = fights_->make_practice(static_cast<int>(i) + 2);
+            auto fight = campaign_->make_practice(static_cast<int>(i) + 2);
             return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
         });
     menu->set_back(ui::screen_action::pop());
@@ -486,7 +486,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
     screens::cockpit_menu_screen::assets a;
-    if (!fights_ || pages_.size() < 8 || !menu_assets(a))
+    if (!campaign_ || pages_.size() < 8 || !menu_assets(a))
         return nullptr;
     const auto& words = pages_[7];
     std::vector<screens::cockpit_menu_screen::item> items;
@@ -496,7 +496,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
             // (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
             constexpr int cluster_of_choice[] = {1, 2, 4, 3};
-            auto chart = fights_->begin_new_game(i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
+            auto chart = campaign_->begin_new_game(i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
             return chart ? ui::screen_action::replace(std::move(chart)) : ui::screen_action::none();
         });
     menu->set_back(ui::screen_action::pop());
@@ -515,18 +515,18 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
     if (items.size() >= 4)
         items[3].enabled = ships;
     if (items.size() >= 3)
-        items[2].enabled = fights_ && pages_.size() > 6;
+        items[2].enabled = campaign_ && pages_.size() > 6;
     if (items.size() >= 1)
-        items[0].enabled = fights_ && pages_.size() > 7;
+        items[0].enabled = campaign_ && pages_.size() > 7;
     if (items.size() >= 2)
-        items[1].enabled = fights_ != nullptr;
+        items[1].enabled = campaign_ != nullptr;
     return std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = make_ship_view())
                     return ui::screen_action::push(std::move(view));
             if (i == 1)
-                if (auto dialog = fights_->make_file_dialog(false))
+                if (auto dialog = campaign_->make_file_dialog(false))
                     return ui::screen_action::push(std::move(dialog));
             if (i == 0)
                 if (auto menu = make_cluster_menu())
