@@ -895,3 +895,16 @@ id = "world.emptied_mark"
 offset = 0x7F7A
 count = 1
 stride = 1
+
+# The first system as a conversation makes it a colony of the seventeenth race: its name (NUL-ended) and its mark.
+[[blob_table]]
+id = "world.founded_name"
+offset = 0x553A
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "world.founded_mark"
+offset = 0x7F8B
+count = 1
+stride = 1

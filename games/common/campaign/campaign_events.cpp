@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
@@ -473,7 +474,50 @@ void campaign::apply_event(const std::string& spec) {
     const auto colon = spec.find(':');
     const int number = std::atoi(spec.c_str());
     const int argument = colon == std::string::npos ? 0 : std::atoi(spec.c_str() + colon + 1);
+    auto player_vars = [this]() -> variables* {
+        for (const auto p : world_.view<player_tag, variables>())
+            return &world_.get<variables>(p);
+        return nullptr;
+    };
     switch (number) {
+    case 0:
+        if (auto* v = player_vars())
+            break_a_control(*v, rng_);
+        break;
+    case 1:
+        if (auto* v = player_vars())
+            mend_the_controls(*v);
+        break;
+    case 3:
+        if (auto* v = player_vars())
+            raise_the_counter(*v);
+        break;
+    case 4: {
+        std::vector<std::pair<std::uint16_t, entt::entity>> order;
+        for (const auto e : world_.view<star_system_info>())
+            order.emplace_back(world_.get<star_system_info>(e).index, e);
+        std::sort(order.begin(), order.end());
+        std::vector<std::array<std::int16_t, 3>> places;
+        for (const auto& [index, e] : order) {
+            const auto& s = world_.get<star_system_info>(e);
+            places.push_back({s.x, s.y, s.z});
+        }
+        const auto put = random_ship_place(places, rng_);
+        if (places.empty())
+            break;
+        for (const auto p : world_.view<player_tag, location>())
+            world_.get<location>(p).system = order[static_cast<std::size_t>(put.system)].second;
+        ship_adrift_ = true;
+        space_position_ = put.at;
+        break;
+    }
+    case 5:
+        for (const auto e : world_.view<star_system_info>())
+            if (world_.get<star_system_info>(e).index == 0) {
+                found_system(world_.get<star_system_info>(e), founded_);
+                break;
+            }
+        break;
     case 2:
         give_up_systems(world_, argument, emptied_);
         break;
