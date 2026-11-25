@@ -91,7 +91,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
               assets_.hyperspeed}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
-    world_.damage_unit = 0xC0;
+    world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
     if (assets_.hyperspeed)
         world_.second_peaceful_race = 20;
     ship_ = assets_.ship;

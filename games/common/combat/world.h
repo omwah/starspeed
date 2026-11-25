@@ -9,6 +9,10 @@
 
 namespace starspeed::games::combat {
 
+/// How much damage breaks one point of the player's ship (see `world::damage_unit`): in the first cluster it starts
+/// at 192 and comes down to 64 as the expedition's time (`score`) goes by; from the second cluster on it is 64.
+std::int16_t player_damage_unit(int cluster, std::int64_t score);
+
 /// Things that happen during a frame that the screen may want to show or play.
 struct event {
     enum class kind {

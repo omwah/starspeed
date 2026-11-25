@@ -169,6 +169,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             return emergency_spindrive(ship, missiles, rng);
         };
         a.empty = empty;
+        for (const auto e : world_.view<variables>())
+            a.damage_unit = combat::player_damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
         if (drive_frames_ > 0) {
             a.drive_frames = drive_frames_;
             a.after_drive = [next = std::move(drive_next_)]() mutable { return std::move(*next); };

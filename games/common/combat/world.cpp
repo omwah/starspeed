@@ -512,10 +512,23 @@ void world::fire_bolt(int index, int side, int range, std::int16_t damage, std::
     emit(event::kind::sound, 3);
 }
 
+std::int16_t player_damage_unit(int cluster, std::int64_t score) {
+    if (cluster >= 2)
+        return 0x40;
+    // (The time as the original holds it: 32 bits, of which a negative one counts by its low half as it stands.)
+    const auto whole = static_cast<std::int32_t>(score);
+    auto t = static_cast<std::uint16_t>(whole);
+    if (whole >= 0 && whole > 0x1555)
+        t = 0x1555;
+    const auto three_quarters = static_cast<std::uint16_t>(t - (static_cast<std::int16_t>(t) >> 2));
+    return static_cast<std::int16_t>(0xC0 - (static_cast<std::int16_t>(three_quarters) >> 5));
+}
+
 void world::hit_player(std::int16_t damage, std::int16_t from) {
     emit(event::kind::player_struck, damage);
     const auto roll = static_cast<std::uint8_t>(env_.rng->next15());
-    const int shield = (from < 0 ? -from : from) < 0x4000 ? shield_front : shield_back;
+    // (The size of the angle in 16 bits, as the original takes it: dead astern, -0x8000, counts as ahead.)
+    const int shield = w(from < 0 ? -from : from) < 0x4000 ? shield_front : shield_back;
     if (shield > (roll & 7))
         return; // the shields took it
     auto& p = objects[0];

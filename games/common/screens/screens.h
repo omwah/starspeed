@@ -361,6 +361,7 @@ public:
         /// How much fuel the ship has (the gauge on the right panel; 500 is a full tank).
         int fuel = 500;
         int missiles = 10; ///< in the ship's store (one for every kind)
+        int damage_unit = 0xC0; ///< damage to a point of the ship (see `combat::player_damage_unit`)
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
         /// across the top and the missile's own instruments below.
         std::shared_ptr<const content::image> missile_panel;
