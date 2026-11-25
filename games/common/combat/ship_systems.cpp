@@ -34,6 +34,25 @@ ship_systems::ship_systems(std::span<const std::uint8_t> fitting,
     refresh();
 }
 
+ship_systems ship_systems::gifted(std::span<const std::uint8_t> table) {
+    ship_systems s;
+    for (int g = 0; g < group_count; ++g)
+        for (int i = 0; i < group_size[static_cast<std::size_t>(g)]; ++i) {
+            s.at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].fitted + i)) = 1;
+            s.at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].stamp + i)) = 0;
+        }
+    for (int i = 0; i < 4; ++i)
+        s.at(static_cast<std::uint16_t>(0x6 + i)) = 3;   // four places of the first group hold three each
+    s.at(0x4E) = 3;
+    s.at(0x76) = 2;
+    s.kind_counts = {9, 4, 10, 4, 4, 8, 8, 6, 1, 1, 15};
+    s.armour() = 15;
+    for (std::size_t i = 0; i < pick_entries && i < table.size(); ++i)
+        s.picks[i] = table[i];
+    s.refresh();
+    return s;
+}
+
 std::uint8_t& ship_systems::fitted_at(int g, int i) {
     return at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].fitted + i));
 }

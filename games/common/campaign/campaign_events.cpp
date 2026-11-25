@@ -369,6 +369,19 @@ void campaign::arrival_events(entt::entity system) {
     }
 }
 
+void campaign::give_gift(int part) {
+    const auto player = ensure_player(world_);
+    if (part == 1) {
+        visit_home();
+    } else if (part == 2) {
+        // The gifted ship: every slot fitted, nothing in the hold.
+        player_ship_ = combat::ship_systems::gifted(new_ship_.picks);
+        auto& cargo = world_.get<trade::ship_cargo>(player);
+        cargo.goods.components.fill(0);
+        cargo.fuel = trade::full_fuel;
+    }
+}
+
 void campaign::visit_home() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);

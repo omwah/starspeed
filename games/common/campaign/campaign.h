@@ -205,6 +205,8 @@ private:
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();
+    /// One of the three parts of the Stentors' gift (1: the home visit's refit, 2: the gifted ship with an empty hold, 3: the flight state, not modelled).
+    void give_gift(int part);
     int live_worlds(int race) const;
     void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
