@@ -215,6 +215,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 apply_event(action.substr(6));
                 return nullptr;
             }
+            if (action.starts_with("draw:rand.")) {
+                // A state that draws afresh each time it is entered (the original's routine draws again when it comes back to it).
+                const std::string name = action.substr(5);
+                vars[name] = static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
+                return nullptr;
+            }
             if (action == "pick_named_race") {
                 pick_named_race(vars);
                 return nullptr;
