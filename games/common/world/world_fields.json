@@ -16,6 +16,50 @@
         "8": "treaty",
         "10": "met",
         "0": "stage"
+      },
+      "by_index": {
+        "5": {
+          "9": "told_cicisbeo_of_fel"
+        },
+        "10": {
+          "13": "circuit_chosen",
+          "16": "order_choice"
+        },
+        "12": {
+          "17": "boast_heard",
+          "18": "opposed"
+        },
+        "16": {
+          "15": "blessed"
+        },
+        "17": {
+          "15": "vow_vorticella",
+          "16": "vow_broodmasters",
+          "17": "vow_acari",
+          "19": "on_probation",
+          "21": "vow_automata",
+          "22": "vow_vorc",
+          "23": "vow_zor"
+        },
+        "22": {
+          "16": "scout_asked"
+        },
+        "25": {
+          "13": "sacrificed"
+        },
+        "26": {
+          "14": "ship_in_museum"
+        },
+        "20": {
+          "17": "task_0",
+          "18": "task_1",
+          "19": "task_2"
+        },
+        "29": {
+          "17": "order_given",
+          "18": "order_target",
+          "25": "order_result"
+        }
       }
     },
     {

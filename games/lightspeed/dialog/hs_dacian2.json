@@ -3680,7 +3680,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     }
    ],
@@ -8111,7 +8111,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8183,7 +8183,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8276,44 +8276,6 @@
      "var": "systems.free.2",
      "op": "==",
      "value": 2
-    },
-    {
-     "var": "systems.free.12",
-     "op": "==",
-     "value": 3
-    }
-   ],
-   "effects": [
-    {
-     "var": "race.12.contacts",
-     "set": 1
-    },
-    {
-     "var": "race.12.f11",
-     "set": 1
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.12.f0d",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.12.standing",
-     "op": "<",
-     "value": 7
-    },
-    {
-     "var": "systems.free.2",
-     "op": ">=",
-     "value": 3
     },
     {
      "var": "systems.free.12",
@@ -8327,6 +8289,44 @@
      "set": 1
     },
     {
+     "var": "race.12.boast_heard",
+     "set": 1
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 7
+    },
+    {
+     "var": "systems.free.2",
+     "op": ">=",
+     "value": 3
+    },
+    {
+     "var": "systems.free.12",
+     "op": "==",
+     "value": 3
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.12.contacts",
+     "set": 1
+    },
+    {
      "var": "tune.hs_shared",
      "set": 1
     }
@@ -8366,7 +8366,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8482,7 +8482,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8593,7 +8593,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8670,7 +8670,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8791,7 +8791,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -8936,7 +8936,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -9018,7 +9018,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -9139,7 +9139,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -9284,7 +9284,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -9400,7 +9400,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -9521,7 +9521,7 @@
      "set": 1
     },
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {

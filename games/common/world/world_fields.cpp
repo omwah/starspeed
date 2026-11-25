@@ -17,6 +17,7 @@ struct region {
     std::string prefix;
     unsigned base = 0, stride = 1, first = 0, count = 0;
     std::map<unsigned, std::string> fields;
+    std::map<unsigned, std::map<unsigned, std::string>> by_index; ///< fields a single index (a race) names for itself
     bool array = false; ///< one byte (or word) per index: the name is `prefix.index`
 };
 
@@ -42,6 +43,9 @@ const layout& the_layout() {
             g.array = r.value("array", false);
             for (const auto& [k, v] : r.value("fields", nlohmann::json::object()).items())
                 g.fields[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
+            for (const auto& [i, fields] : r.value("by_index", nlohmann::json::object()).items())
+                for (const auto& [k, v] : fields.items())
+                    g.by_index[static_cast<unsigned>(std::stoul(i))][static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
             out.regions.push_back(std::move(g));
         }
         for (const auto& [k, v] : doc.value("names", nlohmann::json::object()).items()) {
@@ -72,7 +76,10 @@ std::string variable_name(unsigned address) {
         if (r.array)
             return r.prefix + "." + std::to_string(r.first + index);
         std::string field;
-        if (const auto f = r.fields.find(offset); f != r.fields.end()) {
+        const auto own = r.by_index.find(r.first + index);
+        if (own != r.by_index.end() && own->second.contains(offset)) {
+            field = own->second.at(offset);
+        } else if (const auto f = r.fields.find(offset); f != r.fields.end()) {
             field = f->second;
         } else if (r.fields.empty()) {
             field = std::to_string(offset);
@@ -130,8 +137,12 @@ std::optional<unsigned> variable_address(std::string_view name) {
         const auto field = std::string(rest.substr(dot + 1));
         unsigned offset = 0;
         bool found = false;
+        if (const auto own = r.by_index.find(index); own != r.by_index.end())
+            for (const auto& [o, f] : own->second)
+                if (f == field)
+                    offset = o, found = true;
         for (const auto& [o, f] : r.fields)
-            if (f == field)
+            if (!found && f == field)
                 offset = o, found = true;
         if (!found) {
             if (r.fields.empty()) {

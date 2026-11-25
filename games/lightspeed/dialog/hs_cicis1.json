@@ -1043,7 +1043,7 @@
     {
      "when": [
       {
-       "var": "race.5.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }
@@ -1140,7 +1140,7 @@
      "target": "s9",
      "effects": [
       {
-       "var": "race.5.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
        "set": 1
       },
       {
@@ -1701,7 +1701,7 @@
     {
      "when": [
       {
-       "var": "race.5.f09",
+       "var": "race.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }

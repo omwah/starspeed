@@ -3981,7 +3981,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 1
     },
     {
@@ -6103,7 +6103,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6153,7 +6153,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6203,7 +6203,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6253,7 +6253,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6303,7 +6303,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6343,7 +6343,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6393,7 +6393,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6443,7 +6443,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6493,7 +6493,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6543,7 +6543,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6578,7 +6578,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6623,7 +6623,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6668,7 +6668,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6713,7 +6713,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6758,7 +6758,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6788,7 +6788,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6828,7 +6828,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6868,7 +6868,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6908,7 +6908,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6948,7 +6948,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -6973,7 +6973,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -7008,7 +7008,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -7043,7 +7043,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -7078,7 +7078,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]
@@ -7113,7 +7113,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.f11",
+     "var": "race.12.boast_heard",
      "set": 0
     }
    ]

@@ -322,7 +322,7 @@
      "set": 1
     },
     {
-     "var": "race.25.f0d",
+     "var": "race.25.sacrificed",
      "set": 1
     },
     {
@@ -543,7 +543,7 @@
        "value": 0
       },
       {
-       "var": "race.25.f0d",
+       "var": "race.25.sacrificed",
        "op": "<=",
        "value": 0
       }
@@ -558,7 +558,7 @@
        "value": 0
       },
       {
-       "var": "race.25.f0d",
+       "var": "race.25.sacrificed",
        "op": "<=",
        "value": 0
       }
@@ -573,7 +573,7 @@
        "value": 0
       },
       {
-       "var": "race.25.f0d",
+       "var": "race.25.sacrificed",
        "op": ">=",
        "value": 1
       }

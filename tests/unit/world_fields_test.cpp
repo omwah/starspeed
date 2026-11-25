@@ -39,3 +39,9 @@ TEST(world_fields, what_the_original_s_code_shows_is_named) {
     EXPECT_EQ(variable_address("hs_prize.3"), 0x0u + 0x217 + 3);
     EXPECT_EQ(variable_name(record_address(9, 0)), "race.9.stage");
 }
+
+TEST(world_fields, a_race_can_name_a_field_for_itself) {
+    EXPECT_EQ(variable_name(record_address(17, 0x0F)), "race.17.vow_vorticella");
+    EXPECT_EQ(variable_address("race.17.vow_vorticella"), record_address(17, 0x0F));
+    EXPECT_EQ(variable_name(record_address(18, 0x0F)), "race.18.f0f"); // another race's byte keeps its place name
+}

@@ -336,12 +336,12 @@ TEST(conversation_runner, clamp_effects_keep_a_variable_in_range) {
 TEST(dialog_conversation, insert_race_names_the_variable_that_holds_the_race_for_each_node) {
     const auto c = parse_conversation(json::parse(R"({
       "bin": "x.bin",
-      "insert_race": { "13": "race.29.f12", "7": "race.29.f16" },
+      "insert_race": { "13": "race.29.order_target", "7": "race.29.f16" },
       "start": [ { "state": "a" } ],
       "states": { "a": { "end": true } }
     })"));
     ASSERT_TRUE(c) << (c ? "" : c.error().message);
-    EXPECT_EQ(c->insert_race.at(13), "race.29.f12");
+    EXPECT_EQ(c->insert_race.at(13), "race.29.order_target");
     EXPECT_EQ(c->insert_race.at(7), "race.29.f16");
     EXPECT_FALSE(parse_conversation(json::parse(R"({"bin":"x.bin","insert_race":{"1":3},"start":[{"state":"a"}],"states":{"a":{"end":true}}})")));
 }

@@ -82,12 +82,12 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     // The stage the conversations read.
     if (r.get("race.3.treaty") != 0) {
         r.ds("conversation_stage", 1);
-    } else if ((r.get("race.5.encounters") != 0 || r.get("race.5.contacts") != 0) && r.get("race.5.f09") == 0) {
+    } else if ((r.get("race.5.encounters") != 0 || r.get("race.5.contacts") != 0) && r.get("race.5.told_cicisbeo_of_fel") == 0) {
         r.ds("conversation_stage", 5);
-    } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") == 1 || (r.get("race.7.fights_1") + r.get("race.7.fights_0") == 1 && r.get("race.5.f09") != 0)) {
+    } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") == 1 || (r.get("race.7.fights_1") + r.get("race.7.fights_0") == 1 && r.get("race.5.told_cicisbeo_of_fel") != 0)) {
         r.ds("conversation_stage", 3);
     } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") != 1 && r.get("race.7.fights_1") + r.get("race.7.fights_0") != 1) {
-        if (r.get("race.5.f09") != 0)
+        if (r.get("race.5.told_cicisbeo_of_fel") != 0)
             r.ds("conversation_stage", 4);
     } else {
         r.ds("conversation_stage", 2);

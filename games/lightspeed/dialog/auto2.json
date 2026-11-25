@@ -8,7 +8,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
@@ -23,7 +23,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
@@ -38,7 +38,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -58,7 +58,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -78,7 +78,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -98,7 +98,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -180,7 +180,7 @@
        "set": 1
       },
       {
-       "var": "race.10.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
@@ -232,7 +232,7 @@
        "set": 1
       },
       {
-       "var": "race.10.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
@@ -370,7 +370,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
@@ -418,7 +418,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.f0d",
+       "var": "race.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1519,7 +1519,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
@@ -1539,7 +1539,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "!=",
      "value": 0
     },
@@ -1559,7 +1559,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -1584,7 +1584,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -1609,7 +1609,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },
@@ -1634,7 +1634,7 @@
   {
    "when": [
     {
-     "var": "race.10.f0d",
+     "var": "race.10.circuit_chosen",
      "op": "==",
      "value": 0
     },

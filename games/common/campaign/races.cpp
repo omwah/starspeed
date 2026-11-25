@@ -95,17 +95,17 @@ void cicis_stage(race_bytes& b) {
         b.set("cicis_stage", 1);
         return;
     }
-    if ((b.get("race.5.encounters") != 0 || b.get("race.5.contacts") != 0) && b.get("race.5.f09") == 0) {
+    if ((b.get("race.5.encounters") != 0 || b.get("race.5.contacts") != 0) && b.get("race.5.told_cicisbeo_of_fel") == 0) {
         b.set("cicis_stage", 5);
         return;
     }
     const int didin = b.get("race.4.fights_0") + b.get("race.4.fights_1"), stentor = b.get("race.7.fights_0") + b.get("race.7.fights_1");
-    if (didin == 1 || (stentor == 1 && b.get("race.5.f09") != 0)) {
+    if (didin == 1 || (stentor == 1 && b.get("race.5.told_cicisbeo_of_fel") != 0)) {
         b.set("cicis_stage", 3);
         return;
     }
     if (didin != 1 && stentor != 1) {
-        if (b.get("race.5.f09") != 0)
+        if (b.get("race.5.told_cicisbeo_of_fel") != 0)
             b.set("cicis_stage", 4);
         return;
     }
@@ -210,7 +210,7 @@ bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, in
             add("escape_cost", -3);
         break;
     case 0:
-        add("race.12.standing", b.get("race.12.f11") == 0 ? -3 : 2);
+        add("race.12.standing", b.get("race.12.boast_heard") == 0 ? -3 : 2);
         if (base) {
             if (level == 0)
                 add("race.2.standing", 0xe);
