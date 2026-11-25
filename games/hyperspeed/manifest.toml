@@ -256,6 +256,13 @@ offset = 0x9292
 count = 1
 stride = 0x3C
 
+# The Trajan's three kinds of ship: four top speeds, four turn rates, three hull strengths.
+[[blob_table]]
+id = "combat.trajan_stats"
+offset = 0x92DE
+count = 1
+stride = 0xE
+
 # The eight steps of the lights on the Vitagen's station.
 [[blob_table]]
 id = "combat.vitagen_lights"
