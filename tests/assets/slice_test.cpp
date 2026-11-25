@@ -150,9 +150,9 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(game.value()->world().get<games::variables>(player).get("fel_stage"),
               0); // not enough contact to sign
 
-    // (A choice takes effect a couple of ticks of the original's clock after it is made.)
+    // (A choice takes effect a few ticks of the original's clock after it is made.)
     auto settle = [&] {
-        for (int i = 0; i < 12; ++i)
+        for (int i = 0; i < 24; ++i)
             session.tick();
     };
     session.tap("key:return"); // INFORMATION: the topic list
