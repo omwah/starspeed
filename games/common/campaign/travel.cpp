@@ -1,5 +1,5 @@
 #include <algorithm>
-#include "games/lightspeed/travel.h"
+#include "games/common/campaign/travel.h"
 
 #include <cmath>
 #include <cstdint>

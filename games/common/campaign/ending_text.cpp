@@ -1,4 +1,4 @@
-#include "games/lightspeed/ending_text.h"
+#include "games/common/campaign/ending_text.h"
 
 namespace starspeed::games::lightspeed {
 

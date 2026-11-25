@@ -1,4 +1,4 @@
-#include "games/lightspeed/races.h"
+#include "games/common/campaign/races.h"
 
 #include <algorithm>
 #include <cstdio>

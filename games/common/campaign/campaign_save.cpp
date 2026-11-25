@@ -1,10 +1,10 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
-std::vector<std::string> lightspeed_game::saved_names() const {
+std::vector<std::string> campaign::saved_names() const {
     namespace fs = std::filesystem;
     auto lower = [](std::string text) {
         for (auto& c : text)
@@ -32,7 +32,7 @@ std::vector<std::string> lightspeed_game::saved_names() const {
 }
 
 // The file a name is read from: this game's own save, else a saved game of the original.
-std::filesystem::path lightspeed_game::save_file_named(const std::string& name) const {
+std::filesystem::path campaign::save_file_named(const std::string& name) const {
     namespace fs = std::filesystem;
     auto lower = [](std::string text) {
         for (auto& c : text)
@@ -55,9 +55,9 @@ std::filesystem::path lightspeed_game::save_file_named(const std::string& name) 
     return save_dir_ / (lower(name) + ".json");
 }
 
-core::result<void> lightspeed_game::save_game() { return save_to(save_path()); }
+core::result<void> campaign::save_game() { return save_to(save_path()); }
 
-core::result<void> lightspeed_game::save_to(const std::filesystem::path& file) {
+core::result<void> campaign::save_to(const std::filesystem::path& file) {
     save::save_header header;
     header.game = build_id_;
     header.tick = ticks_;
@@ -139,7 +139,7 @@ constexpr loose_field loose_fields[] = {
     {formats::original_save::unknown_f, 0x0, 2},
 };
 
-core::result<void> lightspeed_game::export_original_save(const std::filesystem::path& file) {
+core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
@@ -253,7 +253,7 @@ core::result<void> lightspeed_game::export_original_save(const std::filesystem::
 }
 
 core::result<std::unique_ptr<ui::screen>>
-lightspeed_game::import_original_save(const std::filesystem::path& file) {
+campaign::import_original_save(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     if (!in)
         return fail(errc::not_found, "cannot read " + file.string());
@@ -342,9 +342,9 @@ lightspeed_game::import_original_save(const std::filesystem::path& file) {
     return make_chart();
 }
 
-core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_game() { return load_from(save_path()); }
+core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }
 
-core::result<std::unique_ptr<ui::screen>> lightspeed_game::load_from(const std::filesystem::path& file) {
+core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesystem::path& file) {
     if (auto ext = file.extension().string(); ext == ".SAV" || ext == ".sav")
         return import_original_save(file);
     std::ifstream in(file, std::ios::binary);

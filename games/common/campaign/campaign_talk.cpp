@@ -1,10 +1,10 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
 /// systems owned by race A or B whose contact flag is still clear.
-void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation,
+void campaign::fill_world_inputs(const dialog::conversation& conversation,
                                         std::map<std::string, std::int64_t>& vars) {
     constexpr std::string_view prefix = "systems.free.";
     int drawn = -1;
@@ -121,7 +121,7 @@ void lightspeed_game::fill_world_inputs(const dialog::conversation& conversation
 
 // The original's translator display for a race: the terrain picture its system's record names, the
 // race's animation over it, the buttons' sprites and the two fonts.
-std::optional<screens::conversation_screen::translator> lightspeed_game::make_translator(int key, int kind) {
+std::optional<screens::conversation_screen::translator> campaign::make_translator(int key, int kind) {
     const auto scene = talk_scenes_.find(key);
     if (scene == talk_scenes_.end() || scene->second.empty())
         return std::nullopt;
@@ -163,7 +163,7 @@ std::optional<screens::conversation_screen::translator> lightspeed_game::make_tr
     return t;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kind) {
+std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     const int key = current_cluster_ * 100 + race;
     auto it = conversations_.find(key);
     auto bin = dialog_files_.find(key);
@@ -291,7 +291,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_conversation(int race, int kin
     return talk;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_trade(int race) {
+std::unique_ptr<ui::screen> campaign::make_trade(int race) {
     // A race's price row is indexed by its number less 2 (the first alien race is number 2).
     const int row = race - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())

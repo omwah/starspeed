@@ -1,11 +1,11 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
 // What the first cluster's races do as time passes (each stretch of a journey): the Broodmasters
 // come back to a system that has been taken (some time after any has been), and the Cicis, once
 // their standing is high, send a ship to find the player.
-void lightspeed_game::first_cluster_events(int time) {
+void campaign::first_cluster_events(int time) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     const auto in_file_order = systems_in_file_order(world_);
     auto live = [&](int race) {
@@ -56,7 +56,7 @@ void lightspeed_game::first_cluster_events(int time) {
 
 // The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
 // numbered 0, 1, 3, 9, 11, 13, 16 and 18), kept as the race's number less two.
-void lightspeed_game::pick_named_race(std::map<std::string, std::int64_t>& vars) {
+void campaign::pick_named_race(std::map<std::string, std::int64_t>& vars) {
     const auto in_file_order = systems_in_file_order(world_);
     if (in_file_order.empty())
         return;
@@ -75,7 +75,7 @@ void lightspeed_game::pick_named_race(std::map<std::string, std::int64_t>& vars)
     race_bytes(vars).set(0x0, named - 2);
 }
 
-int lightspeed_game::live_worlds(int race) const {
+int campaign::live_worlds(int race) const {
     int n = 0;
     for (const auto e : world_.view<star_system_info>()) {
         const auto& s = world_.get<star_system_info>(e);
@@ -87,7 +87,7 @@ int lightspeed_game::live_worlds(int race) const {
 // What the second cluster's races do as time passes: the Athdalde's homeworld moves to a new
 // system now and then (the old one is left a husk), the Broodmasters or the Dacians (whichever has
 // more worlds) settle a taken system again, and a race wiped out lets the other settle at once.
-void lightspeed_game::second_cluster_events() {
+void campaign::second_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
     const auto in_file_order = systems_in_file_order(world_);
@@ -209,7 +209,7 @@ void lightspeed_game::second_cluster_events() {
 // Hyperspeed's third cluster: the Athdalde's homeworld moves, as in the second cluster (here
 // leaving out the races 9, 20 and 1 as places to move to), the Automata (race 10, once the score is high) and
 // the Vorc (race 24, once the Vorc are known) settle a new world each some time after the last.
-void lightspeed_game::third_cluster_events() {
+void campaign::third_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     const auto in_file_order = systems_in_file_order(world_);
     const int count = static_cast<int>(in_file_order.size());
@@ -298,7 +298,7 @@ void lightspeed_game::third_cluster_events() {
 // Hyperspeed's fourth cluster: what the conversations ordered is carried out as time passes: the
 // first world of a race that is not taken is taken (its name becomes "FORMER " and what it was) when a
 // flag of the races' records says so.
-void lightspeed_game::fourth_cluster_events() {
+void campaign::fourth_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
     const auto in_file_order = systems_in_file_order(world_);
@@ -326,7 +326,7 @@ void lightspeed_game::fourth_cluster_events() {
 // What Hyperspeed does when a journey ends at a system: a ship carrying the trajans leaves them at a
 // taken or empty world (at the named world of the fourth cluster), which becomes theirs; and the races'
 // records note that the ship has come to the world they asked it to.
-void lightspeed_game::arrival_events(entt::entity system) {
+void campaign::arrival_events(entt::entity system) {
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system) || trajan_names_.size() < 3)
         return;
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
@@ -368,7 +368,7 @@ void lightspeed_game::arrival_events(entt::entity system) {
     }
 }
 
-void lightspeed_game::visit_home() {
+void campaign::visit_home() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
     cargo.fuel = trade::full_fuel;
@@ -383,7 +383,7 @@ void lightspeed_game::visit_home() {
 // The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
 // each refused for the reasons the original gives; the destination chosen is the ship's.
 
-screens::combat_screen::assets::navigation lightspeed_game::navigate_from_fight(
+screens::combat_screen::assets::navigation campaign::navigate_from_fight(
     const combat::ship_systems& ship, bool fighting) {
     auto go = std::make_shared<int>(0);
     auto chart = make_chart();
@@ -409,7 +409,7 @@ screens::combat_screen::assets::navigation lightspeed_game::navigate_from_fight(
     return {std::move(chart), go};
 }
 
-bool lightspeed_game::bring_pod_home() {
+bool campaign::bring_pod_home() {
     const auto player = ensure_player(world_);
     entt::entity home = entt::null;
     for (const auto e : world_.view<star_system_info>())
@@ -428,13 +428,13 @@ bool lightspeed_game::bring_pod_home() {
     return true;
 }
 
-std::string lightspeed_game::travel_words(std::size_t index) const {
+std::string campaign::travel_words(std::size_t index) const {
     return index < travel_text_.size() ? travel_text_[index] : std::string();
 }
 
 // The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
 // first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
-bool lightspeed_game::expedition_complete() const {
+bool campaign::expedition_complete() const {
     if (profile_.own_ending) {
         // Hyperspeed ends the game at the colony's site once the congratulation page has been read.
         bool read = false;

@@ -7,7 +7,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/ui/screen.h"
-#include "games/lightspeed/ending_text.h"
+#include "games/common/campaign/ending_text.h"
 
 #include <array>
 #include <cstdint>

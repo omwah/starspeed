@@ -3,7 +3,7 @@
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/combat/ship_systems.h"
-#include "games/lightspeed/lightspeed_game.h"
+#include "games/common/campaign/campaign.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"

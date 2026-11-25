@@ -2,13 +2,13 @@
 
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
 void hyperspeed_extension::race_events(std::map<std::string, std::int64_t>& vars) const { hyperspeed_race_events(vars); }
 
-hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const lightspeed_game& g) {
+hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campaign& g) {
     hyperspeed_ending_state out;
     auto& e = out.expedition;
     e.cluster = g.current_cluster_;
@@ -47,9 +47,9 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const lights
 }
 
 
-std::unique_ptr<ui::screen> hyperspeed_extension::ending(lightspeed_game& g) const { return ending_for(g, ending_state_of_world(g)); }
+std::unique_ptr<ui::screen> hyperspeed_extension::ending(campaign& g) const { return ending_for(g, ending_state_of_world(g)); }
 
-std::unique_ptr<ui::screen> hyperspeed_extension::ending_for(lightspeed_game& g, const hyperspeed_ending_state& state) const {
+std::unique_ptr<ui::screen> hyperspeed_extension::ending_for(campaign& g, const hyperspeed_ending_state& state) const {
     auto strings_file = g.files_->read("ending.bin");
     if (!strings_file)
         return nullptr;
@@ -63,7 +63,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::ending_for(lightspeed_game& g,
 }
 
 
-std::unique_ptr<ui::screen> hyperspeed_extension::status_page(lightspeed_game& g, screens::status_screen::assets a) const {
+std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, screens::status_screen::assets a) const {
     // Hyperspeed's page: 29 races (those that live in the cluster), the trade permit and the trajans
     // among what is carried, and the performance set against the cluster's own best.
     hyperspeed_expedition e;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "games/lightspeed/ending_report.h"
+#include "games/common/campaign/ending_report.h"
 
 #include <array>
 #include <cstdint>

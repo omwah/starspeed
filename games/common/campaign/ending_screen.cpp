@@ -1,4 +1,4 @@
-#include "games/lightspeed/ending_screen.h"
+#include "games/common/campaign/ending_screen.h"
 
 #include "games/common/ui/ui.h"
 

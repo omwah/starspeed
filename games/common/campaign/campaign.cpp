@@ -1,9 +1,9 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
-core::result<std::unique_ptr<lightspeed_game>>
-lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
+core::result<std::unique_ptr<campaign>>
+campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
@@ -14,7 +14,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
         return fail(errc::unsupported, "this is not Lightspeed; the pack for " +
                                            detected->build->description + " is not written yet");
 
-    std::unique_ptr<lightspeed_game> g(new lightspeed_game);
+    std::unique_ptr<campaign> g(new campaign);
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
@@ -110,7 +110,7 @@ lightspeed_game::load(const vfs::vfs& files, const std::filesystem::path& save_d
 }
 
 /// The original's trading page: its picture and sheet, the places it puts things at and its words.
-void lightspeed_game::load_trade_page(const content::game_content& content) {
+void campaign::load_trade_page(const content::game_content& content) {
     auto blob = [&](const char* id) -> const core::byte_vector* {
         const auto it = content.blobs.find(id);
         return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
@@ -220,7 +220,7 @@ void lightspeed_game::load_trade_page(const content::game_content& content) {
 }
 
 /// The tables of the translator display's panel (its places, the key moves between them).
-void lightspeed_game::load_talk_tables(const content::game_content& content) {
+void campaign::load_talk_tables(const content::game_content& content) {
     auto blob = [&](const char* id) {
         const auto it = content.blobs.find(id);
         return it == content.blobs.end() || it->second.empty() ? core::byte_vector{} : it->second[0];
@@ -232,7 +232,7 @@ void lightspeed_game::load_talk_tables(const content::game_content& content) {
 }
 
 /// The original's engine room: its picture and sheets, where each piece is cut from, and the lists of frames.
-void lightspeed_game::load_engine_room(const content::game_content& content) {
+void campaign::load_engine_room(const content::game_content& content) {
     auto blob = [&](const char* id) -> const core::byte_vector* {
         const auto it = content.blobs.find(id);
         return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
@@ -316,7 +316,7 @@ void lightspeed_game::load_engine_room(const content::game_content& content) {
 
 /// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.
 /// Missing pieces just leave the ship viewer out.
-void lightspeed_game::load_ship_assets(const content::game_content& content) {
+void campaign::load_ship_assets(const content::game_content& content) {
     auto blob = [&](const char* id) -> const std::vector<core::byte_vector>* {
         const auto it = content.blobs.find(id);
         return it == content.blobs.end() ? nullptr : &it->second;

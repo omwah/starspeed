@@ -1,12 +1,12 @@
 #pragma once
-// What the pieces of lightspeed_game*.cpp share: their includes and the small helpers their methods use.
-#include "games/lightspeed/lightspeed_game.h"
-#include "games/lightspeed/conquest.h"
+// What the pieces of campaign*.cpp share: their includes and the small helpers their methods use.
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/conquest.h"
 #include "games/common/game_profile.h"
 #include "games/common/screens/chart_screen.h"
-#include "games/lightspeed/races.h"
-#include "games/lightspeed/travel.h"
-#include "games/lightspeed/world_vars.h"
+#include "games/common/campaign/races.h"
+#include "games/common/campaign/travel.h"
+#include "games/common/campaign/world_vars.h"
 #include <cstdio>
 
 #include "formats/original/bin.h"

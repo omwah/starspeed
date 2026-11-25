@@ -1,8 +1,8 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
-ending_state lightspeed_game::ending_state_of_world() const {
+ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
     state.cluster = current_cluster_;
@@ -40,13 +40,13 @@ ending_state lightspeed_game::ending_state_of_world() const {
     return state;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_ending() {
+std::unique_ptr<ui::screen> campaign::make_ending() {
     if (profile_.own_ending)
         return ext_ ? ext_->ending(*this) : nullptr;
     return make_ending(ending_state_of_world());
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& state) {
+std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
     auto strings_file = files_->read("ending.bin");
     if (!strings_file)
         return nullptr;
@@ -58,7 +58,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ending(const ending_state& sta
     return make_ending_screen(make_ending_page(state, words, static_cast<int>(ticks_)), ending_variant(state));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_ending_screen(ending_page page, int variant) {
+std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
     if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
         return nullptr;
     auto pan_file = files_->read("ending.pan");
@@ -96,7 +96,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_ending_screen(ending_page page
     return std::make_unique<ending_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 5));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
+std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     const std::string file = "clust" + std::to_string(cluster_index) + ".bin";
     auto bytes = files_->read(file);
     if (!bytes)
@@ -129,7 +129,7 @@ std::unique_ptr<ui::screen> lightspeed_game::start_new_game(int cluster_index) {
     return make_chart();
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::begin_new_game(int cluster_index) {
+std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     auto chart = start_new_game(cluster_index);
     if (!chart)
         return nullptr;
@@ -146,7 +146,7 @@ std::unique_ptr<ui::screen> lightspeed_game::begin_new_game(int cluster_index) {
     });
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
+std::unique_ptr<ui::screen> campaign::make_chart() {
     auto systems = systems_in_file_order(world_);
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(
@@ -211,7 +211,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_chart() {
     return chart;
 }
 
-screens::starmap_screen::assets::information lightspeed_game::load_chart_information() {
+screens::starmap_screen::assets::information campaign::load_chart_information() {
     screens::starmap_screen::assets::information info;
     auto first = [&](const char* id) -> const core::byte_vector* {
         const auto it = chart_information_data_.find(id);
@@ -259,11 +259,11 @@ screens::starmap_screen::assets::information lightspeed_game::load_chart_informa
     return info;
 }
 
-void lightspeed_game::load_chart_palette() {
+void campaign::load_chart_palette() {
     chart_palette_ = load_named_palette("NAV.PAL");
 }
 
-std::optional<content::palette> lightspeed_game::load_named_palette(const std::string& wanted) {
+std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
     auto palettes_file = files_->read("pal3d.cat");
     if (!palettes_file || !ship_assets_ || !cockpit_)
         return std::nullopt;
@@ -291,7 +291,7 @@ std::optional<content::palette> lightspeed_game::load_named_palette(const std::s
 }
 
 // The ship's place: where its system is, or where the last leg left it in space.
-std::array<std::int16_t, 3> lightspeed_game::ship_position() const {
+std::array<std::int16_t, 3> campaign::ship_position() const {
     if (ship_adrift_)
         return space_position_;
     for (const auto p : world_.view<player_tag, location>()) {
@@ -306,13 +306,13 @@ std::array<std::int16_t, 3> lightspeed_game::ship_position() const {
 
 // The journey to a system: how far it is and what the drive burns (the whole distance's cost is
 // what the chart shows; the ship burns each leg's, which can differ by a rounding).
-int lightspeed_game::journey_distance(entt::entity to) const {
+int campaign::journey_distance(entt::entity to) const {
     const auto& b = world_.get<star_system_info>(to);
     const auto from = ship_position();
     return system_distance(b.x - from[0], b.y - from[1], b.z - from[2]);
 }
 
-std::string lightspeed_game::journey_line(entt::entity to) const {
+std::string campaign::journey_line(entt::entity to) const {
     int fuel = 0;
     for (const auto e : world_.view<trade::ship_cargo>())
         fuel = world_.get<trade::ship_cargo>(e).fuel;
@@ -320,7 +320,7 @@ std::string lightspeed_game::journey_line(entt::entity to) const {
            std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
+std::unique_ptr<ui::screen> campaign::make_status_page() {
     if (!flight_math_ || !ship_assets_ || status_words_.size() < 20)
         return nullptr;
     if (!cockpit_)
@@ -387,7 +387,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_status_page() {
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
 }
 
-std::string lightspeed_game::mine_from_chart(entt::entity system, int body) {
+std::string campaign::mine_from_chart(entt::entity system, int body) {
     // The original's mine key on a planet's information page, refusals in its order.
     auto word = [this](std::size_t i) { return i < mine_words_.size() ? mine_words_[i] : std::string(); };
     const auto player = ensure_player(world_);
@@ -421,7 +421,7 @@ std::string lightspeed_game::mine_from_chart(entt::entity system, int body) {
     return {};
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_system_screen(entt::entity system) {
+std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     return std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
         [this](int race) { return make_conversation(race); },
@@ -434,7 +434,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_system_screen(entt::entity sys
         });
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_page_here() {
+std::unique_ptr<ui::screen> campaign::make_page_here() {
     for (const auto e : world_.view<location>()) {
         const auto at = world_.get<location>(e).system;
         if (at != entt::null)
@@ -443,7 +443,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_page_here() {
     return nullptr;
 }
 
-bool lightspeed_game::treaty_with(int race) const {
+bool campaign::treaty_with(int race) const {
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
         const auto index = static_cast<std::size_t>(race - 2);
@@ -453,7 +453,7 @@ bool lightspeed_game::treaty_with(int race) const {
     return false;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::string& refusal) {
+std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& refusal) {
     const auto player = ensure_player(world_);
     {
         // The chosen system is where the ship is: the original's drive key says there is nowhere
@@ -473,7 +473,7 @@ std::unique_ptr<ui::screen> lightspeed_game::travel_to(entt::entity to, std::str
     return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
 }
 
-void lightspeed_game::begin_journey(entt::entity to) {
+void campaign::begin_journey(entt::entity to) {
     journey_ = {};
     for (const auto p : world_.view<player_tag, location>())
         if (world_.get<location>(p).system != entt::null)
@@ -490,7 +490,7 @@ void lightspeed_game::begin_journey(entt::entity to) {
 
 // Why the emergency spindrive will not do (in the order the original asks): no working navigator,
 // nowhere chosen to go, or no fuel.
-std::string lightspeed_game::emergency_refusal(const combat::ship_systems& ship) const {
+std::string campaign::emergency_refusal(const combat::ship_systems& ship) const {
     if (ship.at(0x76) == 0) {
         const bool none_spare = ship.spares[9] == 0 && ship.spares[20] == 0 && ship.spares[31] == 0;
         return travel_words(none_spare ? 11 : 10);
@@ -509,7 +509,7 @@ std::string lightspeed_game::emergency_refusal(const combat::ship_systems& ship)
 }
 
 // Out of the fight on the drive: on to the chosen system.
-std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_systems& ship, int missiles) {
+std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems& ship, int missiles) {
     player_ship_ = ship;
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -518,7 +518,7 @@ std::unique_ptr<ui::screen> lightspeed_game::plain_spindrive(const combat::ship_
 }
 
 // Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.
-std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_systems& ship,
+std::unique_ptr<ui::screen> campaign::emergency_spindrive(combat::ship_systems& ship,
                                                                   int missiles, core::rng& rng) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     vars[world_var::escape_cost] += 6;
@@ -549,7 +549,7 @@ std::unique_ptr<ui::screen> lightspeed_game::emergency_spindrive(combat::ship_sy
     return (*step)(0);
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::drive_view(std::unique_ptr<ui::screen> next, int frames) {
+std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> next, int frames) {
     if (!next)
         return next;
     drive_frames_ = frames;
@@ -566,7 +566,7 @@ std::unique_ptr<ui::screen> lightspeed_game::drive_view(std::unique_ptr<ui::scre
 
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
-std::unique_ptr<ui::screen> lightspeed_game::fly_on() {
+std::unique_ptr<ui::screen> campaign::fly_on() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
     auto& vars = world_.get<variables>(player).values;

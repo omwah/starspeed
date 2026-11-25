@@ -1,11 +1,11 @@
-#include "games/lightspeed/game_internal.h"
+#include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::lightspeed {
 
 /// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
 /// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
 /// fights against one or two single ships.
-std::shared_ptr<const content::image> lightspeed_game::load_cockpit() {
+std::shared_ptr<const content::image> campaign::load_cockpit() {
     std::string name;
     if (!cockpit_name_.empty())
         name = cockpit_name_;
@@ -20,7 +20,7 @@ std::shared_ptr<const content::image> lightspeed_game::load_cockpit() {
     return std::make_shared<const content::image>(std::move(*img));
 }
 
-std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
+std::shared_ptr<const content::image> campaign::load_bracket() {
     // The target bracket is a 17 x 11 piece of a picture, at (0x74, 0x93).
     constexpr int left = 0x74, top = 0x93, width = 0x11, height = 0x0B;
     if (bracket_picture_name_.empty())
@@ -41,7 +41,7 @@ std::shared_ptr<const content::image> lightspeed_game::load_bracket() {
     return std::make_shared<const content::image>(std::move(piece));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bool approach,
+std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool approach,
                                                          entt::entity system, bool empty, bool opening) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
@@ -255,7 +255,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_combat(int race, int level, bo
     return nullptr;
 }
 
-void lightspeed_game::take_system(entt::entity system, int race) {
+void campaign::take_system(entt::entity system, int race) {
     (void)race;
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
         return;
@@ -265,7 +265,7 @@ void lightspeed_game::take_system(entt::entity system, int race) {
         world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
+std::unique_ptr<ui::screen> campaign::make_flight() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
     return std::make_unique<screens::flight_screen>(
@@ -277,13 +277,13 @@ std::unique_ptr<ui::screen> lightspeed_game::make_flight() {
                                        {0, 1, 2}});
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_ship_view() {
+std::unique_ptr<ui::screen> campaign::make_ship_view() {
     if (!ship_assets_)
         return nullptr;
     return std::make_unique<screens::ship_view_screen>(*ship_assets_);
 }
 
-std::shared_ptr<screens::animated_scene> lightspeed_game::title_scene() {
+std::shared_ptr<screens::animated_scene> campaign::title_scene() {
     if (!backdrop_picture_) {
         // The title backdrop: the first terrain picture the program names, a conversation scene
         // whose alien comes from the animation file the program also names.
@@ -309,7 +309,7 @@ std::shared_ptr<screens::animated_scene> lightspeed_game::title_scene() {
     return std::make_shared<screens::animated_scene>(*backdrop_picture_, backdrop_pan_);
 }
 
-std::shared_ptr<const content::image> lightspeed_game::backdrop() {
+std::shared_ptr<const content::image> campaign::backdrop() {
     if (backdrop_)
         return backdrop_;
     if (auto scene = title_scene())
@@ -319,14 +319,14 @@ std::shared_ptr<const content::image> lightspeed_game::backdrop() {
     return backdrop_;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_title_screen() {
+std::unique_ptr<ui::screen> campaign::make_title_screen() {
     if (auto menu = make_options_menu())
         return menu;
     return make_plain_title_screen();
 }
 
 // What the original's menus are drawn on: the cockpit, with its view dark.
-bool lightspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
+bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (!cockpit_ || !ship_assets_)
@@ -349,7 +349,7 @@ bool lightspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
 
 // The first menu of the game (the original's "(a line of the game)"): the cockpit's view with the title,
 // and the choices below it.
-std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
+std::unique_ptr<ui::screen> campaign::make_options_menu() {
     screens::cockpit_menu_screen::assets a;
     const auto& list = menu_words_;
     const auto* words = &list;
@@ -388,7 +388,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_options_menu() {
 
 // Practice combat's second menu: which alien to fight (the first cluster's six races).
 // The original's save and load dialog, in the cockpit's dark view.
-std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
+std::unique_ptr<ui::screen> campaign::make_file_dialog(
     bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
     screens::cockpit_menu_screen::assets menu;
     if (!menu_assets(menu) || dialog_words_.size() < 11)
@@ -431,7 +431,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_file_dialog(
         std::move(sink));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_practice(int race) {
+std::unique_ptr<ui::screen> campaign::make_practice(int race) {
     // (A new ship, as the original's practice gives, and the fight of a single enemy.)
     player_ship_ = new_ship_;
     auto fight = make_combat(race, 2);
@@ -442,7 +442,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_practice(int race) {
     return fight;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
+std::unique_ptr<ui::screen> campaign::make_alien_menu() {
     screens::cockpit_menu_screen::assets a;
     const auto& list = menu_words_;
     const auto* words = &list;
@@ -460,7 +460,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_alien_menu() {
     return menu;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_plain_title_screen() {
+std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     std::vector<screens::title_screen::entry> entries;
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
     entries.push_back(
@@ -508,7 +508,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_plain_title_screen() {
     return menu;
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
+std::unique_ptr<ui::screen> campaign::make_intro() {
     if (intro_pictures_.empty())
         return nullptr;
     std::vector<std::shared_ptr<const content::image>> pictures;
@@ -524,7 +524,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_intro() {
     return std::make_unique<screens::intro_screen>(std::move(pictures));
 }
 
-std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
+std::unique_ptr<ui::screen> campaign::make_opening() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
     auto models_file = files_->read("title3d1.zdt");
@@ -576,7 +576,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_opening() {
 }
 
 // The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
-std::unique_ptr<ui::screen> lightspeed_game::make_arrival(entt::entity home) {
+std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home) {
     auto docking = make_docking();
     if (!docking)
         return nullptr;
@@ -590,7 +590,7 @@ std::unique_ptr<ui::screen> lightspeed_game::make_arrival(entt::entity home) {
 
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
 // ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
-std::unique_ptr<ui::screen> lightspeed_game::make_docking() {
+std::unique_ptr<ui::screen> campaign::make_docking() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
     auto models_file = files_->read("title3d1.zdt");

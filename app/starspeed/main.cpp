@@ -11,7 +11,7 @@
 #include "audio/opl_synth.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
-#include "games/lightspeed/lightspeed_game.h"
+#include "games/common/campaign/campaign.h"
 #include "import/detect.h"
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"

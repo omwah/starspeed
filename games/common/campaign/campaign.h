@@ -19,10 +19,10 @@
 #include "games/common/screens/trade_page.h"
 #include "games/common/trade/trade_components.h"
 #include "core/rng.h"
-#include "games/lightspeed/ending_screen.h"
-#include "games/lightspeed/game_extension.h"
-#include "games/lightspeed/ending_text.h"
-#include "games/lightspeed/travel.h"
+#include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/game_extension.h"
+#include "games/common/campaign/ending_text.h"
+#include "games/common/campaign/travel.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -38,10 +38,10 @@ namespace starspeed::games::lightspeed {
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
 /// screens built from it. This is the first slice of the game: the title menu, the star
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
-class lightspeed_game {
+class campaign {
 public:
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
-    static core::result<std::unique_ptr<lightspeed_game>>
+    static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir);
 
     const content::font& font() const { return font_; }
@@ -154,7 +154,7 @@ public:
     void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }
 
 private:
-    lightspeed_game() = default;
+    campaign() = default;
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();
@@ -312,5 +312,8 @@ private:
     std::shared_ptr<std::unique_ptr<ui::screen>> drive_next_;
     std::uint64_t ticks_ = 0;
 };
+
+/// (The name the games and their tests have used for it.)
+using lightspeed_game = campaign;
 
 } // namespace starspeed::games::lightspeed

@@ -19,10 +19,10 @@
 #include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/embedded_dialogs.h"
-#include "games/lightspeed/ending_screen.h"
-#include "games/lightspeed/lightspeed_game.h"
+#include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/campaign.h"
 #include "games/lightspeed/lightspeed_sound.h"
-#include "games/lightspeed/races.h"
+#include "games/common/campaign/races.h"
 #include "import/manifest.h"
 
 #include <cstdlib>

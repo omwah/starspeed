@@ -37,8 +37,8 @@ foreach(path IN LISTS lightspeed_dialogs)
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
   starspeed::games::lightspeed::embedded_dialog ${lightspeed_dialog_specs})
-add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_game.cpp lightspeed/lightspeed_game_screens.cpp lightspeed/lightspeed_game_chart.cpp lightspeed/lightspeed_game_events.cpp lightspeed/lightspeed_game_talk.cpp lightspeed/lightspeed_game_save.cpp lightspeed/lightspeed_sound.cpp lightspeed/ending_report.cpp lightspeed/conquest.cpp lightspeed/travel.cpp lightspeed/races.cpp lightspeed/ending_text.cpp
-    lightspeed/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
+add_library(starspeed_game_lightspeed STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_save.cpp lightspeed/lightspeed_sound.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/races.cpp common/campaign/ending_text.cpp
+    common/campaign/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import

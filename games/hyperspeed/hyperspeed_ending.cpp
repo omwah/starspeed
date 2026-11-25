@@ -1,6 +1,6 @@
 #include "games/hyperspeed/hyperspeed_ending.h"
 
-#include "games/lightspeed/ending_report.h"
+#include "games/common/campaign/ending_report.h"
 
 namespace starspeed::games::lightspeed {
 

@@ -1,4 +1,4 @@
-#include "games/lightspeed/conquest.h"
+#include "games/common/campaign/conquest.h"
 
 #include <string>
 

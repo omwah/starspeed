@@ -1,6 +1,6 @@
 #pragma once
 
-#include "games/lightspeed/ending_text.h"
+#include "games/common/campaign/ending_text.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
 
 #include <array>
