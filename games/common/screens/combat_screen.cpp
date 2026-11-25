@@ -68,6 +68,22 @@ void draw_text(screen_context& ctx, int x, int y, std::string_view text,
 }
 } // namespace
 
+void combat_screen::fade_enemy_colours() {
+    for (int k = 0; k < 2; ++k) {
+        const int level = world_.fade_level[static_cast<std::size_t>(k)];
+        const int first = 192 + k * world_.fade_stretch;
+        if (level < 0 || first + world_.fade_stretch > 256)
+            continue;
+        for (int i = 0; i < world_.fade_stretch; ++i) {
+            // (From the first stretch's own colours, in the display's six bits a channel.)
+            const auto& from = assets_.enemy_palette.colors[static_cast<std::size_t>(192 + i)];
+            auto scaled = [level](std::uint8_t v) { return static_cast<std::uint8_t>(((v >> 2) * level) >> 8); };
+            palette_colours_.colors[static_cast<std::size_t>(first + i)] =
+                content::palette::from_vga6(scaled(from.r), scaled(from.g), scaled(from.b));
+        }
+    }
+}
+
 combat_screen::combat_screen(assets a, std::uint32_t seed)
     : assets_(std::move(a)), rng_(seed),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
@@ -143,6 +159,12 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         world_.phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
     if (!assets_.empty)
         assets_.race->spawn_encounter(world_, assets_.level);
+    if (world_.fade_stretch == 64 && assets_.cloak_palette) {
+        assets_.enemy_palette = *assets_.cloak_palette;
+        for (int i = 192; i < 256; ++i)
+            palette_colours_.colors[static_cast<std::size_t>(i)] =
+                assets_.enemy_palette.colors[static_cast<std::size_t>(i)];
+    }
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
         // The spindrive (recorded from the original's routine after the opening fight, the ship standing
@@ -1149,6 +1171,7 @@ void combat_screen::shake_screen(render::renderer& r, int pixels) {
 
 void combat_screen::apply_palettes(screen_context& ctx) {
     auto& r = ctx.renderer;
+    fade_enemy_colours();
     palette_.apply(r, palette_colours_, ctx.colors);
     // The bay's doors bring their own colours with them until the refit line is down.
     if (assets_.doors && assets_.doors->pal) {

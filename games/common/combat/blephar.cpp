@@ -34,6 +34,7 @@ int blephar::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z
 }
 
 void blephar::spawn_encounter(world& w, int level, int) const {
+    w.fade_stretch = 32; // (a stretch for each of the two kinds of ship)
     if (level == 0 || level == 1) {
         spawn_ship(w, w16(-500), 0x1870, 400, 0);
         spawn_ship(w, 0x1394, 2000, 1000, 1);
@@ -123,10 +124,13 @@ void blephar::think(world& w, int index, const senses&) const {
             self.flag_36 = 0;
             self.timer = 0x100;
         }
+        w.fade(self.model & 1, self.timer);
         break;
     default:
         break;
     }
+    if (fitted)
+        w.fade(self.model & 1, self.timer);
 }
 
 } // namespace starspeed::games::combat

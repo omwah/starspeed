@@ -326,6 +326,8 @@ public:
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
         std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
         content::palette enemy_palette;                      ///< only entries 192..255 are used
+        /// The colours a fleet that fades from sight in one piece wears instead (Hyperspeed's race 29).
+        std::optional<content::palette> cloak_palette;
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
         std::shared_ptr<const combat::enemy_race> race; ///< its rules and set-ups
@@ -457,6 +459,8 @@ public:
     const std::string& banner() const { return banner_; }
 
 private:
+    /// Puts the enemy colours of ships that are fading from sight at their levels.
+    void fade_enemy_colours();
     void frame();
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);

@@ -91,6 +91,7 @@ void zeveult::spawn_encounter(world& w, int level, int) const {
         if (level == 2)
             cruiser(w16(-4000), 0);
     } else {
+        w.fade_stretch = 64;
         const int n = add_ship(w, fader_stats, w16(-2000), 5000, 1000);
         auto& s = w.objects[static_cast<std::size_t>(n)];
         s.heading = 0x4000;
@@ -272,6 +273,8 @@ void zeveult::think_fader(world& w, int index) const {
         }
         break;
     case 3:
+        if (fitted)
+            w.fade(self.model & 1, 0);
         self.cooldown = w16(self.cooldown - 1);
         if (self.cooldown == 0)
             self.flag_36 = 0;
@@ -282,10 +285,13 @@ void zeveult::think_fader(world& w, int index) const {
             self.flag_36 = 0;
             self.timer = 0x100;
         }
+        w.fade(self.model & 1, self.timer);
         break;
     default:
         break;
     }
+    if (fitted)
+        w.fade(self.model & 1, self.timer);
 }
 
 void zeveult::think_mother(world& w, int index) const {

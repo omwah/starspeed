@@ -10,7 +10,8 @@ namespace starspeed::games::combat {
 /// that fire homing shots at whatever of the player's is near, or a large ship that fades from sight.
 /// The mothership sends back the damage done to it.
 ///
-/// The fading ship's `timer` is how far it shows, 0 (gone) to 256 (whole), as for race 19.
+/// The fading ship's `timer` is how far it shows, 0 (gone) to 256 (whole), as for race 19; its fleet has its
+/// own set of colours (`zevclk` among the palettes).
 class zeveult final : public enemy_race {
 public:
     static constexpr int race = 29;

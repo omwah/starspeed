@@ -91,6 +91,17 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         a.player = *ship_assets_;
         a.enemy = std::make_shared<const formats::model_catalog>(std::move(*catalog));
         a.enemy_palette = pic->palette->colors;
+        if (race == 29) // (its fading fleet has colours of its own)
+            for (const auto& other : *members) {
+                std::string other_name = other.name;
+                for (auto& c : other_name)
+                    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+                if (other_name != "ZEVCLK.PAL")
+                    continue;
+                auto cloak = formats::parse_pic(formats::cat_member(*palettes_file, other));
+                if (cloak && cloak->palette)
+                    a.cloak_palette = cloak->palette->colors;
+            }
         a.math = flight_math_;
         a.boxes = hit_boxes_;
         a.race = rules;

@@ -79,6 +79,17 @@ public:
     /// What the ship has fitted in the third place of its fifth group (see ship_systems): with the item of grade 2
     /// there, Hyperspeed's race 30 cannot bring its weapons to bear.
     std::uint8_t fifth_group_third = 0;
+    /// Ships that fade from sight do it with their colours: the enemy's colours (from entry 192) are shown in
+    /// stretches of `fade_stretch` entries (0: none of the race's ships fade), each at a level out of 256 of what the
+    /// first stretch's colours were at the start. A level of -1: the stretch has not been touched yet.
+    int fade_stretch = 0;
+    std::array<std::int16_t, 2> fade_level{-1, -1};
+    /// Shows stretch `which` at `level`. (As the original does it, asking for the whole 256 changes nothing: a ship
+    /// keeps the last level short of it.)
+    void fade(int which, std::int16_t level) {
+        if (level != 0x100)
+            fade_level[static_cast<std::size_t>(which & 1)] = level;
+    }
     /// The number of the system the fight is at, among its cluster's (one race's set-up is picked by it).
     int system_number = 0;
 
