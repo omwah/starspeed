@@ -12,13 +12,8 @@ int stentor::spawn_leader(world& w, int k) const {
     const int n = w.allocate();
     w.chain[static_cast<std::size_t>(k * 5)] = static_cast<std::uint8_t>(n);
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0x703);
-    s.model = 0x100;
+    apply(s, stats_[leader]);
     s.cooldown = w16(w.env().frame_ticks * 10);
-    s.turn_rate = 0x3000;
-    s.top_speed = 0x82;
-    s.radius = 0x1E;
-    s.hull = 0x1E;
     s.target = 0;
     s.heading = s.want_yaw = 0x4000;
     s.roll = s.pitch = 0;
@@ -29,17 +24,13 @@ int stentor::spawn_leader(world& w, int k) const {
     return n;
 }
 
-int stentor::spawn_follower(world& w, int k, int slot, int leader) const {
+int stentor::spawn_follower(world& w, int k, int slot, int leader_ship) const {
     const int n = w.allocate();
     w.chain[static_cast<std::size_t>(slot + k * 5)] = static_cast<std::uint8_t>(n);
     auto& f = w.objects[static_cast<std::size_t>(n)];
-    const auto& l = w.objects[static_cast<std::size_t>(leader)];
-    f.set_state(0x703);
-    f.model = static_cast<u16>(0x100 | slot);
-    f.speed = f.top_speed = 0x82;
-    f.turn_rate = 0x3000;
-    f.radius = 0x23;
-    f.hull = 0x23;
+    const auto& l = w.objects[static_cast<std::size_t>(leader_ship)];
+    apply(f, stats_[follower]);
+    f.model = static_cast<u16>(stats_[follower].model | slot);   // (each slot has its own model)
     f.target = 0;
     f.heading = f.want_yaw = l.heading;
     f.pitch = f.want_pitch = l.pitch;

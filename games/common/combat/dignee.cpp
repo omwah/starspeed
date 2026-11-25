@@ -9,14 +9,11 @@ using u16 = std::uint16_t;
 /// How far to the side each of the three missiles of a spread starts (the game's table).
 constexpr std::array<std::int16_t, 3> spread = {0, -300, 300};
 
-void add_part(world& w, int parent, u16 model, i16 radius, std::array<i16, 3> offset) {
+void add_part(world& w, int parent, const ship_stats& stats, std::array<i16, 3> offset) {
     const int n = w.allocate();
     auto& p = w.objects[static_cast<std::size_t>(n)];
     const auto& s = w.objects[static_cast<std::size_t>(parent)];
-    p.model = model;
-    p.set_state(0xD07);
-    p.hull = 1;
-    p.radius = radius;
+    apply(p, stats);
     p.part_offset = offset;
     p.x = p.previous_x = s.x;
     p.y = p.previous_y = s.y;
@@ -58,10 +55,7 @@ void fire_spread(world& w, int index, const flight::matrix& m, i16 reach, u16 he
 int dignee::spawn_leader(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0xD06);
-    s.hull = 2000;
-    s.radius = 2000;
+    apply(s, stats_[leader]);
     s.target = 0;
     s.heading = 0x8000;
     s.x = s.previous_x = x;
@@ -69,19 +63,14 @@ int dignee::spawn_leader(world& w, std::int16_t x, std::int16_t y, std::int16_t 
     s.z = s.previous_z = z;
     s.weapons = 1;
     s.light = 1;
-    add_part(w, n, 0x184, 0x365, {0, 0, w16(0xFEE0)});
+    add_part(w, n, stats_[leader_part], {0, 0, w16(0xFEE0)});
     return n;
 }
 
 int dignee::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x100;
-    s.set_state(0xD04);
-    s.turn_rate = 0xC00;
-    s.speed = s.top_speed = 0x1E;
-    s.hull = 0x2EE;
-    s.radius = 0x2EE;
+    apply(s, stats_[ship]);
     s.target = 0;
     s.want_yaw = s.want_pitch = 0;
     s.heading = static_cast<u16>((x < 0 ? -1 : 1) << 13);
@@ -91,7 +80,7 @@ int dignee::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z)
     s.z = s.previous_z = z;
     s.weapons = 1;
     s.light = 1;
-    add_part(w, n, 0x183, 0xC0, {0, w16(0xFD90), 0});
+    add_part(w, n, stats_[ship_part], {0, w16(0xFD90), 0});
     return n;
 }
 

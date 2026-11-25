@@ -9,14 +9,11 @@ using u16 = std::uint16_t;
 
 /// A part riding on `parent`. A turret has a reach (its top speed, times sixteen) and a cone (its
 /// turn rate); an armour plate (`plate`) has neither and is left alone by the AI.
-void add_part(world& w, int parent, u16 model, i16 radius, std::array<i16, 3> offset, bool plate) {
+void add_part(world& w, int parent, const ship_stats& stats, std::array<i16, 3> offset, bool plate) {
     const int n = w.allocate();
     auto& p = w.objects[static_cast<std::size_t>(n)];
     const auto& s = w.objects[static_cast<std::size_t>(parent)];
-    p.model = model;
-    p.set_state(0x1107);
-    p.hull = 1;
-    p.radius = radius;
+    apply(p, stats);
     p.part_offset = offset;
     p.x = p.previous_x = s.x;
     p.y = p.previous_y = s.y;
@@ -68,42 +65,32 @@ void fire_missile(world& w, int index, const flight::matrix& m, i16 ox, i16 oy, 
 int venge::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x100;
-    s.set_state(0x1105);
-    s.turn_rate = 0x800;
-    s.hull = 500;
-    s.radius = 600;
+    apply(s, stats_[ship]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.heading = static_cast<u16>(w.env().rng->next15());
     s.pitch = static_cast<u16>(w.env().rng->next15());
-    s.speed = s.top_speed = 0x28;
-    s.light = 7;
-    add_part(w, n, 0x185, 100, {0, w16(0xFF60), 0x20}, true);
-    add_part(w, n, 0x185, 100, {0, 0x2A0, 0x166}, false);
-    add_part(w, n, 0x185, 100, {0, w16(0xFE40), 0x20}, false);
+    add_part(w, n, stats_[ship_part], {0, w16(0xFF60), 0x20}, true);
+    add_part(w, n, stats_[ship_part], {0, 0x2A0, 0x166}, false);
+    add_part(w, n, stats_[ship_part], {0, w16(0xFE40), 0x20}, false);
     return n;
 }
 
 int venge::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0x1106);
-    s.hull = 0x5DC;
-    s.radius = 0x540;
+    apply(s, stats_[carrier]);
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.target = 0;
-    s.light = 0x1F;
-    add_part(w, n, 0x187, 200, {0, 0, 0x380}, true);
-    add_part(w, n, 0x186, 0x96, {0, 0x540, 0x2C0}, false);
-    add_part(w, n, 0x186, 0x96, {0, w16(0xFAC0), 0x2C0}, false);
-    add_part(w, n, 0x186, 0x96, {0x540, 0, 0x380}, false);
-    add_part(w, n, 0x186, 0x96, {w16(0xFAC0), 0, 0x380}, false);
+    add_part(w, n, stats_[carrier_armour], {0, 0, 0x380}, true);
+    add_part(w, n, stats_[carrier_turret], {0, 0x540, 0x2C0}, false);
+    add_part(w, n, stats_[carrier_turret], {0, w16(0xFAC0), 0x2C0}, false);
+    add_part(w, n, stats_[carrier_turret], {0x540, 0, 0x380}, false);
+    add_part(w, n, stats_[carrier_turret], {w16(0xFAC0), 0, 0x380}, false);
     return n;
 }
 

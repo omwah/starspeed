@@ -31,28 +31,11 @@ object& new_shot(world& w, int ship_index, const aim& a, u16 state, u16 model, b
 int lutin::spawn_ship(world& w, int kind, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.turn_rate = 0x1E00;
     if (kind == 3) {
-        s.set_state(0x603);
-        s.model = 0x101;
-        s.speed = s.top_speed = 200;
-        s.hull = 0x14;
-        s.radius = 0x18;
+        apply(s, stats_[escort]);
         s.target = 2;
     } else {
-        if (kind == 4) {
-            s.set_state(0x604);
-            s.model = 0x100;
-            s.speed = s.top_speed = 0xDC;
-            s.hull = 0xF;
-            s.radius = 0x18;
-        } else {
-            s.set_state(0x605);
-            s.model = 0x102;
-            s.speed = s.top_speed = 0x96;
-            s.hull = 0x4B;
-            s.radius = 0x6C;
-        }
+        apply(s, stats_[kind == 4 ? small_fighter : large_fighter]);
         s.target = 0;
     }
     s.heading = s.want_yaw = 0x8000;
@@ -67,16 +50,12 @@ int lutin::spawn_ship(world& w, int kind, std::int16_t x, std::int16_t y, std::i
 int lutin::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x103;
-    s.set_state(0x606);
-    s.hull = 1000;
-    s.radius = 0x420;
+    apply(s, stats_[carrier]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.heading = 0x4000;
-    s.turn_rate = 0x400;
     return n;
 }
 

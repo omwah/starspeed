@@ -16,16 +16,21 @@ struct ship_stats {
     std::uint8_t light = 0;
 };
 
-/// Gives a freshly allocated ship its stats.
+/// Gives a ship its stats. A stat left at zero is not written (a field the original never sets stays as it was).
 inline void apply(object& s, const ship_stats& stats) {
     s.set_state(stats.state);
     s.model = stats.model;
-    s.hull = stats.hull;
-    s.top_speed = stats.top_speed;
-    if (stats.starts_at_top_speed)
-        s.speed = stats.top_speed;
-    s.turn_rate = stats.turn_rate;
-    s.radius = stats.radius;
+    if (stats.hull != 0)
+        s.hull = stats.hull;
+    if (stats.top_speed != 0) {
+        s.top_speed = stats.top_speed;
+        if (stats.starts_at_top_speed)
+            s.speed = stats.top_speed;
+    }
+    if (stats.turn_rate != 0)
+        s.turn_rate = stats.turn_rate;
+    if (stats.radius != 0)
+        s.radius = stats.radius;
     if (stats.light != 0)
         s.light = stats.light;
 }

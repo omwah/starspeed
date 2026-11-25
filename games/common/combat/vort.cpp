@@ -11,12 +11,7 @@ using u16 = std::uint16_t;
 int vort::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0x1203);
-    s.model = 0x100;
-    s.top_speed = 0x78;
-    s.turn_rate = 0x2400;
-    s.hull = 0x19;
-    s.radius = 0x40;
+    apply(s, stats_[fighter]);
     s.target = 0;
     s.heading = 0x8000;
     s.roll = s.pitch = 0;
@@ -30,12 +25,7 @@ int vort::spawn_gunship(world& w, std::int16_t x, std::int16_t y, std::int16_t z
                         std::uint16_t heading) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0x1205);
-    s.model = 0x102;
-    s.top_speed = 0x1E;
-    s.turn_rate = 0xC00;
-    s.radius = 400;
-    s.hull = 400;
+    apply(s, stats_[gunship]);
     s.target = 0;
     s.heading = heading;
     s.roll = s.pitch = 0;

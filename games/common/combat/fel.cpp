@@ -9,15 +9,11 @@ using u16 = std::uint16_t;
 using M = flight::flight_math;
 
 /// The part that rides on the ship at `parent`, at its position and angle.
-int add_part(world& w, int parent, std::uint16_t model, std::uint16_t state, std::int16_t hull,
-             std::int16_t radius) {
+int add_part(world& w, int parent, const ship_stats& stats) {
     const int n = w.allocate();
     auto& p = w.objects[static_cast<std::size_t>(n)];
     const auto& s = w.objects[static_cast<std::size_t>(parent)];
-    p.model = model;
-    p.set_state(state);
-    p.hull = hull;
-    p.radius = radius;
+    apply(p, stats);
     p.part_offset = {0, 0, 0};
     p.x = p.previous_x = s.x;
     p.y = p.previous_y = s.y;
@@ -36,13 +32,7 @@ i16 gap_to_player(const world& w, const object& self) {
 int fel::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x100;
-    s.set_state(0x503);
-    s.turn_rate = 0x800;
-    s.top_speed = 0x3C;
-    s.hull = 100;
-    s.radius = 200;
-    s.light = 1;
+    apply(s, stats_[fighter]);
     s.target = 0;
     s.want_yaw = s.want_pitch = 0;
     s.heading = 0x8000;
@@ -50,19 +40,14 @@ int fel::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z)
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
-    add_part(w, n, 0x186, 0x507, 100, 0xA8);
+    add_part(w, n, stats_[fighter_part]);
     return n;
 }
 
 int fel::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0x504);
-    s.turn_rate = 0x800;
-    s.top_speed = 0x5A;
-    s.hull = 0x7D;
-    s.radius = 0x78;
+    apply(s, stats_[escort]);
     s.target = 0;
     s.want_yaw = s.want_pitch = 0;
     s.heading = 0x8000;
@@ -76,17 +61,14 @@ int fel::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) co
 int fel::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x102;
-    s.set_state(0x506);
-    s.hull = 500;
-    s.radius = 0x200;
+    apply(s, stats_[carrier]);
     s.target = 0;
     s.heading = 0x8000;
     s.roll = s.pitch = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
-    const int p = add_part(w, n, 0x187, 0x505, 0x3FFF, 0x200);
+    const int p = add_part(w, n, stats_[carrier_part]);
     auto& part = w.objects[static_cast<std::size_t>(p)];
     part.damage_dealt = 0;
     part.flag_36 = 3;

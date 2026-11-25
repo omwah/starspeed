@@ -79,55 +79,39 @@ void fire_nose_missile(world& w, int index, std::uint8_t kind, i16 target) {
 int jot::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0xF03);
-    s.turn_rate = 0x2000;
-    s.hull = 200;
-    s.radius = 0xD0;
+    apply(s, stats_[fighter]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.heading = static_cast<u16>(w.env().rng->next15());
     s.pitch = static_cast<u16>(w.env().rng->next15());
-    s.speed = s.top_speed = 0x46;
     return n;
 }
 
 int jot::spawn_escort(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x100;
-    s.set_state(0xF04);
-    s.turn_rate = 0x4000;
-    s.hull = 200;
-    s.radius = 0xD0;
+    apply(s, stats_[escort]);
     s.target = w.leader;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.heading = static_cast<u16>(w.env().rng->next15());
     s.pitch = static_cast<u16>(w.env().rng->next15());
-    s.speed = s.top_speed = 0x5A;
     return n;
 }
 
 int jot::spawn_gunship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x102;
-    s.set_state(0xF05);
-    s.turn_rate = 0x800;
-    s.hull = 0x28A;
-    s.radius = 700;
+    apply(s, stats_[gunship]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.heading = static_cast<u16>(w.env().rng->next15());
     s.pitch = static_cast<u16>(w.env().rng->next15());
-    s.speed = s.top_speed = 0x19;
-    s.light = 3;
     add_part(w, n, {0x188, 1, 0x20, {0x90, w16(0xFDE0), 0x40}, 0, 0x28, 0x4000, 0, 0});
     add_part(w, n, {0x189, 1, 0x20, {w16(0xFF70), w16(0xFDE0), 0x40}, 0, 0, w16(0xC000), 0, 1});
     return n;
@@ -136,16 +120,12 @@ int jot::spawn_gunship(world& w, std::int16_t x, std::int16_t y, std::int16_t z)
 int jot::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x104;
-    s.set_state(0xF06);
-    s.hull = 1000;
-    s.radius = 0x44C;
+    apply(s, stats_[carrier]);
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.target = -1;
     w.leader = static_cast<i16>(n);
-    s.light = 7;
     add_part(w, n, {0x18A, 0x32, 800, {0x3E4, 0, 0}, 0, 0x32, 0x4000, 0, 0});
     add_part(w, n, {0x18A, 1, 800, {w16(0xFC1C), 0, 0}, 0, 0x32, w16(0xC000), 0, 0});
     add_part(w, n, {0x18B, 1, 900, {0, 0, w16(0xFC1C)}, 0, 0, w16(0xC000), 1, 1});

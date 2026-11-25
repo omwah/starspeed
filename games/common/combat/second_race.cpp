@@ -9,23 +9,17 @@ using u16 = std::uint16_t;
 /// The original's absolute value: -0x8000 stays negative.
 
 /// A turret riding on the object `parent`, at `offset` from it, spinning about its pitch axis.
-int add_turret(world& w, int parent, std::uint16_t model, std::int16_t radius,
-               std::array<std::int16_t, 3> offset, std::uint16_t turn_rate, std::int16_t reach,
+int add_turret(world& w, int parent, const ship_stats& stats, std::array<std::int16_t, 3> offset,
                std::int16_t spin) {
     const int n = w.allocate();
     auto& t = w.objects[static_cast<std::size_t>(n)];
     const auto& p = w.objects[static_cast<std::size_t>(parent)];
-    t.model = model;
-    t.set_state(0x307);
-    t.hull = 1;
-    t.radius = radius;
+    apply(t, stats);   // (its turn rate is the cone it covers and its top speed its reach)
     t.part_offset = offset;
     t.x = t.previous_x = p.x;
     t.y = t.previous_y = p.y;
     t.z = t.previous_z = p.z;
     t.heading = p.heading, t.pitch = p.pitch, t.roll = p.roll;
-    t.turn_rate = turn_rate;
-    t.top_speed = reach;
     t.damage_dealt = spin;
     t.flag_36 = 1;
     return n;
@@ -35,50 +29,35 @@ int add_turret(world& w, int parent, std::uint16_t model, std::int16_t radius,
 int second_race::spawn_mothership(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& m = w.objects[static_cast<std::size_t>(n)];
-    m.model = 0x102;
-    m.set_state(0x306);
-    m.hull = 750;
-    m.radius = 0x300;
+    apply(m, stats_[mothership]);
     m.x = m.previous_x = x;
     m.y = m.previous_y = y;
     m.z = m.previous_z = z;
     m.pitch = 0x1000;
-    m.light = 7;
     m.weapons = 7;
-    add_turret(w, n, 0x18B, 0x14, {0, 0, w16(-500)}, 0xB398, 100, w16(0xC000));
-    add_turret(w, n, 0x18B, 0x14, {0, 0, 500}, 0xB398, 100, 0x4000);
+    add_turret(w, n, stats_[mothership_turret], {0, 0, w16(-500)}, w16(0xC000));
+    add_turret(w, n, stats_[mothership_turret], {0, 0, 500}, 0x4000);
     return n;
 }
 
 int second_race::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0x304);
-    s.turn_rate = 0xC00;
-    s.speed = s.top_speed = 0x28;
-    s.hull = 200;
-    s.radius = 0xA8;
+    apply(s, stats_[ship]);
     s.target = 0;
     s.heading = 0x8000;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
-    s.light = 3;
-    add_turret(w, n, 0x18A, 0x14, {0, 0xC, w16(-16)}, 0xF5CD, 0x1E, w16(0xC000));
-    add_turret(w, n, 0x18A, 0x14, {0, 0x84, 0x18}, 0xF5CD, 0x1E, 0x4000);
+    add_turret(w, n, stats_[ship_turret], {0, 0xC, w16(-16)}, w16(0xC000));
+    add_turret(w, n, stats_[ship_turret], {0, 0x84, 0x18}, 0x4000);
     return n;
 }
 
 int second_race::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& f = w.objects[static_cast<std::size_t>(n)];
-    f.model = 0x100;
-    f.set_state(0x303);
-    f.speed = f.top_speed = 0x5A;
-    f.turn_rate = 0x2000;
-    f.hull = 0x32;
-    f.radius = 0x34;
+    apply(f, stats_[fighter]);
     f.target = 0;
     f.heading = 0x4000;
     f.want_yaw = 0x4000;

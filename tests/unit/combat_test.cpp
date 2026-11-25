@@ -4,6 +4,7 @@
 #include "games/common/combat/brood.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
+#include "games/common/combat/lutin.h"
 #include "games/common/combat/dignee.h"
 #include "games/common/combat/fel.h"
 #include "games/common/combat/halicot.h"
@@ -21,6 +22,7 @@
 #include <gtest/gtest.h>
 
 #include "games/common/combat/didin.h"
+#include "games/common/combat/lutin.h"
 #include "games/common/combat/race_registry.h"
 #include <numbers>
 #include <vector>
@@ -948,4 +950,19 @@ TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
     const int plain = didin().spawn_ship(w, 0, 0, 0);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].hull, 300);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].light, 1);
+}
+
+TEST(race_registry, a_race_with_several_kinds_of_ship_takes_each_kinds_stats) {
+    auto stats = lutin::standard_stats;
+    stats[lutin::small_fighter].hull = 77;
+    stats[lutin::carrier].radius = 1234;
+    fixture f;
+    const lutin race(stats);
+    const int small = race.spawn_ship(f.w, 4, 0, 0, 0);
+    const int large = race.spawn_ship(f.w, 5, 0, 0, 0);
+    const int carrier = race.spawn_carrier(f.w, 0, 0, 0);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(small)].hull, 77);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(large)].hull, 0x4B);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(carrier)].radius, 1234);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(small)].speed, 0xDC);
 }

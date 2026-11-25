@@ -38,12 +38,7 @@ void fire_bolt(world& w, int index, const aim& a, std::int16_t timer) {
 int halicot::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0xE03);
-    s.model = 0x100;
-    s.speed = s.top_speed = 0x96;
-    s.turn_rate = 0x3200;
-    s.hull = 0x14;
-    s.radius = 0x14;
+    apply(s, stats_[fighter]);
     s.target = 0;
     s.heading = s.want_yaw = 0x8000;
     s.roll = s.pitch = 0;
@@ -57,10 +52,7 @@ int halicot::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_
 int halicot::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x101;
-    s.set_state(0xE06);
-    s.hull = 700;
-    s.radius = 0x2A0;
+    apply(s, stats_[carrier]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
@@ -68,13 +60,9 @@ int halicot::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_
     s.heading = 0x8000;
     s.turn_rate = 0;
     s.weapons = 1;
-    s.light = 0x1F;
     const int p = w.allocate();
     auto& part = w.objects[static_cast<std::size_t>(p)];
-    part.model = 0x184;
-    part.set_state(0xE07);
-    part.hull = 1;
-    part.radius = 0x70;
+    apply(part, stats_[carrier_part]);
     part.part_offset = {0, 0, 0xF0};
     part.x = part.previous_x = s.x;
     part.y = part.previous_y = s.y;

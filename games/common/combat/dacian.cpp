@@ -48,12 +48,7 @@ void fire_missile(world& w, int index, i16 life, i16 damage) {
 int dacian::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0xC05);
-    s.model = 0x100;
-    s.speed = s.top_speed = 100;
-    s.turn_rate = 0xC00;
-    s.hull = 300;
-    s.radius = 0x140;
+    apply(s, stats_[ship]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
@@ -67,12 +62,7 @@ int dacian::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t
                           std::uint16_t heading, std::uint16_t pitch, std::uint16_t roll) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0xC03);
-    s.model = 0x101;
-    s.speed = s.top_speed = 0x96;
-    s.turn_rate = 0x1400;
-    s.hull = 0x32;
-    s.radius = 0x78;
+    apply(s, stats_[fighter]);
     s.target = 0;
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
@@ -84,22 +74,15 @@ int dacian::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t
 int dacian::spawn_carrier(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x102;
-    s.set_state(0xC06);
-    s.hull = 600;
-    s.radius = 0x226;
+    apply(s, stats_[carrier]);
     s.x = s.previous_x = x;
     s.y = s.previous_y = y;
     s.z = s.previous_z = z;
     s.target = 0;
-    s.light = 1;
     const int p = w.allocate();
     auto& part = w.objects[static_cast<std::size_t>(p)];
     const auto& carrier = w.objects[static_cast<std::size_t>(n)];
-    part.model = 0x183;
-    part.set_state(0xC07);
-    part.hull = 1;
-    part.radius = 200;
+    apply(part, stats_[carrier_part]);
     part.part_offset = {0, 0, 0};
     part.x = part.previous_x = carrier.x;
     part.y = part.previous_y = carrier.y;
