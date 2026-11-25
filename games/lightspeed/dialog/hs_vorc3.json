@@ -8,12 +8,67 @@
   {
    "when": [
     {
-     "var": "race.12.opposed",
-     "op": "<",
+     "var": "system.visit_mark",
+     "op": "==",
      "value": 1
     }
    ],
-   "state": "s3"
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 2
+    },
+    {
+     "var": "row.22.0",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 2
+    },
+    {
+     "var": "row.22.1",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 2
+    },
+    {
+     "var": "row.22.2",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s6"
   },
   {
    "when": [
@@ -24,6 +79,59 @@
     }
    ],
    "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.standing",
+     "op": ">",
+     "value": 17
+    },
+    {
+     "var": "race.12.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
+     "var": "race.24.f0d",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.12.f0d",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "system.is_named:NEW VORC COLONY",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s6"
+  },
+  {
+   "state": "s3"
   }
  ],
  "states": {
@@ -461,7 +569,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -499,7 +607,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -537,7 +645,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -575,7 +683,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -613,7 +721,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -651,7 +759,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -689,7 +797,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -727,7 +835,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -765,7 +873,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -803,7 +911,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -841,7 +949,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -879,7 +987,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -917,7 +1025,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -955,7 +1063,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -993,7 +1101,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1031,7 +1139,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1069,7 +1177,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1107,7 +1215,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1145,7 +1253,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1183,7 +1291,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1221,7 +1329,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1259,7 +1367,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1297,7 +1405,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1335,7 +1443,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1373,7 +1481,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1411,7 +1519,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1449,7 +1557,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1487,7 +1595,7 @@
      "target": "s12_1"
     },
     {
-     "target": "s12_2"
+     "target": "s12_2sw"
     },
     {
      "target": "s12_3"
@@ -1540,6 +1648,220 @@
   },
   "s99": {
    "end": true
+  },
+  "s12_2b": {
+   "node": 13,
+   "entry": 2,
+   "music": 0,
+   "music_var": "tune.hs_shared",
+   "choices": [
+    {
+     "target": "s12_1"
+    },
+    {
+     "target": "s12_2sw"
+    },
+    {
+     "target": "s12_3"
+    },
+    {
+     "target": "s12_4"
+    },
+    {
+     "target": "s12_5"
+    },
+    {
+     "target": "s12_6"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s12_13b"
+    },
+    {
+     "target": "s12_14b"
+    },
+    {
+     "target": "s12_15b"
+    }
+   ]
+  },
+  "s12_13b": {
+   "node": 13,
+   "entry": 8,
+   "music": 0,
+   "music_var": "tune.hs_shared",
+   "choices": [
+    {
+     "target": "s12_1"
+    },
+    {
+     "target": "s12_2sw"
+    },
+    {
+     "target": "s12_3"
+    },
+    {
+     "target": "s12_4"
+    },
+    {
+     "target": "s12_5"
+    },
+    {
+     "target": "s12_6"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s12_13b"
+    },
+    {
+     "target": "s12_14b"
+    },
+    {
+     "target": "s12_15b"
+    }
+   ]
+  },
+  "s12_14b": {
+   "node": 13,
+   "entry": 9,
+   "music": 0,
+   "music_var": "tune.hs_shared",
+   "choices": [
+    {
+     "target": "s12_1"
+    },
+    {
+     "target": "s12_2sw"
+    },
+    {
+     "target": "s12_3"
+    },
+    {
+     "target": "s12_4"
+    },
+    {
+     "target": "s12_5"
+    },
+    {
+     "target": "s12_6"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s12_13b"
+    },
+    {
+     "target": "s12_14b"
+    },
+    {
+     "target": "s12_15b"
+    }
+   ]
+  },
+  "s12_15b": {
+   "node": 13,
+   "entry": 10,
+   "music": 0,
+   "music_var": "tune.hs_shared",
+   "choices": [
+    {
+     "target": "s12_1"
+    },
+    {
+     "target": "s12_2sw"
+    },
+    {
+     "target": "s12_3"
+    },
+    {
+     "target": "s12_4"
+    },
+    {
+     "target": "s12_5"
+    },
+    {
+     "target": "s12_6"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "s12_13b"
+    },
+    {
+     "target": "s12_14b"
+    },
+    {
+     "target": "s12_15b"
+    }
+   ]
+  },
+  "s12_2sw": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "system.visit_mark",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s12_2b"
+    },
+    {
+     "target": "s12_2"
+    }
+   ]
   }
- }
+ },
+ "world_inputs": [
+  "system.is_named:NEW VORC COLONY",
+  "system.visit_mark"
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.24.f0d",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ]
+  }
+ ]
 }

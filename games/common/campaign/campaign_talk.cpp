@@ -104,6 +104,28 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             vars[name] = count;
             continue;
         }
+        if (name.starts_with("system.is_named:") || name == "system.visit_mark") {
+            // Whether the system talked at bears the name given, and the mark in its header that a
+            // conversation reads (as it opens, the first visit's mark moves on to the next).
+            vars[name] = 0;
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at == entt::null || !world_.all_of<star_system_info>(at))
+                    continue;
+                auto& info = world_.get<star_system_info>(at);
+                if (name == "system.visit_mark") {
+                    vars[name] = info.trailer[4];
+                    if (info.trailer[4] == 1)
+                        info.trailer[4] = 2;
+                } else {
+                    std::string text = info.name;
+                    for (auto& ch : text)
+                        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+                    vars[name] = text == name.substr(16);
+                }
+            }
+            continue;
+        }
         if (name == "systems.met") {
             // How many of the cluster's systems have their contact flag set (the original looks for the first).
             std::int64_t met = 0;
