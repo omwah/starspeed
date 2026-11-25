@@ -255,7 +255,9 @@ void combat_screen::frame() {
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
             hits_ += e.value;
-            {
+            if (!assets_.empty && assets_.race->number() == combat::ship_systems::upsetting_race) {
+                ship_.upset(e.value, rng_);
+            } else {
                 const int left = ship_.damage(e.value, rng_);
                 world_.absorbed += e.value - left;
             }

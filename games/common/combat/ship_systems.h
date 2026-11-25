@@ -86,14 +86,25 @@ public:
     /// @return how many of the count could not be found.
     int jettison(int count, core::rng& rng);
 
-    /// Eight places on the ship's panels can be broken by a ramming ship (not by a hit): this
+    /// Eight places on the ship's panels (lit up on the engine room's board, `flash`) can be broken by a ramming ship (not by a hit): this
     /// breaks one the ramming has not broken yet, picked at random (a few tries), and takes the
     /// item fitted there out of the ship altogether (fitted and working both cleared; the counts of
     /// items are left as they are, as the original leaves them).
     /// @return the place broken (0..7), or -1 if the tries found none free.
     int break_panel(core::rng& rng);
-    std::array<bool, 8> panel_broken{};
+    /// Puts the eight places right again (none lit up, none counted as broken).
+    void mend_panels() {
+        flash.fill(0);
+        panels_broken = 0;
+    }
+    /// How many the ramming has broken (the original's count, kept apart from the places).
     int panels_broken = 0;
+
+    /// The hit of the one race (`upsetting_race`, Hyperspeed's 21st) that does not break things but turns them over:
+    /// `count` controls of one group (picked as a hit picks its group) are chosen at random, no two the same, and
+    /// each is flipped: one that works is taken out and marked hit, one marked hit is put back. Cleans up after.
+    static constexpr int upsetting_race = 21;
+    void upset(int count, core::rng& rng);
 
     /// An item picked up (salvage) joins the spares in the hold: `item` is one of the original's
     /// seventeen (0..16); anything else is ignored.

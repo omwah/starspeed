@@ -25,26 +25,6 @@ void give_up_systems(entt::registry& world, int race, const emptied_system& left
     }
 }
 
-void break_a_control(variables& vars, core::rng& rng) {
-    for (int tries = 0; tries < 20; ++tries) {
-        const int slot = rng.next15() % 8;
-        auto& value = vars.values["balath.slot." + std::to_string(slot)];
-        if (value == 0) {
-            value = 1;
-            auto& count = vars.values["panels_broken"];
-            count = (count + 1) & 0xFF;
-            return;
-        }
-    }
-}
-
-void mend_the_controls(variables& vars) {
-    for (int slot = 0; slot < 8; ++slot)
-        vars.values["balath.slot." + std::to_string(slot)] = 0;
-    vars.values["panels_broken"] = 0;
-    vars.values["panels_mended"] = 1;
-}
-
 void raise_the_counter(variables& vars) {
     auto& v = vars.values["event_counter"];
     v = static_cast<std::int16_t>(v + 1);

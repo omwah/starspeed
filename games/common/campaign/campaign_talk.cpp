@@ -183,6 +183,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
     clamp_standings(standings, profile_.standings_cap);
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
+    // What the ramming has broken on the ship's panels (the conversations speak of it).
+    world_.get<variables>(player).values["panels_broken"] = player_ship_.panels_broken;
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::race_name(strings_, race),

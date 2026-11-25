@@ -481,12 +481,16 @@ void campaign::apply_event(const std::string& spec) {
     };
     switch (number) {
     case 0:
+        player_ship_.break_panel(rng_);
         if (auto* v = player_vars())
-            break_a_control(*v, rng_);
+            v->values["panels_broken"] = player_ship_.panels_broken;
         break;
     case 1:
-        if (auto* v = player_vars())
-            mend_the_controls(*v);
+        player_ship_.mend_panels();
+        if (auto* v = player_vars()) {
+            v->values["panels_broken"] = 0;
+            v->values["panels_mended"] = 1;
+        }
         break;
     case 3:
         if (auto* v = player_vars())

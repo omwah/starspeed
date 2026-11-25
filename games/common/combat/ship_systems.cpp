@@ -413,15 +413,57 @@ int ship_systems::break_panel(core::rng& rng) {
                                                                         {0x98, 0xA6}}};
     for (int tries = 0; tries < 20; ++tries) {
         const auto which = static_cast<std::size_t>(rng.next15() % 8);
-        if (panel_broken[which])
+        if (flash[which] != 0)
             continue;
-        panel_broken[which] = true;
+        flash[which] = 1;
         at(place[which][0]) = 0;
         at(place[which][1]) = 0;
         ++panels_broken;
         return static_cast<int>(which);
     }
     return -1;
+}
+
+void ship_systems::upset(int count, core::rng& rng) {
+    // The slots of each group in the order the original lists them (its table of the group's controls).
+    static constexpr std::array<std::uint8_t, 10> g0{3, 2, 0, 1, 8, 9, 6, 7, 5, 4};
+    static constexpr std::array<std::uint8_t, 12> g1{2, 0, 1, 5, 3, 4, 8, 6, 7, 10, 9, 11};
+    static constexpr std::array<std::uint8_t, 13> g2{0xb, 0xa, 8, 9, 3, 0, 2, 1, 7, 6, 4, 5, 0xc};
+    static constexpr std::array<std::uint8_t, 12> g3{0, 2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+    static constexpr std::array<std::uint8_t, 7> g4{0, 1, 2, 3, 4, 5, 6};
+    const std::array<std::span<const std::uint8_t>, group_count> lists{g0, g1, g2, g3, g4};
+    const int group = picks[rng.next15() & 0xF] % group_count;
+    const auto& list = lists[static_cast<std::size_t>(group)];
+    const int n = static_cast<int>(list.size());
+    count = std::min(count, n);
+    std::array<int, 13> chosen{};
+    for (int i = 0; i < count; ++i) {
+        bool fresh;
+        int pick;
+        do {
+            fresh = true;
+            pick = rng.below(static_cast<std::int16_t>(n));
+            for (int j = 0; j < i; ++j)
+                if (chosen[static_cast<std::size_t>(j)] == pick)
+                    fresh = false;
+        } while (!fresh);
+        chosen[static_cast<std::size_t>(i)] = pick;
+    }
+    for (int i = 0; i < count; ++i) {
+        const int slot = list[static_cast<std::size_t>(chosen[static_cast<std::size_t>(i)])];
+        auto& fitted = fitted_at(group, slot);
+        auto& stamp = stamp_at(group, slot);
+        if (stamp == 0) {
+            if (fitted != 0) {
+                fitted = 0;
+                stamp = 1;
+            }
+        } else {
+            fitted = 1;
+            stamp = 0;
+        }
+    }
+    refresh();
 }
 
 void ship_systems::add_spare(int item, int count) {

@@ -29,14 +29,6 @@ void found_system(star_system_info& first, const founded_system& what);
 /// and is renamed.
 void give_up_systems(entt::registry& world, int race, const emptied_system& left);
 
-/// Event 0: one of the eight engine-room controls the Balathide can break is broken, picked at random
-/// (up to 20 tries for one still sound); the count of broken ones goes up. Stored as the variables
-/// `balath.slot.0` .. `balath.slot.7` and `panels_broken` (the count).
-void break_a_control(variables& vars, core::rng& rng);
-
-/// Event 1: all eight are sound again, the count is 0, and the flag `panels_mended` is set.
-void mend_the_controls(variables& vars);
-
 /// Event 3: a counter the conversations raise by one (`event_counter`).
 void raise_the_counter(variables& vars);
 
