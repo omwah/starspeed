@@ -186,6 +186,9 @@ struct conversation {
     /// Variables the game must fill in before the conversation starts (counts taken over the
     /// world, such as `systems.free.2+3`).
     std::vector<std::string> world_inputs;
+    /// Nodes whose `%s` is the name of a race: the node number, and the variable holding the race's place in the
+    /// list of names (its number less 2).
+    std::map<int, std::string> insert_race;
     std::map<std::string, derived_var> derived;
     std::string bin; ///< the dialogue file the nodes come from
     std::vector<std::string> on_start_actions;

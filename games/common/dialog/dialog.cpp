@@ -328,6 +328,15 @@ core::result<conversation> parse_conversation(const json& doc) {
             c.init.push_back(std::move(r));
         }
     }
+    if (doc.contains("insert_race")) {
+        if (!doc["insert_race"].is_object())
+            return fail(errc::bad_format, "dialog: 'insert_race' must be an object of node numbers to variables");
+        for (const auto& [node, var] : doc["insert_race"].items()) {
+            if (!var.is_string())
+                return fail(errc::bad_format, "dialog: 'insert_race' variables must be strings");
+            c.insert_race[std::atoi(node.c_str())] = var.get<std::string>();
+        }
+    }
     if (doc.contains("world_inputs")) {
         auto w = parse_strings(doc["world_inputs"], "'world_inputs'");
         if (!w)

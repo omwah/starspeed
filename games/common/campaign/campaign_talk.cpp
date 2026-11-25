@@ -284,6 +284,17 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             });
         }
     }
+    if (!it->second->insert_race.empty()) {
+        // The nodes that name a race the talk has chosen (the graph says which, and where its place is kept).
+        talk->set_insert([this, player, graph = it->second](int node) {
+            const auto found = graph->insert_race.find(node);
+            if (found == graph->insert_race.end())
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find(found->second);
+            return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+        });
+    }
     // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
     // effect stops it when the conversation is left.
     constexpr int race_tune_base = 28, stop_tune = 1;
