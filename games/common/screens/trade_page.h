@@ -38,6 +38,23 @@ public:
                 return static_cast<int>(i);
         return -1;
     }
+    /// Whether the race buys or sells any resource (the page then has its resources view).
+    static bool trades_resources(const trade::price_row& prices) {
+        for (int i = trade::first_resource; i < trade::item_count; ++i)
+            if (prices.sells[static_cast<std::size_t>(i)] != 0 || prices.buys[static_cast<std::size_t>(i)] != 0)
+                return true;
+        return false;
+    }
+    /// The resources the race sells (`selling`) or the player has to give, in item order: the rows of the resources view's lists.
+    static std::vector<int> resource_items(const trade::session& session, bool selling) {
+        std::vector<int> out;
+        for (int i = trade::first_resource; i < trade::item_count; ++i)
+            if (selling ? session.prices().sells[static_cast<std::size_t>(i)] != 0 : session.available(i) != 0)
+                out.push_back(i);
+        return out;
+    }
+    /// Whether the row of a list (counted from its first shown) holds an entry: the list has `count`, `offset` of them scrolled off.
+    static bool row_filled(int count, int offset, int row) { return row >= 0 && row < count - offset; }
     struct assets {
         std::shared_ptr<const content::image> sheet;    ///< the sheet the pieces are cut from
         std::shared_ptr<const content::image> backdrop; ///< the page's picture

@@ -416,10 +416,7 @@ int original_trade_screen::resource_row_at(const std::vector<trade_page::place>&
 
 int original_trade_screen::button_at(int x, int y) const {
     const auto& buttons = page_->data().buttons;
-    bool resources_too = false;
-    for (int i = trade::first_resource; i < trade::item_count; ++i)
-        resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
-                        session_.prices().buys[static_cast<std::size_t>(i)] != 0;
+    const bool resources_too = trade_page::trades_resources(session_.prices());
     const std::size_t shown = viewing_ ? 3 : resources_ ? 4 : resources_too ? 6 : 5;
     return trade_page::button_hit(buttons, shown, x, y);
 }
@@ -435,10 +432,7 @@ ui::screen_action original_trade_screen::press(int button) {
             viewing_.reset();
         return ui::screen_action::none();
     }
-    bool resources_too = false;
-    for (int i = trade::first_resource; i < trade::item_count; ++i)
-        resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
-                        session_.prices().buys[static_cast<std::size_t>(i)] != 0;
+    const bool resources_too = trade_page::trades_resources(session_.prices());
     if (resources_) {
         if (button == 2) {
             open_values(true);
@@ -503,13 +497,7 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         engine_open_ = false;
         session_.set_holdings(cargo_->goods);
     }
-    auto resource_items = [&](bool selling) {
-        std::vector<int> out;
-        for (int i = trade::first_resource; i < trade::item_count; ++i)
-            if (selling ? session_.prices().sells[static_cast<std::size_t>(i)] != 0 : session_.available(i) != 0)
-                out.push_back(i);
-        return out;
-    };
+    auto resource_items = [&](bool selling) { return trade_page::resource_items(session_, selling); };
     const auto left = resources_ ? resource_items(false) : trade_page::left_items(session_);
     const auto right = resources_ ? resource_items(true) : trade_page::right_items(session_);
     auto clamp_offset = [](int& offset, std::size_t count) {
@@ -594,7 +582,7 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
             return press(button);
         const auto put = [&](const std::vector<int>& list, int offset_now, int row, bool asking) {
             const auto at = static_cast<std::size_t>(offset_now + row);
-            if (row < 0 || at >= list.size()) {
+            if (!trade_page::row_filled(static_cast<int>(list.size()), offset_now, row)) {
                 ctx.play(0x1b);
                 return;
             }
