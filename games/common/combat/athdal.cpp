@@ -43,25 +43,22 @@ void athdal::think(world& w, int index, const senses& s) const {
     if (!s.player_firing)
         self.want_pitch = a.pitch_error;
     const bool hs = w.env().hyperspeed;
-    if (!hs && self.hull < self.damage_taken && w.level > 1) {
+    if (self.hull < self.damage_taken && w.level > 1) {
         self.want_yaw = w16(a.yaw_error + 0x8000);
         w.flee(index, a.gap);
     } else {
         self.want_yaw = a.yaw_error;
-        // (Hyperspeed's ships never run, and turn aside from a little nearer.)
-        if (a.gap < (hs ? 0x6A4 : 2000) && abs16(a.yaw_error) < 0x4001 && abs16(a.pitch_error) < 0x4001)
+        if (a.gap < 2000 && abs16(a.yaw_error) < 0x4001 && abs16(a.pitch_error) < 0x4001)
             self.want_yaw = w16((a.yaw_error < 0 ? -1 : 1) * -0x4000 + a.yaw_error);
     }
     if (w.phase <= 1)
         return;
     // Whom to fire at: the first thing of another side within 1600, else the player if close.
     int victim = -1;
-    auto last_aim = a;   // (Hyperspeed's missile is turned by the last aim worked out: the last ship looked at)
     for (int j = 2; j < w.count; ++j) {
         const auto& other = w.objects[static_cast<std::size_t>(j)];
         if (other.state() != 0 && other.category > 1 && other.owner != self.owner) {
-            last_aim = aim_at(self, other);
-            if (last_aim.gap < 0x640) {
+            if (aim_at(self, other).gap < 0x640) {
                 victim = j;
                 break;
             }
@@ -75,19 +72,18 @@ void athdal::think(world& w, int index, const senses& s) const {
         const auto m =
             flight::matrix_from_angles(*w.env().math, me.heading, static_cast<u16>(0 - me.pitch),
                                        static_cast<u16>(0 - me.roll));
-        for (int i = 0; i < (hs ? 1 : 3); ++i) {
+        for (int i = 0; i < 3; ++i) {
             const int n = w.allocate();
             auto& missile = w.objects[static_cast<std::size_t>(n)];
             const auto& ship = w.objects[static_cast<std::size_t>(index)];
             missile.set_state(static_cast<u16>(ship.owner << 8 | 2));
-            missile.model = hs ? 0x105 : 0x102;
+            missile.model = 0x102;
             const auto at = rotate_offset(m, 0, w16(ship.radius + 100), 0);
             missile.x = missile.previous_x = w16(ship.x + at.x);
             missile.y = missile.previous_y = w16(ship.y + at.y);
             missile.z = missile.previous_z = w16(ship.z + at.z);
-            // (Hyperspeed's missile leaves turned as far as the ship is out of line with its target.)
-            missile.heading = hs ? static_cast<u16>(ship.heading + last_aim.yaw_error) : ship.heading;
-            missile.pitch = hs ? static_cast<u16>(ship.pitch + last_aim.pitch_error) : static_cast<u16>(fan[static_cast<std::size_t>(i)] + ship.pitch);
+            missile.heading = ship.heading;
+            missile.pitch = static_cast<u16>(fan[static_cast<std::size_t>(i)] + ship.pitch);
             missile.roll = ship.roll;
             missile.kind = 1;
             missile.target = static_cast<std::int16_t>(victim);
