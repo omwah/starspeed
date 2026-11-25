@@ -20,6 +20,7 @@
 #include "games/common/combat/thoth.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
+#include "games/common/combat/vorc.h"
 #include "games/common/combat/zor.h"
 
 namespace starspeed::games::combat {
@@ -51,6 +52,7 @@ race_registry race_registry::standard() {
     r.add(19, made<blephar>());
     r.add(20, made<human>());
     r.add(22, made<thoth>());
+    r.add(24, made<vorc>());
     r.add(25, made<zor>());
     r.add(26, made<collector>());
     r.add(28, made<rill>());
