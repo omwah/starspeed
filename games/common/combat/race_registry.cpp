@@ -3,6 +3,7 @@
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
+#include "games/common/combat/collector.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
 #include "games/common/combat/dignee.h"
@@ -17,6 +18,7 @@
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
+#include "games/common/combat/zor.h"
 
 namespace starspeed::games::combat {
 
@@ -45,6 +47,8 @@ race_registry race_registry::standard() {
     r.add(17, made<venge>());
     r.add(18, made<vort>());
     r.add(20, made<human>());
+    r.add(25, made<zor>());
+    r.add(26, made<collector>());
     r.add(28, made<rill>());
     return r;
 }
