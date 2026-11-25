@@ -106,17 +106,15 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
         }
         if (name.starts_with("system.is_named:") || name == "system.visit_mark") {
             // Whether the system talked at bears the name given, and the mark in its header that a
-            // conversation reads (as it opens, the first visit's mark moves on to the next).
+            // conversation reads (the conversation may move it on).
             vars[name] = 0;
             for (const auto p : world_.view<player_tag, location>()) {
                 const auto at = world_.get<location>(p).system;
                 if (at == entt::null || !world_.all_of<star_system_info>(at))
                     continue;
-                auto& info = world_.get<star_system_info>(at);
+                const auto& info = world_.get<star_system_info>(at);
                 if (name == "system.visit_mark") {
                     vars[name] = info.trailer[4];
-                    if (info.trailer[4] == 1)
-                        info.trailer[4] = 2;
                 } else {
                     std::string text = info.name;
                     for (auto& ch : text)
@@ -250,6 +248,14 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 // A state that draws afresh each time it is entered (the original's routine draws again when it comes back to it).
                 const std::string name = action.substr(5);
                 vars[name] = static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
+                return nullptr;
+            }
+            if (action.starts_with("mark_system:")) {
+                for (const auto p : world_.view<player_tag, location>()) {
+                    const auto at = world_.get<location>(p).system;
+                    if (at != entt::null && world_.all_of<star_system_info>(at))
+                        world_.get<star_system_info>(at).trailer[4] = static_cast<std::uint8_t>(std::atoi(action.c_str() + 12));
+                }
                 return nullptr;
             }
             if (action.starts_with("gift:")) {

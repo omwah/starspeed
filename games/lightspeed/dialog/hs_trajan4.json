@@ -8,6 +8,46 @@
   {
    "when": [
     {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "race.23.standing",
+     "op": "<",
+     "value": 13
+    }
+   ],
+   "state": "s11"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 1
+    },
+    {
+     "var": "race.23.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s11"
+  },
+  {
+   "when": [
+    {
+     "var": "system.visit_mark",
+     "op": "==",
+     "value": 2
+    }
+   ],
+   "state": "s11_mark"
+  },
+  {
+   "when": [
+    {
      "var": "race.23.standing",
      "op": "<",
      "value": 13
@@ -20,9 +60,12 @@
     {
      "var": "race.23.standing",
      "op": ">=",
-     "value": 13
+     "value": 128
     }
    ],
+   "state": "s1"
+  },
+  {
    "state": "s2"
   }
  ],
@@ -494,6 +537,19 @@
   },
   "s99": {
    "end": true
+  },
+  "s11_mark": {
+   "switch": [
+    {
+     "target": "s11"
+    }
+   ],
+   "actions": [
+    "mark_system:1"
+   ]
   }
- }
+ },
+ "world_inputs": [
+  "system.visit_mark"
+ ]
 }

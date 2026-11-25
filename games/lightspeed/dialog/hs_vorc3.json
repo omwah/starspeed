@@ -13,7 +13,7 @@
      "value": 1
     }
    ],
-   "state": "s4"
+   "state": "s4_mark"
   },
   {
    "when": [
@@ -1816,6 +1816,16 @@
     {
      "target": "s12_2"
     }
+   ]
+  },
+  "s4_mark": {
+   "switch": [
+    {
+     "target": "s4"
+    }
+   ],
+   "actions": [
+    "mark_system:2"
    ]
   }
  },

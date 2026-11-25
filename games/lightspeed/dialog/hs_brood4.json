@@ -36,6 +36,76 @@
      "var": "race.2.standing",
      "op": "<",
      "value": 7
+    },
+    {
+     "var": "systems.free.29",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 251
+    },
+    {
+     "var": "systems.free.29",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 7
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 251
     }
    ],
    "state": "s2"
@@ -3158,6 +3228,11 @@
      "var": "race.2.standing",
      "op": ">=",
      "value": 19
+    },
+    {
+     "var": "race.2.standing",
+     "op": "<",
+     "value": 251
     }
    ],
    "effects": [
@@ -3177,6 +3252,31 @@
      "var": "race.2.treaty",
      "op": ">=",
      "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.2.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "race.2.treaty",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.2.f0d",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.2.standing",
+     "op": ">=",
+     "value": 251
     }
    ],
    "effects": [
