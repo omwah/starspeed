@@ -19,6 +19,9 @@
 
 #include <cmath>
 #include <gtest/gtest.h>
+
+#include "games/common/combat/didin.h"
+#include "games/common/combat/race_registry.h"
 #include <numbers>
 #include <vector>
 
@@ -928,4 +931,21 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
         EXPECT_EQ(ship.at(0x1E), 0);
     if (seen[7])
         EXPECT_EQ(ship.at(0x98), 0);
+}
+
+TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
+    auto stats = didin::standard_stats;
+    stats.hull = 999;
+    stats.top_speed = 7;
+    race_registry races;
+    races.add(4, [stats] { return std::make_shared<const didin>(stats); });
+    fixture f;
+    auto& w = f.w;
+    const int n = static_cast<const didin&>(*races.make(4)).spawn_ship(w, 0, 0, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].hull, 999);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].top_speed, 7);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].radius, 300);   // what the stats left alone
+    const int plain = didin().spawn_ship(w, 0, 0, 0);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].hull, 300);
+    EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].light, 1);
 }

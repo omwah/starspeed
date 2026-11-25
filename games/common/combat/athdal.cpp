@@ -13,12 +13,7 @@ constexpr std::array<std::uint16_t, 3> fan = {0, 0x3000, 0xD000};
 int athdal::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.model = 0x100;
-    s.set_state(0x904);
-    s.turn_rate = 0x1400;
-    s.speed = s.top_speed = 0x50;
-    s.hull = 300;
-    s.radius = 0x104;
+    apply(s, stats_);
     s.target = 0;
     s.want_yaw = s.want_pitch = 0;
     s.heading = 0xE000;

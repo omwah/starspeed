@@ -11,12 +11,7 @@ int balath::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z,
                        std::uint16_t heading) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    s.set_state(0xB05);
-    s.model = 0x100;
-    s.top_speed = 0x96;
-    s.turn_rate = 0x1400;
-    s.radius = 100;
-    s.hull = 100;
+    apply(s, stats_);
     s.target = 0;
     s.heading = heading;
     s.roll = s.pitch = 0;
