@@ -185,6 +185,9 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     auto pan = formats::parse_pan(*pan_bytes);
     if (!pic || !pan)
         return std::nullopt;
+    // (The original keeps only the animation's first 128 colours: the others stay the terrain picture's.)
+    if (pan->palette && pic->pal && pan->palette->last > 127)
+        pan->palette->last = 127;
     auto t = *talk_view_;
     const auto font_at = talk_font_.find(key);
     t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];
@@ -377,7 +380,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
         if (!flagless)
             translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
         translator->centred = race == 13 || race == 28;
-        if (current_cluster_ == 2 && race == 3) // as the standing is when the talk opens
+        if ((current_cluster_ == 1 || current_cluster_ == 2) && race == 3) // as the standing is when the talk opens
             translator->recolour = dialog::standing_colours(
                 static_cast<std::uint8_t>(race_bytes(world_.get<variables>(player).values).get(race_record(3, 1))));
         talk->set_translator(std::move(*translator), kind);

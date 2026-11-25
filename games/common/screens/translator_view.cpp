@@ -290,7 +290,8 @@ void conversation_screen::draw_translator(screen_context& ctx) {
 
     // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when the
     // words can be scrolled that way).
-    if (place_ >= 1 && place_ <= 10 && (rel >= first_toggle_ || lit_) && taken_ < 0 && scroll_dir_ == 0) {
+    if (place_ >= 1 && place_ <= 10 && (rel >= first_toggle_ || lit_) && !(taken_ >= 0 && elapsed >= dark_from()) &&
+        scroll_dir_ == 0) {
         const auto at = region_of(tr_->regions, place_);
         r.draw_sprite({}, at.cx, at.cy, sprites_[place_ == 1 ? 6 : place_ == 2 ? 7 : picked_sprite]);
         const bool flashes = place_ > 2 || (place_ == 1 && more_above) || (place_ == 2 && more_below);

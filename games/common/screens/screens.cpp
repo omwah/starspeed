@@ -599,12 +599,8 @@ void conversation_screen::begin_scroll(int button) {
     click_ = true;
     scroll_dir_ = button;
     scroll_from_ = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
-    // The lit button comes back on the first tick after the scroll that is four ticks into an eight-tick beat
-    // (read off the original's frames).
-    int back = scroll_from_ + 8;
-    while (back % 8 != 4)
-        ++back;
-    node_tick_ = back;
+    // The place's flashing starts over twelve ticks after the key (read off the original's frames).
+    node_tick_ = scroll_from_ + 12;
     lit_ = false;
     first_toggle_ = 0;
     toggles_seen_ = 0;
@@ -698,15 +694,21 @@ screen_action conversation_screen::update(screen_context& ctx) {
     }
     if (tr_ && scene_) {
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
+        // (The pointer's place goes dark on the second tick after the key, or the first where that is an even one, and
+        // the next node is up two ticks after that.)
         if (taken_ < 0 && chosen >= 0)
             taken_ = chosen, taken_at_ = elapsed, chosen = -1;
-        else if (taken_ >= 0 && elapsed >= taken_at_ + 2)
+        else if (taken_ >= 0 && elapsed >= dark_from() + 2)
             chosen = taken_, taken_ = -1;
         else
             chosen = -1;
         if (chosen >= 0) {
+            // The flashing keeps its own time across nodes.
+            int next = node_tick_ + first_toggle_ + 4 * toggles_seen_;
+            while (next < elapsed)
+                next += 4;
             node_tick_ = elapsed;
-            first_toggle_ = 0;
+            first_toggle_ = next - elapsed;
             click_ = true; // (a choice is heard as the original's effect 26)
         }
         if (click_) {
@@ -720,18 +722,21 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return leave();
         rebuild_menu();
         placed_ = false;
-        lit_ = false;
+        lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
         toggles_seen_ = 0;
         if (pending_)
             return screen_action::push(std::move(pending_));
     }
     if (scene_) {
-        // The lit button toggles two ticks after the node begins and every four after that (the tick a
-        // choice is made counts for nothing).
+        // The lit button toggles two ticks after the first node begins and every four after that.
         const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);
         for (const int rel = elapsed - node_tick_;
-             taken_ < 0 && rel >= first_toggle_ && toggles_seen_ < (rel - first_toggle_) / 4 + 1;) {
+             rel >= first_toggle_ && toggles_seen_ < (rel - first_toggle_) / 4 + 1;) {
             const int at = node_tick_ + first_toggle_ + 4 * toggles_seen_;
+            if (taken_ >= 0 && at == dark_from()) {
+                first_toggle_ += 2; // (a change that falls due as the place goes dark comes two ticks late)
+                break;
+            }
             ++toggles_seen_;
             if (flash_phase_ == 0)
                 red_since_ = at;

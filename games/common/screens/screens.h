@@ -222,6 +222,8 @@ private:
     bool placed_ = false, keyed_ = true;
     // The flashing of the lit button: when the node began (in ticks of the 18.2 Hz clock), how many of the
     // toggles it makes have been seen, which way the next one goes, and when the last red one began.
+    /// The tick of the original's clock at which the pointer's place goes dark after a choice.
+    int dark_from() const { return (taken_at_ + 2) & ~1; }
     int node_tick_ = 0, toggles_seen_ = 0, flash_phase_ = 0, red_since_ = -100, first_toggle_ = 2;
     // A choice takes effect two ticks after it is made (the old words stay, without the lit button).
     const std::map<std::string, std::int64_t>* vars_ = nullptr;
