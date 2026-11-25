@@ -256,6 +256,13 @@ offset = 0x9292
 count = 1
 stride = 0x3C
 
+# How many ships each of the Moonchi's four fight set-ups has (four words).
+[[blob_table]]
+id = "combat.moonchi_counts"
+offset = 0x92FA
+count = 1
+stride = 0x8
+
 # The lines the approach to a fight puts up (NUL-separated text from ... to ...): the warning, the
 # treaty refusal, the refusal of the Dignee, the refusal of the Human, the opening of hostilities.
 [[blob_table]]

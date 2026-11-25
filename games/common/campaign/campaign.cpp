@@ -1,4 +1,5 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/combat/moonchi.h"
 
 namespace starspeed::games::common {
 
@@ -344,6 +345,10 @@ void campaign::load_ship_assets(const content::game_content& content) {
         drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
     if (drone_race_)
         races_.add(10, [drones = drone_race_] { return drones; });
+    if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty()) {
+        const auto rules = std::make_shared<const combat::moonchi>((*counts)[0]);
+        races_.add(combat::moonchi::race, [rules] { return rules; });
+    }
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
         for (const auto c :
              (*anim)[0]) { // the file's name: a NUL-ended string in the program's data
