@@ -844,38 +844,38 @@
    "music": 0,
    "choices": [
     {
-     "target": "s1",
+     "target": "s14_next",
      "effects": [
       {
        "var": "hs_radioactives",
-       "set": 1
+       "add": 1
       }
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_next",
      "effects": [
       {
        "var": "hs_organics",
-       "set": 1
+       "add": 1
       }
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_next",
      "effects": [
       {
        "var": "hs_water",
-       "set": 1
+       "add": 1
       }
      ]
     },
     {
-     "target": "s1",
+     "target": "s14_next",
      "effects": [
       {
        "var": "hs_metal",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -1017,6 +1017,23 @@
   },
   "s99": {
    "end": true
+  },
+  "s14_next": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.standing",
+       "op": ">=",
+       "value": 7
+      }
+     ],
+     "target": "s2"
+    },
+    {
+     "target": "s1"
+    }
+   ]
   }
  },
  "world_inputs": [

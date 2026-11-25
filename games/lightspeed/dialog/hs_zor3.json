@@ -274,48 +274,21 @@
    "remember": true
   },
   "s5": {
-   "node": 5,
-   "entry": 1,
-   "music": 0,
-   "choices": [
+   "switch": [
     {
-     "target": "$end"
+     "when": [
+      {
+       "var": "hs_radioactives",
+       "op": ">=",
+       "value": 4
+      }
+     ],
+     "target": "s5_hi"
     },
     {
-     "target": "s97"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
-    },
-    {
-     "target": "s5"
+     "target": "s5_lo"
     }
-   ],
-   "on_enter": [
-    {
-     "var": "tune.hs_shared",
-     "set": 0
-    }
-   ],
-   "remember": true
+   ]
   },
   "s7": {
    "node": 6,
@@ -400,7 +373,7 @@
    "on_enter": [
     {
      "var": "hs_radioactives",
-     "add": 252
+     "add": -4
     },
     {
      "var": "tune.hs_shared",
@@ -410,48 +383,21 @@
    "remember": true
   },
   "s9": {
-   "node": 9,
-   "entry": 1,
-   "music": 0,
-   "choices": [
+   "switch": [
     {
-     "target": "$end"
+     "when": [
+      {
+       "var": "hs_metal",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s9_lo"
     },
     {
-     "target": "s97"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
-    },
-    {
-     "target": "s9"
+     "target": "s9_hi"
     }
-   ],
-   "on_enter": [
-    {
-     "var": "tune.hs_shared",
-     "set": 0
-    }
-   ],
-   "remember": true
+   ]
   },
   "s11_c0": {
    "node": 10,
@@ -493,7 +439,7 @@
    "on_enter": [
     {
      "var": "hs_metal",
-     "add": 255
+     "add": -1
     },
     {
      "var": "tune.hs_shared",
@@ -541,7 +487,7 @@
    "on_enter": [
     {
      "var": "hs_metal",
-     "add": 255
+     "add": -1
     },
     {
      "var": "tune.hs_shared",
@@ -857,6 +803,182 @@
   },
   "s99": {
    "end": true
+  },
+  "s9_lo": {
+   "node": 9,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s9_hi": {
+   "node": 8,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s11"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    },
+    {
+     "target": "s9"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
+  },
+  "s5_lo": {
+   "node": 5,
+   "entry": 1,
+   "music": 0,
+   "choices": [
+    {
+     "target": "$end"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    }
+   ],
+   "remember": true
+  },
+  "s5_hi": {
+   "node": 4,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "s8"
+    },
+    {
+     "target": "s7"
+    },
+    {
+     "target": "s97"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    },
+    {
+     "target": "s5"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
+   ],
+   "remember": true
   }
  },
  "init": [
