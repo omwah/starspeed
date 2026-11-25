@@ -3,6 +3,7 @@
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
+#include "games/common/combat/blephar.h"
 #include "games/common/combat/collector.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
@@ -47,6 +48,7 @@ race_registry race_registry::standard() {
     r.add(16, made<monad>());
     r.add(17, made<venge>());
     r.add(18, made<vort>());
+    r.add(19, made<blephar>());
     r.add(20, made<human>());
     r.add(22, made<thoth>());
     r.add(25, made<zor>());

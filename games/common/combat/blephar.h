@@ -1,0 +1,30 @@
+#pragma once
+
+#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/ship_stats.h"
+
+namespace starspeed::games::combat {
+
+/// Enemy race 19 (Hyperspeed's Blephar): ships that fade out of sight, come back as they line up on
+/// the player, fire once and fade again as they turn away. Each carries a part that does the fading;
+/// without it the ship comes back into view for good (but for the moment of coming back).
+///
+/// How far a ship shows is its `timer`, 0 (gone) to 256 (whole); the low bit of its model says which
+/// of the two stretches of 32 colours (from 192 and from 224) are faded with it.
+class blephar final : public enemy_race {
+public:
+    static constexpr int race = 19;
+    static constexpr ship_stats standard_stats{.state = 0x1303, .hull = 200, .top_speed = 120, .turn_rate = 0x1000, .radius = 200};
+    explicit blephar(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    int number() const override { return race; }
+    void spawn_encounter(world& w, int level, int stage = 0) const override;
+    void think(world& w, int index, const senses& s) const override;
+
+    /// A ship of `kind` (0 or 1) and its part at (x, y, z). @return the ship's index.
+    int spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z, int kind) const;
+
+private:
+    ship_stats stats_;
+};
+
+} // namespace starspeed::games::combat
