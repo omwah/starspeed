@@ -321,6 +321,7 @@ private:
     core::msc_lcg rng_{1};
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
+    founded_system gift_base_;         ///< what the Stentors' gift makes of it
     emptied_system emptied_;           ///< what a system a race gives up is left as
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;

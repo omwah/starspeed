@@ -31,6 +31,11 @@ bool input_state::any_held(const std::string& action) const {
 }
 
 void input_state::handle(const input_event& e) {
+    if (e.type == input_event::kind::stick) {
+        stick_x_ = e.x;
+        stick_y_ = e.y;
+        return;
+    }
     if (e.type == input_event::kind::pointer) {
         if (seen_pointer_) {
             dx_ += e.x - x_;
@@ -73,6 +78,16 @@ void input_state::end_tick() {
     pressed_codes_.clear();
     dx_ = dy_ = 0;
     any_pressed_ = false;
+    // A stick moves the pointer a step each tick (the next tick sees it as a move of the pointer).
+    const int sx = stick_step(stick_x_), sy = stick_step(stick_y_);
+    if (sx != 0 || sy != 0) {
+        const int nx = std::clamp(x_ + sx, 0, 319), ny = std::clamp(y_ + sy, 0, 199);
+        dx_ = nx - x_;
+        dy_ = ny - y_;
+        x_ = nx;
+        y_ = ny;
+        seen_pointer_ = true;
+    }
 }
 
 bool input_state::down(const std::string& action) const {

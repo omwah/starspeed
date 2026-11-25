@@ -25,6 +25,7 @@ struct sdl_platform::impl {
     std::atomic<audio::audio_source*> source{nullptr};
     std::atomic<float> volume{1.0f};
     std::map<SDL_JoystickID, SDL_Gamepad*> pads;
+    int stick_x = 0, stick_y = 0;
     std::vector<std::int16_t> scratch;
     bool captured = false;
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in logical coordinates
@@ -191,6 +192,13 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                     static_cast<SDL_GamepadButton>(e.gbutton.button))) {
                 out.push_back({input_event::kind::button, make_code("pad", name),
                                e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN, 0, 0});
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            if (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
+                // The left stick as a signed byte each way (what the original's joystick routine gives).
+                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX ? i.stick_x : i.stick_y) = e.gaxis.value / 256;
+                out.push_back({input_event::kind::stick, {}, false, i.stick_x, i.stick_y});
             }
             break;
         default:

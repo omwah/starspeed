@@ -25,6 +25,9 @@ struct founded_system {
 };
 void found_system(star_system_info& first, const founded_system& what);
 
+/// The Stentors' gift of a base: the first system becomes a base of race 7 under a new name.
+void found_base(star_system_info& first, const founded_system& what);
+
 /// Event 2: every system of `race` is given up. It has no owner, is no home or colony, is marked as taken,
 /// and is renamed.
 void give_up_systems(entt::registry& world, int race, const emptied_system& left);

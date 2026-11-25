@@ -99,3 +99,36 @@ TEST(bindings, add_and_override) {
     EXPECT_EQ(b.codes("thrust"), std::vector<input_code>{"key:up"});
     EXPECT_TRUE(b.codes("unknown").empty());
 }
+
+TEST(input_stick, a_pushed_stick_steps_the_pointer_by_the_originals_table) {
+    // inside the dead zone nothing moves; then 1, 4, 8 and 32 pixels, either way
+    for (const int d : {0, 15, -15}) EXPECT_EQ(stick_step(d), 0) << d;
+    for (const int d : {16, 39}) EXPECT_EQ(stick_step(d), 1) << d;
+    for (const int d : {-16, -39}) EXPECT_EQ(stick_step(d), -1) << d;
+    for (const int d : {40, 69}) EXPECT_EQ(stick_step(d), 4) << d;
+    for (const int d : {70, 99}) EXPECT_EQ(stick_step(d), 8) << d;
+    for (const int d : {100, 127}) EXPECT_EQ(stick_step(d), 32) << d;
+    for (const int d : {-70, -99}) EXPECT_EQ(stick_step(d), -8) << d;
+    for (const int d : {-100, -128}) EXPECT_EQ(stick_step(d), -32) << d;
+}
+
+TEST(input_stick, a_stick_moves_the_pointer_each_tick_and_keeps_it_on_the_screen) {
+    bindings b;
+    input_state in(b);
+    in.handle({input_event::kind::pointer, {}, false, 100, 100});
+    in.end_tick();
+    in.handle({input_event::kind::stick, {}, false, 50, -127});   // right 4, up 32
+    in.end_tick();
+    EXPECT_EQ(in.pointer_x(), 104);
+    EXPECT_EQ(in.pointer_y(), 68);
+    EXPECT_EQ(in.pointer_dx(), 4);
+    EXPECT_EQ(in.pointer_dy(), -32);
+    in.end_tick();
+    in.end_tick();
+    in.end_tick();
+    EXPECT_EQ(in.pointer_y(), 0);   // (stopped at the edge)
+    in.handle({input_event::kind::stick, {}, false, 0, 0});
+    in.end_tick();
+    in.end_tick();
+    EXPECT_EQ(in.pointer_dx(), 0);
+}

@@ -15,12 +15,20 @@ using input_code = std::string;
 
 /// A raw input transition coming from the platform layer.
 struct input_event {
-    enum class kind { button, pointer };
+    enum class kind { button, pointer, stick };
     kind type = kind::button;
     input_code code;      ///< for buttons
     bool pressed = false; ///< for buttons: true = went down, false = went up
-    int x = 0, y = 0;     ///< for pointers: position in the logical 320x200 space
+    int x = 0, y = 0;     ///< for pointers: position in the logical 320x200 space; for sticks: how far the stick is pushed, as a signed byte each way
 };
+
+/// How many pixels a pointer driven by a stick moves in a step for a deflection of -128..127 (as a signed byte): none
+/// inside a dead zone of 16, then 1, 4, 8 and 32 as the stick goes further, either way. (The original's table.)
+constexpr int stick_step(int deflection) {
+    const int a = deflection < 0 ? -deflection : deflection;
+    const int s = a < 16 ? 0 : a < 40 ? 1 : a < 70 ? 4 : a < 100 ? 8 : 32;
+    return deflection < 0 ? -s : s;
+}
 
 /// Maps the game's named actions ("fire", "thrust", "menu.select") to inputs.
 /// Games register default bindings; the settings file can rebind them, so the
@@ -69,6 +77,7 @@ public:
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
     int pointer_dx() const { return dx_; }
     int pointer_dy() const { return dy_; }
+    // (A stick pushed over moves the pointer by `stick_step` at the end of each tick, inside the 320 by 200 screen.)
 
 private:
     bool any_held(const std::string& action) const;
@@ -78,6 +87,7 @@ private:
     std::set<std::string> pressed_, released_;
     std::set<input_code> pressed_codes_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
+    int stick_x_ = 0, stick_y_ = 0;
     bool seen_pointer_ = false;
     bool any_pressed_ = false;
 };

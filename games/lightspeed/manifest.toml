@@ -821,3 +821,15 @@ id = "world.founded_mark"
 offset = 0x7943
 count = 1
 stride = 1
+
+[[blob_table]]
+id = "world.base_name"
+offset = 0x50EE
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "world.base_mark"
+offset = 0x7939
+count = 1
+stride = 1

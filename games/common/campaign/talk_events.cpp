@@ -12,6 +12,15 @@ void found_system(star_system_info& first, const founded_system& what) {
     first.trailer[3] = 0;
 }
 
+void found_base(star_system_info& first, const founded_system& what) {
+    first.race = 7;
+    first.name = what.name;
+    first.header_fields[2] = what.header_byte;
+    first.trailer[5] = 2; // a base
+    first.kind = 2;
+    first.trailer[3] = 0;
+}
+
 void give_up_systems(entt::registry& world, int race, const emptied_system& left) {
     for (const auto e : world.view<star_system_info>()) {
         auto& info = world.get<star_system_info>(e);

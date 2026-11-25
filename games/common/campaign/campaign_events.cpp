@@ -380,6 +380,13 @@ void campaign::give_gift(int part) {
         auto& cargo = world_.get<trade::ship_cargo>(player);
         cargo.goods.components.fill(0);
         cargo.fuel = trade::full_fuel;
+    } else if (part == 3) {
+        // The Stentors' new base: the first system of the cluster.
+        for (const auto e : world_.view<star_system_info>())
+            if (world_.get<star_system_info>(e).index == 0) {
+                found_base(world_.get<star_system_info>(e), gift_base_);
+                break;
+            }
     }
 }
 

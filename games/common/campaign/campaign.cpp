@@ -462,6 +462,13 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             founded_.name = parts[0];
     }
+    if (const auto* name = blob("world.base_name"); name && !name->empty()) {
+        const auto parts = split_strings((*name)[0]);
+        if (!parts.empty())
+            gift_base_.name = parts[0];
+    }
+    if (const auto* mark = blob("world.base_mark"); mark && !mark->empty() && !(*mark)[0].empty())
+        gift_base_.header_byte = (*mark)[0][0];
     if (const auto* mark = blob("world.founded_mark"); mark && !mark->empty() && !(*mark)[0].empty())
         founded_.header_byte = (*mark)[0][0];
     if (const auto* mark = blob("world.emptied_mark"); mark && !mark->empty() && !(*mark)[0].empty())
