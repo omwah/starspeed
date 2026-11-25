@@ -13,6 +13,13 @@ add_library(starspeed::game_ui ALIAS starspeed_game_ui)
 target_include_directories(starspeed_game_ui PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_ui PUBLIC starspeed::render starspeed::input starspeed::content starspeed::audio)
 
+include(embed_text)
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp "games/common/audio/embedded_sound.h"
+  starspeed::games::sound_data::embedded lightspeed=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/sound.json hyperspeed=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/sound.json)
+add_library(starspeed_game_sound_data STATIC common/audio/sound_data.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp)
+add_library(starspeed::game_sound_data ALIAS starspeed_game_sound_data)
+target_include_directories(starspeed_game_sound_data PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_sound_data PUBLIC starspeed::core starspeed::audio nlohmann_json::nlohmann_json)
 add_library(starspeed_game_dialog STATIC common/dialog/dialog.cpp)
 add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
@@ -41,7 +48,7 @@ add_library(starspeed_game_lightspeed STATIC common/campaign/campaign.cpp common
     common/campaign/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
+target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
 
 add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/trade_components.cpp)
@@ -81,5 +88,5 @@ target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::g
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_extension.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed starspeed::game_sound_data)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
