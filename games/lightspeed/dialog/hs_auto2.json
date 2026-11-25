@@ -13,7 +13,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": "<",
      "value": 1
     },
@@ -33,7 +33,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": "<",
      "value": 1
     },
@@ -53,7 +53,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": ">=",
      "value": 1
     }
@@ -68,7 +68,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": "<",
      "value": 1
     },
@@ -88,7 +88,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": "<",
      "value": 1
     },
@@ -108,7 +108,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": ">=",
      "value": 1
     }
@@ -181,7 +181,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -233,7 +233,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -281,7 +281,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -329,7 +329,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -504,7 +504,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -552,7 +552,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -600,7 +600,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -648,7 +648,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "race.10.f0d",
        "set": 1
       },
       {
@@ -2674,7 +2674,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": ">=",
      "value": 1
     }
@@ -2694,7 +2694,7 @@
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "race.10.f0d",
      "op": ">=",
      "value": 1
     }

@@ -1,4 +1,5 @@
 #include "games/common/campaign/talk_events.h"
+#include "games/common/campaign/world_vars.h"
 
 namespace starspeed::games::common {
 
@@ -26,7 +27,7 @@ void give_up_systems(entt::registry& world, int race, const emptied_system& left
 }
 
 void raise_the_counter(variables& vars) {
-    auto& v = vars.values["event_counter"];
+    auto& v = vars.values[world_var::event_counter];
     v = static_cast<std::int16_t>(v + 1);
 }
 

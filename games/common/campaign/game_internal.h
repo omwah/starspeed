@@ -37,6 +37,7 @@
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_save.h"
 #include "games/lightspeed/embedded_dialogs.h"
+#include "games/common/world/world_fields.h"
 #include "import/manifest.h"
 
 #include <algorithm>
@@ -54,9 +55,7 @@ namespace detail {
 /// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
 /// eighth of 29, the records starting at the first alien race) that the races' graphs write.
 inline std::string treaty_variable(std::size_t race_index) {
-    char text[16];
-    std::snprintf(text, sizeof text, "var.%x", 8 + 29 * static_cast<unsigned>(race_index));
-    return text;
+    return race_field(static_cast<int>(race_index) + 2, 8);
 }
 
 /// The text of a conversation graph (or the list of them): a mod's `dialog/<key>.json` in the layered files, else

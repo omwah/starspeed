@@ -310,9 +310,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
         vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
         vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the races' conversations read it so)
         // (Whether the race has been met is the byte two on, which a hostile ship's name needs.)
-        char met[16];
-        std::snprintf(met, sizeof met, "var.%x", 8 + 2 + 29 * static_cast<unsigned>(r));
-        vars[met] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
+        vars[race_field(static_cast<int>(r) + 2, 10)] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
     }
 
     for (std::size_t r = 0; r < race_count; ++r)

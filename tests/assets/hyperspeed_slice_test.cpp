@@ -22,6 +22,8 @@
 #include <fstream>
 #include <gtest/gtest.h>
 
+#include "games/common/world/world_fields.h"
+
 namespace fs = std::filesystem;
 using namespace starspeed;
 
@@ -351,9 +353,7 @@ TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
         auto& vars = world.get<games::variables>(p).values;
         vars["score.total"] = 5000;
         for (const unsigned at : {8u, 0x5Fu, 0xB6u, 0x164u, 0x24Cu, 0xF6u, 0x2FFu, 0x26Eu}) {
-            char key[16];
-            std::snprintf(key, sizeof key, "var.%x", at);
-            vars[key] = 1;
+            vars[games::common::variable_name(0x0 + at)] = 1;
         }
         auto& cargo = world.get<games::trade::ship_cargo>(p);
         cargo.goods.resources = {3, 0, 12, 7};
@@ -570,9 +570,7 @@ TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
 
 namespace {
 std::string record_name(unsigned offset) {
-    char text[16];
-    std::snprintf(text, sizeof text, "var.%x", offset);
-    return text;
+    return games::common::variable_name(0x0 + offset);
 }
 } // namespace
 

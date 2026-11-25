@@ -1,4 +1,5 @@
 #include "games/hyperspeed/hyperspeed_events.h"
+#include "games/common/world/world_fields.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -7,24 +8,35 @@ namespace starspeed::games::hyperspeed {
 
 namespace {
 
-constexpr unsigned record_base = 0x0;
-
-std::string name_of(unsigned address) {
-    char text[16];
-    std::snprintf(text, sizeof text, "raw.%x", address);
-    return text;
-}
+std::string name_of(unsigned address) { return common::variable_name(address); }
 
 /// A byte of the races' records, read the way the original reads it (as a signed byte).
 class records {
 public:
     explicit records(std::map<std::string, std::int64_t>& vars) : vars_(vars) {}
 
-    int get(unsigned offset) const {
-        const auto it = vars_.find(name_of(record_base + offset));
+    int get(std::string_view name) const {
+        const auto it = vars_.find(std::string(name));
         return it == vars_.end() ? 0 : static_cast<std::int8_t>(it->second & 0xFF);
     }
-    void set(unsigned offset, int value) { vars_[name_of(record_base + offset)] = value & 0xFF; }
+    void set(std::string_view name, int value) { vars_[std::string(name)] = value & 0xFF; }
+    void add(std::string_view name, int delta) { set(name, get(name) + delta); }
+    /// Keeps a standing between 1 and 24.
+    void clamp(std::string_view name) {
+        if (get(name) < 1)
+            set(name, 1);
+        if (get(name) > 0x18)
+            set(name, 0x18);
+    }
+    bool any(std::initializer_list<std::string_view> names) const {
+        return std::any_of(names.begin(), names.end(), [this](std::string_view n) { return get(n) != 0; });
+    }
+    void ds(std::string_view name, int value) { set(name, value); }
+    int get(unsigned offset) const {
+        const auto it = vars_.find(name_of(common::record_address(2, offset)));
+        return it == vars_.end() ? 0 : static_cast<std::int8_t>(it->second & 0xFF);
+    }
+    void set(unsigned offset, int value) { vars_[name_of(common::record_address(2, offset))] = value & 0xFF; }
     void add(unsigned offset, int delta) { set(offset, get(offset) + delta); }
     /// Keeps a standing between 1 and 24.
     void clamp(unsigned offset) {
@@ -47,72 +59,72 @@ private:
 void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     records r(vars);
     // The first stage of the expedition (a byte of the game state).
-    if (r.get(0x8) != 0) {
-        r.ds(0xc342, 2);
-    } else if (r.get(0x2) == 0 && r.get(0x3) == 0) {
-        if (r.get(0x77) + r.get(0x76) == 3 && r.get(0x5a) + r.get(0x59) == 2 && r.get(0x20) + r.get(0x1f) == 1)
-            r.ds(0xc342, 1);
+    if (r.get("race.2.treaty") != 0) {
+        r.ds("expedition_stage", 2);
+    } else if (r.get("race.2.fights_0") == 0 && r.get("race.2.fights_1") == 0) {
+        if (r.get("race.6.fights_1") + r.get("race.6.fights_0") == 3 && r.get("race.5.fights_1") + r.get("race.5.fights_0") == 2 && r.get("race.3.fights_1") + r.get("race.3.fights_0") == 1)
+            r.ds("expedition_stage", 1);
     } else {
-        r.ds(0xc342, 3);
+        r.ds("expedition_stage", 3);
     }
     // The first race's standing.
-    if (r.get(0x349) != 0)
-        r.add(0x1, 6);
-    if (r.get(0x34a) != 0)
-        r.add(0x1, 0x14);
-    if (r.any({0x361, 0x360, 0x38f, 0x38e, 0x3a6, 0x3a5}))
-        r.add(0x1, -6);
-    if (r.any({0x362, 0x390, 0x3a7}))
-        r.add(0x1, -2);
-    if (r.any({0x378, 0x377, 0x3bd, 0x3bc}))
-        r.add(0x1, 3);
-    r.clamp(0x1);
+    if (r.get("row.0.0") != 0)
+        r.add("race.2.standing", 6);
+    if (r.get("row.0.1") != 0)
+        r.add("race.2.standing", 0x14);
+    if (r.any({"row.1.1", "row.1.0", "row.3.1", "row.3.0", "row.4.1", "row.4.0"}))
+        r.add("race.2.standing", -6);
+    if (r.any({"row.1.2", "row.3.2", "row.4.2"}))
+        r.add("race.2.standing", -2);
+    if (r.any({"row.2.1", "row.2.0", "row.5.1", "row.5.0"}))
+        r.add("race.2.standing", 3);
+    r.clamp("race.2.standing");
     // The stage the conversations read.
-    if (r.get(0x25) != 0) {
-        r.ds(0xc33f, 1);
-    } else if ((r.get(0x5c) != 0 || r.get(0x5d) != 0) && r.get(0x60) == 0) {
-        r.ds(0xc33f, 5);
-    } else if (r.get(0x3c) + r.get(0x3d) == 1 || (r.get(0x94) + r.get(0x93) == 1 && r.get(0x60) != 0)) {
-        r.ds(0xc33f, 3);
-    } else if (r.get(0x3c) + r.get(0x3d) != 1 && r.get(0x94) + r.get(0x93) != 1) {
-        if (r.get(0x60) != 0)
-            r.ds(0xc33f, 4);
+    if (r.get("race.3.treaty") != 0) {
+        r.ds("conversation_stage", 1);
+    } else if ((r.get("race.5.encounters") != 0 || r.get("race.5.contacts") != 0) && r.get("race.5.f09") == 0) {
+        r.ds("conversation_stage", 5);
+    } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") == 1 || (r.get("race.7.fights_1") + r.get("race.7.fights_0") == 1 && r.get("race.5.f09") != 0)) {
+        r.ds("conversation_stage", 3);
+    } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") != 1 && r.get("race.7.fights_1") + r.get("race.7.fights_0") != 1) {
+        if (r.get("race.5.f09") != 0)
+            r.ds("conversation_stage", 4);
     } else {
-        r.ds(0xc33f, 2);
+        r.ds("conversation_stage", 2);
     }
     // The second standing.
-    if (r.any({0x378, 0x377}))
-        r.add(0x1e, -4);
-    if (r.any({0x3bd, 0x3bc}))
-        r.add(0x1e, -4);
-    if (r.get(0x392) != 0)
-        r.set(0x392, 0);
-    if (r.get(0x362) != 0)
-        r.add(0x1e, 4);
-    if (r.get(0x361) != 0)
-        r.add(0x1e, 0x18);
-    r.clamp(0x1e);
+    if (r.any({"row.2.1", "row.2.0"}))
+        r.add("race.3.standing", -4);
+    if (r.any({"row.5.1", "row.5.0"}))
+        r.add("race.3.standing", -4);
+    if (r.get("row.3.4") != 0)
+        r.set("row.3.4", 0);
+    if (r.get("row.1.2") != 0)
+        r.add("race.3.standing", 4);
+    if (r.get("row.1.1") != 0)
+        r.add("race.3.standing", 0x18);
+    r.clamp("race.3.standing");
     // A byte of the game state.
-    if (r.get(0x5f) != 0)
-        r.ds(0xba0c, 2);
-    else if (r.get(0x5d) + r.get(0x5c) < 3)
-        r.ds(0xba0c, 0);
+    if (r.get("race.5.treaty") != 0)
+        r.ds("fel_contact_stage", 2);
+    else if (r.get("race.5.contacts") + r.get("race.5.encounters") < 3)
+        r.ds("fel_contact_stage", 0);
     else
-        r.ds(0xba0c, 1);
+        r.ds("fel_contact_stage", 1);
     // The third standing.
-    if (r.get(0x390) != 0)
-        r.add(0x58, 6);
-    if (r.any({0x38f, 0x38e}))
-        r.add(0x58, 0xc);
-    if (r.get(0x393) != 0)
-        r.add(0x58, 6);
-    if (r.get(0x394) != 0)
-        r.add(0x58, -1);
-    r.clamp(0x58);
+    if (r.get("row.3.2") != 0)
+        r.add("race.5.standing", 6);
+    if (r.any({"row.3.1", "row.3.0"}))
+        r.add("race.5.standing", 0xc);
+    if (r.get("row.3.5") != 0)
+        r.add("race.5.standing", 6);
+    if (r.get("row.3.6") != 0)
+        r.add("race.5.standing", -1);
+    r.clamp("race.5.standing");
     // The one-time events are done with: a stretch of 29 + 22 bytes of the table is cleared.
     for (unsigned i = 0; i < 0x1d; ++i)
         for (unsigned j = 0; j < 0x17; ++j)
-            r.set(0x349 + i + j, 0);
+            r.set(0x349u + i + j, 0);
 }
 
 void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race) {

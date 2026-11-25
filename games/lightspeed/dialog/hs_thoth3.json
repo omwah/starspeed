@@ -223,15 +223,15 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.20.task_0",
+       "var": "race.20.f11",
        "set": 192
       },
       {
-       "var": "race.20.task_1",
+       "var": "race.20.f12",
        "set": 226
       },
       {
-       "var": "race.20.task_2",
+       "var": "race.20.f13",
        "set": 41
       }
      ]

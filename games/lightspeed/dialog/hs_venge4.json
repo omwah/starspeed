@@ -38,17 +38,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -93,17 +93,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -148,17 +148,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -198,12 +198,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -243,7 +243,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -283,17 +283,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -333,17 +333,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -383,12 +383,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -428,7 +428,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -468,17 +468,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -518,17 +518,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -568,12 +568,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -613,7 +613,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -653,17 +653,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -703,17 +703,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -753,12 +753,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -798,7 +798,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -838,17 +838,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -893,17 +893,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -948,17 +948,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -998,12 +998,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -1043,7 +1043,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -1083,17 +1083,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -1133,17 +1133,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -1183,12 +1183,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -1228,7 +1228,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -1268,17 +1268,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -1318,17 +1318,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -1368,12 +1368,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -1413,7 +1413,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -1453,17 +1453,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -1503,17 +1503,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -1553,12 +1553,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -1598,7 +1598,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -1638,17 +1638,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -1693,17 +1693,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -1748,17 +1748,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -1798,12 +1798,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -1843,7 +1843,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -1883,17 +1883,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -1933,17 +1933,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -1983,12 +1983,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -2028,7 +2028,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -2068,17 +2068,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -2118,17 +2118,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -2168,12 +2168,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -2213,7 +2213,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -2253,17 +2253,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -2303,17 +2303,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -2353,12 +2353,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -2398,7 +2398,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -2438,17 +2438,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -2493,17 +2493,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -2548,17 +2548,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -2598,12 +2598,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -2643,7 +2643,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -2683,17 +2683,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -2733,17 +2733,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -2783,12 +2783,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -2828,7 +2828,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -2868,17 +2868,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -2918,17 +2918,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -2968,12 +2968,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -3013,7 +3013,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -3053,17 +3053,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -3103,17 +3103,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -3153,12 +3153,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -3198,7 +3198,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -3248,17 +3248,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -3313,17 +3313,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -3378,17 +3378,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -3438,12 +3438,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -3493,7 +3493,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -3543,17 +3543,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -3603,17 +3603,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -3663,12 +3663,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -3718,7 +3718,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -3768,242 +3768,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "state": "s4"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.17.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.17.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.17.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "state": "s32"
-  },
-  {
-   "when": [
-    {
-     "var": "row.15.2",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "row.15.12",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.standing",
-     "op": ">=",
-     "value": 2
-    },
-    {
-     "var": "race.17.standing",
-     "op": "<",
-     "value": 127
-    },
-    {
-     "var": "row.15.14",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "panels_broken",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.treaty",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.f0e",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_vorticella",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_broodmasters",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -4049,21 +3824,126 @@
     },
     {
      "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f11",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.17.standing",
+     "op": "<",
+     "value": 127
+    },
+    {
+     "var": "row.15.14",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0e",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.17.standing",
+     "op": "<",
+     "value": 127
+    },
+    {
+     "var": "row.15.14",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -4113,12 +3993,77 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f11",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.17.standing",
+     "op": "<",
+     "value": 127
+    },
+    {
+     "var": "row.15.14",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f10",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -4168,7 +4113,62 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.f10",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "state": "s32"
+  },
+  {
+   "when": [
+    {
+     "var": "row.15.2",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "row.15.12",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.standing",
+     "op": ">=",
+     "value": 2
+    },
+    {
+     "var": "race.17.standing",
+     "op": "<",
+     "value": 127
+    },
+    {
+     "var": "row.15.14",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "panels_broken",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "race.17.treaty",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0e",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -4213,17 +4213,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -4273,17 +4273,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -4333,17 +4333,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -4388,12 +4388,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -4438,7 +4438,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -4483,17 +4483,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -4538,17 +4538,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -4593,12 +4593,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -4643,7 +4643,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -4688,17 +4688,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -4743,17 +4743,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -4798,12 +4798,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -4848,7 +4848,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -4893,17 +4893,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -4948,17 +4948,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -5003,12 +5003,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -5053,7 +5053,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -5103,17 +5103,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -5168,17 +5168,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -5233,17 +5233,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -5293,12 +5293,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -5348,7 +5348,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -5398,17 +5398,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -5458,17 +5458,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -5518,12 +5518,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -5573,7 +5573,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -5623,17 +5623,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -5683,17 +5683,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -5743,12 +5743,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -5798,7 +5798,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -5848,17 +5848,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -5908,17 +5908,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -5968,12 +5968,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -6023,7 +6023,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -6068,17 +6068,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -6128,17 +6128,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -6188,17 +6188,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -6243,12 +6243,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -6293,7 +6293,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -6338,17 +6338,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -6393,17 +6393,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -6448,12 +6448,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -6498,7 +6498,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -6543,17 +6543,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -6598,17 +6598,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -6653,12 +6653,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -6703,7 +6703,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -6748,17 +6748,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     }
@@ -6803,17 +6803,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": ">=",
      "value": 1
     }
@@ -6858,12 +6858,12 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": ">=",
      "value": 1
     }
@@ -6908,7 +6908,7 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": ">=",
      "value": 1
     }
@@ -7670,7 +7670,7 @@
      "set": 1
     },
     {
-     "var": "race.17.on_probation",
+     "var": "race.17.f13",
      "set": 1
     }
    ],
@@ -8074,7 +8074,7 @@
      "set": 1
     },
     {
-     "var": "race.17.on_probation",
+     "var": "race.17.f13",
      "set": 0
     }
    ],
@@ -8548,7 +8548,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_zor",
+       "var": "race.17.f17",
        "set": 1
       }
      ]
@@ -8598,7 +8598,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_vorc",
+       "var": "race.17.f16",
        "set": 1
       }
      ]
@@ -8648,7 +8648,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_vorc",
+       "var": "race.17.f16",
        "set": 1
       }
      ]
@@ -8657,7 +8657,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_zor",
+       "var": "race.17.f17",
        "set": 1
       }
      ]
@@ -8704,7 +8704,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_automata",
+       "var": "race.17.f15",
        "set": 1
       }
      ]
@@ -8754,7 +8754,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_automata",
+       "var": "race.17.f15",
        "set": 1
       }
      ]
@@ -8763,7 +8763,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_zor",
+       "var": "race.17.f17",
        "set": 1
       }
      ]
@@ -8810,7 +8810,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_automata",
+       "var": "race.17.f15",
        "set": 1
       }
      ]
@@ -8819,7 +8819,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_vorc",
+       "var": "race.17.f16",
        "set": 1
       }
      ]
@@ -8866,7 +8866,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_automata",
+       "var": "race.17.f15",
        "set": 1
       }
      ]
@@ -8875,7 +8875,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_vorc",
+       "var": "race.17.f16",
        "set": 1
       }
      ]
@@ -8884,7 +8884,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_zor",
+       "var": "race.17.f17",
        "set": 1
       }
      ]
@@ -9093,15 +9093,15 @@
      "set": 0
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "set": 0
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "set": 0
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "set": 0
     }
    ],
@@ -17014,7 +17014,7 @@
      "target": "s14",
      "effects": [
       {
-       "var": "race.17.vow_zor",
+       "var": "race.17.f17",
        "set": 1
       }
      ]
@@ -17266,17 +17266,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17326,17 +17326,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17386,17 +17386,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17446,17 +17446,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17516,17 +17516,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17581,17 +17581,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17651,17 +17651,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },
@@ -17716,17 +17716,17 @@
      "value": 1
     },
     {
-     "var": "race.17.vow_vorticella",
+     "var": "race.17.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_broodmasters",
+     "var": "race.17.f10",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.17.vow_acari",
+     "var": "race.17.f11",
      "op": "<",
      "value": 1
     },

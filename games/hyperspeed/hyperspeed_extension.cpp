@@ -1,4 +1,5 @@
 #include "games/hyperspeed/hyperspeed_extension.h"
+#include "games/common/world/world_fields.h"
 
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
@@ -23,11 +24,7 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campai
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
         vars = &g.world().get<variables>(p);
-    auto record_byte = [&](unsigned offset) {
-        char text[16];
-        std::snprintf(text, sizeof text, "var.%x", offset);
-        return vars && vars->get(text) != 0;
-    };
+    auto record_byte = [&](unsigned offset) { return vars && vars->get(variable_name(record_address(2, offset))) != 0; };
     if (vars)
         e.score = static_cast<std::int32_t>(vars->get("score.total"));
     for (const auto p : g.world().view<trade::ship_cargo>())
@@ -81,11 +78,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
         vars = &g.world().get<variables>(p);
-    auto record_byte = [&](unsigned offset) { return vars && vars->get("raw." + [&] {
-                                                   char text[16];
-                                                   std::snprintf(text, sizeof text, "%x", 0x0 + offset);
-                                                   return std::string(text);
-                                               }()) != 0; };
+    auto record_byte = [&](unsigned offset) { return vars && vars->get(variable_name(record_address(2, offset))) != 0; };
     if (vars)
         e.score = static_cast<std::int32_t>(vars->get("score.total"));
     for (const auto p : g.world().view<trade::ship_cargo>()) {

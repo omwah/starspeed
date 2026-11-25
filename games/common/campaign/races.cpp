@@ -1,4 +1,5 @@
 #include "games/common/campaign/races.h"
+#include "games/common/world/world_fields.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -6,23 +7,21 @@
 namespace starspeed::games::common {
 
 namespace {
-std::string name_of(unsigned address) {
-    char text[16];
-    std::snprintf(text, sizeof text, "raw.%x", address);
-    return text;
-}
+std::string name_of(unsigned address) { return variable_name(address); }
 } // namespace
 
-int race_bytes::get(unsigned address) const {
-    const auto found = vars_->find(name_of(address));
+int race_bytes::get(unsigned address) const { return get(std::string_view(name_of(address))); }
+
+int race_bytes::get(std::string_view name) const {
+    const auto found = vars_->find(std::string(name));
     return found == vars_->end() ? 0 : static_cast<std::int8_t>(found->second & 0xFF);
 }
 
 bool race_bytes::has(unsigned address) const { return vars_->find(name_of(address)) != vars_->end(); }
 
-void race_bytes::set(unsigned address, int value) {
-    (*vars_)[name_of(address)] = value & 0xFF;
-}
+void race_bytes::set(unsigned address, int value) { set(std::string_view(name_of(address)), value); }
+
+void race_bytes::set(std::string_view name, int value) { (*vars_)[std::string(name)] = value & 0xFF; }
 
 void start_races(race_bytes& b, bool hyperspeed) {
     // The first byte after each record's start is its standing.
@@ -54,7 +53,7 @@ void count_fight(race_bytes& b, int race, int level, bool counts_kill) {
 }
 
 namespace {
-void clamp_standing(race_bytes& b, unsigned address) {
+void clamp_standing(race_bytes& b, std::string_view address) {
     if (b.get(address) < 1)
         b.set(address, 1);
     if (b.get(address) > 0x18)
@@ -63,82 +62,82 @@ void clamp_standing(race_bytes& b, unsigned address) {
 
 // The Brood's stage.
 void brood_stage(race_bytes& b) {
-    if (b.get(0x8) != 0) {
-        b.set(0x0, 2);
+    if (b.get("race.2.treaty") != 0) {
+        b.set("brood_stage", 2);
         return;
     }
-    if (b.get(0x2) == 0 && b.get(0x3) == 0) {
-        if (b.get(0x76) + b.get(0x77) == 3 && b.get(0x59) + b.get(0x5A) == 2 &&
-            b.get(0x1F) + b.get(0x20) == 1)
-            b.set(0x0, 1);
+    if (b.get("race.2.fights_0") == 0 && b.get("race.2.fights_1") == 0) {
+        if (b.get("race.6.fights_0") + b.get("race.6.fights_1") == 3 && b.get("race.5.fights_0") + b.get("race.5.fights_1") == 2 &&
+            b.get("race.3.fights_0") + b.get("race.3.fights_1") == 1)
+            b.set("brood_stage", 1);
         return;
     }
-    b.set(0x0, 3);
+    b.set("brood_stage", 3);
 }
 
 // The Brood's standing.
 void brood_standing(race_bytes& b) {
-    if (b.get(0xE95) != 0) b.add(0x1, 6);
-    if (b.get(0xE96) != 0) b.add(0x1, 0x14);
-    if (b.get(0xEAD) != 0 || b.get(0xEAC) != 0 || b.get(0xEDB) != 0 || b.get(0xEDA) != 0 ||
-        b.get(0xEF2) != 0 || b.get(0xEF1) != 0)
-        b.add(0x1, -6);
-    if (b.get(0xEAE) != 0 || b.get(0xEDC) != 0 || b.get(0xEF3) != 0)
-        b.add(0x1, -2);
-    if (b.get(0xEC4) != 0 || b.get(0xEC3) != 0 || b.get(0xF09) != 0 || b.get(0xF08) != 0)
-        b.add(0x1, 3);
-    clamp_standing(b, 0x1);
+    if (b.get("tally.2.0") != 0) b.add("race.2.standing", 6);
+    if (b.get("tally.2.1") != 0) b.add("race.2.standing", 0x14);
+    if (b.get("tally.3.1") != 0 || b.get("tally.3.0") != 0 || b.get("tally.5.1") != 0 || b.get("tally.5.0") != 0 ||
+        b.get("tally.6.1") != 0 || b.get("tally.6.0") != 0)
+        b.add("race.2.standing", -6);
+    if (b.get("tally.3.2") != 0 || b.get("tally.5.2") != 0 || b.get("tally.6.2") != 0)
+        b.add("race.2.standing", -2);
+    if (b.get("tally.4.1") != 0 || b.get("tally.4.0") != 0 || b.get("tally.7.1") != 0 || b.get("tally.7.0") != 0)
+        b.add("race.2.standing", 3);
+    clamp_standing(b, "race.2.standing");
 }
 
 // The Cicis' stage.
 void cicis_stage(race_bytes& b) {
-    if (b.get(0x25) != 0) {
-        b.set(0x0, 1);
+    if (b.get("race.3.treaty") != 0) {
+        b.set("cicis_stage", 1);
         return;
     }
-    if ((b.get(0x5C) != 0 || b.get(0x5D) != 0) && b.get(0x60) == 0) {
-        b.set(0x0, 5);
+    if ((b.get("race.5.encounters") != 0 || b.get("race.5.contacts") != 0) && b.get("race.5.f09") == 0) {
+        b.set("cicis_stage", 5);
         return;
     }
-    const int didin = b.get(0x3C) + b.get(0x3D), stentor = b.get(0x93) + b.get(0x94);
-    if (didin == 1 || (stentor == 1 && b.get(0x60) != 0)) {
-        b.set(0x0, 3);
+    const int didin = b.get("race.4.fights_0") + b.get("race.4.fights_1"), stentor = b.get("race.7.fights_0") + b.get("race.7.fights_1");
+    if (didin == 1 || (stentor == 1 && b.get("race.5.f09") != 0)) {
+        b.set("cicis_stage", 3);
         return;
     }
     if (didin != 1 && stentor != 1) {
-        if (b.get(0x60) != 0)
-            b.set(0x0, 4);
+        if (b.get("race.5.f09") != 0)
+            b.set("cicis_stage", 4);
         return;
     }
-    b.set(0x0, 2);
+    b.set("cicis_stage", 2);
 }
 
 // The Cicis' standing.
 void cicis_standing(race_bytes& b) {
-    if (b.get(0xEC4) != 0 || b.get(0xEC3) != 0) b.add(0x1E, -4);
-    if (b.get(0xF09) != 0 || b.get(0xF08) != 0) b.add(0x1E, -4);
-    if (b.get(0xEDE) != 0) b.add(0x1E, -9);
-    if (b.get(0xEAE) != 0) b.add(0x1E, 4);
-    if (b.get(0xEAD) != 0) b.add(0x1E, 0x18);
-    clamp_standing(b, 0x1E);
+    if (b.get("tally.4.1") != 0 || b.get("tally.4.0") != 0) b.add("race.3.standing", -4);
+    if (b.get("tally.7.1") != 0 || b.get("tally.7.0") != 0) b.add("race.3.standing", -4);
+    if (b.get("tally.5.4") != 0) b.add("race.3.standing", -9);
+    if (b.get("tally.3.2") != 0) b.add("race.3.standing", 4);
+    if (b.get("tally.3.1") != 0) b.add("race.3.standing", 0x18);
+    clamp_standing(b, "race.3.standing");
 }
 
 // The Fel's stage: 2 once the treaty is signed, 0 until they have been met three times, then 1.
 void fel_stage(race_bytes& b) {
-    if (b.get(0x5F) != 0) {
-        b.set(0x0, 2);
+    if (b.get("race.5.treaty") != 0) {
+        b.set("fel_stage", 2);
         return;
     }
-    b.set(0x0, b.get(0x5C) + b.get(0x5D) < 3 ? 0 : 1);
+    b.set("fel_stage", b.get("race.5.encounters") + b.get("race.5.contacts") < 3 ? 0 : 1);
 }
 
 // The Fel's standing.
 void fel_standing(race_bytes& b) {
-    if (b.get(0xEDC) != 0) b.add(0x58, 6);
-    if (b.get(0xEDB) != 0 || b.get(0xEDA) != 0) b.add(0x58, 0xc);
-    if (b.get(0xEDF) != 0) b.add(0x58, 6);
-    if (b.get(0xEE0) != 0) b.add(0x58, -1);
-    clamp_standing(b, 0x58);
+    if (b.get("tally.5.2") != 0) b.add("race.5.standing", 6);
+    if (b.get("tally.5.1") != 0 || b.get("tally.5.0") != 0) b.add("race.5.standing", 0xc);
+    if (b.get("tally.5.5") != 0) b.add("race.5.standing", 6);
+    if (b.get("tally.5.6") != 0) b.add("race.5.standing", -1);
+    clamp_standing(b, "race.5.standing");
 }
 } // namespace
 
@@ -157,8 +156,7 @@ void settle_first_cluster(race_bytes& b) {
 
 void clamp_standings(race_bytes& b, int last_race) {
     for (int race = 2; race <= last_race; ++race) {
-        const unsigned at = race_record(race, 1);
-        clamp_standing(b, at);
+        clamp_standing(b, variable_name(race_record(race, 1)));
     }
 }
 
@@ -166,150 +164,150 @@ bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, in
     const int p = race - 2;
     if (p == 0xe)
         return false;
-    auto add = [&](unsigned a, int d) { b.add(a, d); };
+    auto add = [&](std::string_view a, int d) { b.add(a, d); };
     // The conversation's stage with the race that was fought (the Athdalde's, byte 0 of race 9).
     auto stage = [&] {
-        if (talked_to && b.get(0xCB) == 1)
-            b.set(0xCB, 2);
+        if (talked_to && b.get("race.9.f00") == 1)
+            b.set("race.9.f00", 2);
         else
-            b.set(0xCB, 3);
+            b.set("race.9.f00", 3);
     };
     const bool base = level == 0 || level == 1, space = level == 2 || level == 3;
     switch (p) {
     case 6:
-        add(0x1E, 3);
-        add(0xF83, 1);
+        add("race.3.standing", 3);
+        add("tally.12.8", 1);
         if (base) {
             if (level == 0)
-                add(0x140, 6);
-            add(0xAF, 5), add(0x1, -2), add(0x123, -4), add(0x140, 6), add(0x1D1, -4);
-            b.set(0xFF5, 1);
+                add("race.13.standing", 6);
+            add("race.8.standing", 5), add("race.2.standing", -2), add("race.12.standing", -4), add("race.13.standing", 6), add("escape_cost", -4);
+            b.set("tally.17.7", 1);
             stage();
         } else if (space) {
-            add(0xAF, 2), add(0x1, -1), add(0x123, -2), add(0x140, 2), add(0x1D1, -2);
+            add("race.8.standing", 2), add("race.2.standing", -1), add("race.12.standing", -2), add("race.13.standing", 2), add("escape_cost", -2);
         }
         break;
     case 7:
         if (level >= 0 && level < 4)
-            add(0x1D1, -4), add(0x1E, -4);
+            add("escape_cost", -4), add("race.3.standing", -4);
         break;
     case 8:
-        add(0xF84, 1);
+        add("tally.12.9", 1);
         if (base) {
-            b.set(0xFFA, 1);
-            add(0x17A, 2), add(0x123, -2), add(0x1, -2), add(0x1D1, -4);
+            b.set("tally.17.12", 1);
+            add("race.15.standing", 2), add("race.12.standing", -2), add("race.2.standing", -2), add("escape_cost", -4);
             stage();
         } else if (space) {
-            add(0x123, -1), add(0x1, -1), add(0x1D1, -4);
-            if (b.get(0x0) != 0)
-                b.set(0xFFA, 1);
+            add("race.12.standing", -1), add("race.2.standing", -1), add("escape_cost", -4);
+            if (b.get("fight_counted") != 0)
+                b.set("tally.17.12", 1);
         }
         break;
     case 9:
         if (level >= 0 && level < 2)
-            add(0x1D1, -4);
+            add("escape_cost", -4);
         else if (space)
-            add(0x1D1, -3);
+            add("escape_cost", -3);
         break;
     case 0:
-        add(0x123, b.get(0x133) == 0 ? -3 : 2);
+        add("race.12.standing", b.get("race.12.f11") == 0 ? -3 : 2);
         if (base) {
             if (level == 0)
-                add(0x1, 0xe);
-            b.set(0xFF6, 1), b.set(0xF99, 1);
-            add(0x140, -6), add(0x1, 6), add(0x1D1, -4);
+                add("race.2.standing", 0xe);
+            b.set("tally.17.8", 1), b.set("tally.13.7", 1);
+            add("race.13.standing", -6), add("race.2.standing", 6), add("escape_cost", -4);
             stage();
         } else if (space) {
-            add(0x1D1, -4);
+            add("escape_cost", -4);
         }
         break;
     case 1:
-        add(0xF83, 1);
-        add(0xAF, 2);
+        add("tally.12.8", 1);
+        add("race.8.standing", 2);
         if (base) {
             if (level == 0)
-                add(0x1E, 0x15), add(0x140, 0xc);
-            add(0x123, -4), add(0x1E, 3), add(0x1, -2), add(0x1D1, -4);
-            b.set(0xFF5, 1);
+                add("race.3.standing", 0x15), add("race.13.standing", 0xc);
+            add("race.12.standing", -4), add("race.3.standing", 3), add("race.2.standing", -2), add("escape_cost", -4);
+            b.set("tally.17.7", 1);
         } else if (space) {
-            add(0x123, -2), add(0x1E, 4), add(0x1, -1), add(0x140, 2), add(0x1D1, -3);
+            add("race.12.standing", -2), add("race.3.standing", 4), add("race.2.standing", -1), add("race.13.standing", 2), add("escape_cost", -3);
         }
         break;
     case 10:
         if (base) {
-            b.set(0xF99, 1), b.set(0xFF6, 1);
-            add(0x140, -6), add(0x123, 0xc), add(0x1D1, -4), add(0x1, 6);
+            b.set("tally.13.7", 1), b.set("tally.17.8", 1);
+            add("race.13.standing", -6), add("race.12.standing", 0xc), add("escape_cost", -4), add("race.2.standing", 6);
             stage();
         } else if (space) {
-            add(0x123, 6), add(0x1D1, -3);
+            add("race.12.standing", 6), add("escape_cost", -3);
         }
         break;
     case 11:
-        add(0x1E, 3);
-        add(0xF83, 1);
-        add(0xAF, 2);
+        add("race.3.standing", 3);
+        add("tally.12.8", 1);
+        add("race.8.standing", 2);
         if (level >= 0 && level < 2) {
-            add(0x140, 0x12);
-            b.set(0xFF5, 1);
-            add(0x123, -4), add(0x1D1, -4), add(0x1, -6);
+            add("race.13.standing", 0x12);
+            b.set("tally.17.7", 1);
+            add("race.12.standing", -4), add("escape_cost", -4), add("race.2.standing", -6);
         } else if (space) {
-            add(0x140, 4), add(0x123, -2), add(0x1, -1), add(0x1D1, -4);
+            add("race.13.standing", 4), add("race.12.standing", -2), add("race.2.standing", -1), add("escape_cost", -4);
         }
         break;
     case 12:
         if (base) {
-            add(0x15D, 0xc), add(0x1D1, -4);
-            b.set(0xEB5, 1), b.set(0x2A, 0);
-            add(0x1E, -9);
+            add("race.14.standing", 0xc), add("escape_cost", -4);
+            b.set("tally.3.9", 1), b.set("race.3.f0d", 0);
+            add("race.3.standing", -9);
             stage();
         } else if (space) {
-            add(0x1D1, -2), add(0x15D, 6);
+            add("escape_cost", -2), add("race.14.standing", 6);
         }
         break;
     case 13:
-        add(0xF84, 1);
+        add("tally.12.9", 1);
         if (base) {
             if (level == 0)
-                add(0x17A, 1);
-            b.set(0xFFA, 1);
-            add(0x17A, 2), add(0x123, -2), add(0x1D1, -4), add(0x1, -6);
+                add("race.15.standing", 1);
+            b.set("tally.17.12", 1);
+            add("race.15.standing", 2), add("race.12.standing", -2), add("escape_cost", -4), add("race.2.standing", -6);
             stage();
         } else if (space) {
-            add(0x17A, 1), add(0x123, -1), add(0x1, -1);
-            b.set(0xFFA, 1);
-            add(0x1D1, -4);
+            add("race.15.standing", 1), add("race.12.standing", -1), add("race.2.standing", -1);
+            b.set("tally.17.12", 1);
+            add("escape_cost", -4);
         }
         break;
     case 15:
-        add(0xF84, 1);
-        if (b.get(0x1BB) != 0) {
-            b.set(0xFFC, 1);
-            b.set(0x1BB, 0);
+        add("tally.12.9", 1);
+        if (b.get("race.17.treaty") != 0) {
+            b.set("tally.17.14", 1);
+            b.set("race.17.treaty", 0);
         }
         if (base) {
-            add(0x17A, 2), add(0x123, -2), add(0x1D1, -4), add(0x1, -2);
+            add("race.15.standing", 2), add("race.12.standing", -2), add("escape_cost", -4), add("race.2.standing", -2);
             stage();
         } else if (space) {
-            add(0x123, -1), add(0x1, -1), add(0x1D1, -4);
+            add("race.12.standing", -1), add("race.2.standing", -1), add("escape_cost", -4);
         }
         break;
     case 16:
         if (level >= 0 && level < 2)
-            add(0x15D, -3), add(0x1, 3), add(0x1D1, -6);
+            add("race.14.standing", -3), add("race.2.standing", 3), add("escape_cost", -6);
         else if (space)
-            add(0x1D1, -3);
+            add("escape_cost", -3);
         break;
     default:
         break;
     }
     // Whatever the race, the fight is counted, and a race with no worlds left is noted.
-    add(0xF85, 1);
-    if (b.get(0x0) != 0)
-        b.set(0xFDF, 1);
-    b.set(0x0, 1);
+    add("tally.12.10", 1);
+    if (b.get("fight_counted") != 0)
+        b.set("tally.16.8", 1);
+    b.set("fight_counted", 1);
     clamp_standings(b);
     if (live_of_index == 0) {
-        b.set(0xFDE, 1);
+        b.set("tally.16.7", 1);
         if (p == 0xb)
             return true;
     }

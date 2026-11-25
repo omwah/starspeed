@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/world_vars.h"
 
 namespace starspeed::games::common {
 
@@ -269,7 +270,7 @@ void campaign::third_cluster_events() {
     race_bytes bytes(vars);
     struct colony { int race; bool ready; const char* timer; std::size_t name; bool fresh_symbol; };
     const bool automata_ready = live_worlds(10) != 0 && now >= 20000; // (the banked score, here the whole)
-    const bool vorc_ready = live_worlds(0x18) != 0 && bytes.get(0x0 + 0x28B) != 0;
+    const bool vorc_ready = live_worlds(0x18) != 0 && bytes.get("race.24.f0d") != 0;
     for (const colony& c : {colony{10, automata_ready, "c3.automata", 2, false}, {0x18, vorc_ready, "c3.vorc", 3, true}}) {
         if (!c.ready || now - vars[c.timer] <= 4000)
             continue;
@@ -314,14 +315,14 @@ void campaign::fourth_cluster_events() {
             return;
         }
     };
-    if (bytes.get(0x0 + 0x2E7) != 0)
+    if (bytes.get("race.27.f12") != 0)
         seize(0x1B, 0);
-    if (bytes.get(0x0 + 0x2E5) != 0)
+    if (bytes.get("race.27.f10") != 0)
         seize(0x1D, 1);
-    if (bytes.get(0x0 + 0x2E6) != 0)
+    if (bytes.get("race.27.f11") != 0)
         seize(0x1E, 2);
     for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
-        bytes.set(0x0 + at, 0);
+        bytes.set(variable_name(record_address(2, at)), 0);
 }
 
 // What Hyperspeed does when a journey ends at a system: a ship carrying the trajans leaves them at a
@@ -333,8 +334,7 @@ void campaign::arrival_events(entt::entity system) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
     auto& s = world_.get<star_system_info>(system);
-    constexpr unsigned base = 0x0;
-    if (bytes.get(base + 0x26E) != 0) {
+    if (bytes.get("race.23.f0d") != 0) {
         const bool here = current_cluster_ == 4 ? s.name == trajan_names_[0] : (s.trailer[3] != 0 || s.race == 0);
         if (here) {
             if (current_cluster_ == 3) {
@@ -351,13 +351,13 @@ void campaign::arrival_events(entt::entity system) {
                 s.header_fields[2] = race_symbols_[0x17];
             s.trailer[4] = 2;
             s.trailer[3] = 0;
-            bytes.set(base + 0x26E, 0);
-            bytes.add(base + 0x262, -3);
+            bytes.set("race.23.f0d", 0);
+            bytes.add("race.23.standing", -3);
         }
     }
     // The world a race asked for: its record notes the arrival.
-    if (bytes.get(base + 0x254) != 0) {
-        const int wanted = bytes.get(base + 0x252);
+    if (bytes.get("race.22.f10") != 0) {
+        const int wanted = bytes.get("race.22.f0e");
         const int race_here = s.trailer[3] == 0 ? s.race : 0;
         bool there = false;
         if (current_cluster_ == 3)
@@ -365,7 +365,7 @@ void campaign::arrival_events(entt::entity system) {
         else if (current_cluster_ == 4)
             there = s.header_fields[1] == wanted;
         if (there)
-            bytes.set(base + 0x253, 1);
+            bytes.set("race.22.f0f", 1);
     }
 }
 
@@ -483,13 +483,13 @@ void campaign::apply_event(const std::string& spec) {
     case 0:
         player_ship_.break_panel(rng_);
         if (auto* v = player_vars())
-            v->values["panels_broken"] = player_ship_.panels_broken;
+            v->values[world_var::panels_broken] = player_ship_.panels_broken;
         break;
     case 1:
         player_ship_.mend_panels();
         if (auto* v = player_vars()) {
-            v->values["panels_broken"] = 0;
-            v->values["panels_mended"] = 1;
+            v->values[world_var::panels_broken] = 0;
+            v->values[world_var::panels_mended] = 1;
         }
         break;
     case 3:

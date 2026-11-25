@@ -1,12 +1,15 @@
+include(embed_text)
 add_library(starspeed_game_animation STATIC common/animation/animation_system.cpp)
 add_library(starspeed::game_animation ALIAS starspeed_game_animation)
 target_include_directories(starspeed_game_animation PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_animation PUBLIC starspeed::core)
 
-add_library(starspeed_game_world STATIC common/world/components.cpp common/world/world_save.cpp)
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_world_fields.cpp "games/common/world/embedded_world_fields.h"
+  starspeed::games::common::embedded_world_fields layout=${CMAKE_CURRENT_SOURCE_DIR}/common/world/world_fields.json)
+add_library(starspeed_game_world STATIC common/world/components.cpp common/world/world_save.cpp common/world/world_fields.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_world_fields.cpp)
 add_library(starspeed::game_world ALIAS starspeed_game_world)
 target_include_directories(starspeed_game_world PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_world PUBLIC starspeed::content starspeed::save EnTT::EnTT)
+target_link_libraries(starspeed_game_world PUBLIC starspeed::content starspeed::save EnTT::EnTT nlohmann_json::nlohmann_json)
 
 add_library(starspeed_game_ui STATIC common/ui/ui.cpp common/ui/screen.cpp)
 add_library(starspeed::game_ui ALIAS starspeed_game_ui)

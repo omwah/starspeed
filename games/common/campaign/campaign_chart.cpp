@@ -172,11 +172,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             const auto* vars = world_.try_get<variables>(p);
             if (vars)
                 s.race_met = [vars](int race) {
-                    return vars->get("raw." + [&] {
-                        char text[16];
-                        std::snprintf(text, sizeof text, "%x", race_record(race, 10));
-                        return std::string(text);
-                    }()) != 0;
+                    return vars->get(variable_name(race_record(race, 10))) != 0;
                 };
         }
         s.systems = &player_ship_;
@@ -656,8 +652,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const bool attacks = race_attacks(
             current_cluster_, met.race,
             [&](unsigned address) {
-                char name[16];
-                std::snprintf(name, sizeof name, "raw.%x", address);
+                const auto name = variable_name(address);
                 return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
             },
             [this] { return static_cast<int>(rng_.next15()); });
@@ -670,10 +665,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         auto announce = [this, race, attack]() -> std::unique_ptr<ui::screen> {
             journey_.active = false;
             const auto& v = world_.get<variables>(ensure_player(world_)).values;
-            const unsigned met_at = 0x0 + 8 + 2 + 29u * static_cast<unsigned>(race - 2);
-            char name[16];
-            std::snprintf(name, sizeof name, "raw.%x", met_at);
-            const auto known = v.find(name);
+            const auto known = v.find(race_field(race, 10));
             const std::string text = known != v.end() && known->second != 0
                                          ? screens::race_name(strings_, race) + travel_words(3)
                                          : travel_words(4);

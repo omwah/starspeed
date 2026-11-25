@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <string_view>
+
+#include "games/common/world/world_fields.h"
 
 namespace starspeed::games::common {
 
@@ -13,24 +16,23 @@ public:
     explicit race_bytes(std::map<std::string, std::int64_t>& vars) : vars_(&vars) {}
     /// The byte at an address as a signed number (the original's arithmetic on them is signed).
     int get(unsigned address) const;
+    int get(std::string_view name) const;
     /// Whether the byte has been given a value.
     bool has(unsigned address) const;
     void set(unsigned address, int value);
+    void set(std::string_view name, int value);
     void add(unsigned address, int delta) { set(address, get(address) + delta); }
+    void add(std::string_view name, int delta) { set(name, get(name) + delta); }
 
 private:
     std::map<std::string, std::int64_t>* vars_;
 };
 
 /// The address of byte `offset` of a race's record (races 2 to 18, 29 bytes each).
-constexpr unsigned race_record(int race, unsigned offset = 0) {
-    return 0x0u + 29u * static_cast<unsigned>(race) + offset;
-}
+inline unsigned race_record(int race, unsigned offset = 0) { return record_address(race, offset); }
 /// The address of byte `index` of a race's 23 counters of what the ship has done to it since they
 /// were last settled (0: bases beaten at a colony, 1: at a home world, 2: fleets in space).
-constexpr unsigned race_counter(int race, unsigned index) {
-    return 0xE95u + 23u * static_cast<unsigned>(race - 2) + index;
-}
+inline unsigned race_counter(int race, unsigned index) { return tally_address(race, index); }
 
 /// What a new game starts the races at: each one's standing.
 void start_races(race_bytes& bytes, bool hyperspeed = false);

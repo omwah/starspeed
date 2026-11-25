@@ -1,0 +1,22 @@
+{
+  "regions": [
+    { "prefix": "race", "base": 0, "stride": 29, "first": 2, "count": 29,
+      "fields": { "1": "standing", "2": "fights_0", "3": "fights_1", "4": "fights_2", "5": "encounters",
+                  "6": "contacts", "8": "treaty", "10": "met" } },
+    { "prefix": "tally", "base": 0, "stride": 23, "first": 2, "count": 17 },
+    { "prefix": "row", "base": 0, "stride": 23, "first": 0, "count": 31 }
+  ],
+  "names": {
+    "named_race": 0,
+    "carries_item": 246,
+    "escape_cost": 465,
+    "panels_broken": 274,
+    "panels_mended": 3948,
+    "event_counter": 0,
+    "brood_stage": 0,
+    "cicis_stage": 0,
+    "fel_stage": 0,
+    "conversation_stage": 0,
+    "expedition_stage": 0
+  }
+}

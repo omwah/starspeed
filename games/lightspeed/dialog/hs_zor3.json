@@ -23,7 +23,7 @@
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "race.25.f0d",
      "op": "==",
      "value": 0
     },
@@ -43,7 +43,7 @@
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "race.25.f0d",
      "op": "==",
      "value": 0
     },
@@ -63,7 +63,7 @@
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "race.25.f0d",
      "op": "!=",
      "value": 0
     },
@@ -83,7 +83,7 @@
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "race.25.f0d",
      "op": "!=",
      "value": 0
     },
@@ -559,7 +559,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "race.25.f0d",
        "op": "<=",
        "value": 0
       }
@@ -574,7 +574,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "race.25.f0d",
        "op": "<=",
        "value": 0
       }
@@ -589,7 +589,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "race.25.f0d",
        "op": ">=",
        "value": 1
       }
@@ -732,7 +732,7 @@
     {
      "when": [
       {
-       "var": "race.25.sacrificed",
+       "var": "race.25.f0d",
        "op": "<=",
        "value": 0
       }
