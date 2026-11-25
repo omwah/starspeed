@@ -1,0 +1,27 @@
+#pragma once
+
+#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/ship_stats.h"
+
+namespace starspeed::games::combat {
+
+/// Enemy race 28 (Hyperspeed's Rill): small fast ships that fly straight at their target and, when
+/// all but touching, ram the player and break away until they are far enough to come in again.
+class rill final : public enemy_race {
+public:
+    static constexpr int race = 28;
+    static constexpr ship_stats standard_stats{
+        .state = 0x1C04, .hull = 250, .top_speed = 160, .turn_rate = 0x1E00, .radius = 200};
+    explicit rill(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    int number() const override { return race; }
+    void spawn_encounter(world& w, int level, int stage = 0) const override;
+    void think(world& w, int index, const senses& s) const override;
+
+    /// The ship at (x, y, z), heading for the player. @return its index.
+    int spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const;
+
+private:
+    ship_stats stats_;
+};
+
+} // namespace starspeed::games::combat

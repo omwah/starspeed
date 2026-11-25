@@ -8,9 +8,11 @@
 #include "games/common/combat/dignee.h"
 #include "games/common/combat/fel.h"
 #include "games/common/combat/halicot.h"
+#include "games/common/combat/human.h"
 #include "games/common/combat/jot.h"
 #include "games/common/combat/lutin.h"
 #include "games/common/combat/monad.h"
+#include "games/common/combat/rill.h"
 #include "games/common/combat/second_race.h"
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
@@ -42,6 +44,8 @@ race_registry race_registry::standard() {
     r.add(16, made<monad>());
     r.add(17, made<venge>());
     r.add(18, made<vort>());
+    r.add(20, made<human>());
+    r.add(28, made<rill>());
     return r;
 }
 
