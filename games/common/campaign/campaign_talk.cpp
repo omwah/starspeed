@@ -298,8 +298,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 if (node != 15)
                     return std::string();
                 race_bytes bytes(world_.get<variables>(player).values);
-                return bytes.get(race_record(3, 7)) != 0   ? word(cicis_words_, 1)
-                       : bytes.get(race_record(3, 10)) != 0 ? word(cicis_words_, 0)
+                return bytes.get(race_record(3, 13)) != 0   ? word(cicis_words_, 1)
+                       : bytes.get(race_record(3, 16)) != 0 ? word(cicis_words_, 0)
                                                            : std::string();
             });
         } else if (race == 12) {
