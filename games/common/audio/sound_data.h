@@ -3,6 +3,7 @@
 // effects and beat callbacks. One text file (JSON) per game, read by `parse_sound_data`.
 #include "audio/adlib_sequencer.h"
 #include "core/error.h"
+#include "vfs/vfs.h"
 
 #include <string>
 #include <string_view>
@@ -18,6 +19,9 @@ core::result<description> parse(std::string_view text);
 
 /// The description shipped for a game ("lightspeed" or "hyperspeed"), read once; empty if the shipped file is bad.
 const description& shipped(std::string_view game);
+
+/// The description a game uses: the file `sound.json` of the layered files when a mod gives one, else the shipped one.
+core::result<description> for_game(const vfs::vfs& files, std::string_view game);
 
 /// The text `parse` reads back to the same description (one effect or callback to a line).
 std::string write(const description& d);

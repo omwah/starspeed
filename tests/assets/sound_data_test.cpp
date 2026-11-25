@@ -29,3 +29,33 @@ TEST(sound_data, a_bad_file_is_refused) {
     EXPECT_FALSE(games::sound_data::parse("not json"));
     EXPECT_FALSE(games::sound_data::parse("{\"layout\": {}}"));
 }
+
+#include <filesystem>
+
+#include "ext/data_mods.h"
+
+TEST(data_mods, the_example_mod_changes_a_sound_effect) {
+    using namespace starspeed;
+    vfs::vfs files;
+    files.mount("game", std::make_unique<vfs::memory_source>());
+    const auto shipped = games::sound_data::for_game(files, "lightspeed");
+    ASSERT_TRUE(shipped);
+    ASSERT_EQ(shipped->scripts.effects[7].size(), 1u);
+    EXPECT_EQ(shipped->scripts.effects[7][0].a, 0x2E);
+
+    const auto layered = ext::mount_data_mods(files, std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples");
+    ASSERT_TRUE(layered) << layered.error().message;
+    ASSERT_EQ(layered->mounted.size(), 1u);
+    EXPECT_EQ(layered->mounted[0], "short-laser");
+    const auto changed = games::sound_data::for_game(files, "lightspeed");
+    ASSERT_TRUE(changed) << changed.error().message;
+    EXPECT_EQ(changed->scripts.effects[7][0].a, 0x2F);
+    EXPECT_EQ(changed->scripts.effects[8].size(), shipped->scripts.effects[8].size());   // (everything else is the game's)
+}
+
+TEST(data_mods, no_mods_directory_is_no_mods) {
+    starspeed::vfs::vfs files;
+    const auto none = starspeed::ext::mount_data_mods(files, "/nonexistent/mods");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->mounted.empty());
+}

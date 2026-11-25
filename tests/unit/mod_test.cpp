@@ -156,3 +156,33 @@ TEST(context, attributes_registrations_to_the_loading_mod) {
     EXPECT_EQ(g.n, 1);
     EXPECT_EQ(ctx.current_mod(), "");
 }
+
+#include "ext/data_mods.h"
+
+#include <filesystem>
+#include <fstream>
+
+TEST(data_mods, layers_data_mods_in_load_order_and_skips_other_kinds) {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "starspeed_data_mods_test";
+    fs::remove_all(dir);
+    auto write = [&](const std::string& rel, const std::string& text) {
+        fs::create_directories((dir / rel).parent_path());
+        std::ofstream(dir / rel) << text;
+    };
+    write("a/mod.toml", "id = \"a\"\nversion = \"1\"\nkind = \"data\"\nload_after = [\"b\"]\n");
+    write("a/file.txt", "from a");
+    write("b/mod.toml", "id = \"b\"\nversion = \"1\"\nkind = \"data\"\n");
+    write("b/file.txt", "from b");
+    write("b/only_b.txt", "b");
+    write("scripted/mod.toml", "id = \"scripted\"\nversion = \"1\"\nkind = \"lua\"\n");
+
+    starspeed::vfs::vfs files;
+    auto layered = starspeed::ext::mount_data_mods(files, dir);
+    ASSERT_TRUE(layered) << layered.error().message;
+    EXPECT_EQ(layered->mounted, (std::vector<std::string>{"b", "a"}));
+    EXPECT_EQ(layered->skipped, (std::vector<std::string>{"scripted"}));
+    EXPECT_EQ(files.origin("file.txt"), "mod:a");     // the later mod wins
+    EXPECT_EQ(files.origin("only_b.txt"), "mod:b");
+    fs::remove_all(dir);
+}

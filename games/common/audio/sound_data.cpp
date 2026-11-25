@@ -108,6 +108,19 @@ const description& shipped(std::string_view game) {
     return game == "lightspeed" ? lightspeed : game == "hyperspeed" ? hyperspeed : none;
 }
 
+core::result<description> for_game(const vfs::vfs& files, std::string_view game) {
+    if (files.exists("sound.json")) {
+        auto bytes = files.read("sound.json");
+        if (!bytes)
+            return std::unexpected(bytes.error());
+        auto parsed = parse(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
+        if (!parsed)
+            return core::fail(parsed.error().code, "sound.json: " + parsed.error().message);
+        return parsed;
+    }
+    return shipped(game);
+}
+
 std::string write(const description& d) {
     description copy = d;
     std::string out = "{\n \"layout\": {";

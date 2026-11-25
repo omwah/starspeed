@@ -1,0 +1,46 @@
+# Modding
+
+Starspeed can layer **data mods** over a game's files. This is all that works today; Lua scripts, plugins and
+compiled-in mods are recognised by the manifest but are not loaded (a mod of those kinds is skipped with a message).
+
+## A data mod
+
+A mod is a directory under `mods/` (or the directory given with `--mods DIR`):
+
+    mods/short-laser/
+        mod.toml
+        sound.json
+
+`mod.toml`:
+
+    id = "short-laser"              # required: lower-case letters, digits, '-' and '_'
+    name = "Short laser"            # optional
+    version = "1.0.0"               # required
+    kind = "data"                   # required
+    depends = ["other-mod >= 1.0"]  # optional: must be present and loads first
+    load_after = ["other-mod"]      # optional: loads after it if it is present
+    conflicts = ["old-mod"]         # optional: must not be present together
+
+The mods are layered in load order (dependencies first, otherwise by id), and a later mod's file shadows an earlier
+mod's and the game's. A file is replaced by giving the same path.
+
+## What a mod can replace
+
+| Path in the mod | What it replaces |
+|---|---|
+| `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
+| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` is the list of them) |
+| any file the game reads by name (pictures, text, models) | the player's own copy of it |
+
+Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
+`audio::script_op` (`voice`, `seq`, `loop`, `a`, `value`, ...).
+
+## Example
+
+`mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
+`tests/assets/sound_data_test.cpp` loads it and checks the change.
+
+## Not yet
+
+Per-race ship statistics, rules and the world's variables are code or are named by the original's memory layout and
+cannot be changed by a data mod yet.

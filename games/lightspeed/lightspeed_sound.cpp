@@ -17,8 +17,12 @@ std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, au
         error = "no sound driver in the game's files (asound.lt)";
         return nullptr;
     }
-    return audio::adlib_driver::create(*file, sound_layout(), sound_scripts(), synth, tick_period,
-                                       error);
+    auto description = sound_data::for_game(files, "lightspeed");
+    if (!description) {
+        error = description.error().message;
+        return nullptr;
+    }
+    return audio::adlib_driver::create(*file, description->layout, description->scripts, synth, tick_period, error);
 }
 
 } // namespace starspeed::games::lightspeed

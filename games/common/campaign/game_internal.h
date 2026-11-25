@@ -59,6 +59,16 @@ inline std::string treaty_variable(std::size_t race_index) {
     return text;
 }
 
+/// The text of a conversation graph (or the list of them): a mod's `dialog/<key>.json` in the layered files, else
+/// the one shipped.
+inline std::string dialog_text(const vfs::vfs& files, std::string_view key) {
+    const std::string path = "dialog/" + std::string(key) + ".json";
+    if (files.exists(path))
+        if (auto bytes = files.read(path))
+            return std::string(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+    return std::string(embedded_dialog(key));
+}
+
 /// Plays one screen, and when it is done goes on to the next the factory makes (the stack then holds
 /// the next in its place). Whatever the first screen pushes or replaces with is its own business.
 class then_screen final : public ui::screen {

@@ -1,6 +1,6 @@
 // starspeed: the launcher. Detects the player's copy of the game, loads its pack, and runs it.
 //
-//   starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]
+//   starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]
 //   starspeed --data <game-dir> --keys key:return,key:down --shot out.png     (no window)
 //
 // The headless form feeds the listed keys to the game, one per tick, and writes the final
@@ -16,6 +16,7 @@
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
 #include "sim/simulation.h"
+#include "ext/data_mods.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -43,6 +44,7 @@ constexpr int startup_tune = 2; ///< Hyperspeed's first sound effect: the tune u
 struct options {
     fs::path data;
     fs::path save_dir;
+    fs::path mods_dir;                   // --mods DIR: data mods layered over the game's files (default: ./mods if it exists)
     fs::path settings_file;
     fs::path shot;
     std::vector<std::string> keys;
@@ -78,7 +80,7 @@ fs::path default_save_dir() {
 int usage() {
     std::fprintf(
         stderr,
-        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--scale N] [--settings <file>]\n"
+        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original, Lightspeed)\n"
@@ -98,6 +100,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.data = v;
         else if (a == "--save-dir" && (v = value()))
             o.save_dir = v;
+        else if (a == "--mods" && (v = value()))
+            o.mods_dir = v;
         else if (a == "--settings" && (v = value()))
             o.settings_file = v;
         else if (a == "--shot" && (v = value()))
@@ -181,6 +185,19 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
+    // Data mods: their files shadow the game's (see docs/modding).
+    {
+        const fs::path mods = o.mods_dir.empty() ? fs::path("mods") : o.mods_dir;
+        auto layered = ext::mount_data_mods(files, mods);
+        if (!layered) {
+            std::fprintf(stderr, "mods: %s\n", layered.error().message.c_str());
+            return 1;
+        }
+        for (const auto& id : layered->mounted)
+            std::fprintf(stderr, "mod: %s\n", id.c_str());
+        for (const auto& id : layered->skipped)
+            std::fprintf(stderr, "mod %s: only data mods can be loaded so far; skipped\n", id.c_str());
+    }
     // Which game it is: Hyperspeed has only its opening so far.
     const auto detected = import::detect_game(files);
     const bool hyperspeed = detected && detected->build->game == import::game_id::hyperspeed;

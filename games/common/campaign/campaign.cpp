@@ -75,7 +75,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
 
     // The races that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `races.json` lists them.
-    const auto index = nlohmann::json::parse(embedded_dialog(profile->dialog_set), nullptr, false);
+    const auto index = nlohmann::json::parse(dialog_text(files, profile->dialog_set), nullptr, false);
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/races.json is not a list");
     for (const auto& entry : index) {
@@ -89,7 +89,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
         if (!parsed)
             return fail(parsed.error().code, file + ": " + parsed.error().message);
         auto conversation = dialog::parse_conversation(
-            nlohmann::json::parse(embedded_dialog(graph), nullptr, false));
+            nlohmann::json::parse(dialog_text(files, graph), nullptr, false));
         if (!conversation)
             return fail(conversation.error().code,
                         graph + " conversation: " + conversation.error().message);
