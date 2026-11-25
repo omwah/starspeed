@@ -21,6 +21,7 @@
 #include "core/rng.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/game_extension.h"
+#include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/campaign/travel.h"
 #include "import/detect.h"
@@ -47,6 +48,8 @@ public:
     const content::font& font() const { return font_; }
     const content::string_table& strings() const { return strings_; }
     entt::registry& world() { return world_; }
+    /// A conversation's world change (the action `event:<spec>` of its graph).
+    void apply_event(const std::string& spec);
     /// What the original's trading page is drawn from (null when the program has none of it).
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
@@ -303,6 +306,7 @@ private:
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     core::msc_lcg rng_{1};
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
+    emptied_system emptied_;           ///< what a system a race gives up is left as
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;
     std::vector<std::string> ending_program_words_;

@@ -203,6 +203,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 }
                 return nullptr;
             }
+            if (action.starts_with("event:")) {
+                apply_event(action.substr(6));
+                return nullptr;
+            }
             if (action == "pick_named_race") {
                 pick_named_race(vars);
                 return nullptr;

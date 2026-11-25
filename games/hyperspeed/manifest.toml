@@ -882,3 +882,16 @@ id = "talk.navigation"
 offset = 0x7A7C
 count = 1
 stride = 0x348
+
+# What a conversation leaves of a system whose race gives it up: its name (NUL-ended) and the byte it marks it with.
+[[blob_table]]
+id = "world.emptied_name"
+offset = 0x0482
+count = 1
+stride = 0x20
+
+[[blob_table]]
+id = "world.emptied_mark"
+offset = 0x7F7A
+count = 1
+stride = 1

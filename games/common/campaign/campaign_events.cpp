@@ -465,3 +465,21 @@ bool campaign::expedition_complete() const {
 }
 
 } // namespace starspeed::games::lightspeed
+
+namespace starspeed::games::lightspeed {
+
+void campaign::apply_event(const std::string& spec) {
+    // "N" or "N:argument" (event 2 names a race).
+    const auto colon = spec.find(':');
+    const int number = std::atoi(spec.c_str());
+    const int argument = colon == std::string::npos ? 0 : std::atoi(spec.c_str() + colon + 1);
+    switch (number) {
+    case 2:
+        give_up_systems(world_, argument, emptied_);
+        break;
+    default:
+        break; // (the others are not applied yet)
+    }
+}
+
+} // namespace starspeed::games::lightspeed
