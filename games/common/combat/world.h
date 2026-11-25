@@ -76,6 +76,9 @@ public:
     /// hit gets through when a random 0..7 reaches the number) and how much damage makes one point
     /// of ship damage.
     int shield_front = 0, shield_back = 0, damage_unit = 0x40;
+    /// What the ship has fitted in the third place of its fifth group (see ship_systems): with the item of grade 2
+    /// there, Hyperspeed's race 30 cannot bring its weapons to bear.
+    std::uint8_t fifth_group_third = 0;
 
     environment& env() { return env_; }
     const environment& env() const { return env_; }

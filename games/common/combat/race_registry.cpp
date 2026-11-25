@@ -5,6 +5,7 @@
 #include "games/common/combat/balath.h"
 #include "games/common/combat/blephar.h"
 #include "games/common/combat/collector.h"
+#include "games/common/combat/colossus.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
 #include "games/common/combat/dignee.h"
@@ -56,6 +57,7 @@ race_registry race_registry::standard() {
     r.add(25, made<zor>());
     r.add(26, made<collector>());
     r.add(28, made<rill>());
+    r.add(30, made<colossus>());
     return r;
 }
 
