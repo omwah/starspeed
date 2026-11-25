@@ -2,6 +2,7 @@
 
 #include "games/common/combat/combat.h"
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <utility>
@@ -246,6 +247,8 @@ public:
     bool fired_now = false;
     void end_frame() {
         advance_spin();
+        held = std::any_of(beams.begin(), beams.end(),
+                           [this](const auto& beam) { return beam.second == viewpoint; });
         beams.clear();
         fired_now = false;
         if (alarm_frames != 0)
@@ -260,6 +263,23 @@ public:
     /// of the player's (the original's variable). When it is gone, or hits something, this goes
     /// back to 0 and an event says so.
     int viewpoint = 0;
+    /// A beam was on what is being flown in the last frame: it cannot be turned, the main gun does not fire and a
+    /// missile cannot be given up.
+    bool held = false;
+    /// Gives up the flown missile `craft`: it is gone (the caller returns it to the store). Not while held.
+    bool give_up(int craft) {
+        if (held)
+            return false;
+        remove(craft);
+        return true;
+    }
+    /// Takes back the unguided missiles still flying, at the end of a fight. @return how many.
+    int take_back_unguided();
+    /// The speed a flown craft takes to match `target`: the target's, but no more than the craft can go.
+    int matching_speed(int craft, int target) const {
+        return std::min<int>(objects[static_cast<std::size_t>(target)].speed,
+                             objects[static_cast<std::size_t>(craft)].top_speed);
+    }
     int last_struck = 0; ///< the flown missile that hit most recently
 
     /// A shot's frame: homing, whatever it hits, and the end of its life.

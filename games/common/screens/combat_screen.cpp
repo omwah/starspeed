@@ -321,11 +321,7 @@ void combat_screen::frame() {
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
         missiles_returned_ = true;
-        const auto flying = world_.unguided;
-        for (const int i : flying) {
-            world_.remove(i);
-            ++missiles_;
-        }
+        missiles_ += world_.take_back_unguided();
     }
     if (banner_clock_ > 0 && --banner_clock_ == 0 && ends_with_banner_)
         over_ = true;
@@ -594,18 +590,16 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (flown >= 2 && in.pressed("flight.match_speed")) {
             // As fast as what is in the sights, but no faster than the craft can go.
             if (const auto s = world_.in_sight(flown); s.index != 0)
-                missile_throttle_.target = static_cast<std::int16_t>(std::min<int>(
-                    world_.objects[static_cast<std::size_t>(s.index)].speed,
-                    world_.objects[static_cast<std::size_t>(flown)].top_speed));
+                missile_throttle_.target = static_cast<std::int16_t>(world_.matching_speed(flown, s.index));
         }
-        if (flown >= 2 && in.pressed("flight.missile_return")) {
-            // Giving the missile up: it is gone, and goes back in the store.
-            world_.remove(flown);
+        // Giving the missile up: it is gone, and goes back in the store.
+        if (flown >= 2 && in.pressed("flight.missile_return") && world_.give_up(flown))
             ++missiles_;
-        }
         // The mouse turns the ship: one step of turn per pixel it moved.
         add(rates.yaw, in.pointer_dx() * mouse_step);
         add(rates.pitch, -in.pointer_dy() * mouse_step);
+        if (world_.held)
+            rates = {}; // (a beam holds what is flown as it is)
         if (rates.yaw || rates.pitch || rates.roll) {
             flight::turn(steered, *assets_.math, rates);
             turned_yaw_ += static_cast<std::int16_t>(rates.yaw);

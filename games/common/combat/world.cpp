@@ -450,6 +450,9 @@ int world::fire_main_gun(int damage) {
     const int n = allocate();
     if (n < 0)
         return -1;
+    // (Held by a beam, nothing is made of the shot; its place stays counted.)
+    if (held)
+        return -1;
     auto& b = objects[static_cast<std::size_t>(n)];
     const auto& p = objects[0];
     b.heading = p.heading, b.pitch = p.pitch, b.roll = p.roll;
@@ -530,6 +533,18 @@ int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::i
     s.pitch = static_cast<u16>(s.pitch + (M::heading_to(tz, level) - static_cast<i16>(s.pitch)));
     emit(event::kind::sound, 3);
     return n;
+}
+
+int world::take_back_unguided() {
+    // (The newest first, as the original does.)
+    int taken = 0;
+    for (int k = static_cast<int>(unguided.size()) - 1; k >= 0; --k) {
+        if (k >= static_cast<int>(unguided.size()))
+            continue;
+        remove(unguided[static_cast<std::size_t>(k)]);
+        ++taken;
+    }
+    return taken;
 }
 
 std::int16_t player_damage_unit(int cluster, std::int64_t score) {
