@@ -167,10 +167,10 @@ bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, in
     auto add = [&](std::string_view a, int d) { b.add(a, d); };
     // The conversation's stage with the race that was fought (the Athdalde's, byte 0 of race 9).
     auto stage = [&] {
-        if (talked_to && b.get("race.9.f00") == 1)
-            b.set("race.9.f00", 2);
+        if (talked_to && b.get("race.9.stage") == 1)
+            b.set("race.9.stage", 2);
         else
-            b.set("race.9.f00", 3);
+            b.set("race.9.stage", 3);
     };
     const bool base = level == 0 || level == 1, space = level == 2 || level == 3;
     switch (p) {

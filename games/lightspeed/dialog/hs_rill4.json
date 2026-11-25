@@ -167,7 +167,7 @@
     {
      "when": [
       {
-       "var": "race.28.f0d",
+       "var": "hs_has_trade_permit",
        "op": "<=",
        "value": 0
       }
@@ -339,7 +339,7 @@
      "target": "s9",
      "effects": [
       {
-       "var": "race.28.f0d",
+       "var": "hs_has_trade_permit",
        "set": 0
       }
      ]

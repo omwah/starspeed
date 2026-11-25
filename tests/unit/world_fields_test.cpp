@@ -27,3 +27,15 @@ TEST(world_fields, known_variables_have_names_and_an_older_save_name_still_resol
     EXPECT_EQ(variable_address("race.5.standing"), 0x58u);
     EXPECT_FALSE(variable_address("score.total").has_value());
 }
+
+TEST(world_fields, what_the_original_s_code_shows_is_named) {
+    EXPECT_EQ(variable_name(0x0), "tune.shared");        // the tune the conversation routine is given
+    EXPECT_EQ(variable_name(0x3BE), "hs_metal");            // the four resources are words from 0x3B8
+    EXPECT_EQ(variable_name(0x62C0 + 11 + 9), "hs_spare.1.9"); // spares: tier * 11 + type
+    EXPECT_EQ(variable_name(0x1105 + 50 * 3), "hs_system.3.race");
+    EXPECT_EQ(variable_name(0x112A), "hs_system.0.contact");
+    EXPECT_EQ(variable_name(0x7934), "emptied_mark.2");
+    EXPECT_EQ(variable_name(0x0 + 0xF6), "hs_has_circuit");
+    EXPECT_EQ(variable_address("hs_prize.3"), 0x0u + 0x217 + 3);
+    EXPECT_EQ(variable_name(record_address(9, 0)), "race.9.stage");
+}

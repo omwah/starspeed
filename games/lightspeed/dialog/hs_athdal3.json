@@ -8,7 +8,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "<",
      "value": 1
     }
@@ -18,7 +18,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "==",
      "value": 1
     }
@@ -28,7 +28,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "==",
      "value": 2
     }
@@ -38,7 +38,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": ">=",
      "value": 3
     }
@@ -259,7 +259,7 @@
      "set": 2
     },
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 1
     }
    ],
@@ -307,7 +307,7 @@
      "set": 1
     },
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 1
     }
    ],
@@ -531,7 +531,7 @@
      "set": 2
     },
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 0
     }
    ],
@@ -623,7 +623,7 @@
      "set": 2
     },
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 0
     }
    ],
@@ -2435,7 +2435,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "<",
      "value": 1
     }
@@ -2454,7 +2454,7 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "==",
      "value": 1
     }
@@ -2469,14 +2469,14 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": "==",
      "value": 2
     }
    ],
    "effects": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 0
     },
     {
@@ -2492,14 +2492,14 @@
   {
    "when": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "op": ">=",
      "value": 3
     }
    ],
    "effects": [
     {
-     "var": "race.9.f00",
+     "var": "race.9.stage",
      "set": 0
     },
     {

@@ -17,6 +17,7 @@ struct region {
     std::string prefix;
     unsigned base = 0, stride = 1, first = 0, count = 0;
     std::map<unsigned, std::string> fields;
+    bool array = false; ///< one byte (or word) per index: the name is `prefix.index`
 };
 
 struct layout {
@@ -38,6 +39,7 @@ const layout& the_layout() {
             g.stride = r.value("stride", 1u);
             g.first = r.value("first", 0u);
             g.count = r.value("count", 0u);
+            g.array = r.value("array", false);
             for (const auto& [k, v] : r.value("fields", nlohmann::json::object()).items())
                 g.fields[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
             out.regions.push_back(std::move(g));
@@ -67,6 +69,8 @@ std::string variable_name(unsigned address) {
         if (address < r.base || address >= r.base + r.stride * r.count)
             continue;
         const unsigned index = (address - r.base) / r.stride, offset = (address - r.base) % r.stride;
+        if (r.array)
+            return r.prefix + "." + std::to_string(r.first + index);
         std::string field;
         if (const auto f = r.fields.find(offset); f != r.fields.end()) {
             field = f->second;
@@ -104,6 +108,14 @@ std::optional<unsigned> variable_address(std::string_view name) {
         if (!name.starts_with(r.prefix + "."))
             continue;
         const auto rest = name.substr(r.prefix.size() + 1);
+        if (r.array) {
+            try {
+                const unsigned index = static_cast<unsigned>(std::stoul(std::string(rest)));
+                if (index >= r.first && index < r.first + r.count)
+                    return r.base + (index - r.first);
+            } catch (...) {}
+            continue;
+        }
         const auto dot = rest.find('.');
         if (dot == std::string_view::npos)
             continue;

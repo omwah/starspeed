@@ -1,10 +1,86 @@
 {
   "regions": [
-    { "prefix": "race", "base": 0, "stride": 29, "first": 2, "count": 29,
-      "fields": { "1": "standing", "2": "fights_0", "3": "fights_1", "4": "fights_2", "5": "encounters",
-                  "6": "contacts", "8": "treaty", "10": "met" } },
-    { "prefix": "tally", "base": 0, "stride": 23, "first": 2, "count": 17 },
-    { "prefix": "row", "base": 0, "stride": 23, "first": 0, "count": 31 }
+    {
+      "prefix": "race",
+      "base": 0,
+      "stride": 29,
+      "first": 2,
+      "count": 29,
+      "fields": {
+        "1": "standing",
+        "2": "fights_0",
+        "3": "fights_1",
+        "4": "fights_2",
+        "5": "encounters",
+        "6": "contacts",
+        "8": "treaty",
+        "10": "met",
+        "0": "stage"
+      }
+    },
+    {
+      "prefix": "hs_prize",
+      "base": 0,
+      "stride": 1,
+      "first": 0,
+      "count": 5,
+      "array": true
+    },
+    {
+      "prefix": "tally",
+      "base": 0,
+      "stride": 23,
+      "first": 2,
+      "count": 17
+    },
+    {
+      "prefix": "row",
+      "base": 0,
+      "stride": 23,
+      "first": 0,
+      "count": 31
+    },
+    {
+      "prefix": "hs_system",
+      "base": 0,
+      "stride": 50,
+      "first": 0,
+      "count": 40,
+      "fields": {
+        "0": "race",
+        "37": "contact"
+      }
+    },
+    {
+      "prefix": "hs_spare",
+      "base": 0,
+      "stride": 11,
+      "first": 0,
+      "count": 7
+    },
+    {
+      "prefix": "hs_goal",
+      "base": 0,
+      "stride": 2,
+      "first": 0,
+      "count": 4
+    },
+    {
+      "prefix": "emptied_mark",
+      "base": 0,
+      "stride": 1,
+      "first": 0,
+      "count": 17,
+      "array": true
+    },
+    {
+      "prefix": "hs_emptied_mark",
+      "base": 0,
+      "stride": 1,
+      "first": 0,
+      "count": 17,
+      "array": true
+    }
   ],
   "names": {
     "named_race": 0,
@@ -17,6 +93,38 @@
     "cicis_stage": 0,
     "fel_stage": 0,
     "conversation_stage": 0,
-    "expedition_stage": 0
+    "expedition_stage": 0,
+    "tune.athdal2": 0,
+    "tune.auto2": 0,
+    "tune.hs_athdal2": 2393,
+    "tune.hs_auto2": 2397,
+    "tune.hs_athdal3": 2401,
+    "tune.hs_auto3": 2405,
+    "tune.hs_human3": 2407,
+    "tune.hs_auto4": 2415,
+    "tune.shared": 0,
+    "tune.hs_shared": 0,
+    "video_mode": 0,
+    "video_mode_code_3": 0,
+    "hs_radioactives": 0,
+    "hs_water": 0,
+    "hs_organics": 0,
+    "hs_metal": 0,
+    "hs_colonies": 0,
+    "hs_mining_colonies": 0,
+    "hs_fuel": 0,
+    "hs_fuel_high": 0,
+    "hs_missile_chassis": 0,
+    "hs_score_high": 0,
+    "ls_fuel": 5931,
+    "ls_fuel_high": 5932,
+    "hs_flight_exit_code": 3183,
+    "hs_fight_phase": 3186,
+    "hs_forced_race": 0,
+    "hs_zeveult_rotation": 0,
+    "hs_has_circuit": 246,
+    "hs_has_trade_permit": 767,
+    "hs_has_trajans": 622,
+    "hs_video_mode_code": 0
   }
 }

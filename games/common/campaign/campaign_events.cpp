@@ -334,7 +334,7 @@ void campaign::arrival_events(entt::entity system) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     race_bytes bytes(vars);
     auto& s = world_.get<star_system_info>(system);
-    if (bytes.get("race.23.f0d") != 0) {
+    if (bytes.get("hs_has_trajans") != 0) {
         const bool here = current_cluster_ == 4 ? s.name == trajan_names_[0] : (s.trailer[3] != 0 || s.race == 0);
         if (here) {
             if (current_cluster_ == 3) {
@@ -351,7 +351,7 @@ void campaign::arrival_events(entt::entity system) {
                 s.header_fields[2] = race_symbols_[0x17];
             s.trailer[4] = 2;
             s.trailer[3] = 0;
-            bytes.set("race.23.f0d", 0);
+            bytes.set("hs_has_trajans", 0);
             bytes.add("race.23.standing", -3);
         }
     }
