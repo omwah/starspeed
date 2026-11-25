@@ -1,6 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
 /// systems owned by race A or B whose contact flag is still clear.
@@ -373,4 +373,4 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race) {
         strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

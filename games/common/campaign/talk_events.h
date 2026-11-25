@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// What an emptied system is left as: the name the game gives it and the byte of its header that marks it.
 struct emptied_system {
@@ -40,4 +40,4 @@ struct ship_place {
 };
 ship_place random_ship_place(const std::vector<std::array<std::int16_t, 3>>& places, core::rng& rng);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

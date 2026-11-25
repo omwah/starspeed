@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
     // Which game it is: Hyperspeed has only its opening so far.
     const auto detected = import::detect_game(files);
     const bool hyperspeed = detected && detected->build->game == import::game_id::hyperspeed;
-    std::unique_ptr<games::lightspeed::lightspeed_game> game;
+    std::unique_ptr<games::common::campaign> game;
     std::unique_ptr<games::hyperspeed::hyperspeed_game> hyper;
     if (hyperspeed) {
         auto loaded = games::hyperspeed::hyperspeed_game::load(files, o.save_dir);
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
         }
         hyper = std::move(*loaded);
     } else {
-        auto loaded = games::lightspeed::lightspeed_game::load(files, o.save_dir);
+        auto loaded = games::common::campaign::load(files, o.save_dir);
         if (!loaded) {
             std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
             return 1;

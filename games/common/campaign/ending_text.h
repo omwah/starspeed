@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// The words the ending is made of: the 52 strings of its data file (`ending.bin`: the 17 races'
 /// names, the phrases and the two clusters' names), and the short pieces the program itself holds
@@ -34,4 +34,4 @@ struct ending_page {
 };
 ending_page make_ending_page(const ending_state& state, const ending_words& words, int random);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

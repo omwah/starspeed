@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// What the original's ending looks at: how the expedition went. Each race is one of the 17 aliens
 /// (race numbers 2..18 are indexes 0..16 here).
@@ -40,4 +40,4 @@ int colonists_lost(const ending_state& s, int random);
 /// `literals` are the original's words " year", "s", ", ", " ", " month", "s", ", ", " ", " day", "s", " ".
 std::string expedition_time(const ending_state& s, const std::array<std::string, 11>& literals);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

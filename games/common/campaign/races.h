@@ -4,7 +4,7 @@
 #include <map>
 #include <string>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// The bytes of the original's race records and counters, kept in a conversation's variables under
 /// the names `raw.<address>` (the address in lower-case hexadecimal), which the races' graphs read.
@@ -55,4 +55,4 @@ void clamp_standings(race_bytes& bytes, int last_race = 18);
 /// are to be cleared.
 bool second_cluster_fight(race_bytes& bytes, int race, int level, bool talked_to, int live_of_index);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

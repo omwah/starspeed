@@ -26,7 +26,7 @@ public:
 
     const content::font& font() const { return font_; }
     /// The shared game engine the cluster and the fights run on (null when its data is missing).
-    lightspeed::lightspeed_game* engine() const { return fights_.get(); }
+    common::campaign* engine() const { return fights_.get(); }
 
     /// What the game stops at when the opening is over (the real title is not done).
     std::unique_ptr<ui::screen> make_title_screen();
@@ -55,7 +55,7 @@ private:
     const vfs::vfs* files_ = nullptr;
     /// The fights: Hyperspeed's are the same engine as Lightspeed's, fed from its own program file
     /// and models (null if they could not be loaded).
-    std::unique_ptr<lightspeed::lightspeed_game> fights_;
+    std::unique_ptr<common::campaign> fights_;
     content::font font_;
     std::vector<std::string> logos_; ///< the pictures the game opens with
     std::string title_animation_;    ///< the animation file that follows them

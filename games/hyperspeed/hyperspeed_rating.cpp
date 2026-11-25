@@ -1,6 +1,7 @@
 #include "games/hyperspeed/hyperspeed_rating.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
 
 namespace {
 // A resource's worth: each unit gives `first` points, and the next one a point less, down to one.
@@ -80,4 +81,4 @@ int hyperspeed_rating(const hyperspeed_expedition& e) {
     return static_cast<std::int16_t>(rating - e.score / divisor);
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

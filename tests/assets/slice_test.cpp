@@ -64,7 +64,7 @@ void shot(games::session& s, const std::string& name) {
     }
 }
 
-std::string selected_name(games::lightspeed::lightspeed_game& g, games::ui::screen* top) {
+std::string selected_name(games::common::campaign& g, games::ui::screen* top) {
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(top);
     if (!chart)
         return {};
@@ -76,7 +76,7 @@ std::string selected_name(games::lightspeed::lightspeed_game& g, games::ui::scre
 namespace {
 /// A new game opens in the cockpit with its opening fight; these tests are about the chart after it,
 /// so they take the fight's place with the chart (the stack the same as the menu leaves it).
-void into_chart(games::session& session, games::lightspeed::lightspeed_game& game) {
+void into_chart(games::session& session, games::common::campaign& game) {
     session.screens().pop();
     session.screens().push(game.make_chart());
 }
@@ -103,7 +103,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -224,7 +224,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_TRUE(fs::exists(game.value()->save_path()));
     shot(session, "7_saved");
 
-    auto game2 = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game2 = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game2);
     ASSERT_TRUE(game2.value()->has_save());
     games::session session2(game2.value()->font(), games::ui::default_bindings());
@@ -249,7 +249,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
 namespace {
 
 /// Steers the chart cursor to a named system with the arrow keys (bounded).
-bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
+bool go_to(games::session& session, games::common::campaign& game,
            const std::string& name) {
     auto& world = game.world();
     entt::entity target = entt::null;
@@ -266,7 +266,7 @@ bool go_to(games::session& session, games::lightspeed::lightspeed_game& game,
 // Arriving at a system leaves the ship in its cockpit; the probe (P) reads the system.
 // (The page where talk and trade are reached from is opened directly here, a shortcut to the trade
 // table; the probe's own way, by the conversation, has its own test.)
-void read_by_probe(games::session& session, games::lightspeed::lightspeed_game& game) {
+void read_by_probe(games::session& session, games::common::campaign& game) {
     if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
         return;
     if (auto page = game.make_page_here()) {
@@ -288,7 +288,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -338,7 +338,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     session.tap("key:escape");
     session.tap("key:escape");
     ASSERT_TRUE(game.value()->save_game());
-    auto game2 = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game2 = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game2);
     games::session session2(game2.value()->font(), games::ui::default_bindings());
     session2.screens().push(game2.value()->make_plain_title_screen());
@@ -397,7 +397,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -459,7 +459,7 @@ TEST(lightspeed_slice, the_cockpits_slider_follows_the_ships_speed) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -496,7 +496,7 @@ TEST(lightspeed_slice, a_ram_shakes_the_cockpit_for_half_a_second) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -541,7 +541,7 @@ TEST(lightspeed_slice, every_kind_of_missile_comes_out_of_one_store_of_ten) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -581,7 +581,7 @@ TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -638,7 +638,7 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -683,7 +683,7 @@ TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -742,7 +742,7 @@ TEST(lightspeed_slice, the_blaster_turret_turns_by_itself_and_fires_from_its_bar
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -895,7 +895,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -948,7 +948,7 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -990,7 +990,7 @@ TEST(lightspeed_slice, every_races_practice_fight_starts_and_runs) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     for (int race = 2; race <= 18; ++race) {
         for (int level = 0; level < 4; ++level) {
@@ -1020,7 +1020,7 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     {
         games::session session(game.value()->font(), games::ui::default_bindings());
@@ -1058,7 +1058,7 @@ TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components)
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_combat(18, 2));
@@ -1087,7 +1087,7 @@ TEST(lightspeed_slice, the_title_backdrop_has_the_aliens_head_in_it) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     const auto backdrop = game.value()->backdrop();
     ASSERT_NE(backdrop, nullptr);
@@ -1109,7 +1109,7 @@ TEST(lightspeed_slice, the_title_aliens_tentacles_move) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
@@ -1184,7 +1184,7 @@ TEST(lightspeed_slice, a_fight_runs_at_the_pace_of_the_original) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_combat(2, 2));
@@ -1212,7 +1212,7 @@ TEST(lightspeed_slice, a_guided_missile_is_launched_at_the_chosen_target_and_clo
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_combat(2, 2));
@@ -1248,7 +1248,7 @@ TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_it
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_combat(2, 2));
@@ -1300,7 +1300,7 @@ TEST(lightspeed_slice, the_main_gun_fires_once_in_its_delay_of_the_originals_clo
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     struct recorder final : audio::sound_driver {
         int gun = 0;
@@ -1337,7 +1337,7 @@ TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
     struct recorder final : audio::sound_driver {
@@ -1366,7 +1366,7 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -1407,7 +1407,7 @@ TEST(lightspeed_slice, a_new_game_is_written_in_the_originals_format) {
     const fs::path save_dir = fs::temp_directory_path() / "starspeed_ls_new_sav_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     ASSERT_NE(game.value()->start_new_game(1), nullptr);
     const auto out = save_dir / "LSNEW.SAV";
@@ -1428,7 +1428,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     const fs::path save_dir = fs::temp_directory_path() / "starspeed_import_slice_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
     // A saved game is a version, the cluster's file, and the blocks after it. This one is made of
@@ -1479,7 +1479,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     {   // The ending reckons with what the saved game holds.
         auto ending = game.value()->make_ending();
         ASSERT_NE(ending, nullptr);
-        const auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+        const auto* screen = dynamic_cast<games::common::ending_screen*>(ending.get());
         ASSERT_NE(screen, nullptr);
         std::string page;
         for (const auto& line : screen->lines())
@@ -1491,7 +1491,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     {   // A treaty signed in a race's conversation (the Cicis' graph writes the byte of its record).
         game.value()->world().get<games::variables>(player).values["race.3.treaty"] = 1;
         auto ending = game.value()->make_ending();
-        const auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+        const auto* screen = dynamic_cast<games::common::ending_screen*>(ending.get());
         ASSERT_NE(screen, nullptr);
         std::string page;
         for (const auto& line : screen->lines())
@@ -1567,17 +1567,17 @@ TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fa
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     (void)game.value()->start_new_game(1);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     auto ending = game.value()->make_ending();
     ASSERT_NE(ending, nullptr);
-    auto* screen = dynamic_cast<games::lightspeed::ending_screen*>(ending.get());
+    auto* screen = dynamic_cast<games::common::ending_screen*>(ending.get());
     ASSERT_NE(screen, nullptr);
     session.screens().push(std::move(ending));
-    using phase = games::lightspeed::ending_screen::phase;
+    using phase = games::common::ending_screen::phase;
     auto run_until = [&](phase wanted, int limit) {
         for (int i = 0; i < limit && screen->current() != wanted; ++i)
             session.tick();
@@ -1609,7 +1609,7 @@ TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_win_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_win_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1627,7 +1627,7 @@ TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site
     world.get<games::system_deposits>(*world.view<games::system_deposits>().begin()).slots[0] = 0x14;
     session.tick();
     ASSERT_EQ(session.screens().size(), 3u);
-    EXPECT_NE(dynamic_cast<games::lightspeed::ending_screen*>(session.screens().top()), nullptr);
+    EXPECT_NE(dynamic_cast<games::common::ending_screen*>(session.screens().top()), nullptr);
 }
 
 TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_and_a_won_one_takes_the_system) {
@@ -1638,7 +1638,7 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_conquest_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_conquest_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1699,7 +1699,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1733,7 +1733,7 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_travel_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_travel_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1807,7 +1807,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
     files.mount("game", std::move(*src));
     int arrived = 0, offered = 0, attacked = 0, fought = 0;
     for (std::uint32_t seed = 1; seed <= 60 && (!offered || !attacked || !arrived || !fought); ++seed) {
-        auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_meet_slice_test");
+        auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_meet_slice_test");
         ASSERT_TRUE(game) << game.error().message;
         game.value()->seed_random(seed);
         games::session session(game.value()->font(), games::ui::default_bindings());
@@ -1822,7 +1822,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         for (const auto e : world.view<games::star_system_info>()) {
             const auto& a = world.get<games::star_system_info>(home);
             const auto& b = world.get<games::star_system_info>(e);
-            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            const int d = games::common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
             if (d > best) best = d, far = e;
         }
         auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
@@ -1868,7 +1868,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_pod_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_pod_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1882,7 +1882,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     for (const auto e : world.view<games::star_system_info>()) {
         const auto& a = world.get<games::star_system_info>(home);
         const auto& b = world.get<games::star_system_info>(e);
-        const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+        const int d = games::common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
         if (d > best) best = d, far = e;
     }
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
@@ -1921,7 +1921,7 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_pod_fight_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_pod_fight_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1960,7 +1960,7 @@ TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_g
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_probe_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_probe_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -1986,7 +1986,7 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_contact_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2035,7 +2035,7 @@ TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_noreply_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_noreply_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2069,7 +2069,7 @@ TEST(lightspeed_slice, the_races_conversations_are_the_translator_display) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_translator_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_translator_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2108,7 +2108,7 @@ TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_mine_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_mine_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2166,7 +2166,7 @@ TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_syste
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2184,7 +2184,7 @@ TEST(lightspeed_slice, a_saved_game_keeps_the_ship_and_where_it_is_between_syste
         edited["ship"]["flash"][2] = 3;
         std::ofstream(game.value()->save_path()) << edited.dump();
     }
-    auto again = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto again = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(again);
     ASSERT_TRUE(again.value()->load_game());
     const fs::path out = save_dir / "LIT.SAV";
@@ -2206,7 +2206,7 @@ TEST(lightspeed_slice, the_information_page_shows_the_star_then_the_planets) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_info_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_info_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2242,7 +2242,7 @@ TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_status_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_status_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2289,7 +2289,7 @@ TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_al
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_picker_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_picker_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2320,7 +2320,7 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, save_dir);
+    auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2358,7 +2358,7 @@ TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_a
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_nav_fight_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_nav_fight_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2403,7 +2403,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     files.mount("game", std::move(*src));
     bool done = false;
     for (std::uint32_t seed = 1; seed <= 80 && !done; ++seed) {
-        auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
+        auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
         ASSERT_TRUE(game) << game.error().message;
         game.value()->seed_random(seed);
         games::session session(game.value()->font(), games::ui::default_bindings());
@@ -2418,7 +2418,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         for (const auto e : world.view<games::star_system_info>()) {
             const auto& a = world.get<games::star_system_info>(home);
             const auto& b = world.get<games::star_system_info>(e);
-            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            const int d = games::common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
             if (d > best) best = d, far = e;
         }
         auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
@@ -2453,7 +2453,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     EXPECT_TRUE(done) << "no seed met an attacker";
 
     // With nowhere chosen to go it will not do.
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_emergency_slice_test");
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2473,7 +2473,7 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_brood_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_brood_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2500,7 +2500,7 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         for (const auto e : world.view<games::star_system_info>()) {
             const auto& a = world.get<games::star_system_info>(world.get<games::location>(player).system != entt::null ? world.get<games::location>(player).system : home);
             const auto& b = world.get<games::star_system_info>(e);
-            const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+            const int d = games::common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
             if (d > best) best = d, far = e;
         }
         chart->select(far);
@@ -2535,9 +2535,9 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
 
 TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involved) {
     std::map<std::string, std::int64_t> vars;
-    games::lightspeed::race_bytes bytes(vars);
+    games::common::race_bytes bytes(vars);
     // Beating a base of the race numbered 8 (race 10) at a home world: its own standing rises...
-    EXPECT_FALSE(games::lightspeed::second_cluster_fight(bytes, 10, 0, true, 1));
+    EXPECT_FALSE(games::common::second_cluster_fight(bytes, 10, 0, true, 1));
     EXPECT_EQ(bytes.get(0xF84), 1);   // (one more fight with it)
     EXPECT_EQ(bytes.get(0x17A), 2);   // (the race it is bound to)
     EXPECT_EQ(bytes.get(0x123), 1);   // (standings are kept between 1 and 24)
@@ -2545,15 +2545,15 @@ TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involv
     EXPECT_EQ(bytes.get(0xFFA), 1);   // (and a message to tell)
     EXPECT_EQ(bytes.get(0xCB), 3);   // (the Athdalde's talk has moved on)
     // ...and the next time a message is already waiting.
-    games::lightspeed::second_cluster_fight(bytes, 10, 2, true, 1);
+    games::common::second_cluster_fight(bytes, 10, 2, true, 1);
     EXPECT_EQ(bytes.get(0xFDF), 1);
     // A race of a number with no worlds left is noted (the Monad's remains are cleared for 13).
-    EXPECT_TRUE(games::lightspeed::second_cluster_fight(bytes, 13, 2, false, 0));
+    EXPECT_TRUE(games::common::second_cluster_fight(bytes, 13, 2, false, 0));
     EXPECT_EQ(bytes.get(0xFDE), 1);
     // Race 16 is never counted at all.
     std::map<std::string, std::int64_t> none;
-    games::lightspeed::race_bytes quiet(none);
-    EXPECT_FALSE(games::lightspeed::second_cluster_fight(quiet, 16, 0, true, 0));
+    games::common::race_bytes quiet(none);
+    EXPECT_FALSE(games::common::second_cluster_fight(quiet, 16, 0, true, 0));
     EXPECT_TRUE(none.empty());
 }
 
@@ -2565,7 +2565,7 @@ TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_se
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_c2_events_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_c2_events_test");
     ASSERT_TRUE(game) << game.error().message;
     game.value()->start_new_game(2);
     auto& world = game.value()->world();
@@ -2622,7 +2622,7 @@ TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_it
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_docking_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_docking_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2649,7 +2649,7 @@ TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit)
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_rush_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_rush_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2663,7 +2663,7 @@ TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit)
     for (const auto e : world.view<games::star_system_info>()) {
         const auto& a = world.get<games::star_system_info>(home);
         const auto& b = world.get<games::star_system_info>(e);
-        const int d = games::lightspeed::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
+        const int d = games::common::system_distance(b.x - a.x, b.y - a.y, b.z - a.z);
         if (d > best) best = d, far = e;
     }
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
@@ -2690,7 +2690,7 @@ TEST(lightspeed_slice, the_spindrive_asked_for_from_the_cockpits_chart_rushes_an
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_navdrive_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_navdrive_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
@@ -2727,7 +2727,7 @@ TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page)
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::lightspeed::lightspeed_game::load(files, fs::temp_directory_path() / "starspeed_nodest_slice_test");
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_nodest_slice_test");
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());

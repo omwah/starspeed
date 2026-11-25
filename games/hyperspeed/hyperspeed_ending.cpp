@@ -2,7 +2,9 @@
 
 #include "games/common/campaign/ending_report.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
+using namespace common;
 
 namespace {
 int sum_of(const hyperspeed_ending_state& s) {
@@ -175,4 +177,4 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
     return page;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

@@ -1,6 +1,6 @@
 #include "games/common/campaign/ending_text.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 namespace {
 // The strings of the data file, by number.
@@ -119,4 +119,4 @@ ending_page make_ending_page(const ending_state& st, const ending_words& w, int 
     return page;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

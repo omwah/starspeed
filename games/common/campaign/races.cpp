@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 namespace {
 std::string name_of(unsigned address) {
@@ -316,4 +316,4 @@ bool second_cluster_fight(race_bytes& b, int race, int level, bool talked_to, in
     return false;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

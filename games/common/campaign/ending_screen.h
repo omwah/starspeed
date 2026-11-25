@@ -14,7 +14,7 @@
 #include <memory>
 #include <vector>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// The end of the game, as the original shows it: the scene of the ending's animation over a few
 /// stars drifting down the screen, the page that tells how the expedition went (green, fading in
@@ -99,4 +99,4 @@ private:
     int hold_left_ = 0;
 };
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

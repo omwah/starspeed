@@ -1,7 +1,7 @@
 #include <algorithm>
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 // What the first cluster's races do as time passes (each stretch of a journey): the Broodmasters
 // come back to a system that has been taken (some time after any has been), and the Cicis, once
@@ -465,9 +465,9 @@ bool campaign::expedition_complete() const {
     return enough;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 void campaign::apply_event(const std::string& spec) {
     // "N" or "N:argument" (event 2 names a race).
@@ -530,4 +530,4 @@ void campaign::apply_event(const std::string& spec) {
     }
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

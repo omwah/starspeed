@@ -3,7 +3,8 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
 namespace {
 
 constexpr unsigned record_base = 0x0;
@@ -125,4 +126,4 @@ void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race
     }
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

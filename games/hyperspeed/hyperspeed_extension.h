@@ -6,7 +6,9 @@
 #include "games/common/campaign/game_extension.h"
 #include "games/hyperspeed/hyperspeed_ending.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
+using namespace common;
 
 class hyperspeed_extension final : public game_extension {
 public:
@@ -20,4 +22,4 @@ public:
     static hyperspeed_ending_state ending_state_of_world(const campaign& g);
 };
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

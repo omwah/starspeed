@@ -1,6 +1,6 @@
 #include "games/common/campaign/ending_report.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 namespace {
 bool destroyed(const ending_state& s, int race) { return s.destroyed[static_cast<std::size_t>(race - 2)]; }
@@ -145,4 +145,4 @@ std::string expedition_time(const ending_state& s, const std::array<std::string,
     return out;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

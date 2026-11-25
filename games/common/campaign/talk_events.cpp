@@ -1,6 +1,6 @@
 #include "games/common/campaign/talk_events.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 void found_system(star_system_info& first, const founded_system& what) {
     first.race = 0x11;
@@ -40,4 +40,4 @@ ship_place random_ship_place(const std::vector<std::array<std::int16_t, 3>>& pla
     return out;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

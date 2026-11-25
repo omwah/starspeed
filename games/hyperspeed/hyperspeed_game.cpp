@@ -217,10 +217,10 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
-    auto fights = lightspeed::lightspeed_game::load(files, save_dir);
+    auto fights = common::campaign::load(files, save_dir);
     if (fights) {
         g->fights_ = std::move(*fights);
-        g->fights_->set_extension(std::make_shared<const lightspeed::hyperspeed_extension>());
+        g->fights_->set_extension(std::make_shared<const hyperspeed_extension>());
     }
     else if (std::getenv("STARSPEED_DEBUG"))
         std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());

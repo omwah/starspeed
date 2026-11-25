@@ -4,7 +4,8 @@
 #include <map>
 #include <string>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
 
 /// What Hyperspeed's races take stock of whenever a conversation opens: from the bytes of the
 /// races' records (the standings, who has been met, the one-time events the conversations
@@ -18,4 +19,4 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars);
 /// record's counters (and cleared).
 void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

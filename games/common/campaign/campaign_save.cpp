@@ -1,6 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 // The saved games the dialog lists: the names (as the file's own), newest first, at most forty.
 // A saved game of the original (a *.SAV file in the same folder) is listed and read as well.
@@ -385,4 +385,4 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     return make_chart();
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

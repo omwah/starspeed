@@ -1,6 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
@@ -692,4 +692,4 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
     return nullptr;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

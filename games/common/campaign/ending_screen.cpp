@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 namespace {
 constexpr int width = 320, height = 200;
@@ -367,4 +367,4 @@ void ending_screen::draw(ui::screen_context& ctx) {
     }
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

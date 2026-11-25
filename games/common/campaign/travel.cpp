@@ -5,7 +5,7 @@
 #include <cstdint>
 #include "games/common/flight/flight_math.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 int system_distance(int dx, int dy, int dz) {
     const std::uint32_t sum = static_cast<std::uint32_t>(dx * dx) + static_cast<std::uint32_t>(dy * dy) +
@@ -215,4 +215,4 @@ journey_position journey_step(journey_position now, const std::array<std::int16_
     return now;
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

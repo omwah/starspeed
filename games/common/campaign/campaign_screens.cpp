@@ -1,6 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
 /// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
@@ -627,4 +627,4 @@ std::unique_ptr<ui::screen> campaign::make_docking() {
     return std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11), true);
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

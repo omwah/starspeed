@@ -6,7 +6,9 @@
 #include <array>
 #include <cstdint>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
+using namespace common;
 
 /// How Hyperspeed's ending reads the expedition: the performance of the status page, and which of
 /// the 29 races live in the cluster.
@@ -37,4 +39,4 @@ struct hyperspeed_ending_words {
 ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& s,
                                         const hyperspeed_ending_words& words, int random);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

@@ -5,7 +5,7 @@
 #include <functional>
 #include <vector>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// The straight distance between two systems (the whole part of the root of the squares' sum).
 int system_distance(int dx, int dy, int dz);
@@ -65,4 +65,4 @@ struct journey_position {
 journey_position journey_step(journey_position now, const std::array<std::int16_t, 3>& destination,
                               int legs, int leg);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

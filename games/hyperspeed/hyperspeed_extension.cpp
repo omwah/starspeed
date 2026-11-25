@@ -4,7 +4,9 @@
 #include "games/hyperspeed/hyperspeed_rating.h"
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
+using namespace common;
 
 void hyperspeed_extension::race_events(std::map<std::string, std::int64_t>& vars) const { hyperspeed_race_events(vars); }
 
@@ -140,4 +142,4 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
 }
 
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

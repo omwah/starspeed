@@ -468,7 +468,8 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     files.mount("game", std::move(*src));
     auto data = files.read("ending.bin");
     ASSERT_TRUE(data);
-    using namespace games::lightspeed;
+    using namespace games::hyperspeed;
+    using namespace games::common;
     hyperspeed_ending_words words;
     words.file = parse_ending_strings(std::vector<std::uint8_t>(data->begin(), data->end()));
     ASSERT_EQ(words.file.size(), 67u);
@@ -576,7 +577,7 @@ std::string record_name(unsigned offset) {
 } // namespace
 
 TEST(hyperspeed_slice, the_races_take_stock_of_the_expedition_when_a_conversation_opens) {
-    using games::lightspeed::hyperspeed_race_events;
+    using games::hyperspeed::hyperspeed_race_events;
     std::map<std::string, std::int64_t> v;
     hyperspeed_race_events(v);
     EXPECT_EQ(v["expedition_stage"], 0);

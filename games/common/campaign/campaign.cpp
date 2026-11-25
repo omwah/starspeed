@@ -1,6 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 core::result<std::unique_ptr<campaign>>
 campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
@@ -652,4 +652,4 @@ void campaign::load_ship_assets(const content::game_content& content) {
     }
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

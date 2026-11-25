@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 void mark_taken(star_system_info& info, system_state* state, std::string_view former,
                 std::string_view neu) {
@@ -17,4 +17,4 @@ void mark_taken(star_system_info& info, system_state* state, std::string_view fo
     info.name = (std::string(former) + old).substr(0, 29);
 }
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

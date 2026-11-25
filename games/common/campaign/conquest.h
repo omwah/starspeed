@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 /// Whether winning a fight of this kind (0 and 1 are the fights against a base, the others a
 /// fleet in space) with this race takes the system: the Balathide's is no base.
@@ -15,4 +15,4 @@ constexpr bool fight_takes_system(int level, int race) { return level < 2 && rac
 void mark_taken(star_system_info& info, system_state* state, std::string_view former,
                 std::string_view neu);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

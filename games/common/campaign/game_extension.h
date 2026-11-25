@@ -9,7 +9,7 @@
 #include <memory>
 #include <string>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::common {
 
 class campaign;
 
@@ -26,4 +26,4 @@ public:
     virtual std::unique_ptr<ui::screen> status_page(campaign& g, screens::status_screen::assets a) const = 0;
 };
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common

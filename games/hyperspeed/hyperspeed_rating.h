@@ -3,7 +3,8 @@
 #include <array>
 #include <cstdint>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+
 
 /// How the expedition stands in Hyperspeed, as its performance rating reads it (four clusters, 29
 /// races). Races are the indexes 0..28 (race numbers 2..30).
@@ -21,4 +22,4 @@ struct hyperspeed_expedition {
 /// The rating (the original's, before it is set against the cluster's best).
 int hyperspeed_rating(const hyperspeed_expedition& e);
 
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::hyperspeed

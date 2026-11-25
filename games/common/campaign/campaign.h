@@ -34,7 +34,11 @@
 #include <memory>
 #include <optional>
 
-namespace starspeed::games::lightspeed {
+namespace starspeed::games::hyperspeed {
+class hyperspeed_extension;
+}
+
+namespace starspeed::games::common {
 
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
 /// screens built from it. This is the first slice of the game: the title menu, the star
@@ -171,7 +175,7 @@ private:
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::unique_ptr<ui::screen> make_status_page();
     std::shared_ptr<const game_extension> ext_;
-    friend class hyperspeed_extension;
+    friend class hyperspeed::hyperspeed_extension;
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
@@ -318,7 +322,4 @@ private:
     std::uint64_t ticks_ = 0;
 };
 
-/// (The name the games and their tests have used for it.)
-using lightspeed_game = campaign;
-
-} // namespace starspeed::games::lightspeed
+} // namespace starspeed::games::common
