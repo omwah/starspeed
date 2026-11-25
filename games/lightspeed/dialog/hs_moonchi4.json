@@ -6,7 +6,149 @@
  ],
  "start": [
   {
+   "when": [
+    {
+     "var": "systems.free.29",
+     "op": "==",
+     "value": 0
+    }
+   ],
    "state": "s7"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.27.f0e",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.27.f0f",
+     "op": "!=",
+     "value": 0,
+     "mask": 1
+    }
+   ],
+   "state": "s18"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": "<",
+     "value": 13
+    },
+    {
+     "var": "race.27.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": "<",
+     "value": 13
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.27.f0e",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s1"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.27.f0f",
+     "op": "!=",
+     "value": 0,
+     "mask": 1
+    }
+   ],
+   "state": "s18"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": ">=",
+     "value": 128
+    },
+    {
+     "var": "race.27.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s3"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": ">=",
+     "value": 128
+    }
+   ],
+   "state": "s4"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.f0e",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s2"
+  },
+  {
+   "when": [
+    {
+     "var": "race.27.standing",
+     "op": "<",
+     "value": 19
+    }
+   ],
+   "state": "s5"
+  },
+  {
+   "state": "s6"
   }
  ],
  "states": {
@@ -2333,5 +2475,8 @@
   "s98": {
    "end": true
   }
- }
+ },
+ "world_inputs": [
+  "systems.free.29"
+ ]
 }
