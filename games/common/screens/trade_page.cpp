@@ -421,10 +421,7 @@ int original_trade_screen::button_at(int x, int y) const {
         resources_too = resources_too || session_.prices().sells[static_cast<std::size_t>(i)] != 0 ||
                         session_.prices().buys[static_cast<std::size_t>(i)] != 0;
     const std::size_t shown = viewing_ ? 3 : resources_ ? 4 : resources_too ? 6 : 5;
-    for (std::size_t i = 0; i < buttons.size() && i < shown; ++i)
-        if (buttons[i].area.x0 < x && x < buttons[i].area.x1 && buttons[i].area.y0 < y && y < buttons[i].area.y1)
-            return static_cast<int>(i);
-    return -1;
+    return trade_page::button_hit(buttons, shown, x, y);
 }
 
 ui::screen_action original_trade_screen::press(int button) {

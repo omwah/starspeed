@@ -31,6 +31,13 @@ public:
         cut area;
         int number = 0;
     };
+    /// The button the point is inside (not on the edge), looking at the first `shown` of them in order; -1 for none.
+    static int button_hit(const std::vector<button>& buttons, std::size_t shown, int x, int y) {
+        for (std::size_t i = 0; i < buttons.size() && i < shown; ++i)
+            if (buttons[i].area.x0 < x && x < buttons[i].area.x1 && buttons[i].area.y0 < y && y < buttons[i].area.y1)
+                return static_cast<int>(i);
+        return -1;
+    }
     struct assets {
         std::shared_ptr<const content::image> sheet;    ///< the sheet the pieces are cut from
         std::shared_ptr<const content::image> backdrop; ///< the page's picture
