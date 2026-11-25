@@ -303,6 +303,9 @@ void combat_screen::frame() {
         case combat::event::kind::cleared:
             won_ = true;
             break;
+        case combat::event::kind::halted:
+            (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target = 0;
+            break;
         case combat::event::kind::message:
             banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
             banner_clock_ = banner_seconds * 15;
@@ -631,7 +634,8 @@ screen_action combat_screen::update(screen_context& ctx) {
             world_.fire_main_gun(ship_.main_gun_damage());
         fire_clock_ = ship_.main_gun_delay();
     }
-    if (firing && flown != 0 && blaster_clock_ == 0) {
+    // (Whatever is flown, a shot is a shot at them: a race that will not be fought is asked first.)
+    if (firing && flown != 0 && world_.weapon_chosen(3) && blaster_clock_ == 0) {
         blaster_clock_ = blaster_delay;
         if (flown == 1) {
             fire_turret();
@@ -973,7 +977,9 @@ void combat_screen::fire_turret() {
         // A radiator keeps the barrel cool.
         if (ship_.at(static_cast<std::uint16_t>(0x4A + k)) == 0)
             --turret_heat_[static_cast<std::size_t>(k)];
-        world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800));
+        // (Hyperspeed's barrels of the second grade and up fire a heavier bolt.)
+        const bool heavy = assets_.hyperspeed && ship_.at(static_cast<std::uint16_t>(0x42 + k)) >= 2;
+        world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800), heavy);
     };
     if (mode == 1) {
         shoot(gun_++ & 3);

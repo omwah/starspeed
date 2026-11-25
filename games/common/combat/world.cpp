@@ -253,13 +253,17 @@ void world::approach_step() {
 }
 
 bool world::weapon_chosen(int weapon) {
-    if (env_.race > 1 && approach.target_chosen && phase < 2 && weapon < 4 && !over) {
+    // (Hyperspeed's 19th race takes a shot as the start of it whether or not one of its ships is picked out.)
+    const bool at_them = approach.target_chosen || (env_.hyperspeed && env_.race == 19);
+    if (env_.race > 1 && at_them && phase < 2 && weapon < 4 && !over) {
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
             return false;
         }
         if (env_.race == peaceful_race) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
+            if (!env_.hyperspeed)
+                emit(event::kind::halted); // (Lightspeed's also brings the throttle to nothing)
             return false;
         }
         if (second_peaceful_race >= 0 && env_.race == second_peaceful_race) {
@@ -419,6 +423,10 @@ int world::launch_probe() {
     const int n = allocate();
     if (n < 0)
         return -1;
+    // (Hyperspeed has one probe out at a time; as with a refused missile, its place stays counted.)
+    if (env_.hyperspeed && probe_out)
+        return -1;
+    probe_out = env_.hyperspeed;
     auto& m = objects[static_cast<std::size_t>(n)];
     const auto& p = objects[0];
     m.want_yaw = m.want_pitch = 0;
@@ -464,8 +472,19 @@ int world::fire_main_gun(int damage) {
     return n;
 }
 
-void world::fire_cannon(int index, int side, int range) {
-    fire_bolt(index, side, range, 0x14, w(env_.frame_ticks + 1));
+void world::fire_cannon(int index, int side, int range, bool heavy) {
+    const int n = fire_bolt(index, side, range, w(heavy ? 0x50 : 0x14), w(env_.frame_ticks + 1));
+    if (n < 0 || !env_.hyperspeed)
+        return;
+    // Hyperspeed turns the lower pair's bolts a quarter over, and its heavy barrels make a bolt of their own,
+    // turned a quarter again.
+    auto& s = objects[static_cast<std::size_t>(n)];
+    if (heavy) {
+        s.model = 0x11;
+        s.roll = static_cast<u16>(s.roll + 0x4000);
+    }
+    if (side & 2)
+        s.roll = static_cast<u16>(s.roll + 0x4000);
 }
 
 void world::fire_blasters(int index, int count, int range) {
@@ -473,10 +492,10 @@ void world::fire_blasters(int index, int count, int range) {
         fire_bolt(index, side, range, 10, w(env_.frame_ticks));
 }
 
-void world::fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life) {
+int world::fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life) {
     const int n = allocate();
     if (n < 0)
-        return;
+        return -1;
     auto& s = objects[static_cast<std::size_t>(n)];
     const auto& p = objects[static_cast<std::size_t>(index)];
     s.set_state(0x101);
@@ -510,6 +529,7 @@ void world::fire_bolt(int index, int side, int range, std::int16_t damage, std::
     s.heading = static_cast<u16>(s.heading + (M::heading_to(tx, ty) - static_cast<i16>(s.heading)));
     s.pitch = static_cast<u16>(s.pitch + (M::heading_to(tz, level) - static_cast<i16>(s.pitch)));
     emit(event::kind::sound, 3);
+    return n;
 }
 
 std::int16_t player_damage_unit(int cluster, std::int64_t score) {
@@ -634,6 +654,7 @@ void world::think_all() {
                 // The escape pod: when its time runs out the way home begins.
                 if (--o.timer == 0) {
                     if (o.model == 13) {
+                        probe_out = false;
                         emit(event::kind::probe_ready, i);
                         remove(i);
                     } else {

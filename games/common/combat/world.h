@@ -30,7 +30,8 @@ struct event {
         view_lost,   ///< the missile the player was flying is gone: back to the ship
         missile_struck, ///< the missile the player was flying hit a ship (it is gone from the view)
         pod_ready,      ///< the escape pod has flown its time (value: its object)
-        probe_ready     ///< the probe has flown its time and is gone (value: its object)
+        probe_ready,    ///< the probe has flown its time and is gone (value: its object)
+        halted          ///< the throttle is brought to nothing
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -113,7 +114,7 @@ public:
 
     /// The player's cannon: a bolt from 30 units to the left (`side` even) or right (odd) of the
     /// ship at `index`, aimed to cross the ship's line of fire `range` units ahead.
-    void fire_cannon(int index, int side, int range);
+    void fire_cannon(int index, int side, int range, bool heavy = false);
 
     /// The blasters of a craft the player flies (a fighter has two): `count` bolts of 10 damage
     /// that live a frame, from the craft at `index`, in the same way as the cannon's. Each bolt is
@@ -136,7 +137,7 @@ public:
     int launch_probe();
 
     /// One bolt of the cannon or the blasters (`side` picks the barrel as in `fire_cannon`).
-    void fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life);
+    int fire_bolt(int index, int side, int range, std::int16_t damage, std::int16_t life);
 
     /// The player's main gun: one bolt of `damage`, speed 300, from 100 units ahead of the ship,
     /// that lives four frames. Firing it alarms the enemy ships (see `gun_alarm`).
@@ -188,6 +189,8 @@ public:
     /// Damage the player's ship's systems have taken so far (the original's variable): it adds to
     /// what the wreckage gives up.
     int absorbed = 0;
+    /// A probe is on its way (Hyperspeed launches no other until it reports).
+    bool probe_out = false;
     /// The seven items (or 0xFF for none) this race's wreckage can give, one picked at random for
     /// each piece of salvage.
     std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
