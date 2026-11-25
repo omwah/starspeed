@@ -256,6 +256,13 @@ offset = 0x9292
 count = 1
 stride = 0x3C
 
+# The eight steps of the lights on the Vitagen's station.
+[[blob_table]]
+id = "combat.vitagen_lights"
+offset = 0x92EC
+count = 1
+stride = 0x8
+
 # How many ships each of the Moonchi's four fight set-ups has (four words).
 [[blob_table]]
 id = "combat.moonchi_counts"
