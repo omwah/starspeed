@@ -26,6 +26,22 @@ struct condition {
 };
 
 /// A change to a variable made when a choice is taken or a node is entered.
+/// A run of the picture's palette shown in place of another: `count` colours from `from` on, at `to`.
+struct colour_run {
+    std::uint8_t to = 0, from = 0, count = 0;
+};
+
+/// The Cicisbeo of the second cluster show how they regard the ship in the colours of their picture:
+/// the runs for a standing (none below 7, nor past 24; the byte is read as a signed number).
+inline std::vector<colour_run> standing_colours(std::uint8_t standing) {
+    switch ((static_cast<std::int8_t>(standing) - 1) / 6) {
+    case 1: return {{0x21, 0x26, 4}, {0x30, 0x40, 16}};
+    case 2: return {{0x21, 0x2B, 4}, {0x30, 0x50, 16}};
+    case 3: return {{0x21, 0x71, 4}, {0x30, 0x60, 16}};
+    default: return {};
+    }
+}
+
 struct effect {
     enum class kind { set, add, copy, clamp };
     std::string variable;

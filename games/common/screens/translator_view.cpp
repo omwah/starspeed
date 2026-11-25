@@ -191,8 +191,13 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& scene = scene_->image();
     ui::install_image_palette(r, scene);
-    if (scene.pal)
-        r.set_palette(0, cycled_colours(scene.pal->colors));
+    if (scene.pal) {
+        auto colours = scene.pal->colors;
+        for (const auto& run : tr_->recolour)
+            for (std::size_t i = 0; i < run.count; ++i)
+                colours[(run.to + i) % colours.size()] = scene.pal->colors[(run.from + i) % colours.size()];
+        r.set_palette(0, cycled_colours(colours));
+    }
     r.clear(0, 0);
     r.draw_sprite({}, 0, 0, scene);
     const int elapsed = static_cast<int>(static_cast<long long>(updates_) * 182065 / 700000);

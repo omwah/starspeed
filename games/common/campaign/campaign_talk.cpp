@@ -350,6 +350,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
         if (!flagless)
             translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
         translator->centred = race == 13 || race == 28;
+        if (current_cluster_ == 2 && race == 3) // as the standing is when the talk opens
+            translator->recolour = dialog::standing_colours(
+                static_cast<std::uint8_t>(race_bytes(world_.get<variables>(player).values).get(race_record(3, 1))));
         talk->set_translator(std::move(*translator), kind);
     }
     return talk;

@@ -176,6 +176,8 @@ public:
         std::string fight_flag;
         /// The words are set in the middle of the window (the original does it for two of the races).
         bool centred = false;
+        /// Runs of the picture's own colours shown in other places (one race colours its picture so).
+        std::vector<dialog::colour_run> recolour;
     };
     /// `terrain` is the system's record byte that chose the picture.
     void set_translator(translator t, int terrain);
