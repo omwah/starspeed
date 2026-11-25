@@ -114,4 +114,15 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
             r.set(0x349 + i + j, 0);
 }
 
+void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race) {
+    records r(vars);
+    const unsigned row = 0x349u + 0x17u * static_cast<unsigned>(race);
+    for (unsigned k = 0; k < 3; ++k)
+        r.set(row + k, 0);
+    for (unsigned k = 0; k < 16; ++k) {
+        r.add(0x1Du * static_cast<unsigned>(race) + 0xD + k, r.get(row + 7 + k));
+        r.set(row + 7 + k, 0);
+    }
+}
+
 } // namespace starspeed::games::lightspeed

@@ -14,4 +14,8 @@ namespace starspeed::games::lightspeed {
 /// records are at 0x0 plus their offset.
 void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars);
 
+/// The end of a talk with a race: its first three tally bytes are cleared and the other sixteen are added into its
+/// record's counters (and cleared).
+void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race);
+
 } // namespace starspeed::games::lightspeed

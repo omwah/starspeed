@@ -203,6 +203,11 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 }
                 return nullptr;
             }
+            if (action.starts_with("settle:")) {
+                if (ext_)
+                    ext_->settle_tally(vars, std::atoi(action.c_str() + 7));
+                return nullptr;
+            }
             if (action.starts_with("event:")) {
                 apply_event(action.substr(6));
                 return nullptr;

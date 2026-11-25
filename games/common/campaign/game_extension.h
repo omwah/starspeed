@@ -18,6 +18,8 @@ public:
     virtual ~game_extension() = default;
     /// The races take stock of what the ship has done to them (for a game whose races are driven by events).
     virtual void race_events(std::map<std::string, std::int64_t>& vars) const = 0;
+    /// What a conversation with this race has tallied is folded into the race's record (the games that keep such tallies).
+    virtual void settle_tally(std::map<std::string, std::int64_t>&, int /*race*/) const {}
     /// The game's own ending, built from the campaign's state (null if its files lack what it needs).
     virtual std::unique_ptr<ui::screen> ending(campaign& g) const = 0;
     /// The game's own status page.

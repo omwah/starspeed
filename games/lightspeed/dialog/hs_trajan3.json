@@ -452,5 +452,13 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:21"
+   ]
+  }
+ ]
 }
