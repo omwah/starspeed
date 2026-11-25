@@ -183,6 +183,29 @@ TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     EXPECT_EQ(session.screens().size(), 1u);
 }
 
+TEST(hyperspeed_slice, every_alien_can_be_fought_at_every_level) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    for (int race = 2; race <= 30; ++race)
+        for (int level = 0; level < 4; ++level) {
+            games::session session(game.value()->font(), games::ui::default_bindings());
+            auto fight = game.value()->engine()->make_combat(race, level);
+            ASSERT_NE(fight, nullptr) << "race " << race << " level " << level;
+            session.screens().push(std::move(fight));
+            for (int i = 0; i < 300; ++i)
+                session.tick();
+            if (level == 1)
+                shot(session, ("hs_fight_" + std::to_string(race)).c_str());
+        }
+}
+
 TEST(hyperspeed_slice, a_new_cluster_is_chosen_and_its_chart_opens) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())

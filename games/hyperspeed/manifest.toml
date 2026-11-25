@@ -307,7 +307,7 @@ stride = 0x28
 id = "combat.salvage"
 offset = 0x94A
 count = 1
-stride = 0x88
+stride = 0xE8
 
 [[blob_table]]
 id = "combat.former_text"

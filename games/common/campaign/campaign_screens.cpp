@@ -63,7 +63,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         stem += "3d";
     }
-    auto models_file = files_->read(stem + ".zdt");
+    // (Race 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
+    auto models_file = files_->read((race == 30 ? stem.substr(1) : stem) + ".zdt");
     auto palettes_file = files_->read("pal3d.cat");
     if (!models_file || !palettes_file)
         return nullptr;
@@ -102,7 +103,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         a.approach = approach;
         for (const auto e : world_.view<variables>()) {
             const auto& vars = world_.get<variables>(e);
-            if (race >= 2 && race < 19)
+            if (race >= 2 && race < 31) // (Lightspeed has races up to 18)
                 a.treaty = vars.get("treaty." + std::to_string(race)) != 0 ||
                            vars.get(treaty_variable(static_cast<std::size_t>(race - 2))) != 0;
         }

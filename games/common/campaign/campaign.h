@@ -118,7 +118,7 @@ public:
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
-    /// A practice fight against enemy race `race` (2 to 18) at `level` (0 to 3, the original's four
+    /// A practice fight against enemy race `race` (2 to 18; in Hyperspeed to 30) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
     /// lack what the fight needs.
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
