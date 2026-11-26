@@ -11,6 +11,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -91,6 +92,9 @@ public:
     /// The body the information page's choice moves to from `body` (0 the star, 1 to 10 its
     /// planets): the next one there is in the system's row, `direction` forward or back.
     static int body_after(std::span<const std::uint8_t> row, int body, int direction);
+    /// The words the information page uses for what lies at a planet (an index into its words), and
+    /// whether it adds that it has been mined; `deposit` is the planet's byte.
+    static std::pair<int, bool> deposit_words(int deposit);
 
 private:
     void begin();

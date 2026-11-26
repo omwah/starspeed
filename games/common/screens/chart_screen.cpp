@@ -150,6 +150,21 @@ int starmap_screen::body_after(std::span<const std::uint8_t> row, int body, int 
     return body;
 }
 
+std::pair<int, bool> starmap_screen::deposit_words(int deposit) {
+    // What lies there: radioactives, water, organics, metals or a place to live.
+    int which = 7;
+    switch (deposit & 0xF) {
+    case 4: which = 2; break;
+    case 0: which = 3; break;
+    case 2: which = 4; break;
+    case 3: which = 5; break;
+    case 1: which = 6; break;
+    default: break;
+    }
+    // (The original reads the byte as signed.)
+    return {which, static_cast<std::int8_t>(deposit) > 0xF};
+}
+
 void starmap_screen::move_body(int direction) {
     if (systems_.empty() || !env_.world.all_of<system_state>(systems_[selected_]))
         return;
@@ -457,18 +472,9 @@ void starmap_screen::draw_information(screen_context& ctx) {
     std::string found = word(1);
     if (s.trailer[2] != 0 && env_.world.all_of<system_deposits>(entity)) {
         const int deposit = env_.world.get<system_deposits>(entity).slots[static_cast<std::size_t>(body_)];
-        // What lies there: radioactives, water, organics, metals or a place to live.
-        std::size_t which = 7;
-        switch (deposit & 0xF) {
-        case 4: which = 2; break;
-        case 0: which = 3; break;
-        case 2: which = 4; break;
-        case 3: which = 5; break;
-        case 1: which = 6; break;
-        default: break;
-        }
-        found = word(which);
-        if (deposit != 0xFF && deposit > 0xF)
+        const auto [which, mined] = deposit_words(deposit);
+        found = word(static_cast<std::size_t>(which));
+        if (mined)
             found += word(8);
     }
     say(0xB4, 0x41, found);
