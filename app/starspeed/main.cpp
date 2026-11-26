@@ -86,7 +86,8 @@ int usage() {
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
-        "                 [--import-sav FILE]      (start from a saved game of the original, Lightspeed)\n"
+        "                 [--import-sav FILE]      (start from a saved game of the original)\n"
+        "                 [--ending]               (show the end of the game)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
@@ -203,7 +204,7 @@ int main(int argc, char** argv) {
         for (const auto& id : layered->skipped)
             std::fprintf(stderr, "mod %s: only data mods can be loaded so far; skipped\n", id.c_str());
     }
-    // Which game it is: Hyperspeed has only its opening so far.
+    // Which game it is.
     const auto detected = import::detect_game(files);
     const bool hyperspeed = detected && detected->build->game == import::game_id::hyperspeed;
     std::unique_ptr<games::common::campaign> game;
@@ -222,15 +223,19 @@ int main(int argc, char** argv) {
             return 1;
         }
         game = std::move(*loaded);
-        game->seed_random(static_cast<std::uint32_t>(
-            std::chrono::steady_clock::now().time_since_epoch().count()));
     }
+
+    // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
+    auto* engine = hyper ? hyper->engine() : game.get();
+    if (engine)
+        engine->seed_random(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     {
         const std::string& wanted = o.flight_controls.empty() ? prefs.controls.flight : o.flight_controls;
-        if (auto make = games::controls::find_flight_layer(wanted))
-            (hyper ? hyper->engine() : game.get())->set_flight_controls(std::move(make));
-        else
+        if (auto make = games::controls::find_flight_layer(wanted)) {
+            if (engine)
+                engine->set_flight_controls(std::move(make));
+        } else
             std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
                          wanted.c_str());
     }
@@ -270,12 +275,12 @@ int main(int argc, char** argv) {
                 session.screens().push(std::move(intro));
         }
     }
+    if ((!o.import_sav.empty() || o.ending || o.fight_race != 0) && !engine) {
+        std::fprintf(stderr, "this copy of the game lacks what that needs\n");
+        return 1;
+    }
     if (!o.import_sav.empty()) {
-        if (hyper) {
-            std::fprintf(stderr, "saved games of Hyperspeed cannot be read yet\n");
-            return 1;
-        }
-        auto chart = game->import_original_save(o.import_sav);
+        auto chart = engine->import_original_save(o.import_sav);
         if (!chart) {
             std::fprintf(stderr, "cannot read %s: %s\n", o.import_sav.string().c_str(),
                          chart.error().message.c_str());
@@ -284,7 +289,6 @@ int main(int argc, char** argv) {
         session.screens().push(std::move(*chart));
     }
     if (o.ending) {
-        auto* engine = hyper ? hyper->engine() : game.get();
         (void)engine->start_new_game(1);
         auto ending = engine->make_ending();
         if (!ending) {
@@ -293,12 +297,8 @@ int main(int argc, char** argv) {
         }
         session.screens().push(std::move(ending));
     }
-    if (o.fight_race != 0 && hyper) {
-        std::fprintf(stderr, "Hyperspeed has no fights yet\n");
-        return 1;
-    }
     if (o.fight_race != 0) {
-        auto fight = game->make_combat(o.fight_race, o.fight_level, o.approach);
+        auto fight = engine->make_combat(o.fight_race, o.fight_level, o.approach);
         if (!fight) {
             std::fprintf(stderr, "no practice fight against race %d here\n", o.fight_race);
             return 1;

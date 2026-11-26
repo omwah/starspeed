@@ -58,9 +58,9 @@ See `docs/importing.md` and `docs/formats/original-formats.md`.
 | `--mods DIR` | the directory of data mods (default `./mods` if there is one; see `docs/modding/README.md`) |
 | `--flight-controls NAME` | the control layer of the fights (overrides the settings; only `original` is shipped) |
 | `--no-intro`, `--intro` | leave out the logos and the opening movie; or show them in a headless run too |
-| `--fight RACE[:LEVEL]` | start in a practice fight against race 2 to 18 at level 0 to 3 (Lightspeed only) |
+| `--fight RACE[:LEVEL]` | start in a practice fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 |
 | `--approach` | with `--fight`: start before anyone has fired |
-| `--import-sav FILE` | start from a saved game of the original (`*.SAV`; Lightspeed only, see below) |
+| `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
 | `--ending` | show the ending of a new game |
 | `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG |
 | `--controls` (alone) | print the actions and their default keys as Markdown |
