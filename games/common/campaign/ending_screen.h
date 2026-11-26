@@ -20,7 +20,8 @@ namespace starspeed::games::common {
 /// The end of the game, as the original shows it: the scene of the ending's animation over a few
 /// stars drifting down the screen, the page that tells how the expedition went (green, fading in
 /// and out), then the new colony's planet rising through the stars while its colours change to
-/// those of the outcome, held a while and carried off the top. A key skips ahead at each stage.
+/// those of the outcome, held a while and carried off the top. A key skips ahead from the page on, and
+/// ends a scene that has words under it.
 class ending_screen final : public ui::screen {
 public:
     /// One of the colour fades of the outcome: the colours `first..last` become a gradient, and

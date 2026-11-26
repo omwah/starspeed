@@ -270,8 +270,9 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
         }
         ++ticks_;
         const int clock = static_cast<int>(static_cast<long long>(ticks_) * clock_scale / clock_div);
-        // (With words under it, a key ends the scene only once they have been set.)
-        bool leave = key && (narration_.empty() || scene_steps_ > narration_from_step + 1);
+        // A key ends only a scene with words under it, and only once they have been set; without them the
+        // scene plays to its end.
+        bool leave = key && !narration_.empty() && scene_steps_ > narration_from_step + 1;
         // (Each step is two ticks of the PC's clock.)
         while (!leave && clock >= next_step_) {
             next_step_ += 2;
