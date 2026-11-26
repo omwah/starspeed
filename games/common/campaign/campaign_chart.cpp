@@ -88,8 +88,14 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
             a.planet.pixels[static_cast<std::size_t>(y * a.planet.width + x)] =
                 pic->pixels[static_cast<std::size_t>(y * pic->width + 0x28 + x)];
     a.font = (*fonts)[8]; // (the ninth font: the program asks for number 9 of the file)
+    a.title_font = (*fonts)[3]; // (and number 4 for the closing title)
+    if (!page.closing_scene.empty())
+        if (auto bytes = files_->read(page.closing_scene))
+            if (auto last = formats::parse_pan(*bytes))
+                a.closing_scene = std::make_shared<const formats::pan_file>(std::move(*last));
     a.page = std::move(page);
     a.variant = variant;
+    a.signed_colour_steps = profile_.signed_colour_steps;
     a.groups = ending_groups_;
     a.math = flight_math_;
     a.star_tables = star_tables_;

@@ -20,6 +20,7 @@ int n(bool b) { return b ? 1 : 0; }
 
 // The program's pieces by their place in its run of strings.
 enum : std::size_t {
+    p_closing_title = 12, p_closing_continue = 14, p_closing_end = 15, p_closing_scene = 27,
     p_prompt = 14, p_none_destroyed = 16, p_destroyed_comma, p_destroyed_and, p_destroyed_end,
     p_plural_y, p_plural_ies, p_none_signed, p_signed_comma, p_signed_and, p_signed_end
 };
@@ -174,6 +175,11 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
 
     const auto v = static_cast<std::size_t>(hyperspeed_ending_variant(st));
     page.paragraphs.push_back(f[f_outcome + v * 2] + f[f_cluster_names + cluster] + f[f_outcome + 1 + v * 2]);
+    page.closing_title = p[p_closing_title];
+    // (The highest outcome has more to show, and its line says so.)
+    page.closing_line = p[v == 2 ? p_closing_continue : p_closing_end];
+    if (v == 2)
+        page.closing_scene = p[p_closing_scene];
     return page;
 }
 

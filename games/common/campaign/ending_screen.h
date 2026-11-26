@@ -33,8 +33,11 @@ public:
         content::image palette_picture;                 ///< the planet's picture, with its colours
         content::image planet;                          ///< the planet, cut from it (0 is clear)
         content::font font;                             ///< the text's
+        content::font title_font;                       ///< the closing title's
+        std::shared_ptr<const formats::pan_file> closing_scene; ///< (none for most endings)
         ending_page page;
         int variant = 0; ///< 0..2 as `ending_variant`
+        bool signed_colour_steps = false; ///< (the second game's gradients divide with the sign)
         std::array<fade_group, 13> groups{};
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
@@ -44,7 +47,10 @@ public:
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
 
-    enum class phase { scene, page_in, page_wait, page_out, planet_in, tune, fades, hold, planet_out, done };
+    enum class phase {
+        scene, page_in, page_wait, page_out, planet_in, tune, fades, hold, planet_out, done,
+        closing_in, closing_wait, closing_scene
+    };
     phase current() const { return phase_; }
     /// What is on the screen (320 x 200 palette indices, without the page's text), and the colours.
     const std::vector<std::uint8_t>& picture() const { return picture_; }
@@ -62,6 +68,8 @@ private:
     void begin_page();
     void begin_planet();
     void begin_fades();
+    void end_fades(); ///< the planet is held, or the closing words are set over it
+    void leave_closing(); ///< from the closing words: the last animation, or the end
     void move_stars();
     void gradient(int first, int last);
     void apply_group(int index);
@@ -80,6 +88,9 @@ private:
     int scene_steps_ = 0;
     bool drifting_ = true;
     int level_ = 0; ///< the text colour's green
+    /// (Hyperspeed's words under the scene fade in once they are set, and out before the page; the scene waits.)
+    enum class narration_fade { none, in, out };
+    narration_fade narrating_ = narration_fade::none;
     std::vector<std::string> lines_;
     std::vector<std::string> narration_;
     std::vector<int> narration_y_;

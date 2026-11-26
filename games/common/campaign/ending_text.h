@@ -31,6 +31,11 @@ struct ending_page {
     std::vector<std::string> paragraphs;
     std::string prompt;
     std::string narration; ///< Hyperspeed: the line set over the scene while the mother ship arrives
+    /// Hyperspeed: after the colours have changed, these are set over the planet and a key is waited for
+    /// (instead of the planet being carried off).
+    std::string closing_title, closing_line;
+    /// Hyperspeed: an animation played after that, to its end or a key (its file's name; empty for none).
+    std::string closing_scene;
 };
 ending_page make_ending_page(const ending_state& state, const ending_words& words, int random);
 

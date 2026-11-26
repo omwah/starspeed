@@ -11,6 +11,7 @@ constexpr int width = 320, height = 200;
 constexpr int centre_x = 160, centre_y = 100;
 constexpr int text_pen = 10;
 constexpr int narration_top = 20, narration_from_step = 0x33;
+constexpr int closing_title_x = 0x5F, closing_line_y = 0xBE;
 constexpr int pitch_drift = -65;     // the stars' slide, in 64ths of a pixel a frame
 constexpr int drift_steps = 0x34;    // ... for this many steps of the scene
 constexpr int planet_x = 0x28, planet_start = 0x7D, planet_stop = 1, planet_gone = -200;
@@ -90,7 +91,6 @@ void ending_screen::layout_page() {
         lines_.clear(), line_y_.clear();
         y = narration_top;
         paragraph(assets_.page.narration);
-        lines_.pop_back(); // (the blank line's slot)
         narration_ = std::move(lines_);
         narration_y_ = std::move(line_y_);
         lines_ = keep_lines, line_y_ = keep_y;
@@ -113,7 +113,7 @@ void ending_screen::compose() {
             picture_[static_cast<std::size_t>(y * width + x)] = static_cast<std::uint8_t>(s.colour);
     }
     if (phase_ == phase::planet_in || phase_ == phase::fades || phase_ == phase::hold ||
-        phase_ == phase::planet_out) {
+        phase_ == phase::planet_out || phase_ == phase::closing_in || phase_ == phase::closing_wait) {
         const auto& planet = assets_.planet;
         for (int row = 0; row < planet.height; ++row) {
             const int y = planet_y_ + row;
@@ -128,6 +128,8 @@ void ending_screen::compose() {
         }
         return;
     }
+    if (phase_ == phase::closing_scene)
+        std::fill(picture_.begin(), picture_.end(), std::uint8_t{0}); // (no stars behind it)
     const auto& scene = scene_->image().pixels;
     for (std::size_t i = 0; i < picture_.size(); ++i)
         if (scene[i] != 0)
@@ -165,7 +167,10 @@ void ending_screen::gradient(int first, int last) {
         const int to = dac_[static_cast<std::size_t>(last)][static_cast<std::size_t>(c)];
         auto acc = static_cast<std::uint16_t>(from << 4);
         for (int e = first + 1; e < last; ++e) {
-            acc = static_cast<std::uint16_t>(acc + static_cast<std::uint16_t>((to - from) * 16) / count);
+            const int rise = assets_.signed_colour_steps
+                                 ? static_cast<std::int16_t>((to - from) * 16) / count
+                                 : static_cast<std::uint16_t>((to - from) * 16) / count;
+            acc = static_cast<std::uint16_t>(acc + rise);
             dac_[static_cast<std::size_t>(e)][static_cast<std::size_t>(c)] = u8_of(acc >> 4);
         }
     }
@@ -196,6 +201,43 @@ void ending_screen::begin_fades() {
     pass_index_ = round_ = in_round_ = 0;
 }
 
+void ending_screen::end_fades() {
+    if (assets_.page.closing_title.empty()) {
+        phase_ = phase::hold;
+        hold_left_ = hold_ticks;
+    } else {
+        phase_ = phase::closing_in;
+        upload_text_colour(0);
+    }
+}
+
+void ending_screen::leave_closing() {
+    if (!assets_.closing_scene) {
+        phase_ = phase::done;
+        return;
+    }
+    content::image black;
+    black.width = width, black.height = height;
+    black.pixels.assign(static_cast<std::size_t>(width * height), 0);
+    content::palette now;
+    for (std::size_t i = 0; i < 256; ++i) {
+        const auto k = colour(static_cast<int>(i));
+        now.colors[i] = content::palette::from_vga6(u8_of(k[0]), u8_of(k[1]), u8_of(k[2]));
+    }
+    // (The animation brings its own picture to play over.)
+    if (const auto& own = assets_.closing_scene->background; own && own->width == width && own->height == height)
+        black = *own;
+    black.pal = now;
+    scene_ = std::make_unique<screens::animated_scene>(std::move(black), assets_.closing_scene);
+    scene_->play_once();
+    const auto& colours = scene_->image().pal->colors;
+    for (std::size_t i = 0; i < 256; ++i)
+        dac_[i] = {u8_of(colours[i].r >> 2), u8_of(colours[i].g >> 2), u8_of(colours[i].b >> 2)};
+    phase_ = phase::closing_scene;
+    step_clock_ = next_step_ = 0;
+    compose();
+}
+
 void ending_screen::apply_group(int index) {
     auto& r = pass_[pass_index_][static_cast<std::size_t>(index)];
     const auto& group = assets_.groups[static_cast<std::size_t>(r.group)];
@@ -214,9 +256,22 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     }
     switch (phase_) {
     case phase::scene: {
+        if (narrating_ != narration_fade::none) {
+            const bool in = narrating_ == narration_fade::in;
+            upload_text_colour(in ? level_ + 1 : level_ - 1);
+            if (level_ == (in ? 63 : 0)) {
+                narrating_ = narration_fade::none;
+                if (!in) {
+                    ctx.play(sound_page);
+                    begin_page();
+                }
+            }
+            break;
+        }
         ++ticks_;
         const int clock = static_cast<int>(static_cast<long long>(ticks_) * clock_scale / clock_div);
-        bool leave = key;
+        // (With words under it, a key ends the scene only once they have been set.)
+        bool leave = key && (narration_.empty() || scene_steps_ > narration_from_step + 1);
         // (Each step is two ticks of the PC's clock.)
         while (!leave && clock >= next_step_) {
             next_step_ += 2;
@@ -236,10 +291,18 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             compose();
             if (scene_->finished())
                 leave = true;
+            if (!narration_.empty() && scene_steps_ == narration_from_step + 1) {
+                narrating_ = narration_fade::in;
+                break;
+            }
         }
         if (leave) {
-            ctx.play(sound_page);
-            begin_page();
+            if (!narration_.empty() && level_ > 0) {
+                narrating_ = narration_fade::out;
+            } else {
+                ctx.play(sound_page);
+                begin_page();
+            }
         }
         break;
     }
@@ -303,8 +366,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
         // One group a tick (the original waits for the screen to take each colour change).
         const int n = static_cast<int>(pass.size());
         if (n == 0) {
-            phase_ = phase::hold;
-            hold_left_ = hold_ticks;
+            end_fades();
             break;
         }
         apply_group(in_round_);
@@ -312,10 +374,8 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             in_round_ = 0;
             if (++round_ >= fade_steps) {
                 round_ = 0;
-                if (++pass_index_ >= 2) {
-                    phase_ = phase::hold;
-                    hold_left_ = hold_ticks;
-                }
+                if (++pass_index_ >= 2)
+                    end_fades();
             }
         }
         break;
@@ -330,6 +390,29 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             key_seen_ = false;
         }
         break;
+    case phase::closing_in:
+        upload_text_colour(level_ + 1);
+        if (level_ == 63)
+            phase_ = phase::closing_wait;
+        break;
+    case phase::closing_wait:
+        if (key)
+            leave_closing();
+        break;
+    case phase::closing_scene: {
+        ++step_clock_;
+        const int clock = static_cast<int>(static_cast<long long>(step_clock_) * clock_scale / clock_div);
+        if (key)
+            phase_ = phase::done;
+        while (phase_ == phase::closing_scene && clock >= next_step_) {
+            next_step_ += 2;
+            scene_->step();
+            compose();
+            if (scene_->finished())
+                phase_ = phase::done;
+        }
+        break;
+    }
     case phase::done:
         break;
     }
@@ -348,8 +431,6 @@ void ending_screen::draw(ui::screen_context& ctx) {
         colours[i] = content::palette::from_vga6(static_cast<std::uint8_t>(c[0]), static_cast<std::uint8_t>(c[1]),
                                                  static_cast<std::uint8_t>(c[2]));
     }
-    if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty())
-        colours[text_pen] = content::palette::from_vga6(0, 63, 0); // (the narration's colour)
     r.set_palette(0, colours);
     r.clear(0, 0);
     content::image shot;
@@ -361,6 +442,12 @@ void ending_screen::draw(ui::screen_context& ctx) {
         style.fg = static_cast<render::color_index>(text_pen);
         for (std::size_t i = 0; i < narration_.size(); ++i)
             r.draw_text({}, assets_.font, style, 0, narration_y_[i], narration_[i]);
+    }
+    if (phase_ == phase::closing_in || phase_ == phase::closing_wait) {
+        render::text_style style;
+        style.fg = static_cast<render::color_index>(text_pen);
+        r.draw_text({}, assets_.title_font, style, closing_title_x, 1, assets_.page.closing_title);
+        r.draw_text({}, assets_.font, style, 0, closing_line_y, assets_.page.closing_line);
     }
     if (phase_ == phase::page_in || phase_ == phase::page_wait || phase_ == phase::page_out) {
         render::text_style style;

@@ -21,6 +21,7 @@ struct game_profile {
     bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool arrival_events = false;        ///< arriving at a system can raise events
     bool event_driven_races = false;    ///< races act through the events table, not the first cluster's settling
+    bool signed_colour_steps = false;   ///< the ending's gradients round a falling step toward nothing
     bool flagless_talks = false;        ///< some talks do not set the fight flag
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
 
@@ -36,6 +37,7 @@ struct game_profile {
         p.standings_cap = 30;
         p.hyperspeed_combat_rules = p.rotated_status_words = p.warning_first_refusals = p.own_ending = true;
         p.extra_races = p.later_clusters = p.arrival_events = p.event_driven_races = p.flagless_talks = true;
+        p.signed_colour_steps = true;
         p.v3_save_layout = true;
         p.reads_new_text = false;
         return p;
