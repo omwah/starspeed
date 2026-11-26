@@ -664,6 +664,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             ctx.play(tune_);
     }
     auto leave = [&] {
+        end_talk();
         if (tune_after_ != 0)
             ctx.play(tune_after_);
         return screen_action::pop();
@@ -746,6 +747,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             sync_(true);
         if (runner_.finished()) {
             if (pending_) { // (the talk ends in a page of its own, the ending say)
+                end_talk();
                 if (tune_after_ != 0)
                     ctx.play(tune_after_);
                 return screen_action::replace(std::move(pending_));

@@ -167,6 +167,8 @@ public:
 
     /// Keeps the variables and the ship in step: called before a choice is taken and after it (with `true`).
     void set_sync(std::function<void(bool after)> sync) { sync_ = std::move(sync); }
+    /// Runs once, as the talk is over and the screen is left.
+    void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
 
     /// What the original's translator display is drawn from: the scene (a terrain picture with the
     /// race's animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
@@ -198,6 +200,11 @@ private:
     std::string said(std::size_t n) const;
     std::function<std::string(int node)> insert_;
     std::function<void(bool after)> sync_;
+    std::function<void()> ended_;
+    void end_talk() {
+        if (auto ended = std::exchange(ended_, {}))
+            ended();
+    }
     int tune_ = 0, tune_after_ = 0;
     bool tune_started_ = false;
     std::shared_ptr<const dialog::conversation> conversation_;

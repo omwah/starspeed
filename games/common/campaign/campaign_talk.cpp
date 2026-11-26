@@ -377,6 +377,14 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
         });
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
+    // After it the race is one the ship has met (the chart and the lines of an approach name only those), and the
+    // standings are held within their bounds again.
+    talk->set_ended([this, race, player] {
+        auto& values = world_.get<variables>(player).values;
+        race_bytes after(values);
+        clamp_standings(after, profile_.standings_cap);
+        values[race_field(race, 10)] = 1;
+    });
     if (current_cluster_ == 2) {
         // What the "%s" of a second-cluster conversation stands for: the words the original sets
         // into the text as the node is called.
