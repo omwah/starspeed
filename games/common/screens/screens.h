@@ -428,6 +428,8 @@ public:
         /// The bars on the missile panel that show how the ship's systems are doing: the position
         /// and size of each, and what it counts up to (the original's tables).
         std::array<std::uint8_t, 29> gauge_bars{};
+        /// The names of the ship's five groups of systems and of its hold, for the missile panel.
+        std::array<std::string, 6> system_names;
         /// The bracket put round the chosen target (17 x 11, colour 0 clear).
         std::shared_ptr<const content::image> bracket;
         /// What colours the stars are and how speed pushes them (from the game's data).
@@ -649,6 +651,7 @@ private:
     std::vector<std::uint8_t> missile_panel_;
     int flash_object_ = 0; ///< the missile that hit, for the instruments during the white-out
     int flash_clock_ = 0;
+    int system_name_clock_ = 0; ///< frames the name of the system last hit stays on the missile's panel
     /// The pod's end: 0 to 2 are the three stretches of it (3, 7 and 3 times the frame ticks of
     /// frames), -1 when it has not begun; `pod_done_` when it has run out.
     int pod_phase_ = -1, pod_frames_ = 0;

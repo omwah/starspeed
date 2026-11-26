@@ -384,6 +384,8 @@ void combat_screen::frame() {
             choose_next_target();
     }
 
+    if (system_name_clock_ > 0)
+        --system_name_clock_;
     for (const auto& e : world_.events) {
         switch (e.what) {
         case combat::event::kind::sound:
@@ -426,6 +428,7 @@ void combat_screen::frame() {
                 const int left = ship_.damage(e.value, rng_);
                 world_.absorbed += e.value - left;
             }
+            system_name_clock_ = 3 * timing.rate;
             break;
         case combat::event::kind::demand:
             banner_ = assets_.messages[5] + std::to_string(e.value) + assets_.messages[6];
@@ -1071,6 +1074,7 @@ void combat_screen::fly_missile(int index) {
     auto& m = world_.objects[static_cast<std::size_t>(index)];
     world_.viewpoint = index;
     world_.bounce.frames = 0;
+    system_name_clock_ = 0; // (a change of view takes the name down)
     missile_attitude_.heading = m.heading, missile_attitude_.pitch = m.pitch,
     missile_attitude_.roll = m.roll;
     missile_attitude_.orientation =
@@ -1085,6 +1089,7 @@ void combat_screen::leave_missile() {
     // Back to the ship, whose throttle is where its speed is.
     world_.viewpoint = 0;
     world_.bounce.frames = 0;
+    system_name_clock_ = 0;
     fire_ready_ = false;
     throttle_.target = world_.objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
@@ -1239,6 +1244,10 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     shot.height = screen_h;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
+    if (!turret && system_name_clock_ > 0 && ship_.last_hit >= 0 &&
+        ship_.last_hit < static_cast<int>(assets_.system_names.size()))
+        draw_system_name(r, {}, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
+                         assets_.system_names[static_cast<std::size_t>(ship_.last_hit)]);
     if (flying) {
         draw_cockpit_sight(r, (screen_w + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
         // (The target's brackets are drawn from the ship's own view only.)

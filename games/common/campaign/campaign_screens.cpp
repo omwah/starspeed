@@ -171,6 +171,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                     std::make_shared<const content::image>(std::move(*picture));
     a.missile_panel = missile_panel_;
     a.gauge_bars = gauge_bars_;
+    a.system_names = system_names_;
     for (const auto entity : world_.view<trade::ship_cargo>()) {
         a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
         a.missiles = world_.get<trade::ship_cargo>(entity).missiles;

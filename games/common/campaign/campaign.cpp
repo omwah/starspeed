@@ -588,6 +588,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         for (std::size_t i = 0; i < gauge_bars_.size() && i < bytes.size(); ++i)
             gauge_bars_[i] = bytes[i];
     }
+    if (const auto* names = blob("cockpit.system_names"); names && !names->empty()) {
+        const auto parts = split_strings((*names)[0]);
+        for (std::size_t i = 0; i < system_names_.size() && i < parts.size(); ++i)
+            system_names_[i] = parts[i];
+    }
     if (const auto* glow = blob("cockpit.glow_shades"); glow && !glow->empty()) {
         const auto& bytes = (*glow)[0];
         for (std::size_t i = 0; i < glow_shades_.size() && 2 * i + 1 < bytes.size(); ++i)

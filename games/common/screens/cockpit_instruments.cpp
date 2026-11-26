@@ -75,4 +75,16 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const
     return out;
 }
 
+void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,
+                      std::string_view name) {
+    constexpr int x = 31, y = 174, width = 44;
+    r.fill_rect(window, {0, render::color_op::replace}, {x, y, width + 1, 7});
+    const int left = x + (width - r.text_width(font, name)) / 2;
+    render::text_style style;
+    style.fg = 0x1A;
+    r.draw_text(window, font, style, left + 1, y, name);
+    style.fg = 0x0C;
+    r.draw_text(window, font, style, left, y + 1, name);
+}
+
 } // namespace starspeed::games::screens

@@ -228,6 +228,13 @@ offset = 0x7E4
 count = 1
 stride = 0x22
 
+# The names of the ship's five groups of systems and of its hold (NUL-ended strings one after the other).
+[[blob_table]]
+id = "cockpit.system_names"
+offset = 0x806
+count = 1
+stride = 0x34
+
 [[blob_table]]
 id = "cockpit.gauge_bars"
 offset = 0x846

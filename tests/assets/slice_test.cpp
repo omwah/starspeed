@@ -619,6 +619,11 @@ TEST(lightspeed_slice, an_unguided_missile_is_flown_until_it_is_given_up_or_hits
     EXPECT_NE(fight->world().objects[static_cast<std::size_t>(missile)].heading,
               ship_heading);
     (void)session.draw(); // the view from the missile draws
+    // A hit on the ship while the missile is flown: the name of what it took goes up on the panel.
+    const_cast<games::combat::world&>(fight->world()).events.push_back({games::combat::event::kind::player_hit, 1});
+    for (int i = 0; i < 5; ++i)
+        session.tick();
+    shot(session, "missile_system_hit");
     // The next view is the ship; then the blaster turret; the one after is the missile again.
     session.tap("key:space");
     EXPECT_EQ(fight->world().viewpoint, 0);

@@ -327,6 +327,7 @@ private:
     std::optional<content::palette> fleet_palette(std::string_view stem) const;
     flight::palette_blink::tables blink_tables_;
     std::array<std::uint8_t, 29> gauge_bars_{};
+    std::array<std::string, 6> system_names_;
     std::shared_ptr<const content::image> missile_panel_; ///< the picture a missile is flown from
     std::array<int, 6> glow_shades_{163, 163, 164, 165, 165, 164}; ///< palette entries
 

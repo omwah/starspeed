@@ -63,6 +63,13 @@ offset = 0x16E8
 count = 1
 stride = 0x6C
 
+# The names of the ship's five groups of systems and of its hold (NUL-ended strings one after the other).
+[[blob_table]]
+id = "cockpit.system_names"
+offset = 0x810
+count = 1
+stride = 0x34
+
 # The bars along the edges of the missile panel: x, y, width and height of five bars as four runs
 # of six bytes, then what each counts up to (five bytes), from ... to ... (inclusive).
 [[blob_table]]

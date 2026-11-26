@@ -3,6 +3,7 @@
 // hull, and the bars that show how much of the ship's systems still works.
 #include <array>
 #include <cstdint>
+#include <string_view>
 #include <vector>
 
 #include "games/common/combat/ship_systems.h"
@@ -35,5 +36,10 @@ struct dark_bar {
 /// What of the bars along the panel is dark: each shows how much of its group of the ship's systems works (two
 /// stand upright, three lie across). `table` is the original's: five bars' places, sizes and full counts.
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const combat::ship_systems& ship);
+
+/// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
+/// pixel apart.
+void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,
+                      std::string_view name);
 
 } // namespace starspeed::games::screens

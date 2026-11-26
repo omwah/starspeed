@@ -341,7 +341,9 @@ different picture (the one the target bracket is cut from); below it are the cra
 instruments: the radar's field is in the middle (at x = 109 instead of 161), three bars at the right
 show its hull, speed and range (the manual's Blaster, Speed and Damage holograms; pieces of the
 picture that rise with each), and five bars along the edges show how much of each group of the ship's
-systems is working (the manual's damage readout of the main ship; the rest goes dark). The ship
+systems is working (the manual's damage readout of the main ship; the rest goes dark). When a hit
+lands on the ship, the name of the group it took (or the hold) stands under the ship's outline for
+three seconds, or until the view is changed. The ship
 itself is one of the things seen, and a mark on the radar. A frame of this was compared with the
 original's pixel by pixel: apart from the colours that blink, and the radar's marks, which differ
 because the scenes do, the panel is the same.
