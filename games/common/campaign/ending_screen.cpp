@@ -8,7 +8,7 @@ namespace starspeed::games::common {
 
 namespace {
 constexpr int width = 320, height = 200;
-constexpr int centre_x = 160, centre_y = 100;
+constexpr int centre_x = 159, centre_y = 99; // the middle the stars are measured from
 constexpr int text_pen = 10;
 constexpr int narration_top = 20, narration_from_step = 0x33;
 constexpr int closing_title_x = 0x5F, closing_line_y = 0xBE;
