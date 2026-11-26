@@ -180,6 +180,10 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
     apply_engines();
+    if (!assets_.greeting.empty()) {
+        banner_ = assets_.greeting;
+        banner_clock_ = banner_seconds * 15;
+    }
     // One of the enemy ships is the target to begin with: the first (the largest).
     choose_next_target();
 }

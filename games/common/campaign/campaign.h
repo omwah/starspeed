@@ -353,6 +353,16 @@ private:
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};
     int current_cluster_ = 1;
+    /// The race a ship arriving at `system` finds there: none where the system is taken, or where its people
+    /// have yet to be met (they stay out of sight until the probe finds them).
+    int race_in_sight(entt::entity system) const;
+    /// Which of a race's fleets a system brings: 0 at its home, 1 at a colony.
+    static int fleet_level(const star_system_info& info) { return info.trailer[5] == 2 ? 0 : 1; }
+    /// What the cockpit says as the ship arrives at `system`.
+    std::string arrival_words(entt::entity system) const;
+    /// What is said as `race` falls on the ship in the drive.
+    std::string attack_words(int race) const;
+    std::string greeting_; ///< said by the next cockpit made
     int drive_frames_ = 0; ///< asked of the next cockpit made (see `drive_view`)
     std::shared_ptr<std::unique_ptr<ui::screen>> drive_next_;
     std::uint64_t ticks_ = 0;

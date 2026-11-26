@@ -5,6 +5,9 @@ namespace starspeed::games::common {
 namespace {
 constexpr int trap_harm = 10;           // what a tampered drive does to the ship
 constexpr std::size_t trap_words = 9;   // and which of a journey's lines says so
+constexpr std::size_t entering_words = 5, entering_unknown_words = 6; // the lines of an arrival
+constexpr std::size_t attacking_words = 3, unknown_attacking_words = 4; // and of an attack
+constexpr int met_field = 10;           // the byte of a race's record that says it has been met
 } // namespace
 
 ending_state campaign::ending_state_of_world() const {
@@ -446,7 +449,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         [this](int race, entt::entity at) {
             const auto& info = world_.get<star_system_info>(at);
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
-            return make_combat(race, info.kind == 2 ? 0 : 1, false, at);
+            return make_combat(race, fleet_level(info), false, at);
         });
 }
 
@@ -527,6 +530,30 @@ std::string campaign::emergency_refusal(const combat::ship_systems& ship) const 
         if (world_.get<trade::ship_cargo>(e).fuel <= 0)
             return travel_words(13);
     return {};
+}
+
+int campaign::race_in_sight(entt::entity system) const {
+    const auto& info = world_.get<star_system_info>(system);
+    const auto* state = world_.try_get<system_state>(system);
+    if (info.trailer[3] != 0 || (state && state->bytes[34] != 0xFF))
+        return 0;
+    return info.race;
+}
+
+std::string campaign::arrival_words(entt::entity system) const {
+    const auto& info = world_.get<star_system_info>(system);
+    const int race = race_in_sight(system);
+    bool known = race == 1 || (race == 0 && info.trailer[2] != 0); // (an empty system once surveyed)
+    for (const auto p : world_.view<variables>())
+        known = known || (race >= 2 && world_.get<variables>(p).get(race_field(race, met_field)) != 0);
+    return known ? travel_words(entering_words) + info.name : travel_words(entering_unknown_words);
+}
+
+std::string campaign::attack_words(int race) const {
+    for (const auto p : world_.view<variables>())
+        if (world_.get<variables>(p).get(race_field(race, met_field)) != 0)
+            return screens::race_name(strings_, race) + travel_words(attacking_words);
+    return travel_words(unknown_attacking_words);
 }
 
 std::string campaign::spring_drive_trap(combat::ship_systems& ship) {
@@ -652,14 +679,18 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             if (target.race == 1)
                 if (auto arrival = make_arrival(journey_.to))
                     return arrival;
-            // A system with a race that is not taken shows its base and ships (the approach: the
-            // enemy warns the ship off unless there is a treaty; the original shows them on arrival).
-            if (target.race >= 2 && target.trailer[3] == 0)
-                if (auto near = make_combat(target.race, target.kind == 2 ? 0 : 1, true, journey_.to))
+            // A system with a race in sight shows its base and ships (the approach: the enemy warns the ship
+            // off unless there is a treaty; the original shows them on arrival).
+            const int seen = race_in_sight(journey_.to);
+            if (seen != 1)
+                greeting_ = arrival_words(journey_.to);
+            if (seen >= 2)
+                if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
                     return near;
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return cockpit;
+            greeting_.clear();
             return make_system_screen(journey_.to);
         }
         journey_.at = journey_step(journey_.at, destination, stages, k);
@@ -704,11 +735,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         };
         auto announce = [this, race, attack]() -> std::unique_ptr<ui::screen> {
             journey_.active = false;
-            const auto& v = world_.get<variables>(ensure_player(world_)).values;
-            const auto known = v.find(race_field(race, 10));
-            const std::string text = known != v.end() && known->second != 0
-                                         ? screens::race_name(strings_, race) + travel_words(3)
-                                         : travel_words(4);
+            const std::string text = attack_words(race);
             return std::make_unique<screens::alert_screen>(text, 4 * 70, attack, attack);
         };
         if (!attacks) {

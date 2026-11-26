@@ -186,6 +186,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             drive_frames_ = 0;
             drive_next_.reset();
         }
+        a.greeting = std::exchange(greeting_, {});
         a.on_status = [this] { return make_status_page(); };
         a.airplane_control = airplane_control_;
         a.on_engine_room = [this](combat::ship_systems& ship) {
@@ -223,13 +224,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                 auto& info = world_.get<star_system_info>(system);
                 if (info.race < 2)
                     return nullptr;
+                const int race = info.race, level = fleet_level(info); // (as on arrival, before the contact is noted)
                 // The contact is noted on the system.
                 if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
                     state->bytes[34] = 0xFF;
                     if (profile_.contact_makes_colony)
                         info.trailer[5] = 2;
                 }
-                const int race = info.race, level = info.kind == 2 ? 0 : 1;
+
                 auto contact = make_conversation(race, info.kind);
                 if (!contact)
                     return nullptr; // (no one answers: the probe's "(a line of the game)")

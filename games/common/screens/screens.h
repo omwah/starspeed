@@ -448,6 +448,8 @@ public:
         /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
         /// the doors (a picture of two panels) that slide apart over the view.
         std::string arrival_banner;
+        /// A line put up as the cockpit appears (the name of a system just reached).
+        std::string greeting;
         std::shared_ptr<const content::image> doors;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
