@@ -196,8 +196,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         return pod_home_text_;
     };
     a.emergency_refusal = [this](const combat::ship_systems& ship) { return emergency_refusal(ship); };
-    a.on_emergency = [this](bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng) {
-        return emergency_spindrive(in_battle, ship, missiles, rng);
+    a.on_emergency = [this](bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng,
+                            screens::combat_screen& cockpit) {
+        return emergency_spindrive(in_battle, ship, missiles, rng, cockpit);
     };
     a.on_drive_trap = [this](combat::ship_systems& ship) { return spring_drive_trap(ship); };
     a.empty = empty;

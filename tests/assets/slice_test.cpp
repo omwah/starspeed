@@ -2515,13 +2515,15 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
         session.tap("key:s"); // the emergency spindrive (Alt and S)
         session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
-        auto* lost = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
+        session.tick();
+        auto* lost = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         ASSERT_NE(lost, nullptr);
-        EXPECT_NE(lost->text().find("(a line of the game)"), std::string::npos) << lost->text();
+        EXPECT_NE(lost->banner().find("(a line of the game)"), std::string::npos) << lost->banner();
         EXPECT_EQ(session.screens().size(), size);
         EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 0x18 + 6);
         const auto fuel = world.get<games::trade::ship_cargo>(player).fuel;
-        session.tap("key:return"); // and on to the system (or the next meeting)
+        for (int i = 0; i < 10 * 35 + 2; ++i) // the ten hits, and on to the system (or the next meeting)
+            session.tick();
         let_the_drive_rush(session);
         EXPECT_LE(world.get<games::trade::ship_cargo>(player).fuel, fuel);
         EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) == nullptr &&

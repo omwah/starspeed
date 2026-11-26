@@ -89,8 +89,6 @@ class alert_screen final : public screen {
 public:
     using next_fn = std::function<std::unique_ptr<screen>()>;
     alert_screen(std::string text, int ticks, next_fn on_key, next_fn on_timeout);
-    /// Sounds started as the line comes up.
-    void set_sounds(std::vector<int> sounds) { sounds_ = std::move(sounds); }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     const std::string& text() const { return text_; }
@@ -99,7 +97,6 @@ private:
     std::string text_;
     int ticks_;
     next_fn on_key_, on_timeout_;
-    std::vector<int> sounds_;
 };
 
 /// One system: its owner, what is in orbit, and what the player can do there.
@@ -387,6 +384,17 @@ public:
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
     /// status page and probe are not there.
     void set_practice(bool practice) { practice_ = practice; }
+    /// One hit of the emergency spindrive, as it is shown: the line, whether something broke, and the ship
+    /// after it.
+    struct drive_hit {
+        std::string line;
+        bool broke = false;
+        combat::ship_systems ship;
+    };
+    /// Shows `hits` one after another over this cockpit, the world standing still, then goes on to the
+    /// screen `after` makes.
+    void show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after);
+
     struct assets {
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
         std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
@@ -481,8 +489,8 @@ public:
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
         /// (damages the ship, which it is given to change) and the screen it leads to.
         std::function<std::string(const combat::ship_systems&)> emergency_refusal;
-        std::function<std::unique_ptr<screen>(bool in_battle, combat::ship_systems&, int missiles, core::rng&)>
-            on_emergency;
+        std::function<std::unique_ptr<screen>(bool in_battle, combat::ship_systems&, int missiles, core::rng&, combat_screen&)>
+            on_emergency; ///< returns the next screen, or null having asked this cockpit to show the hits
         /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
         /// the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
@@ -569,6 +577,7 @@ private:
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);
     screen_action step(screen_context& ctx);
+    screen_action drive_hit_step(screen_context& ctx);
     /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
     void view_sound();
     /// The engines starting up or falling quiet.
@@ -681,6 +690,10 @@ private:
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};
     std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
+    std::vector<drive_hit> drive_hits_;
+    std::size_t drive_hit_ = 0;
+    int drive_hit_left_ = 0; ///< ticks the hit on show has left
+    std::function<std::unique_ptr<screen>()> after_hits_;
     bool back_from_room_ = false; ///< the engine room was opened over this cockpit
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back

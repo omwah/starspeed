@@ -118,9 +118,6 @@ alert_screen::alert_screen(std::string text, int ticks, next_fn on_key, next_fn 
       on_timeout_(std::move(on_timeout)) {}
 
 screen_action alert_screen::update(screen_context& ctx) {
-    for (const int sound : sounds_)
-        ctx.play(sound);
-    sounds_.clear();
     const bool key = ctx.input.any_pressed();
     const bool timed_out = --ticks_ <= 0;
     if (!key && !timed_out)

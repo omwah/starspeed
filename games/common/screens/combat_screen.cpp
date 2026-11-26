@@ -191,6 +191,39 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     view_sound();
 }
 
+void combat_screen::show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after) {
+    drive_hits_ = std::move(hits);
+    after_hits_ = std::move(after);
+    drive_hit_ = 0, drive_hit_left_ = 0;
+}
+
+screen_action combat_screen::drive_hit_step(screen_context& ctx) {
+    constexpr int shown = 30 * 70 / 60; // (half a second of the original's clock each)
+    if (assets_.cockpit)
+        blink_.step();
+    if (drive_hit_left_ > 0 && --drive_hit_left_ > 0)
+        return screen_action::none();
+    if (drive_hit_ == drive_hits_.size()) {
+        drive_hits_.clear();
+        palette_.restore(ctx.renderer);
+        if (auto next = after_hits_ ? after_hits_() : nullptr)
+            return screen_action::replace(std::move(next));
+        return screen_action::pop();
+    }
+    const auto& hit = drive_hits_[drive_hit_++];
+    ship_ = hit.ship;
+    refresh_lights();
+    view_stale_ = true;
+    banner_ = hit.line;
+    banner_clock_ = banner_seconds * 15;
+    blink_.shake(shake_ticks);
+    if (hit.broke)
+        ctx.play(10);
+    ctx.play(0xf);
+    drive_hit_left_ = shown;
+    return screen_action::none();
+}
+
 void combat_screen::view_sound() {
     const auto cues = flight::cues_of_view(world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed,
                                            world_.viewpoint, assets_.ship_hum, assets_.craft_hum);
@@ -589,6 +622,8 @@ screen_action combat_screen::update(screen_context& ctx) {
 }
 
 screen_action combat_screen::step(screen_context& ctx) {
+    if (!drive_hits_.empty())
+        return drive_hit_step(ctx);
     if (passing_ > 0) {
         const bool key = ctx.input.any_pressed();
         if (!key)
@@ -715,10 +750,12 @@ screen_action combat_screen::step(screen_context& ctx) {
             palette_.restore(ctx.renderer);
             if (assets_.on_end)
                 assets_.on_end(ship_, missiles_, won_);
-            auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_)
+            auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
                                   : assets_.on_spindrive(ship_, missiles_);
             if (next)
                 return screen_action::replace(std::move(next));
+            if (!drive_hits_.empty())
+                return screen_action::none();
             return screen_action::pop();
         }
     }
@@ -732,10 +769,12 @@ screen_action combat_screen::step(screen_context& ctx) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, missiles_, won_);
-        auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_)
+        auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
                               : assets_.on_spindrive(ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));
+        if (!drive_hits_.empty())
+            return screen_action::none();
         return screen_action::pop();
     }
     if (*loaded_) {

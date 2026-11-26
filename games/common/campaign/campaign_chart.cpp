@@ -608,40 +608,29 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems
 
 // On at a price: ten hits of one point each on the ship, then on to the chosen system.
 std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat::ship_systems& ship,
-                                                          int missiles, core::rng& rng) {
+                                                          int missiles, core::rng& rng,
+                                                          screens::combat_screen& cockpit) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     if (in_battle) // (running from a fight is remembered)
         vars[world_var::escape_cost] += 6;
-    // Ten hits, each said as it lands: the components lost so far (half a second of the original's
-    // clock each).
-    auto counts = std::make_shared<std::vector<int>>();
+    // Ten hits, each with a line of the components lost so far.
+    std::vector<screens::combat_screen::drive_hit> hits;
     int lost = 0;
-    auto breaks = std::make_shared<std::vector<bool>>();
     for (int i = 0; i < 10; ++i) {
         const bool broke = ship.damage(1, rng) == 0;
         lost += broke;
-        breaks->push_back(broke);
-        counts->push_back(lost);
+        hits.push_back({std::to_string(lost) + travel_words(16), broke, ship});
     }
     player_ship_ = ship;
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto to = journey_.to;
-    auto step = std::make_shared<std::function<std::unique_ptr<ui::screen>(std::size_t)>>();
-    // (The step holds itself only weakly: the screens that go on to the next hold it.)
-    *step = [this, to, counts, breaks, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
-        if (i >= counts->size()) {
-            begin_journey(to);
-            return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
-        }
-        auto next = [step = weak.lock(), i] { return (*step)(i + 1); };
-        auto said = std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
-                                                            30 * 70 / 60, next, next);
-        said->set_sounds((*breaks)[i] ? std::vector<int>{10, 0xf} : std::vector<int>{0xf});
-        return said;
-    };
-    return (*step)(0);
+    cockpit.show_drive_hits(std::move(hits), [this, to] {
+        begin_journey(to);
+        return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
+    });
+    return nullptr;
 }
 
 std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> next, int frames) {

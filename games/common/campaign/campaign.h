@@ -228,7 +228,9 @@ private:
     /// is returned (empty: nothing is wrong with it).
     std::string spring_drive_trap(combat::ship_systems& ship);
     std::unique_ptr<ui::screen> plain_spindrive(const combat::ship_systems& ship, int missiles);
-    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng);
+    /// (The ten hits are shown over `cockpit`, so no screen is returned.)
+    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng,
+                                                    screens::combat_screen& cockpit);
     /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
     /// armour reserve grows with the time since the last visit.
     void visit_home();
