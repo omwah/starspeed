@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "core/error.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -48,6 +49,18 @@ struct seen_system {
     bool free = false;     ///< not yet taken from its race
     std::uint8_t mark = 0; ///< the header byte after the visit mark
 };
+
+/// A race the Zor of Hyperspeed speak of: systems are drawn, at most `tries` of them, until one is free and of a race
+/// not in `unnamed`. -1 if none was drawn.
+inline int draw_other_race(const std::vector<seen_system>& systems, const std::vector<int>& unnamed, int tries,
+                           const std::function<unsigned()>& next) {
+    for (int i = 0; i < tries && !systems.empty(); ++i) {
+        const auto& s = systems[next() % systems.size()];
+        if (s.free && std::find(unnamed.begin(), unnamed.end(), s.race) == unnamed.end())
+            return s.race;
+    }
+    return -1;
+}
 
 /// The race the Thoth of the third cluster send the ship after: systems are drawn until one is
 /// free, marked 2, and of a race they will name. -1 if the cluster has none such.

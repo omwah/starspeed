@@ -783,11 +783,64 @@
   "s16": {
    "switch": [
     {
-     "target": "s16"
+     "when": [
+      {
+       "var": "zor_talk.named_race",
+       "op": ">=",
+       "value": 0
+      }
+     ],
+     "target": "s16_say"
+    },
+    {
+     "target": "$previous"
     }
    ],
    "actions": [
-    "undecoded:s16"
+    "pick_other_race:0+1+10+20+22+24+25"
+   ]
+  },
+  "s16_say": {
+   "node": 15,
+   "entry": 1,
+   "music": 1,
+   "choices": [
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    },
+    {
+     "target": "$previous"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "tune.hs_shared",
+     "set": 1
+    }
    ]
   },
   "s97": {
@@ -996,5 +1049,8 @@
     }
    ]
   }
- ]
+ ],
+ "insert_race": {
+  "15": "zor_talk.named_race"
+ }
 }

@@ -314,6 +314,23 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                     vars["race.22.f0e"] = found;
                 return nullptr;
             }
+            if (action.starts_with("pick_other_race:")) { // (drawn once in a talk; the races' places are joined by '+')
+                if (vars["zor_talk.found"] != 0)
+                    return nullptr;
+                std::vector<int> unnamed;
+                for (std::size_t at = 16; at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
+                    unnamed.push_back(std::atoi(action.c_str() + at));
+                std::vector<dialog::seen_system> seen;
+                for (const auto e : systems_in_file_order(world_)) {
+                    const auto& s = world_.get<star_system_info>(e);
+                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                }
+                const int found = dialog::draw_other_race(seen, unnamed, 501,
+                                                          [this] { return static_cast<unsigned>(rng_.next15()); });
+                vars["zor_talk.named_race"] = found < 0 ? -1 : found - 2; // (its place in the list of names)
+                vars["zor_talk.found"] = found < 0 ? 0 : 1;
+                return nullptr;
+            }
             if (action.starts_with("mark_system:")) {
                 for (const auto p : world_.view<player_tag, location>()) {
                     const auto at = world_.get<location>(p).system;
