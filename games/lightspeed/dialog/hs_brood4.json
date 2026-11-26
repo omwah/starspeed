@@ -579,6 +579,16 @@
     {
      "when": [
       {
+       "var": "race.2.standing",
+       "op": ">=",
+       "value": 128
+      }
+     ],
+     "target": "s7_c0"
+    },
+    {
+     "when": [
+      {
        "var": "tune.hs_shared",
        "op": "==",
        "value": 0
