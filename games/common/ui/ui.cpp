@@ -57,7 +57,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.mouse_roll", {"mouse:right"}, "Fight: hold to roll with the mouse's sideways motion instead of turning", 1},
         {"flight.airplane", {"key:a"}, "Fight: with Alt held, turn the up and down steering round (airplane control)", 1},
         {"flight.detail", {"key:d"}, "Fight: with Alt held, the next lower graphics detail (after the least, the most)", 1},
-        {"flight.stick_roll", {"pad:left_shoulder"}, "Fight: hold to roll with the joystick's sideways motion instead of turning", 1},
+        {"flight.stick_roll", {"pad:left_shoulder"}, "Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every race)", 1},
         {"flight.origin", {"key:home"}, "Fight: put what is flown back at the middle of space, level and standing", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle (also Shift with throttle up)", 1},

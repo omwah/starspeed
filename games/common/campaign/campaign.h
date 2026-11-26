@@ -41,6 +41,8 @@ namespace starspeed::games::common {
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
 class campaign {
 public:
+    /// The title menu's viewer of the ships; null if its data is not there.
+    std::unique_ptr<ui::screen> make_ship_view();
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
     static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir);
@@ -253,7 +255,6 @@ private:
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int race, std::span<const std::uint8_t> special = {});
-    std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
 
     const vfs::vfs* files_ = nullptr;
@@ -317,6 +318,13 @@ private:
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
+    /// The ship viewer's list: each race's ships with the distance each comes to, and the eye's slant.
+    std::vector<std::vector<screens::ship_view_screen::shot>> viewer_races_;
+    std::uint16_t viewer_pitch_ = 0;
+    /// A race's ships and colours, as a fight at `level` shows them (race 1: the player's own).
+    std::optional<screens::ship_view_screen::fleet> load_fleet(int race, int level) const;
+    /// The colours of the fleet whose files' name is `stem`.
+    std::optional<content::palette> fleet_palette(std::string_view stem) const;
     flight::palette_blink::tables blink_tables_;
     std::array<std::uint8_t, 29> gauge_bars_{};
     std::shared_ptr<const content::image> missile_panel_; ///< the picture a missile is flown from

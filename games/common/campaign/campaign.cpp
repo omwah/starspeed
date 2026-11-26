@@ -544,6 +544,27 @@ void campaign::load_ship_assets(const content::game_content& content) {
                 break;
             cockpit_name_.push_back(static_cast<char>(c));
         }
+    if (const auto* list = blob("viewer.ships"); list && !list->empty()) {
+        // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say where each
+        // race's list starts (counted from where the lowest is), then the angle.
+        const auto& bytes = (*list)[0];
+        constexpr std::size_t races = 18, table = 2 * races + 2;
+        const auto word = [&](std::size_t at) {
+            return at + 1 < bytes.size() ? static_cast<std::uint16_t>(bytes[at] | bytes[at + 1] << 8)
+                                         : std::uint16_t{0xFFFF};
+        };
+        if (bytes.size() >= table) {
+            const std::size_t starts = bytes.size() - table;
+            std::uint16_t base = 0xFFFF;
+            for (std::size_t r = 0; r < races; ++r)
+                base = std::min(base, word(starts + 2 * r));
+            viewer_races_.assign(races, {});
+            for (std::size_t r = 0; r < races; ++r)
+                for (std::size_t at = word(starts + 2 * r) - base; at + 3 < starts && word(at) != 0xFFFF; at += 4)
+                    viewer_races_[r].push_back({word(at), word(at + 2)});
+            viewer_pitch_ = word(bytes.size() - 2);
+        }
+    }
     if (const auto* stars = blob("cockpit.star_tables"); stars && !stars->empty()) {
         const auto& bytes = (*stars)[0];
         const auto word = [&](std::size_t at) {

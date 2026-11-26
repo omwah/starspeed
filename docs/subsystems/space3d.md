@@ -43,10 +43,12 @@ Deviations and gaps:
 
 ## The ship viewer and colours
 
-The system page has a VIEW SHIP entry (and the title screen's (a line of the game)) that opens
-`ship_view_screen`: the player's ship catalog (`us3d.zdt`) drawn with its own palette (`pal3d.cat`,
-member `US3D.PAL`). The arrows turn the model, Enter steps through the catalog, Esc returns. The
-trigonometry tables come from the program file through the manifest (`math.*`).
+The title menu's (a line of the game) (and the VIEW SHIP entry of the system page the tests use) opens
+`ship_view_screen`, the original's parade: race after race, the player's people first, each ship comes closer out of
+the distance, turning, with the stars streaming past. Any key or button brings the next, Escape leaves, and after the
+seventh race it ends by itself; held down as it opens, the roll button of a stick (`flight.stick_roll`) shows all
+eighteen. Which ships, how close each comes and the slant they are seen at come from the program file through the
+manifest (`viewer.ships`).
 
 In the 256-colour mode a model's colour numbers are palette numbers as they are (the game's own
 tables that remap them are for its CGA and EGA modes, and are not used). A face's colour is shaded

@@ -848,69 +848,140 @@ void ship_palette::restore(render::renderer& r) {
 namespace starspeed::games::screens {
 
 namespace {
-constexpr int view_width = 320, view_height = 150;
+constexpr int view_width = 320, view_height = 200;
 } // namespace
 
-ship_view_screen::ship_view_screen(assets a)
-    : assets_(std::move(a)), renderer_(*assets_.trig),
+ship_view_screen::ship_view_screen(parade p, std::uint32_t seed)
+    : parade_(std::move(p)), rng_(seed), renderer_(*parade_.trig),
       picture_(static_cast<std::size_t>(view_width) * view_height) {
-    renderer_.set_colours(assets_.colours);
-    renderer_.set_window({0, 0, view_width - 1, view_height - 1, view_width / 2, view_height / 2});
-    renderer_.set_view(space3d::mat3{{{32767, 0, 0}, {0, 32767, 0}, {0, 0, 32767}}}, 0x80, true);
+    std::array<std::uint8_t, 256> colours{};
+    for (int i = 0; i < 256; ++i)
+        colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
+    renderer_.set_colours(colours);
+    renderer_.set_window({0, 0, view_width - 1, view_height - 1, (view_width - 1) / 2, (view_height - 1) / 2});
+    renderer_.set_view(space3d::rotation_zyx(*parade_.trig, 0, parade_.pitch, 0), 0x80, true);
+}
+
+bool ship_view_screen::muster() {
+    for (; race_ < count_; ++race_) {
+        if (parade_.races[race_].empty())
+            continue;
+        if (auto loaded = parade_.load(race_)) {
+            fleet_ = std::move(*loaded);
+            shot_ = 0;
+            new_colours_ = first_of_race_ = true;
+            stars_.scatter(rng_, parade_.star_tables, view_width, view_height);
+            return true;
+        }
+    }
+    return false;
+}
+
+void ship_view_screen::frame() {
+    shown_distance_ = distance_;
+    shown_spin_ = spin_;
+    // (The original counts a race's first frame at four frames a second: the ship comes a longer step closer in it.)
+    const int per_second = first_of_race_ ? 4 : frame_rate;
+    first_of_race_ = false;
+    distance_ += static_cast<std::int16_t>(showing().distance * 2 - distance_) / per_second;
+    spin_ = static_cast<std::uint16_t>(spin_ + ticks_per_frame * 0x80);
+    flight::starfield::motion m;
+    m.speed = speed;
+    m.frame_ticks = per_second;
+    m.field_width = view_width - 1;
+    m.field_height = view_height - 1;
+    stars_.step(*parade_.math, rng_, parade_.star_tables, m, view_width - 1, view_height - 1);
 }
 
 screen_action ship_view_screen::update(screen_context& ctx) {
-    constexpr std::uint16_t step = 0x0100;
-    if (ctx.input.down("ui.left"))
-        yaw_ = static_cast<std::uint16_t>(yaw_ - step);
-    if (ctx.input.down("ui.right"))
-        yaw_ = static_cast<std::uint16_t>(yaw_ + step);
-    if (ctx.input.down("ui.up"))
-        pitch_ = static_cast<std::uint16_t>(pitch_ + step);
-    if (ctx.input.down("ui.down"))
-        pitch_ = static_cast<std::uint16_t>(pitch_ - step);
-    const auto count = assets_.models->objects.size();
-    if (ctx.input.pressed("ui.select") && count > 0) {
-        // Skip empty catalog records.
-        for (std::size_t tries = 0; tries < count; ++tries) {
-            object_ = (object_ + 1) % count;
-            if (!assets_.models->objects[object_].detail.empty())
-                break;
-        }
-    }
-    if (ctx.input.pressed("ui.back")) {
+    const auto leave = [&] {
+        if (parade_.closing_sound)
+            ctx.play(1);
         palette_.restore(ctx.renderer);
         return screen_action::pop();
+    };
+    if (!begun_) {
+        begun_ = true;
+        count_ = ctx.input.down("flight.stick_roll") ? parade_.races.size()
+                                                     : std::min<std::size_t>(usual_races, parade_.races.size());
+        ctx.play(2);
+        if (!muster())
+            return leave();
+        frame();
+        // (The button that asks for them all does not count as the first one to move on: it is waited out.)
+        if (ctx.input.down("flight.stick_roll"))
+            return screen_action::none();
+    }
+    const bool back = ctx.input.pressed("ui.back");
+    if (back || ctx.input.any_pressed()) {
+        ctx.play(0x1a);
+        if (back)
+            return leave();
+        if (++shot_ >= parade_.races[race_].size()) {
+            ++race_;
+            if (!muster())
+                return leave();
+        }
+        frame();
+        return screen_action::none();
+    }
+    // (The game's clock misses one simulation tick in seven.)
+    if (++clock_skip_ >= 7)
+        clock_skip_ = 0;
+    else if (++clock_ >= ticks_per_frame) {
+        clock_ = 0;
+        frame();
     }
     return screen_action::none();
 }
 
+ship_view_screen::pose ship_view_screen::posed() const {
+    pose p;
+    p.model = showing().model;
+    p.heading = shown_spin_;
+    p.pitch = race_ == 10 ? 0x2000 : 0; // (one race's ships are tipped up)
+    const auto away = [&](int angle) {
+        return static_cast<std::int16_t>(-flight::flight_math::mul(
+            static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
+    };
+    p.y = away(parade_.pitch);
+    p.z = away(0x4000 - parade_.pitch);
+    // Which of a ship's lit parts show is fixed for each of the first races.
+    const int lit = race_ == 1 ? (p.model == 3 ? 0x3F : 3) : race_ == 3 ? 1 : race_ == 5 ? 0 : 0xFF;
+    for (int bit = 0; bit < 8; ++bit)
+        p.animation[static_cast<std::size_t>(1 + bit)] = static_cast<std::int16_t>((lit >> bit) & 1);
+    return p;
+}
+
 void ship_view_screen::draw(screen_context& ctx) {
+    if (race_ >= count_)
+        return;
     auto& r = ctx.renderer;
-    palette_.apply(r, assets_.palette, ctx.colors);
-    r.clear(0, 0);
-    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
-    if (object_ < assets_.models->objects.size() &&
-        !assets_.models->objects[object_].detail.empty()) {
-        const auto& t = *assets_.trig;
-        const auto& object = assets_.models->objects[object_];
-        // Stand the ship at a distance that fits its radius.
-        const auto radius = object.detail.front().body.radius;
-        const std::int16_t distance = static_cast<std::int16_t>(-std::max<int>(radius * 3, 64));
-        const auto orientation = space3d::rotation_zyx(t, 0, pitch_, yaw_);
-        const std::array<std::int16_t, 32> animation{};
-        renderer_.draw({picture_.data(), view_width}, object, 0, 0, distance, orientation,
-                       animation);
+    palette_.apply(r, fleet_.palette, ctx.colors);
+    if (new_colours_) {
+        r.set_palette(0, std::span<const content::rgb>(fleet_.palette.colors.data(), 256));
+        new_colours_ = false;
     }
-    content::image shot;
-    shot.width = view_width;
-    shot.height = view_height;
-    shot.pixels = picture_;
-    r.draw_sprite({}, 0, 0, shot);
-    ui::draw_frame(r, {}, {0, view_height, 320, 50}, palette_.frame);
-    draw_text(ctx, 8, view_height + 8, assets_.title + " " + std::to_string(object_),
-              palette_.highlight);
-    draw_text(ctx, 8, view_height + 22, "ARROWS TURN   ENTER NEXT   ESC BACK", palette_.dim);
+    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+    for (int i = 0; i < flight::starfield::count; ++i) {
+        const auto s = stars_.at(i);
+        const int x = (view_width - 1) / 2 + s.x, y = (view_height - 1) / 2 + s.y;
+        if (x >= 0 && x < view_width && y >= 0 && y < view_height)
+            picture_[static_cast<std::size_t>(y) * view_width + static_cast<std::size_t>(x)] =
+                static_cast<std::uint8_t>(s.colour);
+    }
+    const auto shown = posed();
+    if (shown.model >= 0 && static_cast<std::size_t>(shown.model) < fleet_.models->objects.size() &&
+        !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty())
+        renderer_.draw({picture_.data(), view_width}, fleet_.models->objects[static_cast<std::size_t>(shown.model)], 0,
+                       shown.y, shown.z,
+                       space3d::object_orientation(*parade_.trig, shown.heading, shown.pitch, 0), shown.animation);
+    content::image shot_image;
+    shot_image.width = view_width;
+    shot_image.height = view_height;
+    shot_image.pixels = picture_;
+    r.clear(0, 0);
+    r.draw_sprite({}, 0, 0, shot_image);
 }
 
 } // namespace starspeed::games::screens

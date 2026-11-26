@@ -262,10 +262,13 @@ struct ship_palette {
     void restore(render::renderer& r);
 };
 
-/// A 3D ship on a black field, turned with the arrow keys; Enter shows the next object of the
-/// catalog.
+/// The ships on show: the title menu's viewer. Race after race (the player's people first), each ship of a race in
+/// turn comes closer out of the distance, turning, with the stars streaming past; a key or a button brings the next,
+/// Escape leaves, and after the last it ends by itself. With the second fire button of a stick held as it opens, every
+/// race the table has is shown and not only the first seven.
 class ship_view_screen final : public screen {
 public:
+    /// The player's ships and what any 3D view of ships needs.
     struct assets {
         std::shared_ptr<const formats::model_catalog> models;
         std::shared_ptr<const space3d::trig> trig;
@@ -273,19 +276,57 @@ public:
         std::array<std::uint8_t, 256> colours{}; ///< a model's colour number -> palette index
         std::string title;
     };
-    explicit ship_view_screen(assets a);
+    struct shot {
+        int model = 0, distance = 0;
+    };
+    /// One race's ships and colours.
+    struct fleet {
+        std::shared_ptr<const formats::model_catalog> models;
+        content::palette palette;
+    };
+    struct parade {
+        std::shared_ptr<const space3d::trig> trig;
+        std::shared_ptr<const flight::flight_math> math;
+        flight::starfield::tables star_tables;
+        std::vector<std::vector<shot>> races; ///< by race, the player's people first
+        std::uint16_t pitch = 0;              ///< how far the eye looks down on them
+        bool closing_sound = true;            ///< whether a sound ends it
+        /// The ships of the race at this place of `races`; nothing if its files are not there.
+        std::function<std::optional<fleet>(std::size_t race)> load;
+    };
+    ship_view_screen(parade p, std::uint32_t seed);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
-    std::size_t object() const { return object_; }
-    std::uint16_t yaw() const { return yaw_; }
-    std::uint16_t pitch() const { return pitch_; }
+    /// The ship on show as it is to be drawn.
+    struct pose {
+        int model = 0;
+        std::uint16_t heading = 0, pitch = 0;
+        std::int16_t y = 0, z = 0; ///< down and away from the eye
+        std::array<std::int16_t, 32> animation{};
+    };
+    pose posed() const;
+    std::size_t race() const { return race_; }
+    const shot& showing() const { return parade_.races[race_][shot_]; }
+    int distance() const { return shown_distance_; }
+    std::uint16_t spin() const { return shown_spin_; }
 
 private:
-    assets assets_;
-    std::size_t object_ = 0;
-    std::uint16_t yaw_ = 0x2000, pitch_ = 0x0800;
+    static constexpr int usual_races = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4, frame_rate = 15;
+    /// Takes up the first race from `race_` on that has ships to show.
+    bool muster();
+    void frame();
+
+    parade parade_;
+    core::msc_lcg rng_;
+    fleet fleet_;
+    std::size_t race_ = 0, shot_ = 0, count_ = 0;
+    int distance_ = first_distance, shown_distance_ = first_distance;
+    std::uint16_t spin_ = 0x8000, shown_spin_ = 0x8000; // (the turn starts half way round)
+    int clock_ = 0, clock_skip_ = 0;
+    bool begun_ = false, new_colours_ = false, first_of_race_ = true;
+    flight::starfield stars_;
     ship_palette palette_;
     space3d::object_renderer renderer_;
     std::vector<std::uint8_t> picture_;

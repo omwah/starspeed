@@ -447,24 +447,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
-    screens::cockpit_menu_screen::assets menu;
-    if (!trig_ || !menu_assets(menu))
-        return nullptr;
-    auto bytes = files_->read("us3d.zdt");
-    auto unpacked = bytes ? formats::unpack_data_file(*bytes) : bytes;
-    if (!unpacked)
-        return nullptr;
-    auto catalog = formats::parse_model_catalog(*unpacked);
-    if (!catalog)
-        return nullptr;
-    screens::ship_view_screen::assets a;
-    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
-    a.trig = trig_;
-    a.palette = *ship_palette_;
-    for (int i = 0; i < 256; ++i)
-        a.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    a.title = "SHIP";
-    return std::make_unique<screens::ship_view_screen>(std::move(a));
+    return campaign_ ? campaign_->make_ship_view() : nullptr;
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {

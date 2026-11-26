@@ -151,6 +151,14 @@ offset = 0xAF6
 count = 1
 stride = 0xA
 
+# The ship viewer: each race's list of (model, distance) pairs ended by -1, the table of where
+# the 18 lists start, and the angle the eye looks down at.
+[[blob_table]]
+id = "viewer.ships"
+offset = 0x560A
+count = 1
+stride = 0xF6
+
 [[blob_table]]
 id = "cockpit.star_tables"
 offset = 0x55C

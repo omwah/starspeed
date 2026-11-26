@@ -28,6 +28,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <gtest/gtest.h>
 
 using namespace starspeed;
@@ -207,14 +208,25 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     auto* ships = dynamic_cast<games::screens::ship_view_screen*>(session.screens().top());
     EXPECT_NE(ships, nullptr);
     if (ships) {
-        const auto yaw = ships->yaw();
-        session.tap("key:right");
-        EXPECT_NE(ships->yaw(), yaw);
+        session.tick();
+        // The player's own ships first, each coming closer out of the distance and turning.
+        EXPECT_EQ(ships->race(), 0u);
+        const auto first = ships->showing().model;
+        const int far = ships->distance();
+        for (int i = 0; i < 80; ++i)
+            session.tick();
+        EXPECT_LT(ships->distance(), far);
+        EXPECT_NE(ships->spin(), 0);
         shot(session, "6_ship");
-        const auto first = ships->object();
-        session.tap("key:return");
-        EXPECT_NE(ships->object(), first);
-        session.tap("key:escape");
+        session.tap("key:return"); // the next
+        EXPECT_NE(ships->showing().model, first);
+        // Through the first seven races, after the last of which it ends by itself.
+        std::set<std::size_t> shown;
+        for (int i = 0; i < 40 && dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()); ++i) {
+            shown.insert(ships->race());
+            session.tap("key:return");
+        }
+        EXPECT_EQ(shown, (std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6}));
     }
     EXPECT_EQ(session.screens().size(), 3u);
     session.tap("key:escape");

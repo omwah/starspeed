@@ -27,6 +27,7 @@ struct game_profile {
     bool flagless_talks = false;        ///< some talks do not set the fight flag
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
     bool own_door_colours = false;      ///< the doors of the bay bring their own colours
+    bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
 
     /// The profile for a game build, or nothing if the engine does not run it.
     static std::optional<game_profile> for_build(std::string_view id) {
@@ -44,6 +45,7 @@ struct game_profile {
         p.panels_mended_var = "row.9.8";
         p.v3_save_layout = true;
         p.own_door_colours = true;
+        p.silent_viewer_end = true;
         p.reads_new_text = false;
         p.contact_makes_colony = false;
         return p;
