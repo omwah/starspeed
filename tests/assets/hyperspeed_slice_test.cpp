@@ -120,7 +120,7 @@ TEST(hyperspeed_slice, escape_leaves_the_briefing_for_its_closing_animations_and
     EXPECT_EQ(session.screens().top(), briefing);
     for (int i = 0; i < 100; ++i)
         session.tick();
-    session.tap("key:return"); // which any key ends: the menu, without the credits
+    session.tap("key:return"); // and any key ends those; the menu follows, without the credits
     EXPECT_EQ(session.screens().size(), 1u);
     EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr);
 }
