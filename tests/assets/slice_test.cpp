@@ -1594,6 +1594,16 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             fs::copy_file(out, keep, fs::copy_options::overwrite_existing);
     }
 
+    {   // A new game after one has been played has a new ship, as a new run of the program would.
+        auto fresh = games::common::campaign::load(files, save_dir);
+        ASSERT_TRUE(fresh);
+        ASSERT_NE(fresh.value()->start_new_game(1), nullptr);
+        ASSERT_NE(game.value()->player_ship().raw, fresh.value()->player_ship().raw) << "the saved ship differs";
+        ASSERT_NE(game.value()->start_new_game(1), nullptr);
+        EXPECT_EQ(game.value()->player_ship().raw, fresh.value()->player_ship().raw);
+        EXPECT_EQ(game.value()->player_ship().spares, fresh.value()->player_ship().spares);
+    }
+
     // A file that is not one is refused.
     std::ofstream(save_dir / "BAD.SAV", std::ios::binary) << "no";
     EXPECT_FALSE(game.value()->import_original_save(save_dir / "BAD.SAV"));
@@ -1641,6 +1651,8 @@ TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fa
     shot(session, "ending_3_held");
     ASSERT_TRUE(run_until(phase::done, 2000) || session.screens().size() == 1u);
     EXPECT_EQ(session.screens().size(), 1u) << "the ending leaves when the planet is gone";
+    EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr)
+        << "the game is back at its first menu";
 }
 
 TEST(lightspeed_slice, the_colony_ship_waits_once_the_goals_page_has_been_read) {

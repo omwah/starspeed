@@ -21,6 +21,12 @@ bool screen_stack::update(screen_context& ctx) {
         if (action.next)
             screens_.push_back(std::move(action.next));
         break;
+    case screen_action::kind::restart: {
+        // (The new screen is in hand, so the old ones can go, the one that asked among them.)
+        screens_.clear();
+        screens_.push_back(std::move(action.next));
+        break;
+    }
     case screen_action::kind::quit:
         screens_.clear();
         break;

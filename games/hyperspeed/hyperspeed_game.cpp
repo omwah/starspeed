@@ -221,6 +221,7 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (fights) {
         g->campaign_ = std::move(*fights);
         g->campaign_->set_extension(std::make_shared<const hyperspeed_extension>());
+        g->campaign_->set_title([game = g.get()] { return game->make_options_menu(); });
     }
     else if (std::getenv("STARSPEED_DEBUG"))
         std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());

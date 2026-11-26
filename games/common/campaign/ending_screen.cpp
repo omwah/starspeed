@@ -418,7 +418,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     }
     if (phase_ == phase::done) {
         ctx.play(sound_stop);
-        return ui::screen_action::pop();
+        return assets_.title ? ui::screen_action::restart(assets_.title()) : ui::screen_action::pop();
     }
     return ui::screen_action::none();
 }

@@ -154,6 +154,35 @@ TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_f
     EXPECT_EQ(session.screens().size(), 1u);
 }
 
+TEST(hyperspeed_slice, the_ending_leads_back_to_the_first_menu) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto* engine = game.value()->engine();
+    ASSERT_NE(engine, nullptr);
+    ASSERT_NE(engine->start_new_game(1), nullptr);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    auto ending = engine->make_ending();
+    ASSERT_NE(ending, nullptr);
+    auto* shown = ending.get();
+    session.screens().push(std::move(ending));
+    for (int i = 0; i < 60000 && session.screens().top() == shown; ++i) {
+        if (i % 500 == 499)
+            session.tap("key:return");
+        else
+            session.tick();
+    }
+    ASSERT_EQ(session.screens().size(), 1u) << "every screen of the game before is gone";
+    EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr);
+}
+
 TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())

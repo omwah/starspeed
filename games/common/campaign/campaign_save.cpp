@@ -319,6 +319,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     if (here >= saved->cluster.systems.size())
         return fail(errc::bad_format, "saved game: the ship is at a system the cluster lacks");
 
+    forget_game();
     world_.clear();
     const auto systems = spawn_cluster(world_, saved->cluster);
     const auto player = ensure_player(world_, systems[here]);
@@ -393,8 +394,6 @@ campaign::import_original_save(const std::filesystem::path& file) {
             space_position_[i] = static_cast<std::int16_t>(saved->word(place[i]));
         const auto& at = world_.get<star_system_info>(systems[here]);
         ship_adrift_ = space_position_ != std::array<std::int16_t, 3>{at.x, at.y, at.z};
-        journey_ = {};
-        journey_from_ = entt::null;
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
@@ -419,11 +418,11 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         return std::unexpected(header.error());
     if (header->game != build_id_)
         return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
+    forget_game();
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);
     ticks_ = header->tick;
     ship_adrift_ = false;
-    journey_from_ = entt::null;
     if (const auto it = doc->find("ship"); it != doc->end() && it->is_object()) {
         auto fill = [&](const char* key, auto& out) {
             if (const auto f = it->find(key); f != it->end() && f->is_array() && f->size() == out.size())

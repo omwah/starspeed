@@ -9,6 +9,7 @@
 #include "games/common/ui/screen.h"
 #include "games/common/campaign/ending_text.h"
 
+#include <functional>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -41,6 +42,8 @@ public:
         std::array<fade_group, 13> groups{};
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
+        /// The screen the game goes back to when the ending is over (unset or null: the ending just leaves).
+        std::function<std::unique_ptr<ui::screen>()> title;
     };
     ending_screen(assets a, std::uint32_t seed);
 

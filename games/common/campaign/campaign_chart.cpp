@@ -102,12 +102,29 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
             if (auto last = formats::parse_pan(*bytes))
                 a.closing_scene = std::make_shared<const formats::pan_file>(std::move(*last));
     a.page = std::move(page);
+    a.title = [this] { return title_ ? title_() : make_title_screen(); };
     a.variant = variant;
     a.signed_colour_steps = profile_.signed_colour_steps;
     a.groups = ending_groups_;
     a.math = flight_math_;
     a.star_tables = star_tables_;
     return std::make_unique<ending_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 5));
+}
+
+void campaign::forget_game() {
+    if (!first_prices_)
+        first_prices_ = prices_;
+    else
+        prices_ = *first_prices_;
+    prices_reshuffled_ = false;
+    player_ship_ = new_ship_;
+    forced_meeting_ = 0; // (a meeting waiting in the game before is not this one's)
+    journey_ = {};
+    journey_from_ = entt::null;
+    greeting_.clear();
+    drive_frames_ = 0;
+    drive_next_.reset();
+    leaving_bay_ = false;
 }
 
 std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
@@ -118,8 +135,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     auto cluster = formats::parse_cluster(*bytes);
     if (!cluster)
         return nullptr;
+    forget_game();
     world_.clear();
-    forced_meeting_ = 0; // (a meeting waiting in the game before is not this one's)
     const auto systems = spawn_cluster(world_, *cluster);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(
@@ -139,7 +156,6 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
         const auto& home = world_.get<star_system_info>(systems.front());
         space_position_ = {static_cast<std::int16_t>(home.x + 10), static_cast<std::int16_t>(home.y + 10), home.z};
     }
-    journey_from_ = entt::null;
     return make_chart();
 }
 

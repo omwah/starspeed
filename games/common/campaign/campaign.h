@@ -84,6 +84,8 @@ public:
     void speak_as_cluster(int cluster) { current_cluster_ = cluster; }
     std::unique_ptr<ui::screen> meet(int race, int kind) { return make_conversation(race, kind); }
     std::unique_ptr<ui::screen> make_title_screen();
+    /// What the game goes back to after its ending, for a host with a title of its own.
+    void set_title(std::function<std::unique_ptr<ui::screen>()> title) { title_ = std::move(title); }
     /// A development menu: the title backdrop with the practice fights (fleets and each race's
     /// single fight) listed, which the original's menu does not have.
     std::unique_ptr<ui::screen> make_plain_title_screen();
@@ -164,8 +166,8 @@ public:
                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
-    /// hold, fuel, missiles and score, the prices. (The races' standing is not read yet.) Returns
-    /// the chart screen, as loading does.
+    /// hold, fuel, missiles and score, the races' records and the prices. Returns the chart screen,
+    /// as loading does.
     /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed). What an imported
     /// one held that this game does not use is written out again.
     core::result<void> export_original_save(const std::filesystem::path& file);
@@ -372,6 +374,10 @@ private:
     std::map<std::string, std::string> abandoned_names_; ///< by race: the name a talk gives the system it empties
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;
+    std::function<std::unique_ptr<ui::screen>()> title_;
+    /// Forgets what a game played before has left outside the world, before another is started or loaded.
+    void forget_game();
+    std::optional<std::vector<trade::price_row>> first_prices_; ///< the prices as the program has them
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};
     int current_cluster_ = 1;

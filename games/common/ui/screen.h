@@ -44,9 +44,9 @@ public:
 
 /// What a screen asks the stack to do after an update.
 struct screen_action {
-    enum class kind { none, push, pop, replace, quit };
+    enum class kind { none, push, pop, replace, quit, restart };
     kind what = kind::none;
-    std::unique_ptr<screen> next; ///< for push and replace
+    std::unique_ptr<screen> next; ///< for push, replace and restart
 
     static screen_action none() { return {}; }
     static screen_action pop() { return {kind::pop, nullptr}; }
@@ -54,6 +54,10 @@ struct screen_action {
     static screen_action push(std::unique_ptr<screen> s) { return {kind::push, std::move(s)}; }
     static screen_action replace(std::unique_ptr<screen> s) {
         return {kind::replace, std::move(s)};
+    }
+    /// Every screen goes, and `s` alone is on display (back to the title, say). With no screen, as `pop`.
+    static screen_action restart(std::unique_ptr<screen> s) {
+        return s ? screen_action{kind::restart, std::move(s)} : pop();
     }
 };
 
