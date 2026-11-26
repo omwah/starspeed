@@ -54,6 +54,25 @@ TEST(input_state, a_press_within_one_tick_is_not_lost) {
     EXPECT_FALSE(in.down("fire"));
 }
 
+TEST(input_state, a_held_keys_repeat_is_not_a_press) {
+    bindings b;
+    b.set("left", {"key:left"});
+    input_state in(b);
+    in.handle({input_event::kind::button, "key:left", true, 0, 0, true});
+    EXPECT_FALSE(in.repeated("left")) << "nothing is held";
+    EXPECT_FALSE(in.down("left"));
+    in.handle(key("key:left", true));
+    EXPECT_FALSE(in.repeated("left"));
+    in.end_tick();
+    in.handle({input_event::kind::button, "key:left", true, 0, 0, true});
+    EXPECT_TRUE(in.repeated("left"));
+    EXPECT_FALSE(in.pressed("left"));
+    EXPECT_FALSE(in.code_pressed("key:left"));
+    in.end_tick();
+    EXPECT_FALSE(in.repeated("left"));
+    EXPECT_TRUE(in.down("left"));
+}
+
 TEST(input_state, one_code_may_drive_several_actions) {
     bindings b;
     b.set("select", {"key:return"});

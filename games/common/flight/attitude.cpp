@@ -116,17 +116,31 @@ matrix multiply(const matrix& a, const matrix& b) {
     return out;
 }
 
-turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane) {
-    const auto share = [&](int steps) {
-        const int asked = std::clamp(steps, -127, 127) * 0x100;
-        return static_cast<std::uint16_t>(std::clamp<int>(asked, -static_cast<std::int16_t>(most), most) / ticks);
+asked_turn key_asks(steering_key key, bool shift) {
+    constexpr int asked = 0x2000;
+    switch (key) {
+    case steering_key::up: return {0, asked, 0};
+    case steering_key::down: return {0, -asked, 0};
+    case steering_key::left: return shift ? asked_turn{0, 0, asked} : asked_turn{-asked, 0, 0};
+    case steering_key::right: return shift ? asked_turn{0, 0, -asked} : asked_turn{asked, 0, 0};
+    }
+    return {};
+}
+
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
+                       const asked_turn& keys) {
+    const auto steps = [](int moved) { return std::clamp(moved, -127, 127) * 0x100; };
+    const auto share = [&](int sum, bool turned_round) {
+        auto asked = static_cast<std::int16_t>(sum);
+        if (turned_round)
+            asked = static_cast<std::int16_t>(-asked);
+        return static_cast<std::uint16_t>(
+            std::clamp<int>(asked, -static_cast<std::int16_t>(most), static_cast<std::int16_t>(most)) / ticks);
     };
     turn_rates rates;
-    if (roll)
-        rates.roll = share(-dx);
-    else
-        rates.yaw = share(dx);
-    rates.pitch = share(airplane ? dy : -dy);
+    rates.yaw = share((roll ? 0 : steps(dx)) + keys.yaw, false);
+    rates.roll = share((roll ? steps(-dx) : 0) + keys.roll, false);
+    rates.pitch = share(steps(-dy) + keys.pitch, airplane);
     return rates;
 }
 

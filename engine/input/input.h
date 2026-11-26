@@ -20,6 +20,7 @@ struct input_event {
     input_code code;      ///< for buttons
     bool pressed = false; ///< for buttons: true = went down, false = went up
     int x = 0, y = 0;     ///< for pointers: position in the logical 320x200 space; for sticks: how far the stick is pushed, as a signed byte each way
+    bool repeat = false;  ///< for buttons: a held key's automatic repeat, not a new press
 };
 
 /// How many pixels a pointer driven by a stick moves in a step for a deflection of -128..127 (as a signed byte): none
@@ -64,6 +65,8 @@ public:
     bool down(const std::string& action) const;
     bool pressed(const std::string& action) const;
     bool released(const std::string& action) const;
+    /// Whether a held key of `action` repeated (as the system repeats keys) since the last `end_tick`.
+    bool repeated(const std::string& action) const;
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
     /// bound to; the mouse's buttons do not count).
     bool any_pressed() const { return any_pressed_; }
@@ -84,7 +87,7 @@ private:
 
     const bindings* bindings_;
     std::set<input_code> held_;
-    std::set<std::string> pressed_, released_;
+    std::set<std::string> pressed_, released_, repeated_;
     std::set<input_code> pressed_codes_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
     int raw_x_ = 0, raw_y_ = 0; ///< where the device last said the pointer is

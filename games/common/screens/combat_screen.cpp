@@ -48,8 +48,6 @@ constexpr int hull_bar_y = 0x78, hull_bar_clear_from = 0x57, hull_bar_clear_to =
 constexpr int message_x = 74, message_y = 109, message_clear_x = 73, message_clear_y = 108,
               message_clear_w = 174,
               message_clear_h = 7; // the bar under the view that lines are put up in
-constexpr std::uint16_t key_turn =
-    0x00C0; // turn per tick while a key is held: a stand-in for the original's mouse steering
 // The original times each frame against its 60 Hz clock and never lets one be shorter than 4 ticks;
 // that is the pace here (a frame is 4 ticks of the game's clock; its clock skips one simulation
 // tick in seven, as the original's does on a 70 Hz display).
@@ -200,11 +198,13 @@ void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates&
 void combat_screen::steer_by_mouse() {
     const int dx = mouse_dx_, dy = mouse_dy_;
     mouse_dx_ = mouse_dy_ = 0;
+    const auto keys = std::exchange(keys_ask_, {});
+    key_waiting_ = false;
     if (world_.held)
         return; // (a beam holds what is flown as it is)
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
                flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
-                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control));
+                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control, keys));
 }
 
 bool combat_screen::drive_trap_springs() {
@@ -662,20 +662,21 @@ screen_action combat_screen::update(screen_context& ctx) {
         return screen_action::none();
     }
     const int flown = world_.viewpoint;
-    auto& steered = flown != 0 ? missile_attitude_ : attitude_;
     auto& throttle = flown != 0 ? missile_throttle_ : throttle_;
-    flight::turn_rates rates;
     const bool shift = in.down("flight.shift");
-    auto add = [](std::uint16_t& rate, int by) { rate = static_cast<std::uint16_t>(rate + by); };
     {
-        if (in.down("flight.pitch_up"))
-            add(rates.pitch, key_turn);
-        if (in.down("flight.pitch_down"))
-            add(rates.pitch, -key_turn);
-        if (in.down("flight.left"))
-            add(shift ? rates.roll : rates.yaw, shift ? key_turn : -key_turn);
-        if (in.down("flight.right"))
-            add(shift ? rates.roll : rates.yaw, shift ? -key_turn : key_turn);
+        // A steering key turns what is flown at the next game frame, as far as it can turn in one: once for the
+        // press and once for each automatic repeat (the original takes one key a frame from the keyboard).
+        constexpr std::pair<const char*, flight::steering_key> steering[] = {
+            {"flight.pitch_up", flight::steering_key::up},
+            {"flight.pitch_down", flight::steering_key::down},
+            {"flight.left", flight::steering_key::left},
+            {"flight.right", flight::steering_key::right}};
+        for (const auto& [action, key] : steering)
+            if (!key_waiting_ && (in.pressed(action) || in.repeated(action))) {
+                keys_ask_ = flight::key_asks(key, shift);
+                key_waiting_ = true;
+            }
         flight::space_object engines;
         engines.top_speed = world_.objects[static_cast<std::size_t>(flown)].top_speed;
         // (With Shift, the keys for a step up and a step down go all the way: full speed, and a stop.)
@@ -705,11 +706,6 @@ screen_action combat_screen::update(screen_context& ctx) {
         mouse_rolls_ = in.down("flight.mouse_roll");
         if (in.down("flight.alt") && in.pressed("flight.airplane"))
             *assets_.airplane_control = !*assets_.airplane_control;
-        if (*assets_.airplane_control)
-            rates.pitch = static_cast<std::uint16_t>(0 - rates.pitch);
-        if (world_.held)
-            rates = {}; // (a beam holds what is flown as it is)
-        turn_flown(steered, rates);
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.

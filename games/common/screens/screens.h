@@ -597,6 +597,8 @@ private:
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int mouse_dx_ = 0, mouse_dy_ = 0;
     bool mouse_rolls_ = false; ///< the mouse's second button is held
+    flight::asked_turn keys_ask_; ///< by the first steering key pressed or repeated since the last game frame
+    bool key_waiting_ = false;    ///< whether there has been one
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::object& o) const;

@@ -139,11 +139,8 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
-            if (!e.key.repeat) {
-                out.push_back({input_event::kind::button,
-                               make_code("key", SDL_GetKeyName(e.key.key)),
-                               e.type == SDL_EVENT_KEY_DOWN, 0, 0});
-            }
+            out.push_back({input_event::kind::button, make_code("key", SDL_GetKeyName(e.key.key)),
+                           e.type == SDL_EVENT_KEY_DOWN, 0, 0, e.key.repeat});
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {

@@ -2494,6 +2494,22 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - heading));
     EXPECT_GT(turned, 0x100);
     EXPECT_LE(turned, 0x440); // (two frames' shares at the most: the sweeps may fall in different frames)
+    // A steering key turns the ship for one frame, however long it is held without repeating.
+    const int before_key = fight->world().objects[0].heading;
+    session.feed({input::input_event::kind::button, "key:left", true, 0, 0});
+    for (int i = 0; i < 20; ++i)
+        ASSERT_TRUE(session.tick());
+    const int by_press = static_cast<std::int16_t>(fight->world().objects[0].heading - before_key);
+    EXPECT_NE(by_press, 0);
+    EXPECT_LE(std::abs(by_press), 0x220);
+    for (int i = 0; i < 20; ++i)
+        ASSERT_TRUE(session.tick());
+    EXPECT_EQ(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key), by_press);
+    session.feed({input::input_event::kind::button, "key:left", true, 0, 0, true}); // (the key repeats)
+    for (int i = 0; i < 20; ++i)
+        ASSERT_TRUE(session.tick());
+    EXPECT_GT(std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key)), std::abs(by_press));
+    session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
     // The engine room opens over the cockpit, in a fight as well, and gives the cockpit back.
     session.tap("key:e");
     EXPECT_NE(dynamic_cast<games::screens::engine_room_screen*>(session.screens().top()), nullptr);

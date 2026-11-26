@@ -27,12 +27,14 @@ report starting from rest and coming to a stop (the original plays a sound for e
 
 ## What a key press means
 
-The original reads a key press as one whole step of turn: `0x2000`, an eighth of a turn (45 degrees).
-It is mostly played with the mouse, where each pixel of movement is a 1/256 step. The flight screen
-keeps the keyboard's step. The combat screen also turns with the mouse: the input layer reports how far
-the pointer moved in a tick (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and each pixel
-is a 1/256 step. This is only as good as the pointer: it stops at the window's edge, where the original
-reads raw motion.
+A steering key asks for `0x2000` of turn, which is far more than anything can turn in a frame, so in the fight
+a press turns what is flown as fast as it can for one frame. The fight takes one such key a frame: the press, and
+then each automatic repeat the system makes while the key is held (as the original reads its keys from the
+keyboard's buffer). What a key asks is added to what the mouse asks before the limit (`mouse_turns`).
+
+The mouse's movement comes from the input layer (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and
+each pixel asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
+the window's edge, where the original reads raw motion.
 
 ## Not done yet
 

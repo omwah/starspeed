@@ -49,6 +49,14 @@ void input_state::handle(const input_event& e) {
         y_ = std::clamp(e.y, 0, 199);
         return;
     }
+    if (e.repeat) {
+        // Nothing goes down or up: the actions of a held key are only noted as repeated.
+        if (held_.contains(e.code))
+            for (const auto& [action, codes] : bindings_->all())
+                if (std::ranges::find(codes, e.code) != codes.end())
+                    repeated_.insert(action);
+        return;
+    }
     if (e.pressed && !e.code.starts_with("mouse:"))
         any_pressed_ = true;
     // Which actions use this code, and were they down before?
@@ -78,6 +86,7 @@ void input_state::handle(const input_event& e) {
 void input_state::end_tick() {
     pressed_.clear();
     released_.clear();
+    repeated_.clear();
     pressed_codes_.clear();
     dx_ = dy_ = 0;
     any_pressed_ = false;
@@ -101,6 +110,9 @@ bool input_state::pressed(const std::string& action) const {
 }
 bool input_state::released(const std::string& action) const {
     return released_.contains(action);
+}
+bool input_state::repeated(const std::string& action) const {
+    return repeated_.contains(action);
 }
 
 } // namespace starspeed::input
