@@ -224,6 +224,11 @@ screen_action combat_screen::drive_hit_step(screen_context& ctx) {
     return screen_action::none();
 }
 
+void combat_screen::say(std::string line) {
+    banner_ = std::move(line);
+    banner_clock_ = banner_seconds * 15;
+}
+
 void combat_screen::view_sound() {
     const auto cues = flight::cues_of_view(world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed,
                                            world_.viewpoint, assets_.ship_hum, assets_.craft_hum);

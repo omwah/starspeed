@@ -687,10 +687,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             journey_.active = false;
             world_.get<location>(player).system = entt::null;
             // (Adrift: the cockpit, in open space, where the escape pod is.)
-            auto cockpit = [this]() -> std::unique_ptr<ui::screen> {
-                return make_combat(2, 2, false, entt::null, true);
-            };
-            return std::make_unique<screens::alert_screen>(travel_words(8), 4 * 70, cockpit, cockpit);
+            auto adrift = make_combat(2, 2, false, entt::null, true);
+            if (auto* cockpit = dynamic_cast<screens::combat_screen*>(adrift.get()))
+                cockpit->say(travel_words(8));
+            return adrift;
         }
         cargo.fuel -= burn;
         if (k >= stages) {
@@ -767,15 +767,14 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             },
             [this] { return static_cast<int>(rng_.next15()); });
         const int race = met.race, level = met.level;
-        auto attack = [this, race, level]() -> std::unique_ptr<ui::screen> {
-            // The ship is pulled out of the drive; the journey ends where it is.
+        auto announce = [this, race, level]() -> std::unique_ptr<ui::screen> {
+            // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
+            // who is attacking.
             journey_.active = false;
-            return out_of_drive(make_combat(race, level, false));
-        };
-        auto announce = [this, race, attack]() -> std::unique_ptr<ui::screen> {
-            journey_.active = false;
-            const std::string text = attack_words(race);
-            return std::make_unique<screens::alert_screen>(text, 4 * 70, attack, attack);
+            auto fight = out_of_drive(make_combat(race, level, false));
+            if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
+                cockpit->say(attack_words(race));
+            return fight;
         };
         if (!attacks) {
             // A race that does not attack offers the ship the chance to attack it; if the

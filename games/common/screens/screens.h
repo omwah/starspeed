@@ -542,6 +542,8 @@ public:
     /// the passing of the moment to `on_timeout`.
     using next_fn = std::function<std::unique_ptr<screen>()>;
     void pass_by(std::string line, next_fn on_key, next_fn on_timeout);
+    /// Puts `line` on the cockpit's message line.
+    void say(std::string line);
     bool passing() const { return passing_ > 0; }
     static constexpr int passing_frames = 60, passing_speed = 180, passing_throttle = 110, passing_top_speed = 200;
     /// The speed the ship's throttle is set to.

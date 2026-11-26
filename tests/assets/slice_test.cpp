@@ -1902,31 +1902,25 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         let_the_drive_rush(session);
         auto* top = session.screens().top();
         auto* cockpit = dynamic_cast<games::screens::combat_screen*>(top);
-        if (cockpit && !cockpit->passing()) {
+        if (cockpit && !cockpit->passing() && world.get<games::location>(player).system != entt::null) {
             ++arrived;
             EXPECT_EQ(world.get<games::location>(player).system, far);
             continue;
         }
         // Met someone on the way: the ship is in space.
         EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
-        auto* alert = dynamic_cast<games::screens::alert_screen*>(top);
-        if (auto* passing = dynamic_cast<games::screens::combat_screen*>(top)) {
+        if (auto* passing = dynamic_cast<games::screens::combat_screen*>(top); passing && passing->passing()) {
             // The other fleet goes by, seen from the cockpit.
-            ASSERT_TRUE(passing->passing());
             EXPECT_EQ(passing->banner().find("PROXIMITY"), 0u) << passing->banner();
             ++offered;
             session.tap("key:return"); // attack it
-            alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
-            ASSERT_NE(alert, nullptr);
-            EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
         } else {
             ++attacked;
-            ASSERT_NE(alert, nullptr);
-            EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
         }
-        session.tap("key:return"); // on to the fight
-        if (dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
-            ++fought;
+        auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(fight, nullptr);
+        EXPECT_NE(fight->banner().find("ATTACKING"), std::string::npos) << fight->banner();
+        ++fought;
     }
     EXPECT_GT(arrived, 0);
     EXPECT_GT(offered, 0);
@@ -1967,15 +1961,13 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     session.tap("key:return");
     let_the_drive_rush(session);
     // Stranded (an encounter on the way may come first; the seed here lets the ship fly).
-    auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
-    ASSERT_NE(alert, nullptr);
-    if (alert->text().find("(a line of the game)") == std::string::npos)
+    // Adrift: the cockpit in open space says so; the pod is there (Shift and Escape).
+    auto* adrift = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(adrift, nullptr);
+    if (adrift->banner().find("(a line of the game)") == std::string::npos)
         GTEST_SKIP() << "met someone on the way with this seed";
     EXPECT_EQ(cargo.fuel, 0);
     EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
-    session.tap("key:return");
-    // Adrift: the cockpit in open space, where the pod is (Shift and Escape).
-    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     const auto score = world.get<games::variables>(player).get("score.total");
     const auto since_home = world.get<games::variables>(player).get("time.since_home");
     EXPECT_GT(since_home, 0);
@@ -2502,13 +2494,9 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_TRUE(chart->select(far));
         session.tap("key:return");
         let_the_drive_rush(session);
-        auto* alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
-        if (!alert || alert->text().find("ATTACKING") == std::string::npos)
+        auto* met = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        if (!met || met->banner().find("ATTACKING") == std::string::npos)
             continue;
-        session.tap("key:return"); // the fight
-        if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
-            continue;
-        EXPECT_TRUE(dynamic_cast<games::screens::combat_screen*>(session.screens().top())->coming_in());
         let_the_drive_rush(session);
         done = true;
         const auto size = session.screens().size();
@@ -2527,7 +2515,6 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         let_the_drive_rush(session);
         EXPECT_LE(world.get<games::trade::ship_cargo>(player).fuel, fuel);
         EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) == nullptr &&
-                     dynamic_cast<games::screens::alert_screen*>(session.screens().top()) == nullptr &&
                      dynamic_cast<games::screens::system_screen*>(session.screens().top()) == nullptr);
     }
     EXPECT_TRUE(done) << "no seed met an attacker";
