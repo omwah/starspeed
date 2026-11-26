@@ -259,7 +259,11 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
         for (const int n : l.name)
             tier_count += n >= 0;
         for (int t = 0; t < tier_count; ++t) {
-            const int count = ship.spares[static_cast<std::size_t>(t * spare_columns + here.column)];
+            // (The three columns after the double ones have one name for all their rows: the original lists the
+            // count of the row the column is turned to. The other single-name columns keep their parts in one row.)
+            const bool turned = tier_count == 1 && here.column >= 5 && here.column <= 7;
+            const int row = turned ? an.row[static_cast<std::size_t>(here.column)] : t;
+            const int count = ship.spares[static_cast<std::size_t>(row * spare_columns + here.column)];
             const auto word_at = [&](int i) {
                 return static_cast<std::size_t>(i) < assets_.words.size() ? assets_.words[static_cast<std::size_t>(i)] : std::string();
             };
