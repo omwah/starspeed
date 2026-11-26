@@ -278,6 +278,9 @@ slant, a line from the point on the flat plane under it up to it, and a mark by 
 other things, a ship up to four pixels in white, shots in a different colour, friends in green). The
 chosen target has a box round its mark. The range limits and box sizes come from the game's data.
 
+While the spindrive runs the original draws neither the sight nor the radar: the radar's field and the
+target display show the cockpit picture as it is.
+
 ### The target display, the lights and the meters
 
 Under the view, left of the radar, is the target display (100 x 75 at (60,124)): the chosen target's

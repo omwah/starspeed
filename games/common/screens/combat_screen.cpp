@@ -1486,9 +1486,12 @@ void combat_screen::draw_scene(screen_context& ctx) {
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
     // The sight.
-    // (While the bay's doors open and the refit line is up the sight and the radar are not yet drawn.)
+    // (While the bay's doors open and the refit line is up the sight and the radar are not yet drawn,
+    // nor are they while the spindrive runs.)
     const bool leaving_bay = !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
-    if (assets_.cockpit && !leaving_bay) {
+    if (assets_.cockpit && (leaving_bay || driving())) {
+        // (nothing over the view or in the displays)
+    } else if (assets_.cockpit) {
         draw_cockpit_sight(r, window_x + (window_w + 1) / 2, window_y + (window_h + 1) / 2, 0, 0x960);
         render::view window;
         window.origin_x = window_x, window.origin_y = window_y;
