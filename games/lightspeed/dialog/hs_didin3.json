@@ -468,5 +468,16 @@
  },
  "world_inputs": [
   "systems.met"
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.4.contacts",
+     "add": 1
+    }
+   ]
+  }
  ]
 }

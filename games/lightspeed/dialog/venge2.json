@@ -5764,5 +5764,16 @@
     "settle:15"
    ]
   }
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.17.contacts",
+     "add": 1
+    }
+   ]
+  }
  ]
 }

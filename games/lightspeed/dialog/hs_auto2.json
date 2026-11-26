@@ -2705,6 +2705,15 @@
      "set": 1
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.10.contacts",
+     "add": 1
+    }
+   ]
   }
  ],
  "on_end": [

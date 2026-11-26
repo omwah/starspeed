@@ -533,5 +533,16 @@
  ],
  "world_inputs": [
   "system.visit_mark"
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.23.contacts",
+     "add": 1
+    }
+   ]
+  }
  ]
 }

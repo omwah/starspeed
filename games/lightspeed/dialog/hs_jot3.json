@@ -782,5 +782,16 @@
  "world_inputs": [
   "rand.2",
   "rand.3"
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.15.contacts",
+     "add": 1
+    }
+   ]
+  }
  ]
 }

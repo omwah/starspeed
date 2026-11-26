@@ -8,6 +8,16 @@
   {
    "when": [
     {
+     "var": "race.2.treaty",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "state": "s11"
+  },
+  {
+   "when": [
+    {
      "var": "race.2.standing",
      "op": "<",
      "value": 7
@@ -1222,5 +1232,16 @@
   "s99": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.2.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }

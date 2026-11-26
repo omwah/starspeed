@@ -8,6 +8,21 @@
   {
    "when": [
     {
+     "var": "race.12.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "systems.free.10",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "state": "s24"
+  },
+  {
+   "when": [
+    {
      "var": "race.12.treaty",
      "op": "<",
      "value": 1
@@ -9332,6 +9347,26 @@
   {
    "when": [
     {
+     "var": "race.12.f0d",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "systems.free.10",
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.12.treaty",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
      "var": "race.12.treaty",
      "op": "<",
      "value": 1
@@ -9606,6 +9641,15 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    }
+   ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.12.contacts",
+     "add": 1
     }
    ]
   }

@@ -7342,6 +7342,15 @@
      "copy": "ship.away"
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.16.contacts",
+     "add": 1
+    }
+   ]
   }
  ],
  "on_end": [

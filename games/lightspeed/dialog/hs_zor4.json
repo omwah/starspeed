@@ -996,6 +996,15 @@
      "set": 1
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.25.contacts",
+     "add": 1
+    }
+   ]
   }
  ],
  "world_inputs": [

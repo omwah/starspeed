@@ -2478,5 +2478,16 @@
  },
  "world_inputs": [
   "systems.free.29"
+ ],
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.27.contacts",
+     "add": 1
+    }
+   ]
+  }
  ]
 }

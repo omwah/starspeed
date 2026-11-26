@@ -1199,6 +1199,15 @@
      "set": 0
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.22.contacts",
+     "add": 1
+    }
+   ]
   }
  ],
  "on_end": [

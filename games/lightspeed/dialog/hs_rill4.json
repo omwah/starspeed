@@ -528,5 +528,16 @@
   "s98": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.28.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }
