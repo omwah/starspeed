@@ -340,6 +340,16 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 vars["score.last"] = vars["score.total"];
                 return nullptr;
             }
+            if (action == "found_didin_colony") {
+                found_didin_colony();
+                return nullptr;
+            }
+            if (action.starts_with("gift_components:")) { // (so many of what the race's wrecks leave, by chance)
+                sync(true);
+                give_components(race, std::atoi(action.c_str() + 16));
+                sync(false);
+                return nullptr;
+            }
             if (action == "gift_resources") { // (one of each, into the hold)
                 sync(true);
                 for (const auto p : world_.view<player_tag>()) {
@@ -526,6 +536,29 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& shi
     if (!engine_room_)
         engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
     return std::make_unique<screens::engine_room_screen>(engine_room_, ship, std::move(on_leave));
+}
+
+void campaign::found_didin_colony() {
+    constexpr int didin = 4;
+    for (const auto e : systems_in_file_order(world_)) {
+        auto& info = world_.get<star_system_info>(e);
+        if (info.trailer[3] == 0)
+            continue;
+        const auto mark = static_cast<std::size_t>(didin) < race_symbols_.size() ? race_symbols_[didin] : info.header_fields[2];
+        settle_colony(info, didin, {didin_colony_name_, mark});
+        return;
+    }
+}
+
+void campaign::give_components(int race, int count) {
+    constexpr std::size_t kinds = 8; // a race's row of the salvage table
+    const auto at = static_cast<std::size_t>(race - 2) * kinds;
+    if (race < 2 || at + kinds > salvage_table_.size())
+        return;
+    hold_into_spares();
+    for (int i = 0; i < count; ++i)
+        player_ship_.add_spare(salvage_table_[at + (rng_.next15() & (kinds - 1))], 1);
+    spares_into_hold();
 }
 
 void campaign::hold_into_spares() {

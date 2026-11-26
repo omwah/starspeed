@@ -21,6 +21,15 @@ void found_base(star_system_info& first, const founded_system& what) {
     first.trailer[3] = 0;
 }
 
+void settle_colony(star_system_info& system, int race, const founded_system& what) {
+    system.race = static_cast<std::uint8_t>(race);
+    system.name = what.name;
+    system.header_fields[2] = what.header_byte;
+    system.trailer[5] = 1; // a colony
+    system.kind = 1;
+    system.trailer[3] = 0;
+}
+
 void give_up_systems(entt::registry& world, int race, const emptied_system& left) {
     for (const auto e : world.view<star_system_info>()) {
         auto& info = world.get<star_system_info>(e);

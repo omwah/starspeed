@@ -211,6 +211,9 @@
    "remember": true
   },
   "s6": {
+   "actions": [
+    "found_didin_colony"
+   ],
    "node": 5,
    "entry": 1,
    "music": 1,
@@ -292,7 +295,10 @@
    "music": 0,
    "choices": [
     {
-     "target": "s10"
+     "target": "s10",
+     "actions": [
+      "gift_components:16"
+     ]
     },
     {
      "target": "s8"

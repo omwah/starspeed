@@ -977,6 +977,12 @@ stride = 1
 
 # The first system as a conversation makes it a colony of the seventeenth race: its name (NUL-ended) and its mark.
 [[blob_table]]
+id = "world.didin_colony_name"
+offset = 0x8776
+count = 1
+stride = 0x20
+
+[[blob_table]]
 id = "world.founded_name"
 offset = 0x553A
 count = 1

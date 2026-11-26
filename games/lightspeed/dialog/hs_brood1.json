@@ -1206,6 +1206,9 @@
      "target": "s17"
     }
    ],
+   "actions": [
+    "gift_components:2"
+   ],
    "on_enter": [
     {
      "var": "drive.trapped",

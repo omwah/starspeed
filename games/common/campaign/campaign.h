@@ -221,6 +221,10 @@ private:
     void visit_home();
     /// One of the three parts of the Stentors' gift (1: the home visit's refit, 2: the gifted ship with an empty hold, 3: the flight state, not modelled).
     void give_gift(int part);
+    /// `count` components of those `race`'s wrecks leave, each chosen by chance, join the hold.
+    void give_components(int race, int count);
+    /// The first system that has been taken, if any, becomes a colony of the Didin under a new name.
+    void found_didin_colony();
     void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
     std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take
@@ -343,6 +347,7 @@ private:
     core::msc_lcg rng_{1};
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
+    std::string didin_colony_name_; ///< what the Didin call the colony they settle
     founded_system gift_base_;         ///< what the Stentors' gift makes of it
     std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
     bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so

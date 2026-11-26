@@ -868,6 +868,12 @@ count = 1
 stride = 1
 
 [[blob_table]]
+id = "world.didin_colony_name"
+offset = 0x7FD4
+count = 1
+stride = 0x20
+
+[[blob_table]]
 id = "world.base_name"
 offset = 0x50EE
 count = 1

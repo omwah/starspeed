@@ -3034,6 +3034,9 @@
      "target": "$end"
     }
    ],
+   "actions": [
+    "gift_components:2"
+   ],
    "on_enter": [
     {
      "var": "drive.trapped",

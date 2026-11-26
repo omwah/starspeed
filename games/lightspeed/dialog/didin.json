@@ -186,7 +186,7 @@
    "music": 1,
    "remember": true,
    "actions": [
-    "undecoded:s6"
+    "found_didin_colony"
    ],
    "choices": [
     {
@@ -256,7 +256,7 @@
     {
      "target": "s10",
      "actions": [
-      "undecoded:s8"
+      "gift_components:16"
      ]
     },
     {

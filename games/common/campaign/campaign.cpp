@@ -491,6 +491,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             founded_.name = parts[0];
     }
+    if (const auto* name = blob("world.didin_colony_name"); name && !name->empty()) {
+        const auto parts = split_strings((*name)[0]);
+        if (!parts.empty())
+            didin_colony_name_ = parts[0];
+    }
     if (const auto* name = blob("world.base_name"); name && !name->empty()) {
         const auto parts = split_strings((*name)[0]);
         if (!parts.empty())
