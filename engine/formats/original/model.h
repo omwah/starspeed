@@ -97,4 +97,11 @@ core::result<model_catalog> parse_model_catalog(core::byte_view unpacked);
 /// none).
 const model_lod& model_lod_for(const model_object& object, std::uint16_t distance);
 
+/// The limit that marks an object's second level as its plain version, which the lowest graphics detail draws at
+/// every distance.
+inline constexpr std::uint16_t plain_lod_limit = 0x8001;
+
+/// The level drawn at the lowest graphics detail: the plain version where the object has one.
+const model_lod& plain_model_lod_for(const model_object& object, std::uint16_t distance);
+
 } // namespace starspeed::formats

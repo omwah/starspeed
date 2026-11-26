@@ -329,6 +329,12 @@ count = 1
 stride = 0x20
 
 [[blob_table]]
+id = "combat.detail_level"
+offset = 0x82A8
+count = 1
+stride = 0xE
+
+[[blob_table]]
 id = "combat.probe_launched"
 offset = 0x92A
 count = 1

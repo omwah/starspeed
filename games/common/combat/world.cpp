@@ -126,8 +126,12 @@ void world::finish(message text) {
     phase = 0;
 }
 
+bool target_held(std::span<const object> objects, bool hyperspeed, int race) {
+    return hyperspeed && (race == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05));
+}
+
 int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race) {
-    if (hyperspeed && (race == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05)))
+    if (target_held(objects, hyperspeed, race))
         return current;
     int at = current < 0 ? 0 : current;
     for (int step = 0; step < count; ++step) {

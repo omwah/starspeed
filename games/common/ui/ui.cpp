@@ -56,6 +56,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.engine_room", {"key:e"}, "Fight: the engine room (from the ship or its turret)", 1},
         {"flight.mouse_roll", {"mouse:right"}, "Fight: hold to roll with the mouse's sideways motion instead of turning", 1},
         {"flight.airplane", {"key:a"}, "Fight: with Alt held, turn the up and down steering round (airplane control)", 1},
+        {"flight.detail", {"key:d"}, "Fight: with Alt held, the next lower graphics detail (after the least, the most)", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle (also Shift with throttle up)", 1},
         {"flight.throttle_up", {"key:=", "key:keypad_+"}, "Fight: throttle up", 1},

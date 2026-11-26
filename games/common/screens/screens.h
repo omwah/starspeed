@@ -439,6 +439,10 @@ public:
         std::function<std::unique_ptr<screen>(combat::ship_systems&)> on_engine_room;
         /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
         std::shared_ptr<bool> airplane_control;
+        /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept between cockpits;
+        /// and what is said of it, before the number.
+        std::shared_ptr<int> detail;
+        std::string detail_text;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
@@ -467,6 +471,8 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// The graphics detail: 3 (the most) down to 1.
+    int detail() const { return assets_.detail ? *assets_.detail : 3; }
     /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
     static constexpr int coming_in_frames = 40, coming_in_speed = 190;
     static constexpr int coming_in_distance(int frames_left) { return (frames_left - 1) * (0x7FFF / coming_in_frames); }
@@ -555,6 +561,9 @@ private:
     std::vector<std::uint8_t> panel_;
     std::vector<std::uint8_t> light_now_;
     std::uint16_t target_spin_ = 0; ///< how far the target in the display has turned
+    /// Below the most detail the target's display holds one picture until it is drawn afresh.
+    std::optional<shown_target> still_target_;
+    void step_detail();
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false;

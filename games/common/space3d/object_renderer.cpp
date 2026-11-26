@@ -172,7 +172,7 @@ public:
     }
 
     void draw(const formats::model_object& object, i16 x, i16 y, i16 z, const mat3& orientation,
-              std::span<const i16> animation);
+              std::span<const i16> animation, bool plain);
 
 private:
     // ---- the object
@@ -1146,13 +1146,13 @@ void pass::draw_faces() {
 }
 
 void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const mat3& orientation,
-                std::span<const i16> animation) {
+                std::span<const i16> animation, bool plain) {
     pos_ = {x, y, z};
     orient_ = orientation;
     anim_ = animation;
     centre_ = products(vec3{x, y, z}, view_);
     const u16 distance = abs16(static_cast<i16>(static_cast<u32>(centre_[2]) >> 16));
-    const auto& lod = formats::model_lod_for(object, distance);
+    const auto& lod = plain ? formats::plain_model_lod_for(object, distance) : formats::model_lod_for(object, distance);
     model_ = &lod.body;
     if (culled(model_->radius))
         return;
@@ -1168,7 +1168,7 @@ void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const 
 void object_renderer::draw(frame_surface target, const formats::model_object& object, i16 x, i16 y,
                            i16 z, const mat3& orientation, std::span<const i16> animation) {
     pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, hyperspeed_, lit_, target);
-    p.draw(object, x, y, z, orientation, animation);
+    p.draw(object, x, y, z, orientation, animation, plain_);
 }
 
 } // namespace starspeed::games::space3d

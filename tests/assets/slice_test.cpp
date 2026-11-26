@@ -2510,6 +2510,16 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_TRUE(session.tick());
     EXPECT_GT(std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key)), std::abs(by_press));
     session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
+    // Alt-D steps the graphics detail down, and round again to the most.
+    for (const int want : {2, 1, 3}) {
+        session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+        session.tap("key:d");
+        session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+        EXPECT_EQ(fight->detail(), want);
+        EXPECT_EQ(fight->banner(), "(a line of the game)" + std::to_string(want));
+        for (int i = 0; i < 20; ++i)
+            ASSERT_TRUE(session.tick());
+    }
     // The engine room opens over the cockpit, in a fight as well, and gives the cockpit back.
     session.tap("key:e");
     EXPECT_NE(dynamic_cast<games::screens::engine_room_screen*>(session.screens().top()), nullptr);

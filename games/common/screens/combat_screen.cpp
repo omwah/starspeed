@@ -177,6 +177,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     }
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
+    if (!assets_.detail)
+        assets_.detail = std::make_shared<int>(3);
     apply_engines();
     if (!assets_.greeting.empty()) {
         banner_ = assets_.greeting;
@@ -205,6 +207,13 @@ void combat_screen::steer_by_mouse() {
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
                flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
                                    ticks_per_frame, mouse_rolls_, *assets_.airplane_control, keys));
+}
+
+void combat_screen::step_detail() {
+    *assets_.detail = *assets_.detail <= 1 ? 3 : *assets_.detail - 1;
+    still_target_.reset();
+    banner_ = assets_.detail_text + std::to_string(*assets_.detail);
+    banner_clock_ = 3 * 15;
 }
 
 bool combat_screen::drive_trap_springs() {
@@ -282,7 +291,7 @@ void combat_screen::frame() {
     if (assets_.cockpit)
         glow_.step();
     refresh_lights();
-    if (target_ >= 0)
+    if (target_ >= 0 && detail() == 3)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
     steer_by_mouse();
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
@@ -464,10 +473,16 @@ std::string combat_screen::target_text() const {
 }
 
 void combat_screen::choose_next_target() {
+    still_target_.reset();
+    const int race = assets_.race ? assets_.race->number() : 0;
+    const bool held = combat::target_held(world_.objects, assets_.hyperspeed, race);
     target_ = combat::next_target(world_.objects, world_.count, target_, assets_.hyperspeed,
-                                  assets_.race ? assets_.race->number() : 0);
+                                  race);
     if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
         target_ = -1;
+    // A new target is first seen from behind; below the most detail, from one side or the other in turn.
+    if (!held && target_ >= 0)
+        target_spin_ = detail() == 3 ? 0x8000 : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000 : 0xB3;
 }
 
 void combat_screen::launch(int type) {
@@ -704,6 +719,8 @@ screen_action combat_screen::update(screen_context& ctx) {
         mouse_dx_ += in.pointer_dx();
         mouse_dy_ += in.pointer_dy();
         mouse_rolls_ = in.down("flight.mouse_roll");
+        if (in.down("flight.alt") && in.pressed("flight.detail"))
+            step_detail();
         if (in.down("flight.alt") && in.pressed("flight.airplane"))
             *assets_.airplane_control = !*assets_.airplane_control;
     }
@@ -847,7 +864,15 @@ void combat_screen::refresh_lights() {
 void combat_screen::draw_target_model() {
     if (target_ < 0)
         return;
-    const auto shown = show_target(world_, target_, target_spin_);
+    if (detail() == 3 || !still_target_) {
+        still_target_ = show_target(world_, target_, target_spin_);
+        if (detail() < 3) {
+            // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
+            still_target_->lit = false;
+            target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+        }
+    }
+    const auto& shown = *still_target_;
     const formats::model_catalog& catalog =
         (shown.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
     const std::size_t object = shown.model & 0x7F;
@@ -856,6 +881,7 @@ void combat_screen::draw_target_model() {
     const auto orientation =
         space3d::object_orientation(*assets_.player.trig, shown.heading, 0, 0);
     target_renderer_.set_lit(shown.lit);
+    target_renderer_.set_plain(detail() < 2);
     target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, shown.y,
                           shown.z, orientation, shown.animation);
 }
@@ -934,6 +960,7 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     const auto& me = world_.objects[static_cast<std::size_t>(eye)];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     renderer_.set_view(view_of(t, look), 0x80, true);
+    renderer_.set_plain(detail() < 2);
 
     if (view_stale_ || view_.eye != eye) {
         view_ = {};

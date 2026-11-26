@@ -196,6 +196,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         a.greeting = std::exchange(greeting_, {});
         a.on_status = [this] { return make_status_page(); };
         a.airplane_control = airplane_control_;
+        a.detail = detail_;
+        a.detail_text = detail_text_;
         a.on_engine_room = [this](combat::ship_systems& ship) {
             return make_engine_room(ship, [this, &ship] {
                 player_ship_ = ship; // (a game saved from this cockpit has the ship as it now is)

@@ -56,6 +56,8 @@ public:
 
     /// Everything filled in the one bright colour that flashes: a thing just hit.
     void set_lit(bool on) { lit_ = on; }
+    /// Draw the plain version of the objects that have one (the lowest graphics detail).
+    void set_plain(bool on) { plain_ = on; }
 
     /// Draws object `object` of `catalog` at the camera-relative position (x, y, z) with
     /// orientation `orientation`; `animation` holds the signed values models use for moving parts
@@ -76,6 +78,7 @@ private:
     std::array<std::uint8_t, 256> colours_{};
     bool shaded_ = true;
     bool lit_ = false;
+    bool plain_ = false;
     bool hyperspeed_ = false;
 };
 

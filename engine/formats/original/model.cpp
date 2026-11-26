@@ -235,4 +235,11 @@ const model_lod& model_lod_for(const model_object& object, std::uint16_t distanc
     return object.detail.back();
 }
 
+const model_lod& plain_model_lod_for(const model_object& object, std::uint16_t distance) {
+    if (object.detail.size() >= 2 && object.detail[1].limit == plain_lod_limit &&
+        object.detail[0].limit != plain_lod_limit)
+        return object.detail[1];
+    return model_lod_for(object, distance);
+}
+
 } // namespace starspeed::formats

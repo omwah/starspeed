@@ -436,6 +436,13 @@ offset = 0x7C06
 count = 1
 stride = 0x20
 
+# What is said when the graphics detail is changed, before its number.
+[[blob_table]]
+id = "combat.detail_level"
+offset = 0x7BE6
+count = 1
+stride = 0xE
+
 # What the probe key says when it is launched, and what comes back when nothing is there to answer.
 [[blob_table]]
 id = "combat.probe_launched"

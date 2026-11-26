@@ -75,6 +75,8 @@ struct environment {
 /// -1 if there is none. In the later game's nineteenth race, and against a ship that fades from
 /// sight (the third thing of the fight being one), the choice stays where it is.
 int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race);
+/// Whether the choice of target stays as it is (in the later game: race 19, and a ship fading from sight).
+bool target_held(std::span<const object> objects, bool hyperspeed, int race);
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.
 class world {

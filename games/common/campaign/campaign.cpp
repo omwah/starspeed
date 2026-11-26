@@ -404,6 +404,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             pod_home_text_ = parts[0];
     }
+    if (const auto* words = blob("combat.detail_level"); words && !words->empty()) {
+        const auto parts = split_strings((*words)[0]);
+        if (!parts.empty())
+            detail_text_ = parts[0];
+    }
     if (const auto* words = blob("combat.probe_launched"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
