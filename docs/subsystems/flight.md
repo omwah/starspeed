@@ -55,7 +55,7 @@ What the player wants and what the fight allows are kept apart (`games/common/co
 - The fight decides what is allowed: what may be done from the view or in a battle, that the fire has to be let go
   after the view changes, and that a beam holds what it has caught. No layer gets round these. Each frame turns no
   further than its share of the layer's limit (`limit_turn`).
-- The limit is what the thing flown could turn in the original (less with damaged engines) unless a layer says
+- The limit is what the thing flown could turn in the original unless a layer says
   otherwise: it may let it turn faster or slower, up to half a turn a second.
 - `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
   a frame, the mouse summed between frames, the joystick, airplane control.

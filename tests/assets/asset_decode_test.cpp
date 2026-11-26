@@ -136,8 +136,12 @@ TEST_P(assets, every_file_decodes) {
                     continue;
                 }
                 EXPECT_FALSE(catalog->objects.empty());
-                for (const auto& object : catalog->objects)
+                for (const auto& object : catalog->objects) {
                     EXPECT_FALSE(object.detail.empty());
+                    // (The renderer does not draw vertices given as indices into a table of the game's.)
+                    for (const auto& level : object.detail)
+                        EXPECT_GE(level.body.vertex_count, 0) << path;
+                }
             }
         } else if (ext == ".cat") {
             auto cat = formats::parse_cat(*data);

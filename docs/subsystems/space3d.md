@@ -35,8 +35,8 @@ Deviations and gaps:
 
 - Point sets are plotted at their true position. The original plots them through a row table it reads
   from the wrong place, so they land at an unrelated address and cannot be reproduced.
-- Outlined polygons (the original's optional outline mode) and models whose vertices are indices into a
-  table the game provides are not drawn yet.
+- Outlined polygons belong to the original's CGA, EGA and Tandy modes only (see below), and are not drawn.
+- Models whose vertices are indices into a table the game provides are not drawn; no shipped model is one.
 - Only the VGA colour model is implemented (shaded ramps of 32 colours): the port uses only the VGA
   pictures and modes, not the original's CGA, EGA or Tandy ones.
 
