@@ -4046,7 +4046,106 @@
     }
    ]
   },
-  "s15_c0": {
+  "s15": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 1
+      }
+     ],
+     "target": "s15_p1"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 2
+      }
+     ],
+     "target": "s15_p2"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 3
+      }
+     ],
+     "target": "s15_p3"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 4
+      }
+     ],
+     "target": "s15_p4"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 5
+      }
+     ],
+     "target": "s15_p5"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 6
+      }
+     ],
+     "target": "s15_p6"
+    },
+    {
+     "when": [
+      {
+       "var": "zeveult_talk.a",
+       "op": "==",
+       "value": 7
+      }
+     ],
+     "target": "s15_p7"
+    },
+    {
+     "target": "s15_p0"
+    }
+   ]
+  },
+  "s15_p0": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.8",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d0"
+    },
+    {
+     "target": "s15_n0"
+    }
+   ]
+  },
+  "s15_n0": {
    "switch": [
     {
      "target": "s15"
@@ -4054,18 +4153,25 @@
    ],
    "on_enter": [
     {
-     "var": "race.29.order_given",
+     "var": "zeveult_talk.a",
      "set": 1
     }
    ]
   },
-  "s15_c1": {
-   "switch": [
-    {
-     "target": "s15"
-    }
-   ],
+  "s15_d0": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
    "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 1
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
     {
      "var": "tune.hs_shared",
      "set": 0
@@ -4073,23 +4179,483 @@
     {
      "var": "race.29.order_given",
      "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 6
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
     }
    ]
   },
-  "s15": {
+  "s15_p1": {
    "switch": [
     {
      "when": [
       {
-       "var": "tune.hs_shared",
+       "var": "race.2.f0d",
        "op": "==",
-       "value": 0
+       "value": 1
+      },
+      {
+       "var": "systems.free.2",
+       "op": ">=",
+       "value": 1
       }
      ],
-     "target": "s15_c0"
+     "target": "s15_d1"
     },
     {
-     "target": "s15_c1"
+     "target": "s15_n1"
+    }
+   ]
+  },
+  "s15_n1": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 2
+    }
+   ]
+  },
+  "s15_d1": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 2
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 0
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p2": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.5.f0d",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.5",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d2"
+    },
+    {
+     "target": "s15_n2"
+    }
+   ]
+  },
+  "s15_n2": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 3
+    }
+   ]
+  },
+  "s15_d2": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 3
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 3
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p3": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.14.f0d",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.14",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d3"
+    },
+    {
+     "target": "s15_n3"
+    }
+   ]
+  },
+  "s15_n3": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 4
+    }
+   ]
+  },
+  "s15_d3": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 4
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 12
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p4": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.27.f0e",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.27",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d4"
+    },
+    {
+     "target": "s15_n4"
+    }
+   ]
+  },
+  "s15_n4": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 5
+    }
+   ]
+  },
+  "s15_d4": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 5
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 25
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p5": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.22.f0d",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.22",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d5"
+    },
+    {
+     "target": "s15_n5"
+    }
+   ]
+  },
+  "s15_n5": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 6
+    }
+   ]
+  },
+  "s15_d5": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 6
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 20
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p6": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.23.f0e",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.23",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d6"
+    },
+    {
+     "target": "s15_n6"
+    }
+   ]
+  },
+  "s15_n6": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 7
+    }
+   ]
+  },
+  "s15_d6": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 7
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 21
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
+    }
+   ]
+  },
+  "s15_p7": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.17.f12",
+       "op": "==",
+       "value": 1
+      },
+      {
+       "var": "systems.free.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s15_d7"
+    },
+    {
+     "target": "s15_n7"
+    }
+   ]
+  },
+  "s15_n7": {
+   "switch": [
+    {
+     "target": "s15"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  "s15_d7": {
+   "node": 14,
+   "entry": 1,
+   "music": 0,
+   "continue": "s99",
+   "on_enter": [
+    {
+     "var": "zeveult_talk.a",
+     "set": 0
+    },
+    {
+     "var": "zeveult_talk.b",
+     "set": 15
+    },
+    {
+     "var": "tune.hs_shared",
+     "set": 0
+    },
+    {
+     "var": "race.29.order_given",
+     "set": 1
+    },
+    {
+     "var": "race.29.order_target",
+     "set": 15
+    },
+    {
+     "var": "race.29.f13",
+     "set": 6
     }
    ]
   },
@@ -4559,189 +5125,198 @@
    ],
    "remember": true
   },
-  "s97_c0": {
-   "switch": [
-    {
-     "target": "s14"
-    }
-   ]
-  },
-  "s97_c1": {
-   "switch": [
-    {
-     "target": "s15"
-    }
-   ],
-   "on_enter": [
-    {
-     "var": "race.20.task_0",
-     "set": 192
-    },
-    {
-     "var": "race.20.task_1",
-     "set": 226
-    },
-    {
-     "var": "race.20.task_2",
-     "set": 41
-    }
-   ]
-  },
   "s97": {
    "switch": [
     {
      "when": [
       {
        "var": "race.8.f0d",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.8.f0d",
-       "op": "<=",
-       "value": 1
-      },
-      {
-       "var": "race.2.f0d",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.2.f0d",
-       "op": "<=",
+       "op": "==",
        "value": 1
       }
      ],
-     "target": "s97_c1"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.8.f0d",
-       "op": "<=",
-       "value": 1
-      },
-      {
        "var": "race.2.f0d",
-       "op": "<=",
-       "value": 0
+       "op": "==",
+       "value": 1
       }
      ],
-     "target": "s97_c1"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.2.f0d",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.2.f0d",
-       "op": "<=",
+       "var": "race.5.f0d",
+       "op": "==",
        "value": 1
       }
      ],
-     "target": "s97_c1"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": ">=",
-       "value": 2
-      },
-      {
-       "var": "race.2.f0d",
-       "op": ">=",
-       "value": 1
-      },
-      {
-       "var": "race.2.f0d",
-       "op": "<=",
+       "var": "race.14.f0d",
+       "op": "==",
        "value": 1
       }
      ],
-     "target": "s97_c1"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": ">=",
+       "var": "race.27.f0e",
+       "op": "==",
        "value": 1
-      },
+      }
+     ],
+     "target": "s97_one"
+    },
+    {
+     "when": [
       {
-       "var": "race.8.f0d",
-       "op": "<=",
+       "var": "race.22.f0d",
+       "op": "==",
        "value": 1
-      },
-      {
-       "var": "race.2.f0d",
-       "op": ">=",
-       "value": 2
       }
      ],
-     "target": "s97_c1"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.2.f0d",
-       "op": "<=",
-       "value": 0
+       "var": "race.23.f0e",
+       "op": "==",
+       "value": 1
       }
      ],
-     "target": "s97_c0"
+     "target": "s97_one"
     },
     {
      "when": [
       {
-       "var": "race.8.f0d",
-       "op": ">=",
-       "value": 2
-      },
-      {
-       "var": "race.2.f0d",
-       "op": "<=",
-       "value": 0
+       "var": "race.17.f12",
+       "op": "==",
+       "value": 1
       }
      ],
-     "target": "s97_c0"
+     "target": "s97_one"
     },
     {
-     "when": [
-      {
-       "var": "race.8.f0d",
-       "op": "<=",
-       "value": 0
-      },
-      {
-       "var": "race.2.f0d",
-       "op": ">=",
-       "value": 2
-      }
-     ],
-     "target": "s97_c0"
-    },
-    {
-     "target": "s97_c0"
+     "target": "s14"
     }
+   ]
+  },
+  "s97_one": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "race.8.f0d",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.2.f0d",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.5.f0d",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.14.f0d",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.27.f0e",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.22.f0d",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.23.f0e",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "when": [
+      {
+       "var": "race.17.f12",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s97_draw"
+    },
+    {
+     "target": "s15"
+    }
+   ]
+  },
+  "s97_draw": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "rand.2",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s14"
+    },
+    {
+     "target": "s15"
+    }
+   ],
+   "actions": [
+    "draw:rand.2"
    ]
   },
   "s98": {

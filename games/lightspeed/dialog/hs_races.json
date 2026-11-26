@@ -19,6 +19,7 @@
  {"cluster": 2, "race": 17, "graph": "hs_venge2", "bin": "venge2.bin", "pan": "vengec.pan"},
  {"cluster": 2, "race": 18, "graph": "hs_vort2", "bin": "vort2.bin", "pan": "vortc.pan"},
  {"cluster": 3, "race": 4, "graph": "hs_didin3", "bin": "didin3.bin", "pan": "didc.pan"},
+ {"cluster": 3, "race": 7, "graph": "hs_stentor3", "bin": "stentor3.bin", "pan": "stentorc.pan"},
  {"cluster": 3, "race": 9, "graph": "hs_athdal3", "bin": "athdal3.bin", "pan": "athdaldc.pan"},
  {"cluster": 3, "race": 10, "graph": "hs_auto3", "bin": "auto3.bin", "pan": "autoc.pan"},
  {"cluster": 3, "race": 11, "graph": "hs_balath3", "bin": "balath3.bin", "pan": "bathc.pan"},
