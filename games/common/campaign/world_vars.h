@@ -8,6 +8,8 @@ namespace starspeed::games::common::world_var {
 inline constexpr const char* named_race = "named_race";
 /// Non-zero when the status page lists the ship as carrying the item of its seventeenth word.
 inline constexpr const char* carries_item = "carries_item";
+/// Set once the page that tells of a cluster's goals met has been read: the colony ship follows it.
+inline constexpr const char* congratulated = "status.congratulated";
 /// A total that the escape by spindrive from a fight adds six to each time it is used.
 inline constexpr const char* escape_cost = "escape_cost";
 /// How many of the eight places of the engine room are broken.

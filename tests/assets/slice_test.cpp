@@ -1601,7 +1601,7 @@ TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fa
     EXPECT_EQ(session.screens().size(), 1u) << "the ending leaves when the planet is gone";
 }
 
-TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site_is_mined) {
+TEST(lightspeed_slice, the_colony_ship_waits_once_the_goals_page_has_been_read) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -1618,16 +1618,27 @@ TEST(lightspeed_slice, the_game_ends_when_the_resources_are_in_and_a_colony_site
     ASSERT_EQ(session.screens().size(), 2u);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
-    session.tick();
-    EXPECT_EQ(session.screens().size(), 2u) << "nothing is won at the start";
     for (auto& r : world.get<games::trade::ship_cargo>(player).goods.resources)
         r = 5;
+    const auto site = *world.view<games::system_deposits>().begin();
+    world.get<games::system_deposits>(site).slots[0] = 0x14;
     session.tick();
-    EXPECT_EQ(session.screens().size(), 2u) << "the resources alone do not end it";
-    world.get<games::system_deposits>(*world.view<games::system_deposits>().begin()).slots[0] = 0x14;
-    session.tick();
-    ASSERT_EQ(session.screens().size(), 3u);
-    EXPECT_NE(dynamic_cast<games::common::ending_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(session.screens().size(), 2u) << "the goals met do not end it by themselves";
+    EXPECT_FALSE(game.value()->colony_ship_waits(site)) << "the page has not been read";
+    auto page = game.value()->make_status_page();
+    ASSERT_NE(page, nullptr);
+    session.screens().push(std::move(page));
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return");
+    EXPECT_EQ(session.screens().size(), 3u) << "the congratulation is up";
+    session.tap("key:return");
+    EXPECT_EQ(session.screens().size(), 2u);
+    EXPECT_TRUE(game.value()->colony_ship_waits(site));
+    int elsewhere = 0;
+    for (const auto e : world.view<games::system_deposits>())
+        elsewhere += e != site && game.value()->colony_ship_waits(e);
+    EXPECT_EQ(elsewhere, 0) << "only where a colony site has been mined";
 }
 
 TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_and_a_won_one_takes_the_system) {

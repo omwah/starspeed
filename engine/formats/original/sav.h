@@ -60,7 +60,8 @@ struct original_save {
         eight_words,
         hold_a, hold_b, hold_c, hold_d, hold_e, ///< what is in the hold, by kind (16-byte records)
         last_system_state,
-        long_a, long_b, word_c, long_d, word_e, long_f, word_g, long_h, long_i, byte_j, word_k,
+        long_a, long_b, word_c, long_d, word_e, long_f, word_g, long_h, long_i, byte_j,
+        congratulated,    ///< 2: set once the page of the goals met has been read
         field_count
     };
     /// A Hyperspeed save (version 3) has this many blocks more after those of `field`.

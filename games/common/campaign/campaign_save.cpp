@@ -168,6 +168,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         formats::set_sav_word(saved, F::resource_counts, r, static_cast<std::uint16_t>(cargo.goods.resources[r]));
     auto& vars = world_.get<variables>(player).values;
     formats::set_sav_dword(saved, F::score, static_cast<std::uint32_t>(vars["score.total"]));
+    formats::set_sav_word(saved, F::congratulated, 0, static_cast<std::uint16_t>(vars[world_var::congratulated]));
     for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
         formats::set_sav_word(saved, F::spares, k, static_cast<std::uint16_t>(player_ship_.spares[k]));
     for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
@@ -301,6 +302,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] = saved->dword(F::score);
     vars["score.last"] = vars["score.total"];
+    vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;
     // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
     // (the treaty is the eighth).
     race_bytes record_bytes(vars, profile_.v3_save_layout);

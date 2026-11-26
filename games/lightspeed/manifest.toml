@@ -457,6 +457,13 @@ offset = 0x659D
 count = 1
 stride = 0x87
 
+# The page that follows the status page when the cluster's goals are met (five lines).
+[[blob_table]]
+id = "status.congratulation"
+offset = 0x64A2
+count = 1
+stride = 0xFB
+
 # The cluster status page's words (from " PLANET" to the slash: NUL-separated, in the program's
 # order) and the name of the picture its four resource icons are cut from.
 [[blob_table]]

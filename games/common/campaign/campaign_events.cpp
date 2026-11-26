@@ -457,36 +457,15 @@ std::string campaign::travel_words(std::size_t index) const {
     return index < travel_text_.size() ? travel_text_[index] : std::string();
 }
 
-// The game is won when the hold has each of the four resources up to the cluster's goal (5 in the
-// first cluster, 10 in the second) and a colony site, a deposit of the fifth kind, has been mined.
-bool campaign::expedition_complete() const {
-    if (profile_.own_ending) {
-        // Hyperspeed ends the game at the colony's site once the congratulation page has been read.
-        bool read = false;
-        for (const auto p : world_.view<variables>())
-            read = read || world_.get<variables>(p).get("status.congratulated") != 0;
-        if (!read)
-            return false;
-        for (const auto e : world_.view<system_deposits>())
-            for (const auto slot : world_.get<system_deposits>(e).slots)
-                if (slot == 0x14)
-                    return true;
-        return false;
-    }
-    const int goal = current_cluster_ == 2 ? 10 : 5;
-    bool site = false;
-    for (const auto e : world_.view<system_deposits>())
-        for (const auto slot : world_.get<system_deposits>(e).slots)
-            site = site || slot == 0x14;
-    if (!site)
-        return false;
-    bool enough = false;
-    for (const auto e : world_.view<trade::ship_cargo>()) {
-        enough = true;
-        for (const auto r : world_.get<trade::ship_cargo>(e).goods.resources)
-            enough = enough && r >= goal;
-    }
-    return enough;
+// The expedition is over when the page that tells of the goals met has been read (see the status page) and the
+// ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony ship
+// meets it there.
+bool campaign::colony_ship_waits(entt::entity system) const {
+    bool read = false;
+    for (const auto p : world_.view<variables>())
+        read = read || world_.get<variables>(p).get(world_var::congratulated) != 0;
+    const auto* deposits = world_.try_get<system_deposits>(system);
+    return read && deposits && std::find(deposits->slots.begin(), deposits->slots.end(), 0x14) != deposits->slots.end();
 }
 
 } // namespace starspeed::games::common

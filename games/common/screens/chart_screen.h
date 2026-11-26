@@ -57,9 +57,6 @@ public:
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
 
-    /// Asked on each tick the chart is on top: a screen to push (the end of the game), or null.
-    /// Once that screen is gone the chart leaves too.
-    void set_end_check(std::function<std::unique_ptr<screen>()> check) { end_check_ = std::move(check); }
 
     /// Travel to the selected system: it returns the screen the journey leads to (an encounter, the
     /// system on arrival), or null with a `refusal` (shown in the bar) when the ship cannot go, or
@@ -108,7 +105,6 @@ private:
     environment env_;
     std::vector<entt::entity> systems_;
     open_system open_;
-    std::function<std::unique_ptr<screen>()> end_check_;
     travel_fn travel_, emergency_;
     mine_fn mine_;
     std::function<bool()> close_when_;
@@ -117,7 +113,6 @@ private:
     std::optional<assets> assets_;
     std::unique_ptr<cockpit_panel> panel_;
     content::palette colours_;
-    bool ended_ = false;
     std::size_t selected_ = 0;       ///< the chosen system (its index)
     std::vector<std::size_t> order_; ///< the systems nearest the ship first
     std::size_t position_ = 0;       ///< where the chosen one is in `order_`

@@ -72,6 +72,8 @@ public:
     /// The first screen: the title menu.
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
+    /// The cluster's status page, over the cockpit (null if the game's pictures for it cannot be read).
+    std::unique_ptr<ui::screen> make_status_page();
     /// The star chart of the cluster (the ship's view of it).
     std::unique_ptr<ui::screen> make_chart();
     /// The ship's translator with the race (null if the race has no talk in this cluster); `kind` is
@@ -98,6 +100,10 @@ public:
     /// The docking and then the cockpit the ship leaves the bay into.
     std::unique_ptr<ui::screen> make_arrival(entt::entity home);
 
+    /// Whether arriving at the system ends the game: the goals' page has been read and a colony site is mined there.
+    bool colony_ship_waits(entt::entity system) const;
+    /// Gives the status page its second page when every resource is at its goal and a colony is settled.
+    void congratulate_if_met(screens::status_screen::data& page);
     /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
     /// expedition went is read from the world (the resources in the hold, the score, the races
     /// whose systems are gone, the treaty with the Fel). Null if the game's files lack what it needs.
@@ -182,13 +188,11 @@ private:
     std::unique_ptr<ui::screen> make_options_menu();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
-    bool expedition_complete() const;
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int race) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
-    std::unique_ptr<ui::screen> make_status_page();
     std::shared_ptr<const game_extension> ext_;
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;

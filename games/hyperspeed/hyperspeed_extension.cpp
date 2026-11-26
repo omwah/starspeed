@@ -122,15 +122,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
         d.carried.push_back(g.status_words()[21]);
     const int divisor = cluster < g.status_divisors().size() ? g.status_divisors()[cluster] : 1;
     d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
-    // The page after this one: every resource at its goal and a colony settled.
-    if (e.colony != 0 && d.goal > 0 && std::all_of(d.found.begin(), d.found.end(), [&](int n) { return n >= d.goal; }))
-    {
-        d.congratulation = g.congratulation();
-        d.congratulated = [game = &g] {
-            for (const auto p : game->world().view<variables>())
-                game->world().get<variables>(p).values["status.congratulated"] = 1;
-        };
-    }
+    g.congratulate_if_met(d);
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &g.player_ship());
 }
 

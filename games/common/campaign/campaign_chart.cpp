@@ -207,9 +207,6 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             chart->set_assets(std::move(a));
         }
     }
-    chart->set_end_check([this]() -> std::unique_ptr<ui::screen> {
-        return expedition_complete() ? make_ending() : nullptr;
-    });
     return chart;
 }
 
@@ -386,7 +383,19 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
             d.carried.push_back(status_words_[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
+    congratulate_if_met(d);
     return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
+}
+
+void campaign::congratulate_if_met(screens::status_screen::data& page) {
+    if (page.colonies == 0 || page.goal <= 0 ||
+        !std::all_of(page.found.begin(), page.found.end(), [&](int n) { return n >= page.goal; }))
+        return;
+    page.congratulation = congratulation_;
+    page.congratulated = [this] {
+        for (const auto p : world_.view<variables>())
+            world_.get<variables>(p).values[world_var::congratulated] = 1;
+    };
 }
 
 std::string campaign::mine_from_chart(entt::entity system, int body) {
@@ -611,6 +620,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 arrival_events(journey_.to);
             if (target.race == 1)
                 visit_home();
+            if (colony_ship_waits(journey_.to))
+                if (auto last = make_ending())
+                    return last;
             if (target.race != 1)
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first

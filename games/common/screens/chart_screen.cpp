@@ -204,14 +204,8 @@ void starmap_screen::loop(screen_context& ctx, screen_action& action) {
 }
 
 screen_action starmap_screen::update(screen_context& ctx) {
-    if (ended_ || (close_when_ && close_when_()))
+    if (close_when_ && close_when_())
         return screen_action::pop();
-    if (end_check_) {
-        if (auto last = end_check_()) {
-            ended_ = true;
-            return screen_action::push(std::move(last));
-        }
-    }
     if (panel_)
         panel_->tick();
     if (status_ticks_ > 0 && --status_ticks_ == 0)

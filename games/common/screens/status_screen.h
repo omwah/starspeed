@@ -30,9 +30,9 @@ public:
         /// With nine or more races gone the names are cut to five letters and set in two columns.
         bool two_columns = false;
         int rating = 0;             ///< the performance, in hundredths
-        /// Hyperspeed: when the goals are met, a page of these lines follows the first key.
+        /// When the goals are met, a page of these lines follows the first key.
         std::vector<std::string> congratulation;
-        /// Called when the congratulation page has been read (the original then sets a flag that the colony ship follows).
+        /// Called when the congratulation page has been read (the colony ship follows from then on).
         std::function<void()> congratulated;
     };
     struct assets {
