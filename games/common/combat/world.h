@@ -32,7 +32,8 @@ struct event {
         missile_struck, ///< the missile the player was flying hit a ship (it is gone from the view)
         pod_ready,      ///< the escape pod has flown its time (value: its object)
         probe_ready,    ///< the probe has flown its time and is gone (value: its object)
-        halted          ///< the throttle is brought to nothing
+        halted,         ///< the throttle is brought to nothing
+        bumped          ///< what is being flown ran into something (the screen shakes)
     } what = kind::sound;
     int value = 0; ///< sound number, object index or damage
 };
@@ -284,6 +285,21 @@ public:
 
     /// A shot's frame: homing, whatever it hits, and the end of its life.
     void shot_step(int index);
+
+    /// A frame of one of the player's ships or craft meeting others at least its own size in kind:
+    /// one it has run into puts it back where it was. The player's ship stops dead against a large
+    /// one; otherwise what is being flown is thrown back and damaged.
+    void collide(int index);
+
+    /// A craft of the player's that has strayed too far from the ship turns back toward it.
+    void come_home(int index);
+
+    /// What is left of the throw back after a collision: frames to go, how far it moves what is
+    /// being flown each frame, and by how much that lessens.
+    struct bounce_state {
+        std::int8_t frames = 0;
+        std::array<std::int16_t, 3> step{}, fall{};
+    } bounce;
 
     /// A destroyed object is replaced by an explosion at its position.
     void explode(int victim);

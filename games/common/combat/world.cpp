@@ -59,6 +59,8 @@ void world::remove(int index) {
     const auto old_state = static_cast<std::uint16_t>(o.state() & 0x7FFF);
     const auto old_guidance = o.kind;
     o.set_state(0);
+    if (index == viewpoint)
+        bounce.frames = 0; // (a new view is not thrown about)
     if (index == viewpoint && index != 0) {
         viewpoint = 0;
         emit(event::kind::view_lost);
@@ -200,8 +202,89 @@ void world::move_all() {
         o.y = w(o.y + M::mul(level, env_.math->cos(o.heading)));
         o.z = w(o.z +
                 M::mul(static_cast<i16>(static_cast<u16>(scaled) >> 5), env_.math->sin(o.pitch)));
+        if (i == viewpoint && bounce.frames != 0) {
+            --bounce.frames;
+            o.x = w(o.x + bounce.step[0]);
+            o.y = w(o.y + bounce.step[1]);
+            o.z = w(o.z + bounce.step[2]);
+            for (std::size_t k = 0; k < 3; ++k)
+                bounce.step[k] = w(bounce.step[k] - bounce.fall[k]);
+        }
         parent = i;
     }
+}
+
+void world::collide(int index) {
+    using M = flight::flight_math;
+    auto& self = objects[static_cast<std::size_t>(index)];
+    // (A craft is made all but a point while it is checked, and given its size back after.)
+    if (index > 1)
+        self.radius = 1;
+    for (int i = 0; i < count; ++i) {
+        const auto& other = objects[static_cast<std::size_t>(i)];
+        if (i == index || other.state() == 0 || (other.owner & 0x80) || other.category == 7 ||
+            self.category > other.category)
+            continue;
+        if (!paths_cross(self, other))
+            continue;
+        if (!touches(*env_.math, *env_.trig, self, other, env_.boxes->boxes_for(other.model, env_.race),
+                     env_.hyperspeed))
+            continue;
+        self.x = self.previous_x, self.y = self.previous_y, self.z = self.previous_z;
+        const auto toward = aim_at(self, other);
+        if (index == 0 && other.hull > 0x5a) {
+            if (self.speed != 0)
+                hit_player(0x40, toward.yaw_error);
+            self.speed = 0;
+            if (index == viewpoint) {
+                emit(event::kind::halted);
+                emit(event::kind::bumped);
+                emit(event::kind::sound, 10);
+            }
+            break;
+        }
+        if (index == viewpoint && self.speed != 0) {
+            if (bounce.frames == 0) {
+                emit(event::kind::bumped);
+                emit(event::kind::sound, 10);
+                bounce.frames = static_cast<std::int8_t>(env_.frame_ticks << 1);
+                self.step = static_cast<u16>(static_cast<u16>(w(self.speed * env_.move_ticks)) >> 5);
+                // Straight back the way it came.
+                const auto heading = static_cast<u16>(self.heading + 0x8000);
+                const auto distance = static_cast<i16>(self.step);
+                const auto level = M::mul(distance, env_.math->cos(self.pitch));
+                bounce.step = {M::mul(level, env_.math->sin(heading)), M::mul(level, env_.math->cos(heading)),
+                               M::mul(distance, env_.math->sin(static_cast<u16>(self.pitch + 0x8000)))};
+                for (std::size_t k = 0; k < 3; ++k)
+                    bounce.fall[k] = w(bounce.step[k] / bounce.frames);
+                self.speed = 0;
+                self.step = 0;
+                self.damage_taken = w(self.damage_taken + (self.hull >> 1));
+                const i16 limit = w(self.hull * 2);
+                if (w(limit - self.damage_taken) == 0 || limit < self.damage_taken) {
+                    self.owner |= 0x80;
+                    self.timer = w(env_.frame_ticks >> 1);
+                    self.flash = static_cast<std::uint8_t>(env_.frame_ticks >> 1);
+                }
+            }
+            break;
+        }
+    }
+    if (index > 1)
+        self.radius = self.hull;
+}
+
+void world::come_home(int index) {
+    auto& self = objects[static_cast<std::size_t>(index)];
+    const auto& ship = objects[0];
+    constexpr int too_far = 0x4269;
+    auto size = [](i16 v) { return v < 0 ? w(-v) : v; };
+    if (size(w(self.x - ship.x)) < too_far && size(w(self.y - ship.y)) < too_far &&
+        size(w(self.z - ship.z)) < too_far)
+        return;
+    const auto a = aim_at(self, ship);
+    self.want_yaw = a.yaw_error;
+    self.want_pitch = a.pitch_error;
 }
 
 void world::retarget_nearest(int index, std::int16_t gap) {
@@ -611,11 +694,18 @@ void world::shot_step(int index) {
                     // The missile the player is flying has hit: the view goes back to the ship.
                     last_struck = viewpoint;
                     viewpoint = 0;
+                    bounce.frames = 0;
                     emit(event::kind::missile_struck);
                 }
                 other.damage_taken = w(other.damage_taken + self.damage_dealt);
                 const i16 limit = w(other.hull * 2);
-                if (w(limit - other.damage_taken) == 0 || limit < other.damage_taken) {
+                const bool gone = w(limit - other.damage_taken) == 0 || limit < other.damage_taken;
+                if (gone && i == viewpoint) {
+                    // What the player is flying blows up around the view before it goes.
+                    other.owner |= 0x80;
+                    other.timer = w(env_.frame_ticks);
+                    other.flash = static_cast<std::uint8_t>(env_.frame_ticks);
+                } else if (gone) {
                     explode(i);
                     emit(event::kind::ship_destroyed, i);
                     if (other.category != 7) {
@@ -641,6 +731,9 @@ void world::shot_step(int index) {
                         other.damage_taken =
                             w(other.damage_taken - self.damage_dealt); // armour: no damage
                     }
+                } else if (self.state() == 0x102) {
+                    explode(index); // a missile bursts on what it does not destroy
+                    stop = true;
                 }
             } else {
                 other.flash = static_cast<std::uint8_t>(-env_.frame_ticks >> 1);
@@ -658,6 +751,9 @@ void world::shot_step(int index) {
 void world::think_all() {
     for (int i = 0; i < count; ++i) {
         auto& o = objects[static_cast<std::size_t>(i)];
+        // (Every eighth beat the player's own craft see how far they have gone.)
+        if (beat != 0xFFFF && (beat & 7) == 0 && o.owner == 1 && o.category > 1 && i > 1)
+            come_home(i);
         if (o.state() == 0)
             continue;
         if (!(o.owner & 0x80)) {
@@ -676,6 +772,8 @@ void world::think_all() {
                         emit(event::kind::pod_ready, i);
                     }
                 }
+            } else if (o.owner == 1 && o.category > 2) {
+                collide(i);
             }
         } else {
             // Being destroyed: the explosion counts down and goes.

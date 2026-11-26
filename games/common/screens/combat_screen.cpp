@@ -12,6 +12,8 @@ constexpr int view_w = 320, view_h = 150;
 constexpr int screen_w = 320, screen_h = 200;
 // A ram or a beam on the ship shakes the screen for this many ticks.
 constexpr int shake_ticks = 0x1e;
+// Running into something shakes it for fewer.
+constexpr int bump_ticks = 0x14;
 constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
 constexpr int radar_x = 0xA1, radar_y = 0x7C; // the radar's field on the cockpit
 // What changes when a missile is flown: the view is the whole width and the top 114 rows, the
@@ -305,6 +307,9 @@ void combat_screen::frame() {
             break;
         case combat::event::kind::halted:
             (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target = 0;
+            break;
+        case combat::event::kind::bumped:
+            blink_.shake(bump_ticks);
             break;
         case combat::event::kind::message:
             banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
@@ -914,6 +919,7 @@ void combat_screen::fly_missile(int index) {
     // and goes on at its own speed.
     auto& m = world_.objects[static_cast<std::size_t>(index)];
     world_.viewpoint = index;
+    world_.bounce.frames = 0;
     missile_attitude_.heading = m.heading, missile_attitude_.pitch = m.pitch,
     missile_attitude_.roll = m.roll;
     missile_attitude_.orientation =
@@ -927,6 +933,7 @@ void combat_screen::fly_missile(int index) {
 void combat_screen::leave_missile() {
     // Back to the ship, whose throttle is where its speed is.
     world_.viewpoint = 0;
+    world_.bounce.frames = 0;
     fire_ready_ = false;
     throttle_.target = world_.objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
