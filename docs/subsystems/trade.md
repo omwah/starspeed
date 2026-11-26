@@ -66,8 +66,9 @@ and the model through the same random sessions, from the real price rows, and co
 the totals, slot counts, holdings and fuel after every step (about 29,000 steps, 430 accepted deals).
 Changing the acceptance rule, a slot limit or the fuel refill each makes it fail.
 
-## Not modelled yet
+## What trading leaves behind
 
-* The original's **conditions for which races the player may trade with** (the player must have met
-  them) and the flags it sets as a side effect of trading.
-* The bonus the original gives for data casings at the end of a mission.
+A race is traded with from a talk, so the conversation decides who will deal. Opening the trade page marks
+the race's record, and the page's values view steps through the races so marked (and those a conversation
+has told of). A visit to the home base also adds a data casing for every fifty days away, at most fifteen
+(`home_refit`).
