@@ -162,6 +162,9 @@ private:
     bool values_of_resources_ = false;
     void open_values(bool of_resources);
     void step_values(int by);
+    /// The keys' cursor one entry up or down a list of `count`; the list scrolls to keep it among the rows shown.
+    void walk_list(int by, int count);
+    void follow_cursor();
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int hover_left_ = -1, hover_right_ = -1;

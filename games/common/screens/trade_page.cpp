@@ -409,6 +409,22 @@ void original_trade_screen::open_values(bool of_resources) {
     values_of_resources_ = of_resources;
 }
 
+void original_trade_screen::walk_list(int by, int count) {
+    if (cursor_ + by < 0 || cursor_ + by >= count)
+        return;
+    cursor_ += by;
+    keyed_ = true;
+    follow_cursor();
+}
+
+void original_trade_screen::follow_cursor() {
+    auto& offset = right_ ? right_offset_ : left_offset_;
+    if (cursor_ < offset)
+        offset = cursor_;
+    if (cursor_ >= offset + list_rows)
+        offset = cursor_ - list_rows + 1;
+}
+
 void original_trade_screen::step_values(int by) {
     if (viewing_ && !shown_.empty())
         viewing_ = (*viewing_ + shown_.size() + static_cast<std::size_t>(by + static_cast<int>(shown_.size()))) % shown_.size();
@@ -584,18 +600,13 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     if (ctx.input.pressed("ui.right"))
         right_ = true, cursor_ = 0, keyed_ = true;
     if (ctx.input.pressed("ui.up") && cursor_ > 0)
-        --cursor_, keyed_ = true;
+        walk_list(-1, static_cast<int>(items.size()));
     if (ctx.input.pressed("ui.down") && cursor_ + 1 < static_cast<int>(items.size()))
-        ++cursor_, keyed_ = true;
+        walk_list(1, static_cast<int>(items.size()));
     if (!items.empty())
         cursor_ = std::clamp(cursor_, 0, static_cast<int>(items.size()) - 1);
-    auto& offset = right_ ? right_offset_ : left_offset_;
-    if (keyed_) { // (the list follows the keys' cursor; the pointer scrolls it by its arrows)
-        if (cursor_ < offset)
-            offset = cursor_;
-        if (cursor_ >= offset + list_rows)
-            offset = cursor_ - list_rows + 1;
-    }
+    if (keyed_) // (the list follows the keys' cursor; the pointer scrolls it by its arrows)
+        follow_cursor();
     if (ctx.input.pressed("trade.accept"))
         return press(0);
     if (ctx.input.pressed("trade.cancel"))

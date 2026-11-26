@@ -491,14 +491,15 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
     if (trade_ui_) {
         if (!trade_page_)
             trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
-        // The races the ship has traded with (the original marks a race as it opens the page).
-        auto& met = world_.get<variables>(player).values;
-        met["trade.met." + std::to_string(row)] = 1;
+        // The races whose values the ship knows: those it has traded with (the original marks a race's record as
+        // the page opens), and those a conversation has told it of.
+        constexpr unsigned values_known = 12; // the byte of a race's record that says so
+        world_.get<variables>(player).values[race_field(race, values_known)] = 1;
         auto known = [this, player]() {
             std::vector<screens::original_trade_screen::known_race> out;
             const auto& vars = world_.get<variables>(player).values;
             for (std::size_t i = 0; i < prices_.size(); ++i) {
-                const auto at = vars.find("trade.met." + std::to_string(i));
+                const auto at = vars.find(race_field(static_cast<int>(i) + 2, values_known));
                 if (at != vars.end() && at->second != 0)
                     out.push_back({static_cast<int>(i), screens::race_name(strings_, static_cast<int>(i) + 2), prices_[i]});
             }
