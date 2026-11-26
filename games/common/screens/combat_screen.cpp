@@ -58,7 +58,6 @@ constexpr int ticks_per_skip = 7;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
-constexpr int mouse_step = 0x100; // the original turns 1/256 of a turn for each pixel of motion
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
@@ -184,6 +183,25 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     choose_next_target();
 }
 
+void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates& rates) {
+    if (!rates.yaw && !rates.pitch && !rates.roll)
+        return;
+    flight::turn(look, *assets_.math, rates);
+    turned_yaw_ += static_cast<std::int16_t>(rates.yaw);
+    turned_pitch_ += static_cast<std::int16_t>(rates.pitch);
+    turned_roll_ += static_cast<std::int16_t>(rates.roll);
+}
+
+void combat_screen::steer_by_mouse() {
+    const int dx = mouse_dx_, dy = mouse_dy_;
+    mouse_dx_ = mouse_dy_ = 0;
+    if (world_.held)
+        return; // (a beam holds what is flown as it is)
+    turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
+               flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
+                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control));
+}
+
 void combat_screen::apply_engines() {
     const int power = ship_.power_capacity();
     if (power == engines_)
@@ -215,6 +233,7 @@ void combat_screen::frame() {
     refresh_lights();
     if (target_ >= 0)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+    steer_by_mouse();
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
     // heading from the turns. (The ship, when not flown, goes on at the speed it has.)
     {
@@ -628,21 +647,17 @@ screen_action combat_screen::update(screen_context& ctx) {
         // Giving the missile up: it is gone, and goes back in the store.
         if (flown >= 2 && in.pressed("flight.missile_return") && world_.give_up(flown))
             ++missiles_;
-        // The mouse turns the ship: one step of turn per pixel it moved.
-        add(rates.yaw, in.pointer_dx() * mouse_step);
-        add(rates.pitch, -in.pointer_dy() * mouse_step);
+        // The mouse turns the ship at the next game frame (see `steer_by_mouse`).
+        mouse_dx_ += in.pointer_dx();
+        mouse_dy_ += in.pointer_dy();
+        mouse_rolls_ = in.down("flight.mouse_roll");
         if (in.down("flight.alt") && in.pressed("flight.airplane"))
             *assets_.airplane_control = !*assets_.airplane_control;
         if (*assets_.airplane_control)
             rates.pitch = static_cast<std::uint16_t>(0 - rates.pitch);
         if (world_.held)
             rates = {}; // (a beam holds what is flown as it is)
-        if (rates.yaw || rates.pitch || rates.roll) {
-            flight::turn(steered, *assets_.math, rates);
-            turned_yaw_ += static_cast<std::int16_t>(rates.yaw);
-            turned_pitch_ += static_cast<std::int16_t>(rates.pitch);
-            turned_roll_ += static_cast<std::int16_t>(rates.roll);
-        }
+        turn_flown(steered, rates);
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.

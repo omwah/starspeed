@@ -24,6 +24,11 @@ struct turn_rates {
     std::uint16_t yaw = 0, pitch = 0, roll = 0;
 };
 
+/// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks
+/// for 0x100 of turn, held to `most` (what the thing flown can turn); a frame gets a share of that for each
+/// of its `ticks`. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round.
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane);
+
 /// Reads heading, pitch and roll back from the ship's matrix.
 void read_angles(attitude& ship, const flight_math& math);
 

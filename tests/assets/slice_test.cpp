@@ -2479,6 +2479,16 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     // The ship's top speed is what its engines give.
     const auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     EXPECT_EQ(fight->world().objects[0].top_speed, fight->ship().power_capacity());
+    // A long sweep of the mouse turns the ship no further in a frame than a share of what it can turn.
+    const int heading = fight->world().objects[0].heading;
+    session.feed({input::input_event::kind::pointer, {}, false, 10, 100});
+    ASSERT_TRUE(session.tick());
+    session.feed({input::input_event::kind::pointer, {}, false, 300, 100});
+    for (int i = 0; i < 40; ++i)
+        ASSERT_TRUE(session.tick());
+    const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - heading));
+    EXPECT_GT(turned, 0x100);
+    EXPECT_LE(turned, 0x440); // (two frames' shares at the most: the sweeps may fall in different frames)
     // The engine room opens over the cockpit, in a fight as well, and gives the cockpit back.
     session.tap("key:e");
     EXPECT_NE(dynamic_cast<games::screens::engine_room_screen*>(session.screens().top()), nullptr);

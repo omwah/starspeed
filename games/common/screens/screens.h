@@ -511,6 +511,10 @@ private:
     void fire_turret();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
+    /// The turns asked for are made (and remembered for the stars).
+    void turn_flown(flight::attitude& look, const flight::turn_rates& rates);
+    /// A game frame's turn by what the mouse has moved since the last.
+    void steer_by_mouse();
     int engines_ = -1; ///< what `apply_engines` last gave
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
@@ -572,6 +576,7 @@ private:
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     int mouse_dx_ = 0, mouse_dy_ = 0;
+    bool mouse_rolls_ = false; ///< the mouse's second button is held
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::object& o) const;

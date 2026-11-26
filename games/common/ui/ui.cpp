@@ -54,6 +54,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.escape_pod", {"key:escape"}, "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one)", 1},
         {"flight.spindrive", {"key:s"}, "Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components)", 1},
         {"flight.engine_room", {"key:e"}, "Fight: the engine room (from the ship or its turret)", 1},
+        {"flight.mouse_roll", {"mouse:right"}, "Fight: hold to roll with the mouse's sideways motion instead of turning", 1},
         {"flight.airplane", {"key:a"}, "Fight: with Alt held, turn the up and down steering round (airplane control)", 1},
         {"flight.jettison", {"key:j"}, "Fight: give up the components an enemy demands", 1},
         {"flight.throttle_full", {"key:+"}, "Fight: full throttle (also Shift with throttle up)", 1},

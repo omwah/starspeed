@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "games/common/flight/attitude.h"
 
 #include <cstdlib>
@@ -113,6 +114,20 @@ matrix multiply(const matrix& a, const matrix& b) {
         }
     }
     return out;
+}
+
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane) {
+    const auto share = [&](int steps) {
+        const int asked = std::clamp(steps, -127, 127) * 0x100;
+        return static_cast<std::uint16_t>(std::clamp<int>(asked, -static_cast<std::int16_t>(most), most) / ticks);
+    };
+    turn_rates rates;
+    if (roll)
+        rates.roll = share(-dx);
+    else
+        rates.yaw = share(dx);
+    rates.pitch = share(airplane ? dy : -dy);
+    return rates;
 }
 
 void turn(attitude& ship, const flight_math& math, const turn_rates& rates) {
