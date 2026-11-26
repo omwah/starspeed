@@ -207,8 +207,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             // the chart's information page. One with a race is met (its page).
             a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
                 auto& info = world_.get<star_system_info>(system);
-                if (info.race != 0 && info.trailer[3] == 0)
-                    return nullptr;
+                if (info.race == 1 || (info.race != 0 && info.trailer[3] == 0))
+                    return nullptr; // (nothing answers at the ship's own home)
                 info.trailer[2] = 1; // (surveyed)
                 auto chart = make_chart();
                 if (auto* map = dynamic_cast<screens::starmap_screen*>(chart.get()))
@@ -220,9 +220,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             // while no enemy is out). Leaving it brings the ship back to its cockpit; "Fight" opens
             // hostilities with the system's defenders.
             a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
-                const auto& info = world_.get<star_system_info>(system);
+                auto& info = world_.get<star_system_info>(system);
                 if (info.race < 2)
                     return nullptr;
+                // The contact is noted on the system.
+                if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
+                    state->bytes[34] = 0xFF;
+                    if (profile_.contact_makes_colony)
+                        info.trailer[5] = 2;
+                }
                 const int race = info.race, level = info.kind == 2 ? 0 : 1;
                 auto contact = make_conversation(race, info.kind);
                 if (!contact)

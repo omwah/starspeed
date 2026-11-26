@@ -213,6 +213,20 @@ bool combat_screen::drive_trap_springs() {
     return true;
 }
 
+// The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
+// otherwise what it found is said.
+void combat_screen::probe_arrives() {
+    if (assets_.probe_chart)
+        probe_chart_ = assets_.probe_chart();
+    if (!probe_chart_ && assets_.probe_system && world_.phase == 0)
+        probe_next_ = assets_.probe_system();
+    if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
+        if (auto line = assets_.probe_reply(); !line.empty()) {
+            banner_ = std::move(line);
+            banner_clock_ = banner_seconds * 15;
+        }
+}
+
 void combat_screen::apply_engines() {
     const int power = ship_.power_capacity();
     if (power == engines_)
@@ -302,16 +316,7 @@ void combat_screen::frame() {
             missile_throttle_.target = 0xaa;
             break;
         case combat::event::kind::probe_ready:
-            // The probe's time is up: a system in reach opens; otherwise what it found is said.
-            if (assets_.probe_chart)
-                probe_chart_ = assets_.probe_chart();
-            if (!probe_chart_ && assets_.probe_system)
-                probe_next_ = assets_.probe_system();
-            if (!probe_chart_ && !probe_next_ && assets_.probe_reply)
-                if (auto line = assets_.probe_reply(); !line.empty()) {
-                    banner_ = std::move(line);
-                    banner_clock_ = banner_seconds * 15;
-                }
+            probe_arrives();
             break;
         case combat::event::kind::view_lost:
             leave_missile();
