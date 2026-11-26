@@ -242,7 +242,7 @@ private:
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
-    std::unique_ptr<ui::screen> make_trade(int race);
+    std::unique_ptr<ui::screen> make_trade(int race, std::span<const std::uint8_t> special = {});
     std::unique_ptr<ui::screen> make_ship_view();
     std::unique_ptr<ui::screen> make_flight();
 
@@ -333,6 +333,8 @@ private:
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
     founded_system gift_base_;         ///< what the Stentors' gift makes of it
+    std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
+    bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
     emptied_system emptied_;           ///< what a system a race gives up is left as
     std::map<std::string, std::string> abandoned_names_; ///< by race: the name a talk gives the system it empties
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)

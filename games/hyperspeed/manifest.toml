@@ -938,6 +938,37 @@ offset = 0x90F8
 count = 1
 stride = 0x20
 
+# What some talks trade at, and how one of them draws a race's prices afresh.
+[[blob_table]]
+id = "trade.special.athdal"
+offset = 0x884A
+count = 1
+stride = 23
+
+[[blob_table]]
+id = "trade.special.dacian"
+offset = 0x8936
+count = 1
+stride = 46
+
+[[blob_table]]
+id = "trade.special.collector"
+offset = 0x8E26
+count = 1
+stride = 46
+
+[[blob_table]]
+id = "trade.reshuffle.items"
+offset = 0x8A1A
+count = 1
+stride = 10
+
+[[blob_table]]
+id = "trade.reshuffle.prices"
+offset = 0x8A26
+count = 1
+stride = 8
+
 [[blob_table]]
 id = "world.emptied_mark"
 offset = 0x7F7A

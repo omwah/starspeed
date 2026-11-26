@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/error.h"
+#include "core/rng.h"
 
 #include <array>
 #include <cstdint>
@@ -41,6 +42,16 @@ struct price_row {
     /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices.
     static core::result<price_row> from_bytes(std::span<const std::uint8_t> row);
 };
+
+/// A talk's special offer: the race's row with its first bytes (the sell prices, or the whole row) replaced.
+price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes);
+
+/// A race's prices drawn afresh, as one of its talks does: of the ten items of `items` one is bought dearly and the
+/// others plainly; the race sells fuel's neighbour (`reshuffle_standing_item`) and one other of the ten at a
+/// price drawn from `prices` (eight of them).
+inline constexpr int reshuffle_standing_item = 18, reshuffle_dear = 4;
+void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
+                      core::rng& rng);
 
 /// What the player owns.
 struct holdings {

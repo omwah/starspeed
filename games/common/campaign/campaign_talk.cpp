@@ -343,6 +343,27 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 vars["score.last"] = vars["score.total"];
                 return nullptr;
             }
+            if (action == "gift_resources") { // (one of each, into the hold)
+                sync(true);
+                for (const auto p : world_.view<player_tag>()) {
+                    auto& cargo = world_.get_or_emplace<trade::ship_cargo>(p, trade::ship_cargo{starting_goods_, trade::full_fuel});
+                    for (auto& held : cargo.goods.resources)
+                        ++held;
+                }
+                sync(false);
+                return nullptr;
+            }
+            if (action.starts_with("reshuffle_prices:")) {
+                const auto row = static_cast<std::size_t>(std::atoi(action.c_str() + 17));
+                if (!prices_reshuffled_ && row < prices_.size()) {
+                    trade::reshuffle_prices(prices_[row], trade_tables_["reshuffle.items"],
+                                            trade_tables_["reshuffle.prices"], rng_);
+                    prices_reshuffled_ = action.ends_with(":once");
+                }
+                return nullptr;
+            }
+            if (action.starts_with("trade_special:"))
+                return make_trade(race, trade_tables_["special." + action.substr(14)]);
             if (action.starts_with("trade"))
                 return make_trade(race);
             return nullptr;
@@ -449,12 +470,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     return talk;
 }
 
-std::unique_ptr<ui::screen> campaign::make_trade(int race) {
+std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::uint8_t> special) {
     // A race's price row is indexed by its number less 2 (the first alien race is number 2).
     const int row = race - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
         return nullptr;
-    const auto& prices = prices_[static_cast<std::size_t>(row)];
+    const auto prices = trade::with_special_prices(prices_[static_cast<std::size_t>(row)], special);
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });

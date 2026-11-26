@@ -477,6 +477,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             emptied_.name = parts[0];
     }
+    for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
+        if (const auto* table = blob(("trade." + name).c_str()); table && !table->empty())
+            trade_tables_[name].assign((*table)[0].begin(), (*table)[0].end());
     for (const std::string race : {"acari", "zeveult"})
         if (const auto* name = blob(("world.abandoned_name." + race).c_str()); name && !name->empty()) {
             const auto parts = split_strings((*name)[0]);

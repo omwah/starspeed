@@ -2101,8 +2101,7 @@
     }
    ],
    "actions": [
-    "undecoded:s96",
-    "trade"
+    "trade_special:collector"
    ]
   },
   "s97": {

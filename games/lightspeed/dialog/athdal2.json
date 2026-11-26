@@ -719,7 +719,7 @@
     }
    ],
    "actions": [
-    "undecoded:s94"
+    "gift_resources"
    ]
   },
   "s95": {
@@ -2487,8 +2487,7 @@
     }
    ],
    "actions": [
-    "undecoded:s97",
-    "trade"
+    "trade_special:athdal"
    ]
   },
   "s98": {
