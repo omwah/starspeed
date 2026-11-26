@@ -1,5 +1,6 @@
 #include "platform/codes.h"
 
+#include <array>
 #include <cctype>
 
 namespace starspeed::platform {
@@ -13,6 +14,16 @@ input::input_code make_code(std::string_view device, std::string_view name) {
                    : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     return out;
+}
+
+std::string_view pad_button_name(int n) {
+    static constexpr std::array<std::string_view, 26> names = {
+        "south",       "east",       "west",        "north",       "back",          "guide",
+        "start",       "left_stick", "right_stick", "left_shoulder", "right_shoulder", "dpad_up",
+        "dpad_down",   "dpad_left",  "dpad_right",  "misc1",       "paddle1",       "paddle2",
+        "paddle3",     "paddle4",    "touchpad",    "misc2",       "misc3",         "misc4",
+        "misc5",       "misc6"};
+    return n >= 0 && static_cast<std::size_t>(n) < names.size() ? names[static_cast<std::size_t>(n)] : std::string_view();
 }
 
 } // namespace starspeed::platform

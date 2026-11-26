@@ -15,6 +15,10 @@ namespace starspeed::platform {
 using core::errc;
 using core::fail;
 
+// (`pad_button_name` counts the buttons as SDL does.)
+static_assert(SDL_GAMEPAD_BUTTON_SOUTH == 0 && SDL_GAMEPAD_BUTTON_LEFT_SHOULDER == 9 && SDL_GAMEPAD_BUTTON_DPAD_UP == 11 &&
+              SDL_GAMEPAD_BUTTON_TOUCHPAD == 20);
+
 struct sdl_platform::impl {
     SDL_Window* window = nullptr;
     SDL_Renderer* renderer = nullptr;
@@ -185,8 +189,7 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
-            if (const char* name = SDL_GetGamepadStringForButton(
-                    static_cast<SDL_GamepadButton>(e.gbutton.button))) {
+            if (const auto name = pad_button_name(e.gbutton.button); !name.empty()) {
                 out.push_back({input_event::kind::button, make_code("pad", name),
                                e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN, 0, 0});
             }
