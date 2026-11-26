@@ -526,10 +526,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
         });
     }
-    // Each race has its own tune (the effect numbered 28 plus the race's number), and the first
-    // effect stops it when the conversation is left.
-    constexpr int race_tune_base = 28, stop_tune = 1;
-    talk->set_tunes(race_tune_base + race, stop_tune);
+    // Each race has its own tune, and the first effect stops it when the conversation is left.
+    constexpr int stop_tune = 1;
+    talk->set_tunes(profile_.talk_tune(race), stop_tune);
     if (auto translator = make_translator(key, kind)) {
         // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
         // offer FIGHT.)

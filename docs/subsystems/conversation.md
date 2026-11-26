@@ -69,3 +69,9 @@ bounds.
 
 - Hyperspeed's Zeveult, asked in the fourth cluster for a second order when no race is left to pick, end the
   talk; the original loops for ever there.
+
+## Tunes
+
+Each race's talk has its own tune (`game_profile::talk_tune`): the sound numbered 28 plus the race's number,
+except that the later game has races 21 to 26 in another order. Leaving the talk stops it.
+

@@ -38,6 +38,7 @@ public:
         std::shared_ptr<const formats::pan_file> closing_scene; ///< (none for most endings)
         ending_page page;
         int variant = 0; ///< 0..2 as `ending_variant`
+        int first_cue = 0x2F; ///< the scene's sound; the rest of the ending's follow it
         bool signed_colour_steps = false; ///< (the second game's gradients divide with the sign)
         std::array<fade_group, 13> groups{};
         std::shared_ptr<const flight::flight_math> math;

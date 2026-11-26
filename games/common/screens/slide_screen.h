@@ -4,6 +4,7 @@
 #include "games/common/ui/screen.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace starspeed::games::screens {
@@ -21,6 +22,9 @@ public:
     /// `first_hold` is how long the first picture stays: Hyperspeed's does not hold longer (121).
     explicit slide_screen(std::vector<std::shared_ptr<const content::image>> pictures, int first_hold = default_first_hold);
 
+    /// A sound to start as the show begins (Hyperspeed's opening tune, which goes on after it).
+    void play_first(int cue) { first_cue_ = cue; }
+
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
 
@@ -35,6 +39,7 @@ private:
     std::size_t palette_ = 0; ///< the picture whose colours are loaded
     int first_hold_;          ///< display frames the first picture is held
     int frame_ = 0;           ///< display frames since the first picture appeared
+    std::optional<int> first_cue_;
     bool finished_ = false;
 };
 

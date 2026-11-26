@@ -22,6 +22,8 @@
 #include <fstream>
 #include <gtest/gtest.h>
 
+#include "menu_helpers.h"
+
 #include "games/common/world/world_fields.h"
 
 namespace fs = std::filesystem;
@@ -203,6 +205,7 @@ TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "hs_aliens");
     session.tap("key:return"); // the first of the six: the Broodmasters
+    starspeed::testing::leave_menu(session);
     ASSERT_EQ(session.screens().size(), 2u);
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     for (int i = 0; i < 200; ++i)
@@ -309,6 +312,7 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "hs_load_dialog");
     session.tap("key:return"); // the file from the list
+    starspeed::testing::leave_menu(session);
     ASSERT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }

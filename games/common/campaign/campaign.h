@@ -172,6 +172,8 @@ public:
     std::filesystem::path save_file_named(const std::string& name) const;
     /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
     /// put there and the dialog closes; without, the dialog is replaced by it.
+    /// Has `menu` left as the game's first menu is for a game.
+    void set_menu_departure(screens::cockpit_menu_screen& menu) const;
     std::unique_ptr<ui::screen> make_file_dialog(bool saving,
                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();

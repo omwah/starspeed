@@ -492,15 +492,20 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     items.push_back({(*words)[3], true});
     items.push_back({(*words)[4], fights});
     items.push_back({(*words)[5], ship_assets_.has_value()});
+    auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), (*words)[0], std::move(items),
-        [this](std::size_t i) -> ui::screen_action {
+        [this, self](std::size_t i) -> ui::screen_action {
             switch (i) {
-            case 0: return ui::screen_action::push(begin_new_game(1));
-            case 1: return ui::screen_action::push(begin_new_game(2));
+            case 0: return (*self)->leave_for(ui::screen_action::push(begin_new_game(1)));
+            case 1: return (*self)->leave_for(ui::screen_action::push(begin_new_game(2)));
             case 2: {
-                auto dialog = make_file_dialog(false);
-                return dialog ? ui::screen_action::push(std::move(dialog)) : ui::screen_action::none();
+                auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
+                auto dialog = make_file_dialog(false, sink);
+                if (!dialog)
+                    return ui::screen_action::none();
+                (*self)->leave_for_what_comes(std::move(sink));
+                return ui::screen_action::push(std::move(dialog));
             }
             case 3: {
                 auto picker = make_alien_menu();
@@ -513,7 +518,13 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
             }
         });
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
+    *self = menu.get();
+    set_menu_departure(*menu);
     return menu;
+}
+
+void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
+    menu.set_departure({profile_.menu_departure_cue, profile_.menu_star_rush, flight_math_.get()});
 }
 
 // Practice combat's second menu: which alien to fight (the first cluster's six races).

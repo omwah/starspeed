@@ -54,6 +54,20 @@ public:
         doors_ = std::move(doors);
         door_tick_ = tick;
     }
+    /// How the menu is left for a game: the sound heard, and whether the stars first rush past the
+    /// empty view (they are fast for a while, then slow to a stop).
+    struct departure {
+        int cue = 0;
+        bool star_rush = false;
+        const flight::flight_math* math = nullptr;
+    };
+    void set_departure(departure d) { departure_ = d; }
+    /// Does `action`, which starts a game, once the menu has been left.
+    screen_action leave_for(screen_action action);
+    /// Leaves for the screen that appears in `sink` (a saved game, taken in a dialog over the menu).
+    void leave_for_what_comes(std::shared_ptr<std::unique_ptr<screen>> sink) { sink_ = std::move(sink); }
+    /// Whether the menu is on its way to a game (one chosen, or one just read from a saved game).
+    bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -71,6 +85,13 @@ private:
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;
     int door_tick_ = 0;
+    departure departure_;
+    std::shared_ptr<std::unique_ptr<screen>> sink_;
+    screen_action after_;    ///< what to do once the stars have stopped
+    bool departing_ = false; ///< `after_` waits to be started
+    int rush_frame_ = -1;    ///< frames of the rush so far, or -1
+    int rush_ticks_ = 0;
+    core::msc_lcg rng_;
 };
 
 } // namespace starspeed::games::screens

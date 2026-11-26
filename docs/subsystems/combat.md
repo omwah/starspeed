@@ -345,6 +345,12 @@ pages of credits (`credits_screen`), and then comes the first menu. A key during
 that is playing: the stream of stars (the title follows), the title (the menu follows) or the bay; one during
 the cockpit's part ends the credits as their first page comes up.
 
+**Leaving the first menu.** Starting a new game or loading one from the first menu of the first game empties
+the view, and the stars rush past with a sound for about three seconds before the game begins
+(`cockpit_menu_screen::departure`). The later game goes straight to the game; there the tune that began with
+the company logos plays through the opening and the menus and stops as a game is started. The ending's sounds
+are numbered from a first one that differs between the games (`game_profile::ending_cue`).
+
 ## Flying a kamikaze or a fighter
 
 A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the

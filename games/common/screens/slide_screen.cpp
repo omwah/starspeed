@@ -2,6 +2,8 @@
 
 #include "games/common/ui/ui.h"
 
+#include <utility>
+
 namespace starspeed::games::screens {
 
 slide_screen::slide_screen(std::vector<std::shared_ptr<const content::image>> pictures, int first_hold)
@@ -10,6 +12,8 @@ slide_screen::slide_screen(std::vector<std::shared_ptr<const content::image>> pi
 }
 
 ui::screen_action slide_screen::update(ui::screen_context& ctx) {
+    if (first_cue_)
+        ctx.play(*std::exchange(first_cue_, std::nullopt));
     if (finished_ || ctx.input.any_pressed()) {
         finished_ = true;
         return ui::screen_action::pop();

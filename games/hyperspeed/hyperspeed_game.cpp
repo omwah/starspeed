@@ -226,7 +226,11 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
             return nullptr;
         pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
     }
-    return std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
+    auto show = std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
+    // The opening's tune starts with the logos and goes on until a game is started from the menu.
+    constexpr int opening_tune = 2;
+    show->play_first(opening_tune);
+    return show;
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_title_animation() {
@@ -433,12 +437,16 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
     std::vector<screens::cockpit_menu_screen::item> items;
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
+    auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             auto fight = campaign_->make_practice(static_cast<int>(i) + 2);
-            return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
+            return fight ? (*self)->leave_for(ui::screen_action::replace(std::move(fight)))
+                         : ui::screen_action::none();
         });
     menu->set_back(ui::screen_action::pop());
+    *self = menu.get();
+    campaign_->set_menu_departure(*menu);
     return menu;
 }
 
@@ -450,14 +458,18 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
     std::vector<screens::cockpit_menu_screen::item> items;
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
+    auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             // (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
             constexpr int cluster_of_choice[] = {1, 2, 4, 3};
             auto chart = campaign_->begin_new_game(i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
-            return chart ? ui::screen_action::replace(std::move(chart)) : ui::screen_action::none();
+            return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
+                         : ui::screen_action::none();
         });
     menu->set_back(ui::screen_action::pop());
+    *self = menu.get();
+    campaign_->set_menu_departure(*menu);
     return menu;
 }
 
@@ -478,22 +490,31 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         items[0].enabled = campaign_ && pages_.size() > 7;
     if (items.size() >= 2)
         items[1].enabled = campaign_ != nullptr;
-    return std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this](std::size_t i) -> ui::screen_action {
+    auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = make_ship_view())
                     return ui::screen_action::push(std::move(view));
-            if (i == 1)
-                if (auto dialog = campaign_->make_file_dialog(false))
+            if (i == 1) {
+                auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
+                if (auto dialog = campaign_->make_file_dialog(false, sink)) {
+                    (*self)->leave_for_what_comes(std::move(sink));
                     return ui::screen_action::push(std::move(dialog));
+                }
+            }
             if (i == 0)
-                if (auto menu = make_cluster_menu())
-                    return ui::screen_action::push(std::move(menu));
+                if (auto picker = make_cluster_menu())
+                    return ui::screen_action::push(std::move(picker));
             if (i == 2)
-                if (auto menu = make_alien_menu())
-                    return ui::screen_action::push(std::move(menu));
+                if (auto picker = make_alien_menu())
+                    return ui::screen_action::push(std::move(picker));
             return ui::screen_action::none();
         });
+    *self = menu.get();
+    if (campaign_)
+        campaign_->set_menu_departure(*menu);
+    return menu;
 }
 
 } // namespace starspeed::games::hyperspeed

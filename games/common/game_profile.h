@@ -29,6 +29,18 @@ struct game_profile {
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
     bool own_door_colours = false;      ///< the doors of the bay bring their own colours
     bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
+    bool later_tune_order = false;      ///< races 21 to 26 have their conversation tunes in another order
+    /// The ending's first sound: the four of the scene, the three of the outcomes and the page's follow it.
+    int ending_cue = 0x2F;
+    /// What is heard as a game is started from the first menu, and whether the stars rush past first.
+    int menu_departure_cue = 5;
+    bool menu_star_rush = true;
+    /// A race's conversation tune.
+    int talk_tune(int race) const {
+        if (later_tune_order && race >= 21 && race <= 26)
+            return race == 26 ? 49 : 29 + race;
+        return 28 + race;
+    }
     int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, heard from the ship and from a craft
     /// The sounds of the arrival at the home base: the bay's, its other turn, the bay's doors as they begin to
     /// open and once they are open.
@@ -54,6 +66,10 @@ struct game_profile {
         p.ship_hum = 0x45, p.craft_hum = 0x44;
         p.bay_cue = 0x46, p.bay_turn_cue = 0x47, p.doors_cue = 0x48, p.doors_open_cue = 0x49;
         p.reads_new_text = false;
+        p.later_tune_order = true;
+        p.ending_cue = 0x3B;
+        p.menu_departure_cue = 1;
+        p.menu_star_rush = false;
         p.contact_makes_colony = false;
         p.conquest_exceptions = true;
         return p;

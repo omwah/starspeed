@@ -24,6 +24,7 @@
 #include "games/lightspeed/lightspeed_sound.h"
 #include "games/common/campaign/races.h"
 #include "import/manifest.h"
+#include "menu_helpers.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -78,6 +79,7 @@ namespace {
 /// A new game opens in the cockpit with its opening fight; these tests are about the chart after it,
 /// so they take the fight's place with the chart (the stack the same as the menu leaves it).
 void into_chart(games::session& session, games::common::campaign& game) {
+    starspeed::testing::leave_menu(session);
     session.screens().pop();
     session.screens().push(game.make_chart());
 }
@@ -1729,6 +1731,7 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     ASSERT_EQ(session.screens().size(), 2u);
     auto& world = game.value()->world();
     // The Fel's home: find the first system of race 5.
@@ -2011,6 +2014,7 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     const auto home = world.get<games::location>(player).system;
@@ -2076,6 +2080,7 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     entt::entity site = entt::null;
@@ -2125,6 +2130,7 @@ TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     entt::entity site = entt::null;
@@ -2198,6 +2204,7 @@ TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     // An empty system with a deposit not yet mined.
@@ -2296,6 +2303,7 @@ TEST(lightspeed_slice, the_information_page_shows_the_star_then_the_planets) {
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto in_file_order = games::systems_in_file_order(world);
     const auto first = in_file_order.front();
@@ -2431,6 +2439,8 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
     session.tap("key:space");  // a key, and it begins again
     EXPECT_EQ(dialog->typed(), "");
     session.tap("key:return"); // the file chosen from the list
+    session.tick();
+    starspeed::testing::leave_menu(session);
     EXPECT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
 }
@@ -2448,6 +2458,7 @@ TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_a
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
+    starspeed::testing::leave_menu(session);
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     const auto here = world.get<games::location>(player).system;
