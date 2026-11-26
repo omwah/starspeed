@@ -2296,5 +2296,13 @@
   "s7": {
    "end": true
   }
- }
+ },
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:16"
+   ]
+  }
+ ]
 }

@@ -33,9 +33,9 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             vars[name] = drawn % n;
             continue;
         }
-        if (name == "score.gain") {
-            // How far the player's score has moved on since the last conversation.
-            vars[name] = vars["score.total"] - vars["score.last"];
+        if (name == "score.gain" || name == "score.gain.jot") {
+            // How far the player's score has moved on since it was last marked (the Jot keep a mark of their own).
+            vars[name] = vars["score.total"] - vars[name == "score.gain" ? "score.last" : "jot.last_contact"];
             continue;
         }
         if (name == "system.row") {
@@ -314,6 +314,20 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                     vars["race.22.f0e"] = found;
                 return nullptr;
             }
+            if (action.starts_with("pick_next_system:")) { // (the races it may be of are joined by '+')
+                std::vector<int> wanted;
+                for (std::size_t at = 17; at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
+                    wanted.push_back(std::atoi(action.c_str() + at));
+                std::vector<dialog::seen_system> seen;
+                for (const auto e : systems_in_file_order(world_)) {
+                    const auto& s = world_.get<star_system_info>(e);
+                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                }
+                const int found = dialog::next_target_system(seen, static_cast<int>(vars["race.22.f11"]), wanted);
+                if (found >= 0)
+                    vars["race.22.f11"] = vars["race.22.f0e"] = found;
+                return nullptr;
+            }
             if (action.starts_with("pick_other_race:")) { // (drawn once in a talk; the races' places are joined by '+')
                 if (vars["zor_talk.found"] != 0)
                     return nullptr;
@@ -353,8 +367,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 pick_named_race(vars);
                 return nullptr;
             }
-            if (action == "mark_score") {
-                vars["score.last"] = vars["score.total"];
+            if (action == "mark_score" || action == "mark_score:jot") {
+                vars[action == "mark_score" ? "score.last" : "jot.last_contact"] = vars["score.total"];
                 return nullptr;
             }
             if (action == "found_didin_colony") {
@@ -468,6 +482,19 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             const auto& v = world_.get<variables>(player).values;
             const auto at = v.find("race.22.f0e");
             return at == v.end() ? std::string() : screens::race_name(strings_, static_cast<int>(at->second));
+        });
+    }
+    if (current_cluster_ == 4 && race == 22) {
+        // Here it is a system they send the ship to, and they name it.
+        talk->set_insert([this, player](int node) {
+            if (node != 3 && node != 13 && node != 15)
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find("race.22.f0e");
+            const auto systems = systems_in_file_order(world_);
+            if (at == v.end() || at->second < 0 || static_cast<std::size_t>(at->second) >= systems.size())
+                return std::string();
+            return world_.get<star_system_info>(systems[static_cast<std::size_t>(at->second)]).name;
         });
     }
     if (!it->second->insert_race.empty()) {

@@ -5210,6 +5210,12 @@
     {
      "target": "s14"
     }
+   ],
+   "on_enter": [
+    {
+     "var": "race.29.f0d",
+     "set": 1
+    }
    ]
   },
   "s97_one": {
@@ -6333,5 +6339,13 @@
   "14": "race.29.order_target",
   "17": "race.29.order_target",
   "18": "race.29.order_target"
- }
+ },
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:27"
+   ]
+  }
+ ]
 }

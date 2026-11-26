@@ -2,7 +2,8 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "monad3.bin",
  "on_start": [
-  "race_events"
+  "race_events",
+  "mark_score"
  ],
  "start": [
   {
@@ -23,9 +24,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": "<",
-     "value": 1
+     "var": "score.gain",
+     "op": "<=",
+     "value": 1500
     }
    ],
    "state": "s4"
@@ -48,9 +49,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": ">=",
-     "value": 1
+     "var": "score.gain",
+     "op": ">",
+     "value": 1500
     }
    ],
    "state": "s3"
@@ -7233,9 +7234,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": "<",
-     "value": 1
+     "var": "score.gain",
+     "op": "<=",
+     "value": 1500
     }
    ],
    "effects": [
@@ -7267,9 +7268,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": ">=",
-     "value": 1
+     "var": "score.gain",
+     "op": ">",
+     "value": 1500
     }
    ],
    "effects": [
@@ -7355,6 +7356,12 @@
  ],
  "on_end": [
   {
+   "when": [],
+   "actions": [
+    "settle:14"
+   ]
+  },
+  {
    "when": [
     {
      "var": "hs_monad_talk.a",
@@ -7387,6 +7394,7 @@
   }
  ],
  "world_inputs": [
-  "ship.away"
+  "ship.away",
+  "score.gain"
  ]
 }

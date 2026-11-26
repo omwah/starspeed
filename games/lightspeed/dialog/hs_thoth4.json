@@ -8,7 +8,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": "<",
      "value": 1
     }
@@ -18,7 +18,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -38,7 +38,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -58,7 +58,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -78,7 +78,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -404,7 +404,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s12"
+     "target": "s12_pick"
     },
     {
      "target": "s13"
@@ -442,13 +442,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s12",
-     "effects": [
-      {
-       "var": "race.22.f11",
-       "set": 0
-      }
-     ]
+     "target": "s12_pick"
     },
     {
      "target": "s13"
@@ -1034,17 +1028,28 @@
      "target": "s1"
     }
    ]
+  },
+  "s12_pick": {
+   "switch": [
+    {
+     "target": "s12"
+    }
+   ],
+   "actions": [
+    "pick_next_system:29+30"
+   ]
   }
  },
  "world_inputs": [
   "systems.free.25",
+  "systems.free.29+30",
   "systems.free.29"
  ],
  "init": [
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": "<",
      "value": 1
     }
@@ -1067,7 +1072,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -1100,7 +1105,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -1133,7 +1138,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -1166,7 +1171,7 @@
   {
    "when": [
     {
-     "var": "systems.free.29",
+     "var": "systems.free.29+30",
      "op": ">=",
      "value": 1
     },
@@ -1233,6 +1238,12 @@
      "var": "thoth_talk.c",
      "set": 0
     }
+   ]
+  },
+  {
+   "when": [],
+   "actions": [
+    "settle:20"
    ]
   }
  ]

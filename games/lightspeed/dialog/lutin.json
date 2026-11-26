@@ -329,5 +329,16 @@
   "s13": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.6.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }

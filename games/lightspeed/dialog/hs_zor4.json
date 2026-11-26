@@ -1075,5 +1075,13 @@
  },
  "insert_race": {
   "14": "zor_talk.named_race"
- }
+ },
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:23"
+   ]
+  }
+ ]
 }

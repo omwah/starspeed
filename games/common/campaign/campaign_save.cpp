@@ -131,6 +131,14 @@ struct loose_field {
     unsigned address;
     unsigned bytes;
 };
+/// The scores a saved game keeps from the last talk with a race that goes by how far the score has moved since: the
+/// Fel's, the Jot's and the Monad's.
+constexpr std::pair<formats::original_save::field, const char*> score_marks[] = {
+    {formats::original_save::long_h, "fel.last_contact"},
+    {formats::original_save::long_a, "jot.last_contact"},
+    {formats::original_save::long_i, "score.last"},
+};
+
 constexpr loose_field loose_fields[] = {
     {formats::original_save::byte_a, 0x0, 1}, {formats::original_save::byte_b, 0x0, 1},
     {formats::original_save::byte_c, 0x0, 1}, {formats::original_save::byte_d, 0x0, 1},
@@ -147,8 +155,8 @@ std::vector<std::size_t> kept_blocks(std::uint16_t version) {
     using F = formats::original_save;
     std::vector<std::size_t> kept = {F::engine_class, F::unknown_d, F::unknown_g, F::triple,  F::words_14,
                                      F::kind_group,   F::hold_a,    F::hold_b,    F::hold_c,  F::hold_d,
-                                     F::hold_e,       F::long_a,    F::long_b,    F::long_d,  F::word_e,
-                                     F::long_f,       F::word_g,    F::long_h,    F::long_i};
+                                     F::hold_e,       F::long_b,    F::long_d,    F::word_e,  F::long_f,
+                                     F::word_g};
     if (version == 3)
         for (std::size_t p = 0; p < 5; ++p) // (every other one of the extra blocks is the installations', used here)
             kept.push_back(F::field_count + 2 * p);
@@ -247,7 +255,6 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
                     saved.blocks[l.field].bytes[i] = static_cast<std::uint8_t>(record_bytes.get(l.address + i));
         put(F::word_e, {0xFFFF});
         put(F::word_g, {0xFFFF});
-        put(F::long_h, {0xFF9C, 0xFFFF});
         if (!hs) {
             for (std::size_t k = 0; k < 5; ++k) {
                 auto& b = saved.blocks[F::hold_a + k].bytes;
@@ -275,6 +282,8 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             }
         }
     }
+    for (const auto& [field, name] : score_marks)
+        formats::set_sav_dword(saved, field, static_cast<std::uint32_t>(vars[name]));
     for (const auto b : kept_blocks(saved.version))
         for (std::size_t i = 0; i < saved.blocks[b].bytes.size(); ++i)
             if (const auto it = vars.find(kept_byte(b, i)); it != vars.end())
@@ -337,7 +346,8 @@ campaign::import_original_save(const std::filesystem::path& file) {
     // (What the ship has scored since it last added up is added now: here the score is one number.)
     vars["score.total"] = static_cast<std::int64_t>(saved->dword(F::score)) +
                           static_cast<std::int16_t>(saved->word(F::score_pending));
-    vars["score.last"] = vars["score.total"];
+    for (const auto& [field, name] : score_marks)
+        vars[name] = static_cast<std::int32_t>(saved->dword(field));
     for (const auto b : kept_blocks(saved->version))
         for (std::size_t i = 0; i < saved->blocks[b].bytes.size(); ++i)
             vars[kept_byte(b, i)] = saved->blocks[b].bytes[i];

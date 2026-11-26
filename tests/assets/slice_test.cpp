@@ -1497,6 +1497,8 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put] = 23;             // scored since it was last added up
         if (f == F::triple)
             file[file.size() - put + 2] = 41;         // something this game has no use for
+        if (f == F::long_a)
+            file[file.size() - put] = 55;             // the score at the last talk with the Jot
     }
     (void)blocks_at;
     const fs::path sav = save_dir / "TEST.SAV";
@@ -1553,6 +1555,8 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_EQ(parsed->dword(F::score), 123u);
         EXPECT_EQ(parsed->word(F::score_pending), 0);
         EXPECT_EQ(parsed->word(F::triple, 1), 41);
+        EXPECT_EQ(parsed->dword(F::long_a), 55u);
+        EXPECT_EQ(game.value()->world().get<games::variables>(player).values["jot.last_contact"], 55);
         game.value()->world().get<games::trade::ship_cargo>(player).fuel = 1;
         auto again_chart = game.value()->import_original_save(out);
         ASSERT_TRUE(again_chart) << again_chart.error().message;
@@ -1778,6 +1782,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     ASSERT_TRUE(fel != entt::null);
     const auto player = *world.view<games::player_tag>().begin();
     auto& vars = world.get<games::variables>(player).values;
+    EXPECT_EQ(vars["fel.last_contact"], -100) << "as a new game of the original has it";
     vars["score.total"] = 60;
     auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
     ASSERT_NE(chart, nullptr);

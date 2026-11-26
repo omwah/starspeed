@@ -2,7 +2,8 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "monad2.bin",
  "on_start": [
-  "race_events"
+  "race_events",
+  "mark_score"
  ],
  "start": [
   {
@@ -23,9 +24,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": "<",
-     "value": 1
+     "var": "score.gain",
+     "op": "<=",
+     "value": 1500
     }
    ],
    "state": "s4"
@@ -48,9 +49,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": ">=",
-     "value": 1
+     "var": "score.gain",
+     "op": ">",
+     "value": 1500
     }
    ],
    "state": "s3"
@@ -2451,9 +2452,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": "<",
-     "value": 1
+     "var": "score.gain",
+     "op": "<=",
+     "value": 1500
     }
    ],
    "effects": [
@@ -2485,9 +2486,9 @@
      "value": 1
     },
     {
-     "var": "hs_score_high",
-     "op": ">=",
-     "value": 1
+     "var": "score.gain",
+     "op": ">",
+     "value": 1500
     }
    ],
    "effects": [
@@ -2569,9 +2570,24 @@
      "add": 1
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.3.f10",
+     "set": 1
+    }
+   ]
   }
  ],
  "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:14"
+   ]
+  },
   {
    "when": [
     {
@@ -2603,5 +2619,8 @@
     "event:4"
    ]
   }
+ ],
+ "world_inputs": [
+  "score.gain"
  ]
 }

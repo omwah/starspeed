@@ -9656,5 +9656,13 @@
  ],
  "world_inputs": [
   "systems.free.10"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:10"
+   ]
+  }
  ]
 }

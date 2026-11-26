@@ -409,7 +409,13 @@
      "target": "s9"
     }
    ],
-   "remember": true
+   "remember": true,
+   "on_enter": [
+    {
+     "var": "race.23.f0d",
+     "set": 1
+    }
+   ]
   },
   "s10": {
    "node": 9,

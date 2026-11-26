@@ -2452,12 +2452,27 @@
      "add": 1
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.3.f10",
+     "set": 1
+    }
+   ]
   }
  ],
  "world_inputs": [
   "score.gain"
  ],
  "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:14"
+   ]
+  },
   {
    "when": [
     {
@@ -2498,12 +2513,6 @@
    ],
    "actions": [
     "event:4"
-   ]
-  },
-  {
-   "when": [],
-   "actions": [
-    "settle:14"
    ]
   }
  ]

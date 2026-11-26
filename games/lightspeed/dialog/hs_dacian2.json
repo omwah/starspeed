@@ -1055,6 +1055,10 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.12.treaty",
+     "set": 1
     }
    ]
   },
@@ -3063,5 +3067,13 @@
  "world_inputs": [
   "systems.free.12",
   "systems.free.2"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:10"
+   ]
+  }
  ]
 }

@@ -62,6 +62,20 @@ inline int draw_other_race(const std::vector<seen_system>& systems, const std::v
     return -1;
 }
 
+/// The system the Thoth of Hyperspeed's fourth cluster send the ship to: the first after the system numbered `last`
+/// (going round the cluster) that is free and of one of the races in `wanted`. -1 if the cluster has none such.
+inline int next_target_system(const std::vector<seen_system>& systems, int last, const std::vector<int>& wanted) {
+    const int count = static_cast<int>(systems.size());
+    int k = last;
+    for (int i = 0; i < count; ++i) {
+        k = k + 1 >= count || k + 1 < 0 ? 0 : k + 1;
+        const auto& s = systems[static_cast<std::size_t>(k)];
+        if (s.free && std::find(wanted.begin(), wanted.end(), s.race) != wanted.end())
+            return k;
+    }
+    return -1;
+}
+
 /// The race the Thoth of the third cluster send the ship after: systems are drawn until one is
 /// free, marked 2, and of a race they will name. -1 if the cluster has none such.
 inline int draw_scout_target(const std::vector<seen_system>& systems, const std::function<unsigned()>& next) {
@@ -234,10 +248,11 @@ struct derived_var {
 };
 
 /// Assignments made before the first state is chosen: when every condition holds, the effects
-/// apply.
+/// apply, and the actions run.
 struct init_rule {
     std::vector<condition> when;
     std::vector<effect> effects;
+    std::vector<std::string> actions;
 };
 
 /// Run once when the conversation ends: when the conditions hold, the effects apply and the actions

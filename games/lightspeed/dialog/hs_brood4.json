@@ -3302,5 +3302,13 @@
  ],
  "world_inputs": [
   "systems.free.29"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:0"
+   ]
+  }
  ]
 }

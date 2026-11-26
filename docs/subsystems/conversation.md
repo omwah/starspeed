@@ -31,13 +31,15 @@ the original on a test harness. Each was compared with the original over about 2
 The model grew a few features for them, all described in the JSON:
 
 - `start`, `init` and `on_end` rules. The first state and the start-up assignments are decided from the
-  values as given, then applied; `on_end` rules run once when the conversation finishes.
+  values as given, then applied (an `init` rule may also name actions); `on_end` rules run once when the
+  conversation finishes.
 - Conditions can compare a variable with a number or with another variable (`other`), and can test bits
   (`mask`).
 - `derived` variables (an integer band of another value), `node_var` / `music_var` (the node or tune
   follows a variable) and `clamp` effects (a standing is kept within its range).
 - `world_inputs`: counts the game takes over the cluster's systems (`systems.free.A+B`) and the score
-  gained since the last conversation (`score.gain`).
+  gained since it was last marked (`score.gain`, marked by the action `mark_score`; the Jot keep their own,
+  `score.gain.jot` and `mark_score:jot`). A saved game of the original holds these marks, and the Fel's.
 
 ## Hyperspeed
 
@@ -50,16 +52,15 @@ original in the same way.
 The actions of a graph act on the world when the conversation reaches them, as the original's do
 (`campaign_talk.cpp`): the events `event:N` (the Balathide's broken and mended controls, a race's systems
 given up, the ship carried to another system, a new colony...), gifts of components, resources or a part of
-the ship, a system left empty or settled, trading (at the race's own or special prices), the colony ship that
+the ship, a system left empty or settled, the world the ship is sent to next, trading (at the race's own or special prices), the colony ship that
 ends the game, and the race names the text speaks of. What a talk changes in the ship's tank, hold, spares,
-missiles and pods reaches the ship. When it is over the race counts as met and its standing is held within its
+missiles and pods reaches the ship. As most talks end, what the ship has done to the race since its counters were
+last settled is added to the race's record (`settle:N`). When it is over the race counts as met and its standing is held within its
 bounds.
 
 ## Deviations and gaps
 
 - Where a standing is clamped before the first state is chosen, only the clamp itself is modelled, not the
   clamped value inside the start-state test.
-- Lightspeed's Didin graph starts at its second menu when `didin.known` is set, and nothing in the game sets it
-  yet.
 - Hyperspeed's Zeveult, asked in the fourth cluster for a second order when no race is left to pick, end the
   talk; the original loops for ever there.

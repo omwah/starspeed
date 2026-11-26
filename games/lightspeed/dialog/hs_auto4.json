@@ -2652,5 +2652,40 @@
     }
    ]
   }
+ ],
+ "on_end": [
+  {
+   "when": [
+    {
+     "var": "race.10.circuit_chosen",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.5.f0d",
+     "set": 1
+    },
+    {
+     "var": "race.8.f0d",
+     "set": 1
+    },
+    {
+     "var": "race.14.f0d",
+     "set": 1
+    },
+    {
+     "var": "race.10.f11",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [],
+   "actions": [
+    "settle:8"
+   ]
+  }
  ]
 }

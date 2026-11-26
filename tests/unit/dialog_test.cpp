@@ -420,3 +420,29 @@ TEST(colony, finished_installations_serve_the_ship_after_the_first_call) {
     EXPECT_EQ(later["hs_spare.1.9"], 15); // one for each fifty days away, fifteen at most
     EXPECT_EQ(later["time.since_home"], 0);
 }
+
+TEST(conversation_runner, runs_the_actions_of_the_start_up_rules_that_hold) {
+    auto c = parse_conversation(nlohmann::json::parse(R"({"bin": "x.bin",
+        "start": [{"state": "a"}],
+        "init": [{"when": [{"var": "standing", "op": ">=", "value": 2}], "actions": ["mark"]}],
+        "states": {"a": {"node": 0, "choices": [{"target": "$end"}]}}})"));
+    ASSERT_TRUE(c) << c.error().message;
+    for (const int standing : {1, 2}) {
+        std::map<std::string, std::int64_t> vars{{"standing", standing}};
+        std::vector<std::string> actions;
+        conversation_runner r(*c, vars, [&](const std::string& a, auto&) { actions.push_back(a); });
+        EXPECT_EQ(actions.size(), standing >= 2 ? 1u : 0u) << standing;
+    }
+}
+
+TEST(next_target_system, goes_round_the_cluster_from_the_last_one_named) {
+    using starspeed::games::dialog::next_target_system;
+    const std::vector<starspeed::games::dialog::seen_system> systems{
+        {29, true, 0}, {5, true, 0}, {30, false, 0}, {30, true, 0}};
+    EXPECT_EQ(next_target_system(systems, 0, {29, 30}), 3); // (the third is taken)
+    EXPECT_EQ(next_target_system(systems, 3, {29, 30}), 0);
+    EXPECT_EQ(next_target_system(systems, -56, {29, 30}), 0);
+    EXPECT_EQ(next_target_system(systems, 0, {29}), 0);     // round to itself
+    EXPECT_EQ(next_target_system(systems, 0, {7}), -1);
+    EXPECT_EQ(next_target_system({}, 0, {29}), -1);
+}

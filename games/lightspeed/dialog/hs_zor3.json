@@ -378,6 +378,14 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "race.25.treaty",
+     "set": 1
+    },
+    {
+     "var": "race.25.sacrificed",
+     "set": 1
     }
    ],
    "remember": true
@@ -1052,5 +1060,13 @@
  ],
  "insert_race": {
   "15": "zor_talk.named_race"
- }
+ },
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:23"
+   ]
+  }
+ ]
 }

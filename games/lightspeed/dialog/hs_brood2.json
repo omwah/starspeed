@@ -4147,5 +4147,13 @@
  "world_inputs": [
   "systems.free.13+3+8",
   "systems.free.17+15+10"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:0"
+   ]
+  }
  ]
 }

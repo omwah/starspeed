@@ -1114,5 +1114,16 @@
     }
    ]
   }
- }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.7.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ]
 }

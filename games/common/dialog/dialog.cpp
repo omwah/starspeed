@@ -325,6 +325,12 @@ core::result<conversation> parse_conversation(const json& doc) {
             if (!fx)
                 return std::unexpected(fx.error());
             r.effects = std::move(*fx);
+            if (ij.contains("actions")) {
+                auto a = parse_strings(ij["actions"], "an init rule's 'actions'");
+                if (!a)
+                    return std::unexpected(a.error());
+                r.actions = std::move(*a);
+            }
             c.init.push_back(std::move(r));
         }
     }
@@ -542,9 +548,11 @@ conversation_runner::conversation_runner(const conversation& c,
         if (matches(r.when))
             due.push_back(&r);
     }
-    for (const auto* r : due)
+    for (const auto* r : due) {
         for (const auto& e : r->effects)
             apply(e, *variables_);
+        run_actions(r->actions);
+    }
     refresh_derived();
     if (first)
         enter(*first);

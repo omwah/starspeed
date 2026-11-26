@@ -8,7 +8,7 @@
   {
    "when": [
     {
-     "var": "didin.known",
+     "var": "systems.met",
      "op": "!=",
      "value": 0
     }
@@ -402,5 +402,19 @@
   "s15": {
    "end": true
   }
- }
+ },
+ "init": [
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "race.4.contacts",
+     "add": 1
+    }
+   ]
+  }
+ ],
+ "world_inputs": [
+  "systems.met"
+ ]
 }

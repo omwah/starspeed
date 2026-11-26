@@ -2488,6 +2488,113 @@
      "add": 1
     }
    ]
+  },
+  {
+   "when": [],
+   "effects": [
+    {
+     "var": "moonchi_talk.a",
+     "set": 0
+    },
+    {
+     "var": "moonchi_talk.b",
+     "set": 0
+    }
+   ]
+  }
+ ],
+ "on_end": [
+  {
+   "effects": [
+    {
+     "var": "race.27.f10",
+     "set": 0
+    },
+    {
+     "var": "race.27.f11",
+     "set": 0
+    },
+    {
+     "var": "race.27.f12",
+     "set": 0
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "moonchi_talk.a",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.27.f0f",
+     "add": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "moonchi_talk.a",
+     "op": "!=",
+     "value": 0
+    },
+    {
+     "var": "race.27.f0f",
+     "mask": 1,
+     "op": "==",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.27.f12",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "moonchi_talk.a",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.27.f10",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "moonchi_talk.b",
+     "op": "!=",
+     "value": 0
+    }
+   ],
+   "effects": [
+    {
+     "var": "race.27.f11",
+     "set": 1
+    },
+    {
+     "var": "race.27.f12",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [],
+   "actions": [
+    "settle:25"
+   ]
   }
  ]
 }
