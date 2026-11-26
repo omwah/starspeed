@@ -66,6 +66,16 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
     // The button (marked or not), the value marker and the lists' scroll bar are cut from the same sheet.
     button_ = slice(*assets_.sheet, 41, 63, 34, 18);
     marked_button_ = slice(*assets_.sheet, 41, 82, 34, 18);
+    // (the mark blinks as the lists' does: inside the button the one colour turns into the other and back)
+    blinked_button_ = marked_button_;
+    for (int y = 1; y < 16 && y < blinked_button_.height; ++y)
+        for (int x = 1; x < 32 && x < blinked_button_.width; ++x) {
+            auto& p = blinked_button_.pixels[static_cast<std::size_t>(y * blinked_button_.width + x)];
+            if (p == box_colour)
+                p = box_alternate_colour;
+            else if (p == box_alternate_colour)
+                p = box_colour;
+        }
     marker_ = slice(*assets_.sheet, 42, 53, 12, 7);
     bar_ = slice(*assets_.sheet, 78, 50, 9, 104);
 }
@@ -165,6 +175,24 @@ void trade_page::draw_table(render::renderer& r, const state& s) const {
     r.line(v, {text_colour, render::color_op::replace}, 0x9c, 0xb, 0x9c, 0x72);
 }
 
+void trade_page::draw_mark(render::renderer& r, const cut& at, bool alternate) const {
+    const auto v = whole_screen();
+    const render::pen box{static_cast<std::uint8_t>(alternate ? box_alternate_colour : box_colour), render::color_op::replace};
+    const int x0 = at.x0 - 1, y0 = at.y0 - 1, x1 = at.x0 + 0x13, y1 = at.y0 + 0x10;
+    r.line(v, box, x0, y0, x0, y1);
+    r.line(v, box, x0, y1, x1, y1);
+    r.line(v, box, x1, y1, x1, y0);
+    r.line(v, box, x1, y0, x0, y0);
+}
+
+void trade_page::draw_caption(render::renderer& r, const std::string& caption) const {
+    if (caption.empty())
+        return;
+    render::text_style st;
+    st.fg = text_colour;
+    r.draw_text(whole_screen(), assets_.label_font, st, (0x13a - r.text_width(assets_.label_font, caption)) / 2, 0x7f, caption);
+}
+
 void trade_page::draw_resources(render::renderer& r, const state& s) const {
     const auto v = whole_screen();
     const render::pen black{0, render::color_op::replace};
@@ -173,7 +201,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     r.fill_rect(v, {0x16, render::color_op::replace}, {1, 0x8c, 0x13a, 0x3a}); // (the panel under the buttons, cleared)
     for (std::size_t i = 0; i < 4 && i < assets_.buttons.size() && i < assets_.resource_labels.size(); ++i) {
         const auto& b = assets_.buttons[i];
-        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, button_);
+        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, static_cast<int>(i) == s.selected_button ? marked(s) : button_);
         render::text_style st;
         st.fg = shadow_colour;
         r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24 + 1, b.area.y0 + 4 + 1, assets_.resource_labels[i]);
@@ -223,6 +251,13 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     };
     table(assets_.offer_resource_slots, s.session->offered(trade::category::resources));
     table(assets_.request_resource_slots, s.session->requested(trade::category::resources));
+    // The mark on the entry the pointer (or the keys) rests on, at its click area, and the name of what is there.
+    for (const int area : {s.hovered_left >= 0 && s.hovered_left < 4 ? 6 + s.hovered_left : -1,
+                           s.hovered_right >= 0 && s.hovered_right < 4 ? 10 + s.hovered_right : -1})
+        if (area >= 0 && static_cast<std::size_t>(area) < assets_.resource_hits.size())
+            draw_mark(r, assets_.resource_hits[static_cast<std::size_t>(area)].area, s.box_alternate);
+    if (s.hovered_left >= 0 || s.hovered_right >= 0)
+        draw_caption(r, s.caption);
 }
 
 void trade_page::draw_values(render::renderer& r, const state& s) const {
@@ -240,7 +275,8 @@ void trade_page::draw_values(render::renderer& r, const state& s) const {
     r.fill_rect(v, {0x16, render::color_op::replace}, {1, 0x8c, 0x13a, 0x3a});
     for (int i = 0; i < 3 && static_cast<std::size_t>(i) < assets_.buttons.size(); ++i) {
         const auto& b = assets_.buttons[static_cast<std::size_t>(i)];
-        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, button_);
+        // (the first button is marked when the view comes up)
+        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, i == std::max(s.selected_button, 0) ? marked(s) : button_);
         const int word = resources && i == 2 ? 3 : i;
         const auto& label = assets_.value_labels[static_cast<std::size_t>(word)];
         render::text_style st;
@@ -249,8 +285,6 @@ void trade_page::draw_values(render::renderer& r, const state& s) const {
         st.fg = button_text_colour;
         r.draw_text(v, assets_.button_font, st, b.area.x0 + 0x24, b.area.y0 + 4, label);
     }
-    // (the first button is the marked one)
-    r.draw_sprite(v, assets_.buttons[0].area.x0 - 1, assets_.buttons[0].area.y0 - 1, marked_button_);
     // 2ebc: the inner part
     r.fill_rect(v, black, {0x42, 0xc, 0xb2, 0x65});
     r.line(v, line, 0x9c, 0x18, 0x9c, 100);
@@ -310,7 +344,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     const int count = s.deals_in_resources ? 6 : 5;
     for (int i = 0; i < count && i < static_cast<int>(assets_.buttons.size()); ++i) {
         const auto& b = assets_.buttons[static_cast<std::size_t>(i)];
-        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, button_);
+        r.draw_sprite(v, b.area.x0 - 1, b.area.y0 - 1, i == s.selected_button ? marked(s) : button_);
         const auto& label = assets_.labels[static_cast<std::size_t>(mode * 6 + i)];
         render::text_style st;
         st.fg = shadow_colour;
@@ -331,31 +365,11 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     draw_value_bar(r, s, trade::category::components);
     draw_table(r, s);
     // The mark on the row the pointer (or the keys) rests on, and the name of what is there.
-    const auto left = left_items(*s.session);
-    if (s.hovered_left >= 0 && s.hovered_left < list_rows) {
-        const auto& slot = assets_.left_slots[static_cast<std::size_t>(s.hovered_left)];
-        const render::pen box{static_cast<std::uint8_t>(s.box_alternate ? box_alternate_colour : box_colour), render::color_op::replace};
-        const int x0 = slot.x0 - 1, y0 = slot.y0 - 1, x1 = slot.x0 + 0x13, y1 = slot.y0 + 0x10;
-        r.line(v, box, x0, y0, x0, y1);
-        r.line(v, box, x0, y1, x1, y1);
-        r.line(v, box, x1, y1, x1, y0);
-        r.line(v, box, x1, y0, x0, y0);
-    }
-    if (s.hovered_right >= 0 && s.hovered_right < list_rows) {
-        const auto& slot = assets_.right_slots[static_cast<std::size_t>(s.hovered_right)];
-        const render::pen box{static_cast<std::uint8_t>(s.box_alternate ? box_alternate_colour : box_colour), render::color_op::replace};
-        const int x0 = slot.x0 - 1, y0 = slot.y0 - 1, x1 = slot.x0 + 0x13, y1 = slot.y0 + 0x10;
-        r.line(v, box, x0, y0, x0, y1);
-        r.line(v, box, x0, y1, x1, y1);
-        r.line(v, box, x1, y1, x1, y0);
-        r.line(v, box, x1, y0, x0, y0);
-    }
-    if (!s.caption.empty()) {
-        render::text_style cs;
-        cs.fg = text_colour;
-        r.draw_text(v, assets_.label_font, cs, (0x13a - r.text_width(assets_.label_font, s.caption)) / 2, 0x7f, s.caption);
-    }
-    (void)left;
+    if (s.hovered_left >= 0 && s.hovered_left < list_rows)
+        draw_mark(r, assets_.left_slots[static_cast<std::size_t>(s.hovered_left)], s.box_alternate);
+    if (s.hovered_right >= 0 && s.hovered_right < list_rows)
+        draw_mark(r, assets_.right_slots[static_cast<std::size_t>(s.hovered_right)], s.box_alternate);
+    draw_caption(r, s.caption);
 }
 
 } // namespace starspeed::games::screens
@@ -381,6 +395,7 @@ bool deals_in_resources(const trade::price_row& p) {
 } // namespace
 
 void original_trade_screen::open_values(bool of_resources) {
+    marked_ = -1; // (the view comes up with its first button marked)
     shown_ = known_ ? known_() : std::vector<known_race>{};
     std::erase_if(shown_, [&](const known_race& k) { return of_resources && !deals_in_resources(k.prices); });
     std::ranges::sort(shown_, {}, &known_race::row);
@@ -473,6 +488,7 @@ ui::screen_action original_trade_screen::press(int button) {
         if (d.accepted) {
             cargo_->goods = session_.committed();
             cargo_->fuel = session_.fuel_level();
+            left_offset_ = right_offset_ = 0;
             if (on_deal_)
                 on_deal_(d);
         }
@@ -480,6 +496,7 @@ ui::screen_action original_trade_screen::press(int button) {
     }
     case 1:
         session_.cancel(kind);
+        left_offset_ = right_offset_ = 0; // (the lists come up from the top again)
         break;
     case 4:
         if (!resources_ && !resources_too)
@@ -519,10 +536,32 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                                       : row_at(page_->data().right_slots, px, py);
     if (moved)
         keyed_ = false;
+    // The button the pointer reaches stays marked until it reaches another, a scroll arrow or an entry of a list;
+    // the entry last reached is marked again when no button is.
+    if (!keyed_ && moved) {
+        const int on = button_at(px, py);
+        const bool on_left = trade_page::row_filled(static_cast<int>(left.size()), resources_ ? 0 : left_offset_, hover_left_);
+        const bool on_right = trade_page::row_filled(static_cast<int>(right.size()), resources_ ? 0 : right_offset_, hover_right_);
+        bool on_arrow = false;
+        for (std::size_t k = 6; !resources_ && k < 10 && k < page_->data().buttons.size(); ++k) {
+            const auto& arrow = page_->data().buttons[k].area;
+            on_arrow = on_arrow || (arrow.x0 < px && px < arrow.x1 && arrow.y0 < py && py < arrow.y1);
+        }
+        if (on >= 0)
+            marked_ = on;
+        else if (on_left || on_right)
+            marked_ = -1, rest_left_ = on_left ? hover_left_ : -1, rest_right_ = on_left ? -1 : hover_right_;
+        else if (on_arrow)
+            marked_ = -1;
+    } else if (keyed_) {
+        marked_ = -1;
+    }
     if (--box_wait_ <= 0)
         box_alternate_ = !box_alternate_, box_wait_ = 13;
 
     if (viewing_) {
+        if (const int on = button_at(px, py); on >= 0) // (the view's button under the pointer is marked at once)
+            marked_ = on;
         if (ctx.input.pressed("ui.back"))
             viewing_.reset();
         else if (ctx.input.pressed("ui.right") || ctx.input.pressed("ui.down"))
@@ -551,10 +590,12 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
     if (!items.empty())
         cursor_ = std::clamp(cursor_, 0, static_cast<int>(items.size()) - 1);
     auto& offset = right_ ? right_offset_ : left_offset_;
-    if (cursor_ < offset)
-        offset = cursor_;
-    if (cursor_ >= offset + list_rows)
-        offset = cursor_ - list_rows + 1;
+    if (keyed_) { // (the list follows the keys' cursor; the pointer scrolls it by its arrows)
+        if (cursor_ < offset)
+            offset = cursor_;
+        if (cursor_ >= offset + list_rows)
+            offset = cursor_ - list_rows + 1;
+    }
     if (ctx.input.pressed("trade.accept"))
         return press(0);
     if (ctx.input.pressed("trade.cancel"))
@@ -605,6 +646,7 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     st.session = &session_;
     st.resources = resources_;
     st.box_alternate = box_alternate_;
+    st.selected_button = marked_;
     st.race_name = race_;
     const auto& prices = session_.prices();
     for (int i = trade::first_resource; i < trade::item_count; ++i)
@@ -612,8 +654,8 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
                                 prices.buys[static_cast<std::size_t>(i)] != 0;
     st.left_offset = left_offset_;
     st.right_offset = right_offset_;
-    const auto left = trade_page::left_items(session_);
-    const auto right = trade_page::right_items(session_);
+    const auto left = resources_ ? trade_page::resource_items(session_, false) : trade_page::left_items(session_);
+    const auto right = resources_ ? trade_page::resource_items(session_, true) : trade_page::right_items(session_);
     int shown_item = -1;
     if (keyed_) {
         const auto& list = right_ ? right : left;
@@ -622,15 +664,17 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
             (right_ ? st.hovered_right : st.hovered_left) = cursor_ - offset;
             shown_item = list[static_cast<std::size_t>(cursor_)];
         }
-    } else if (hover_left_ >= 0 && left_offset_ + hover_left_ < static_cast<int>(left.size())) {
-        st.hovered_left = hover_left_;
-        shown_item = left[static_cast<std::size_t>(left_offset_ + hover_left_)];
-    } else if (hover_right_ >= 0 && right_offset_ + hover_right_ < static_cast<int>(right.size())) {
-        st.hovered_right = hover_right_;
-        shown_item = right[static_cast<std::size_t>(right_offset_ + hover_right_)];
+    } else if (marked_ < 0 && rest_left_ >= 0 && left_offset_ + rest_left_ < static_cast<int>(left.size())) {
+        st.hovered_left = rest_left_;
+        shown_item = left[static_cast<std::size_t>(left_offset_ + rest_left_)];
+    } else if (marked_ < 0 && rest_right_ >= 0 && right_offset_ + rest_right_ < static_cast<int>(right.size())) {
+        st.hovered_right = rest_right_;
+        shown_item = right[static_cast<std::size_t>(right_offset_ + rest_right_)];
     }
     if (shown_item >= 0 && static_cast<std::size_t>(shown_item) < page_->data().item_names.size())
         st.caption = page_->data().item_names[static_cast<std::size_t>(shown_item)];
+    if (viewing_) // (no entry of the lists is marked under the values view)
+        st.hovered_left = st.hovered_right = -1;
     if (viewing_ && *viewing_ < shown_.size())
         st.values = trade_page::values_view{shown_[*viewing_].name, &shown_[*viewing_].prices, values_of_resources_};
     page_->draw(ctx.renderer, st);

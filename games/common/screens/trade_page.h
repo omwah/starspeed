@@ -109,12 +109,15 @@ public:
 private:
     assets assets_;
     std::vector<content::image> pictures_;
-    content::image button_, marked_button_, marker_, bar_;
+    content::image button_, marked_button_, blinked_button_, marker_, bar_;
+    const content::image& marked(const state& s) const { return s.box_alternate ? blinked_button_ : marked_button_; }
     void draw_lists(render::renderer& r, const state& s) const;
     void draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
     void draw_resources(render::renderer& r, const state& s) const;
     void draw_values(render::renderer& r, const state& s) const;
     void draw_table(render::renderer& r, const state& s) const;
+    void draw_mark(render::renderer& r, const cut& at, bool alternate) const;
+    void draw_caption(render::renderer& r, const std::string& caption) const;
 };
 
 /// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
@@ -162,6 +165,8 @@ private:
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
     int hover_left_ = -1, hover_right_ = -1;
+    int rest_left_ = 0, rest_right_ = -1; ///< the entry marked: the one the pointer was last on (at first the top of the left list)
+    int marked_ = -1;            ///< the button marked: the one the pointer was last on
     bool box_alternate_ = false; ///< the resting row's mark is in its other colour
     int box_wait_ = 13;          ///< ticks until the mark changes colour (the original waits more than 10 of its 60 Hz clock; ours is 70 Hz)
 };
