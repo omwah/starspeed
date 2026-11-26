@@ -26,13 +26,17 @@ void give_up_systems(entt::registry& world, int race, const emptied_system& left
         auto& info = world.get<star_system_info>(e);
         if (info.race != race)
             continue;
-        info.race = 0;
-        info.trailer[5] = 0xFF; // no longer a home or a colony
-        info.kind = 0xFF;
-        info.trailer[3] = 1;    // taken
-        info.header_fields[2] = left.header_byte;
-        info.name = left.name;
+        abandon_system(info, left);
     }
+}
+
+void abandon_system(star_system_info& system, const emptied_system& left) {
+    system.race = 0;
+    system.trailer[5] = 0xFF; // no longer a home or a colony
+    system.kind = 0xFF;
+    system.trailer[3] = 1;    // taken
+    system.header_fields[2] = left.header_byte;
+    system.name = left.name;
 }
 
 void raise_the_counter(variables& vars) {

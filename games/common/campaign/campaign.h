@@ -334,6 +334,7 @@ private:
     founded_system founded_;           ///< what event 5 makes of the first system
     founded_system gift_base_;         ///< what the Stentors' gift makes of it
     emptied_system emptied_;           ///< what a system a race gives up is left as
+    std::map<std::string, std::string> abandoned_names_; ///< by race: the name a talk gives the system it empties
     std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
     std::string ending_picture_name_;
     std::vector<std::string> ending_program_words_;

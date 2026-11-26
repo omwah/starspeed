@@ -492,7 +492,7 @@
     {
      "target": "$end",
      "actions": [
-      "undecoded:s10.0"
+      "abandon_system:zeveult"
      ]
     },
     {

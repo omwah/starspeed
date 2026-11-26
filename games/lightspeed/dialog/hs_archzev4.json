@@ -1304,7 +1304,7 @@
     {
      "target": "$end",
      "actions": [
-      "undecoded:s14.0"
+      "ship_remove_four"
      ],
      "effects": [
       {
@@ -1356,7 +1356,7 @@
     {
      "target": "$end",
      "actions": [
-      "undecoded:s15.0"
+      "ship_renew"
      ],
      "effects": [
       {

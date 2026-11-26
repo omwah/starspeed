@@ -477,6 +477,12 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!parts.empty())
             emptied_.name = parts[0];
     }
+    for (const std::string race : {"acari", "zeveult"})
+        if (const auto* name = blob(("world.abandoned_name." + race).c_str()); name && !name->empty()) {
+            const auto parts = split_strings((*name)[0]);
+            if (!parts.empty())
+                abandoned_names_[race] = parts[0];
+        }
     if (const auto* name = blob("world.founded_name"); name && !name->empty()) {
         const auto parts = split_strings((*name)[0]);
         if (!parts.empty())

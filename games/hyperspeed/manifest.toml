@@ -924,6 +924,20 @@ offset = 0x0482
 count = 1
 stride = 0x20
 
+# The name a system takes when a talk held there leaves it empty.
+[[blob_table]]
+id = "world.abandoned_name.acari"
+offset = 0x8812
+count = 1
+stride = 0x20
+
+# The name a system takes when a talk held there leaves it empty.
+[[blob_table]]
+id = "world.abandoned_name.zeveult"
+offset = 0x90F8
+count = 1
+stride = 0x20
+
 [[blob_table]]
 id = "world.emptied_mark"
 offset = 0x7F7A

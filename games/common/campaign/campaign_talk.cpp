@@ -239,7 +239,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::race_name(strings_, race),
-        [this, race](const std::string& action,
+        [this, race, sync](const std::string& action,
                      std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
             // The races take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
@@ -259,6 +259,36 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             if (action.starts_with("settle:")) {
                 if (ext_)
                     ext_->settle_tally(vars, std::atoi(action.c_str() + 7));
+                return nullptr;
+            }
+            // What a talk does to the ship itself. What it has already changed as variables goes in first, and the
+            // variables are read afresh afterwards.
+            if (action == "ship_renew" || action == "ship_remove_four" || action.starts_with("ship_restore:")) {
+                sync(true);
+                if (action == "ship_renew")
+                    player_ship_ = new_ship_;
+                else if (action == "ship_remove_four")
+                    player_ship_.surrender_set();
+                else
+                    player_ship_.restore(std::atoi(action.c_str() + 13));
+                // The components in the hold are spares of the engine room: they follow what became of those.
+                if (action == "ship_renew" || action == "ship_remove_four")
+                    for (const auto p : world_.view<player_tag>())
+                        if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
+                            for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
+                                cargo->goods.components[item] = player_ship_.spares[spare_cell_[item]];
+                sync(false);
+                return nullptr;
+            }
+            if (action.starts_with("abandon_system:")) {
+                emptied_system left = emptied_;
+                if (const auto name = abandoned_names_.find(action.substr(15)); name != abandoned_names_.end())
+                    left.name = name->second;
+                for (const auto p : world_.view<player_tag, location>()) {
+                    const auto at = world_.get<location>(p).system;
+                    if (at != entt::null && world_.all_of<star_system_info>(at))
+                        abandon_system(world_.get<star_system_info>(at), left);
+                }
                 return nullptr;
             }
             if (action.starts_with("event:")) {

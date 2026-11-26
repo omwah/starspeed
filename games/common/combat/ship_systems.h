@@ -96,6 +96,15 @@ public:
     static constexpr int stripping_budget = 200, parting_spare = 9;
     void strip(core::rng& rng);
 
+    /// Every slot of a group fitted again and none marked as hit, a few of them with the better fitting (what a
+    /// talk's refit leaves).
+    void restore(int group);
+    /// A talk's price: the first `surrendered_slots` slots of the third group are taken out, marked as hit,
+    /// the count of those items falls by as many, and the spares of two kinds are given up with them.
+    static constexpr int surrendered_slots = 4, surrendered_group = 2, surrendered_kind = 3;
+    static constexpr std::array<std::size_t, 2> surrendered_spares{3, 14};
+    void surrender_set();
+
     /// Eight places on the ship's panels (lit up on the engine room's board, `flash`) can be broken by a ramming ship (not by a hit): this
     /// breaks one the ramming has not broken yet, picked at random (a few tries), and takes the
     /// item fitted there out of the ship altogether (fitted and working both cleared; the counts of

@@ -32,6 +32,9 @@ void found_base(star_system_info& first, const founded_system& what);
 /// and is renamed.
 void give_up_systems(entt::registry& world, int race, const emptied_system& left);
 
+/// One system left as an emptied one (see `give_up_systems`); some talks do it to the system they are held at.
+void abandon_system(star_system_info& system, const emptied_system& left);
+
 /// Event 3: a counter the conversations raise by one (`event_counter`).
 void raise_the_counter(variables& vars);
 

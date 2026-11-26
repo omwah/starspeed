@@ -443,6 +443,38 @@ int ship_systems::break_panel(core::rng& rng) {
     return -1;
 }
 
+void ship_systems::restore(int group) {
+    if (group < 0 || group >= group_count)
+        return;
+    for (int i = 0; i < group_size[static_cast<std::size_t>(group)]; ++i) {
+        fitted_at(group, i) = 1;
+        stamp_at(group, i) = 0;
+    }
+    if (group == 0) {
+        fitted_at(0, 6) = fitted_at(0, 8) = 3;
+        fitted_at(0, 7) = fitted_at(0, 9) = 2;
+    } else if (group == 2) {
+        fitted_at(2, 12) = 3;
+        for (int i = 0; i < 4; ++i)
+            fitted_at(2, i) = 2;
+    } else if (group == 3) {
+        fitted_at(3, 12) = 2;
+    }
+    refresh();
+}
+
+void ship_systems::surrender_set() {
+    for (int i = 0; i < surrendered_slots; ++i) {
+        fitted_at(surrendered_group, i) = 0;
+        working_at(surrendered_group, i) = 0;
+        stamp_at(surrendered_group, i) = 1;
+    }
+    auto& count = kind_counts[surrendered_kind];
+    count = static_cast<std::uint8_t>(count - surrendered_slots);
+    for (const auto cell : surrendered_spares)
+        spares[cell] = 0;
+}
+
 void ship_systems::upset(int count, core::rng& rng) {
     // The slots of each group in the order the original lists them (its table of the group's controls).
     static constexpr std::array<std::uint8_t, 10> g0{3, 2, 0, 1, 8, 9, 6, 7, 5, 4};
