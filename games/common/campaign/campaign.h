@@ -57,6 +57,7 @@ public:
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     int current_cluster() const { return current_cluster_; }
     const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
+    const std::vector<std::string>& fourth_cluster_names() const { return fourth_names_; }
     const std::vector<std::string>& status_words() const { return status_words_; }
     const std::vector<std::string>& congratulation() const { return congratulation_; }
     const std::vector<int>& status_goals() const { return status_goals_; }
@@ -107,6 +108,11 @@ public:
     /// What a won fight against a system's base does to the system: it is taken (its flag set,
     /// no longer a home or colony), its name becomes "FORMER ...", and the ship's tanks are filled.
     void take_system(entt::entity system, int race);
+    /// What a fight won against `race` at `level` does to the races: it is counted, and the cluster's races take
+    /// stock of it.
+    void take_stock_after_fight(int race, int level);
+    /// How many of the race's worlds have not been taken.
+    int live_worlds(int race) const;
 
     /// What the second cluster's races do as time passes (called on each stretch of a journey).
     void second_cluster_events();
@@ -187,6 +193,7 @@ private:
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;
+    std::vector<std::string> fourth_names_; ///< Hyperspeed: the worlds the fourth cluster's fights are told apart by
     std::vector<std::string> congratulation_; ///< Hyperspeed's page for a cluster ready for its colony
     std::vector<int> status_goals_, status_divisors_; ///< Hyperspeed: by cluster (the status page)
     std::vector<std::string> dialog_words_; ///< the file dialog's words
@@ -207,7 +214,6 @@ private:
     void visit_home();
     /// One of the three parts of the Stentors' gift (1: the home visit's refit, 2: the gifted ship with an empty hold, 3: the flight state, not modelled).
     void give_gift(int part);
-    int live_worlds(int race) const;
     void pick_named_race(std::map<std::string, std::int64_t>& vars);
     int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
     std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take

@@ -309,6 +309,13 @@ offset = 0x94A
 count = 1
 stride = 0xE8
 
+# The fourth cluster's worlds that matter once a fight there is won (NUL-ended names, one after the other).
+[[blob_table]]
+id = "races.fourth_names"
+offset = 0x8EDA
+count = 1
+stride = 0x106
+
 [[blob_table]]
 id = "combat.former_text"
 offset = 0x8216

@@ -88,7 +88,7 @@ target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat starspeed::game_space3d starspeed::formats)
 
 # Hyperspeed (1991): only its opening so far.
-add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_extension.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
+add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_extension.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed starspeed::game_sound_data)

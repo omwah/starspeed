@@ -14,6 +14,7 @@ class hyperspeed_extension final : public game_extension {
 public:
     void race_events(std::map<std::string, std::int64_t>& vars) const override;
     void settle_tally(std::map<std::string, std::int64_t>& vars, int race) const override { hyperspeed_settle_tally(vars, race); }
+    bool fight_won(campaign& g, std::map<std::string, std::int64_t>& vars, int race, int level, bool& mend) const override;
     std::unique_ptr<ui::screen> ending(campaign& g) const override;
     std::unique_ptr<ui::screen> status_page(campaign& g, screens::status_screen::assets a) const override;
     /// The ending for an expedition in this state (for tests; the game builds it when the colony is made).

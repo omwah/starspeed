@@ -23,6 +23,13 @@ void race_bytes::set(unsigned address, int value) { set(std::string_view(name_of
 
 void race_bytes::set(std::string_view name, int value) { (*vars_)[std::string(name)] = value & 0xFF; }
 
+unsigned race_bytes::counter(int race, unsigned index) const {
+    if (!rows_)
+        return race_counter(race, index);
+    constexpr unsigned rows_at = 0x349, row = 23; // (from the first record's start)
+    return record_address(2, rows_at + row * static_cast<unsigned>(race - 2) + index);
+}
+
 void start_races(race_bytes& b, bool hyperspeed) {
     // The first byte after each record's start is its standing.
     static constexpr struct { int race, standing; } starts[] = {
@@ -49,7 +56,7 @@ void count_fight(race_bytes& b, int race, int level, bool counts_kill) {
     const unsigned kind = level == 0 ? 0u : level == 1 ? 1u : 2u; // (the record's byte 2, 3 or 4)
     b.add(race_record(race, 2 + kind), 1);
     // (The counters are in a different order: colony, home world, space.)
-    b.add(race_counter(race, level == 0 ? 1u : level == 1 ? 0u : 2u), 1);
+    b.add(b.counter(race, level == 0 ? 1u : level == 1 ? 0u : 2u), 1);
 }
 
 namespace {

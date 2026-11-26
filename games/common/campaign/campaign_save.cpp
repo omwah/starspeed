@@ -172,7 +172,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         formats::set_sav_word(saved, F::spares, k, static_cast<std::uint16_t>(player_ship_.spares[k]));
     for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
         saved.blocks[F::kind_counts].bytes[k] = static_cast<std::uint8_t>(player_ship_.kind_counts[k]);
-    race_bytes record_bytes(vars);
+    race_bytes record_bytes(vars, hs);
     const std::size_t race_count = hs ? 29 : 17;
     for (std::size_t r = 0; r < race_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
@@ -181,7 +181,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     for (std::size_t r = 0; r < race_count; ++r)   // (what the ship has done to each race since the counters were settled)
         for (unsigned i = 0; i < 23; ++i)
             saved.blocks[F::race_records_b].bytes[r * 23 + i] =
-                static_cast<std::uint8_t>(record_bytes.get(race_counter(static_cast<int>(r) + 2, i)));
+                static_cast<std::uint8_t>(record_bytes.get(record_bytes.counter(static_cast<int>(r) + 2, i)));
     for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
         formats::set_sav_word(saved, F::eight_words, k, static_cast<std::uint16_t>(player_ship_.flash[k]));
     for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
@@ -303,7 +303,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     vars["score.last"] = vars["score.total"];
     // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
     // (the treaty is the eighth).
-    race_bytes record_bytes(vars);
+    race_bytes record_bytes(vars, profile_.v3_save_layout);
     start_races(record_bytes, saved->version == 3);
     const std::size_t race_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more races)
     for (std::size_t r = 0; r < race_count; ++r)
@@ -320,7 +320,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
 
     for (std::size_t r = 0; r < race_count; ++r)
         for (unsigned i = 0; i < 23; ++i)
-            record_bytes.set(race_counter(static_cast<int>(r) + 2, i), saved->byte(F::race_records_b, r * 23 + i));
+            record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i), saved->byte(F::race_records_b, r * 23 + i));
     for (const auto& l : loose_fields)
         for (unsigned i = 0; i < l.bytes; ++i)
             record_bytes.set(l.address + i, saved->byte(l.field, i));

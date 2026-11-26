@@ -392,6 +392,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("races.third_names"); words && !words->empty())
         third_names_ = split_strings((*words)[0]);
+    if (const auto* words = blob("races.fourth_names"); words && !words->empty())
+        fourth_names_ = split_strings((*words)[0]);
     if (const auto* words = blob("races.trajan_names"); words && !words->empty())
         trajan_names_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.pod_needs_home"); words && !words->empty()) {

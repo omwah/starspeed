@@ -244,20 +244,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             for (const auto entity : world_.view<trade::ship_cargo>())
                 world_.get<trade::ship_cargo>(entity).missiles = missiles;
             // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
-            if (won && race > 1 && !opening) {
-                // The fight counts against the race (and the first cluster's races take stock).
-                for (const auto entity : world_.view<variables>()) {
-                    race_bytes bytes(world_.get<variables>(entity).values);
-                    count_fight(bytes, race, level, race != 11);
-                    if (current_cluster_ == 1)
-                        settle_first_cluster(bytes);
-                    else if (current_cluster_ == 2 && race != 11) {
-                        const bool talked = bytes.get(0x0) == race - 2; // (the race the Athdalde last spoke of)
-                        if (second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)))
-                            bytes.set(0x112, 0), bytes.set(0xF6C, 1);
-                    }
-                }
-            }
+            if (won && race > 1 && !opening)
+                take_stock_after_fight(race, level);
             if (won && system != entt::null && fight_takes_system(level, race))
                 take_system(system, race);
         };
@@ -269,6 +257,27 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                                                         static_cast<std::uint32_t>(ticks_ + 7));
     }
     return nullptr;
+}
+
+void campaign::take_stock_after_fight(int race, int level) {
+    bool mend = false;
+    for (const auto entity : world_.view<variables>()) {
+        auto& vars = world_.get<variables>(entity).values;
+        race_bytes bytes(vars, profile_.event_driven_races);
+        const bool counts = race != 11; // (the Balathide's fight is no base's, and nothing but its count follows it)
+        count_fight(bytes, race, level, counts);
+        if (current_cluster_ == 1) { // (the first cluster's races take stock)
+            if (!profile_.event_driven_races)
+                settle_first_cluster(bytes);
+            else if (ext_)
+                ext_->race_events(vars);
+        } else if (counts && !(ext_ && ext_->fight_won(*this, vars, race, level, mend)) && current_cluster_ == 2) {
+            const bool talked = bytes.get(0x0) == race - 2; // (the race the Athdalde last spoke of)
+            mend = second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)) || mend;
+        }
+    }
+    if (mend)
+        apply_event("1");
 }
 
 void campaign::take_system(entt::entity system, int race) {

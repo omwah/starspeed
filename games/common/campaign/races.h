@@ -13,7 +13,10 @@ namespace starspeed::games::common {
 /// the names `raw.<address>` (the address in lower-case hexadecimal), which the races' graphs read.
 class race_bytes {
 public:
-    explicit race_bytes(std::map<std::string, std::int64_t>& vars) : vars_(&vars) {}
+    /// `counters_in_rows`: the game keeps the races' counters in the rows after the records
+    /// (`row.<race - 2>.<n>`), as Hyperspeed does, not in `tally.<race>.<n>`.
+    explicit race_bytes(std::map<std::string, std::int64_t>& vars, bool counters_in_rows = false)
+        : vars_(&vars), rows_(counters_in_rows) {}
     /// The byte at an address as a signed number (the original's arithmetic on them is signed).
     int get(unsigned address) const;
     int get(std::string_view name) const;
@@ -23,9 +26,12 @@ public:
     void set(std::string_view name, int value);
     void add(unsigned address, int delta) { set(address, get(address) + delta); }
     void add(std::string_view name, int delta) { set(name, get(name) + delta); }
+    /// The address of byte `index` of a race's 23 counters, where this game keeps them.
+    unsigned counter(int race, unsigned index) const;
 
 private:
     std::map<std::string, std::int64_t>* vars_;
+    bool rows_ = false;
 };
 
 /// The address of byte `offset` of a race's record (races 2 to 18, 29 bytes each).
