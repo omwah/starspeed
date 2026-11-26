@@ -44,15 +44,18 @@ struct flight_situation {
 };
 
 /// A control layer. The fight asks it, in this order, `orders` in each tick in which it takes orders, `fly` in each
-/// of those in which what is flown can be steered, and `take_turn` once in each game frame.
+/// of those in which what is flown can be steered, and `take_turn` and then `turn_limit` once in each game frame.
 class flight_controls {
 public:
     virtual ~flight_controls() = default;
     virtual flight_orders orders(const input::input_state& in, const flight_situation& now) = 0;
     /// Gathers the steering asked for until the next frame, and says what the throttle should do now.
     virtual throttle_orders fly(const input::input_state& in, const flight_situation& now) = 0;
-    /// The turn asked for since the last frame (before the limit of what is flown), which is then forgotten.
+    /// The turn asked for since the last frame (before any limit), which is then forgotten.
     virtual flight::asked_turn take_turn(const flight_situation& now) = 0;
+    /// The most that what is flown may turn in a second (65536 to a full turn), where `craft` is what it can turn in
+    /// the original. A layer may let it turn faster or slower, up to half a turn a second; the original's keeps to it.
+    virtual int turn_limit(int craft, const flight_situation&) const { return craft; }
 };
 
 using flight_controls_factory = std::function<std::unique_ptr<flight_controls>()>;

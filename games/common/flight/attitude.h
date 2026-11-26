@@ -43,8 +43,8 @@ asked_turn stick_asks(int x, int y, bool roll);
 asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_turn& keys = {},
                          const asked_turn& stick = {});
 
-/// What a frame turns when `asked` of something that can turn `most` in a second, at `per_second` frames a second:
-/// no more than the frame's share. This is the rule of the game, whatever asks.
+/// What a frame turns when `asked` of something that may turn `most` in a second, at `per_second` frames a second:
+/// no more than the frame's share. `most` is the control layer's to say (the original's: what the thing flown can turn).
 turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int per_second);
 
 /// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks

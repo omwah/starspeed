@@ -139,7 +139,12 @@ TEST(flight_controls, the_second_button_rolls_and_airplane_control_turns_pitch_r
     EXPECT_EQ(asked.pitch, 3 * 0x100);
 }
 
-TEST(flight_controls, the_limit_of_what_is_flown_holds_whatever_is_asked) {
+TEST(flight_controls, the_originals_layer_keeps_to_what_the_craft_can_turn) {
+    bench b;
+    EXPECT_EQ(b.layer.turn_limit(0x1000, {}), 0x1000);
+}
+
+TEST(flight_controls, a_frame_turns_no_further_than_its_share_of_the_limit) {
     const auto rates = flight::limit_turn({1 << 30, -(1 << 30), 100}, 0x800, 4);
     EXPECT_EQ(rates.yaw, 0x200);
     EXPECT_EQ(rates.pitch, static_cast<std::uint16_t>(-0x800 / 4));

@@ -1,4 +1,5 @@
-// A control layer other than the original's, driven by the test itself: what it asks, the fight's rules still decide.
+// A control layer other than the original's, driven by the test itself: it sets how fast the ship may turn; what else
+// it asks, the fight's rules still decide.
 #include "games/common/campaign/campaign.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
@@ -24,6 +25,7 @@ struct script {
     controls::flight_orders now;
     bool fire = false;
     starspeed::games::flight::asked_turn turn;
+    int quicker = 1; ///< how many times as fast as the original's the ship may turn
 };
 
 class scripted_controls final : public controls::flight_controls {
@@ -38,6 +40,7 @@ public:
         return {};
     }
     starspeed::games::flight::asked_turn take_turn(const controls::flight_situation&) override { return script_->turn; }
+    int turn_limit(int craft, const controls::flight_situation&) const override { return craft * script_->quicker; }
 
 private:
     std::shared_ptr<script> script_;
@@ -58,7 +61,7 @@ fs::path lightspeed_dir() {
 
 } // namespace
 
-TEST(lightspeed_slice, another_control_layer_is_bound_by_the_fights_rules) {
+TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the_fights_rules) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -83,7 +86,8 @@ TEST(lightspeed_slice, another_control_layer_is_bound_by_the_fights_rules) {
             ASSERT_TRUE(session.tick());
     };
 
-    // It asks for far more turn than the ship has: each frame turns it no further than the ship can.
+    // It asks for far more turn than the ship has. While it keeps to the ship's own limit, each frame turns the ship
+    // no further than the original would.
     const int most = fight->world().objects[0].turn_rate;
     wanted->turn.yaw = 1 << 20;
     next_frame();
@@ -94,6 +98,17 @@ TEST(lightspeed_slice, another_control_layer_is_bound_by_the_fights_rules) {
         EXPECT_GT(turned, 0);
         EXPECT_LE(turned, most / 15 + 8);
     }
+    // Allowed three times as much, the ship turns faster than the original's can.
+    wanted->quicker = 3;
+    next_frame();
+    for (int i = 0; i < 5; ++i) {
+        const auto before = fight->world().objects[0].heading;
+        next_frame();
+        const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+        EXPECT_GT(turned, 2 * (most / 15));
+        EXPECT_LE(turned, 3 * most / 15 + 8);
+    }
+    wanted->quicker = 1;
     wanted->turn = {};
 
     // A fire held since before the view changed does nothing from the new view until it is let go.
