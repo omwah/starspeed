@@ -21,6 +21,7 @@ struct game_profile {
     bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool arrival_events = false;        ///< arriving at a system can raise events
     bool contact_makes_colony = true;   ///< a first contact marks the system as holding a colony of its race
+    bool names_system_after_talk = false; ///< the cockpit a talk returns to names the system
     bool event_driven_races = false;    ///< races act through the events table, not the first cluster's settling
     const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
     bool signed_colour_steps = false;   ///< the ending's gradients round a falling step toward nothing
@@ -48,6 +49,7 @@ struct game_profile {
         p.silent_viewer_end = true;
         p.reads_new_text = false;
         p.contact_makes_colony = false;
+        p.names_system_after_talk = true;
         return p;
     }
 };

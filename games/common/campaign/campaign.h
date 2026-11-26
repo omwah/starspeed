@@ -362,6 +362,8 @@ private:
     screens::starmap_screen::assets::information load_chart_information();
     std::map<std::string, core::byte_vector> chart_information_data_;
     bool ship_adrift_ = false; ///< the ship is a little way off its system (as a new game starts it)
+    bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
+    std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     core::msc_lcg rng_{1};
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems

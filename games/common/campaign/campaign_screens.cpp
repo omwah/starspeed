@@ -258,11 +258,23 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                     info.trailer[5] = 2;
             }
 
+            teleported_ = false;
             auto contact = make_conversation(race, info.kind);
             if (!contact)
                 return nullptr; // (no one answers: the probe's "(a line of the game)")
             return std::make_unique<then_screen>(
                 std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
+                    // A talk can move the ship: it is then in empty space by another system.
+                    if (std::exchange(teleported_, false)) {
+                        for (const auto e : world_.view<variables>())
+                            world_.get<variables>(e).values["hostile"] = 0;
+                        greeting_ = teleported_words_;
+                        for (const auto p : world_.view<player_tag, location>())
+                            return make_combat(2, 2, false, world_.get<location>(p).system, true);
+                    }
+                    if (profile_.names_system_after_talk)
+                        if (const auto* here = world_.try_get<star_system_info>(system))
+                            greeting_ = here->name;
                     bool fight = false;
                     for (const auto e : world_.view<variables>()) {
                         auto& v = world_.get<variables>(e).values;

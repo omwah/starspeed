@@ -6,11 +6,11 @@
 #include "games/common/world/components.h"
 #include "formats/original/sav.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/dissolve_into.h"
-#include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_ending.h"
@@ -729,4 +729,57 @@ TEST(hyperspeed_slice, the_humans_installations_take_from_the_hold_and_give_it_b
     choose(0, "s12"); // the metal back
     EXPECT_EQ(engine->world().get<games::trade::ship_cargo>(player).goods.resources[3], 3);
     choose(4, "s5");
+}
+
+// The cockpit a talk returns to names the system; after a talk that moves the ship it is in empty space by
+// another system and says so.
+TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleportation) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto* engine = game.value()->engine();
+    for (const bool moved : {false, true}) {
+        ASSERT_NE(engine->start_new_game(1), nullptr);
+        auto& world = engine->world();
+        entt::entity theirs = entt::null;
+        for (const auto e : world.view<games::star_system_info>())
+            if (world.get<games::star_system_info>(e).race >= 2 && world.get<games::star_system_info>(e).trailer[3] == 0)
+                theirs = e;
+        ASSERT_TRUE(theirs != entt::null);
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(engine->make_combat(2, 2, false, theirs, true));
+        session.tick();
+        session.tap("key:p");
+        // (The cockpit gives way to the talk.)
+        const auto* cockpit = session.screens().top();
+        for (int i = 0; i < 2000 && session.screens().top() == cockpit; ++i)
+            session.tick();
+        ASSERT_EQ(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+        if (moved)
+            engine->apply_event("4");
+        games::screens::combat_screen* back = nullptr;
+        // (Choices are tried one after another until one ends the talk.)
+        unsigned keys = 1;
+        for (int i = 0; i < 4000 && !back; ++i) {
+            keys = keys * 75 + 74;
+            for (unsigned k = 0; k < keys / 7 % 5; ++k)
+                session.tap(std::array{"key:up", "key:down", "key:left", "key:right"}[(keys >> (3 + 2 * k)) % 4]);
+            session.tap("key:return");
+            for (int t = 0; t < 40; ++t)
+                session.tick();
+            back = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        }
+        ASSERT_NE(back, nullptr);
+        session.tick();
+        if (moved)
+            EXPECT_EQ(back->banner(), "(a line of the game)");
+        else
+            EXPECT_EQ(back->banner(), world.get<games::star_system_info>(theirs).name);
+    }
 }

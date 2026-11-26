@@ -528,6 +528,7 @@ void campaign::apply_event(const std::string& spec) {
             world_.get<location>(p).system = order[static_cast<std::size_t>(put.system)].second;
         ship_adrift_ = true;
         space_position_ = put.at;
+        teleported_ = true;
         break;
     }
     case 5:

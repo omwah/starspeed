@@ -473,6 +473,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (const auto* words = blob(id); words && !words->empty())
             for (auto& part : split_strings((*words)[0]))
                 chart_text_.push_back(std::move(part));
+    if (const auto* words = blob("travel.teleported"); words && !words->empty())
+        if (const auto parts = split_strings((*words)[0]); !parts.empty())
+            teleported_words_ = parts[0];
     if (const auto* words = blob("travel.text"); words && !words->empty())
         travel_text_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.former_text"); words && !words->empty()) {

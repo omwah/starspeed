@@ -47,6 +47,10 @@ Hyperspeed's 51 conversations are in the same directory, named `hs_*.json` and l
 but the third cluster's Humans (written by hand) were produced by the same tooling and compared with the
 original in the same way.
 
+Leaving a talk brings back the cockpit, and in Hyperspeed it names the system there. A talk that
+teleports the ship ends in empty space by another system, in both games; Hyperspeed then says
+"(a line of the game)".
+
 ## What a conversation does to the game
 
 The actions of a graph act on the world when the conversation reaches them, as the original's do

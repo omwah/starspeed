@@ -820,6 +820,13 @@ offset = 0x8096
 count = 1
 stride = 0x183
 
+# What the cockpit says when a talk has moved the ship.
+[[blob_table]]
+id = "travel.teleported"
+offset = 0x7FEA
+count = 1
+stride = 0x18
+
 # The cluster status page: its words (the trade permit and the trajans come before the rating), what each
 # cluster asks of each resource, what its best rating is (words, by cluster 1 to 4; the first is for none), and
 # which races live in which cluster (five bytes a race).
