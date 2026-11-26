@@ -22,7 +22,6 @@ struct game_profile {
     bool arrival_events = false;        ///< arriving at a system can raise events
     bool contact_makes_colony = true;   ///< a first contact marks the system as holding a colony of its race
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
-    bool names_system_after_talk = false; ///< the cockpit a talk returns to names the system
     bool event_driven_races = false;    ///< races act through the events table, not the first cluster's settling
     const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
     bool signed_colour_steps = false;   ///< the ending's gradients round a falling step toward nothing
@@ -52,7 +51,6 @@ struct game_profile {
         p.ship_hum = 0x45, p.craft_hum = 0x44;
         p.reads_new_text = false;
         p.contact_makes_colony = false;
-        p.names_system_after_talk = true;
         p.conquest_exceptions = true;
         return p;
     }
