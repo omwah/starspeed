@@ -51,6 +51,9 @@ Leaving a talk brings back the cockpit, and in Hyperspeed it names the system th
 teleports the ship ends in empty space by another system, in both games; Hyperspeed then says
 "(a line of the game)".
 
+In Hyperspeed's third and fourth clusters a race, or a world, can have been named as one to keep away
+from; opening that talk costs standing, once (`campaign::seek_out`).
+
 ## What a conversation does to the game
 
 The actions of a graph act on the world when the conversation reaches them, as the original's do

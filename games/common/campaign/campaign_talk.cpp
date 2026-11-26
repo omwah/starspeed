@@ -198,6 +198,21 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     return t;
 }
 
+// Hyperspeed's third and fourth clusters: a race may have been named as one to keep away from, by itself
+// (the third cluster) or by its world (the fourth). A talk with it costs two points of race 22's standing,
+// once.
+void campaign::seek_out(int race, entt::entity system) {
+    if (!profile_.event_driven_races || (current_cluster_ != 3 && current_cluster_ != 4) || !world_.valid(system))
+        return;
+    race_bytes bytes(world_.get<variables>(ensure_player(world_)).values);
+    const int named = bytes.get("race.22.f0d") & 0xFF;
+    const int here = current_cluster_ == 3 ? race : world_.get<star_system_info>(system).header_fields[1];
+    if (named != here)
+        return;
+    bytes.set("race.22.f0d", 0xFF);
+    bytes.add("race.22.standing", -2);
+}
+
 std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     const int key = current_cluster_ * 100 + race;
     auto it = conversations_.find(key);
@@ -214,6 +229,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             v["fel.last_contact"] = v["score.total"];
         }
     }
+    if (const auto* at = world_.try_get<location>(player);
+        at && at->system != entt::null && world_.all_of<star_system_info>(at->system))
+        seek_out(race, at->system);
     race_bytes standings(world_.get<variables>(player).values);
     // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
     clamp_standings(standings, profile_.standings_cap);

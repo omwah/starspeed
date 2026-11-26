@@ -134,6 +134,8 @@ public:
     void third_cluster_events();
     void arrival_events(entt::entity system);
     void land_trajans(entt::entity system);
+    /// What opening a talk with `race` at `system` costs, where race 22 had named it.
+    void seek_out(int race, entt::entity system);
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
