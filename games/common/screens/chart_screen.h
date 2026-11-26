@@ -71,6 +71,8 @@ public:
     /// The mine key on a planet's information: what it says (a refusal, or the mining done).
     using mine_fn = std::function<std::string(entt::entity system, int body)>;
     void set_mine(mine_fn mine) { mine_ = std::move(mine); }
+    /// Called with the system whenever the player moves the cursor to another.
+    void set_remember(std::function<void(entt::entity)> remember) { remember_ = std::move(remember); }
     /// Opens on the information page of `system` (the way the probe shows what it found).
     void show_information(entt::entity system);
     /// Asked on each tick: when it says yes the chart closes (it was over a fight that is leaving).
@@ -129,6 +131,7 @@ private:
     std::optional<assets> assets_;
     std::unique_ptr<cockpit_panel> panel_;
     content::palette colours_;
+    std::function<void(entt::entity)> remember_;
     std::size_t selected_ = 0;       ///< the chosen system (its index)
     std::vector<std::size_t> order_; ///< the systems nearest the ship first
     std::size_t position_ = 0;       ///< where the chosen one is in `order_`

@@ -160,7 +160,14 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         if (in_file_order[i] == where)
             here = i;
     saved.blocks[F::current_system].bytes[0] = static_cast<std::uint8_t>(here);
-    saved.blocks[F::destination].bytes[0] = static_cast<std::uint8_t>(here);
+    {
+        const auto& kept_vars = world_.get<variables>(player).values;
+        const auto kept = kept_vars.find(world_var::chart_selected);
+        const bool chosen = kept != kept_vars.end() && kept->second > 0 &&
+                            static_cast<std::size_t>(kept->second) <= in_file_order.size();
+        saved.blocks[F::destination].bytes[0] =
+            static_cast<std::uint8_t>(chosen ? static_cast<std::size_t>(kept->second) - 1 : here);
+    }
     const auto& cargo = world_.get<trade::ship_cargo>(player);
     formats::set_sav_word(saved, F::fuel, 0, static_cast<std::uint16_t>(cargo.fuel));
     formats::set_sav_word(saved, F::missiles, 0, static_cast<std::uint16_t>(cargo.missiles));
@@ -300,6 +307,8 @@ campaign::import_original_save(const std::filesystem::path& file) {
         cargo.goods.resources[r] = static_cast<std::int16_t>(saved->word(F::resource_counts, r));
     world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
     auto& vars = world_.get<variables>(player).values;
+    if (const auto to = saved->byte(F::destination); to < systems.size())
+        vars[world_var::chart_selected] = to + 1;
     vars["score.total"] = saved->dword(F::score);
     vars["score.last"] = vars["score.total"];
     vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;

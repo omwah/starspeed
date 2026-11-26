@@ -443,12 +443,15 @@ bool campaign::bring_pod_home() {
             home = e;
     if (home == entt::null)
         return false;
-    // A new Trailblazer waits at the home base; the pod's trip costs two thousand days.
+    // A new Trailblazer waits at the home base; the pod's trip costs two thousand days, which take the
+    // place of the days since the ship was last there.
     player_ship_ = new_ship_;
     auto& goods = world_.get<trade::ship_cargo>(player);
     goods.goods.components = starting_goods_.components;
     world_.get<location>(player).system = home;
-    world_.get<variables>(player).values["score.total"] += 2000;
+    auto& vars = world_.get<variables>(player).values;
+    vars["score.total"] += 2000 - static_cast<std::int16_t>(vars["time.since_home"]);
+    vars["time.since_home"] = 0;
     hold_into_spares();
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;

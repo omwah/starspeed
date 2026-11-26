@@ -10,6 +10,9 @@ inline constexpr const char* named_race = "named_race";
 inline constexpr const char* carries_item = "carries_item";
 /// Set once the page that tells of a cluster's goals met has been read: the colony ship follows it.
 inline constexpr const char* congratulated = "status.congratulated";
+/// The system the chart's cursor was last put on (its place in the cluster's file plus one; none yet
+/// when zero). The chart opens on it, and the original's saved games keep it.
+inline constexpr const char* chart_selected = "chart.selected";
 /// A total that the escape by spindrive from a fight adds six to each time it is used.
 inline constexpr const char* escape_cost = "escape_cost";
 /// A talk has tampered with the ship's drive: the next time it is asked for, it fails and does harm.

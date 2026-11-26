@@ -1914,6 +1914,8 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     // Adrift: the cockpit in open space, where the pod is (Shift and Escape).
     ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
     const auto score = world.get<games::variables>(player).get("score.total");
+    const auto since_home = world.get<games::variables>(player).get("time.since_home");
+    EXPECT_GT(since_home, 0);
     session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
     session.tap("key:escape");
     session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
@@ -1921,7 +1923,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
         session.tick();
     EXPECT_EQ(world.get<games::location>(player).system, home);
     EXPECT_EQ(cargo.fuel, games::trade::full_fuel);
-    EXPECT_EQ(world.get<games::variables>(player).get("score.total"), score + 2000);
+    EXPECT_EQ(world.get<games::variables>(player).get("score.total"), score - since_home + 2000);
 }
 
 TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_ship) {

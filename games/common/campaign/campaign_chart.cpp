@@ -168,6 +168,20 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); });
     if (current_cluster_ == 3 && profile_.later_clusters)
         chart->move_eye(400);
+    {
+        // The cursor stays where it was left.
+        const auto in_file_order = systems_in_file_order(world_);
+        auto& vars = world_.get<variables>(ensure_player(world_)).values;
+        if (const auto kept = vars.find(world_var::chart_selected);
+            kept != vars.end() && kept->second > 0 && static_cast<std::size_t>(kept->second) <= in_file_order.size())
+            chart->select(in_file_order[static_cast<std::size_t>(kept->second) - 1]);
+        chart->set_remember([this, in_file_order](entt::entity system) {
+            for (std::size_t i = 0; i < in_file_order.size(); ++i)
+                if (in_file_order[i] == system)
+                    world_.get<variables>(ensure_player(world_)).values[world_var::chart_selected] =
+                        static_cast<std::int64_t>(i) + 1;
+        });
+    }
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {

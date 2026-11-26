@@ -121,6 +121,8 @@ void starmap_screen::choose(std::size_t position) {
         return;
     position_ = position;
     selected_ = order_[position_];
+    if (remember_)
+        remember_(systems_[selected_]);
     status_.clear();
     body_ = 0;
 }

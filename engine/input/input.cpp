@@ -37,13 +37,16 @@ void input_state::handle(const input_event& e) {
         return;
     }
     if (e.type == input_event::kind::pointer) {
+        // The pointer stays inside the 320 by 200 screen; its movement counts wherever it goes.
         if (seen_pointer_) {
-            dx_ += e.x - x_;
-            dy_ += e.y - y_;
+            dx_ += e.x - raw_x_;
+            dy_ += e.y - raw_y_;
         }
         seen_pointer_ = true;
-        x_ = e.x;
-        y_ = e.y;
+        raw_x_ = e.x;
+        raw_y_ = e.y;
+        x_ = std::clamp(e.x, 0, 319);
+        y_ = std::clamp(e.y, 0, 199);
         return;
     }
     if (e.pressed && !e.code.starts_with("mouse:"))
@@ -84,8 +87,8 @@ void input_state::end_tick() {
         const int nx = std::clamp(x_ + sx, 0, 319), ny = std::clamp(y_ + sy, 0, 199);
         dx_ = nx - x_;
         dy_ = ny - y_;
-        x_ = nx;
-        y_ = ny;
+        x_ = raw_x_ = nx;
+        y_ = raw_y_ = ny;
         seen_pointer_ = true;
     }
 }

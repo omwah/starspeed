@@ -87,6 +87,7 @@ private:
     std::set<std::string> pressed_, released_;
     std::set<input_code> pressed_codes_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
+    int raw_x_ = 0, raw_y_ = 0; ///< where the device last said the pointer is
     int stick_x_ = 0, stick_y_ = 0;
     bool seen_pointer_ = false;
     bool any_pressed_ = false;
