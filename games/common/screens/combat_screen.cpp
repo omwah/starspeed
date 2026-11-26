@@ -899,12 +899,23 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
                  w16(t.y - me.y), w16(t.z - me.z), cx, cy);
 }
 
+space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attitude& look) {
+    std::uint16_t heading = look.heading, pitch = look.pitch, roll = look.roll;
+    // A craft that has pitched over backwards is looked out of the right way up: turned about, and rolled
+    // the other way round. (The same direction, in the numbers the original draws with.)
+    if (const int tilt = static_cast<std::int16_t>(pitch); tilt > 0x4000 || tilt < -0x4000) {
+        heading = static_cast<std::uint16_t>(heading + 0x8000);
+        pitch = static_cast<std::uint16_t>(0x8000 - pitch);
+        roll = static_cast<std::uint16_t>(0x8000 - roll);
+    }
+    return space3d::rotation_zyx(t, heading, static_cast<std::uint16_t>(0 - pitch), roll);
+}
+
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     const auto& t = *assets_.player.trig;
     const auto& me = world_.objects[static_cast<std::size_t>(eye)];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    renderer_.set_view(
-        space3d::rotation_zyx(t, look.heading, neg(look.pitch), look.roll), 0x80, true);
+    renderer_.set_view(view_of(t, look), 0x80, true);
 
     if (view_stale_ || view_.eye != eye) {
         view_ = {};

@@ -497,6 +497,8 @@ private:
     void draw_scene(screen_context& ctx);
     void apply_palettes(screen_context& ctx);
     void draw_missile_scene(screen_context& ctx);
+    /// The view out of a craft that points as `look` says.
+    static space3d::mat3 view_of(const space3d::trig& t, const flight::attitude& look);
     void draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window);
     /// What this game frame shows from the eye: taken at its first drawing (see `look_from`).
     struct view_of_frame {
