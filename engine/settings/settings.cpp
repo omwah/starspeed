@@ -29,6 +29,9 @@ core::result<void> read(const toml::table& t, std::string_view section, std::str
     } else if constexpr (std::is_same_v<T, bool>) {
         if (auto v = node->value<bool>())
             return out = *v, core::result<void>{};
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        if (auto v = node->value<std::string>())
+            return out = *v, core::result<void>{};
     }
     return fail(errc::bad_format, "settings: [" + std::string(section) + "] " + std::string(key) +
                                       " has the wrong type");
@@ -70,6 +73,9 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     if (!(r = read(t, "simulation", "tick_rate", s.simulation.tick_rate))) {
         return std::unexpected(r.error());
     }
+
+    if (!(r = read(t, "controls", "flight", s.controls.flight)))
+        return std::unexpected(r.error());
 
     if (s.video.scale < 1 || s.video.scale > 16) {
         return fail(errc::invalid, "settings: [video] scale must be 1..16");
@@ -131,6 +137,7 @@ std::string to_toml(const settings& s) {
                                   {"music", s.audio.music},
                                   {"effects", s.audio.effects}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
+    t.insert("controls", toml::table{{"flight", s.controls.flight}});
     toml::array mods;
     for (const auto& m : s.enabled_mods)
         mods.push_back(m);

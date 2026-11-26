@@ -1,0 +1,134 @@
+// A control layer other than the original's, driven by the test itself: what it asks, the fight's rules still decide.
+#include "games/common/campaign/campaign.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
+#include "vfs/vfs.h"
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <string>
+
+namespace fs = std::filesystem;
+namespace games = starspeed::games;
+namespace controls = starspeed::games::controls;
+namespace vfs = starspeed::vfs;
+
+namespace {
+
+/// What the test wants of the fight: set `now` for one tick's orders; `turn` is asked at every frame.
+struct script {
+    controls::flight_orders now;
+    bool fire = false;
+    starspeed::games::flight::asked_turn turn;
+};
+
+class scripted_controls final : public controls::flight_controls {
+public:
+    explicit scripted_controls(std::shared_ptr<script> s) : script_(std::move(s)) {}
+    controls::flight_orders orders(const starspeed::input::input_state&, const controls::flight_situation&) override {
+        auto o = std::exchange(script_->now, {});
+        o.fire = script_->fire;
+        return o;
+    }
+    controls::throttle_orders fly(const starspeed::input::input_state&, const controls::flight_situation&) override {
+        return {};
+    }
+    starspeed::games::flight::asked_turn take_turn(const controls::flight_situation&) override { return script_->turn; }
+
+private:
+    std::shared_ptr<script> script_;
+};
+
+fs::path lightspeed_dir() {
+    const char* all = std::getenv("STARSPEED_DATA");
+    const std::string s = all ? all : "";
+    for (std::size_t at = 0; at <= s.size();) {
+        const auto end = std::min(s.find(':', at), s.size());
+        const fs::path dir = s.substr(at, end - at);
+        if (end > at && fs::exists(dir / "lightspd.exe"))
+            return dir;
+        at = end + 1;
+    }
+    return {};
+}
+
+} // namespace
+
+TEST(lightspeed_slice, another_control_layer_is_bound_by_the_fights_rules) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_layer_slice_test");
+    ASSERT_TRUE(game);
+    auto wanted = std::make_shared<script>();
+    game.value()->set_flight_controls([wanted] { return std::make_unique<scripted_controls>(wanted); });
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    while (fight->coming_in())
+        ASSERT_TRUE(session.tick());
+    const auto next_frame = [&] {
+        for (const int at = fight->frames(); fight->frames() == at;)
+            ASSERT_TRUE(session.tick());
+    };
+
+    // It asks for far more turn than the ship has: each frame turns it no further than the ship can.
+    const int most = fight->world().objects[0].turn_rate;
+    wanted->turn.yaw = 1 << 20;
+    next_frame();
+    for (int i = 0; i < 5; ++i) {
+        const auto before = fight->world().objects[0].heading;
+        next_frame();
+        const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+        EXPECT_GT(turned, 0);
+        EXPECT_LE(turned, most / 4 + 8);
+    }
+    wanted->turn = {};
+
+    // A fire held since before the view changed does nothing from the new view until it is let go.
+    const auto own_shots = [&] {
+        const auto& w = fight->world();
+        return std::count_if(w.objects.begin(), w.objects.begin() + w.count,
+                             [](const auto& o) { return o.owner == 1 && o.category != 0 && o.model == 4; });  // (the main gun's shots)
+    };
+    for (int i = 0; i < 60; ++i)
+        ASSERT_TRUE(session.tick());
+    wanted->now.next_view = true; // to the turret
+    ASSERT_TRUE(session.tick());
+    ASSERT_EQ(fight->world().viewpoint, 1);
+    wanted->fire = true;
+    wanted->now.next_view = true; // and back to the ship, with the fire held
+    ASSERT_TRUE(session.tick());
+    ASSERT_EQ(fight->world().viewpoint, 0);
+    for (int i = 0; i < 20; ++i) {
+        ASSERT_TRUE(session.tick());
+        ASSERT_EQ(own_shots(), 0);
+    }
+    wanted->fire = false;
+    ASSERT_TRUE(session.tick());
+    wanted->fire = true;
+    long fired = 0;
+    for (int i = 0; i < 40; ++i) {
+        ASSERT_TRUE(session.tick());
+        fired = std::max<long>(fired, own_shots());
+    }
+    EXPECT_GT(fired, 0);
+    wanted->fire = false;
+
+    // Asking for the spindrive in a battle is refused as the key would be.
+    wanted->now.spindrive = true;
+    ASSERT_TRUE(session.tick());
+    EXPECT_EQ(session.screens().top(), fight);
+    EXPECT_FALSE(fight->banner().empty());
+}

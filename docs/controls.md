@@ -1,3 +1,7 @@
+Keys and buttons are bound to actions, which can be changed in the settings file (`[bindings]`). What the actions do
+in a fight is up to its control layer, chosen with `[controls] flight = "..."` or `--flight-controls`; only
+`original`, which behaves as the games did, is shipped (see [flight](subsystems/flight.md#control-layers)).
+
 | Action | Default keys and buttons | What it does |
 |---|---|---|
 | `ui.up` | `key:up`, `pad:dpad_up` | Menus: move up |

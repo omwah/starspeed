@@ -41,6 +41,7 @@ M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in pla
 | `audio` | OPL2 synth on vendored ymfm, the AdLib sequencer, `sound_driver` interface |
 | `save` | versioned JSON saves with per-component serializers |
 | `platform` | SDL3 window, input events, gamepads, audio output |
+| `games/common/controls` | flight control layers: input to what the pilot wants |
 | `games/common` | animation interpreter, world components, trade model, UI toolkit, screens, dialog engine, session |
 | `games/lightspeed` | the Lightspeed pack: manifest, sample conversation, game wiring |
 | `app/starspeed` | the launcher |

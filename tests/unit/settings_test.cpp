@@ -85,3 +85,12 @@ TEST(settings, an_action_name_can_be_quoted_or_spread_over_a_table) {
     ASSERT_TRUE(again) << again.error().message;
     EXPECT_EQ(again->binding_overrides.all(), s->binding_overrides.all());
 }
+
+TEST(settings, the_flight_control_layer_is_named_and_kept) {
+    EXPECT_EQ(starspeed::settings::parse_settings("")->controls.flight, "original");
+    const auto parsed = starspeed::settings::parse_settings("[controls]\nflight = \"mine\"\n");
+    ASSERT_TRUE(parsed);
+    EXPECT_EQ(parsed->controls.flight, "mine");
+    EXPECT_EQ(starspeed::settings::parse_settings(starspeed::settings::to_toml(*parsed))->controls.flight, "mine");
+    EXPECT_FALSE(starspeed::settings::parse_settings("[controls]\nflight = 3\n"));
+}

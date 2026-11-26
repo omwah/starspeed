@@ -196,6 +196,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         a.greeting = std::exchange(greeting_, {});
         a.on_status = [this] { return make_status_page(); };
         a.airplane_control = airplane_control_;
+        a.make_controls = flight_controls_;
         a.detail = detail_;
         a.detail_text = detail_text_;
         a.frame_rate_text = frame_rate_text_;

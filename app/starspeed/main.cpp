@@ -7,6 +7,7 @@
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
 #include "core/sim_clock.h"
 #include "formats/modern/png.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/session.h"
 #include "audio/opl_synth.h"
 #include "games/hyperspeed/hyperspeed_game.h"
@@ -49,6 +50,7 @@ struct options {
     fs::path shot;
     std::vector<std::string> keys;
     int scale = 0;                       // 0: from settings
+    std::string flight_controls;         // --flight-controls NAME: empty, from settings
     int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
@@ -83,6 +85,7 @@ int usage() {
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]\n"
         "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
+        "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original, Lightspeed)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
@@ -122,6 +125,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.intro = false;
         else if (a == "--intro")
             o.intro_asked = true;
+        else if (a == "--flight-controls" && (v = value()))
+            o.flight_controls = v;
         else if (a == "--scale" && (v = value()))
             o.scale = std::atoi(v);
         else
@@ -219,6 +224,15 @@ int main(int argc, char** argv) {
         game = std::move(*loaded);
         game->seed_random(static_cast<std::uint32_t>(
             std::chrono::steady_clock::now().time_since_epoch().count()));
+    }
+
+    {
+        const std::string& wanted = o.flight_controls.empty() ? prefs.controls.flight : o.flight_controls;
+        if (auto make = games::controls::find_flight_layer(wanted))
+            (hyper ? hyper->engine() : game.get())->set_flight_controls(std::move(make));
+        else
+            std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
+                         wanted.c_str());
     }
 
     auto bindings = games::ui::default_bindings();

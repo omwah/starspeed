@@ -24,6 +24,9 @@ namespace starspeed::settings {
 ///     [simulation]
 ///     tick_rate = 70         # ticks per second; 70 matches the original
 ///
+///     [controls]
+///     flight = "original"    # the control layer of the fights (--flight-controls overrides it)
+///
 ///     [mods]
 ///     enabled = ["my-mod"]   # load order is resolved from each mod's manifest
 ///
@@ -42,6 +45,9 @@ struct settings {
     struct {
         int tick_rate = 70;
     } simulation;
+    struct {
+        std::string flight = "original";
+    } controls;
     std::vector<std::string> enabled_mods;
     input::bindings binding_overrides;
 };

@@ -30,7 +30,7 @@ report starting from rest and coming to a stop (the original plays a sound for e
 A steering key asks for `0x2000` of turn, which is far more than anything can turn in a frame, so in the fight
 a press turns what is flown as fast as it can for one frame. The fight takes one such key a frame: the press, and
 then each automatic repeat the system makes while the key is held (as the original reads its keys from the
-keyboard's buffer). What a key asks is added to what the mouse asks before the limit (`mouse_turns`).
+keyboard's buffer). What a key asks is added to what the mouse asks before the limit (`original_asks`).
 
 The mouse's movement comes from the input layer (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and
 each pixel asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
@@ -40,6 +40,21 @@ A joystick (a gamepad's left stick) asks in proportion once it is more than 16 o
 (`stick_asks`), for each turn the mouse says nothing about; holding the left shoulder makes its sideways motion roll.
 The throttle keys work again with each repeat as well. Home puts what is flown at the middle of space, level and
 standing, and Alt-Z shows ten times the frames in a second.
+
+## Control layers
+
+What the player wants and what the fight allows are kept apart (`games/common/controls`):
+
+- A control layer (`flight_controls`) reads the input. In each tick it gives `flight_orders` (the commands, and
+  whether the fire is held) and `throttle_orders`; in each game frame it gives the turn asked for (`take_turn`).
+- The fight decides what is allowed: what may be done from the view or in a battle, that the fire has to be let go
+  after the view changes, and that nothing turns further in a frame than it can (`limit_turn`). No layer gets round
+  these.
+- `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
+  a frame, the mouse summed between frames, the joystick, airplane control.
+
+Another layer implements the interface and is added to the list in `catalog.cpp`; `tests/assets/flight_controls_slice_test.cpp`
+has a small one. The chart, the trading page and the other screens still read their input themselves.
 
 ## Not done yet
 

@@ -179,6 +179,9 @@ public:
     /// Seeds the generator behind the chances of a journey (the same seed, the same meetings).
     void seed_random(std::uint32_t seed) { rng_.seed(seed); }
 
+    /// The control layer of the cockpits made from now on (empty: the original's).
+    void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
+
     /// What differs in a game built on this campaign (null for Lightspeed itself).
     void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }
 
@@ -284,6 +287,7 @@ private:
     std::optional<screens::engine_room::assets> engine_ui_; ///< the original's engine room, when the program has it
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
+    controls::flight_controls_factory flight_controls_;
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;
