@@ -15,7 +15,7 @@
 | `chart.next` | `key:.`, `mouse:right` | Chart: choose the next system out from the ship |
 | `chart.previous` | `key:,`, `mouse:left` | Chart: choose the previous system |
 | `chart.mine` | `key:m` | Chart: on a planet's information, mine its deposit (a pod and the ship at that system) |
-| `chart.info` | `key:i` | Chart: what is known of the chosen system (then , . or left, right choose its star and planets, Escape goes back) |
+| `chart.info` | `key:i` | Chart: what is known of the chosen system (then , . or left, right, or a sideways movement of the pointer, choose its star and planets; Escape goes back) |
 | `chart.home` | `key:h` | Chart: choose the home base |
 | `chart.drive` | `key:s`, `key:return`, `pad:south` | Chart: spindrive to the chosen system |
 | `chart.leave` | `key:escape`, `pad:east` | Chart: leave |

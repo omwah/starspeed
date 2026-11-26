@@ -95,10 +95,13 @@ public:
     /// The words the information page uses for what lies at a planet (an index into its words), and
     /// whether it adds that it has been mined; `deposit` is the planet's byte.
     static std::pair<int, bool> deposit_words(int deposit);
+    /// Which way a movement of the pointer steps through a system's bodies on the information page: -1, 0 or 1.
+    static int body_step_for_motion(int dx) { return dx < -body_motion ? -1 : dx > body_motion ? 1 : 0; }
+    static constexpr int body_motion = 40; ///< how far the pointer moves, at the least, for a step
 
 private:
     void begin();
-    void loop(screen_context& ctx, screen_action& action);
+    void loop();
     void order_systems();
     void choose(std::size_t position);
     std::string name_of_selected() const;
@@ -108,6 +111,10 @@ private:
     void draw_information(screen_context& ctx);
     bool visited_selected() const;
     void move_body(int direction);
+    /// The chart's view turned by a movement of the pointer.
+    void turn_view(int dx, int dy);
+    /// The next system out from the ship is chosen, or the one before; round at either end.
+    void step_system(int direction);
     state current_state() const;
     int cost_of_selected() const;
 
@@ -134,6 +141,7 @@ private:
     bool flash_ = false; ///< this time round the loop the chosen body is hidden
     std::string status_;
     int status_ticks_ = 0;
+    int motion_x_ = 0, motion_y_ = 0; ///< how far the pointer has moved since the last time round the loop
     // What the keys asked for since the last time round the loop.
     struct wants {
         bool left = false, right = false, up = false, down = false, zoom_in = false, zoom_out = false;

@@ -173,8 +173,18 @@ void starmap_screen::move_body(int direction) {
     flash_ = false;
 }
 
-void starmap_screen::loop(screen_context& ctx, screen_action& action) {
-    (void)action;
+void starmap_screen::step_system(int direction) {
+    if (order_.empty())
+        return;
+    choose((position_ + order_.size() + (direction > 0 ? std::size_t{1} : order_.size() - 1)) % order_.size());
+}
+
+void starmap_screen::turn_view(int dx, int dy) {
+    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + dx * mouse_turn);
+    camera_.pitch = static_cast<std::uint16_t>(camera_.pitch + dy * mouse_turn);
+}
+
+void starmap_screen::loop() {
     if (informing_) {
         // The chosen body blinks: now and then, for one time round, it is not there.
         flash_ = blink_ == 0 && !flash_;
@@ -187,6 +197,10 @@ void starmap_screen::loop(screen_context& ctx, screen_action& action) {
             if (s.systems)
                 panel_->refresh_lights(*s.systems);
         }
+        // A movement of the pointer steps to the body before or after.
+        if (const int step = body_step_for_motion(motion_x_); step != 0)
+            move_body(step);
+        motion_x_ = motion_y_ = 0;
         wants_ = {};
         return;
     }
@@ -205,9 +219,8 @@ void starmap_screen::loop(screen_context& ctx, screen_action& action) {
         camera_.zoom = static_cast<std::int16_t>(camera_.zoom - key_zoom);
     wants_ = {};
     camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + spin);
-    // The pointer turns the view too.
-    camera_.yaw = static_cast<std::uint16_t>(camera_.yaw + ctx.input.pointer_dx() * mouse_turn);
-    camera_.pitch = static_cast<std::uint16_t>(camera_.pitch + ctx.input.pointer_dy() * mouse_turn);
+    turn_view(motion_x_, motion_y_); // (the pointer turns the view too)
+    motion_x_ = motion_y_ = 0;
     ++loops_;
     if (panel_) {
         panel_->frame();
@@ -225,6 +238,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
     const auto& in = ctx.input;
+    motion_x_ += in.pointer_dx();
+    motion_y_ += in.pointer_dy();
     if (blink_ > 0)
         --blink_;
     if (in.pressed("chart.leave")) {
@@ -251,10 +266,10 @@ screen_action starmap_screen::update(screen_context& ctx) {
         if (in.pressed("chart.previous") || in.pressed("chart.left"))
             move_body(-1);
     } else {
-        if (in.pressed("chart.next") && !order_.empty())
-            choose((position_ + 1) % order_.size());
-        if (in.pressed("chart.previous") && !order_.empty())
-            choose(position_ == 0 ? order_.size() - 1 : position_ - 1);
+        if (in.pressed("chart.next"))
+            step_system(1);
+        if (in.pressed("chart.previous"))
+            step_system(-1);
     }
     if (in.pressed("chart.home") && !order_.empty() && !informing_) {
         for (std::size_t i = 0; i < order_.size(); ++i)
@@ -293,7 +308,7 @@ screen_action starmap_screen::update(screen_context& ctx) {
     screen_action action;
     while (clock_ >= 7) {
         clock_ -= 7;
-        loop(ctx, action);
+        loop();
     }
     return action;
 }
