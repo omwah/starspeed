@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -258,6 +259,7 @@ public:
         held = std::any_of(beams.begin(), beams.end(),
                            [this](const auto& beam) { return beam.second == viewpoint; });
         beams.clear();
+        ray.reset();
         fired_now = false;
         if (alarm_frames != 0)
             --alarm_frames;
@@ -346,6 +348,10 @@ public:
 
     /// Beams drawn this frame, as (from, to) object indices; `end_frame` clears them.
     std::vector<std::pair<int, int>> beams;
+    /// A ray from a part of the enemy's on what is being flown in the frame just thought: the
+    /// part it comes from, or `ray_struck` when it did its harm (the view flares).
+    static constexpr int ray_struck = -1;
+    std::optional<int> ray;
 
     /// The countdown of a race that makes demands: from level 2 the ship at index 2 counts a
     /// number of frames down, and each time it runs out asks for one component more than before.

@@ -846,3 +846,12 @@ id = "world.base_mark"
 offset = 0x7939
 count = 1
 stride = 1
+
+# The solid box a struck shield shows: a model catalog of its own in the program (its vertices are
+# put where each box of a ship's shape is).
+[[blob_table]]
+id = "fight.shield_box"
+segment = 0x1ab6
+offset = 0
+count = 1
+stride = 0xEA

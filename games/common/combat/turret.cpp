@@ -41,6 +41,8 @@ void think_turret(world& w, int index) {
     if (!engage)
         return;
     // One time in four a hit lands; two hundred percent of the hull in damage destroys it.
+    // (A ray on what the player flies is seen and heard.)
+    const bool on_us = missile == w.viewpoint;
     if ((rng.next15() & 3) == 0) {
         auto& m = w.objects[static_cast<std::size_t>(missile)];
         m.damage_taken = w16(m.damage_taken + 0x19);
@@ -52,6 +54,13 @@ void think_turret(world& w, int index) {
             m.flash = static_cast<std::uint8_t>(half);
             w.objects[static_cast<std::size_t>(index)].target = -1;
         }
+        if (on_us) {
+            w.ray = world::ray_struck;
+            w.emit(event::kind::sound, 4);
+        }
+    } else if (on_us && !w.ray) {
+        w.ray = index;
+        w.emit(event::kind::sound, 4);
     }
 }
 

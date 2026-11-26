@@ -281,6 +281,7 @@ private:
     void load_talk_tables(const content::game_content& content);
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
+    std::shared_ptr<const formats::model_catalog> shield_box_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
     combat::race_registry races_ = combat::race_registry::standard();   ///< the rules of each enemy race by number

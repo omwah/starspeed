@@ -54,6 +54,9 @@ public:
     /// Rounds the vector-by-matrix products as Hyperspeed's build does (see `transform_hyperspeed`).
     void set_hyperspeed_rounding(bool on) { hyperspeed_ = on; }
 
+    /// Everything filled in the one bright colour that flashes: a thing just hit.
+    void set_lit(bool on) { lit_ = on; }
+
     /// Draws object `object` of `catalog` at the camera-relative position (x, y, z) with
     /// orientation `orientation`; `animation` holds the signed values models use for moving parts
     /// and optional surfaces (indexed by slot).
@@ -72,6 +75,7 @@ private:
     vec3 light_{-36, 36, 36};
     std::array<std::uint8_t, 256> colours_{};
     bool shaded_ = true;
+    bool lit_ = false;
     bool hyperspeed_ = false;
 };
 

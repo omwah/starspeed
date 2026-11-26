@@ -334,6 +334,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (const auto* sine = blob("flight.sine");
         sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
+    if (const auto* box = blob("fight.shield_box"); box && !box->empty())
+        if (auto catalog = formats::parse_model_catalog((*box)[0]); catalog && !catalog->objects.empty())
+            shield_box_ = std::make_shared<const formats::model_catalog>(std::move(*catalog));
     if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
         hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], hit_box_base_, hit_box_base_ == 0x0B0E ? 0x1670 : 0x1376);
     if (const auto* weapons = blob("combat.player_weapons");

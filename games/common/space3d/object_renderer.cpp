@@ -163,9 +163,10 @@ namespace {
 class pass {
 public:
     pass(const trig& t, const mat3& view, i32 zoom_limit, const view_window& w, const vec3& light,
-         const std::array<u8, 256>& colours, bool shaded, bool hyperspeed, frame_surface target)
+         const std::array<u8, 256>& colours, bool shaded, bool hyperspeed, bool lit,
+         frame_surface target)
         : trig_(t), view_(view), zoom_limit_(zoom_limit), win_(w), light_(light), colours_(colours),
-          shaded_(shaded), hyperspeed_(hyperspeed), out_(target) {
+          shaded_(shaded), hyperspeed_(hyperspeed), lit_(lit), out_(target) {
         left_.fill(0x7FFF);
         right_.fill(static_cast<i16>(0x8001));
     }
@@ -183,6 +184,7 @@ private:
     const std::array<u8, 256>& colours_;
     bool shaded_;
     bool hyperspeed_;
+    bool lit_;
     frame_surface out_;
     vec3 apply(const vec3& v, const mat3& m) const {
         return hyperspeed_ ? transform_hyperspeed(v, m) : transform(v, m);
@@ -1120,7 +1122,7 @@ void pass::draw_list(const std::vector<formats::model_command>& list) {
         u16 colour = c;
         if (shaded_)
             colour = shaded_colour(static_cast<u16>(c | face_shade_ << 8));
-        fill_polygon(colour);
+        fill_polygon(lit_ ? u16{0x10} : colour);
     }
 }
 
@@ -1165,7 +1167,7 @@ void pass::draw(const formats::model_object& object, i16 x, i16 y, i16 z, const 
 
 void object_renderer::draw(frame_surface target, const formats::model_object& object, i16 x, i16 y,
                            i16 z, const mat3& orientation, std::span<const i16> animation) {
-    pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, hyperspeed_, target);
+    pass p(*trig_, view_, zoom_limit_, window_, light_, colours_, shaded_, hyperspeed_, lit_, target);
     p.draw(object, x, y, z, orientation, animation);
 }
 

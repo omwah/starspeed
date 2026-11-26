@@ -183,6 +183,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
 
 void combat_screen::frame() {
     ++frames_;
+    view_stale_ = true;
     // The blasters of a craft charge up a little each frame.
     blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks_per_frame * 5);
     // and each barrel of the turret takes back a shot on every eighth beat of the game's clock
@@ -767,6 +768,7 @@ void combat_screen::draw_target_model() {
         for (int bit = 0; bit < 8; ++bit)
             animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
     const auto orientation = space3d::object_orientation(t, turn, 0, 0);
+    target_renderer_.set_lit(o.flash != 0);
     target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, w16(-up),
                           w16(-ahead), orientation, animation);
 }
@@ -828,50 +830,65 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
                  w16(t.y - me.y), w16(t.z - me.z), cx, cy);
 }
 
-void combat_screen::draw_objects(int eye, const flight::attitude& look) {
+void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     const auto& t = *assets_.player.trig;
     const auto& me = world_.objects[static_cast<std::size_t>(eye)];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     renderer_.set_view(
         space3d::rotation_zyx(t, look.heading, neg(look.pitch), look.roll), 0x80, true);
 
-    struct placed {
-        int index;
-        int distance;
-    };
-    std::vector<placed> order;
-    // (From a missile the ship is one of the things to draw; from the turret, which is inside it,
-    // it is not.)
-    for (int i = eye < 2 ? 2 : 0; i < world_.count; ++i) {
-        const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (i == eye || i == 1 || o.state() == 0)
-            continue;
-        order.push_back({i, std::abs(o.x - me.x) + std::abs(o.y - me.y) + std::abs(o.z - me.z)});
+    if (view_stale_ || view_.eye != eye) {
+        view_ = {};
+        view_.eye = eye;
+        view_.seen = look_from(world_, eye);
+        const auto camera = flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch), neg(look.roll));
+        // (The last column and row of the view the shapes go over.)
+        const int max_x = window.right - window.left, max_y = window.bottom - window.top;
+        view_.beams = beam_shapes(world_, camera, eye, max_x, max_y);
+        if (world_.ray == combat::world::ray_struck)
+            view_.glare = true;
+        else if (world_.ray)
+            view_.ray = ray_shape(world_, camera, eye, *world_.ray, max_x, max_y,
+                                  [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; });
+        view_stale_ = false;
     }
-    std::sort(order.begin(), order.end(),
-              [](const placed& a, const placed& b) { return a.distance > b.distance; });
-    for (const auto& p : order) {
-        auto& o = world_.objects[static_cast<std::size_t>(p.index)];
-        const bool exploding = o.state() == 0x8000;
-        const std::uint16_t model = exploding ? world_.next_explosion_model(p.index) : o.model;
+    for (auto item : view_.seen) {
+        const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
+        if (item.how == seen_object::as::explosion)
+            shrink_explosion(item);
+        const auto orientation = space3d::object_orientation(t, item.heading, item.pitch, item.roll);
+        renderer_.set_lit(item.lit);
+        if (item.how == seen_object::as::shield) {
+            if (!assets_.shield_box || !assets_.boxes)
+                continue;
+            for (const auto& box : assets_.boxes->boxes_for(o.model, assets_.race ? assets_.race->number() : 0))
+                renderer_.draw({picture_.data(), screen_w}, box_shape(assets_.shield_box->objects[0], box), item.x,
+                               item.z, w16(-item.y), orientation, {});
+            continue;
+        }
         const formats::model_catalog& catalog =
-            (model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
-        const std::size_t object = model & 0x7F;
+            (item.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
+        const std::size_t object = item.model & 0x7F;
         if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
             continue;
-        int dx = w16(o.x - me.x), dy = w16(o.y - me.y), dz = w16(o.z - me.z);
-        if (exploding &&
-            o.radius > 0x40) { // an explosion is drawn as if the whole scene were smaller
-            dx = dx * 0x40 / o.radius, dy = dy * 0x40 / o.radius, dz = dz * 0x40 / o.radius;
-        }
         std::array<std::int16_t, 32> animation{};
-        if (o.category > 2)
+        if (item.parts_shown)
             for (int bit = 0; bit < 8; ++bit)
-                animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
-        const auto orientation = space3d::object_orientation(t, neg(o.heading), o.pitch, o.roll);
-        renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], w16(dx), w16(dz),
-                       w16(-dy), orientation, animation);
+                animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
+        renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], item.x, item.z, w16(-item.y),
+                       orientation, animation);
     }
+    renderer_.set_lit(false);
+    // The beams go over everything in view, and a ray on what is flown over them.
+    auto* corner = picture_.data() + window.top * screen_w + window.left;
+    const int max_x = window.right - window.left, max_y = window.bottom - window.top;
+    for (const auto& beam : view_.beams)
+        fill_shape(corner, screen_w, max_x, max_y, beam);
+    if (view_.ray)
+        fill_shape(corner, screen_w, max_x, max_y, *view_.ray);
+    if (view_.glare)
+        for (int y = 0; y <= max_y; ++y)
+            std::fill_n(corner + y * screen_w, max_x + 1, std::uint8_t{0x10});
 }
 
 void combat_screen::fly_missile(int index) {
@@ -1034,8 +1051,9 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
                 picture_[static_cast<std::size_t>(y) * screen_w + static_cast<std::size_t>(x)] =
                     static_cast<std::uint8_t>(s.colour);
         }
-        renderer_.set_window({0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2});
-        draw_objects(world_.viewpoint, missile_attitude_);
+        const space3d::view_window whole{0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2};
+        renderer_.set_window(whole);
+        draw_objects(world_.viewpoint, missile_attitude_, whole);
         renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
                               (window_x + window_x + window_w - 1) / 2,
                               (window_y + window_y + window_h - 1) / 2});
@@ -1273,7 +1291,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
                     static_cast<std::uint8_t>(s.colour);
         }
     }
-    draw_objects(0, attitude_);
+    draw_objects(0, attitude_,
+                 assets_.cockpit ? space3d::view_window{window_x, window_y, window_x + window_w - 1, window_y + window_h - 1}
+                                 : space3d::view_window{0, 0, view_w - 1, view_h - 1});
     if (assets_.cockpit)
         draw_target_model();
     draw_doors();

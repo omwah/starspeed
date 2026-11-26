@@ -104,6 +104,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             }
         a.math = flight_math_;
         a.boxes = hit_boxes_;
+        a.shield_box = shield_box_;
         a.race = rules;
         a.weapons = weapon_stats_;
         a.hyperspeed = profile_.hyperspeed_combat_rules;

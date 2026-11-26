@@ -4,6 +4,7 @@
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
+#include "games/common/screens/fight_view.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_systems.h"
@@ -342,6 +343,8 @@ public:
         std::optional<content::palette> cloak_palette;
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
+        /// The solid box a struck shield shows in place of a ship, as many as its shape has.
+        std::shared_ptr<const formats::model_catalog> shield_box;
         std::shared_ptr<const combat::enemy_race> race; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
         /// Hyperspeed's rules where they differ from Lightspeed's.
@@ -486,7 +489,17 @@ private:
     void draw_scene(screen_context& ctx);
     void apply_palettes(screen_context& ctx);
     void draw_missile_scene(screen_context& ctx);
-    void draw_objects(int eye, const flight::attitude& look);
+    void draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window);
+    /// What this game frame shows from the eye: taken at its first drawing (see `look_from`).
+    struct view_of_frame {
+        int eye = -1;
+        std::vector<seen_object> seen;
+        std::vector<beam_shape> beams;
+        bool glare = false; ///< a ray did its harm: the whole view flares
+        std::optional<beam_shape> ray;
+    };
+    view_of_frame view_;
+    bool view_stale_ = true;
     void draw_missile_gauges();
     void fly_missile(int index);
     void leave_missile();
