@@ -523,9 +523,9 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
 }
 
 std::unique_ptr<ui::screen> campaign::make_practice(int race) {
-    // (A new ship, as the original's practice gives, and the fight of a single enemy.)
+    // (A new ship, as the original's practice gives, and the hardest of the race's fights.)
     player_ship_ = new_ship_;
-    auto fight = make_combat(race, 2);
+    auto fight = make_combat(race, 3);
     if (!fight)
         return nullptr;
     if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
