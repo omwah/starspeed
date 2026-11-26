@@ -3,8 +3,9 @@ in a fight is up to its control layer, chosen with `[controls] flight = "..."` o
 `original`, which behaves as the games did, is shipped (see [flight](subsystems/flight.md#control-layers)).
 `starspeed --controls` prints this table from the program itself.
 
-Codes are `key:<name>`, `mouse:left` or `mouse:right`, and `pad:<button>` for a gamepad's buttons (the name the
-platform layer gives the button, lower case with `_` for spaces). Besides the buttons, a
+Codes are `key:<name>`, `mouse:left` or `mouse:right`, and `pad:<button>` for a gamepad's buttons: `south`, `east`,
+`west` and `north` (the four face buttons, by where they are), `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`,
+`left_shoulder`, `right_shoulder`, `left_stick`, `right_stick`, `back`, `start` and `guide`. Besides the buttons, a
 gamepad's left stick works as the original's joystick: in a fight it steers (see [flight](subsystems/flight.md)),
 and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens.
 The settings warn about a bound name that is not an action, and about a code bound to two actions that are used

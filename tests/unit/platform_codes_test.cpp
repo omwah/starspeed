@@ -1,7 +1,10 @@
 #include "content/convert.h"
+#include "games/common/ui/ui.h"
 #include "platform/codes.h"
 
 #include <gtest/gtest.h>
+#include <set>
+#include <string>
 
 using namespace starspeed;
 
@@ -10,6 +13,23 @@ TEST(make_code, lowercases_and_replaces_separators) {
     EXPECT_EQ(platform::make_code("key", "Space"), "key:space");
     EXPECT_EQ(platform::make_code("pad", "dpad_up"), "pad:dpad_up");
     EXPECT_EQ(platform::make_code("key", "Keypad-5"), "key:keypad_5");
+}
+
+TEST(pad_button_name, every_gamepad_button_bound_by_default_is_one_the_platform_produces) {
+    std::set<std::string> produced;
+    for (int n = 0; n < 32; ++n)
+        if (const auto name = platform::pad_button_name(n); !name.empty())
+            produced.insert(platform::make_code("pad", name));
+    EXPECT_EQ(platform::make_code("pad", platform::pad_button_name(0)), "pad:south");
+    const auto defaults = games::ui::default_bindings();
+    int bound = 0;
+    for (const auto& [action, codes] : defaults.all())
+        for (const auto& code : codes)
+            if (code.starts_with("pad:")) {
+                EXPECT_TRUE(produced.contains(code)) << action << " is bound to " << code;
+                ++bound;
+            }
+    EXPECT_GT(bound, 8);
 }
 
 TEST(to_rgba, expands_indexed_with_own_palette) {
