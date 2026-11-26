@@ -34,6 +34,6 @@ choose the planet), `M` mines that planet's deposit. The ship must be at that sy
 set; the refusals come in the original's order and their words are read from the game's files
 (`chart.mine_words` in the manifest). What is mined also goes into the hold's resource counts.
 
-The system page (only the tests and a copy of the game without the cockpit's files reach it) has a MINE A
+The system page (only the tests reach it) has a MINE A
 DEPOSIT entry when the ship is at that system: it mines the first deposit that is not yet mined, without the
 system's flag.

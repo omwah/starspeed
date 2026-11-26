@@ -455,6 +455,12 @@ std::unique_ptr<ui::screen> campaign::make_title_screen() {
     return make_plain_title_screen();
 }
 
+bool campaign::has_cockpit() {
+    if (!cockpit_)
+        cockpit_ = load_cockpit();
+    return cockpit_ && ship_assets_;
+}
+
 // What the original's menus are drawn on: the cockpit, with its view dark.
 bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!cockpit_)

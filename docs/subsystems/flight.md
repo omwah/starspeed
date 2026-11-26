@@ -68,10 +68,10 @@ The fights themselves (the cockpit, the other ships, weapons, the stars and the 
 
 ## The flight screen
 
-`flight_screen` (FLY on the system page, which only the tests and a copy of the game without the cockpit's files
-reach) flies the player's ship among a few of the ship catalog's small objects, with stand-ins for the top speed,
-the frame rate and the scene. The camera matrix is built from the ship's angles the way the original builds it,
-objects are placed relative to the ship with depth as a negative z, and far objects are drawn first.
+`flight_screen` (FLY on the system page, which only the tests reach: the launcher refuses a copy of the game without
+the cockpit's files) flies the player's ship among a few of the ship catalog's small objects, with stand-ins for the
+top speed, the frame rate and the scene. The camera matrix is built from the ship's angles the way the original
+builds it, objects are placed relative to the ship with depth as a negative z, and far objects are drawn first.
 
 ## What the player's ship models are
 

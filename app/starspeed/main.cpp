@@ -227,6 +227,10 @@ int main(int argc, char** argv) {
 
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
     auto* engine = hyper ? hyper->engine() : game.get();
+    if (engine && !engine->has_cockpit()) {
+        std::fprintf(stderr, "this copy of the game lacks the files the cockpit is drawn from\n");
+        return 1;
+    }
     if (engine)
         engine->seed_random(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 

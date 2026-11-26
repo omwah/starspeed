@@ -185,6 +185,8 @@ public:
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
+    /// Whether the copy of the game has what the cockpit is drawn from: its menus, fights and arrivals need it.
+    bool has_cockpit();
     bool has_save() const { return std::filesystem::exists(save_path()); }
 
     /// The title backdrop: a conversation scene with its alien drawn in. Null if the game's files
