@@ -516,6 +516,7 @@ private:
     /// The ship's top speed follows what the engines give.
     void apply_engines();
     void probe_arrives();
+    bool save_refused() const; ///< no saving or loading once there is fighting
     /// The drive is asked for: whether a trap in it went off instead.
     bool drive_trap_springs();
     /// The turns asked for are made (and remembered for the stars).

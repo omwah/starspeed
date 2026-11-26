@@ -358,7 +358,7 @@ void campaign::arrival_events(entt::entity system) {
     // The world a race asked for: its record notes the arrival.
     if (bytes.get("race.22.scout_asked") != 0) {
         const int wanted = bytes.get("race.22.f0e");
-        const int race_here = s.trailer[3] == 0 ? s.race : 0;
+        const int race_here = race_in_sight(system);
         bool there = false;
         if (current_cluster_ == 3)
             there = s.trailer[5] == 2 && race_here == wanted;

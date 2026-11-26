@@ -217,6 +217,8 @@ bool combat_screen::drive_trap_springs() {
     return true;
 }
 
+bool combat_screen::save_refused() const { return world_.phase != 0; }
+
 // The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
@@ -528,8 +530,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     if (assets_.on_file_dialog && in.down("flight.alt") &&
         (in.pressed("flight.guided_missile") || in.pressed("flight.load")) && pod_phase_ < 0) {
-        if (!assets_.empty) {
-            // (Not while there is a battle.)
+        if (save_refused()) {
+            // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
         } else if (auto dialog = assets_.on_file_dialog(in.pressed("flight.guided_missile"), loaded_)) {
