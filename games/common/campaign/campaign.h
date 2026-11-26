@@ -356,6 +356,10 @@ private:
     /// The race a ship arriving at `system` finds there: none where the system is taken, or where its people
     /// have yet to be met (they stay out of sight until the probe finds them).
     int race_in_sight(entt::entity system) const;
+    /// The name a race's files are known by (its colours), for a fight of `level`; empty for no such race.
+    std::string fleet_stem(int race, int level) const;
+    /// The name of the file its ships' models are in.
+    std::string models_stem(int race, int level) const;
     /// Which of a race's fleets a system brings: 0 at its home, 1 at a colony.
     static int fleet_level(const star_system_info& info) { return info.trailer[5] == 2 ? 0 : 1; }
     /// What the cockpit says as the ship arrives at `system`.

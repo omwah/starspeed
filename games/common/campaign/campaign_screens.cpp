@@ -41,30 +41,37 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     return std::make_shared<const content::image>(std::move(piece));
 }
 
+// The first enemy race has two sets of files: the fleet fights (levels 0 and 1) use the first, the single-ship
+// fights (levels 2 and 3) the second. The others have one, named after the race's short name.
+std::string campaign::fleet_stem(int race, int level) const {
+    if (race == 2)
+        return "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    const auto* short_name = strings_.find("race.short_name." + std::to_string(race - 2));
+    if (!short_name)
+        return {};
+    std::string stem = *short_name;
+    for (auto& c : stem)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return stem + "3d";
+}
+
+// (Race 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
+std::string campaign::models_stem(int race, int level) const {
+    const auto stem = fleet_stem(race, level);
+    return race == 30 && !stem.empty() ? stem.substr(1) : stem;
+}
+
 std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool approach,
                                                          entt::entity system, bool empty, bool opening) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
-    // The first enemy race has two model files: the fleet fights (levels 0 and 1) use the first,
-    // the single-ship fights (levels 2 and 3) the second. The others have one, named after the
-    // race's short name.
-    std::string stem;
     const auto rules = races_.make(race);
     if (!rules)
         return nullptr;
-    if (race == 2) {
-        stem = "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
-    } else {
-        const auto* short_name = strings_.find("race.short_name." + std::to_string(race - 2));
-        if (!short_name)
-            return nullptr;
-        stem = *short_name;
-        for (auto& c : stem)
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        stem += "3d";
-    }
-    // (Race 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
-    auto models_file = files_->read((race == 30 ? stem.substr(1) : stem) + ".zdt");
+    const auto stem = fleet_stem(race, level);
+    if (stem.empty())
+        return nullptr;
+    auto models_file = files_->read(models_stem(race, level) + ".zdt");
     auto palettes_file = files_->read("pal3d.cat");
     if (!models_file || !palettes_file)
         return nullptr;
