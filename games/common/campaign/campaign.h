@@ -96,9 +96,9 @@ public:
     std::unique_ptr<ui::screen> make_opening();
     /// The ship's arrival at the home base (the movie's last stretch, the bay, the doors); null if
     /// the game's files lack what it needs.
-    std::unique_ptr<ui::screen> make_docking();
+    std::unique_ptr<ui::screen> make_docking(std::optional<std::uint32_t> chance = {});
     /// The docking and then the cockpit the ship leaves the bay into.
-    std::unique_ptr<ui::screen> make_arrival(entt::entity home);
+    std::unique_ptr<ui::screen> make_arrival(entt::entity home, std::optional<std::uint32_t> chance = {});
 
     /// Whether arriving at the system ends the game: the goals' page has been read and a colony site is mined there.
     bool colony_ship_waits(entt::entity system) const;

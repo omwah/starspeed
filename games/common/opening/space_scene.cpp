@@ -265,6 +265,9 @@ void space_scene::begin_arrival() {
     arrival_ = true;
     part_ = part::logo_out;
     clock = 0x1E5;
+    // The movie's earlier players are out of sight: only the bodies of this stretch are shown.
+    for (const int i : {marker, first, second, fourth})
+        objects.objects[static_cast<std::size_t>(i)].damage_taken = 1;
     objects.objects[eye].speed = 0x28;
     objects.objects[third].y = 20000;
 }

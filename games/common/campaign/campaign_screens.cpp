@@ -601,8 +601,8 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
 }
 
 // The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
-std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home) {
-    auto docking = make_docking();
+std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optional<std::uint32_t> chance) {
+    auto docking = make_docking(chance);
     if (!docking)
         return nullptr;
     return std::make_unique<then_screen>(std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
@@ -615,7 +615,7 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home) {
 
 // The ship's arrival at the home base: the movie's last stretch (no title) with the station and the
 // ship flying in, the bay (refit.pan), and the doors of the cockpit sliding apart.
-std::unique_ptr<ui::screen> campaign::make_docking() {
+std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> chance) {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
     auto models_file = files_->read("title3d1.zdt");
@@ -649,7 +649,7 @@ std::unique_ptr<ui::screen> campaign::make_docking() {
     }
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
-    return std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11), true);
+    return std::make_unique<screens::opening_screen>(std::move(a), chance.value_or(static_cast<std::uint32_t>(ticks_ + 11)), true);
 }
 
 } // namespace starspeed::games::common
