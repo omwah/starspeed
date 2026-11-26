@@ -55,8 +55,7 @@ void vitagen::fire(world& w, int index, const aim& a, int life) const {
     shot.damage_dealt = 0x180;
     shot.target = 0;
     shot.kind = 1;
-    if (w.viewpoint == 0)
-        w.emit(event::kind::sound, 4);
+    w.shot_heard(0);
 }
 
 void vitagen::think_ship(world& w, int index) const {

@@ -114,7 +114,7 @@ void vort::think_fighter(world& w, int index) const {
         shot.timer = w16(frame);
         shot.radius = 4;
         shot.damage_dealt = 0x10;
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(j);
         return;
     }
 }

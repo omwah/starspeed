@@ -336,7 +336,9 @@ shields and does damage shakes it too (both only while the ship or its turret is
 running (their note differs between the ship and a craft, `flight::cues_of_view`, `engine_cue`); a hit
 that does damage, a ram, a bump and a craft's strike are heard with their shake; the main gun sounds when
 it is ready again, the end of a fight has its own cue, and opening the engine room has one. Leaving the
-cockpit silences it.
+cockpit silences it. Most enemy shots are heard only when aimed at what the player looks from: shots at the
+ship are heard from the cockpit and the turret but not from a craft, and shots at the craft being flown are
+heard from it (`world::shot_heard`). A few races' missiles are heard wherever the player looks from.
 
 **The bay's doors.** On arriving at the home base the bay is heard as its animation plays
 (`opening_screen`), the doors as they open over the cockpit's view and again once they are open, with the

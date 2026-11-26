@@ -294,6 +294,13 @@ public:
     }
     int last_struck = 0; ///< the flown missile that hit most recently
 
+    /// The sound of a shot at `target`: it is heard only when the shot is aimed at what the player looks from
+    /// (the ship, or the missile being flown), as in the original.
+    void shot_heard(int target) {
+        if (target == (viewpoint == 1 ? 0 : viewpoint))
+            emit(event::kind::sound, 4);
+    }
+
     /// A shot's frame: homing, whatever it hits, and the end of its life.
     void shot_step(int index);
 

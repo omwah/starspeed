@@ -153,7 +153,7 @@ void stentor::think(world& w, int index, const senses&) const {
         shot.radius = 4;
         shot.damage_dealt = 0x20;
         shot.kind = 0;
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(j);
         return;
     }
 }

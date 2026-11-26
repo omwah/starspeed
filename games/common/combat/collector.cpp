@@ -45,8 +45,7 @@ void collector::fire(world& w, int index, const aim& a, std::int16_t damage) con
     shot.turn_rate = 0x4000;
     shot.target = 0;
     shot.kind = 1;
-    if (w.viewpoint == 0)
-        w.emit(event::kind::sound, 4);
+    w.shot_heard(0);
 }
 
 void collector::think_ship(world& w, int index) const {

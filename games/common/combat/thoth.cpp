@@ -187,8 +187,7 @@ void thoth::think_fighter(world& w, int index) const {
         shot.timer = w16(w.env().frame_ticks << 1);
         shot.radius = 2;
         shot.damage_dealt = 8;
-        if (w.viewpoint == 0)
-            w.emit(event::kind::sound, 4);
+        w.shot_heard(0);
     }
     auto& me = w.objects[static_cast<std::size_t>(index)];
     if (me.cooldown != 0)

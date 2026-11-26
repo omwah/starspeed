@@ -165,7 +165,7 @@ void automata::think_drone(world& w, int index, const senses& s) const {
         shot.timer = w16(frame * 3);
         shot.radius = 6;
         shot.damage_dealt = 0xC;
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(w.objects[static_cast<std::size_t>(index)].target);
     }
     auto& after = w.objects[static_cast<std::size_t>(index)];
     if (after.cooldown != 0)

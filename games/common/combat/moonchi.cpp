@@ -44,8 +44,7 @@ void moonchi::fire(world& w, int index, const aim& a) const {
     shot.radius = 0x12;
     shot.damage_dealt = w16(w.env().rng->below(0x30) + 0x40);
     shot.kind = 0;
-    if (w.viewpoint == 0)
-        w.emit(event::kind::sound, 4);
+    w.shot_heard(0);
 }
 
 void moonchi::lead(world& w, int index) const {

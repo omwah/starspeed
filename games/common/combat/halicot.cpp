@@ -24,7 +24,7 @@ void fire_bolt(world& w, int index, const aim& a, std::int16_t timer) {
     shot.radius = 0;
     shot.timer = timer;
     shot.damage_dealt = 0x10;
-    w.emit(event::kind::sound, 4);
+    w.shot_heard(w.objects[static_cast<std::size_t>(index)].target);
 }
 } // namespace
 

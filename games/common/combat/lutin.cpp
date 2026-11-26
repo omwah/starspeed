@@ -128,7 +128,7 @@ void lutin::think_escort(world& w, int index) const {
             new_shot(w, index, a, static_cast<u16>(self.owner << 8 | 1), 0x11, true, 500, 4);
         shot.timer = w16(frame);
         shot.damage_dealt = 0x20;
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(self.target);
     } else {
         self.cooldown = 0;
     }
@@ -177,7 +177,7 @@ void lutin::think_fighter(world& w, int index, const senses& s) const {
             shot.timer = w16(frame);
             shot.damage_dealt = 0x20;
         }
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(w.objects[static_cast<std::size_t>(index)].target);
     } else {
         self.cooldown = 0;
     }

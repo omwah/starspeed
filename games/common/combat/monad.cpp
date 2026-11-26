@@ -90,7 +90,7 @@ void monad::think(world& w, int index, const senses&) const {
         shot.radius = 0;
         shot.timer = w16(frame);
         shot.damage_dealt = w.level < 2 ? 100 : 0x10;
-        w.emit(event::kind::sound, 4);
+        w.shot_heard(w.objects[static_cast<std::size_t>(index)].target);
         return;
     }
     self.cooldown = 0;

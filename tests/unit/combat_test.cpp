@@ -404,6 +404,20 @@ TEST(combat, only_four_unguided_weapons_can_be_in_flight_and_removal_frees_a_pla
     EXPECT_GT(f.w.launch_missile(0, -1), 1);
 }
 
+TEST(combat, a_shot_is_heard_only_when_aimed_at_what_the_player_looks_from) {
+    auto heard = [](int viewpoint, int target) {
+        fixture f;
+        f.w.viewpoint = viewpoint;
+        f.w.shot_heard(target);
+        return !f.w.events.empty();
+    };
+    EXPECT_TRUE(heard(0, 0));
+    EXPECT_TRUE(heard(1, 0)) << "the turret is part of the ship";
+    EXPECT_TRUE(heard(3, 3));
+    EXPECT_FALSE(heard(3, 0));
+    EXPECT_FALSE(heard(0, 3));
+}
+
 TEST(combat, the_view_goes_back_to_the_ship_when_the_missile_flown_is_gone_or_hits) {
     auto count = [](const world& w, event::kind k) {
         return std::count_if(w.events.begin(), w.events.end(),
