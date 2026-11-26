@@ -48,10 +48,7 @@ void didin::think(world& w, int index, const senses& s) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
     const auto& player = w.objects[0];
     const int frame = w.env().frame_ticks;
-    const i16 across =
-        static_cast<i16>(M::distance(w16(self.y - player.y), w16(self.z - player.z)));
-    const i16 player_gap = w16(static_cast<i16>(M::distance(w16(self.x - player.x), across)) -
-                               self.radius - player.radius);
+    const i16 player_gap = gap_between(self, player);
     if (self.mode < 2 && (w.beat & 3) == 0)
         w.retarget_nearest(index, player_gap);
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
@@ -110,9 +107,7 @@ void didin::think(world& w, int index, const senses& s) const {
         me.cooldown = 0;
         me.timer = 0;
         const auto& p = w.objects[0];
-        const i16 up = static_cast<i16>(M::distance(w16(me.y - p.y), w16(me.z - p.z)));
-        const i16 gap =
-            w16(static_cast<i16>(M::distance(w16(me.x - p.x), up)) - me.radius - p.radius);
+        const i16 gap = gap_between(me, p);
         w.retarget_nearest(index, gap);
         return;
     }

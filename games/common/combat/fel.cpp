@@ -21,12 +21,6 @@ int add_part(world& w, int parent, const ship_stats& stats) {
     p.heading = s.heading, p.pitch = s.pitch, p.roll = s.roll;
     return n;
 }
-
-i16 gap_to_player(const world& w, const object& self) {
-    const auto& p = w.objects[0];
-    const i16 across = static_cast<i16>(M::distance(w16(self.y - p.y), w16(self.z - p.z)));
-    return w16(static_cast<i16>(M::distance(w16(self.x - p.x), across)) - self.radius - p.radius);
-}
 } // namespace
 
 int fel::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
@@ -115,7 +109,7 @@ void fel::think_free(world& w, int index, const senses& s) const {
         self.light = 0;
         self.top_speed = 0xBE;
     }
-    const i16 player_gap = gap_to_player(w, self);
+    const i16 player_gap = gap_between(self, w.objects[0]);
     if ((w.beat & 3) == 0)
         w.retarget_nearest(index, player_gap);
     const auto& target = w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))];
@@ -238,7 +232,7 @@ void fel::think_carrier(world& w, int index) const {
     if (w.phase <= 1)
         return;
     if ((w.beat & 3) == 0)
-        w.retarget_nearest(index, gap_to_player(w, self));
+        w.retarget_nearest(index, gap_between(self, w.objects[0]));
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
     if (a.gap < 2000) {
         if (self.cooldown == 0) {

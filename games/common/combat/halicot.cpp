@@ -7,13 +7,6 @@ namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
 
-i16 gap_to_player(const world& w, const object& self) {
-    using M = flight::flight_math;
-    const auto& p = w.objects[0];
-    const i16 across = static_cast<i16>(M::distance(w16(self.y - p.y), w16(self.z - p.z)));
-    return w16(static_cast<i16>(M::distance(w16(self.x - p.x), across)) - self.radius - p.radius);
-}
-
 /// A bolt from `index` along its heading turned by the aim error.
 void fire_bolt(world& w, int index, const aim& a, std::int16_t timer) {
     const int n = w.allocate();
@@ -95,7 +88,7 @@ void halicot::think_fighter(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     if ((w.beat & 3) == 0)
-        w.retarget_nearest(index, gap_to_player(w, self));
+        w.retarget_nearest(index, gap_between(self, w.objects[0]));
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
     if (self.mode == 0) {
         if (w.sight < w16(a.gap + 0x200) || abs16(a.yaw_error) > 0x2FFF ||
@@ -131,7 +124,7 @@ void halicot::think_carrier(world& w, int index) const {
         self.weapons = 0;
     }
     if ((w.beat & 3) == 0)
-        w.retarget_nearest(index, gap_to_player(w, self));
+        w.retarget_nearest(index, gap_between(self, w.objects[0]));
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
     if (w.phase != 2)
         return;

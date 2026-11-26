@@ -177,10 +177,7 @@ void vorc::think_mother(world& w, int index) const {
     check_part(w, index);
     auto& self = w.objects[static_cast<std::size_t>(index)];
     const auto& player = w.objects[0];
-    const auto across = static_cast<std::int16_t>(
-        flight::flight_math::distance(w16(self.y - player.y), w16(self.z - player.z)));
-    const std::int16_t player_gap = w16(static_cast<std::int16_t>(flight::flight_math::distance(w16(self.x - player.x), across)) -
-                                        self.radius - player.radius);
+    const std::int16_t player_gap = gap_between(self, player);
     if ((w.beat & 3) == 0)
         w.retarget_nearest(index, player_gap);
     if (self.target != 0) {

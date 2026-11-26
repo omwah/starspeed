@@ -133,28 +133,27 @@ bool starmap_screen::visited_selected() const {
     return !systems_.empty() && env_.world.get<star_system_info>(systems_[selected_]).trailer[1] != 0;
 }
 
+int starmap_screen::body_after(std::span<const std::uint8_t> row, int body, int direction) {
+    auto present = [&](int planet) { return row[static_cast<std::size_t>(21 + planet)] != 0xFF; };
+    if (direction < 0) {
+        if (body == 1)
+            return 0;
+        // (Below the first planet the byte before the planets is read as one: the original's way.)
+        for (int p = body - 1; p >= 0; --p)
+            if (present(p))
+                return p;
+    } else {
+        for (int p = body + 1; p <= 10; ++p)
+            if (present(p))
+                return p;
+    }
+    return body;
+}
+
 void starmap_screen::move_body(int direction) {
     if (systems_.empty() || !env_.world.all_of<system_state>(systems_[selected_]))
         return;
-    const auto& row = env_.world.get<system_state>(systems_[selected_]).bytes;
-    auto present = [&](int planet) { return row[static_cast<std::size_t>(21 + planet)] != 0xFF; };
-    if (direction < 0) {
-        if (body_ == 1) {
-            body_ = 0;
-        } else {
-            for (int p = body_ - 1; p > 0; --p)
-                if (present(p)) {
-                    body_ = p;
-                    break;
-                }
-        }
-    } else {
-        for (int p = body_ + 1; p <= 10; ++p)
-            if (present(p)) {
-                body_ = p;
-                break;
-            }
-    }
+    body_ = body_after(env_.world.get<system_state>(systems_[selected_]).bytes, body_, direction);
     blink_ = 0;
     flash_ = false;
 }

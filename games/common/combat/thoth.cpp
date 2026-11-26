@@ -23,12 +23,6 @@ object& add_part(world& w, int parent, std::uint16_t model, std::int16_t x, std:
     return p;
 }
 
-/// The player's distance, surface to surface (across first, then along).
-std::int16_t gap_to_player(const world& w, const object& self) {
-    const auto& p = w.objects[0];
-    const auto across = static_cast<std::int16_t>(flight::flight_math::distance(w16(self.y - p.y), w16(self.z - p.z)));
-    return w16(static_cast<std::int16_t>(flight::flight_math::distance(w16(self.x - p.x), across)) - self.radius - p.radius);
-}
 } // namespace
 
 int thoth::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z, std::uint16_t heading) const {
@@ -92,7 +86,7 @@ void thoth::think_capital(world& w, int index) const {
         self.weapons = 0;
     }
     if ((w.beat & 3) == 0)
-        w.retarget_nearest(index, gap_to_player(w, self));
+        w.retarget_nearest(index, gap_between(self, w.objects[0]));
     const int target = std::max<int>(self.target, 0);
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(target)]);
     if (a.gap < (carrier ? 4000 : 1000) && self.cooldown == 0) {

@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -86,6 +87,10 @@ public:
     int body() const { return body_; }
     /// How many times the chart's loop has run.
     int loops() const { return loops_; }
+
+    /// The body the information page's choice moves to from `body` (0 the star, 1 to 10 its
+    /// planets): the next one there is in the system's row, `direction` forward or back.
+    static int body_after(std::span<const std::uint8_t> row, int body, int direction);
 
 private:
     void begin();
