@@ -12,6 +12,9 @@ public:
     virtual void play(int effect, int argument = 0) = 0;
     /// Stops everything.
     virtual void stop() = 0;
+
+    /// The player's choice: with music or effects off, a driver does not start those.
+    virtual void set_enabled(bool music, bool effects) { (void)music, (void)effects; }
     /// Called once per simulation tick; sequencers step here.
     virtual void tick() = 0;
     /// Whether the closing tune that was started has played to its end (a game that waits for it

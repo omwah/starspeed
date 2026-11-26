@@ -3,6 +3,7 @@
 #include "core/error.h"
 #include "input/input.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -28,7 +29,7 @@ namespace starspeed::settings {
 ///     flight = "original"    # the control layer of the fights (--flight-controls overrides it)
 ///
 ///     [mods]
-///     enabled = ["my-mod"]   # load order is resolved from each mod's manifest
+///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the manifests
 ///
 ///     [bindings]             # overrides; unlisted actions keep the game's defaults
 ///     "flight.fire" = ["key:f", "pad:south"]   # action names: docs/controls.md
@@ -48,7 +49,8 @@ struct settings {
     struct {
         std::string flight = "original";
     } controls;
-    std::vector<std::string> enabled_mods;
+    /// The data mods to load; unset (no `enabled` in the file) loads every one found.
+    std::optional<std::vector<std::string>> enabled_mods;
     input::bindings binding_overrides;
 };
 

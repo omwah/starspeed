@@ -10,7 +10,11 @@ TEST(settings, empty_text_gives_defaults) {
     EXPECT_EQ(s->video.scale, 3);
     EXPECT_EQ(s->simulation.tick_rate, 70);
     EXPECT_TRUE(s->audio.music);
-    EXPECT_TRUE(s->enabled_mods.empty());
+    EXPECT_FALSE(s->enabled_mods) << "no list: every mod found";
+    EXPECT_FALSE(parse_settings(to_toml(*s))->enabled_mods);
+    const auto none = parse_settings("[mods]\nenabled = []\n");
+    ASSERT_TRUE(none && none->enabled_mods);
+    EXPECT_TRUE(parse_settings(to_toml(*none))->enabled_mods) << "an empty list stays one: no mods";
 }
 
 TEST(settings, parses_all_sections) {
@@ -35,7 +39,7 @@ TEST(settings, parses_all_sections) {
     EXPECT_FALSE(s->audio.music);
     EXPECT_TRUE(s->audio.effects); // untouched default
     EXPECT_EQ(s->simulation.tick_rate, 60);
-    EXPECT_EQ(s->enabled_mods, (std::vector<std::string>{"a", "b"}));
+    EXPECT_EQ(s->enabled_mods.value(), (std::vector<std::string>{"a", "b"}));
     EXPECT_EQ(s->binding_overrides.codes("fire"),
               (std::vector<std::string>{"key:space", "pad:south"}));
 }

@@ -31,6 +31,26 @@ TEST(sound_data, the_shipped_descriptions_have_every_effect_and_callback) {
     EXPECT_EQ(games::hyperspeed::sound_scripts().effects.size(), 75u);
 }
 
+// What the settings' music and effects switches silence.
+TEST(sound_data, each_cue_is_music_an_effect_or_a_control) {
+    using audio::cue_kind;
+    for (const char* game : {"lightspeed", "hyperspeed"}) {
+        const auto& d = games::sound_data::shipped(game);
+        auto kind = [&](int cue) { return audio::kind_of_cue(d.scripts, d.layout, cue); };
+        EXPECT_EQ(kind(2), cue_kind::music) << game << ": the opening tune";
+        for (int talk = 30; talk <= 47; ++talk)
+            EXPECT_EQ(kind(talk), cue_kind::music) << game << " " << talk;
+        for (const int stop : {0, 1, 28})
+            EXPECT_EQ(kind(stop), cue_kind::control) << game << " " << stop;
+        for (const int fight : {3, 4, 5, 9, 10, 12, 22})
+            EXPECT_EQ(kind(fight), cue_kind::effect) << game << " " << fight;
+        EXPECT_EQ(kind(7), cue_kind::effect) << game << ": a sweep";
+        EXPECT_EQ(kind(1000), cue_kind::control);
+    }
+    const auto& hs = games::sound_data::shipped("hyperspeed");
+    EXPECT_EQ(audio::kind_of_cue(hs.scripts, hs.layout, 0x4A), cue_kind::music) << "carries the opening's tune on";
+}
+
 TEST(sound_data, a_bad_file_is_refused) {
     EXPECT_FALSE(games::sound_data::parse("not json"));
     EXPECT_FALSE(games::sound_data::parse("{\"layout\": {}}"));

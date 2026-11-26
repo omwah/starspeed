@@ -29,6 +29,8 @@ public:
            std::string& error);
     ~adlib_driver() override;
 
+    void set_enabled(bool music, bool effects) override; ///< (which cue is which: `kind_of_cue`)
+
     void play(int effect, int argument = 0) override;
     void stop() override;
     void tick() override;

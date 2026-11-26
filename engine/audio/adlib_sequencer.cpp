@@ -1,5 +1,7 @@
 #include "audio/adlib_sequencer.h"
 
+#include <bit>
+
 #include <algorithm>
 
 namespace starspeed::audio {
@@ -754,6 +756,26 @@ int adlib_sequencer::ticks() const {
 
 bool adlib_sequencer::closing() const {
     return s_->closing_flag != 0;
+}
+
+cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect) {
+    using K = script_op::kind;
+    if (effect < 0 || static_cast<std::size_t>(effect) >= scripts.effects.size())
+        return cue_kind::control;
+    unsigned voices = 0;
+    bool sounds = false;
+    for (const auto& op : scripts.effects[static_cast<std::size_t>(effect)]) {
+        if (op.what == K::tune || op.what == K::schedule || op.what == K::closing || op.what == K::variant)
+            return cue_kind::music;
+        if (op.what == K::start && op.seq != layout.silence)
+            sounds = true, voices |= 1u << (op.voice & 7);
+        else if (op.what == K::laser || op.what == K::laser_if_idle || (op.what == K::sweep && op.a != 0))
+            sounds = true;
+    }
+    // (A few tunes have no beat of their own; they are told by playing on four voices or more.)
+    if (std::popcount(voices) >= 4)
+        return cue_kind::music;
+    return sounds ? cue_kind::effect : cue_kind::control;
 }
 
 } // namespace starspeed::audio

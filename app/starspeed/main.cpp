@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
     // Data mods: their files shadow the game's (see docs/modding).
     {
         const fs::path mods = o.mods_dir.empty() ? fs::path("mods") : o.mods_dir;
-        auto layered = ext::mount_data_mods(files, mods);
+        auto layered = ext::mount_data_mods(files, mods, prefs.enabled_mods);
         if (!layered) {
             std::fprintf(stderr, "mods: %s\n", layered.error().message.c_str());
             return 1;
@@ -313,6 +313,8 @@ int main(int argc, char** argv) {
             std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate));
         sound = hyper ? games::hyperspeed::make_sound_driver(files, synth, tick_period, sound_error)
                       : games::lightspeed::make_sound_driver(files, synth, tick_period, sound_error);
+        if (sound)
+            sound->set_enabled(prefs.audio.music, prefs.audio.effects);
         if (!sound) {
             std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
         } else {

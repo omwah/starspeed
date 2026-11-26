@@ -184,5 +184,19 @@ TEST(data_mods, layers_data_mods_in_load_order_and_skips_other_kinds) {
     EXPECT_EQ(layered->skipped, (std::vector<std::string>{"scripted"}));
     EXPECT_EQ(files.origin("file.txt"), "mod:a");     // the later mod wins
     EXPECT_EQ(files.origin("only_b.txt"), "mod:b");
+
+    // The settings' list picks what is loaded: only the mods named, none for an empty list; an absent name fails.
+    starspeed::vfs::vfs picked;
+    auto one = starspeed::ext::mount_data_mods(picked, dir, std::vector<std::string>{"b"});
+    ASSERT_TRUE(one) << one.error().message;
+    EXPECT_EQ(one->mounted, (std::vector<std::string>{"b"}));
+    EXPECT_TRUE(one->skipped.empty());
+    EXPECT_EQ(picked.origin("file.txt"), "mod:b");
+    starspeed::vfs::vfs nothing;
+    auto none = starspeed::ext::mount_data_mods(nothing, dir, std::vector<std::string>{});
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->mounted.empty());
+    EXPECT_FALSE(starspeed::ext::mount_data_mods(nothing, dir, std::vector<std::string>{"absent"}));
+    EXPECT_FALSE(starspeed::ext::mount_data_mods(nothing, dir / "nowhere", std::vector<std::string>{"b"}));
     fs::remove_all(dir);
 }

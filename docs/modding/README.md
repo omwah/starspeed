@@ -40,8 +40,9 @@ Each line of `sound.json` is one effect or beat callback; an op is `{"op": "..."
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/shipped_data_test.cpp` loads it and checks the change.
 
-The launcher prints `mod: <id>` for each mod it layers. Every data mod found in the directory is loaded; the
-settings' `[mods] enabled` list is not used yet.
+The launcher prints `mod: <id>` for each mod it layers. Every data mod found in the directory is loaded unless the
+settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
+launcher).
 
 ## Flight control layers
 

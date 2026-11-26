@@ -90,6 +90,11 @@ inline constexpr int volume = 5;
 inline constexpr int detune = 0x18;
 } // namespace voice_field
 
+/// What an effect number is to the player's settings: music (a tune, or what carries one on), a sound effect, or a
+/// control (silencing and the like), which is always obeyed.
+enum class cue_kind { music, effect, control };
+cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect);
+
 /// The AdLib driver's sequencer: seven voices read their tunes, a list of notes and commands, and
 /// play them on the chip's channels, one step per tick of the game's frame clock.
 ///

@@ -3,6 +3,7 @@
 #include "vfs/vfs.h"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,8 @@ struct data_mods {
 /// Layers the data mods found in `mods_dir` (each `<id>/mod.toml` with `kind = "data"`) onto `files`, in load
 /// order, so a mod's files shadow the game's: a mod replaces a file by giving the same path. A missing directory
 /// is no mods. A malformed manifest, a missing dependency or a conflict is an error naming it.
-core::result<data_mods> mount_data_mods(vfs::vfs& files, const std::filesystem::path& mods_dir);
+/// With `enabled`, only the mods it names are loaded, and a name that is not there is an error.
+core::result<data_mods> mount_data_mods(vfs::vfs& files, const std::filesystem::path& mods_dir,
+                                        const std::optional<std::vector<std::string>>& enabled = std::nullopt);
 
 } // namespace starspeed::ext

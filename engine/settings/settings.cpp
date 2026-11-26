@@ -138,10 +138,12 @@ std::string to_toml(const settings& s) {
                                   {"effects", s.audio.effects}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
     t.insert("controls", toml::table{{"flight", s.controls.flight}});
-    toml::array mods;
-    for (const auto& m : s.enabled_mods)
-        mods.push_back(m);
-    t.insert("mods", toml::table{{"enabled", std::move(mods)}});
+    if (s.enabled_mods) {
+        toml::array mods;
+        for (const auto& m : *s.enabled_mods)
+            mods.push_back(m);
+        t.insert("mods", toml::table{{"enabled", std::move(mods)}});
+    }
     toml::table b;
     for (const auto& [action, codes] : s.binding_overrides.all()) {
         toml::array arr;

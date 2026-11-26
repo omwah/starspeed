@@ -29,6 +29,9 @@ struct adlib_driver::impl {
     bool fast = false;
     int until_skip = frames_per_skip;
     int driver_ticks = 0;
+    sound_scripts scripts;
+    sequencer_layout layout;
+    bool music = true, effects = true;
 
     void obey(int request) {
         if (request > 0)
@@ -46,6 +49,7 @@ adlib_driver::create(std::span<const std::uint8_t> driver_file, const sequencer_
                      sound_scripts scripts, opl_synth& synth, std::chrono::nanoseconds tick_period,
                      std::string& error) {
     auto i = std::make_unique<impl>(synth, tick_period);
+    i->scripts = scripts, i->layout = layout;
     i->sequencer = adlib_sequencer::create(driver_file, layout, std::move(scripts), i->port, error);
     if (!i->sequencer)
         return nullptr;
@@ -53,9 +57,14 @@ adlib_driver::create(std::span<const std::uint8_t> driver_file, const sequencer_
     return std::unique_ptr<adlib_driver>(new adlib_driver(std::move(i)));
 }
 
-bool adlib_driver::closing_tune_done() const { return i_->sequencer->closing(); }
+bool adlib_driver::closing_tune_done() const { return !i_->music || i_->sequencer->closing(); }
+
+void adlib_driver::set_enabled(bool music, bool effects) { i_->music = music, i_->effects = effects; }
 
 void adlib_driver::play(int effect, int argument) {
+    const auto kind = kind_of_cue(i_->scripts, i_->layout, effect);
+    if ((kind == cue_kind::music && !i_->music) || (kind == cue_kind::effect && !i_->effects))
+        return;
     i_->sequencer->play(effect, argument);
 }
 

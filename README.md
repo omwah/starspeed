@@ -75,6 +75,8 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
 
     [audio]
     volume = 0.8           # 0.0 .. 1.0
+    music = true           # the tunes
+    effects = true         # the other sounds
 
     [simulation]
     tick_rate = 70         # ticks per second; 70 matches the original
@@ -82,12 +84,13 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [controls]
     flight = "original"    # the control layer of the fights
 
+    [mods]
+    enabled = ["my-mod"]   # only these data mods (without the line: every one found)
+
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]
 
-These replace the original's command-line switches and set-up. (`[audio] music`,
-`[audio] effects` and `[mods] enabled` are read but do not change anything yet:
-every data mod found is loaded.)
+These replace the original's command-line switches and set-up.
 
 ### Saved games
 
