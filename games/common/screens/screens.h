@@ -515,6 +515,7 @@ private:
     void fire_turret();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
+    void recharge_weapons(int ticks);
     void probe_arrives();
     bool save_refused() const; ///< no saving or loading once there is fighting
     /// The drive is asked for: whether a trap in it went off instead.

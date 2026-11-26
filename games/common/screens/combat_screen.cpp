@@ -248,17 +248,21 @@ void combat_screen::apply_engines() {
     }
 }
 
+// The blasters of a craft charge up a little each frame, and each barrel of the turret takes back a shot on
+// every eighth beat of the game's clock (the beat of the frame before: the original steps this before the beat
+// moves on).
+void combat_screen::recharge_weapons(int ticks) {
+    blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks * 5);
+    if (world_.beat != 0xFFFF && (world_.beat & 7) == 0)
+        for (auto& heat : turret_heat_)
+            heat = std::min(heat + 1, 3);
+}
+
 void combat_screen::frame() {
     apply_engines();
     ++frames_;
     view_stale_ = true;
-    // The blasters of a craft charge up a little each frame.
-    blaster_charge_ = std::min(blaster_full, blaster_charge_ + ticks_per_frame * 5);
-    // and each barrel of the turret takes back a shot on every eighth beat of the game's clock
-    // (the beat of the frame before: the original steps this before the beat moves on).
-    if (world_.beat != 0xFFFF && (world_.beat & 7) == 0)
-        for (auto& heat : turret_heat_)
-            heat = std::min(heat + 1, 3);
+    recharge_weapons(ticks_per_frame);
     if (assets_.cockpit)
         glow_.step();
     refresh_lights();
