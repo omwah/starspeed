@@ -1489,6 +1489,14 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put + 2 * 3] = 2;      // the fourth place lit
         if (f == F::ship_group_1)
             file[file.size() - put + 3] = 3;          // a part fitted in the second group's fourth place
+        if (f == F::second_unknown)
+            file[file.size() - put] = 77;             // the ship's place in space, off its system
+        if (f == F::score)
+            file[file.size() - put] = 100;
+        if (f == F::score_pending)
+            file[file.size() - put] = 23;             // scored since it was last added up
+        if (f == F::triple)
+            file[file.size() - put + 2] = 41;         // something this game has no use for
     }
     (void)blocks_at;
     const fs::path sav = save_dir / "TEST.SAV";
@@ -1536,6 +1544,15 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         fs::remove(out);
         ASSERT_TRUE(game.value()->export_original_save(out));
         EXPECT_FALSE(game.value()->export_original_save(out)); // (it does not write over a saved game)
+        // The ship's place, the whole score and what this game does not use come out again.
+        std::ifstream first(out, std::ios::binary);
+        const std::vector<std::uint8_t> written((std::istreambuf_iterator<char>(first)), std::istreambuf_iterator<char>());
+        auto parsed = formats::parse_sav(written);
+        ASSERT_TRUE(parsed);
+        EXPECT_EQ(parsed->word(F::second_unknown), 77);
+        EXPECT_EQ(parsed->dword(F::score), 123u);
+        EXPECT_EQ(parsed->word(F::score_pending), 0);
+        EXPECT_EQ(parsed->word(F::triple, 1), 41);
         game.value()->world().get<games::trade::ship_cargo>(player).fuel = 1;
         auto again_chart = game.value()->import_original_save(out);
         ASSERT_TRUE(again_chart) << again_chart.error().message;

@@ -137,7 +137,27 @@ constexpr loose_field loose_fields[] = {
     {formats::original_save::byte_e, 0x0, 1}, {formats::original_save::byte_f, 0x0, 1},
     {formats::original_save::stage, 0x0, 2},   {formats::original_save::unknown_e, 0x0, 2},
     {formats::original_save::unknown_f, 0x0, 2},
+    {formats::original_save::word_c, 0x0, 1}, ///< the race last spoken of
+    {formats::original_save::byte_j, 0x30e, 1},
 };
+
+/// The blocks of a saved game that this game does not use. What an imported one held is kept in the world's variables
+/// (`sav.<block>.<byte>`) and written out again.
+std::vector<std::size_t> kept_blocks(std::uint16_t version) {
+    using F = formats::original_save;
+    std::vector<std::size_t> kept = {F::engine_class, F::unknown_d, F::unknown_g, F::triple,  F::words_14,
+                                     F::kind_group,   F::hold_a,    F::hold_b,    F::hold_c,  F::hold_d,
+                                     F::hold_e,       F::long_a,    F::long_b,    F::long_d,  F::word_e,
+                                     F::long_f,       F::word_g,    F::long_h,    F::long_i};
+    if (version == 3)
+        for (std::size_t p = 0; p < 5; ++p) // (every other one of the extra blocks is the installations', used here)
+            kept.push_back(F::field_count + 2 * p);
+    return kept;
+}
+
+std::string kept_byte(std::size_t block, std::size_t byte) {
+    return "sav." + std::to_string(block) + "." + std::to_string(byte);
+}
 
 core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
@@ -255,6 +275,10 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             }
         }
     }
+    for (const auto b : kept_blocks(saved.version))
+        for (std::size_t i = 0; i < saved.blocks[b].bytes.size(); ++i)
+            if (const auto it = vars.find(kept_byte(b, i)); it != vars.end())
+                saved.blocks[b].bytes[i] = static_cast<std::uint8_t>(it->second);
     auto bytes = formats::write_sav(saved);
     if (!bytes)
         return std::unexpected(bytes.error());
@@ -309,8 +333,13 @@ campaign::import_original_save(const std::filesystem::path& file) {
     auto& vars = world_.get<variables>(player).values;
     if (const auto to = saved->byte(F::destination); to < systems.size())
         vars[world_var::chart_selected] = to + 1;
-    vars["score.total"] = saved->dword(F::score);
+    // (What the ship has scored since it last added up is added now: here the score is one number.)
+    vars["score.total"] = static_cast<std::int64_t>(saved->dword(F::score)) +
+                          static_cast<std::int16_t>(saved->word(F::score_pending));
     vars["score.last"] = vars["score.total"];
+    for (const auto b : kept_blocks(saved->version))
+        for (std::size_t i = 0; i < saved->blocks[b].bytes.size(); ++i)
+            vars[kept_byte(b, i)] = saved->blocks[b].bytes[i];
     vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;
     // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
     // (the treaty is the eighth).
@@ -356,6 +385,16 @@ campaign::import_original_save(const std::filesystem::path& file) {
         if (auto parsed = trade::price_row::from_bytes(
                 std::span<const std::uint8_t>(b).subspan(row * 46, 46)))
             prices_[row] = *parsed;
+    }
+    // The ship's place in space: at its system, or off it (between systems, or as a new game starts).
+    {
+        constexpr F::field place[] = {F::first_unknown, F::second_unknown, F::third_unknown};
+        for (std::size_t i = 0; i < 3; ++i)
+            space_position_[i] = static_cast<std::int16_t>(saved->word(place[i]));
+        const auto& at = world_.get<star_system_info>(systems[here]);
+        ship_adrift_ = space_position_ != std::array<std::int16_t, 3>{at.x, at.y, at.z};
+        journey_ = {};
+        journey_from_ = entt::null;
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;

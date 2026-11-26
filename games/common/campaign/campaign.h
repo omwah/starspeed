@@ -166,7 +166,8 @@ public:
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
     /// hold, fuel, missiles and score, the prices. (The races' standing is not read yet.) Returns
     /// the chart screen, as loading does.
-    /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed).
+    /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed). What an imported
+    /// one held that this game does not use is written out again.
     core::result<void> export_original_save(const std::filesystem::path& file);
     core::result<std::unique_ptr<ui::screen>> import_original_save(const std::filesystem::path& file);
     std::filesystem::path save_path() const { return save_dir_ / "quicksave.json"; }
