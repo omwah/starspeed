@@ -115,6 +115,7 @@ void world::finish(message text) {
         return;
     over = true;
     emit(event::kind::message, static_cast<int>(text));
+    emit(event::kind::sound, 0x18);
     const int basis = (phase == 3 ? retreat_score : score) / 100;
     int pieces = basis > 0 ? env_.rng->below(static_cast<std::int16_t>(basis)) : 0;
     if (basis == 0)

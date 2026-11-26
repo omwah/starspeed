@@ -329,10 +329,14 @@ The same generator shakes the screen. A hit on the ship's systems (the Didin bea
 starts thirty ticks of it: each tick the whole picture is read 0 to 3 steps of four pixels along
 (0, 4, 8 or 12 pixels left, chosen by the generator's high bits), so the end of a row shows the start of
 the next and the last row runs out into black; the last tick puts it back. A shot that gets through the
-shields does not shake it. The combat screen draws the picture as usual and then moves it
+shields and does damage shakes it too (both only while the ship or its turret is viewed). The combat screen draws the picture as usual and then moves it
 (`combat_screen::shake_screen`).
 
-Not done: the sound cue of the right-panel gauges (and the cue that goes with a shake).
+**Sounds of the cockpit.** The engines are heard starting, falling quiet and, after a change of view,
+running (their note differs between the ship and a craft, `flight::cues_of_view`, `engine_cue`); a hit
+that does damage, a ram, a bump and a craft's strike are heard with their shake; the main gun sounds when
+it is ready again, the end of a fight has its own cue, and opening the engine room has one. Leaving the
+cockpit silences it.
 
 ## Flying a kamikaze or a fighter
 
@@ -367,8 +371,7 @@ says which (`view_lost`, `missile_struck`) and the screen goes back to the ship.
 whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
 the same time, as in the original. The fight's end takes back the craft still in flight into the
 store. (The message line of the cockpit is for the ship's view only: the original draws no messages from a craft
-or the turret, so the ship's hits show there as the five edge bars alone.) The launch plays its sound cue
-(`world::events`, kind `sound`); the hit's cue is not played yet.
+or the turret, so the ship's hits show there as the five edge bars alone.) The launch and the hit play their sound cues.
 
 **The fighter's blasters.** The fire key shoots from the craft that is flown if it has blasters (the
 fighter has two; the kamikaze none). The craft's own charge (the blaster bar at the right) is empty

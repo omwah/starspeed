@@ -52,4 +52,21 @@ enum class engine_event { none, started, stopped };
 /// little) per call and never past the target.
 engine_event accelerate(space_object& ship, std::int16_t target, std::int16_t ticks);
 
+/// The sound effect of the engines starting up (heard from the ship or its turret, or from a craft) or
+/// falling quiet as the speed goes from `before` to `after`; 0 if neither.
+inline int engine_cue(int before, int after, int viewpoint) {
+    if (before == 0 && after > 0)
+        return viewpoint < 2 ? 7 : 0xe;
+    return before != 0 && after == 0 ? 0x1c : 0;
+}
+
+/// What a change of view sounds like: silence (0x1c), then the engines' note if what is now viewed moves
+/// (0: none).
+struct view_cues {
+    int quiet = 0x1c, hum = 0;
+};
+inline view_cues cues_of_view(int speed, int viewpoint, int ship_hum, int craft_hum) {
+    return {0x1c, speed == 0 ? 0 : viewpoint < 2 ? ship_hum : craft_hum};
+}
+
 } // namespace starspeed::games::flight

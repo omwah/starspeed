@@ -188,6 +188,20 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     }
     // One of the enemy ships is the target to begin with: the first (the largest).
     choose_next_target();
+    view_sound();
+}
+
+void combat_screen::view_sound() {
+    const auto cues = flight::cues_of_view(world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed,
+                                           world_.viewpoint, assets_.ship_hum, assets_.craft_hum);
+    cues_.push_back(cues.quiet);
+    if (cues.hum)
+        cues_.push_back(cues.hum);
+}
+
+void combat_screen::engine_sound(int before, int after) {
+    if (const int cue = flight::engine_cue(before, after, world_.viewpoint))
+        cues_.push_back(cue);
 }
 
 void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates& rates) {
@@ -314,6 +328,7 @@ void combat_screen::passing_frame() {
     ship.speed = own.speed;
     ship.top_speed = own.top_speed;
     flight::accelerate(ship, throttle_.target, ticks_per_frame);
+    engine_sound(own.speed, ship.speed);
     own.speed = ship.speed;
     move_stars();
     --passing_;
@@ -355,6 +370,7 @@ void combat_screen::frame() {
         if (world_.viewpoint != 1)
             flight::accelerate(ship, (world_.viewpoint == 0 ? throttle_ : missile_throttle_).target,
                                ticks_per_frame);
+        engine_sound(flown.speed, ship.speed);
         flown.speed = ship.speed;
         flown.heading = look.heading, flown.pitch = look.pitch, flown.roll = look.roll;
     }
@@ -410,7 +426,8 @@ void combat_screen::frame() {
         case combat::event::kind::missile_struck:
             // The missile hit something: a white-out over the view, a shake, and back to the ship.
             flash_object_ = world_.last_struck;
-            leave_missile();
+            cues_.push_back(10);
+            leave_missile(false); // (the ship's own sounds come back when the white-out is over)
             flash_clock_ = flash_ticks;
             blink_.shake(flash_ticks);
             break;
@@ -419,9 +436,12 @@ void combat_screen::frame() {
             blink_.shake(shake_ticks);
             break;
         case combat::event::kind::systems_hit:
-            blink_.shake(shake_ticks);
-            [[fallthrough]];
         case combat::event::kind::player_hit:
+            // Heard and felt from the ship and its turret.
+            if (world_.viewpoint < 2) {
+                blink_.shake(shake_ticks);
+                cues_.push_back(10);
+            }
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
             hits_ += e.value;
@@ -460,8 +480,11 @@ void combat_screen::frame() {
             banner_ = assets_.messages[static_cast<std::size_t>(e.value)];
             banner_clock_ = banner_seconds * 15;
             // (The lines of the fight's end, 8 to 10: when they have been up their time it is over.)
-            if (e.value >= 8 && e.value <= 10)
+            if (e.value >= 8 && e.value <= 10) {
                 ends_with_banner_ = true;
+                if (world_.viewpoint != 0 && pod_phase_ < 0)
+                    leave_missile(); // (the view goes back to the ship)
+            }
             break;
         default:
             break;
@@ -553,6 +576,19 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    if (back_from_room_) {
+        back_from_room_ = false;
+        ctx.play(0);
+        view_sound();
+    }
+    auto action = step(ctx);
+    // Leaving the cockpit leaves its sounds behind.
+    if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
+        ctx.play(0);
+    return action;
+}
+
+screen_action combat_screen::step(screen_context& ctx) {
     if (passing_ > 0) {
         const bool key = ctx.input.any_pressed();
         if (!key)
@@ -608,6 +644,7 @@ screen_action combat_screen::update(screen_context& ctx) {
                 const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
+                engine_sound(world_.objects[0].speed, speed);
                 world_.objects[0].speed = static_cast<std::int16_t>(speed);
             }
         }
@@ -652,6 +689,8 @@ screen_action combat_screen::update(screen_context& ctx) {
         world_.viewpoint < 2) {
         if (auto room = assets_.on_engine_room(ship_)) {
             palette_.restore(ctx.renderer);
+            ctx.play(0x16);
+            back_from_room_ = true;
             return screen_action::push(std::move(room));
         }
     }
@@ -725,7 +764,12 @@ screen_action combat_screen::update(screen_context& ctx) {
         return screen_action::pop();
     }
     if (flash_clock_ > 0) {
-        --flash_clock_; // the white-out: nothing moves
+        if (--flash_clock_ == 0) { // the white-out: nothing moves
+            view_sound();
+            for (const int cue : cues_)
+                ctx.play(cue);
+            cues_.clear();
+        }
         return screen_action::none();
     }
     if (pod_phase_ >= 0) {
@@ -776,8 +820,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     // ships) fires one barrel after another.
     // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
     if (clock_skip_ + 1 < ticks_per_skip) {
-        if (fire_clock_ > 0)
-            --fire_clock_;
+        if (fire_clock_ > 0 && --fire_clock_ == 0 && flown == 0)
+            cues_.push_back(0x19); // (the main gun is ready again)
         if (blaster_clock_ > 0)
             --blaster_clock_;
     }
@@ -1086,9 +1130,10 @@ void combat_screen::fly_missile(int index) {
     fire_ready_ = false; // the fire key has to be let go and pressed again
     missile_stars_.scatter(rng_, assets_.star_tables, screen_w, view_height());
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
+    view_sound();
 }
 
-void combat_screen::leave_missile() {
+void combat_screen::leave_missile(bool heard) {
     // Back to the ship, whose throttle is where its speed is.
     world_.viewpoint = 0;
     world_.bounce.frames = 0;
@@ -1096,6 +1141,8 @@ void combat_screen::leave_missile() {
     fire_ready_ = false;
     throttle_.target = world_.objects[0].speed;
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
+    if (heard)
+        view_sound();
 }
 
 void combat_screen::next_view() {

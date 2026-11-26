@@ -89,6 +89,8 @@ class alert_screen final : public screen {
 public:
     using next_fn = std::function<std::unique_ptr<screen>()>;
     alert_screen(std::string text, int ticks, next_fn on_key, next_fn on_timeout);
+    /// Sounds started as the line comes up.
+    void set_sounds(std::vector<int> sounds) { sounds_ = std::move(sounds); }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     const std::string& text() const { return text_; }
@@ -97,6 +99,7 @@ private:
     std::string text_;
     int ticks_;
     next_fn on_key_, on_timeout_;
+    std::vector<int> sounds_;
 };
 
 /// One system: its owner, what is in orbit, and what the player can do there.
@@ -516,6 +519,7 @@ public:
             std::shared_ptr<int> departure;
         };
         std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
+        int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, from the ship and from a craft
     };
     explicit combat_screen(assets a, std::uint32_t seed = 1);
     int target() const { return target_; }
@@ -564,6 +568,11 @@ private:
     void frame();
     /// What the game's clock does between frames, and the sounds it asked for.
     void run_clock(screen_context& ctx);
+    screen_action step(screen_context& ctx);
+    /// What a change of view sounds like: silence, then the engines of what is flown if it is moving.
+    void view_sound();
+    /// The engines starting up or falling quiet.
+    void engine_sound(int before, int after);
     /// A frame of the pod's end (the ship's world stands still, the pod goes on).
     void pod_frame();
     void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
@@ -588,7 +597,7 @@ private:
     bool view_stale_ = true;
     void draw_missile_gauges();
     void fly_missile(int index);
-    void leave_missile();
+    void leave_missile(bool heard = true);
     void next_view();
     void fire_turret();
     /// The ship's top speed follows what the engines give.
@@ -672,6 +681,7 @@ private:
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};
     std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
+    bool back_from_room_ = false; ///< the engine room was opened over this cockpit
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes

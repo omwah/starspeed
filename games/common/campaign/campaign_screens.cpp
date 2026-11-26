@@ -119,6 +119,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         return nullptr;
     screens::combat_screen::assets a;
     a.player = *ship_assets_;
+    a.ship_hum = profile_.ship_hum, a.craft_hum = profile_.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
     if (race == 29) // (its fading fleet has colours of its own)

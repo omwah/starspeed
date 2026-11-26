@@ -616,9 +616,11 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     // clock each).
     auto counts = std::make_shared<std::vector<int>>();
     int lost = 0;
+    auto breaks = std::make_shared<std::vector<bool>>();
     for (int i = 0; i < 10; ++i) {
-        if (ship.damage(1, rng) == 0)
-            ++lost;
+        const bool broke = ship.damage(1, rng) == 0;
+        lost += broke;
+        breaks->push_back(broke);
         counts->push_back(lost);
     }
     player_ship_ = ship;
@@ -628,14 +630,16 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     const auto to = journey_.to;
     auto step = std::make_shared<std::function<std::unique_ptr<ui::screen>(std::size_t)>>();
     // (The step holds itself only weakly: the screens that go on to the next hold it.)
-    *step = [this, to, counts, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
+    *step = [this, to, counts, breaks, weak = std::weak_ptr(step)](std::size_t i) -> std::unique_ptr<ui::screen> {
         if (i >= counts->size()) {
             begin_journey(to);
             return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
         }
         auto next = [step = weak.lock(), i] { return (*step)(i + 1); };
-        return std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
-                                                       30 * 70 / 60, next, next);
+        auto said = std::make_unique<screens::alert_screen>(std::to_string((*counts)[i]) + travel_words(16),
+                                                            30 * 70 / 60, next, next);
+        said->set_sounds((*breaks)[i] ? std::vector<int>{10, 0xf} : std::vector<int>{0xf});
+        return said;
     };
     return (*step)(0);
 }
