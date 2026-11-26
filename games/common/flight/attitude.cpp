@@ -138,23 +138,35 @@ asked_turn stick_asks(int x, int y, bool roll) {
     return asked;
 }
 
-turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
-                       const asked_turn& keys, const asked_turn& stick) {
+asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_turn& keys, const asked_turn& stick) {
     const auto steps = [](int moved) { return std::clamp(moved, -127, 127) * 0x100; };
-    const auto share = [&](int sum, bool turned_round) {
-        auto asked = static_cast<std::int16_t>(sum);
-        if (turned_round)
-            asked = static_cast<std::int16_t>(-asked);
-        return static_cast<std::uint16_t>(
-            std::clamp<int>(asked, -static_cast<std::int16_t>(most), static_cast<std::int16_t>(most)) / ticks);
-    };
-    turn_rates rates;
+    const auto word = [](int sum) { return static_cast<std::int16_t>(sum); };
     // (The joystick speaks for a turn the mouse says nothing about; the keys add to either.)
     const auto either = [](int mouse, int joystick) { return mouse != 0 ? mouse : joystick; };
-    rates.yaw = share(either(roll ? 0 : steps(dx), stick.yaw) + keys.yaw, false);
-    rates.roll = share(either(roll ? steps(-dx) : 0, stick.roll) + keys.roll, false);
-    rates.pitch = share(either(steps(-dy), stick.pitch) + keys.pitch, airplane);
+    asked_turn asked;
+    asked.yaw = word(either(roll ? 0 : steps(dx), stick.yaw) + keys.yaw);
+    asked.roll = word(either(roll ? steps(-dx) : 0, stick.roll) + keys.roll);
+    asked.pitch = word(either(steps(-dy), stick.pitch) + keys.pitch);
+    if (airplane)
+        asked.pitch = word(-asked.pitch);
+    return asked;
+}
+
+turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int ticks) {
+    const auto share = [&](int wanted) {
+        const int limit = static_cast<std::int16_t>(most);
+        return static_cast<std::uint16_t>(std::clamp(wanted, -limit, limit) / ticks);
+    };
+    turn_rates rates;
+    rates.yaw = share(asked.yaw);
+    rates.roll = share(asked.roll);
+    rates.pitch = share(asked.pitch);
     return rates;
+}
+
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
+                       const asked_turn& keys, const asked_turn& stick) {
+    return limit_turn(original_asks(dx, dy, roll, airplane, keys, stick), most, ticks);
 }
 
 void turn(attitude& ship, const flight_math& math, const turn_rates& rates) {

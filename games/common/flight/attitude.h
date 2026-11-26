@@ -37,6 +37,16 @@ asked_turn key_asks(steering_key key, bool shift);
 /// within 16 of the middle, then in proportion. With `roll` its sideways motion rolls instead of turning.
 asked_turn stick_asks(int x, int y, bool roll);
 
+/// What the original's controls ask in a frame: the mouse's movement (each pixel a 1/256 of a turn; with `roll`,
+/// sideways movement rolls), a joystick where the mouse says nothing, the keys added to either, and with `airplane`
+/// the up and down turn the other way round. (The sums are the original's 16-bit ones.)
+asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_turn& keys = {},
+                         const asked_turn& stick = {});
+
+/// What is turned in each of a frame's `ticks` when `asked` of something that can turn `most` in a frame. This is the
+/// rule of the game, whatever asks.
+turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int ticks);
+
 /// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks
 /// for 0x100 of turn, held to `most` (what the thing flown can turn); a frame gets a share of that for each
 /// of its `ticks`. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round. What `keys`

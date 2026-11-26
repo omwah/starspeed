@@ -9,6 +9,7 @@
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
+#include "games/common/controls/flight_controls.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/flight/attitude.h"
 #include "games/common/flight/motion.h"
@@ -439,6 +440,8 @@ public:
         std::function<std::unique_ptr<screen>(combat::ship_systems&)> on_engine_room;
         /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
         std::shared_ptr<bool> airplane_control;
+        /// The control layer of the cockpit (empty: the original's).
+        controls::flight_controls_factory make_controls;
         /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept between cockpits;
         /// and what is said of it, before the number.
         std::shared_ptr<int> detail;
@@ -541,7 +544,7 @@ private:
     /// The turns asked for are made (and remembered for the stars).
     void turn_flown(flight::attitude& look, const flight::turn_rates& rates);
     /// A game frame's turn by what the mouse has moved since the last.
-    void steer_by_mouse();
+    void steer();
     int engines_ = -1; ///< what `apply_engines` last gave
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
@@ -609,12 +612,10 @@ private:
     std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
-    int mouse_dx_ = 0, mouse_dy_ = 0;
-    bool mouse_rolls_ = false; ///< the mouse's second button is held
-    flight::asked_turn keys_ask_; ///< by the first steering key pressed or repeated since the last game frame
-    int stick_x_ = 0, stick_y_ = 0; ///< the joystick as last seen, for the next frame
-    bool stick_rolls_ = false;
-    bool key_waiting_ = false;    ///< whether there has been one
+    std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
+    controls::flight_situation situation() const {
+        return {world_.viewpoint, assets_.airplane_control && *assets_.airplane_control};
+    }
     void choose_next_target();
     std::string target_text() const;
     bool is_enemy_ship(const combat::object& o) const;

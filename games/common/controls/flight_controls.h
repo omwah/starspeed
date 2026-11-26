@@ -1,0 +1,60 @@
+#pragma once
+
+#include "games/common/flight/attitude.h"
+#include "input/input.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+
+/// How the pilot's wishes reach a fight. A control layer reads the player's input and says what is wanted; the fight
+/// decides what of that is allowed, and how far what is flown can turn.
+namespace starspeed::games::controls {
+
+/// What is asked of the ship in one simulation tick. A field is set in the tick its wish arrives (`fire` for as long as
+/// it lasts).
+struct flight_orders {
+    bool leave_practice = false;
+    bool escape_pod = false;
+    bool save_game = false, load_game = false;
+    bool status_page = false, engine_room = false, probe = false, navigate = false;
+    bool spindrive = false, emergency_spindrive = false;
+    bool next_view = false, match_speed = false, return_chassis = false;
+    bool go_to_origin = false;
+    bool lower_detail = false, toggle_airplane = false;
+    bool fire = false;
+    bool jettison = false, next_target = false;
+    bool radar_out = false, radar_in = false;
+    bool show_frame_rate = false;
+    bool kamikaze = false, guided_missile = false, fighter = false;
+};
+
+/// A move of the throttle: a step, or all the way (full speed, or a stop).
+enum class throttle_move : std::uint8_t { none, step, all_the_way };
+
+struct throttle_orders {
+    throttle_move faster = throttle_move::none;
+    throttle_move slower = throttle_move::none; ///< applied after `faster`
+};
+
+/// What a control layer may need to know of the fight.
+struct flight_situation {
+    int viewpoint = 0;     ///< what is flown or looked from: 0 the ship, 1 its turret, higher a craft
+    bool airplane = false; ///< the player has chosen airplane control (up and down the other way round)
+};
+
+/// A control layer. The fight asks it, in this order, `orders` in each tick in which it takes orders, `fly` in each
+/// of those in which what is flown can be steered, and `take_turn` once in each game frame.
+class flight_controls {
+public:
+    virtual ~flight_controls() = default;
+    virtual flight_orders orders(const input::input_state& in, const flight_situation& now) = 0;
+    /// Gathers the steering asked for until the next frame, and says what the throttle should do now.
+    virtual throttle_orders fly(const input::input_state& in, const flight_situation& now) = 0;
+    /// The turn asked for since the last frame (before the limit of what is flown), which is then forgotten.
+    virtual flight::asked_turn take_turn(const flight_situation& now) = 0;
+};
+
+using flight_controls_factory = std::function<std::unique_ptr<flight_controls>()>;
+
+} // namespace starspeed::games::controls

@@ -1,3 +1,4 @@
+#include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_instruments.h"
@@ -177,6 +178,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     }
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
+    controls_ = assets_.make_controls ? assets_.make_controls() : controls::make_original_flight_controls();
     if (!assets_.detail)
         assets_.detail = std::make_shared<int>(3);
     apply_engines();
@@ -197,17 +199,13 @@ void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates&
     turned_roll_ += static_cast<std::int16_t>(rates.roll);
 }
 
-void combat_screen::steer_by_mouse() {
-    const int dx = mouse_dx_, dy = mouse_dy_;
-    mouse_dx_ = mouse_dy_ = 0;
-    const auto keys = std::exchange(keys_ask_, {});
-    key_waiting_ = false;
+void combat_screen::steer() {
+    const auto asked = controls_->take_turn(situation());
     if (world_.held)
         return; // (a beam holds what is flown as it is)
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
-               flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
-                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control, keys,
-                                   flight::stick_asks(stick_x_, stick_y_, stick_rolls_)));
+               flight::limit_turn(asked, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
+                                  ticks_per_frame));
 }
 
 void combat_screen::step_detail() {
@@ -305,7 +303,7 @@ void combat_screen::frame() {
     refresh_lights();
     if (target_ >= 0 && detail() == 3)
         target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
-    steer_by_mouse();
+    steer();
     // The movement of what is being flown, the ship or a missile: speed toward the throttle,
     // heading from the turns. (The ship, when not flown, goes on at the speed it has.)
     {
@@ -513,7 +511,6 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
-    const auto& in = ctx.input;
     if (coming_in_ > 0) {
         run_clock(ctx);
         return screen_action::none();
@@ -564,14 +561,13 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     if (assets_.cockpit)
         blink_.step();
-    // A practice fight is left with Escape (the original's pod key does that there).
-    if (practice_ && in.pressed("flight.escape_pod")) {
+    const auto asked = controls_->orders(ctx.input, situation());
+    // (The original's pod key leaves a practice fight.)
+    if (practice_ && asked.leave_practice) {
         palette_.restore(ctx.renderer);
         return screen_action::pop();
     }
-    // (The original's pod key is Escape with a Shift held.)
-    const bool pod_key = in.pressed("flight.escape_pod") && in.down("flight.shift");
-    if (pod_key && assets_.on_pod && pod_phase_ < 0) {
+    if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {
         // The pod needs a home base to go to; it leaves the ship and is flown for a moment.
         const auto refusal = assets_.pod_refusal ? assets_.pod_refusal() : std::string();
         if (!refusal.empty()) {
@@ -581,36 +577,34 @@ screen_action combat_screen::update(screen_context& ctx) {
             fly_missile(pod);
         }
     }
-    if (assets_.on_file_dialog && in.down("flight.alt") &&
-        (in.pressed("flight.guided_missile") || in.pressed("flight.load")) && pod_phase_ < 0) {
+    if (assets_.on_file_dialog && (asked.save_game || asked.load_game) && pod_phase_ < 0) {
         if (save_refused()) {
             // (Not while there is a battle: a cockpit near ships that have not turned on the player may.)
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
-        } else if (auto dialog = assets_.on_file_dialog(in.pressed("flight.guided_missile"), loaded_)) {
+        } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_)) {
             return screen_action::push(std::move(dialog));
         }
     }
-    if (in.pressed("flight.status") && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
+    if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
         if (auto page = assets_.on_status())
             return screen_action::push(std::move(page));
-    if (in.pressed("flight.engine_room") && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
+    if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
         world_.viewpoint < 2) {
         if (auto room = assets_.on_engine_room(ship_)) {
             palette_.restore(ctx.renderer);
             return screen_action::push(std::move(room));
         }
     }
-    if (in.pressed("flight.probe") && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0 &&
+    if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0 &&
         world_.launch_probe() >= 0 && !assets_.probe_launched.empty()) {
         banner_ = assets_.probe_launched;
         banner_clock_ = banner_seconds * 15;
     }
-    if (in.pressed("flight.spindrive") &&
-        (in.down("flight.alt") ? static_cast<bool>(assets_.on_emergency) : static_cast<bool>(assets_.on_spindrive))) {
-        // S is the spindrive, Alt-S the emergency one (the refusals are the same; the plain one is also
-        // refused while the enemy is fighting).
-        const bool emergency = in.down("flight.alt");
+    if ((asked.spindrive && assets_.on_spindrive) || (asked.emergency_spindrive && assets_.on_emergency)) {
+        // The plain spindrive and the emergency one (the refusals are the same; the plain one is also refused while
+        // the enemy is fighting).
+        const bool emergency = asked.emergency_spindrive;
         if (drive_trap_springs())
             return screen_action::none();
         auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
@@ -659,7 +653,7 @@ screen_action combat_screen::update(screen_context& ctx) {
             assets_.on_end(ship_, missiles_, won_);
         return screen_action::replace(std::move(probe_next_));
     }
-    if (in.pressed("flight.navigate") && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
+    if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
         auto nav = assets_.on_navigate(ship_, world_.phase == 2);
         departure_ = nav.departure;
         if (nav.chart)
@@ -690,66 +684,33 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     const int flown = world_.viewpoint;
     auto& throttle = flown != 0 ? missile_throttle_ : throttle_;
-    const bool shift = in.down("flight.shift");
     {
-        // A steering key turns what is flown at the next game frame, as far as it can turn in one: once for the
-        // press and once for each automatic repeat (the original takes one key a frame from the keyboard).
-        constexpr std::pair<const char*, flight::steering_key> steering[] = {
-            {"flight.pitch_up", flight::steering_key::up},
-            {"flight.pitch_down", flight::steering_key::down},
-            {"flight.left", flight::steering_key::left},
-            {"flight.right", flight::steering_key::right}};
-        for (const auto& [action, key] : steering)
-            if (!key_waiting_ && (in.pressed(action) || in.repeated(action))) {
-                keys_ask_ = flight::key_asks(key, shift);
-                key_waiting_ = true;
-            }
+        const auto moves = controls_->fly(ctx.input, situation());
         flight::space_object engines;
         engines.top_speed = world_.objects[static_cast<std::size_t>(flown)].top_speed;
-        // (With Shift, the keys for a step up and a step down go all the way: full speed, and a stop.)
-        // A throttle key held works again with each automatic repeat, one key a frame like the steering keys.
-        const auto struck = [&](const char* action) {
-            if (in.pressed(action))
-                return true;
-            if (key_waiting_ || !in.repeated(action))
-                return false;
-            key_waiting_ = true;
-            return true;
-        };
-        const bool full = struck("flight.throttle_full"), up = struck("flight.throttle_up");
-        if (full || (shift && up))
+        if (moves.faster == controls::throttle_move::all_the_way)
             throttle.full(engines);
-        else if (up)
+        else if (moves.faster == controls::throttle_move::step)
             throttle.faster(engines);
-        if (struck("flight.throttle_down")) {
-            if (shift)
-                throttle.target = 0;
-            else
-                throttle.slower();
-        }
-        if (in.pressed("flight.view_next"))
+        if (moves.slower == controls::throttle_move::all_the_way)
+            throttle.target = 0;
+        else if (moves.slower == controls::throttle_move::step)
+            throttle.slower();
+        if (asked.next_view)
             next_view();
-        if (flown >= 2 && in.pressed("flight.match_speed")) {
+        if (flown >= 2 && asked.match_speed) {
             // As fast as what is in the sights, but no faster than the craft can go.
             if (const auto s = world_.in_sight(flown); s.index != 0)
                 missile_throttle_.target = static_cast<std::int16_t>(world_.matching_speed(flown, s.index));
         }
         // Giving the missile up: it is gone, and goes back in the store.
-        if (flown >= 2 && in.pressed("flight.missile_return") && world_.give_up(flown))
+        if (flown >= 2 && asked.return_chassis && world_.give_up(flown))
             ++missiles_;
-        // The mouse turns the ship at the next game frame (see `steer_by_mouse`).
-        // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
-        mouse_dx_ += in.pointer_dx() - in.stick_pointer_dx();
-        mouse_dy_ += in.pointer_dy() - in.stick_pointer_dy();
-        mouse_rolls_ = in.down("flight.mouse_roll");
-        stick_x_ = in.stick_x();
-        stick_y_ = in.stick_y();
-        stick_rolls_ = in.down("flight.stick_roll");
-        if (in.pressed("flight.origin"))
+        if (asked.go_to_origin)
             go_to_origin();
-        if (in.down("flight.alt") && in.pressed("flight.detail"))
+        if (asked.lower_detail)
             step_detail();
-        if (in.down("flight.alt") && in.pressed("flight.airplane"))
+        if (asked.toggle_airplane)
             *assets_.airplane_control = !*assets_.airplane_control;
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
@@ -763,11 +724,11 @@ screen_action combat_screen::update(screen_context& ctx) {
     }
     // The fire key has to have been let go since the view changed; the turret's barrels start from
     // the first again each time it is.
-    if (!in.down("flight.fire")) {
+    if (!asked.fire) {
         fire_ready_ = true;
         gun_ = 0;
     }
-    const bool firing = in.down("flight.fire") && fire_ready_;
+    const bool firing = asked.fire && fire_ready_;
     if (firing && flown == 0 && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
             world_.fire_main_gun(ship_.main_gun_damage());
@@ -789,28 +750,26 @@ screen_action combat_screen::update(screen_context& ctx) {
         }
     }
     {
-        if (in.pressed("flight.jettison"))
+        if (asked.jettison)
             world_.surrender();
-        if (in.pressed("flight.target_next"))
+        if (asked.next_target)
             choose_next_target();
-        if (in.pressed("flight.radar_out"))
+        if (asked.radar_out)
             radar_.zoom_out();
-        if (in.pressed("flight.radar_in")) {
-            if (!in.down("flight.alt"))
-                radar_.zoom_in();
-            else if (flown == 0) {
-                banner_ = assets_.frame_rate_text + std::to_string(600 / ticks_per_frame);
-                banner_clock_ = 3 * 15;
-            }
+        if (asked.radar_in)
+            radar_.zoom_in();
+        if (asked.show_frame_rate && flown == 0) {
+            banner_ = assets_.frame_rate_text + std::to_string(600 / ticks_per_frame);
+            banner_clock_ = 3 * 15;
         }
         // (The weapons are only launched from the ship, one for each press of the key: the original
         // takes its keys from the keyboard's buffer and has no wait of its own, only the cap on
         // how many are in flight.)
-        if (flown == 0 && in.pressed("flight.kamikaze"))
+        if (flown == 0 && asked.kamikaze)
             launch(0);
-        if (flown == 0 && in.pressed("flight.guided_missile") && !in.down("flight.alt"))
+        if (flown == 0 && asked.guided_missile)
             launch(1);
-        if (flown == 0 && in.pressed("flight.fighter"))
+        if (flown == 0 && asked.fighter)
             launch(2);
     }
     run_clock(ctx);
