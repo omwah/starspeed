@@ -650,3 +650,54 @@ TEST(hyperspeed_slice, a_talk_on_ground_with_no_picture_is_plain_and_one_with_a_
         EXPECT_FALSE(convo->has_translator()) << "kind " << kind;
     }
 }
+
+TEST(hyperspeed_slice, the_humans_installations_take_from_the_hold_and_give_it_back) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto* engine = game.value()->engine();
+    ASSERT_NE(engine, nullptr);
+    (void)engine->begin_new_game(1);
+    engine->speak_as_cluster(3);
+    entt::entity player = entt::null;
+    for (const auto e : engine->world().view<games::player_tag>())
+        player = e;
+    ASSERT_TRUE(player != entt::null);
+    auto& cargo = engine->world().get_or_emplace<games::trade::ship_cargo>(player);
+    cargo.goods.resources = {3, 3, 3, 3}; // radioactives, water, organics, metal
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    auto screen = engine->meet(20, 1);
+    auto* talk = dynamic_cast<games::screens::conversation_screen*>(screen.get());
+    ASSERT_NE(talk, nullptr);
+    session.screens().push(std::move(screen));
+    auto choose = [&](std::size_t option, const char* state) {
+        talk->pick(option);
+        for (int i = 0; i < 24; ++i)
+            session.tick();
+        ASSERT_EQ(talk->runner().current()->id, state);
+    };
+    ASSERT_EQ(talk->runner().current()->id, "s1");
+    choose(0, "s2");
+    choose(0, "s5"); // the first installation, which lacks 2 metal, 1 water, 1 radioactives and 4 parts
+    shot(session, "hs_humans_dock");
+    choose(0, "s5"); // hand over the resources: the parts are still lacking
+    const auto& held = engine->world().get<games::trade::ship_cargo>(player).goods.resources;
+    EXPECT_EQ(held[0], 2);
+    EXPECT_EQ(held[1], 2);
+    EXPECT_EQ(held[2], 3);
+    EXPECT_EQ(held[3], 1);
+    // With nothing of theirs left to hand over: the four other installations, then taking back and leaving.
+    ASSERT_EQ(talk->runner().lines().size(), 4u);
+    choose(4, "s12");
+    shot(session, "hs_humans_recover");
+    choose(0, "s12"); // the metal back
+    EXPECT_EQ(engine->world().get<games::trade::ship_cargo>(player).goods.resources[3], 3);
+    choose(4, "s5");
+}

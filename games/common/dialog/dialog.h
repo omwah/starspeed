@@ -186,6 +186,18 @@ struct conv_state {
     std::vector<effect> on_enter;
     std::vector<std::string> enter_actions;
     std::vector<conv_choice> choices; ///< by option number: the left list, then the buttons
+    /// A line of a left list the talk builds as it goes: the text (counted from the start of the dialogue file's texts)
+    /// shown while the conditions hold, and what choosing it does.
+    struct line {
+        int text = 0;
+        std::vector<condition> when;
+        conv_choice choice;
+    };
+    /// If not empty, the lines that hold take the place of the node's left list; `choices` are then the buttons.
+    std::vector<line> list;
+    /// The figures set into the node's words, one at each "[": the variables they come from.
+    std::vector<std::string> figures;
+    std::string entry_var; ///< if set, the option highlighted first is this variable's value
     std::string continue_to;          ///< if set, any option leads here (the node is only read)
 };
 
@@ -272,6 +284,13 @@ public:
     /// The dialogue-file node the current state shows (its `node`, plus its `node_var` if any), or
     /// -1.
     int node() const;
+    /// The option highlighted first.
+    int entry() const;
+    /// The lines of the current state's own list that are shown, as places in its `list`.
+    const std::vector<std::size_t>& lines() const { return lines_; }
+    /// `prose` with the current state's figures set into it: the character after each "[" becomes the next one's digit,
+    /// as the original writes it there.
+    std::string filled(std::string prose) const;
     /// The tune variant for the current state (its `music`, plus its `music_var` if any).
     int music() const;
     const std::string& previous() const { return previous_; }
@@ -294,6 +313,7 @@ private:
     action_fn actions_;
     const conv_state* current_ = nullptr;
     std::string previous_; ///< the last state with `remember` set
+    std::vector<std::size_t> lines_;
 };
 
 } // namespace starspeed::games::dialog

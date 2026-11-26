@@ -423,27 +423,61 @@ core::result<conversation> parse_conversation(const json& doc) {
                 return std::unexpected(a.error());
             st.enter_actions = std::move(*a);
         }
+        auto parse_choice = [&](const nlohmann::json& cj) -> core::result<conv_choice> {
+            conv_choice ch;
+            ch.target = cj.value("target", "");
+            if (cj.contains("effects")) {
+                auto fx = parse_effects(cj["effects"], "a choice in '" + id + "'");
+                if (!fx)
+                    return std::unexpected(fx.error());
+                ch.effects = std::move(*fx);
+            }
+            if (cj.contains("actions")) {
+                auto a = parse_strings(cj["actions"], "'actions' of a choice in '" + id + "'");
+                if (!a)
+                    return std::unexpected(a.error());
+                ch.actions = std::move(*a);
+            }
+            return ch;
+        };
         if (sj.contains("choices")) {
             if (!sj["choices"].is_array())
                 return fail(errc::bad_format, "dialog: 'choices' in '" + id + "' must be an array");
             for (const auto& cj : sj["choices"]) {
-                conv_choice ch;
-                ch.target = cj.value("target", "");
-                if (cj.contains("effects")) {
-                    auto fx = parse_effects(cj["effects"], "a choice in '" + id + "'");
-                    if (!fx)
-                        return std::unexpected(fx.error());
-                    ch.effects = std::move(*fx);
-                }
-                if (cj.contains("actions")) {
-                    auto a = parse_strings(cj["actions"], "'actions' of a choice in '" + id + "'");
-                    if (!a)
-                        return std::unexpected(a.error());
-                    ch.actions = std::move(*a);
-                }
-                st.choices.push_back(std::move(ch));
+                auto ch = parse_choice(cj);
+                if (!ch)
+                    return std::unexpected(ch.error());
+                st.choices.push_back(std::move(*ch));
             }
         }
+        if (sj.contains("list")) {
+            if (!sj["list"].is_array())
+                return fail(errc::bad_format, "dialog: 'list' in '" + id + "' must be an array");
+            for (const auto& lj : sj["list"]) {
+                conv_state::line line;
+                if (!lj.is_object() || !lj.contains("text") || !lj["text"].is_number_integer())
+                    return fail(errc::bad_format, "dialog: a line of '" + id + "' needs a 'text' number");
+                line.text = lj["text"].get<int>();
+                if (lj.contains("when")) {
+                    auto w = parse_conditions(lj["when"], "state '" + id + "'");
+                    if (!w)
+                        return std::unexpected(w.error());
+                    line.when = std::move(*w);
+                }
+                auto ch = parse_choice(lj);
+                if (!ch)
+                    return std::unexpected(ch.error());
+                line.choice = std::move(*ch);
+                st.list.push_back(std::move(line));
+            }
+        }
+        if (sj.contains("figures")) {
+            auto f = parse_strings(sj["figures"], "'figures' in '" + id + "'");
+            if (!f)
+                return std::unexpected(f.error());
+            st.figures = std::move(*f);
+        }
+        st.entry_var = sj.value("entry_var", "");
         const bool has_node = st.node >= 0;
         if (!st.ends && st.branches.empty() && !has_node)
             return fail(errc::bad_format, "dialog: state '" + id + "' has no node, switch or end");
@@ -463,6 +497,10 @@ core::result<conversation> parse_conversation(const json& doc) {
                 return fail(errc::bad_format, "dialog: state '" + id +
                                                   "' switches to missing state '" + b.target + "'");
         }
+        for (const auto& line : st.list)
+            if (!valid_target(c, line.choice.target))
+                return fail(errc::bad_format, "dialog: state '" + id + "' has a line leading to missing state '" +
+                                                  line.choice.target + "'");
         for (const auto& ch : st.choices) {
             if (!valid_target(c, ch.target))
                 return fail(errc::bad_format, "dialog: state '" + id +
@@ -598,6 +636,15 @@ void conversation_runner::enter(const std::string& id) {
             continue;
         }
         current_ = st;
+        refresh_derived();
+        lines_.clear();
+        for (std::size_t i = 0; i < st->list.size(); ++i) {
+            bool ok = true;
+            for (const auto& w : st->list[i].when)
+                ok = ok && holds(w, *variables_);
+            if (ok)
+                lines_.push_back(i);
+        }
         return;
     }
     current_ = nullptr;
@@ -611,9 +658,11 @@ bool conversation_runner::choose(std::size_t n) {
         enter(current_->continue_to);
         return true;
     }
-    if (n >= current_->choices.size())
+    // (A state with a list of its own: the lines shown, then the buttons.)
+    const std::size_t shown = current_->list.empty() ? 0 : lines_.size();
+    if (n >= shown + current_->choices.size())
         return false;
-    const conv_choice& ch = current_->choices[n];
+    const conv_choice& ch = n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
     for (const auto& e : ch.effects)
         apply(e, *variables_);
     run_actions(ch.actions);
@@ -628,6 +677,30 @@ int conversation_runner::node() const {
         return current_->node;
     auto it = variables_->find(current_->node_var);
     return current_->node + (it == variables_->end() ? 0 : static_cast<int>(it->second));
+}
+
+int conversation_runner::entry() const {
+    if (!current_)
+        return 0;
+    if (current_->entry_var.empty())
+        return current_->entry;
+    const auto it = variables_->find(current_->entry_var);
+    return it == variables_->end() ? 0 : static_cast<int>(it->second);
+}
+
+std::string conversation_runner::filled(std::string prose) const {
+    if (!current_)
+        return prose;
+    std::size_t at = 0;
+    for (const auto& name : current_->figures) {
+        at = prose.find('[', at);
+        if (at == std::string::npos || at + 1 >= prose.size())
+            break;
+        const auto value = variables_->find(name);
+        prose[at + 1] = static_cast<char>('0' + (value == variables_->end() ? 0 : value->second));
+        at += 2;
+    }
+    return prose;
 }
 
 int conversation_runner::music() const {

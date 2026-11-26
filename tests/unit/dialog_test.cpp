@@ -1,3 +1,4 @@
+#include "games/common/dialog/colony.h"
 #include "games/common/dialog/dialog.h"
 
 #include <gtest/gtest.h>
@@ -344,4 +345,78 @@ TEST(dialog_conversation, insert_race_names_the_variable_that_holds_the_race_for
     EXPECT_EQ(c->insert_race.at(13), "race.29.order_target");
     EXPECT_EQ(c->insert_race.at(7), "race.29.f16");
     EXPECT_FALSE(parse_conversation(json::parse(R"({"bin":"x.bin","insert_race":{"1":3},"start":[{"state":"a"}],"states":{"a":{"end":true}}})")));
+}
+
+TEST(dialog_conversation, builds_a_list_from_the_lines_that_hold) {
+    const auto parsed = parse_conversation(json::parse(R"({
+      "bin": "x.bin",
+      "start": [ { "state": "ask" } ],
+      "states": {
+        "ask": { "node": 0, "entry_var": "lit", "figures": ["count"],
+                 "list": [ { "text": 2, "when": [ { "var": "a", "op": "==", "value": 0 } ], "target": "a" },
+                           { "text": 3, "when": [ { "var": "b", "op": "==", "value": 0 } ], "target": "b" } ],
+                 "choices": [ { "target": "$end" } ] },
+        "a": { "node": 1, "choices": [ { "target": "$end" } ] },
+        "b": { "node": 2, "choices": [ { "target": "$end" } ] }
+      }
+    })"));
+    ASSERT_TRUE(parsed) << parsed.error().message;
+    std::map<std::string, std::int64_t> vars{{"a", 1}, {"lit", 2}};
+    conversation_runner r(*parsed, vars);
+    EXPECT_EQ(r.lines(), (std::vector<std::size_t>{1})); // only the second line holds
+    EXPECT_EQ(r.entry(), 2);
+    vars["count"] = 4;
+    EXPECT_EQ(r.filled("[@] OF THEM"), "[4] OF THEM");
+    ASSERT_TRUE(r.choose(0)); // it is the first option shown
+    EXPECT_EQ(r.current()->id, "b");
+
+    std::map<std::string, std::int64_t> again;
+    conversation_runner both(*parsed, again);
+    EXPECT_EQ(both.lines().size(), 2u);
+    ASSERT_TRUE(both.choose(2)); // the button follows the lines
+    EXPECT_TRUE(both.finished());
+}
+
+TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
+    std::map<std::string, std::int64_t> v{{"hs_metal", 1}, {"hs_water", 5}, {"hs_radioactives", 0}};
+    ASSERT_TRUE(colony_action("offer:0", v));
+    EXPECT_EQ(v["colony.give_resources"], 1);
+    EXPECT_EQ(v["colony.give_parts"], 0);
+    ASSERT_TRUE(colony_action("resources:0", v));
+    EXPECT_EQ(v["hs_metal"], 0); // two were lacking; the ship had one
+    EXPECT_EQ(v["hs_water"], 4);
+    ASSERT_TRUE(colony_action("figures:0", v));
+    EXPECT_EQ(v["colony.figure.0"], 1);
+    EXPECT_EQ(v["colony.figure.1"], 0);
+    EXPECT_EQ(v["colony.figure.3"], 4);
+    EXPECT_EQ(v["race.20.f0d"], 0);
+    v["hs_metal"] = 9;
+    v["hs_radioactives"] = 9;
+    v["hs_spare.4.2"] = 6;
+    colony_action("resources:0", v);
+    colony_action("parts:0", v);
+    EXPECT_EQ(v["hs_metal"], 8);
+    EXPECT_EQ(v["hs_spare.4.2"], 2);
+    EXPECT_EQ(v["race.20.f0d"], 1);
+    colony_action("recover:metal", v);
+    EXPECT_EQ(v["hs_metal"], 10);
+    EXPECT_EQ(v["race.20.f0d"], 0);
+    EXPECT_FALSE(colony_action("offer:7", v));
+    EXPECT_FALSE(colony_action("nothing", v));
+}
+
+TEST(colony, finished_installations_serve_the_ship_after_the_first_call) {
+    std::map<std::string, std::int64_t> first{{"race.20.f0d", 1}};
+    colony_action("visit", first);
+    EXPECT_EQ(first["race.20.contacts"], 1);
+    EXPECT_EQ(first.count("hs_fuel"), 0u);
+
+    std::map<std::string, std::int64_t> later{{"race.20.task_1", 1}, {"race.20.f0d", 1}, {"race.20.f0f", 1},
+                                              {"race.20.task_0", 1}, {"time.since_home", 1000}};
+    colony_action("visit", later);
+    EXPECT_EQ(later["hs_fuel"] + 256 * later["hs_fuel_high"], 500);
+    EXPECT_EQ(later["hs_missile_chassis"], 10);
+    EXPECT_EQ(later["hs_mining_colonies"], 3);
+    EXPECT_EQ(later["hs_spare.1.9"], 15); // one for each fifty days away, fifteen at most
+    EXPECT_EQ(later["time.since_home"], 0);
 }

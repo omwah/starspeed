@@ -1,3 +1,5 @@
+#include "games/common/campaign/ship_mirror.h"
+#include "games/common/dialog/colony.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/world_vars.h"
 
@@ -218,6 +220,22 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] = player_ship_.panels_broken;
+    // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
+    auto mirror = std::make_shared<ship_mirror>();
+    const auto sync = [this, mirror, player](bool after) {
+        if (!profile_.event_driven_races)
+            return;
+        auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player,
+                                                               trade::ship_cargo{starting_goods_, trade::full_fuel});
+        auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
+        auto& values = world_.get<variables>(player).values;
+        const ship_stores stores{cargo, hold, player_ship_.spares, spare_cell_};
+        if (after)
+            mirror->store(values, stores);
+        else
+            mirror->load(values, stores);
+    };
+    sync(false);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::race_name(strings_, race),
@@ -272,6 +290,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 }
                 return nullptr;
             }
+            if (action.starts_with("colony:")) {
+                dialog::colony_action(std::string_view(action).substr(7), vars);
+                return nullptr;
+            }
+            if (action == "signal_colony_ship")
+                return make_ending();
             if (action.starts_with("gift:")) {
                 give_gift(std::atoi(action.c_str() + 5));
                 return nullptr;
@@ -288,6 +312,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 return make_trade(race);
             return nullptr;
         });
+    sync(true); // (what the talk's opening changed)
+    talk->set_sync(sync);
     if (current_cluster_ == 2) {
         // What the "%s" of a second-cluster conversation stands for: the words the original sets
         // into the text as the node is called.

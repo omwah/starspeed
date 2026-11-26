@@ -163,6 +163,9 @@ public:
     /// What the node's "%s" is set to (asked with the node's number; empty for none).
     void set_insert(std::function<std::string(int node)> insert) { insert_ = std::move(insert); rebuild_menu(); }
 
+    /// Keeps the variables and the ship in step: called before a choice is taken and after it (with `true`).
+    void set_sync(std::function<void(bool after)> sync) { sync_ = std::move(sync); }
+
     /// What the original's translator display is drawn from: the scene (a terrain picture with the
     /// race's animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
     struct translator {
@@ -187,7 +190,12 @@ public:
 private:
     void rebuild_menu();
     std::string inserted(std::string text) const;
+    /// Node `n` as the talk shows it: the dialogue file's, with the state's own list in place of its left one.
+    formats::dialog_node shown_node(std::size_t n) const;
+    /// What node `n` says, with the words and figures set into it.
+    std::string said(std::size_t n) const;
     std::function<std::string(int node)> insert_;
+    std::function<void(bool after)> sync_;
     int tune_ = 0, tune_after_ = 0;
     bool tune_started_ = false;
     std::shared_ptr<const dialog::conversation> conversation_;

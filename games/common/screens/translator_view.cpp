@@ -125,7 +125,7 @@ bool conversation_screen::place_usable(int place) const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return false;
-    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const auto n = shown_node(static_cast<std::size_t>(node));
     return place < 9 ? place <= n.left_count + 2 : place <= right_count_of(n) + 8;
 }
 
@@ -134,8 +134,8 @@ int conversation_screen::start_place() const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || !runner_.current())
         return no_place;
-    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
-    const int index = (n.left_count == 0 ? 7 : 1) + runner_.current()->entry; // (the place's number less one)
+    const auto n = shown_node(static_cast<std::size_t>(node));
+    const int index = (n.left_count == 0 ? 7 : 1) + runner_.entry(); // (the place's number less one)
     if (index < 0 || index >= 10)
         return no_place;
     const auto r = region_of(tr_->regions, index + 1);
@@ -158,7 +158,7 @@ void conversation_screen::move_place(int direction) {
         place_ = first_place();
         return;
     }
-    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const auto n = shown_node(static_cast<std::size_t>(node));
     const auto layout_at = static_cast<std::size_t>(right_count_of(n) + n.left_count * 3);
     if (layout_at >= tr_->classes.size())
         return;
@@ -175,7 +175,7 @@ int conversation_screen::choice_of(int place) const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || place < 3 || place > 10)
         return -1;
-    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const auto n = shown_node(static_cast<std::size_t>(node));
     return place < 9 ? place - 3 : n.left_count + (place - 9);
 }
 
@@ -183,7 +183,7 @@ int conversation_screen::lines_of_text() const {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return 0;
-    const auto text = inserted(bin_->prose(static_cast<std::size_t>(node)));
+    const auto text = said(static_cast<std::size_t>(node));
     return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
 }
 
@@ -214,13 +214,13 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return;
-    const auto& n = bin_->nodes[static_cast<std::size_t>(node)];
+    const auto n = shown_node(static_cast<std::size_t>(node));
 
     // The words, a line to each of the original's line breaks, from the line the window is scrolled to.
     r.fill_rect({}, {0, render::color_op::replace}, {window_x, window_y, window_w, window_h});
     bool more_below = false;
     {
-        std::string text = inserted(bin_->prose(static_cast<std::size_t>(node)));
+        std::string text = said(static_cast<std::size_t>(node));
         render::text_style st;
         st.fg = text_colour;
         render::view window;

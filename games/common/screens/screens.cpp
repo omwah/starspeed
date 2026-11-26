@@ -544,14 +544,36 @@ std::string conversation_screen::inserted(std::string text) const {
     return text;
 }
 
+formats::dialog_node conversation_screen::shown_node(std::size_t n) const {
+    formats::dialog_node node = bin_->nodes.at(n);
+    const auto* st = runner_.current();
+    if (!st || st->list.empty())
+        return node;
+    node.left.fill(formats::no_text);
+    node.left_count = 0;
+    for (const auto line : runner_.lines()) {
+        if (node.left_count >= node.left.size())
+            break;
+        node.left[node.left_count++] = bin_->offset_of(st->list[line].text);
+    }
+    return node;
+}
+
+std::string conversation_screen::said(std::size_t n) const {
+    return inserted(runner_.filled(bin_->prose(n)));
+}
+
 void conversation_screen::rebuild_menu() {
     std::vector<ui::menu::item> items;
     option_count_ = 0;
     if (const auto* st = runner_.current();
         st && runner_.node() >= 0 &&
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
-        for (const auto& label : bin_->options(static_cast<std::size_t>(runner_.node())))
-            items.push_back({inserted(formats::unwrap_text(label)), true});
+        const auto node = shown_node(static_cast<std::size_t>(runner_.node()));
+        for (std::size_t k = 0; k < node.left_count; ++k)
+            items.push_back({inserted(formats::unwrap_text(bin_->text_at(node.left[k]))), true});
+        for (std::size_t k = 0; k < node.right_count; ++k)
+            items.push_back({inserted(formats::unwrap_text(bin_->text_at(node.right[k]))), true});
         option_count_ = items.size();
     }
     if (items.empty())
@@ -717,9 +739,19 @@ screen_action conversation_screen::update(screen_context& ctx) {
         }
     }
     if (chosen >= 0) {
+        if (sync_)
+            sync_(false);
         runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen));
-        if (runner_.finished())
+        if (sync_)
+            sync_(true);
+        if (runner_.finished()) {
+            if (pending_) { // (the talk ends in a page of its own, the ending say)
+                if (tune_after_ != 0)
+                    ctx.play(tune_after_);
+                return screen_action::replace(std::move(pending_));
+            }
             return leave();
+        }
         rebuild_menu();
         placed_ = false;
         lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
@@ -760,7 +792,7 @@ void conversation_screen::draw(screen_context& ctx) {
         static_cast<std::size_t>(runner_.node()) < bin_->nodes.size()) {
         const auto lines = ui::wrap_text(
             r, ctx.font,
-            inserted(formats::unwrap_text(bin_->prose(static_cast<std::size_t>(runner_.node())))), 280);
+            formats::unwrap_text(said(static_cast<std::size_t>(runner_.node()))), 280);
         int y = 22;
         for (const auto& line : lines) {
             draw_text(ctx, 20, y, line, ctx.colors.text);

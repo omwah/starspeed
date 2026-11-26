@@ -43,6 +43,8 @@ struct dialog_bin {
 
     /// The NUL-terminated text at `offset`, as stored (with its line breaks); empty for `no_text`.
     std::string text_at(std::uint16_t offset) const;
+    /// Where the `k`th text of the pool begins (the texts are counted from 0); `no_text` past the last.
+    std::uint16_t offset_of(int k) const;
     /// What node `n` says.
     std::string prose(std::size_t n) const { return text_at(nodes.at(n).prose); }
     /// The labels of node `n`'s options in return order.

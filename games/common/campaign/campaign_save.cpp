@@ -240,6 +240,11 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
                 auto& b = saved.blocks[F::field_count + k].bytes;
                 std::copy(more[k], more[k] + b.size(), b.begin());
             }
+            for (int p = 0; p < 5; ++p) {
+                auto& given = saved.blocks[F::field_count + 2 * p + 1].bytes;
+                for (std::size_t k = 0; k < given.size(); ++k)
+                    given[k] = static_cast<std::uint8_t>(vars["colony." + std::to_string(p) + ".given." + std::to_string(k)]);
+            }
         }
     }
     auto bytes = formats::write_sav(saved);
@@ -319,6 +324,12 @@ campaign::import_original_save(const std::filesystem::path& file) {
     for (const auto& l : loose_fields)
         for (unsigned i = 0; i < l.bytes; ++i)
             record_bytes.set(l.address + i, saved->byte(l.field, i));
+    if (saved->version == 3) // (what the Humans' installations have been given: every second of the extra blocks)
+        for (int p = 0; p < 5; ++p) {
+            const auto& given = saved->blocks[F::field_count + 2 * p + 1].bytes;
+            for (std::size_t k = 0; k < given.size(); ++k)
+                vars["colony." + std::to_string(p) + ".given." + std::to_string(k)] = given[k];
+        }
     // The ship, as the original keeps it.
     const auto ship = saved->ship_bytes();
     for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
