@@ -29,7 +29,7 @@ mod's and the game's. A file is replaced by giving the same path.
 | Path in the mod | What it replaces |
 |---|---|
 | `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
-| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` lists Lightspeed's, `dialog/hs_races.json` Hyperspeed's; start from `games/lightspeed/dialog/`) |
+| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` lists Lightspeed's, `dialog/hs_races.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 
 Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of

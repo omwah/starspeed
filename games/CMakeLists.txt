@@ -45,20 +45,35 @@ target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input)
 
 include(embed_text)
-file(GLOB lightspeed_dialogs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/*.json)
-set(lightspeed_dialog_specs "")
-foreach(path IN LISTS lightspeed_dialogs)
+# The conversation graphs the build ships, from each game's folder.
+include(embed_text)
+file(GLOB shipped_dialogs CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/dialog/*.json
+     ${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/dialog/*.json)
+set(shipped_dialog_specs "")
+foreach(path IN LISTS shipped_dialogs)
   get_filename_component(name ${path} NAME_WE)
-  list(APPEND lightspeed_dialog_specs "${name}=${path}")
+  list(APPEND shipped_dialog_specs "${name}=${path}")
 endforeach()
-starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp "games/lightspeed/embedded_dialogs.h"
-  starspeed::games::lightspeed::embedded_dialog ${lightspeed_dialog_specs})
-add_library(starspeed_game_lightspeed STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp lightspeed/lightspeed_sound.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/races.cpp common/campaign/ending_text.cpp
-    common/campaign/ending_screen.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_dialogs.cpp)
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/shipped_dialogs.cpp "games/common/dialog/shipped_dialogs.h"
+  starspeed::games::dialogs::shipped ${shipped_dialog_specs})
+add_library(starspeed_game_dialog_data STATIC ${CMAKE_CURRENT_BINARY_DIR}/shipped_dialogs.cpp)
+add_library(starspeed::game_dialog_data ALIAS starspeed_game_dialog_data)
+target_include_directories(starspeed_game_dialog_data PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_dialog_data PRIVATE starspeed::core)
+
+# The campaign both games run on.
+add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/races.cpp common/campaign/ending_text.cpp
+    common/campaign/ending_screen.cpp)
+add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
+target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
+                      starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
+
+# Lightspeed (1990): its sound.
+add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)
 target_include_directories(starspeed_game_lightspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_survey starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
-                      starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
+target_link_libraries(starspeed_game_lightspeed PUBLIC starspeed::game_sound_data starspeed::audio starspeed::vfs)
 
 add_library(starspeed_game_trade STATIC common/trade/trade.cpp common/trade/trade_components.cpp)
 add_library(starspeed::game_trade ALIAS starspeed_game_trade)
@@ -97,5 +112,5 @@ target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::g
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_extension.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/hyperspeed_game.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_lightspeed starspeed::game_sound_data)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_sound_data)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)

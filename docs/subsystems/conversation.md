@@ -43,7 +43,7 @@ The model grew a few features for them, all described in the JSON:
 
 ## Hyperspeed
 
-Hyperspeed's 51 conversations are in the same directory, named `hs_*.json` and listed by `hs_races.json`; all
+Hyperspeed's 51 conversations are in `games/hyperspeed/dialog/`, named `hs_*.json` and listed by `hs_races.json`; all
 but the third cluster's Humans (written by hand) were produced by the same tooling and compared with the
 original in the same way.
 

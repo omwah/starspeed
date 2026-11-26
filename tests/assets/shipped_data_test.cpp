@@ -88,9 +88,12 @@ TEST(data_mods, no_mods_directory_is_no_mods) {
 
 // A byte of the world has one name: a conversation that wrote it under another would not be read.
 TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
-    const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / "games/lightspeed/dialog";
+    std::vector<fs::directory_entry> graphs;
+    for (const char* game : {"lightspeed", "hyperspeed"})
+        for (const auto& entry : fs::directory_iterator(fs::path(STARSPEED_SOURCE_DIR) / "games" / game / "dialog"))
+            graphs.push_back(entry);
     int checked = 0;
-    for (const auto& entry : fs::directory_iterator(dir)) {
+    for (const auto& entry : graphs) {
         if (entry.path().extension() != ".json")
             continue;
         std::ifstream in(entry.path());

@@ -36,7 +36,7 @@
 #include "games/common/combat/vort.h"
 #include "games/common/survey/survey.h"
 #include "games/common/world/world_save.h"
-#include "games/lightspeed/embedded_dialogs.h"
+#include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/world/world_fields.h"
 #include "import/manifest.h"
 
@@ -65,7 +65,7 @@ inline std::string dialog_text(const vfs::vfs& files, std::string_view key) {
     if (files.exists(path))
         if (auto bytes = files.read(path))
             return std::string(reinterpret_cast<const char*>(bytes->data()), bytes->size());
-    return std::string(lightspeed::embedded_dialog(key));
+    return std::string(dialogs::shipped(key));
 }
 
 /// Plays one screen, and when it is done goes on to the next the factory makes (the stack then holds

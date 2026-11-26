@@ -18,7 +18,7 @@
 #include "games/common/space3d/object_renderer.h"
 #include "games/common/trade/trade.h"
 #include "games/common/world/components.h"
-#include "games/lightspeed/embedded_dialogs.h"
+#include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/campaign.h"
 #include "games/lightspeed/lightspeed_sound.h"
@@ -374,13 +374,13 @@ TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_th
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
-    const auto races = nlohmann::json::parse(games::lightspeed::embedded_dialog("races"));
+    const auto races = nlohmann::json::parse(games::dialogs::shipped("races"));
     for (const auto& race : races) {
         const std::string name = race.at("graph");
         if (!(*src)->exists(race.at("bin").get<std::string>()))
             continue;
         auto conv = games::dialog::parse_conversation(
-            nlohmann::json::parse(games::lightspeed::embedded_dialog(name)));
+            nlohmann::json::parse(games::dialogs::shipped(name)));
         ASSERT_TRUE(conv) << name;
         auto bytes = (*src)->read(conv->bin);
         ASSERT_TRUE(bytes) << conv->bin;
@@ -1860,7 +1860,7 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
 
 TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_original_does) {
     auto c = games::dialog::parse_conversation(
-        nlohmann::json::parse(games::lightspeed::embedded_dialog("dacian2"), nullptr, false));
+        nlohmann::json::parse(games::dialogs::shipped("dacian2"), nullptr, false));
     ASSERT_TRUE(c) << c.error().message;
     const auto* state = c->find("s15_c1");
     ASSERT_NE(state, nullptr);
@@ -1872,7 +1872,7 @@ TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_ori
 
 TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_system) {
     auto c = games::dialog::parse_conversation(
-        nlohmann::json::parse(games::lightspeed::embedded_dialog("dignee2"), nullptr, false));
+        nlohmann::json::parse(games::dialogs::shipped("dignee2"), nullptr, false));
     ASSERT_TRUE(c) << c.error().message;
     const auto* pick = c->find("s9");
     ASSERT_NE(pick, nullptr);

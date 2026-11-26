@@ -45,8 +45,8 @@ Both games are playable through. The libraries:
 | `games/common/controls` | flight control layers: input to what the pilot wants |
 | `games/common/campaign` | the game both titles share: the world and its rules, journeys, talks, fights, saves, the ending |
 | `games/common` | animation interpreter, world components, trade model, survey, 3D arithmetic and renderer, flight, combat (every race), opening scenes, UI toolkit, screens, dialog engine, sound data, session |
-| `games/lightspeed` | Lightspeed's manifest, sound description and conversation graphs (`dialog/`, also Hyperspeed's `hs_*`) |
-| `games/hyperspeed` | Hyperspeed's manifest and sound description, and what differs in it: its opening and briefing, menus, events, rating and ending |
+| `games/lightspeed` | Lightspeed's manifest, sound description and conversation graphs |
+| `games/hyperspeed` | Hyperspeed's manifest, sound description and conversation graphs, and what differs in it: its opening and briefing, menus, events, rating and ending |
 | `app/starspeed` | the launcher |
 
 Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
