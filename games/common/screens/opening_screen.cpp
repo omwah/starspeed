@@ -53,6 +53,13 @@ opening_screen::opening_screen(assets a, std::uint32_t seed, bool arrival)
 }
 
 void opening_screen::frame() {
+    if (scene_.ended) { // (the scene's last picture has had its frame on the screen: what follows begins)
+        if (assets_.bay_animation)
+            begin_bay();
+        else
+            finished_ = true;
+        return;
+    }
     if (arrival_) {
         scene_.prepare();
         view_.draw(scene_, *assets_.models, picture_);
@@ -74,12 +81,6 @@ void opening_screen::frame() {
         if (coming && title_scene_)
             title_scene_->step();
         frame_length_ = 2 * ticks_per_frame;
-    }
-    if (scene_.ended) {
-        if (assets_.bay_animation)
-            begin_bay();
-        else
-            finished_ = true;
     }
 }
 
