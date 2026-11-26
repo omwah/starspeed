@@ -150,17 +150,12 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     if (leaving_bay_) {
         leaving_bay_ = false;
         a.arrival_banner = refit_text_;
-        if (!doors_picture_name_.empty())
-            if (auto bytes = files_->read(doors_picture_name_))
-                if (auto doors = formats::load_pic_image(*bytes)) {
-                    if (!profile_.own_door_colours) {
-                        // Drawn in the colours on show: the cockpit's, and the ship's own over
-                        // the top block, no enemy's having been loaded yet.
-                        doors->pal.reset();
-                        a.enemy_palette = a.player.palette;
-                    }
-                    a.doors = std::make_shared<const content::image>(std::move(*doors));
-                }
+        if (auto doors = load_bay_doors()) {
+            if (!doors->pal) // (drawn in the colours on show: the ship's own over the top block)
+                a.enemy_palette = a.player.palette;
+            a.doors = std::move(doors);
+        }
+        a.doors_cue = profile_.doors_cue, a.doors_open_cue = profile_.doors_open_cue;
     }
     if (!bracket_)
         bracket_ = load_bracket();
@@ -636,10 +631,6 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     }
     auto menu = std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
                                                         title_scene());
-    // The original's menu repeats one sound about every three seconds (54.7 ticks of the PC's
-    // clock), the first a little over three seconds after the movie's end.
-    constexpr int menu_effect = 61, menu_first = 223, menu_period = 210;
-    menu->set_pulse(menu_effect, menu_first, menu_period);
     return menu;
 }
 
@@ -706,8 +697,54 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
         for (int x = 0; x < a.logo.width; ++x)
             a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
                 logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
-    return std::make_unique<screens::opening_screen>(std::move(a),
-                                                     static_cast<std::uint32_t>(ticks_ + 11));
+    auto movie = std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11));
+    // The credits follow, in the cockpit as the bay's doors open, unless the title was cut short.
+    auto left = movie->result();
+    return std::make_unique<then_screen>(std::move(movie), [this, left]() -> std::unique_ptr<ui::screen> {
+        if (left->title_skipped)
+            return nullptr;
+        auto credits = make_credits();
+        if (credits && left->key_waiting)
+            credits->leave_at_next_page();
+        return credits;
+    });
+}
+
+std::unique_ptr<screens::credits_screen> campaign::make_credits() {
+    constexpr std::size_t credit_pages = 5;
+    constexpr int quiet_engines = 28, stop_sounds = 0;
+    screens::cockpit_menu_screen::assets a;
+    auto doors = load_bay_doors();
+    if (word_pages_.size() < credit_pages || !doors || !menu_assets(a))
+        return nullptr;
+    std::vector<screens::credits_screen::page> pages;
+    for (std::size_t i = 0; i < credit_pages; ++i) {
+        const auto& words = word_pages_[i];
+        if (words.size() < 2)
+            return nullptr;
+        pages.push_back({words[0], {words.begin() + 2, words.end()}});
+    }
+    // (The opening's colours are still on show: the doors take theirs, not the ship's.)
+    if (cockpit_->pal)
+        for (std::size_t i = 192; i < 256; ++i)
+            a.palette.colors[i] = cockpit_->pal->colors[i];
+    auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages));
+    credits->open_with({std::move(doors), {quiet_engines, profile_.doors_cue}, profile_.doors_open_cue, stop_sounds});
+    return credits;
+}
+
+std::shared_ptr<content::image> campaign::load_bay_doors() {
+    if (doors_picture_name_.empty())
+        return nullptr;
+    auto bytes = files_->read(doors_picture_name_);
+    if (!bytes)
+        return nullptr;
+    auto picture = formats::load_pic_image(*bytes);
+    if (!picture)
+        return nullptr;
+    if (!profile_.own_door_colours) // (drawn in the colours on show)
+        picture->pal.reset();
+    return std::make_shared<content::image>(std::move(*picture));
 }
 
 // The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
@@ -754,12 +791,9 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
                 a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
     }
     a.cockpit = cockpit;
-    if (auto pan_bytes = files_->read("out1.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
+    a.bay_cue = profile_.bay_cue, a.bay_turn_cue = profile_.bay_turn_cue;
     return std::make_unique<screens::opening_screen>(std::move(a), chance.value_or(static_cast<std::uint32_t>(ticks_ + 11)), true);
 }
 

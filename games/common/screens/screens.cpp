@@ -72,10 +72,6 @@ title_screen::title_screen(std::string heading, std::vector<entry> entries,
 }
 
 screen_action title_screen::update(screen_context& ctx) {
-    if (pulse_period_ > 0 && --pulse_left_ <= 0) {
-        pulse_left_ += pulse_period_;
-        ctx.play(pulse_effect_);
-    }
     if (scene_ && (ticks_ += 100) >= scene_step_hundredths) {
         ticks_ -= scene_step_hundredths;
         scene_->step();

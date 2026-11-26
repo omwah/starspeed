@@ -23,8 +23,10 @@ namespace starspeed::games::screens {
 
 /// The original's opening movie, as far as it is done: the space scene (stars streaming by while
 /// ships and bodies cross the view) to its clock of 400 quarter seconds, then the title coming in
-/// over the stars and flying out with the last body. Any key ends it. When it is over the screen
-/// pops itself.
+/// over the stars and flying out with the last body, then the bay and the cockpit. A key cuts short the
+/// part that is playing: the stream of stars (the title follows), the title (nothing follows) or the bay;
+/// the cockpit's part plays out. When it is over the screen pops itself. The arrival at the home base is the
+/// movie's last stretch and the bay, which a key ends.
 class opening_screen final : public ui::screen {
 public:
     struct assets {
@@ -45,9 +47,18 @@ public:
         std::shared_ptr<const formats::pan_file> doors_animation;
         /// The credits that follow, in the same view with the doors gone (out2.pan); null: none.
         std::shared_ptr<const formats::pan_file> credits_animation;
+        /// Heard on arriving at the home base: the bay's sound and its other turn (0: none, as in the opening).
+        int bay_cue = 0, bay_turn_cue = 0;
         std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
         flight::palette_blink::tables blink_tables;
     };
+    /// How the opening was left, for what follows it.
+    struct outcome {
+        bool title_skipped = false; ///< a key during the title: nothing follows
+        bool key_waiting = false;   ///< a key while the cockpit's part played: it is still to be answered
+    };
+    std::shared_ptr<const outcome> result() const { return result_; }
+
     /// `seed` starts the stars (the original seeds its generator from the clock).
     opening_screen(assets a, std::uint32_t seed, bool arrival = false);
 
@@ -80,8 +91,11 @@ private:
     int frame_clock_ = 0; ///< ticks of the game's clock into the frame
     int frame_length_ = 4; ///< ticks of the game's clock a frame lasts (twice that with the title)
     bool finished_ = false;
-    bool arrival_ = false; ///< the ship's arrival at the home base: the movie's last stretch, the bay, the doors
+    bool arrival_ = false; ///< the ship's arrival at the home base: the movie's last stretch and the bay
     bool tune_started_ = false;
+    std::shared_ptr<outcome> result_ = std::make_shared<outcome>();
+    std::vector<int> cues_; ///< sounds asked for by the bay's steps, played with the update
+    int bay_steps_ = 0;
     /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
     /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of
     /// the PC's 18.2 Hz clock, to its end.

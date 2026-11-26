@@ -175,36 +175,10 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (const auto* fitting = blob("ship.new_fitting"))
         if (const auto* picks = blob("ship.damage_picks"))
             g->new_ship_ = combat::ship_systems(*fitting, *picks);
-    // The pages' words: a run of strings, and a table that says for each page how many it has and
-    // where each is (the first page's first word is where the run begins).
+    // The pages' words.
     if (const auto* words = blob("menu.pages"))
-        if (const auto* table = blob("menu.page_table"); table && table->size() >= 4) {
-            const auto word = [&](std::size_t at) {
-                return static_cast<std::size_t>((*table)[at] | (*table)[at + 1] << 8);
-            };
-            const std::size_t run_start = word(2);
-            for (std::size_t page = 0; (page + 1) * 0x16 <= table->size(); ++page) {
-                const std::size_t count = word(page * 0x16);
-                if (count == 0 || count > 10)
-                    break;
-                std::vector<std::string> lines;
-                bool whole = true;
-                for (std::size_t i = 0; i < count; ++i) {
-                    const std::size_t at = word(page * 0x16 + 2 + 2 * i) - run_start;
-                    if (at >= words->size()) {
-                        whole = false;
-                        break;
-                    }
-                    std::string line;
-                    for (auto k = at; k < words->size() && (*words)[k] != 0; ++k)
-                        line.push_back(static_cast<char>((*words)[k]));
-                    lines.push_back(std::move(line));
-                }
-                if (!whole)
-                    break;
-                g->pages_.push_back(std::move(lines));
-            }
-        }
+        if (const auto* table = blob("menu.page_table"))
+            g->pages_ = screens::word_pages(*words, *table);
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = files.read("space.fnt");

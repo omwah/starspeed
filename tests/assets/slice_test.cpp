@@ -1382,7 +1382,7 @@ TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
     EXPECT_FALSE(sound.played.empty());
 }
 
-TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
+TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_the_credits_follow_and_keys_cut_it_short) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -1394,7 +1394,14 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
 
+    struct recorder final : audio::sound_driver {
+        std::vector<int> played;
+        void play(int effect, int) override { played.push_back(effect); }
+        void stop() override {}
+        void tick() override {}
+    } sound;
     games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&sound);
     session.screens().push(game.value()->make_title_screen());
     auto opening = game.value()->make_opening();
     ASSERT_NE(opening, nullptr);
@@ -1402,23 +1409,33 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_and_a_key_ends_it) {
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "opening_0");
     // About two and a half minutes (the movie, the bay dissolving in and its animation playing out;
-    // the movie's clock gains a tick every seventh simulation tick).
-    int ticks = 0, shots = 0;
-    while (session.screens().size() == 2u && ticks < 12000) {
+    // the movie's clock gains a tick every seventh simulation tick), then the bay's doors and five pages
+    // of credits.
+    int ticks = 0, shots = 0, doors_at = 0;
+    while (session.screens().size() == 2u && ticks < 14000) {
         session.tick();
+        if (!doors_at && sound.played.size() > 1)
+            doors_at = ticks;
         if (++ticks % 1500 == 0)
             shot(session, "opening_" + std::to_string(++shots));
     }
     EXPECT_EQ(session.screens().size(), 1u);
-    EXPECT_GT(ticks, 9550); // (the original: the credits are over 2539 ticks of the PC clock after the movie begins)
-    EXPECT_LT(ticks, 9900);
+    EXPECT_GT(doors_at, 9550); // (the original: the doors appear 2536 ticks of the PC clock after the movie begins)
+    EXPECT_LT(doors_at, 9900);
+    EXPECT_NEAR(ticks - doors_at, (58 + 5 * 55) * 700000 / 182065, 30);
+    EXPECT_EQ(sound.played, (std::vector<int>{2, 28, 60, 61, 61, 61, 61, 61, 0}));
 
-    // A key ends it at once.
+    // A key during the stream of stars brings the title; one during the title ends it all.
+    sound.played.clear();
     session.screens().push(game.value()->make_opening());
     session.tick();
     session.tap("key:space");
     session.tick();
+    EXPECT_EQ(session.screens().size(), 2u);
+    session.tap("key:space");
+    session.tick();
     EXPECT_EQ(session.screens().size(), 1u);
+    EXPECT_EQ(sound.played, (std::vector<int>{2, 28, 0}));
 }
 
 TEST(lightspeed_slice, a_new_game_is_written_in_the_originals_format) {

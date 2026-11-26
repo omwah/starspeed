@@ -2,6 +2,9 @@
 
 #include "games/common/ui/ui.h"
 
+#include <algorithm>
+#include <iterator>
+
 namespace starspeed::games::screens {
 
 namespace {
@@ -10,9 +13,11 @@ namespace {
 // half ticks of the 70 Hz simulation, so it gains one tick in every seven.
 constexpr int ticks_per_frame = 4;
 constexpr int ticks_per_extra = 7;
-// The sound effects the movie asks for: its tune from the first moment, and when the credits are
-// done the sweeps are ended and a sound is started on the fifth voice.
-constexpr int movie_tune = 2, end_sweeps = 28, credits_done = 60;
+// The sound effects the movie asks for: its tune from the first moment, and, if the title is cut short, the
+// cockpit's quiet and the end of the tune.
+constexpr int movie_tune = 2, quiet_engines = 28, stop_sounds = 0;
+// The bay's steps (counted from one) at which the arrival's sound turns, and at which it turns back.
+constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
 
 } // namespace
 
@@ -203,6 +208,8 @@ void opening_screen::bay_update() {
             phase_ = phase::bay;
             bay_ticks_ = 0;
             bay_next_step_ = 1;
+            if (assets_.bay_cue)
+                cues_.push_back(assets_.bay_cue);
         }
         return;
     }
@@ -211,6 +218,13 @@ void opening_screen::bay_update() {
     while (clock >= bay_next_step_) {
         ++bay_next_step_;
         bay_scene_->step();
+        if (assets_.bay_cue) {
+            ++bay_steps_;
+            if (std::find(std::begin(bay_turns), std::end(bay_turns), bay_steps_) != std::end(bay_turns))
+                cues_.push_back(assets_.bay_turn_cue);
+            else if (bay_steps_ == bay_turns_back)
+                cues_.push_back(assets_.bay_cue);
+        }
         if (bay_scene_->finished()) {
             if (assets_.cockpit && assets_.doors_animation)
                 begin_cockpit();
@@ -223,24 +237,38 @@ void opening_screen::bay_update() {
 }
 
 ui::screen_action opening_screen::update(ui::screen_context& ctx) {
-    if (finished_ || ctx.input.any_pressed()) {
-        // (A key cuts the movie short, and what follows it, the sweeps stopped and the closing
-        // sound, is the same as at its end: it is the original's one way out.)
-        if (tune_started_) {
-            ctx.play(end_sweeps);
-            ctx.play(credits_done);
-        }
+    if (finished_)
         return ui::screen_action::pop();
-    }
     if (!tune_started_) {
         tune_started_ = true;
-        ctx.play(movie_tune);
+        if (!arrival_)
+            ctx.play(movie_tune);
+    }
+    if (ctx.input.any_pressed()) {
+        if (arrival_)
+            return ui::screen_action::pop();
+        if (phase_ == phase::movie && scene_.current_part() == opening::space_scene::part::space) {
+            scene_.clock = 400;
+            scene_.begin_logo();
+        } else if (phase_ == phase::movie) {
+            result_->title_skipped = true;
+            ctx.play(quiet_engines);
+            ctx.play(stop_sounds);
+            return ui::screen_action::pop();
+        } else if (phase_ == phase::dissolving || phase_ == phase::bay) {
+            if (!assets_.cockpit || !assets_.doors_animation)
+                return ui::screen_action::pop();
+            begin_cockpit();
+        } else {
+            result_->key_waiting = true;
+        }
     }
     if (phase_ != phase::movie) {
         bay_update();
-        if (finished_)
-            return ui::screen_action::none(); // (the next update leaves, with its sounds)
-        return ui::screen_action::none();
+        for (const int cue : cues_)
+            ctx.play(cue);
+        cues_.clear();
+        return ui::screen_action::none(); // (the update after the last one leaves)
     }
     blink_.step();
     // (A seventh tick counts twice.)

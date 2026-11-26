@@ -49,6 +49,11 @@ public:
     /// The brightness (0..63, the DAC's six bits) of the green the words are in: they fade in
     /// and out by it. Negative: the colour is the palette's own.
     void set_green_level(int level) { green_level_ = level; }
+    /// The bay's doors over the view, as they are `tick` ticks after they appear (null: none).
+    void set_doors(std::shared_ptr<const content::image> doors, int tick) {
+        doors_ = std::move(doors);
+        door_tick_ = tick;
+    }
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -64,6 +69,8 @@ private:
     bool has_back_ = false;
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
     int green_level_ = -1;
+    std::shared_ptr<const content::image> doors_;
+    int door_tick_ = 0;
 };
 
 } // namespace starspeed::games::screens

@@ -1,3 +1,4 @@
+#include "games/common/screens/bay_doors.h"
 #include "games/common/controls/original_flight_controls.h"
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
@@ -12,6 +13,7 @@ namespace {
 constexpr int view_w = 320, view_h = 150;
 // With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
 constexpr int screen_w = 320, screen_h = 200;
+constexpr int surge_cue = 5; ///< the sound of the ship leaving the bay
 // A ram or a beam on the ship shakes the screen for this many ticks.
 constexpr int shake_ticks = 0x1e;
 // Running into something shakes it for fewer.
@@ -189,6 +191,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     // One of the enemy ships is the target to begin with: the first (the largest).
     choose_next_target();
     view_sound();
+    if (assets_.doors && !assets_.arrival_banner.empty())
+        cues_.push_back(assets_.doors_cue);
 }
 
 void combat_screen::show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after) {
@@ -680,11 +684,15 @@ screen_action combat_screen::step(screen_context& ctx) {
         // settle (read off the original's own speed word).
         if (assets_.doors) {
             const int open_at = 58 * 700000 / 182065;
-            if (arrival_updates_ >= open_at && arrival_updates_ < open_at + 53 * 700000 / 182065) {
+            const int settled_at = open_at + 53 * 700000 / 182065;
+            if (arrival_updates_ == open_at)
+                cues_.push_back(assets_.doors_open_cue), cues_.push_back(surge_cue);
+            if (arrival_updates_ == settled_at)
+                view_sound(); // (the flight begins)
+            if (arrival_updates_ >= open_at && arrival_updates_ < settled_at) {
                 const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
-                engine_sound(world_.objects[0].speed, speed);
                 world_.objects[0].speed = static_cast<std::int16_t>(speed);
             }
         }
@@ -1445,34 +1453,10 @@ void combat_screen::apply_palettes(screen_context& ctx) {
     }
 }
 
-// The doors of the bay, closed over the view as the cockpit appears and drawn apart a step a tick
-// of the PC's clock (the places the left panel's edge is at, read from the original's frames).
+// The doors of the bay, closed over the view as the cockpit appears.
 void combat_screen::draw_doors() {
-    static constexpr int edge[] = {153, 149, 147, 145, 141, 139, 137, 135, 133, 131, 129, 127, 125, 123, 121, 117,
-                                   115, 113, 111, 109, 107, 105, 103, 101, 99,  97,  95,  93,  91,  87,  85,  83,
-                                   81,  79,  77,  75,  73,  71,  67,  67,  63,  61,  59,  57,  55,  53,  51,  49,
-                                   47,  43,  41,  39,  37,  35,  33,  31};
-    constexpr int count = static_cast<int>(sizeof edge / sizeof edge[0]);
-    if (!assets_.doors || arrival_updates_ == 0)
-        return;
-    const int tick = static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000);
-    if (tick >= count)
-        return;
-    const auto& doors = *assets_.doors;
-    // The left panel is the picture's first 154 columns, the right one the rest from column 166
-    // (between them it is black); each is moved so that its inner edge is at the gap.
-    const int left_shift = edge[tick] - 153, right_shift = 153 - edge[tick];
-    for (int y = window_y; y < window_y + window_h && y < doors.height; ++y)
-        for (int x = 0; x < doors.width; ++x) {
-            const int shift = x < 154 ? left_shift : right_shift;
-            if (x >= 154 && x < 166)
-                continue;
-            const int fx = x + shift;
-            if (fx < window_x || fx >= window_x + window_w)
-                continue;
-            picture_[static_cast<std::size_t>(y) * screen_w + static_cast<std::size_t>(fx)] =
-                doors.pixels[static_cast<std::size_t>(y) * doors.width + x];
-        }
+    if (assets_.doors && arrival_updates_ != 0)
+        draw_bay_doors(picture_, *assets_.doors, static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));
 }
 
 void combat_screen::draw_scene(screen_context& ctx) {

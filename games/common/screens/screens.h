@@ -67,14 +67,7 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
 
-    /// A sound the menu plays again and again while it waits: `effect` first after `first` ticks,
-    /// then every `period` ticks (of the 70 Hz clock).
-    void set_pulse(int effect, int first, int period) {
-        pulse_effect_ = effect, pulse_period_ = period, pulse_left_ = first;
-    }
-
 private:
-    int pulse_effect_ = 0, pulse_period_ = 0, pulse_left_ = 0;
     std::string heading_;
     std::vector<entry> entries_;
     ui::menu menu_;
@@ -520,6 +513,8 @@ public:
         /// A line put up as the cockpit appears (the name of a system just reached).
         std::string greeting;
         std::shared_ptr<const content::image> doors;
+        /// The sounds as the doors appear and once they are open.
+        int doors_cue = 0, doors_open_cue = 0;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
         struct navigation {

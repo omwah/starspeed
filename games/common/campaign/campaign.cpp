@@ -428,6 +428,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
         for (auto& word : split_strings((*words)[0]))
             if (!word.empty())
                 menu_words_.push_back(std::move(word));
+    if (const auto* words = blob("menu.pages"); words && !words->empty())
+        if (const auto* table = blob("menu.page_table"); table && !table->empty())
+            word_pages_ = screens::word_pages((*words)[0], (*table)[0]);
     if (const auto* words = blob("dialog.words"); words && !words->empty())
         dialog_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("status.words"); words && !words->empty()) {

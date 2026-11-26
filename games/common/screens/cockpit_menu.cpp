@@ -1,5 +1,7 @@
 #include "games/common/screens/cockpit_menu.h"
 
+#include "games/common/screens/bay_doors.h"
+
 namespace starspeed::games::screens {
 
 namespace {
@@ -74,6 +76,8 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
                            static_cast<std::size_t>(cockpit_panel::window_x + x)] =
                 static_cast<std::uint8_t>(s.colour);
     }
+    if (doors_)
+        draw_bay_doors(picture.pixels, *doors_, door_tick_);
     r.draw_sprite({}, 0, 0, picture);
     auto line = [&](int y, const std::string& words, int colour) {
         render::text_style style;
@@ -81,9 +85,11 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         const int width = r.text_width(assets_.font, words);
         r.draw_text({}, assets_.font, style, text_x + (text_w - width) / 2, y, words);
     };
-    line(title_y, title_, green);
-    const int half = static_cast<int>((title_.size() * 5) >> 1) + 2;
-    r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y, 0xA3 + half, rule_y);
+    if (!title_.empty()) {
+        line(title_y, title_, green);
+        const int half = static_cast<int>((title_.size() * 5) >> 1) + 2;
+        r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y, 0xA3 + half, rule_y);
+    }
     for (std::size_t i = 0; i < items_.size(); ++i)
         line(first_y + static_cast<int>(i) * line_step, items_[i].label, !plain_ && i == selected_ ? white : green);
 }

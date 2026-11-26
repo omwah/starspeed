@@ -338,6 +338,13 @@ that does damage, a ram, a bump and a craft's strike are heard with their shake;
 it is ready again, the end of a fight has its own cue, and opening the engine room has one. Leaving the
 cockpit silences it.
 
+**The bay's doors.** On arriving at the home base the bay is heard as its animation plays
+(`opening_screen`), the doors as they open over the cockpit's view and again once they are open, with the
+ship leaving (`combat_screen`). After the opening movie of the first game the same doors open before the five
+pages of credits (`credits_screen`), and then comes the first menu. A key during the movie cuts short the part
+that is playing: the stream of stars (the title follows), the title (the menu follows) or the bay; one during
+the cockpit's part ends the credits as their first page comes up.
+
 ## Flying a kamikaze or a fighter
 
 A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the

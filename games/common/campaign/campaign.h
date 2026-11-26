@@ -12,6 +12,7 @@
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/credits_screen.h"
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
@@ -203,6 +204,9 @@ private:
     campaign() = default;
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
+    /// The opening's credits: the cockpit as the bay's doors open, then the pages. Null if the copy lacks them.
+    std::unique_ptr<screens::credits_screen> make_credits();
+    std::shared_ptr<content::image> load_bay_doors();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
     int journey_distance(entt::entity to) const;
@@ -219,6 +223,7 @@ private:
     std::vector<int> status_goals_, status_divisors_; ///< Hyperspeed: by cluster (the status page)
     std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
+    std::vector<std::vector<std::string>> word_pages_; ///< the pages of words drawn in the cockpit (credits first)
     std::string status_picture_name_;
     std::string mine_from_chart(entt::entity system, int body);
     std::vector<std::string> mine_words_; ///< the mine key's refusals
