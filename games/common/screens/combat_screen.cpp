@@ -177,7 +177,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         world_.objects[0].speed = 10;
         throttle_.target = 10;
     }
-    // One of the enemy ships is always the target; to begin with it is the first (the largest).
+    // One of the enemy ships is the target to begin with: the first (the largest).
     choose_next_target();
 }
 
@@ -232,10 +232,12 @@ void combat_screen::frame() {
     };
     world_.think_all();
     world_.end_frame();
-    // When the target is gone the next enemy ship is chosen (none is left: no target).
-    if (target_ >= 0 && !(is_enemy_ship(world_.objects[static_cast<std::size_t>(target_)]) &&
-                          world_.objects[static_cast<std::size_t>(target_)].state() != 0))
-        choose_next_target();
+    // When the target is gone (or its place has gone to something else) the next is chosen.
+    if (target_ >= 0) {
+        const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+        if (o.state() == 0 || o.owner == 1 || o.category <= 2)
+            choose_next_target();
+    }
 
     for (const auto& e : world_.events) {
         switch (e.what) {
@@ -379,17 +381,10 @@ std::string combat_screen::target_text() const {
 }
 
 void combat_screen::choose_next_target() {
-    // The next live enemy ship after the current one, wrapping round.
-    const int n = world_.count;
-    for (int step = 1; step <= n; ++step) {
-        const int i = ((target_ < 0 ? 1 : target_) + step) % n;
-        const auto& o = world_.objects[static_cast<std::size_t>(i)];
-        if (i > 1 && is_enemy_ship(o) && o.state() != 0 && !(o.owner & 0x80)) {
-            target_ = i;
-            return;
-        }
-    }
-    target_ = -1;
+    target_ = combat::next_target(world_.objects, world_.count, target_, assets_.hyperspeed,
+                                  assets_.race ? assets_.race->number() : 0);
+    if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
+        target_ = -1;
 }
 
 void combat_screen::launch(int type) {

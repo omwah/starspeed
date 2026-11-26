@@ -126,6 +126,20 @@ void world::finish(message text) {
     phase = 0;
 }
 
+int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race) {
+    if (hyperspeed && (race == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05)))
+        return current;
+    int at = current < 0 ? 0 : current;
+    for (int step = 0; step < count; ++step) {
+        if (++at >= count)
+            at = 0;
+        const auto& o = objects[static_cast<std::size_t>(at)];
+        if (o.state() != 0 && o.owner != 1 && o.category > 2 && !(o.model & 0x80))
+            return at;
+    }
+    return -1;
+}
+
 void world::explode(int victim) {
     const int n = allocate();
     if (n < 0)

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -67,6 +68,12 @@ struct environment {
     /// nothing to the score, and its homing pursuers are not lost).
     bool hyperspeed = false;
 };
+
+/// The thing the target key moves on to from `current` (-1: nothing chosen): the next one, wrapping
+/// round the first `count`, that is a ship or a part of one drawn on its own, and not the player's.
+/// -1 if there is none. In the later game's nineteenth race, and against a ship that fades from
+/// sight (the third thing of the fight being one), the choice stays where it is.
+int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race);
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.
 class world {
