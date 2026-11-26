@@ -1,5 +1,6 @@
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
+#include "games/common/screens/cockpit_instruments.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
@@ -702,25 +703,8 @@ void combat_screen::pod_frame() {
 }
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
-    // Four ticks round the centre of the view; with an enemy in range (the gap to what is in the
-    // sights is below the range of the guns) a box that blinks every other frame instead.
-    constexpr int colour = 7;
-    const auto line = [&](int x0, int y0, int x1, int y1) {
-        r.line({}, {colour, render::color_op::replace}, x0, y0, x1, y1);
-    };
-    if (static_cast<std::uint16_t>(world_.in_sight(eye).gap) < range) {
-        if ((frames_ & 1) == 0)
-            return;
-        line(mx - 11, my - 11, mx + 9, my - 11);
-        line(mx + 9, my - 11, mx + 9, my + 9);
-        line(mx + 9, my + 9, mx - 11, my + 9);
-        line(mx - 11, my + 9, mx - 11, my - 11);
-        return;
-    }
-    line(mx - 11, my - 1, mx - 5, my - 1);
-    line(mx + 9, my - 1, mx + 3, my - 1);
-    line(mx - 1, my - 11, mx - 1, my - 5);
-    line(mx - 1, my + 9, mx - 1, my + 3);
+    const int race = assets_.empty ? 0 : assets_.race->number();
+    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, assets_.hyperspeed, race), frames_);
 }
 
 void combat_screen::refresh_lights() {
@@ -793,25 +777,10 @@ void combat_screen::draw_target_model() {
 }
 
 void combat_screen::draw_target_hull(render::renderer& r) {
-    // The target's hull as a bar: the whole hull in one colour with what is left of it over that.
     if (target_ < 0)
         return;
     const auto& o = world_.objects[static_cast<std::size_t>(target_)];
-    if (o.hull == 0)
-        return;
-    const int hull = o.hull;
-    const int whole = (hull >> 5) + 5;
-    const int left = hull - (o.damage_taken >> 1);
-    const int bar =
-        left < 0x191 ? w16(whole * left) / hull : w16((left >> 3) * whole) / (hull >> 3);
-    if (bar < 0)
-        return;
-    const auto line = [&](int x0, int x1, int colour) {
-        r.line({}, {static_cast<render::color_index>(colour), render::color_op::replace}, x0,
-               hull_bar_y, x1, hull_bar_y);
-    };
-    line(0xA0 - whole, (hull >> 5) + 0xA4, 13);
-    line(0xA0 - bar, bar + 0x9F, 4);
+    draw_hull_bar(r, o.hull, o.damage_taken);
 }
 
 void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
@@ -860,12 +829,8 @@ void combat_screen::draw_target_bracket(render::renderer& r, const render::view&
         return;
     const auto& me = world_.objects[0];
     const auto& t = world_.objects[static_cast<std::size_t>(target_)];
-    const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
-                                                   static_cast<std::uint16_t>(0 - me.pitch),
-                                                   static_cast<std::uint16_t>(0 - me.roll));
-    const auto at = flight::project_point(camera, w16(t.x - me.x), w16(t.y - me.y), w16(t.z - me.z),
-                                          cx, cy);
-    r.draw_sprite(window, at.x - 8, at.y - 5, *assets_.bracket);
+    draw_bracket(r, window, *assets_.bracket, *world_.env().math, me.heading, me.pitch, me.roll, w16(t.x - me.x),
+                 w16(t.y - me.y), w16(t.z - me.z), cx, cy);
 }
 
 void combat_screen::draw_objects(int eye, const flight::attitude& look) {
@@ -1024,28 +989,9 @@ void combat_screen::draw_missile_gauges() {
                     pixel = to;
             }
     };
-    // The bars along the edges of the panel: each shows how much of its group of ship's systems
-    // is working, the rest of it going dark. Two stand upright, three lie across.
-    {
-        static constexpr std::uint16_t groups[5][2] = {
-            {0x4F, 13}, {0x99, 7}, {0x2A, 12}, {0x77, 13}, {0xA, 10}};
-        const auto& t = assets_.gauge_bars;
-        for (int i = 0; i < 5; ++i) {
-            int total = 0;
-            for (int k = 0; k < groups[i][1]; ++k)
-                total += static_cast<std::int8_t>(
-                    ship_.at(static_cast<std::uint16_t>(groups[i][0] + k)));
-            const int top = static_cast<std::int8_t>(t[static_cast<std::size_t>(24 + i)]);
-            const int x = t[static_cast<std::size_t>(i)], y = t[static_cast<std::size_t>(6 + i)];
-            const int w = static_cast<std::int8_t>(t[static_cast<std::size_t>(12 + i)]);
-            const int h = static_cast<std::int8_t>(t[static_cast<std::size_t>(18 + i)]);
-            const int n = ((top - total) * (i < 2 ? h : w)) / top;
-            if (n <= 0)
-                continue;
-            const int bar_w = i < 2 ? w : n, bar_h = i < 2 ? n : h;
-            replace(x, y, bar_w, bar_h, 10, 0x0C);
-            replace(x, y, bar_w, bar_h, 0x49, 0x1A);
-        }
+    for (const auto& bar : dark_bars(assets_.gauge_bars, ship_)) {
+        replace(bar.x, bar.y, bar.w, bar.h, 10, 0x0C);
+        replace(bar.x, bar.y, bar.w, bar.h, 0x49, 0x1A);
     }
     // The three instruments at the right: the missile's hull, speed and range.
     const auto& m = world_.objects[static_cast<std::size_t>(
