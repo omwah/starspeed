@@ -7122,5 +7122,13 @@
  "world_inputs": [
   "systems.free.12",
   "systems.free.2"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:10"
+   ]
+  }
  ]
 }

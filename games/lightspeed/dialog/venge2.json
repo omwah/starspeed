@@ -5756,5 +5756,13 @@
   "systems.free.18",
   "systems.free.2",
   "systems.free.8"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:15"
+   ]
+  }
  ]
 }

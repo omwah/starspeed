@@ -1692,5 +1692,13 @@
  ],
  "world_inputs": [
   "systems.free.15"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:8"
+   ]
+  }
  ]
 }

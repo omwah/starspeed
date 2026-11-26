@@ -5233,5 +5233,13 @@
  ],
  "world_inputs": [
   "system.row"
+ ],
+ "on_end": [
+  {
+   "when": [],
+   "actions": [
+    "settle:11"
+   ]
+  }
  ]
 }

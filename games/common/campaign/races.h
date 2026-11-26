@@ -53,6 +53,11 @@ void count_fight(race_bytes& bytes, int race, int level, bool counts_kill = true
 /// standing and the stage their conversations are at), and the counters start again.
 void settle_first_cluster(race_bytes& bytes);
 
+// What a talk of the second cluster leaves in its race's tally goes into the race's record when the talk is over:
+// the last sixteen counts are added to the record's last sixteen fields, and the tally (those and the first
+// three) is cleared. `race` counts from the third race (0 is race 2).
+void settle_talk_tally(race_bytes& bytes, int race);
+
 /// Every race's standing is kept between 1 and 24.
 void clamp_standings(race_bytes& bytes, int last_race = 18);
 

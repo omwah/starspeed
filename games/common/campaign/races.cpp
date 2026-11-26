@@ -148,6 +148,16 @@ void fel_standing(race_bytes& b) {
 }
 } // namespace
 
+void settle_talk_tally(race_bytes& b, int race) {
+    const int id = race + 2;
+    for (unsigned k = 0; k < 3; ++k)
+        b.set(b.counter(id, k), 0);
+    for (unsigned k = 0; k < 16; ++k) {
+        b.add(race_record(id, 13 + k), b.get(b.counter(id, 7 + k)));
+        b.set(b.counter(id, 7 + k), 0);
+    }
+}
+
 void settle_first_cluster(race_bytes& b) {
     brood_stage(b);
     brood_standing(b);

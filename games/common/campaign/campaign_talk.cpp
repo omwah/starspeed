@@ -257,8 +257,13 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 return nullptr;
             }
             if (action.starts_with("settle:")) {
-                if (ext_)
-                    ext_->settle_tally(vars, std::atoi(action.c_str() + 7));
+                const int row = std::atoi(action.c_str() + 7);
+                if (ext_) {
+                    ext_->settle_tally(vars, row);
+                } else {
+                    race_bytes bytes(vars);
+                    settle_talk_tally(bytes, row);
+                }
                 return nullptr;
             }
             // What a talk does to the ship itself. What it has already changed as variables goes in first, and the
