@@ -83,7 +83,7 @@ int usage() {
     std::fprintf(
         stderr,
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]\n"
-        "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18)\n"
+        "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18, or 2..30 in Hyperspeed)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
