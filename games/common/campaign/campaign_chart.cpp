@@ -702,9 +702,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 arrival_events(journey_.to);
                 world_.get<variables>(player).values["race.30.f0d"] = 0;
             }
-            // The world is marked as its race's again, unless it has been taken.
+            // The world is marked as its race's again (Hyperspeed leaves a taken one its new mark).
             if (auto& there = world_.get<star_system_info>(journey_.to);
-                there.trailer[3] == 0 && there.race < race_symbols_.size())
+                remarked_on_arrival(there.trailer[3] != 0, profile_.conquest_exceptions) &&
+                there.race < race_symbols_.size())
                 there.header_fields[2] = race_symbols_[there.race];
             if (target.race == 1)
                 visit_home();

@@ -36,6 +36,10 @@
 
 namespace starspeed::games::common {
 
+/// Whether a world reached is given its race's mark again: always, but in a game whose taken worlds keep the
+/// mark of their taking.
+inline bool remarked_on_arrival(bool taken, bool taken_keep_their_mark) { return !taken || !taken_keep_their_mark; }
+
 /// Lightspeed (1990) as a game pack: its data, loaded from the player's own files, and the
 /// screens built from it. This is the first slice of the game: the title menu, the star
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
