@@ -67,7 +67,5 @@ bounds.
 
 ## Deviations and gaps
 
-- Where a standing is clamped before the first state is chosen, only the clamp itself is modelled, not the
-  clamped value inside the start-state test.
 - Hyperspeed's Zeveult, asked in the fourth cluster for a second order when no race is left to pick, end the
   talk; the original loops for ever there.
