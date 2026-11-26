@@ -48,7 +48,7 @@ ending_screen::ending_screen(assets a, std::uint32_t seed)
 
 std::array<int, 3> ending_screen::colour(int entry) const {
     const auto& c = dac_[static_cast<std::size_t>(entry)];
-    return {c[0], c[1], c[2]};
+    return {c[0] & 63, c[1] & 63, c[2] & 63}; // (the DAC takes six bits of what it is given)
 }
 
 void ending_screen::layout_page() {
@@ -343,8 +343,11 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
 void ending_screen::draw(ui::screen_context& ctx) {
     auto& r = ctx.renderer;
     std::array<content::rgb, 256> colours;
-    for (std::size_t i = 0; i < 256; ++i)
-        colours[i] = content::palette::from_vga6(dac_[i][0], dac_[i][1], dac_[i][2]);
+    for (std::size_t i = 0; i < 256; ++i) {
+        const auto c = colour(static_cast<int>(i));
+        colours[i] = content::palette::from_vga6(static_cast<std::uint8_t>(c[0]), static_cast<std::uint8_t>(c[1]),
+                                                 static_cast<std::uint8_t>(c[2]));
+    }
     if (phase_ == phase::scene && scene_steps_ >= narration_from_step && !narration_.empty())
         colours[text_pen] = content::palette::from_vga6(0, 63, 0); // (the narration's colour)
     r.set_palette(0, colours);
