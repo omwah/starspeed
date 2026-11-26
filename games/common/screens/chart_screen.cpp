@@ -19,7 +19,6 @@ constexpr int below_x = 0x25, below_y = 0x7B, below_w = 0xF6, below_h = 0x4D;
 // view turns this much each time round, and the keys turn it by 2000 and zoom it by 50.
 constexpr int spin = 300, key_turn = 2000, key_zoom = 0x32, mouse_turn = 15;
 constexpr int wait_ticks = 70; // the pause that says the data is being gathered
-constexpr int light_angle = 0x5E00;
 constexpr int message_seconds = 4;
 
 std::int32_t distance_between(const star_system_info& s, const std::array<std::int16_t, 3>& from) {
@@ -415,7 +414,7 @@ void starmap_screen::draw_below(screen_context& ctx) {
                 last = i;
     const int span = last * 8 + 10;
     if (!(flash_ && informing_ && body_ == 0))
-        chart::draw_sphere(r, v, 0x7A - span - 10, 0x21, 10, *a.math, light_angle, 0xE0);
+        chart::draw_sphere(r, v, 0x7A - span - 10, 0x21, 10, *a.math, chart::sphere_light, 0xE0);
     if (!rows)
         return;
     for (int i = 0; i < 10; ++i) {
@@ -431,7 +430,7 @@ void starmap_screen::draw_below(screen_context& ctx) {
         case 3: base = 0x60, radius = 8; break;
         default: break;
         }
-        chart::draw_sphere(r, v, 0x7A - span + i * 0x11 + 0x15, 0x21, radius, *a.math, light_angle, base);
+        chart::draw_sphere(r, v, 0x7A - span + i * 0x11 + 0x15, 0x21, radius, *a.math, chart::sphere_light, base);
     }
     (void)s;
 }

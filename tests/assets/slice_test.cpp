@@ -82,11 +82,12 @@ void into_chart(games::session& session, games::common::campaign& game) {
 }
 } // namespace
 
-// The spindrive's rush (the stars streaming past the cockpit) runs before a journey's result shows.
+// The spindrive's rush (the stars streaming past the cockpit) runs before a journey's result shows, and a cockpit
+// reached by it takes no orders until the ship has come in.
 static void let_the_drive_rush(games::session& session) {
     for (int i = 0; i < 4000; ++i) {
         auto* rush = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
-        if (!rush || !rush->driving())
+        if (!rush || (!rush->driving() && !rush->coming_in()))
             return;
         session.tick();
     }
@@ -2445,6 +2446,8 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.tap("key:return"); // the fight
         if (!dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
             continue;
+        EXPECT_TRUE(dynamic_cast<games::screens::combat_screen*>(session.screens().top())->coming_in());
+        let_the_drive_rush(session);
         done = true;
         const auto size = session.screens().size();
         session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});

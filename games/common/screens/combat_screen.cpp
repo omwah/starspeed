@@ -258,7 +258,23 @@ void combat_screen::recharge_weapons(int ticks) {
             heat = std::min(heat + 1, 3);
 }
 
+void combat_screen::come_out_of_drive() {
+    coming_in_ = coming_in_frames;
+    world_.objects[0].speed = coming_in_speed;
+    throttle_.target = 0;
+    cues_.push_back(0x12);
+}
+
 void combat_screen::frame() {
+    if (coming_in_ > 0) {
+        // Nothing but the view and the stars move; the last frame leaves the ship standing.
+        ++frames_;
+        view_stale_ = true;
+        move_stars();
+        if (--coming_in_ == 0)
+            world_.objects[0].speed = 0;
+        return;
+    }
     apply_engines();
     ++frames_;
     view_stale_ = true;
@@ -401,21 +417,23 @@ void combat_screen::frame() {
     }
     // The stars move when the view is drawn, which is after everything else of the frame (they
     // draw from the fight's generator, as the original's do).
-    {
-        flight::starfield::motion m;
-        m.yaw = static_cast<std::int16_t>(turned_yaw_);
-        m.pitch = static_cast<std::int16_t>(turned_pitch_);
-        m.roll = static_cast<std::int16_t>(turned_roll_);
-        m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
-        m.frame_ticks = timing.rate;
-        if (world_.viewpoint == 0)
-            stars_.step(*assets_.math, rng_, assets_.star_tables, m, window_w - 1,
-                        window_h - 1);
-        else
-            missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, screen_w - 1,
-                                view_height() - 1);
-        turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
-    }
+    move_stars();
+}
+
+void combat_screen::move_stars() {
+    flight::starfield::motion m;
+    m.yaw = static_cast<std::int16_t>(turned_yaw_);
+    m.pitch = static_cast<std::int16_t>(turned_pitch_);
+    m.roll = static_cast<std::int16_t>(turned_roll_);
+    m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
+    m.frame_ticks = timing.rate;
+    if (world_.viewpoint == 0)
+        stars_.step(*assets_.math, rng_, assets_.star_tables, m, window_w - 1,
+                    window_h - 1);
+    else
+        missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, screen_w - 1,
+                            view_height() - 1);
+    turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
 
 bool combat_screen::is_enemy_ship(const combat::object& o) const {
@@ -469,6 +487,10 @@ void combat_screen::launch(int type) {
 
 screen_action combat_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
+    if (coming_in_ > 0) {
+        run_clock(ctx);
+        return screen_action::none();
+    }
     if (drive_left_ > 0) {
         // The spindrive takes no orders: the stars rush by, and then on to where it leads.
         const int before = frames_;
@@ -932,7 +954,10 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
                                   [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; });
         view_stale_ = false;
     }
+    // (Coming out of the drive, everything is still that much further along the way in.)
+    const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
     for (auto item : view_.seen) {
+        item.y = w16(item.y + back);
         const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
         if (item.how == seen_object::as::explosion)
             shrink_explosion(item);

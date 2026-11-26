@@ -463,6 +463,13 @@ public:
     int target() const { return target_; }
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
+    /// The ship comes out of the spindrive into this cockpit: before anything else happens the view runs in from far
+    /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
+    void come_out_of_drive();
+    bool coming_in() const { return coming_in_ > 0; }
+    /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
+    static constexpr int coming_in_frames = 40, coming_in_speed = 190;
+    static constexpr int coming_in_distance(int frames_left) { return (frames_left - 1) * (0x7FFF / coming_in_frames); }
     /// The missiles left in the ship's store (one for every kind).
     int missiles() const { return missiles_; }
     /// What the blasters of a craft have to fire with (0 to 0x800).
@@ -575,6 +582,8 @@ private:
     std::shared_ptr<int> departure_; ///< set by the chart over the fight when the spindrive is asked for
     bool doors_colours_gone_ = false;
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
+    int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
+    void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned and its speed
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)

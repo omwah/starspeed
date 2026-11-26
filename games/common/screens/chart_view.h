@@ -36,6 +36,9 @@ std::array<std::array<std::uint8_t, 3>, 32> star_colours(int kind);
 std::array<std::array<std::uint8_t, 3>, 32> gradient_colours(std::array<std::uint8_t, 3> from,
                                                             std::array<std::uint8_t, 3> to);
 
+/// Where the light that falls on the chart's spheres comes from (an angle, 65536 to a turn).
+inline constexpr std::uint16_t sphere_light = 0x5E00;
+
 /// How a sphere is shaded: a light from the left that has turned `angle` round, over a palette
 /// range that starts at `base` (32 colours, counted up with the light). A palette that is two
 /// ranges (base 0x50 and 0x80) switches between them as the shade passes the middle.

@@ -638,6 +638,15 @@ std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> nex
     return rush;
 }
 
+namespace {
+/// A cockpit reached by the spindrive shows the ship coming out of it.
+std::unique_ptr<ui::screen> out_of_drive(std::unique_ptr<ui::screen> next) {
+    if (auto* cockpit = dynamic_cast<screens::combat_screen*>(next.get()))
+        cockpit->come_out_of_drive();
+    return next;
+}
+} // namespace
+
 // Flies the legs one after another; a leg may meet someone. Returns the screen that follows: an
 // encounter, or the system the ship arrives at.
 std::unique_ptr<ui::screen> campaign::fly_on() {
@@ -700,10 +709,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 greeting_ = arrival_words(journey_.to);
             if (seen >= 2)
                 if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
-                    return near;
+                    return out_of_drive(std::move(near));
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
-                    return cockpit;
+                    return out_of_drive(std::move(cockpit));
             greeting_.clear();
             return make_system_screen(journey_.to);
         }
@@ -745,7 +754,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         auto attack = [this, race, level]() -> std::unique_ptr<ui::screen> {
             // The ship is pulled out of the drive; the journey ends where it is.
             journey_.active = false;
-            return make_combat(race, level, false);
+            return out_of_drive(make_combat(race, level, false));
         };
         auto announce = [this, race, attack]() -> std::unique_ptr<ui::screen> {
             journey_.active = false;
