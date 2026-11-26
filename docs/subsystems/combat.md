@@ -233,9 +233,11 @@ program, eight bytes a race; 0xFF is nothing) picked at random. Each lands in th
 (`ship_systems::add_spare`; seventeen items, each with its own place among the spares), and what is picked
 up or lost in a fight reaches the hold. The ship is kept from one fight to the next.
 
-A won fight is also recorded as the original records it (`campaign::take_stock_after_fight`): the race's
-counters of fights go up, a system whose base is beaten is marked as taken, and each cluster's races take
-stock of it.
+A won fight is also recorded as the original records it (`campaign::win_fight`): beating a base fills
+the spindrive's fuel and takes the system, then the race's counters of fights go up and each cluster's
+races take stock of it. Hyperspeed keeps two kinds of base from being taken
+(`campaign::spares_beaten_base`), changes the mark of a system it does take, and may land the Trajans
+there once the fight is over.
 
 ## The sight
 

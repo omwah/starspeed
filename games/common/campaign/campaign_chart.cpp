@@ -705,8 +705,14 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             journey_.active = false;
             space_position_ = destination;
             world_.get<location>(player).system = journey_.to;
-            if (profile_.arrival_events)
+            if (profile_.arrival_events) {
                 arrival_events(journey_.to);
+                world_.get<variables>(player).values["race.30.f0d"] = 0;
+            }
+            // The world is marked as its race's again, unless it has been taken.
+            if (auto& there = world_.get<star_system_info>(journey_.to);
+                there.trailer[3] == 0 && there.race < race_symbols_.size())
+                there.header_fields[2] = race_symbols_[there.race];
             if (target.race == 1)
                 visit_home();
             if (colony_ship_waits(journey_.to))

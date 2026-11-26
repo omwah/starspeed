@@ -412,7 +412,7 @@
    "remember": true,
    "on_enter": [
     {
-     "var": "race.23.f0d",
+     "var": "hs_has_trajans",
      "set": 1
     }
    ]

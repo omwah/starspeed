@@ -325,10 +325,9 @@ void campaign::fourth_cluster_events() {
         bytes.set(variable_name(record_address(2, at)), 0);
 }
 
-// What Hyperspeed does when a journey ends at a system: a ship carrying the trajans leaves them at a
-// taken or empty world (at the named world of the fourth cluster), which becomes theirs; and the races'
-// records note that the ship has come to the world they asked it to.
-void campaign::arrival_events(entt::entity system) {
+// A ship carrying the trajans leaves them at a taken or empty world (at the named world of the fourth
+// cluster), which becomes theirs.
+void campaign::land_trajans(entt::entity system) {
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system) || trajan_names_.size() < 3)
         return;
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
@@ -355,6 +354,17 @@ void campaign::arrival_events(entt::entity system) {
             bytes.add("race.23.standing", -3);
         }
     }
+}
+
+// What Hyperspeed does when a journey ends at a system: the trajans may be landed, and the races'
+// records note that the ship has come to the world they asked it to.
+void campaign::arrival_events(entt::entity system) {
+    land_trajans(system);
+    if (!world_.valid(system) || !world_.all_of<star_system_info>(system) || trajan_names_.size() < 3)
+        return;
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    race_bytes bytes(vars);
+    auto& s = world_.get<star_system_info>(system);
     // The world a race asked for: its record notes the arrival.
     if (bytes.get("race.22.scout_asked") != 0) {
         const int wanted = bytes.get("race.22.f0e");
@@ -452,6 +462,8 @@ bool campaign::bring_pod_home() {
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] += 2000 - static_cast<std::int16_t>(vars["time.since_home"]);
     vars["time.since_home"] = 0;
+    if (profile_.arrival_events)
+        vars["hs_has_trajans"] = 0; // (who rode in the old ship are lost with it)
     hold_into_spares();
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;

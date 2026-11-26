@@ -118,6 +118,8 @@ public:
     /// What a won fight against a system's base does to the system: it is taken (its flag set,
     /// no longer a home or colony), its name becomes "FORMER ...", and the ship's tanks are filled.
     void take_system(entt::entity system, int race);
+    /// What a fight won at `system` (or in open space) against `race` at `level` leaves behind.
+    void win_fight(entt::entity system, int race, int level, bool opening = false);
     /// What a fight won against `race` at `level` does to the races: it is counted, and the cluster's races take
     /// stock of it.
     void take_stock_after_fight(int race, int level);
@@ -131,6 +133,7 @@ public:
     [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
     void third_cluster_events();
     void arrival_events(entt::entity system);
+    void land_trajans(entt::entity system);
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
@@ -362,6 +365,7 @@ private:
     screens::starmap_screen::assets::information load_chart_information();
     std::map<std::string, core::byte_vector> chart_information_data_;
     bool ship_adrift_ = false; ///< the ship is a little way off its system (as a new game starts it)
+    bool spares_beaten_base(entt::entity system, int race);
     bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
     std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)

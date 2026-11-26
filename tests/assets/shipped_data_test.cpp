@@ -1,12 +1,18 @@
-// The sound scripts as data: what the code builds, written and read back, is the same description.
+// The data the build ships: the sound scripts read back as written, and the conversations name the world's bytes as it does.
 #include <gtest/gtest.h>
 
 #include "games/common/audio/embedded_sound.h"
 #include "games/common/audio/sound_data.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "games/common/world/world_fields.h"
+
+#include <filesystem>
+#include <fstream>
+#include <nlohmann/json.hpp>
 
 using namespace starspeed;
+namespace fs = std::filesystem;
 
 TEST(sound_data, the_shipped_files_read_back_as_written) {
     for (const char* game : {"lightspeed", "hyperspeed"}) {
@@ -58,4 +64,34 @@ TEST(data_mods, no_mods_directory_is_no_mods) {
     const auto none = starspeed::ext::mount_data_mods(files, "/nonexistent/mods");
     ASSERT_TRUE(none);
     EXPECT_TRUE(none->mounted.empty());
+}
+
+// A byte of the world has one name: a conversation that wrote it under another would not be read.
+TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
+    const fs::path dir = fs::path(STARSPEED_SOURCE_DIR) / "games/lightspeed/dialog";
+    int checked = 0;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        if (entry.path().extension() != ".json")
+            continue;
+        std::ifstream in(entry.path());
+        std::vector<nlohmann::json> open{nlohmann::json::parse(in)};
+        while (!open.empty()) {
+            const auto node = std::move(open.back());
+            open.pop_back();
+            if (node.is_string()) {
+                const auto name = node.get<std::string>();
+                if (name.find('.') == std::string::npos && !name.starts_with("hs_"))
+                    continue;
+                if (const auto at = games::common::variable_address(name)) {
+                    EXPECT_EQ(name, games::common::variable_name(*at)) << entry.path().filename();
+                    ++checked;
+                }
+                continue;
+            }
+            for (const auto& child : node)
+                if (child.is_structured() || child.is_string())
+                    open.push_back(child);
+        }
+    }
+    EXPECT_GT(checked, 1000);
 }

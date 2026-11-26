@@ -306,11 +306,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         // What is left in the store goes with the ship.
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).missiles = missiles;
-        // A base beaten (the fights of levels 0 and 1; the Balathide's is no base) takes the system.
-        if (won && race > 1 && !opening)
-            take_stock_after_fight(race, level);
-        if (won && system != entt::null && fight_takes_system(level, race))
-            take_system(system, race);
+        if (won)
+            win_fight(system, race, level, opening);
     };
     if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
         race >= 2 && at + a.salvage.size() <= salvage_table_.size())
@@ -318,6 +315,36 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                     a.salvage.begin());
     return std::make_unique<screens::combat_screen>(std::move(a),
                                                     static_cast<std::uint32_t>(ticks_ + 7));
+}
+
+// What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel and,
+// except for the Balathide's, takes the system; then the races take stock, and in a game with arrival
+// events the system sees them again.
+void campaign::win_fight(entt::entity system, int race, int level, bool opening) {
+    const bool base = level < 2;
+    if (base && system != entt::null)
+        for (const auto entity : world_.view<trade::ship_cargo>())
+            world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
+    if (system != entt::null && fight_takes_system(level, race) && !spares_beaten_base(system, race))
+        take_system(system, race);
+    if (race > 1 && !opening)
+        take_stock_after_fight(race, level);
+    if (base && system != entt::null && profile_.arrival_events)
+        land_trajans(system);
+}
+
+// Hyperspeed's two bases that are beaten without their system being taken: race 29's while the tenth
+// race has a world and has chosen no circuit (it is noted instead), and outside the fourth cluster
+// those of race 24 whose system is not so marked.
+bool campaign::spares_beaten_base(entt::entity system, int race) {
+    if (!profile_.conquest_exceptions || !world_.valid(system) || !world_.all_of<star_system_info>(system))
+        return false;
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    if (race == 29 && vars["race.10.circuit_chosen"] == 0 && live_worlds(10) > 0) {
+        vars["race.29.f1a"] = 1;
+        return true;
+    }
+    return race == 24 && current_cluster_ != 4 && world_.get<star_system_info>(system).trailer[4] == 0;
 }
 
 void campaign::take_stock_after_fight(int race, int level) {
@@ -345,10 +372,10 @@ void campaign::take_system(entt::entity system, int race) {
     (void)race;
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
         return;
-    mark_taken(world_.get<star_system_info>(system), world_.try_get<system_state>(system), former_text_,
-               new_text_);
-    for (const auto entity : world_.view<trade::ship_cargo>())
-        world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
+    auto& info = world_.get<star_system_info>(system);
+    mark_taken(info, world_.try_get<system_state>(system), former_text_, new_text_);
+    if (profile_.conquest_exceptions && !race_symbols_.empty())
+        info.header_fields[2] = race_symbols_[0]; // (the mark of a world with no race)
 }
 
 std::unique_ptr<ui::screen> campaign::make_flight() {
