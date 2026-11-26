@@ -437,7 +437,7 @@ public:
         int drive_frames = 0;
         std::function<std::unique_ptr<screen>()> after_drive;
         /// Leaving the home base's bay: the line said as the cockpit appears (for a while), and,
-        /// in Hyperspeed, the doors (a picture of two panels) that slide apart over the view.
+        /// the doors (a picture of two panels) that slide apart over the view.
         std::string arrival_banner;
         std::shared_ptr<const content::image> doors;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the

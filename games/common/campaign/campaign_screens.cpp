@@ -129,8 +129,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             a.arrival_banner = refit_text_;
             if (!doors_picture_name_.empty())
                 if (auto bytes = files_->read(doors_picture_name_))
-                    if (auto doors = formats::load_pic_image(*bytes))
+                    if (auto doors = formats::load_pic_image(*bytes)) {
+                        if (!profile_.own_door_colours) {
+                            // Drawn in the colours on show: the cockpit's, and the ship's own over
+                            // the top block, no enemy's having been loaded yet.
+                            doors->pal.reset();
+                            a.enemy_palette = a.player.palette;
+                        }
                         a.doors = std::make_shared<const content::image>(std::move(*doors));
+                    }
         }
         if (!bracket_)
             bracket_ = load_bracket();
@@ -631,6 +638,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     screens::opening_screen::assets a;
     a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
     a.trig = ship_assets_->trig;
+    a.hyperspeed_rounding = profile_.hyperspeed_combat_rules;
     a.math = flight_math_;
     a.star_tables = star_tables_;
     // The colours: the ships' (the catalog's US3D) under the cockpit's own.

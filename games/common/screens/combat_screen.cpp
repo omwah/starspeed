@@ -433,14 +433,14 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (!assets_.arrival_banner.empty()) {
         // The line stays up for 111 ticks of the PC's clock (the doors begin to move at once).
         ++arrival_updates_;
-        // Hyperspeed: once the doors are open (58 ticks of the original's clock after the cockpit appears) the
+        // Once the doors are open (58 ticks of the original's clock after the cockpit appears) the
         // ship is at speed 150 for 40 ticks, then slows by ten a tick to a stop: the stars rush and
         // settle (read off the original's own speed word).
         if (assets_.doors) {
             const int open_at = 58 * 700000 / 182065;
             if (arrival_updates_ >= open_at && arrival_updates_ < open_at + 53 * 700000 / 182065) {
-                const int open_ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
-                const int speed = open_ticks < 40 ? 150 : std::max(0, 150 - 10 * (open_ticks - 39));
+                const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
+                const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
                 throttle_.target = static_cast<std::int16_t>(speed);
                 world_.objects[0].speed = static_cast<std::int16_t>(speed);
             }
@@ -1140,7 +1140,10 @@ void combat_screen::draw_ship_gauges() {
     };
     // The speed: the slider is at the bottom when stopped. (The original does the sum on
     // 16 bits and unsigned: a speed above the scale puts it off the bottom.)
-    const int speed = world_.objects[0].speed;
+    // (While the ship surges out of the bay the original leaves the slider where it was.)
+    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
+                         arrival_updates_ < (58 + 53) * 700000 / 182065;
+    const int speed = surging ? 0 : world_.objects[0].speed;
     const int down = static_cast<int>(
         (static_cast<std::uint32_t>(static_cast<std::int32_t>(slider_range - speed) * 0x25) &
          0xFFFFu) /

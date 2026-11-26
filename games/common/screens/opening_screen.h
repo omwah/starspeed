@@ -32,6 +32,7 @@ public:
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
+        bool hyperspeed_rounding = false; ///< the later game's models are rounded its own way
         content::palette palette; ///< the logo picture's
         opening::space_view::sprite logo; ///< the title, cut from the logo picture
         /// The animation that draws the title in (ces7.pan); null: none.
