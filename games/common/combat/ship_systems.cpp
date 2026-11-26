@@ -517,6 +517,21 @@ int ship_systems::jettison(int count, core::rng& rng) {
     return left;
 }
 
+void ship_systems::strip(core::rng& rng) {
+    stamp_ = 0;
+    int left = spend_spares(stripping_budget, rng);
+    for (int round = 0; round < 4; ++round) {
+        group_a(left);
+        group_b(left);
+        group_c(left);
+        group_d(left, rng);
+        group_e(left);
+    }
+    stamp_ = 1;
+    spares[parting_spare] = 1;
+    refresh();
+}
+
 int ship_systems::main_gun_delay() const {
     // Which of the last group's working items shorten the delay.
     static constexpr std::array<int, 5> items{0, 1, 4, 5, 6};

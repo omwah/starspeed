@@ -35,6 +35,10 @@ void give_up_systems(entt::registry& world, int race, const emptied_system& left
 /// Event 3: a counter the conversations raise by one (`event_counter`).
 void raise_the_counter(variables& vars);
 
+/// Event 6 (Hyperspeed): in `stripping_cluster` the ship is picked nearly clean; anywhere else the
+/// goal the third cluster sets for the third resource's page goes up by one (`goal_raise`).
+inline constexpr int stripping_cluster = 3, raised_cluster = 2;
+
 /// Event 4: the ship is put at a random system (the first draw picks it), up to 50 off its place on
 /// each axis (one draw per axis). `places` are the systems' places in the cluster file's order.
 struct ship_place {

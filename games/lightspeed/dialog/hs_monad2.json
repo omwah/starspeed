@@ -107,12 +107,6 @@
     {
      "target": "$end"
     }
-   ],
-   "on_enter": [
-    {
-     "var": "hs_goal.2.0",
-     "set": 11
-    }
    ]
   },
   "s1": {
@@ -152,7 +146,13 @@
     }
    ],
    "remember": true,
-   "music_var": "tune.hs_shared"
+   "music_var": "tune.hs_shared",
+   "on_enter": [
+    {
+     "var": "hs_monad_talk.a",
+     "set": 5
+    }
+   ]
   },
   "s2": {
    "node": 1,
@@ -191,7 +191,13 @@
     }
    ],
    "remember": true,
-   "music_var": "tune.hs_shared"
+   "music_var": "tune.hs_shared",
+   "on_enter": [
+    {
+     "var": "hs_monad_talk.a",
+     "set": 6
+    }
+   ]
   },
   "s3": {
    "node": 2,
@@ -772,7 +778,13 @@
     }
    ],
    "remember": true,
-   "music_var": "tune.hs_shared"
+   "music_var": "tune.hs_shared",
+   "on_enter": [
+    {
+     "var": "hs_monad_talk.a",
+     "set": 5
+    }
+   ]
   },
   "s7": {
    "node": 6,
@@ -2414,6 +2426,14 @@
  },
  "init": [
   {
+   "effects": [
+    {
+     "var": "hs_monad_talk.a",
+     "set": 0
+    }
+   ]
+  },
+  {
    "when": [
     {
      "var": "race.16.blessed",
@@ -2437,10 +2457,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_goal.2.0",
-     "set": 10
-    },
     {
      "var": "hs_fuel",
      "set": 244
@@ -2476,10 +2492,6 @@
    ],
    "effects": [
     {
-     "var": "hs_goal.2.0",
-     "set": 10
-    },
-    {
      "var": "hs_fuel",
      "set": 244
     },
@@ -2509,10 +2521,6 @@
    ],
    "effects": [
     {
-     "var": "hs_goal.2.0",
-     "set": 10
-    },
-    {
      "var": "tune.hs_shared",
      "copy": "ship.away"
     }
@@ -2533,10 +2541,6 @@
    ],
    "effects": [
     {
-     "var": "hs_goal.2.0",
-     "set": 10
-    },
-    {
      "var": "tune.hs_shared",
      "copy": "ship.away"
     }
@@ -2551,10 +2555,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_goal.2.0",
-     "set": 10
-    },
     {
      "var": "tune.hs_shared",
      "copy": "ship.away"
@@ -2564,11 +2564,34 @@
  ],
  "on_end": [
   {
+   "when": [
+    {
+     "var": "hs_monad_talk.a",
+     "op": "==",
+     "value": 5
+    }
+   ],
    "effects": [
     {
-     "var": "hs_goal.2.0",
-     "set": 0
+     "var": "hs_fight_phase",
+     "set": 2
     }
+   ],
+   "actions": [
+    "event:4"
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "hs_monad_talk.a",
+     "op": "==",
+     "value": 6
+    }
+   ],
+   "actions": [
+    "event:6",
+    "event:4"
    ]
   }
  ]

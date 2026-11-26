@@ -90,6 +90,12 @@ public:
     /// @return how many of the count could not be found.
     int jettison(int count, core::rng& rng);
 
+    /// The ship picked nearly clean (a Hyperspeed race, met in its own cluster): `stripping_budget` items are
+    /// taken as `jettison` takes them, but from every group in turn, four times round, and one spare of
+    /// `parting_spare`'s kind is left behind (the hold's count of it becomes 1).
+    static constexpr int stripping_budget = 200, parting_spare = 9;
+    void strip(core::rng& rng);
+
     /// Eight places on the ship's panels (lit up on the engine room's board, `flash`) can be broken by a ramming ship (not by a hit): this
     /// breaks one the ramming has not broken yet, picked at random (a few tries), and takes the
     /// item fitted there out of the ship altogether (fitted and working both cleared; the counts of

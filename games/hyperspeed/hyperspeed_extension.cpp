@@ -107,6 +107,8 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
         e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));
     const auto cluster = static_cast<std::size_t>(g.current_cluster());
     d.goal = cluster < g.status_goals().size() ? g.status_goals()[cluster] : 0;
+    if (vars && cluster == static_cast<std::size_t>(common::raised_cluster))
+        d.goal += static_cast<int>(vars->get(common::world_var::goal_raise));
     d.found = {e.resources[0], e.resources[1], e.resources[2], e.resources[3]};
     d.colonies = e.colony;
     d.two_columns = true;

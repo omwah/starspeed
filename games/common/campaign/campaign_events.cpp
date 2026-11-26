@@ -499,6 +499,12 @@ void campaign::apply_event(const std::string& spec) {
         if (auto* v = player_vars())
             raise_the_counter(*v);
         break;
+    case 6:
+        if (current_cluster_ == stripping_cluster)
+            player_ship_.strip(rng_);
+        else if (auto* v = player_vars())
+            ++v->values[world_var::goal_raise];
+        break;
     case 4: {
         std::vector<std::pair<std::uint16_t, entt::entity>> order;
         for (const auto e : world_.view<star_system_info>())

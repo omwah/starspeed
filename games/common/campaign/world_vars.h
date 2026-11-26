@@ -18,5 +18,7 @@ inline constexpr const char* panels_broken = "panels_broken";
 inline constexpr const char* panels_mended = "panels_mended";
 /// A counter a conversation's event raises.
 inline constexpr const char* event_counter = "event_counter";
+/// How often the goal of Hyperspeed's second cluster has been raised.
+inline constexpr const char* goal_raise = "goal.raise";
 
 } // namespace starspeed::games::common::world_var

@@ -1406,7 +1406,10 @@
    "music_var": "tune.hs_shared",
    "choices": [
     {
-     "target": "$end"
+     "target": "$end",
+     "actions": [
+      "event:4"
+     ]
     },
     {
      "target": "s4"
