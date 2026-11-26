@@ -1,6 +1,7 @@
 #include "games/common/screens/file_dialog.h"
 
 #include <cctype>
+#include <string_view>
 
 namespace starspeed::games::screens {
 
@@ -60,6 +61,10 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
         if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest_name)
             typed_ += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     for (char c = '0'; c <= '9'; ++c)
+        if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest_name)
+            typed_ += c;
+    // Punctuation is taken as well, so that a name's ending can be typed; a space is not.
+    for (const char c : std::string_view("-.,;'=/\\[]`"))
         if (in.code_pressed(std::string("key:") + c) && typed_.size() < longest_name)
             typed_ += c;
     if (in.code_pressed("key:backspace") && !typed_.empty())
