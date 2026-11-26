@@ -6,7 +6,7 @@ namespace {
 constexpr int text_x = 0x20, text_w = 0x108;  // (what lines are centred in)
 constexpr int title_y = 0x18, rule_y = 0x23, first_y = 0x28, line_step = 10;
 constexpr int green = 0x13, white = 0x0F;
-constexpr int pointer_left = 0x58, pointer_right = 0xE4; // (where the pointer picks a line)
+constexpr int pointer_left = 0x58, pointer_right = 0xE4; // (where the pointer picks a line, both included)
 } // namespace
 
 cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vector<item> items,
@@ -18,6 +18,13 @@ cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vecto
         panel_->refresh_lights(*assets_.ship);
     core::msc_lcg rng(seed);
     stars_.scatter(rng, assets_.star_tables, cockpit_panel::window_w, cockpit_panel::window_h);
+}
+
+int cockpit_menu_screen::line_at(int x, int y, int count) {
+    if (x < pointer_left || x > pointer_right)
+        return 0;
+    const int line = y / line_step - 3;
+    return line >= 1 && line <= count && y % line_step <= count ? line : 0;
 }
 
 screen_action cockpit_menu_screen::update(screen_context& ctx) {
@@ -33,12 +40,8 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
     if (in.pointer_dx() != 0 || in.pointer_dy() != 0) {
-        const int x = in.pointer_x(), y = in.pointer_y();
-        if (x > pointer_left && x < pointer_right) {
-            const int line = y / line_step - 3;
-            if (line >= 1 && line <= static_cast<int>(count) && y % line_step <= static_cast<int>(count))
-                selected_ = static_cast<std::size_t>(line - 1);
-        }
+        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(count)); line > 0)
+            selected_ = static_cast<std::size_t>(line - 1);
     }
     if (in.pressed("ui.select") && items_[selected_].enabled) {
         ctx.play(assets_.choose_effect);

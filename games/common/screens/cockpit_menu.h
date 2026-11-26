@@ -33,6 +33,9 @@ public:
     cockpit_menu_screen(assets a, std::string title, std::vector<item> items, chosen on_choose,
                         std::uint32_t seed = 1);
 
+    /// The line (from 1) the pointer at (x, y) chooses in a menu of `count` lines, 0 for none.
+    static int line_at(int x, int y, int count);
+
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
