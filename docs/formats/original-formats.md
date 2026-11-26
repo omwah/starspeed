@@ -67,7 +67,7 @@ the game fills at run time (`SPACE.FNT` has one, for `ALIENS.FNT` fonts).
 of LZEXE 0.91 (the same decompressor the program files use). `offset` is where
 the original loader placed the packed data in its buffer for in-place
 unpacking; zero means the payload is stored uncompressed. The unpacked bytes
-are 3D model data; their structure is decoded by the 3D code, not here.
+are 3D model data, decoded by `model.h` (see [3D](../subsystems/space3d.md)).
 
 ## Catalogs (`.CAT`, `engine/formats/original/cat.h`)
 
@@ -85,11 +85,39 @@ segment in a block appended to the EXE after the load module; the parser
 places it at the segment its record names. The default data segment starts 8
 bytes before the C runtime's copyright banner.
 
-## `.BIN` dialogue, sound (`.LT`, `.ROL`, `.BNK`)
+## Clusters (`CLUST1.BIN`, ..., `engine/formats/original/cluster.h`)
 
-Not decoded yet. `.BIN` files are record tables pointing at plain-text
-strings (`find_text_runs` lists the readable strings). Sound files are
-decoded together with the synthesiser.
+`count:u16`, then three tables of `count` records each: the systems (50
+bytes: `x y z` as `i16`, the race, the name, six trailer bytes), the
+per-system game state (36 bytes, kept in saved games) and the eleven resource
+deposits (`0xFF` none; low nibble the type, `+0x10` once mined). The file is
+exactly `2 + count * 97` bytes. Lightspeed has two clusters, Hyperspeed four.
+
+## Dialogue (`.BIN`, `engine/formats/original/dialog_bin.h`)
+
+A race's dialogue file (`FEL1.BIN`, ...): `count:u16`, `count` nodes of
+eleven words (six option texts on the left, two buttons on the right, the
+prose, and how many of each are used), then `pool_size:u16` and the pool of
+NUL-terminated texts the nodes point into. Line breaks are carriage returns
+laid out for the original's text window. Which node follows which is not in
+the file: it is the conversation graph's (see
+[conversations](../subsystems/conversation.md)). `ENDING.BIN` and
+`OPENING.BIN` are not dialogue files; `find_text_runs` (`bin.h`) lists the
+readable strings of any `.BIN`.
+
+## Saved games (`.SAV`, `engine/formats/original/sav.h`)
+
+A run of raw blocks, each a size and a count, in a fixed order: a version
+(1 for Lightspeed, 3 for Hyperspeed), the number of systems, the cluster's
+three tables, then the player's variables and the ship. `parse_sav` keeps
+every block's bytes, decoded or not, so `write_sav` writes a file back as it
+was; the game reads and writes both versions.
+
+## Sound (`ASOUND.LT`)
+
+The AdLib driver file. Its tables are read where `games/<game>/sound.json`
+says they are, and `engine/audio` plays its sequences on an emulated OPL2.
+The originals' other sound drivers are not used.
 
 ## What the program file contributes
 

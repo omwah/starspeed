@@ -21,19 +21,20 @@ Each layer depends only on the layers above it in this list.
 ## Extension model
 
 Behaviour is changed by substitution or decoration, never by editing the core.
-See `docs/modding/` for the guide (to come).
+What works today is data mods (files layered over the game's) and flight control layers; see
+`docs/modding/README.md` and [flight](subsystems/flight.md#control-layers).
 
 ## Status
 
-M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in place:
+Both games are playable through. The libraries:
 
 | Library | Contents |
 |---|---|
 | `core` | errors (`result<T>`), byte reader, `wrap`, `fixed`, `angle16`, `rng`, `sim_clock`, SHA-256 |
-| `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods) |
+| `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods), data mods layered on the file system |
 | `vfs` | layered, case-insensitive file system |
 | `content` | neutral content model: image, palette, font, string table, data tables, clusters |
-| `formats` | decoders for the original formats (`original/`) and a PNG writer (`modern/`) |
+| `formats` | decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D models, clusters, dialogue files, saved games, program files) and a PNG writer (`modern/`) |
 | `import` | release detection by hash, import manifests, content extraction, content-pack exporter |
 | `sim` | EnTT world, named-anchor schedule, exact fixed-step simulation |
 | `input`, `settings` | action bindings, TOML preferences |
@@ -42,12 +43,13 @@ M1 (foundations), M2 (formats and import) and M3 (the vertical slice) are in pla
 | `save` | versioned JSON saves with per-component serializers |
 | `platform` | SDL3 window, input events, gamepads, audio output |
 | `games/common/controls` | flight control layers: input to what the pilot wants |
-| `games/common` | animation interpreter, world components, trade model, UI toolkit, screens, dialog engine, session |
-| `games/lightspeed` | the Lightspeed pack: manifest, sample conversation, game wiring |
+| `games/common/campaign` | the game both titles share: the world and its rules, journeys, talks, fights, saves, the ending |
+| `games/common` | animation interpreter, world components, trade model, survey, 3D arithmetic and renderer, flight, combat (every race), opening scenes, UI toolkit, screens, dialog engine, sound data, session |
+| `games/lightspeed` | Lightspeed's manifest, sound description and conversation graphs (`dialog/`, also Hyperspeed's `hs_*`) |
+| `games/hyperspeed` | Hyperspeed's manifest and sound description, and what differs in it: its opening and briefing, menus, events, rating and ending |
 | `app/starspeed` | the launcher |
 
 Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
 
-Not done yet: flight, combat and the rest of the game rules, the sound wiring, the 3D model
-structure, dialogue record tables, original save files (M4), Hyperspeed (M5), data and script mods (M6),
-plugins (M7).
+Not done yet: Lua scripts and plugins (a mod of those kinds is skipped), and data mods for what is still
+code (per-race ship statistics, the rules).

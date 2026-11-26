@@ -23,14 +23,17 @@ original. `mining_hold` (pods and five stocks) is a player component and is save
 
 - What trailer byte 2 means beyond "must be non-zero".
 - How the five ore stocks relate to the four resource items in trade.
-- "On the screen" and "at that system" come from the 3D survey view; the screen layer must supply them.
-- The failure message wording is not read from the game files yet.
 
 A comparison runs the original routine over 4,000 seeded situations and compares the
 refusal, pods, stocks and deposit byte; it is mutation-checked.
 
 ## In the game
 
-The system page has a MINE A DEPOSIT entry when the ship is at that system. It mines the first
-deposit that is not yet mined and reports the result. There is no deposit cursor or 3D view yet, so
-"on the screen" is always true and the system's own flag is not checked on this page.
+As in the original, mining is done from the star chart: on the information page of a planet (`I`, then
+choose the planet), `M` mines that planet's deposit. The ship must be at that system and the system's own flag
+set; the refusals come in the original's order and their words are read from the game's files
+(`chart.mine_words` in the manifest). What is mined also goes into the hold's resource counts.
+
+The system page (only the tests and a copy of the game without the cockpit's files reach it) has a MINE A
+DEPOSIT entry when the ship is at that system: it mines the first deposit that is not yet mined, without the
+system's flag.

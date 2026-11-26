@@ -11,8 +11,6 @@ arithmetic. It is reproduced exactly, because positions and angles feed back int
 
 Every angle and 200,000 random vectors have been compared with the original routines.
 
-Next in this module: 3x3 matrix products, the object transform and the polygon pipeline.
-
 ## Models and the object renderer
 
 `formats/original/model.h` decodes a model catalog (`*3D.ZDT`, once unpacked): per object a list of
@@ -39,7 +37,8 @@ Deviations and gaps:
   from the wrong place, so they land at an unrelated address and cannot be reproduced.
 - Outlined polygons (the original's optional outline mode) and models whose vertices are indices into a
   table the game provides are not drawn yet.
-- Only the VGA colour model is implemented (shaded ramps of 32 colours).
+- Only the VGA colour model is implemented (shaded ramps of 32 colours): the port uses only the VGA
+  pictures and modes, not the original's CGA, EGA or Tandy ones.
 
 ## The ship viewer and colours
 

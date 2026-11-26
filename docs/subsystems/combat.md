@@ -1,8 +1,8 @@
 # Combat
 
-How ships fight: what is in space, how the first enemy race (the Brood) decides what to do, what
+How ships fight: what is in space, how the first enemy race (the Broodmasters) decides what to do, what
 a shot does. The rules below are the original's. Each of them has been compared with the original
-over tens of thousands of random scenes: spawning, aiming, steering, collision, the Brood ships'
+over tens of thousands of random scenes: spawning, aiming, steering, collision, the Broodmaster ships'
 decisions, shots, damage, explosions, movement and the cannon.
 
 ## What is in space
@@ -44,7 +44,8 @@ On a hit:
   object replaces it, its parts go, and the score goes up by twice its hull;
 - a player's cannon bolt that does not destroy a ship either turns into a spark (if the ship's hull is
   under 201) or is shrugged off (the damage is taken back). **The cannon cannot hurt a ship of 201 or
-  more hull** (the heavier Brood ships).
+  more hull** (the Broodmasters' cruisers and battleships).
+
 - a hit on the player rolls a random number against the shield on that side, and if it gets through
   adds to the ship's damage.
 
@@ -67,7 +68,7 @@ there is a main gun. In the original the launch keys are K, G and F.
 | 2 | fighter | 0 | 200 | no: you fly it; its damage is done by its blasters |
 
 (The manual's damage ratings agree: 6.3 for a kamikaze, 1.6 for a guided missile; a kamikaze is half
-as fast as a fighter. I first took type 2 for a decoy, which the game has no such thing as.)
+as fast as a fighter.)
 
 A missile is a ship-sized object (radius 25) that hangs under the ship (50 units for the homing one,
 `80 + 5 x move ticks` for the others), takes the ship's heading, effectively never times out and lives until it
@@ -81,9 +82,9 @@ stay alarmed for three frames. The cannon and the missiles do not alarm them.
 
 Launching a kamikaze or a fighter hands the controls to it (see "Flying a kamikaze or a fighter").
 
-## The Brood
+## The Broodmasters
 
-Four kinds of ship, each with its own hull, speed, turn rate and number of guns (1, 2, 4 or 6):
+Four kinds of ship (the manual's patrol ship, light cruiser, cruiser and battleship), each with its own hull, speed, turn rate and number of guns (1, 2, 4 or 6):
 
 | Kind | Hull | Top speed | Turn rate | Guns |
 |---|---|---|---|---|
@@ -100,7 +101,7 @@ shots of speed 200 that live 28 frames, doing 64 damage (kind 0) or 64 to 191 (t
 it turns toward the player and goes full speed. It swerves only in the frame the player fires the main gun, and stops dodging three frames
 after the last shot (see the main gun below).
 
-The Brood have two model files: the single-ship fights use the second, the fleet fights the first.
+The Broodmasters have two model files: the single-ship fights use the second, the fleet fights the first.
 
 ### The carrier and its turrets
 
@@ -128,32 +129,32 @@ decides which), 1 the carrier and a kind 2 ship at (2000, -4000, 0).
 When all thirty slots are in use, a new object is given the last slot again, uncleared, so it overwrites
 what was there field by field. The rules keep this (a fight with a carrier fills the table).
 
-## The second race
+## The Cicisbeo (the second race)
 
 Three kinds of ship and a mothership, with no data tables: the numbers are in the original's code.
 Every enemy race is the same shape: `enemy_race` has a set-up per level and a decision per object; the
-turrets are shared (see the Brood's).
+turrets are shared (see the Broodmasters').
 
 | Kind | What | Hull | Speed | Turn rate | Radius |
 |---|---|---|---|---|---|
-| 3 | fighter | 50 | 90 | 0x2000 | 52 |
-| 4 | ship, two turrets (reach 480) | 200 | 40 | 0xC00 | 168 |
+| 3 | bird (fighter) | 50 | 90 | 0x2000 | 52 |
+| 4 | monitor, two turrets (reach 480) | 200 | 40 | 0xC00 | 168 |
 | 6 | mothership, two turrets (reach 1600) | 750 | 0 | 0 | 768 |
 
-- **Fighter.** Goes full speed at the player, turning toward it. When it is within 0x2FFF of dead ahead
+- **Bird.** Goes full speed at the player, turning toward it. When it is within 0x2FFF of dead ahead
   (both ways) and has come right up against the player's ship (the gap between surfaces, plus 512,
   is no more than the player's sight of 250: it is inside the ship's hull) it breaks away instead
   (a quarter turn one way, an eighth the other) and stays in that mode until it is
   more than 1500 away. Within 600 units and 0x500 of lined up it fires a bolt, speed 400, damage 10,
   every half frame-length. The bolt is a kind 1 object (like the player's own), model 17.
-- **Ship.** Turns toward the player; close (under 2000) and facing it, it swings a quarter turn to
+- **Monitor.** Turns toward the player; close (under 2000) and facing it, it swings a quarter turn to
   one side so as to circle. Every ten frame-lengths, in range, it fires a homing shot (speed 200,
   turns up to 0x7FFF a frame, 64 to 127 damage, lives sixteen frames). While the player fires the main
-  gun it dives or climbs instead of following (the same rule as the Brood's).
+  gun it dives or climbs instead of following (the same rule as the Broodmasters').
 - **Mothership.** Does nothing but keep its lights and weapon count right: while its second turret
   stands the cannon cannot hurt it, and the lights go out with the turrets.
-- **The set-ups.** Levels 0 and 1: the mothership at (0, 6000, 0), a ship at (-6000, 0, 0) and one at
-  (6000, 0, 0), and three fighters. Levels 2 and 3: one ship at (0, 6000, 0) and three fighters.
+- **The set-ups.** Levels 0 and 1: the mothership at (0, 6000, 0), a monitor at (-6000, 0, 0) and one at
+  (6000, 0, 0), and three birds. Levels 2 and 3: one monitor at (0, 6000, 0) and three birds.
 
 ### Running away
 
@@ -177,9 +178,9 @@ the countdown, the phase falls back to 0. Picking or firing any weapon in phase 
 race, and the race the original calls the Dignee (race 13), which never fights; the player is told so
 and the weapon is not used. The lines come from the game's own data (the manifest's `combat.messages`).
 
-The practice fights (the title menu's fleet fights, `--fight`) start in phase 2, as the original's own
-practice fights do; `--approach` starts one in phase 0 instead. Nothing in the slice yet reaches a fight
-by flying up to a ship, so the treaty fact is an input that is always false for now.
+The practice fights (the first menu's practice combat, `--fight`) start in phase 2, as the original's own
+practice fights do; `--approach` starts one in phase 0 instead. In a game, arriving at a system with a race in
+sight starts the approach, and the treaty is the one in the race's record.
 
 ## The player's ship and what hits do to it
 
@@ -197,14 +198,14 @@ point each. A group is picked at random from the table; each group has its own r
 first (the group with the most items attached, the main items before the smaller ones...). Damage that
 the group cannot take goes to the armour reserve and then to the spares in the hold, at random; what is
 still left is lost. The original has no death by damage: a ship stripped of everything simply has
-nothing more to lose. The slice calls such a ship lost, as a stand-in.
+nothing more to lose; a ship is given up only in the escape pod, which takes the player home to a new one.
 
 What the fittings give in a fight is worked out by `main_gun_delay` (how long between main-gun shots, in
 the original's timer ticks: shorter for each working item of the gun group; the screen divides it by a
 stand-in 15 to get its own ticks), `main_gun_damage` (a base, more for a damage item and for each working
 item of the fourth group) and `power_capacity` (the power gauge; with nothing to supply it the ship has no
-power and cannot even be warned off, see the approach). Flight itself (top speed, turning) does not depend
-on the fittings in a fight: the original uses fixed numbers for the player's ship there.
+power and cannot even be warned off, see the approach). The ship's top speed in a fight is what its engines
+give (`power_capacity`).
 
 When an enemy has made a demand (the races that ask for components: the original
 counts it up), the player can answer with `J` (jettison): `world::surrender` ends the fight (the enemy
@@ -229,11 +230,12 @@ score at the moment the enemy began to run, in phase 3) divided by 100 is the mo
 random number below that, plus half of the damage the player's ship's systems took (`world::absorbed`),
 makes the number of pieces, and each piece is one of the race's eight possible items (a table in the
 program, eight bytes a race; 0xFF is nothing) picked at random. Each lands in the ship's spares
-(`ship_systems::add_spare`; seventeen items, each with its own place among the spares). The slice keeps
-the ship from one fight to the next (a lost one is replaced by a new one).
+(`ship_systems::add_spare`; seventeen items, each with its own place among the spares), and what is picked
+up or lost in a fight reaches the hold. The ship is kept from one fight to the next.
 
-Not kept: the record of the fight in the star chart (a system whose aliens are beaten is marked and the
-race's counters of fights fought and won go up) and the rest of what the original does when it is over.
+A won fight is also recorded as the original records it (`campaign::take_stock_after_fight`): the race's
+counters of fights go up, a system whose base is beaten is marked as taken, and each cluster's races take
+stock of it.
 
 ## The sight
 
@@ -253,9 +255,9 @@ The original times each frame against its 60 Hz clock and never lets one run sho
 (`flight::measure_frame`). Two numbers come of it: the frame's length in ticks (what movement,
 acceleration, the guns' charge and the target's spin go by: `environment::move_ticks`) and the frames
 in a second, `(ticks / 2 + 60) / ticks` (what the AI's timers, the turn a frame allows and the stars go
-by: `environment::frame_ticks`). The slice runs at the fastest pace, 4 ticks a frame and so 15 frames
+by: `environment::frame_ticks`). The game runs at the fastest pace, 4 ticks a frame and so 15 frames
 a second: its clock skips one simulation tick in seven, as the original's does on a 70 Hz display, so
-a frame is 4⅔ simulation ticks on average. (The original's pace falls on a slow machine; the slice's
+a frame is 4⅔ simulation ticks on average. (The original's pace falls on a slow machine; this one's
 does not.)
 
 ### The stars
@@ -299,7 +301,7 @@ strip in the cockpit). A slider on the right panel (a 10 x 39 piece of the cockp
 the bottom when the ship is stopped and rises with its speed, on a scale of 54: its top is at
 61 + (54 - speed) * 37 / 54, sums done on 16 bits, and nothing is drawn below row 99. Beside it is
 the fuel gauge (13 x 40), which sinks from row 61 by (500 - fuel) * 38 / 500 as the tank empties;
-the slice takes the fuel from the ship's cargo. 
+the fuel is the ship's cargo's.
 
 ### The glow
 
@@ -363,8 +365,8 @@ says which (`view_lost`, `missile_struck`) and the screen goes back to the ship.
 whites out the view with colour 13 for fifteen ticks, with nothing moving, and shakes the screen for
 the same time, as in the original. The fight's end takes back the craft still in flight into the
 store. (The message line of the cockpit is for the ship's view only: the original draws no messages from a craft
-or the turret, so the ship's hits show there as the five edge bars alone.) Not done: the sound cues
-(the launch, the hit).
+or the turret, so the ship's hits show there as the five edge bars alone.) The launch plays its sound cue
+(`world::events`, kind `sound`); the hit's cue is not played yet.
 
 **The fighter's blasters.** The fire key shoots from the craft that is flown if it has blasters (the
 fighter has two; the kamikaze none). The craft's own charge (the blaster bar at the right) is empty
@@ -410,7 +412,7 @@ in the manifest). What each does, in one line (the class header has the details)
 
 | Race | Species | Ships |
 |---|---|---|
-| 4 | Didin | beam ship: holds a beam on its target (stops the player's ship, hurts its systems, drags and destroys anything else); from level 2 the first ship demands components be jettisoned |
+| 4 | Didinium | beam ship: holds a beam on its target (stops the player's ship, hurts its systems, drags and destroys anything else); from level 2 the first ship demands components be jettisoned |
 | 5 | Fel | fighter, ship and carrier with spinning parts; keep their distance, lay mines, fire homing missiles |
 | 6 | Lutin | long-range carrier, diving fighters, an escort that keeps beside its carrier |
 | 7 | Stentor | chains of up to four followers behind a leader; a destroyed ship takes the ones behind it down |
@@ -432,15 +434,39 @@ than the nearest when something is in reach (a quirk the original has and the ru
 past its hull runs from level 2 on (the retreat above); destroying the leader (a kind 6 object) clears
 the fight.
 
-`starspeed --data DIR --fight RACE[:LEVEL]` starts a practice fight against any of the seventeen races
-(2 to 18); the title menu only has the Brood's and the second race's.
+## Hyperspeed's races
+
+Hyperspeed fights the same races 2 to 18 (with its own small differences, kept per game) and twelve more, 19 to 30,
+each with its own rules in the same shape:
+
+| Race | Species | Ships |
+|---|---|---|
+| 19 | Blephar | ships that fade out of sight, come back to fire once as they line up, and fade again |
+| 20 | Human | a station that sits still and one ship that circles it |
+| 21 | Vitagen | a station with blinking lights that fires homing shots from far off, and a large ship that weaves about the player |
+| 22 | Thoth | a turning carrier and a slow cruiser that sends out up to four fighters |
+| 23 | Trajan | a station, fighters that go for the player's craft, a gunboat and a torpedo ship |
+| 24 | Vorc | fighters, a cruiser that holds its target in a beam, and a mothership |
+| 25 | Zor | very fast ships that weave and let go pairs of homing missiles; from level 2 the one ship demands components |
+| 26 | Collector | a great station that fires in spells, or a heavy ship that comes in, fires and turns away |
+| 27 | Moonchi | a column of small fighters, each following the one before |
+| 28 | Rill | small fast ships that ram |
+| 29 | Zeveult | a fleet of one of three kinds, led by a mothership |
+| 30 | Archzeveult | a single huge craft that sends back the damage it has taken as one homing shot |
+
+Races 19 and 29 fade, as the original draws them in its VGA mode.
+
+## Practice fights
+
+The first menu's practice combat offers a list of races (in Lightspeed, the first cluster's six) and fights the hardest of a race's
+fights, with a new ship, as the original's does. `starspeed --data DIR --fight RACE[:LEVEL]` starts a practice
+fight against any of Lightspeed's seventeen races (2 to 18) at any level; the launcher refuses `--fight` for
+Hyperspeed.
 
 ## What is done and not
 
-Done: the practice fights of all seventeen races (each compared with the original over
+Done: the fights of every race of both games (each compared with the original over
 about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
-clock), the player's cannon, main gun and the three missile types (launch, the lists, removal).
-
-Not done: the probe; the
-ship-systems screen and what the loss of an item does outside fights; drawing the
-Didin's beam; the cockpit's displays and targeting; what a won fight does to the star chart and the races' records.
+clock), the player's cannon, main gun and the three missile types (launch, the lists, removal), the probe,
+the engine room, the escape pod, the cockpit's displays and targeting, and what a won fight does to the
+star chart and the races' records.

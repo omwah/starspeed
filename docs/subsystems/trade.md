@@ -1,6 +1,7 @@
 # Trade
 
-How trading works in *Lightspeed*, as found in the original's trade code and checked against it. The model is `games::trade::session`.
+How trading works in *Lightspeed* and *Hyperspeed*, as the original's trade code does it, checked against it.
+The model is `games::trade::session`.
 
 ## Items
 
@@ -17,7 +18,7 @@ Item 17, **data casings**, is bought by every race. It works as the currency: a 
 
 ## Prices
 
-Each of the 17 alien races has a **price row** of 46 bytes in the program file: 23 *sell* prices
+Each of the 17 alien races (29 in Hyperspeed) has a **price row** of 46 bytes in the program file: 23 *sell* prices
 (what the race charges for its own item; 0 means it does not sell it), then 23 *buy* prices (what it
 pays for the player's item; 0 means it does not buy it). A race's row is indexed by its race number
 less 2. Fuel is always 1 where it is sold.
@@ -48,6 +49,16 @@ Nothing is committed until a deal is accepted: the original takes offered items 
 visible holdings as they are placed and returns them on cancel, which is the same thing seen from the
 player's side.
 
+## The page
+
+Trading is reached from a conversation, when the race offers it. The page is the original's: the player's
+items and the race's in two lists, the table between them with the value bar, and the buttons (accept,
+cancel, the engine room, the values view, exit), played with the pointer as in the original, with a caption
+for what the pointer is over. The keys of [controls](../controls.md) also work: `A` settles the deal, `C`
+clears the table, Tab switches between components and resources, and the arrow keys walk the lists (the
+original's arrow keys move between the buttons instead). Some talks trade at special prices or draw the
+race's prices afresh.
+
 ## Verification
 
 A comparison drives the original's trade routines
@@ -59,5 +70,4 @@ Changing the acceptance rule, a slot limit or the fuel refill each makes it fail
 
 * The original's **conditions for which races the player may trade with** (the player must have met
   them) and the flags it sets as a side effect of trading.
-* **Where fuel goes**: the tank is only drawn down by flying, which is not written yet.
 * The bonus the original gives for data casings at the end of a mission.

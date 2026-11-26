@@ -4,36 +4,97 @@ A modern C++23 recreation of *Lightspeed* (1990) and *Hyperspeed* (1991) that
 reads the original game files and can be extended through mods. You need your
 own copy of the games; none of their data is included here.
 
-Status: M3 (a vertical slice) done: the engine reads the original files, renders with a
-renderer verified against the original's graphics driver, runs the original animation
-scripts, and plays a thin path through Lightspeed (title menu, star chart, system page,
-a sample conversation, trading with the aliens by the original's rules, save and load). Flight,
-combat are not written yet. Hyperspeed starts from the original's menu (new cluster, saved game, practice combat). See `docs/architecture.md`.
+Status: both games can be played through, from the opening to the ending, with
+the original's menus, star chart, journeys, fights against every race,
+conversations, trading, the engine room, mining, the status page and saved
+games. The rules, pictures and sounds are the original's and are checked against
+it. After the ending the game goes back to its first menu. Only the VGA
+(256-colour) graphics and the AdLib sound are reproduced: the originals' CGA,
+EGA and Tandy modes and their other sound cards are not. See
+`docs/architecture.md`.
 
 ## Build
 
 Needs CMake 3.25+ and a C++23 compiler (GCC 13+, Clang 17+, MSVC 2022).
-Dependencies (EnTT, toml++, GoogleTest) are found with `find_package` (for
-example from vcpkg) or otherwise downloaded at pinned versions. SDL3 must be
-installed to build the platform layer; without it the rest still builds.
+Dependencies (EnTT, toml++, nlohmann/json, GoogleTest) are found with
+`find_package` (for example from vcpkg) or otherwise downloaded at pinned
+versions. SDL3 must be installed for the window, sound, mouse and gamepads;
+without it everything else still builds, and the launcher can only run headless
+(`--keys`/`--shot`, below).
 
     cmake --preset linux-debug
     cmake --build --preset linux-debug
     ctest --preset linux-debug
 
 With vcpkg (`VCPKG_ROOT` set) use the `linux-vcpkg` or `windows-msvc` presets.
+A preset builds into `build/<preset>/`.
 
-Tests that need game files run only when `STARSPEED_DATA` points at them.
+Tests that need game files run only when `STARSPEED_DATA` points at them
+(one or more game directories, separated by `:`).
 
 ## Using your game files
 
+Point the launcher at one game directory: a supported release of Lightspeed or
+Hyperspeed (see `docs/importing.md`), recognised by its program files.
+
     export STARSPEED_DATA=/path/to/your/Lightspeed    # several: dir1:dir2
 
-    build/dev/tools/starspeed-import $STARSPEED_DATA my-pack   # convert to PNG/TOML
-    build/dev/tools/starspeed-inspect $STARSPEED_DATA summary  # look inside
+    build/linux-debug/tools/starspeed-import $STARSPEED_DATA my-pack   # convert to PNG/TOML
+    build/linux-debug/tools/starspeed-inspect $STARSPEED_DATA summary  # look inside
 
 See `docs/importing.md` and `docs/formats/original-formats.md`.
 
-## Playing the slice
+## Playing
 
-    build/dev/app/starspeed --data $STARSPEED_DATA     # one Lightspeed directory
+    build/linux-debug/app/starspeed --data /path/to/your/Lightspeed
+    build/linux-debug/app/starspeed --data /path/to/your/Hyperspeed
+
+| Option | What it does |
+|---|---|
+| `--data DIR` | the game directory (required); which game it is comes from its files |
+| `--save-dir DIR` | where games are saved (default `$XDG_DATA_HOME/starspeed`, else `~/.local/share/starspeed`, else `%APPDATA%\starspeed`) |
+| `--settings FILE` | a TOML settings file (below); without it the defaults are used |
+| `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
+| `--mods DIR` | the directory of data mods (default `./mods` if there is one; see `docs/modding/README.md`) |
+| `--flight-controls NAME` | the control layer of the fights (overrides the settings; only `original` is shipped) |
+| `--no-intro`, `--intro` | leave out the logos and the opening movie; or show them in a headless run too |
+| `--fight RACE[:LEVEL]` | start in a practice fight against race 2 to 18 at level 0 to 3 (Lightspeed only) |
+| `--approach` | with `--fight`: start before anyone has fired |
+| `--import-sav FILE` | start from a saved game of the original (`*.SAV`; Lightspeed only, see below) |
+| `--ending` | show the ending of a new game |
+| `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG |
+| `--controls` (alone) | print the actions and their default keys as Markdown |
+
+The keys, mouse and gamepad controls are in `docs/controls.md`.
+
+### Settings
+
+    [video]
+    scale = 3              # window size as a multiple of 320x200
+    fullscreen = false
+
+    [audio]
+    volume = 0.8           # 0.0 .. 1.0
+
+    [simulation]
+    tick_rate = 70         # ticks per second; 70 matches the original
+
+    [controls]
+    flight = "original"    # the control layer of the fights
+
+    [bindings]             # overrides; unlisted actions keep their defaults
+    "flight.fire" = ["key:f", "pad:south"]
+
+These replace the original's command-line switches and set-up. (`[audio] music`,
+`[audio] effects` and `[mods] enabled` are read but do not change anything yet:
+every data mod found is loaded.)
+
+### Saved games
+
+The games are saved and loaded with the original's file dialog (Alt-G and
+Alt-L in the cockpit, and the first menu's load entry). A name is saved in this
+game's own format (`.json`) unless it is typed with `.SAV`: then it is written
+in the original's format, which the original can load. Choosing a `.SAV` file
+in the save directory loads a saved game of the original. Both games read and
+write the original's format; what an imported file held that this game does not
+use is kept and written out again.

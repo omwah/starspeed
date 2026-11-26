@@ -29,7 +29,7 @@ mod's and the game's. A file is replaced by giving the same path.
 | Path in the mod | What it replaces |
 |---|---|
 | `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
-| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` is the list of them) |
+| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` lists Lightspeed's, `dialog/hs_races.json` Hyperspeed's; start from `games/lightspeed/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 
 Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
@@ -39,6 +39,14 @@ Each line of `sound.json` is one effect or beat callback; an op is `{"op": "..."
 
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/sound_data_test.cpp` loads it and checks the change.
+
+The launcher prints `mod: <id>` for each mod it layers. Every data mod found in the directory is loaded; the
+settings' `[mods] enabled` list is not used yet.
+
+## Flight control layers
+
+How the fights read the keys, mouse and gamepad is a replaceable layer, chosen by name with `[controls] flight` or
+`--flight-controls`. A new layer is code: see [flight](../subsystems/flight.md#control-layers).
 
 ## Not yet
 

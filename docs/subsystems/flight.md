@@ -20,8 +20,8 @@ by the pitch into a climb (sine) and a level run (cosine), and the level run by 
 (sine) and y (cosine). The axes are x east, y ahead at heading zero, z up. The previous position is
 kept.
 
-**Speed** (`throttle`, `accelerate`). `F` (full throttle) and the `+`/`-` keys set a target speed:
-full is the ship's top speed, `=` adds ten up to it, `-` takes ten off down to zero. Each frame the
+**Speed** (`throttle`, `accelerate`). The throttle keys set a target speed (see [controls](../controls.md)):
+full is the ship's top speed, throttle up adds ten up to it, throttle down takes ten off down to zero. Each frame the
 ship's speed closes on the target by at most `top_speed * ticks / 128` (rounded up), and the engines
 report starting from rest and coming to a stop (the original plays a sound for each).
 
@@ -56,27 +56,22 @@ What the player wants and what the fight allows are kept apart (`games/common/co
   after the view changes, and that a beam holds what it has caught. No layer gets round these. Each frame turns no
   further than its share of the layer's limit (`limit_turn`).
 - The limit is what the thing flown could turn in the original (less with damaged engines) unless a layer says
-  otherwise: it may let a ship turn faster, up to half a turn a second.
+  otherwise: it may let it turn faster or slower, up to half a turn a second.
 - `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
   a frame, the mouse summed between frames, the joystick, airplane control.
 
 Another layer implements the interface and is added to the list in `catalog.cpp`; `tests/assets/flight_controls_slice_test.cpp`
 has a small one. The chart, the trading page and the other screens still read their input themselves.
 
-## Not done yet
-
-- Objects other than the player's ship are drawn where they are but do not move or fly themselves
-  (the 19 ship AIs are not decoded). Objects attached to other objects (the original's "carried"
-  kind) and the knock a ship gets from a hit are not moved yet.
-- The ship's top speed (a ship statistic), the frame rate (the original counts timer ticks per
-  frame) and the scene itself are stand-ins in `flight_screen`.
-- No starfield, HUD or cockpit, weapons, targeting or planets and terrain.
+The fights themselves (the cockpit, the other ships, weapons, the stars and the instruments) are in
+[combat](combat.md).
 
 ## The flight screen
 
-`flight_screen` (FLY on a system page) flies the player's ship among a few of the ship catalog's small
-objects. The camera matrix is built from the ship's angles the way the original builds it, objects are
-placed relative to the ship with depth as a negative z, and far objects are drawn first.
+`flight_screen` (FLY on the system page, which only the tests and a copy of the game without the cockpit's files
+reach) flies the player's ship among a few of the ship catalog's small objects, with stand-ins for the top speed,
+the frame rate and the scene. The camera matrix is built from the ship's angles the way the original builds it,
+objects are placed relative to the ship with depth as a negative z, and far objects are drawn first.
 
 ## What the player's ship models are
 

@@ -39,12 +39,19 @@ fields = [
   { name = "standing", type = "i16", offset = 0 },
   { name = "title", type = "cstring_ptr", offset = 2 },
 ]
+
+[[blob_table]]            # records kept as raw bytes (price rows, grids, ...)
+id = "trade.price"        # row i is blobs["trade.price"][i]
+offset = 0x6950
+count = 17
+stride = 46
+# segment = 0x1AC5        # optional: a far data segment (a paragraph counted from
+                          # the start of the program image) instead of the default one
 ```
 
 Field types: `u8 i8 u16 i16 u32 i32 cstring_ptr`. Every pointer and record is
 bounds-checked when read; a manifest that does not match the file is an error
-that names the entry. Hyperspeed's manifest (one file, for both releases) holds only what its
-opening needs so far.
+that names the entry. Hyperspeed's manifest is one file for both releases.
 
 ## Exporting a content pack
 
@@ -56,7 +63,10 @@ whose formats are not converted yet are listed in the output.
 
 ## Looking inside
 
-    starspeed-inspect <game-dir> summary|strings|dump
+    starspeed-inspect <game-dir> summary
+    starspeed-inspect <game-dir> strings [min-length]
+    starspeed-inspect <game-dir> dump <hex-offset> <length>
+    starspeed-inspect <game-dir> pic <file.pic> <out.ppm>
 
-prints the overlay table, the strings in the data segment, or a hex dump. It
-is meant for writing manifests.
+prints the overlay table, the strings in the data segment or a hex dump of
+it, or writes a picture as a PPM. It is meant for writing manifests.

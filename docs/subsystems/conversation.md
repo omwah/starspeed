@@ -39,15 +39,27 @@ The model grew a few features for them, all described in the JSON:
 - `world_inputs`: counts the game takes over the cluster's systems (`systems.free.A+B`) and the score
   gained since the last conversation (`score.gain`).
 
+## Hyperspeed
+
+Hyperspeed's 51 conversations are in the same directory, named `hs_*.json` and listed by `hs_races.json`; all
+but the third cluster's Humans (written by hand) were produced by the same tooling and compared with the
+original in the same way.
+
+## What a conversation does to the game
+
+The actions of a graph act on the world when the conversation reaches them, as the original's do
+(`campaign_talk.cpp`): the events `event:N` (the Balathide's broken and mended controls, a race's systems
+given up, the ship carried to another system, a new colony...), gifts of components, resources or a part of
+the ship, a system left empty or settled, trading (at the race's own or special prices), the colony ship that
+ends the game, and the race names the text speaks of. What a talk changes in the ship's tank, hold, spares,
+missiles and pods reaches the ship. When it is over the race counts as met and its standing is held within its
+bounds.
+
 ## Deviations and gaps
 
-- The game-system updates a conversation triggers (colony and relations events, the end-of-conversation
-  update) are not modelled. The graphs name them as actions `event:N`, `undecoded:...` and `gift:N`, which the
-  game ignores for now. What each does is decoded in the relations and colonies work, not here.
-- Which system or race name the original inserts into the text (a random pick) is not reproduced; it never
-  affects which node comes next.
 - Where a standing is clamped before the first state is chosen, only the clamp itself is modelled, not the
   clamped value inside the start-state test.
-- Stentor's three `gift` actions, the contact counter and Didin's second start menu (`didin.known`) are
-  also not wired to anything yet.
-- The Hyperspeed conversations (about fifty) are not converted.
+- Lightspeed's Didin graph starts at its second menu when `didin.known` is set, and nothing in the game sets it
+  yet.
+- Hyperspeed's Zeveult, asked in the fourth cluster for a second order when no race is left to pick, end the
+  talk; the original loops for ever there.
