@@ -58,6 +58,7 @@ constexpr int ticks_per_skip = 7;
 const flight::frame_timing timing = flight::measure_frame(ticks_per_frame);
 // (The gun's delay, and the waits for the blasters and for launching a weapon, are counted in ticks
 // of the game's own 60 Hz clock, as the original counts them: 13 seconds for the bare gun.)
+constexpr int trap_ticks = 0xB4; // how long the screen shakes when a tampered drive goes off
 constexpr int banner_seconds = 4; // how long a line of the approach stays up (a stand-in)
 std::int16_t w16(int v) {
     return static_cast<std::int16_t>(v);
@@ -200,6 +201,16 @@ void combat_screen::steer_by_mouse() {
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
                flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
                                    ticks_per_frame, mouse_rolls_, *assets_.airplane_control));
+}
+
+bool combat_screen::drive_trap_springs() {
+    const auto said = assets_.on_drive_trap ? assets_.on_drive_trap(ship_) : std::string();
+    if (said.empty())
+        return false;
+    banner_ = said;
+    banner_clock_ = banner_seconds * 15;
+    blink_.shake(trap_ticks);
+    return true;
 }
 
 void combat_screen::apply_engines() {
@@ -536,6 +547,8 @@ screen_action combat_screen::update(screen_context& ctx) {
         // S is the spindrive, Alt-S the emergency one (the refusals are the same; the plain one is also
         // refused while the enemy is fighting).
         const bool emergency = in.down("flight.alt");
+        if (drive_trap_springs())
+            return screen_action::none();
         auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
         if (refusal.empty() && !emergency && world_.phase == 2)
             refusal = assets_.spindrive_in_fight;
@@ -546,7 +559,7 @@ screen_action combat_screen::update(screen_context& ctx) {
             palette_.restore(ctx.renderer);
             if (assets_.on_end)
                 assets_.on_end(ship_, missiles_, won_);
-            auto next = emergency ? assets_.on_emergency(ship_, missiles_, rng_)
+            auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_)
                                   : assets_.on_spindrive(ship_, missiles_);
             if (next)
                 return screen_action::replace(std::move(next));
@@ -558,10 +571,12 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (departure_ && *departure_ != 0) {
         const bool emergency = *departure_ == 2;
         departure_.reset();
+        if (drive_trap_springs())
+            return screen_action::none();
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
             assets_.on_end(ship_, missiles_, won_);
-        auto next = emergency ? assets_.on_emergency(ship_, missiles_, rng_)
+        auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_)
                               : assets_.on_spindrive(ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));

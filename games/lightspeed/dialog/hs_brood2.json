@@ -3957,7 +3957,7 @@
    ],
    "on_enter": [
     {
-     "var": "var.2",
+     "var": "drive.trapped",
      "set": 1
     }
    ]

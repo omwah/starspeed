@@ -130,6 +130,7 @@
     "named_race": 0,
     "carries_item": 246,
     "escape_cost": 465,
+    "drive.trapped": 0,
     "panels_broken": 274,
     "panels_mended": 3948,
     "event_counter": 0,

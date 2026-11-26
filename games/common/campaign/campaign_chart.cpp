@@ -2,6 +2,11 @@
 
 namespace starspeed::games::common {
 
+namespace {
+constexpr int trap_harm = 10;           // what a tampered drive does to the ship
+constexpr std::size_t trap_words = 9;   // and which of a journey's lines says so
+} // namespace
+
 ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
@@ -466,6 +471,11 @@ bool campaign::treaty_with(int race) const {
 
 std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& refusal) {
     const auto player = ensure_player(world_);
+    if (auto sprung = spring_drive_trap(player_ship_); !sprung.empty()) {
+        spares_into_hold();
+        refusal = std::move(sprung);
+        return nullptr;
+    }
     {
         // The chosen system is where the ship is: the original's drive key says there is nowhere
         // to go (the system has no page of its own).
@@ -519,6 +529,15 @@ std::string campaign::emergency_refusal(const combat::ship_systems& ship) const 
     return {};
 }
 
+std::string campaign::spring_drive_trap(combat::ship_systems& ship) {
+    auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    if (vars[world_var::drive_trapped] == 0)
+        return {};
+    vars[world_var::drive_trapped] = 0;
+    ship.damage(trap_harm, rng_);
+    return travel_words(trap_words);
+}
+
 // Out of the fight on the drive: on to the chosen system.
 std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems& ship, int missiles) {
     player_ship_ = ship;
@@ -529,11 +548,12 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems
     return drive_view(fly_on(), 100 + 8 * std::max(0, static_cast<int>(journey_.legs.size()) - 2));
 }
 
-// Out of the fight at a price: ten hits of one point each on the ship, then on to the chosen system.
-std::unique_ptr<ui::screen> campaign::emergency_spindrive(combat::ship_systems& ship,
-                                                                  int missiles, core::rng& rng) {
+// On at a price: ten hits of one point each on the ship, then on to the chosen system.
+std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat::ship_systems& ship,
+                                                          int missiles, core::rng& rng) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    vars[world_var::escape_cost] += 6;
+    if (in_battle) // (running from a fight is remembered)
+        vars[world_var::escape_cost] += 6;
     // Ten hits, each said as it lands: the components lost so far (half a second of the original's
     // clock each).
     auto counts = std::make_shared<std::vector<int>>();

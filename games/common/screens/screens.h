@@ -427,12 +427,14 @@ public:
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
         /// (damages the ship, which it is given to change) and the screen it leads to.
         std::function<std::string(const combat::ship_systems&)> emergency_refusal;
-        std::function<std::unique_ptr<screen>(combat::ship_systems&, int missiles, core::rng&)>
+        std::function<std::unique_ptr<screen>(bool in_battle, combat::ship_systems&, int missiles, core::rng&)>
             on_emergency;
         /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
         /// the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
         std::string spindrive_in_fight;
+        /// Asked before the drive goes: a tampered one harms the ship and says so instead (empty: it goes).
+        std::function<std::string(combat::ship_systems&)> on_drive_trap;
         /// The engine room over the ship as it is in this cockpit (null: none).
         std::function<std::unique_ptr<screen>(combat::ship_systems&)> on_engine_room;
         /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
@@ -511,6 +513,8 @@ private:
     void fire_turret();
     /// The ship's top speed follows what the engines give.
     void apply_engines();
+    /// The drive is asked for: whether a trap in it went off instead.
+    bool drive_trap_springs();
     /// The turns asked for are made (and remembered for the stars).
     void turn_flown(flight::attitude& look, const flight::turn_rates& rates);
     /// A game frame's turn by what the mouse has moved since the last.

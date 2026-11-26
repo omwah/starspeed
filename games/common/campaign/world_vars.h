@@ -12,6 +12,8 @@ inline constexpr const char* carries_item = "carries_item";
 inline constexpr const char* congratulated = "status.congratulated";
 /// A total that the escape by spindrive from a fight adds six to each time it is used.
 inline constexpr const char* escape_cost = "escape_cost";
+/// A talk has tampered with the ship's drive: the next time it is asked for, it fails and does harm.
+inline constexpr const char* drive_trapped = "drive.trapped";
 /// How many of the eight places of the engine room are broken.
 inline constexpr const char* panels_broken = "panels_broken";
 /// Set when the places have been mended by a conversation.
