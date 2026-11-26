@@ -12,6 +12,7 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "formats/original/cat.h"
+#include "games/common/campaign/game_internal.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/hyperspeed/briefing_screen.h"
@@ -211,6 +212,29 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_title_screen() {
                            }});
     entries.push_back({"QUIT", true, []() { return ui::screen_action::quit(); }});
     return std::make_unique<screens::title_screen>("HYPERSPEED", std::move(entries));
+}
+
+std::unique_ptr<ui::screen> hyperspeed_game::make_opening() {
+    using common::detail::then_screen;
+    // What the title's animation leads to, then the logos that lead to it.
+    auto title = [this]() -> std::unique_ptr<ui::screen> {
+        auto words = [this]() -> std::unique_ptr<ui::screen> {
+            if (auto briefing = make_briefing()) // (the briefing dissolves into the credits itself)
+                return briefing;
+            return make_credits();
+        };
+        auto animation = make_title_animation();
+        const auto* watched = dynamic_cast<const screens::animation_screen*>(animation.get());
+        if (!watched)
+            return words();
+        return std::make_unique<then_screen>(std::move(animation), [watched, words]() -> std::unique_ptr<ui::screen> {
+            return watched->skipped() ? nullptr : words();
+        });
+    };
+    auto logos = make_intro();
+    if (!logos)
+        return title();
+    return std::make_unique<then_screen>(std::move(logos), title);
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {

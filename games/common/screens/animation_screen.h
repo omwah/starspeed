@@ -30,6 +30,8 @@ public:
     /// How many steps have been taken.
     int steps() const { return steps_; }
     bool finished() const { return finished_; }
+    /// Whether a key ended it.
+    bool skipped() const { return skipped_; }
 
 private:
     std::unique_ptr<animated_scene> scene_;
@@ -37,6 +39,7 @@ private:
     int next_step_ = 0; ///< the tick of the 18.2 Hz clock at which the next step is taken
     int steps_ = 1;     ///< (the first picture is on the screen when it begins)
     bool finished_ = false;
+    bool skipped_ = false;
 };
 
 } // namespace starspeed::games::screens

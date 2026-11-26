@@ -5,6 +5,7 @@
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace starspeed::games::hyperspeed {
 
@@ -81,13 +82,25 @@ void briefing_screen::apply_colours() {
 }
 
 ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
-    if (finished_ || ctx.input.any_pressed()) {
-        finished_ = true;
-        // (A key goes straight on to what follows; the end dissolves into it.)
-        if (assets_.after)
-            if (auto next = assets_.after())
-                return ui::screen_action::replace(std::move(next));
+    if (finished_)
         return ui::screen_action::pop();
+    const bool back = ctx.input.pressed("ui.back");
+    if (back || ctx.input.any_pressed()) {
+        // In the closing animations a key ends the opening (the menu follows, without the credits).
+        if (finale_ || phase_ == phase::change) {
+            finished_ = true;
+            return ui::screen_action::pop();
+        }
+        if (back) {
+            // Escape leaves the words and the ships for the closing animations, from an empty screen.
+            text_.clear();
+            fading_text_.clear();
+            std::fill(shown_.pixels.begin(), shown_.pixels.end(), std::uint8_t{0});
+            leaving_ = 0;
+            phase_ = phase::change;
+        } else {
+            hurry_ = true; // (any other key ends the wait the page or the model is in)
+        }
     }
     ++ticks_;
     // The original counts the time a frame takes on its own clock, which runs a little slower than
@@ -164,6 +177,10 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         break;
     }
     case phase::page_hold:
+        if (std::exchange(hurry_, false)) {
+            begin_stage();
+            break;
+        }
         if (clock_ >= next_step_) {
             next_step_ = clock_ + 2;
             step_animation();
@@ -199,6 +216,8 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         }
         [[fallthrough]];
     case phase::ship_frames:
+        if (std::exchange(hurry_, false)) // (this frame is the model's last)
+            ship_frame_ = std::max(ship_frame_, (big_view_ ? big_view_frames : model_frames) - 1);
         if (clock_ >= next_step_ && ticks_ >= wait_until_) {
             next_step_ = clock_ + 2;
             step_animation();

@@ -16,6 +16,7 @@ animation_screen::animation_screen(std::shared_ptr<const formats::pan_file> pan)
 
 ui::screen_action animation_screen::update(ui::screen_context& ctx) {
     if (finished_ || ctx.input.any_pressed()) {
+        skipped_ = skipped_ || (!finished_ && ctx.input.any_pressed());
         finished_ = true;
         return ui::screen_action::pop();
     }

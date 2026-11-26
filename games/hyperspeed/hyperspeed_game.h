@@ -30,6 +30,9 @@ public:
 
     /// What the game stops at when the opening is over (the real title is not done).
     std::unique_ptr<ui::screen> make_title_screen();
+    /// The opening in its order: the logos, the title's animation, then the briefing and its credits. A key
+    /// during the logos ends them, one during the title's animation ends the whole opening.
+    std::unique_ptr<ui::screen> make_opening();
     /// The first part of the opening: the logos. Null if the pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
     /// The part after the logos: the title's animation. Null if its file is not there.

@@ -351,6 +351,11 @@ the view, and the stars rush past with a sound for about three seconds before th
 the company logos plays through the opening and the menus and stops as a game is started. The ending's sounds
 are numbered from a first one that differs between the games (`game_profile::ending_cue`).
 
+**Keys in the later game's opening** (`hyperspeed_game::make_opening`). A key during the logos ends them. One
+during the title's animation ends the whole opening, and the first menu follows. During the briefing Escape goes
+to the closing animations (the words and ships are left out), any other key ends the wait the page or the model
+is in, and a key during the closing animations goes to the menu without the credits.
+
 ## Flying a kamikaze or a fighter
 
 A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the

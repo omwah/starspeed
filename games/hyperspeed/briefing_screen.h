@@ -126,6 +126,7 @@ private:
     int panel_level_ = 0;  ///< the panel's fade-in level
     int up_ = 16, down_ = 16;      ///< brightness of the page's colour and of the one before it
     bool finished_ = false;
+    bool hurry_ = false;   ///< a key has asked for the wait the page or the model is in to end
     bool colours_loaded_ = false;
     content::palette now_;         ///< the colours as they are now
 };

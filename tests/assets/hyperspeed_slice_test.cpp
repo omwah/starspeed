@@ -97,7 +97,7 @@ TEST(hyperspeed_slice, the_briefing_ends_by_dissolving_into_the_credits) {
     EXPECT_EQ(session.screens().size(), 2u);
 }
 
-TEST(hyperspeed_slice, a_key_in_the_briefing_goes_straight_to_the_credits) {
+TEST(hyperspeed_slice, escape_leaves_the_briefing_for_its_closing_animations_and_a_key_ends_those) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
@@ -111,11 +111,43 @@ TEST(hyperspeed_slice, a_key_in_the_briefing_goes_straight_to_the_credits) {
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
     session.screens().push(game.value()->make_briefing());
+    auto* briefing = session.screens().top();
     for (int i = 0; i < 10; ++i)
         session.tick();
+    session.tap("key:return"); // ends a wait; the briefing goes on
+    EXPECT_EQ(session.screens().top(), briefing);
+    session.tap("key:escape"); // to the closing animations
+    EXPECT_EQ(session.screens().top(), briefing);
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    session.tap("key:return"); // which any key ends: the menu, without the credits
+    EXPECT_EQ(session.screens().size(), 1u);
+    EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr);
+}
+
+TEST(hyperspeed_slice, a_key_during_the_logos_ends_them_and_one_during_the_title_ends_the_opening) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    session.screens().push(game.value()->make_opening());
+    for (int i = 0; i < 10; ++i)
+        session.tick();
+    session.tap("key:return"); // the logos
+    for (int i = 0; i < 10; ++i)
+        session.tick();
+    EXPECT_EQ(session.screens().size(), 2u) << "the title's animation plays";
     session.tap("key:return");
-    EXPECT_NE(dynamic_cast<games::screens::credits_screen*>(session.screens().top()), nullptr);
-    EXPECT_EQ(session.screens().size(), 2u);
+    session.tick();
+    EXPECT_EQ(session.screens().size(), 1u) << "and the menu follows";
 }
 
 TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_follows) {
