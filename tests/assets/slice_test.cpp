@@ -668,10 +668,17 @@ TEST(lightspeed_slice, a_missile_that_hits_whites_out_the_view_for_a_moment_and_
     EXPECT_EQ(at(0, 0), at(300, 100));
     EXPECT_EQ(at(0, 0), at(150, 50));
     const auto flash_colour = at(0, 0);
+    // The mouse's movement in these moments is lost: it does not turn the ship afterwards.
+    const auto heading = fight->world().objects[0].heading;
+    session.feed({input::input_event::kind::pointer, {}, false, 10, 100});
+    session.tick();
+    session.feed({input::input_event::kind::pointer, {}, false, 300, 100});
+    session.tick();
     for (int i = 0; i < 20; ++i)
         session.tick();
     const auto& after = session.draw();
     EXPECT_NE(after.pixels[0], flash_colour) << "the white-out is over";
+    EXPECT_EQ(fight->world().objects[0].heading, heading);
 }
 
 TEST(lightspeed_slice, a_fighter_fires_blasters_in_bursts_the_charge_allows_and_a_kamikaze_has_none) {
@@ -2837,4 +2844,126 @@ TEST(lightspeed_slice, the_drive_key_on_the_system_the_ship_is_at_opens_no_page)
         session.tick();
     EXPECT_EQ(session.screens().size(), depth) << "the original says there is nowhere to go and opens nothing";
     EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+}
+
+// The rules of the flight controls, as they are seen from outside: what a fight does with keys, mouse and joystick.
+TEST(lightspeed_slice, the_flight_controls_keep_their_rules) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_controls_slice_test");
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    const auto key = [&](const char* code, bool down, bool repeat = false) {
+        session.feed({input::input_event::kind::button, code, down, 0, 0, repeat});
+    };
+    const auto ticks = [&](int n) {
+        for (int i = 0; i < n; ++i)
+            ASSERT_TRUE(session.tick());
+    };
+    const auto next_frame = [&] {
+        for (const int at = fight->frames(); fight->frames() == at;)
+            ASSERT_TRUE(session.tick());
+    };
+    const auto me = [&]() -> const games::combat::object& { return fight->world().objects[0]; };
+    // Level, at the middle, with nothing asked.
+    const auto level = [&] {
+        next_frame();
+        session.tap("key:home");
+        next_frame();
+        ASSERT_EQ(me().heading, 0);
+        ASSERT_EQ(me().pitch, 0);
+    };
+    const auto signed_of = [](std::uint16_t angle) { return static_cast<int>(static_cast<std::int16_t>(angle)); };
+
+    while (fight->coming_in())
+        ASSERT_TRUE(session.tick());
+
+    // One steering key a frame: the first one counts, in the same tick or a later one.
+    level();
+    key("key:up", true), key("key:left", true);
+    ticks(1);
+    key("key:up", false), key("key:left", false);
+    ticks(12);
+    const int pitched = signed_of(me().pitch);
+    EXPECT_NE(pitched, 0);
+    EXPECT_EQ(me().heading, 0);
+    level();
+    session.tap("key:up");
+    session.tap("key:left");
+    ticks(12);
+    EXPECT_EQ(signed_of(me().pitch), pitched);
+    EXPECT_EQ(me().heading, 0);
+
+    // With Alt-A up and down are the other way round, and again to put them back.
+    for (const int sign : {-1, 1}) {
+        key("key:left_alt", true);
+        session.tap("key:a");
+        key("key:left_alt", false);
+        level();
+        session.tap("key:up");
+        ticks(12);
+        EXPECT_EQ(signed_of(me().pitch), sign * pitched);
+    }
+
+    // The mouse's second button turns sideways movement into a roll.
+    level();
+    session.feed({input::input_event::kind::pointer, {}, false, 100, 100});
+    next_frame();
+    level();
+    key("mouse:right", true);
+    session.feed({input::input_event::kind::pointer, {}, false, 140, 100});
+    ticks(12);
+    key("mouse:right", false);
+    EXPECT_NE(me().roll, 0);
+    EXPECT_EQ(me().heading, 0);
+
+    // A joystick turns in proportion; the pointer it moves with it does not turn the ship as well.
+    level();
+    session.feed({input::input_event::kind::stick, {}, false, 20, 0});
+    next_frame();
+    next_frame();
+    const int before_stick = signed_of(me().heading);
+    next_frame();
+    const int by_stick = signed_of(me().heading) - before_stick;
+    session.feed({input::input_event::kind::stick, {}, false, 0, 0});
+    EXPECT_NE(by_stick, 0);
+    EXPECT_LE(std::abs(by_stick), 0x90);
+
+    // The throttle: a step up and down, all the way up, and a stop.
+    session.tap("key:_");
+    key("key:left_shift", true);
+    session.tap("key:_");
+    key("key:left_shift", false);
+    EXPECT_EQ(fight->throttle(), 0);
+    session.tap("key:=");
+    EXPECT_EQ(fight->throttle(), 10);
+    session.tap("key:=");
+    EXPECT_EQ(fight->throttle(), std::min<int>(20, me().top_speed));
+    session.tap("key:_");
+    EXPECT_EQ(fight->throttle(), std::min<int>(20, me().top_speed) - 10);
+    key("key:left_shift", true);
+    session.tap("key:=");
+    EXPECT_EQ(fight->throttle(), me().top_speed);
+    session.tap("key:_");
+    key("key:left_shift", false);
+    EXPECT_EQ(fight->throttle(), 0);
+    session.tap("key:+");
+    EXPECT_EQ(fight->throttle(), me().top_speed);
+
+    // Alt-G is the save dialog's key, not the guided missile's.
+    const int missiles = fight->missiles();
+    key("key:left_alt", true);
+    session.tap("key:g");
+    key("key:left_alt", false);
+    EXPECT_EQ(fight->missiles(), missiles);
 }

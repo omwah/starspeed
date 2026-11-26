@@ -222,7 +222,9 @@ void combat_screen::go_to_origin() {
     flown.x = flown.y = flown.z = 0;
     flown.heading = flown.pitch = flown.roll = 0;
     flown.speed = 0;
-    (world_.viewpoint != 0 ? missile_attitude_ : attitude_) = {};
+    auto& look = world_.viewpoint != 0 ? missile_attitude_ : attitude_;
+    look = {};
+    look.orientation = flight::matrix_from_angles(*assets_.math, 0, 0, 0);
     view_stale_ = true;
 }
 
