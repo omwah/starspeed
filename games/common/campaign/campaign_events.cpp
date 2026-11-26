@@ -50,11 +50,10 @@ void campaign::first_cluster_events(int time) {
             vars["time.cicis"] = 0;
         }
     }
-    if (profile_.event_driven_races)
-        if (ext_)
-            ext_->race_events(vars);
-    else
+    if (!profile_.event_driven_races)
         settle_first_cluster(bytes);
+    else if (ext_)
+        ext_->race_events(vars);
 }
 
 // The Athdalde speak of a race: the race of a world not taken, chosen at random (never the races
