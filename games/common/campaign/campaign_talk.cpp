@@ -278,10 +278,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                     player_ship_.restore(std::atoi(action.c_str() + 13));
                 // The components in the hold are spares of the engine room: they follow what became of those.
                 if (action == "ship_renew" || action == "ship_remove_four")
-                    for (const auto p : world_.view<player_tag>())
-                        if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
-                            for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
-                                cargo->goods.components[item] = player_ship_.spares[spare_cell_[item]];
+                    spares_into_hold();
                 sync(false);
                 return nullptr;
             }
@@ -488,6 +485,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
     const auto on_deal = [this](const trade::deal&) {
         auto& vars = world_.get<variables>(ensure_player(world_)).values;
         ++vars["trade.deals"];
+        hold_into_spares();
     };
     // The original's page when the program has it; otherwise the slice's own.
     if (trade_ui_) {
@@ -508,19 +506,9 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
         };
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (engine_ui_)
-            engine = [this, player]() -> std::unique_ptr<ui::screen> {
-                if (!engine_room_)
-                    engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
-                // The components the ship carries are the spares in the engine room: what the table holds
-                // goes in, and what is fitted or taken off comes back out.
-                auto& cargo = world_.get<trade::ship_cargo>(player);
-                for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
-                    player_ship_.spares[spare_cell_[item]] = cargo.goods.components[item];
-                return std::make_unique<screens::engine_room_screen>(engine_room_, player_ship_, [this, player] {
-                    auto& cargo = world_.get<trade::ship_cargo>(player);
-                    for (std::size_t item = 0; item < cargo.goods.components.size(); ++item)
-                        cargo.goods.components[item] = player_ship_.spares[spare_cell_[item]];
-                });
+            engine = [this]() -> std::unique_ptr<ui::screen> {
+                hold_into_spares();
+                return make_engine_room(player_ship_, [this] { spares_into_hold(); });
             };
         return std::make_unique<screens::original_trade_screen>(
             trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
@@ -528,6 +516,29 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
     }
     return std::make_unique<screens::trade_screen>(
         strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
+}
+
+std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& ship,
+                                                       std::function<void()> on_leave) {
+    if (!engine_ui_)
+        return nullptr;
+    if (!engine_room_)
+        engine_room_ = std::make_shared<const screens::engine_room>(*engine_ui_);
+    return std::make_unique<screens::engine_room_screen>(engine_room_, ship, std::move(on_leave));
+}
+
+void campaign::hold_into_spares() {
+    for (const auto p : world_.view<player_tag>())
+        if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
+            for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
+                player_ship_.spares[spare_cell_[item]] = static_cast<std::int16_t>(cargo->goods.components[item]);
+}
+
+void campaign::spares_into_hold() {
+    for (const auto p : world_.view<player_tag>())
+        if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
+            for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
+                cargo->goods.components[item] = player_ship_.spares[spare_cell_[item]];
 }
 
 } // namespace starspeed::games::common

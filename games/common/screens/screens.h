@@ -433,6 +433,10 @@ public:
         /// the store; and what it says when the enemy is still fighting.
         std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
         std::string spindrive_in_fight;
+        /// The engine room over the ship as it is in this cockpit (null: none).
+        std::function<std::unique_ptr<screen>(combat::ship_systems&)> on_engine_room;
+        /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
+        std::shared_ptr<bool> airplane_control;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
@@ -505,6 +509,9 @@ private:
     void leave_missile();
     void next_view();
     void fire_turret();
+    /// The ship's top speed follows what the engines give.
+    void apply_engines();
+    int engines_ = -1; ///< what `apply_engines` last gave
     int view_height() const;
     void shake_screen(render::renderer& r, int pixels);
     void draw_radar(render::renderer& r, int eye, int x0, int y0);

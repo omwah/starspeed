@@ -2471,8 +2471,18 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     session.tap("key:return");
     session.screens().push(game.value()->make_combat(2, 2));
     const auto size = session.screens().size();
-    session.tap("key:e");
+    session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    session.tap("key:s");
+    session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
     EXPECT_EQ(session.screens().size(), size);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    // The ship's top speed is what its engines give.
+    const auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    EXPECT_EQ(fight->world().objects[0].top_speed, fight->ship().power_capacity());
+    // The engine room opens over the cockpit, in a fight as well, and gives the cockpit back.
+    session.tap("key:e");
+    EXPECT_NE(dynamic_cast<games::screens::engine_room_screen*>(session.screens().top()), nullptr);
+    session.tap("key:escape");
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
 }
 

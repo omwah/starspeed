@@ -522,6 +522,7 @@ std::string campaign::emergency_refusal(const combat::ship_systems& ship) const 
 // Out of the fight on the drive: on to the chosen system.
 std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems& ship, int missiles) {
     player_ship_ = ship;
+    spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     begin_journey(journey_.to);
@@ -543,6 +544,7 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(combat::ship_systems& 
         counts->push_back(lost);
     }
     player_ship_ = ship;
+    spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
     const auto to = journey_.to;

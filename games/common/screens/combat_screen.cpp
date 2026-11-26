@@ -177,11 +177,30 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
         world_.objects[0].speed = 10;
         throttle_.target = 10;
     }
+    if (!assets_.airplane_control)
+        assets_.airplane_control = std::make_shared<bool>(false);
+    apply_engines();
     // One of the enemy ships is the target to begin with: the first (the largest).
     choose_next_target();
 }
 
+void combat_screen::apply_engines() {
+    const int power = ship_.power_capacity();
+    if (power == engines_)
+        return;
+    engines_ = power;
+    auto& own = world_.objects[0];
+    own.top_speed = static_cast<std::int16_t>(power);
+    // A ship going faster than that is slowed at once, and the throttle with it while the ship is flown.
+    if (static_cast<std::uint16_t>(own.speed) > static_cast<std::uint16_t>(power)) {
+        own.speed = own.top_speed;
+        if (world_.viewpoint == 0)
+            throttle_.target = own.top_speed;
+    }
+}
+
 void combat_screen::frame() {
+    apply_engines();
     ++frames_;
     view_stale_ = true;
     // The blasters of a craft charge up a little each frame.
@@ -481,6 +500,13 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (in.pressed("flight.status") && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
         if (auto page = assets_.on_status())
             return screen_action::push(std::move(page));
+    if (in.pressed("flight.engine_room") && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
+        world_.viewpoint < 2) {
+        if (auto room = assets_.on_engine_room(ship_)) {
+            palette_.restore(ctx.renderer);
+            return screen_action::push(std::move(room));
+        }
+    }
     if (in.pressed("flight.probe") && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0 &&
         world_.launch_probe() >= 0 && !assets_.probe_launched.empty()) {
         banner_ = assets_.probe_launched;
@@ -581,12 +607,17 @@ screen_action combat_screen::update(screen_context& ctx) {
             add(shift ? rates.roll : rates.yaw, shift ? -key_turn : key_turn);
         flight::space_object engines;
         engines.top_speed = world_.objects[static_cast<std::size_t>(flown)].top_speed;
-        if (in.pressed("flight.throttle_full"))
+        // (With Shift, the keys for a step up and a step down go all the way: full speed, and a stop.)
+        if (in.pressed("flight.throttle_full") || (shift && in.pressed("flight.throttle_up")))
             throttle.full(engines);
-        if (in.pressed("flight.throttle_up"))
+        else if (in.pressed("flight.throttle_up"))
             throttle.faster(engines);
-        if (in.pressed("flight.throttle_down"))
-            throttle.slower();
+        if (in.pressed("flight.throttle_down")) {
+            if (shift)
+                throttle.target = 0;
+            else
+                throttle.slower();
+        }
         if (in.pressed("flight.view_next"))
             next_view();
         if (flown >= 2 && in.pressed("flight.match_speed")) {
@@ -600,6 +631,10 @@ screen_action combat_screen::update(screen_context& ctx) {
         // The mouse turns the ship: one step of turn per pixel it moved.
         add(rates.yaw, in.pointer_dx() * mouse_step);
         add(rates.pitch, -in.pointer_dy() * mouse_step);
+        if (in.down("flight.alt") && in.pressed("flight.airplane"))
+            *assets_.airplane_control = !*assets_.airplane_control;
+        if (*assets_.airplane_control)
+            rates.pitch = static_cast<std::uint16_t>(0 - rates.pitch);
         if (world_.held)
             rates = {}; // (a beam holds what is flown as it is)
         if (rates.yaw || rates.pitch || rates.roll) {

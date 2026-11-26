@@ -276,8 +276,16 @@ private:
     std::optional<screens::trade_page::assets> trade_ui_; ///< the original's trading page, when the program has it
     std::optional<screens::engine_room::assets> engine_ui_; ///< the original's engine room, when the program has it
     std::shared_ptr<const screens::engine_room> engine_room_;
+    /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
+    std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     void load_trade_page(const content::game_content& content);
     void load_engine_room(const content::game_content& content);
+    /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.
+    std::unique_ptr<ui::screen> make_engine_room(combat::ship_systems& ship, std::function<void()> on_leave);
+    /// The components in the hold and the engine room's spares of those items are one thing (in the original,
+    /// the same words): whichever of the two has just changed is copied to the other.
+    void hold_into_spares();
+    void spares_into_hold();
     void load_talk_tables(const content::game_content& content);
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;

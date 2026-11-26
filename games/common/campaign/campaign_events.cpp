@@ -402,6 +402,7 @@ void campaign::visit_home() {
     cargo.missiles = state.missiles;
     hold.pods = state.pods;
     player_ship_.armour() = static_cast<std::int16_t>(state.armour);
+    spares_into_hold();
     vars["time.since_home"] = state.since_home;
 }
 
@@ -448,8 +449,10 @@ bool campaign::bring_pod_home() {
     goods.goods.components = starting_goods_.components;
     world_.get<location>(player).system = home;
     world_.get<variables>(player).values["score.total"] += 2000;
+    hold_into_spares();
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;
+    spares_into_hold();
     return true;
 }
 

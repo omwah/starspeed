@@ -43,9 +43,11 @@
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
+| `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) |
+| `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
-| `flight.throttle_full` | `key:+` | Fight: full throttle |
+| `flight.throttle_full` | `key:+` | Fight: full throttle (also Shift with throttle up) |
 | `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |
-| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down |
-| `flight.radar_out` | `key:.` | Fight: the radar sees twice as far |
-| `flight.radar_in` | `key:,` | Fight: the radar sees half as far |
+| `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) |
+| `flight.radar_out` | `key:.`, `key:x` | Fight: the radar sees twice as far |
+| `flight.radar_in` | `key:,`, `key:z` | Fight: the radar sees half as far |
