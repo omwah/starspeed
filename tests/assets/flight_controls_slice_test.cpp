@@ -92,7 +92,7 @@ TEST(lightspeed_slice, another_control_layer_is_bound_by_the_fights_rules) {
         next_frame();
         const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
         EXPECT_GT(turned, 0);
-        EXPECT_LE(turned, most / 4 + 8);
+        EXPECT_LE(turned, most / 15 + 8);
     }
     wanted->turn = {};
 

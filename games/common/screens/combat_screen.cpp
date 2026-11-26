@@ -205,7 +205,7 @@ void combat_screen::steer() {
         return; // (a beam holds what is flown as it is)
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
                flight::limit_turn(asked, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
-                                  ticks_per_frame));
+                                  timing.rate)); // (what can be turned is by the second: a frame has its share)
 }
 
 void combat_screen::step_detail() {
@@ -284,7 +284,43 @@ void combat_screen::come_out_of_drive() {
     cues_.push_back(0x12);
 }
 
+void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout) {
+    passing_ = passing_frames;
+    passed_key_ = std::move(on_key);
+    passed_by_ = std::move(on_timeout);
+    banner_ = std::move(line);
+    banner_clock_ = 4 * 15;
+    auto& own = world_.objects[0];
+    own.speed = passing_speed;
+    own.top_speed = passing_top_speed;
+    throttle_.target = passing_throttle;
+    target_ = world_.count > 2 ? 2 : -1;
+    cues_.push_back(0x13);
+}
+
+void combat_screen::passing_frame() {
+    ++frames_;
+    view_stale_ = true;
+    if (assets_.cockpit)
+        glow_.step();
+    refresh_lights();
+    if (target_ >= 0)
+        target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+    auto& own = world_.objects[0];
+    flight::space_object ship;
+    ship.speed = own.speed;
+    ship.top_speed = own.top_speed;
+    flight::accelerate(ship, throttle_.target, ticks_per_frame);
+    own.speed = ship.speed;
+    move_stars();
+    --passing_;
+}
+
 void combat_screen::frame() {
+    if (passing_ > 0) {
+        passing_frame();
+        return;
+    }
     if (coming_in_ > 0) {
         // Nothing but the view and the stars move; the last frame leaves the ship standing.
         ++frames_;
@@ -511,6 +547,23 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    if (passing_ > 0) {
+        const bool key = ctx.input.any_pressed();
+        if (!key)
+            run_clock(ctx);
+        if (key || passing_ == 0) {
+            auto& next = key ? passed_key_ : passed_by_;
+            if (!key)
+                ctx.play(0x11);
+            passing_ = 0;
+            palette_.restore(ctx.renderer);
+            if (next)
+                if (auto screen = next())
+                    return screen_action::replace(std::move(screen));
+            return screen_action::pop();
+        }
+        return screen_action::none();
+    }
     if (coming_in_ > 0) {
         run_clock(ctx);
         return screen_action::none();
@@ -793,7 +846,7 @@ void combat_screen::pod_frame() {
     // Three stretches of frames, each with its sound; the last slows the pod. The world stands
     // still (only the stars and the pod's speed go on).
     constexpr int lengths[3] = {3, 7, 3};
-    if (++pod_frames_ < lengths[pod_phase_] * ticks_per_frame)
+    if (++pod_frames_ < lengths[pod_phase_] * timing.rate) // (the stretches are 3, 7 and 3 seconds)
         return;
     pod_frames_ = 0;
     if (++pod_phase_ == 3) {

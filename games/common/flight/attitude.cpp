@@ -152,10 +152,10 @@ asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_t
     return asked;
 }
 
-turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int ticks) {
+turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int per_second) {
     const auto share = [&](int wanted) {
         const int limit = static_cast<std::int16_t>(most);
-        return static_cast<std::uint16_t>(std::clamp(wanted, -limit, limit) / ticks);
+        return static_cast<std::uint16_t>(std::clamp(wanted, -limit, limit) / per_second);
     };
     turn_rates rates;
     rates.yaw = share(asked.yaw);
@@ -164,9 +164,9 @@ turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int ticks) {
     return rates;
 }
 
-turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int per_second, bool roll, bool airplane,
                        const asked_turn& keys, const asked_turn& stick) {
-    return limit_turn(original_asks(dx, dy, roll, airplane, keys, stick), most, ticks);
+    return limit_turn(original_asks(dx, dy, roll, airplane, keys, stick), most, per_second);
 }
 
 void turn(attitude& ship, const flight_math& math, const turn_rates& rates) {

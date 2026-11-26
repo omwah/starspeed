@@ -764,6 +764,11 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (!attacks) {
             // A race that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
+            auto near = make_combat(race, level, false);
+            if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
+                cockpit->pass_by(travel_words(1), announce, [this] { return fly_on(); });
+                return near;
+            }
             return std::make_unique<screens::alert_screen>(
                 travel_words(1), 4 * 70, announce, [this] { return fly_on(); });
         }

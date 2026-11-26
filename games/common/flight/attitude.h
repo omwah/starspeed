@@ -43,15 +43,15 @@ asked_turn stick_asks(int x, int y, bool roll);
 asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_turn& keys = {},
                          const asked_turn& stick = {});
 
-/// What is turned in each of a frame's `ticks` when `asked` of something that can turn `most` in a frame. This is the
-/// rule of the game, whatever asks.
-turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int ticks);
+/// What a frame turns when `asked` of something that can turn `most` in a second, at `per_second` frames a second:
+/// no more than the frame's share. This is the rule of the game, whatever asks.
+turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int per_second);
 
 /// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks
-/// for 0x100 of turn, held to `most` (what the thing flown can turn); a frame gets a share of that for each
-/// of its `ticks`. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round. What `keys`
+/// for 0x100 of turn, held to `most` (what the thing flown can turn in a second); the frame gets one of the
+/// `per_second` shares of that. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round. What `keys`
 /// ask is added before the limit (in the original's 16 bits, so that a sum too large comes round).
-turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
+turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int per_second, bool roll, bool airplane,
                        const asked_turn& keys = {}, const asked_turn& stick = {});
 
 /// Reads heading, pitch and roll back from the ship's matrix.

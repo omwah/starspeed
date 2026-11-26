@@ -1850,7 +1850,8 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         session.tap("key:return");
         let_the_drive_rush(session);
         auto* top = session.screens().top();
-        if (dynamic_cast<games::screens::combat_screen*>(top)) {
+        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(top);
+        if (cockpit && !cockpit->passing()) {
             ++arrived;
             EXPECT_EQ(world.get<games::location>(player).system, far);
             continue;
@@ -1858,8 +1859,10 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         // Met someone on the way: the ship is in space.
         EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
         auto* alert = dynamic_cast<games::screens::alert_screen*>(top);
-        ASSERT_NE(alert, nullptr);
-        if (alert->text().find("ATTACK") == 0 || alert->text().find("PROXIMITY") == 0) {
+        if (auto* passing = dynamic_cast<games::screens::combat_screen*>(top)) {
+            // The other fleet goes by, seen from the cockpit.
+            ASSERT_TRUE(passing->passing());
+            EXPECT_EQ(passing->banner().find("PROXIMITY"), 0u) << passing->banner();
             ++offered;
             session.tap("key:return"); // attack it
             alert = dynamic_cast<games::screens::alert_screen*>(session.screens().top());
@@ -1867,6 +1870,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
             EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
         } else {
             ++attacked;
+            ASSERT_NE(alert, nullptr);
             EXPECT_NE(alert->text().find("ATTACKING"), std::string::npos) << alert->text();
         }
         session.tap("key:return"); // on to the fight
@@ -2499,8 +2503,8 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     for (int i = 0; i < 40; ++i)
         ASSERT_TRUE(session.tick());
     const int turned = std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - heading));
-    EXPECT_GT(turned, 0x100);
-    EXPECT_LE(turned, 0x440); // (two frames' shares at the most: the sweeps may fall in different frames)
+    EXPECT_GT(turned, 0x40);
+    EXPECT_LE(turned, 0x120); // (two frames' shares at the most: the sweeps may fall in different frames)
     // A steering key turns the ship for one frame, however long it is held without repeating.
     const int before_key = fight->world().objects[0].heading;
     session.feed({input::input_event::kind::button, "key:left", true, 0, 0});
@@ -2508,7 +2512,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_TRUE(session.tick());
     const int by_press = static_cast<std::int16_t>(fight->world().objects[0].heading - before_key);
     EXPECT_NE(by_press, 0);
-    EXPECT_LE(std::abs(by_press), 0x220);
+    EXPECT_LE(std::abs(by_press), 0x90); // (a fifteenth of the 0x800 the ship turns in a second)
     for (int i = 0; i < 20; ++i)
         ASSERT_TRUE(session.tick());
     EXPECT_EQ(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key), by_press);

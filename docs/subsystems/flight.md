@@ -32,6 +32,10 @@ a press turns what is flown as fast as it can for one frame. The fight takes one
 then each automatic repeat the system makes while the key is held (as the original reads its keys from the
 keyboard's buffer). What a key asks is added to what the mouse asks before the limit (`original_asks`).
 
+What a ship can turn is counted by the second: each of the fight's frames (15 a second) turns a fifteenth of it at
+the most (`limit_turn`). The escape pod's flight and the sight of a fleet passed on a journey are timed in seconds
+the same way.
+
 The mouse's movement comes from the input layer (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and
 each pixel asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
 the window's edge, where the original reads raw motion.
@@ -48,7 +52,7 @@ What the player wants and what the fight allows are kept apart (`games/common/co
 - A control layer (`flight_controls`) reads the input. In each tick it gives `flight_orders` (the commands, and
   whether the fire is held) and `throttle_orders`; in each game frame it gives the turn asked for (`take_turn`).
 - The fight decides what is allowed: what may be done from the view or in a battle, that the fire has to be let go
-  after the view changes, and that nothing turns further in a frame than it can (`limit_turn`). No layer gets round
+  after the view changes, and that nothing turns further in a frame than its share (`limit_turn`). No layer gets round
   these.
 - `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
   a frame, the mouse summed between frames, the joystick, airplane control.

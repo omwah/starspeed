@@ -475,10 +475,17 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// Makes this cockpit a passing sight of the other fleet, as the drive brings the ship near one that does not
+    /// attack: `line` is up for a few frames while the ship slows and takes no orders. A key leads to `on_key`, and
+    /// the passing of the moment to `on_timeout`.
+    using next_fn = std::function<std::unique_ptr<screen>()>;
+    void pass_by(std::string line, next_fn on_key, next_fn on_timeout);
+    bool passing() const { return passing_ > 0; }
+    static constexpr int passing_frames = 60, passing_speed = 180, passing_throttle = 110, passing_top_speed = 200;
     /// The speed the ship's throttle is set to.
     std::int16_t throttle() const { return throttle_.target; }
     /// The graphics detail: 3 (the most) down to 1.
-    int detail() const { return assets_.detail ? *assets_.detail : 3; }
+    int detail() const { return passing_ > 0 ? 3 : assets_.detail ? *assets_.detail : 3; }
     /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
     static constexpr int coming_in_frames = 40, coming_in_speed = 190;
     static constexpr int coming_in_distance(int frames_left) { return (frames_left - 1) * (0x7FFF / coming_in_frames); }
@@ -570,6 +577,10 @@ private:
     /// Below the most detail the target's display holds one picture until it is drawn afresh.
     std::optional<shown_target> still_target_;
     void step_detail();
+    /// A frame of the other fleet going by: only the ship's speed, the stars and the target's display move.
+    void passing_frame();
+    int passing_ = 0; ///< frames of it left
+    next_fn passed_key_, passed_by_;
     /// Puts what is flown at the middle of space, level and standing.
     void go_to_origin();
     /// What the ship has turned since the last frame, for the stars.
