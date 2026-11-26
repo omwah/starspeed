@@ -314,4 +314,25 @@ void fill_shape(std::uint8_t* origin, int stride, int max_x, int max_y, const be
     }
 }
 
+shown_target show_target(combat::world& world, int target, std::uint16_t spin) {
+    auto& o = world.objects[static_cast<std::size_t>(target)];
+    if (o.state() == 0x8000) {
+        o.cooldown = std::min<std::int16_t>(o.cooldown, 6);
+        o.model = static_cast<std::uint16_t>(o.cooldown + 6);
+    }
+    shown_target shown;
+    shown.model = o.model;
+    // (A carrier, which keeps its side to the eye.)
+    shown.heading = o.category == 6 ? 0x8000 : spin;
+    const auto& math = *world.env().math;
+    const auto reach = w16(o.radius << 2);
+    shown.y = w16(-flight::flight_math::mul(reach, math.sin(0x1000)));
+    shown.z = w16(-flight::flight_math::mul(reach, math.cos(0x1000)));
+    shown.lit = o.flash != 0;
+    if (o.category > 2)
+        for (int bit = 0; bit < 8; ++bit)
+            shown.animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
+    return shown;
+}
+
 } // namespace starspeed::games::screens

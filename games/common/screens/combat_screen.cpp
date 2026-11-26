@@ -747,30 +747,19 @@ void combat_screen::refresh_lights() {
 }
 
 void combat_screen::draw_target_model() {
-    // The chosen target, turning slowly about its middle at four times its size away (a motherhip
-    // keeps its side to us).
     if (target_ < 0)
         return;
-    const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+    const auto shown = show_target(world_, target_, target_spin_);
     const formats::model_catalog& catalog =
-        (o.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
-    const std::size_t object = o.model & 0x7F;
+        (shown.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
+    const std::size_t object = shown.model & 0x7F;
     if (object >= catalog.objects.size() || catalog.objects[object].detail.empty())
         return;
-    const auto& t = *assets_.player.trig;
-    const auto reach = w16(o.radius << 2);
-    const auto& math = *world_.env().math;
-    const auto up = flight::flight_math::mul(reach, math.sin(0x1000));
-    const auto ahead = flight::flight_math::mul(reach, math.cos(0x1000));
-    const std::uint16_t turn = o.category == 6 ? 0x8000 : target_spin_;
-    std::array<std::int16_t, 32> animation{};
-    if (o.category > 2)
-        for (int bit = 0; bit < 8; ++bit)
-            animation[static_cast<std::size_t>(1 + bit)] = (o.light >> bit) & 1;
-    const auto orientation = space3d::object_orientation(t, turn, 0, 0);
-    target_renderer_.set_lit(o.flash != 0);
-    target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, w16(-up),
-                          w16(-ahead), orientation, animation);
+    const auto orientation =
+        space3d::object_orientation(*assets_.player.trig, shown.heading, 0, 0);
+    target_renderer_.set_lit(shown.lit);
+    target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, shown.y,
+                          shown.z, orientation, shown.animation);
 }
 
 void combat_screen::draw_target_hull(render::renderer& r) {

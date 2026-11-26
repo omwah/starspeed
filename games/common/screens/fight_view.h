@@ -63,4 +63,16 @@ beam_shape ray_shape(const combat::world& world, const flight::matrix& camera, i
 /// edge.
 void fill_shape(std::uint8_t* origin, int stride, int max_x, int max_y, const beam_shape& shape);
 
+/// The chosen target as the cockpit's display shows it: turning slowly about its middle, seen
+/// from a slant, at four times its size away.
+struct shown_target {
+    std::uint16_t model = 0;
+    std::uint16_t heading = 0;
+    std::int16_t y = 0, z = 0; ///< where it is drawn, down and away from the display's eye
+    bool lit = false;
+    std::array<std::int16_t, 32> animation{};
+};
+/// `target`, `spin` the turn it has got to. A thing blowing up shows the explosion it has got to.
+shown_target show_target(combat::world& world, int target, std::uint16_t spin);
+
 } // namespace starspeed::games::screens
