@@ -329,6 +329,12 @@ count = 1
 stride = 0x20
 
 [[blob_table]]
+id = "combat.frame_rate"
+offset = 0x82B6
+count = 1
+stride = 0x12
+
+[[blob_table]]
 id = "combat.detail_level"
 offset = 0x82A8
 count = 1

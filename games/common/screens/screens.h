@@ -443,6 +443,7 @@ public:
         /// and what is said of it, before the number.
         std::shared_ptr<int> detail;
         std::string detail_text;
+        std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game
@@ -471,6 +472,8 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
+    /// The speed the ship's throttle is set to.
+    std::int16_t throttle() const { return throttle_.target; }
     /// The graphics detail: 3 (the most) down to 1.
     int detail() const { return assets_.detail ? *assets_.detail : 3; }
     /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
@@ -564,6 +567,8 @@ private:
     /// Below the most detail the target's display holds one picture until it is drawn afresh.
     std::optional<shown_target> still_target_;
     void step_detail();
+    /// Puts what is flown at the middle of space, level and standing.
+    void go_to_origin();
     /// What the ship has turned since the last frame, for the stars.
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false;
@@ -607,6 +612,8 @@ private:
     int mouse_dx_ = 0, mouse_dy_ = 0;
     bool mouse_rolls_ = false; ///< the mouse's second button is held
     flight::asked_turn keys_ask_; ///< by the first steering key pressed or repeated since the last game frame
+    int stick_x_ = 0, stick_y_ = 0; ///< the joystick as last seen, for the next frame
+    bool stick_rolls_ = false;
     bool key_waiting_ = false;    ///< whether there has been one
     void choose_next_target();
     std::string target_text() const;

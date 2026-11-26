@@ -151,3 +151,17 @@ TEST(input_stick, a_stick_moves_the_pointer_each_tick_and_keeps_it_on_the_screen
     in.end_tick();
     EXPECT_EQ(in.pointer_dx(), 0);
 }
+
+TEST(input_stick, the_sticks_share_of_the_pointers_movement_is_known) {
+    starspeed::input::bindings b;
+    starspeed::input::input_state in(b);
+    in.handle({starspeed::input::input_event::kind::stick, "", false, 127, 0});
+    in.end_tick();
+    EXPECT_EQ(in.stick_x(), 127);
+    EXPECT_EQ(in.stick_pointer_dx(), in.pointer_dx());
+    EXPECT_GT(in.pointer_dx(), 0);
+    in.handle({starspeed::input::input_event::kind::stick, "", false, 0, 0});
+    in.end_tick();
+    in.end_tick();
+    EXPECT_EQ(in.stick_pointer_dx(), 0);
+}

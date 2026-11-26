@@ -47,9 +47,11 @@
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
 | `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
 | `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) |
+| `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning |
+| `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
 | `flight.throttle_full` | `key:+` | Fight: full throttle (also Shift with throttle up) |
 | `flight.throttle_up` | `key:=`, `key:keypad_+` | Fight: throttle up |
 | `flight.throttle_down` | `key:_`, `key:keypad__` | Fight: throttle down (with Shift: stop) |
 | `flight.radar_out` | `key:.`, `key:x` | Fight: the radar sees twice as far |
-| `flight.radar_in` | `key:,`, `key:z` | Fight: the radar sees half as far |
+| `flight.radar_in` | `key:,`, `key:z` | Fight: the radar sees half as far; Z with Alt held shows ten times the frames in a second (from the ship) |

@@ -89,13 +89,14 @@ void input_state::end_tick() {
     repeated_.clear();
     pressed_codes_.clear();
     dx_ = dy_ = 0;
+    stick_dx_ = stick_dy_ = 0;
     any_pressed_ = false;
     // A stick moves the pointer a step each tick (the next tick sees it as a move of the pointer).
     const int sx = stick_step(stick_x_), sy = stick_step(stick_y_);
     if (sx != 0 || sy != 0) {
         const int nx = std::clamp(x_ + sx, 0, 319), ny = std::clamp(y_ + sy, 0, 199);
-        dx_ = nx - x_;
-        dy_ = ny - y_;
+        stick_dx_ = dx_ = nx - x_;
+        stick_dy_ = dy_ = ny - y_;
         x_ = raw_x_ = nx;
         y_ = raw_y_ = ny;
         seen_pointer_ = true;

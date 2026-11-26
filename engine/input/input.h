@@ -80,6 +80,11 @@ public:
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
     int pointer_dx() const { return dx_; }
     int pointer_dy() const { return dy_; }
+    /// How far a joystick is pushed (a signed byte each way), and how much of the pointer's movement it made.
+    int stick_x() const { return stick_x_; }
+    int stick_y() const { return stick_y_; }
+    int stick_pointer_dx() const { return stick_dx_; }
+    int stick_pointer_dy() const { return stick_dy_; }
     // (A stick pushed over moves the pointer by `stick_step` at the end of each tick, inside the 320 by 200 screen.)
 
 private:
@@ -92,6 +97,7 @@ private:
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
     int raw_x_ = 0, raw_y_ = 0; ///< where the device last said the pointer is
     int stick_x_ = 0, stick_y_ = 0;
+    int stick_dx_ = 0, stick_dy_ = 0; ///< the part of this tick's pointer movement that a stick made
     bool seen_pointer_ = false;
     bool any_pressed_ = false;
 };

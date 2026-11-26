@@ -33,12 +33,16 @@ enum class steering_key { up, down, left, right };
 /// down pitch, left and right yaw, or roll with `shift`.
 asked_turn key_asks(steering_key key, bool shift);
 
+/// What a joystick pushed to (x, y), each a signed byte (right and down positive), asks of the ship in a frame: nothing
+/// within 16 of the middle, then in proportion. With `roll` its sideways motion rolls instead of turning.
+asked_turn stick_asks(int x, int y, bool roll);
+
 /// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks
 /// for 0x100 of turn, held to `most` (what the thing flown can turn); a frame gets a share of that for each
 /// of its `ticks`. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round. What `keys`
 /// ask is added before the limit (in the original's 16 bits, so that a sum too large comes round).
 turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
-                       const asked_turn& keys = {});
+                       const asked_turn& keys = {}, const asked_turn& stick = {});
 
 /// Reads heading, pitch and roll back from the ship's matrix.
 void read_angles(attitude& ship, const flight_math& math);

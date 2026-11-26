@@ -206,7 +206,8 @@ void combat_screen::steer_by_mouse() {
         return; // (a beam holds what is flown as it is)
     turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
                flight::mouse_turns(dx, dy, world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate,
-                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control, keys));
+                                   ticks_per_frame, mouse_rolls_, *assets_.airplane_control, keys,
+                                   flight::stick_asks(stick_x_, stick_y_, stick_rolls_)));
 }
 
 void combat_screen::step_detail() {
@@ -214,6 +215,15 @@ void combat_screen::step_detail() {
     still_target_.reset();
     banner_ = assets_.detail_text + std::to_string(*assets_.detail);
     banner_clock_ = 3 * 15;
+}
+
+void combat_screen::go_to_origin() {
+    auto& flown = world_.objects[static_cast<std::size_t>(world_.viewpoint)];
+    flown.x = flown.y = flown.z = 0;
+    flown.heading = flown.pitch = flown.roll = 0;
+    flown.speed = 0;
+    (world_.viewpoint != 0 ? missile_attitude_ : attitude_) = {};
+    view_stale_ = true;
 }
 
 bool combat_screen::drive_trap_springs() {
@@ -695,11 +705,21 @@ screen_action combat_screen::update(screen_context& ctx) {
         flight::space_object engines;
         engines.top_speed = world_.objects[static_cast<std::size_t>(flown)].top_speed;
         // (With Shift, the keys for a step up and a step down go all the way: full speed, and a stop.)
-        if (in.pressed("flight.throttle_full") || (shift && in.pressed("flight.throttle_up")))
+        // A throttle key held works again with each automatic repeat, one key a frame like the steering keys.
+        const auto struck = [&](const char* action) {
+            if (in.pressed(action))
+                return true;
+            if (key_waiting_ || !in.repeated(action))
+                return false;
+            key_waiting_ = true;
+            return true;
+        };
+        const bool full = struck("flight.throttle_full"), up = struck("flight.throttle_up");
+        if (full || (shift && up))
             throttle.full(engines);
-        else if (in.pressed("flight.throttle_up"))
+        else if (up)
             throttle.faster(engines);
-        if (in.pressed("flight.throttle_down")) {
+        if (struck("flight.throttle_down")) {
             if (shift)
                 throttle.target = 0;
             else
@@ -716,9 +736,15 @@ screen_action combat_screen::update(screen_context& ctx) {
         if (flown >= 2 && in.pressed("flight.missile_return") && world_.give_up(flown))
             ++missiles_;
         // The mouse turns the ship at the next game frame (see `steer_by_mouse`).
-        mouse_dx_ += in.pointer_dx();
-        mouse_dy_ += in.pointer_dy();
+        // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
+        mouse_dx_ += in.pointer_dx() - in.stick_pointer_dx();
+        mouse_dy_ += in.pointer_dy() - in.stick_pointer_dy();
         mouse_rolls_ = in.down("flight.mouse_roll");
+        stick_x_ = in.stick_x();
+        stick_y_ = in.stick_y();
+        stick_rolls_ = in.down("flight.stick_roll");
+        if (in.pressed("flight.origin"))
+            go_to_origin();
         if (in.down("flight.alt") && in.pressed("flight.detail"))
             step_detail();
         if (in.down("flight.alt") && in.pressed("flight.airplane"))
@@ -767,8 +793,14 @@ screen_action combat_screen::update(screen_context& ctx) {
             choose_next_target();
         if (in.pressed("flight.radar_out"))
             radar_.zoom_out();
-        if (in.pressed("flight.radar_in"))
-            radar_.zoom_in();
+        if (in.pressed("flight.radar_in")) {
+            if (!in.down("flight.alt"))
+                radar_.zoom_in();
+            else if (flown == 0) {
+                banner_ = assets_.frame_rate_text + std::to_string(600 / ticks_per_frame);
+                banner_clock_ = 3 * 15;
+            }
+        }
         // (The weapons are only launched from the ship, one for each press of the key: the original
         // takes its keys from the keyboard's buffer and has no wait of its own, only the cap on
         // how many are in flight.)

@@ -36,6 +36,11 @@ The mouse's movement comes from the input layer (`pointer_dx`, `pointer_dy`, in 
 each pixel asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
 the window's edge, where the original reads raw motion.
 
+A joystick (a gamepad's left stick) asks in proportion once it is more than 16 of 127 from the middle
+(`stick_asks`), for each turn the mouse says nothing about; holding the left shoulder makes its sideways motion roll.
+The throttle keys work again with each repeat as well. Home puts what is flown at the middle of space, level and
+standing, and Alt-Z shows ten times the frames in a second.
+
 ## Not done yet
 
 - Objects other than the player's ship are drawn where they are but do not move or fly themselves

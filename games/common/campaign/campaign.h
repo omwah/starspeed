@@ -287,6 +287,7 @@ private:
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;
+    std::string frame_rate_text_;
     void load_trade_page(const content::game_content& content);
     void load_engine_room(const content::game_content& content);
     /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.

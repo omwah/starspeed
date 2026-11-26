@@ -2510,6 +2510,28 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         ASSERT_TRUE(session.tick());
     EXPECT_GT(std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before_key)), std::abs(by_press));
     session.feed({input::input_event::kind::button, "key:left", false, 0, 0});
+    // A throttle key held goes on working as it repeats, and Home puts the ship back at the middle, standing.
+    {
+        session.tap("key:_");
+        session.feed({input::input_event::kind::button, "key:=", true, 0, 0});
+        ASSERT_TRUE(session.tick());
+        const auto once = fight->throttle();
+        for (int i = 0; i < 8; ++i)
+            ASSERT_TRUE(session.tick());
+        EXPECT_EQ(fight->throttle(), once) << "held without repeating";
+        session.feed({input::input_event::kind::button, "key:=", true, 0, 0, true});
+        ASSERT_TRUE(session.tick());
+        EXPECT_GT(fight->throttle(), once);
+        session.feed({input::input_event::kind::button, "key:=", false, 0, 0});
+        session.tap("key:home");
+        EXPECT_EQ(fight->world().objects[0].speed, 0);
+        EXPECT_EQ(fight->world().objects[0].x, 0);
+    }
+    // Alt-Z says ten times the frames in a second.
+    session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    session.tap("key:z");
+    session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+    EXPECT_EQ(fight->banner(), "(a line of the game) = 150");
     // Alt-D steps the graphics detail down, and round again to the most.
     for (const int want : {2, 1, 3}) {
         session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});

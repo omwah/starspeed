@@ -127,8 +127,19 @@ asked_turn key_asks(steering_key key, bool shift) {
     return {};
 }
 
+asked_turn stick_asks(int x, int y, bool roll) {
+    const auto live = [](int v) { return v < 0 ? std::min(v + 16, 0) : std::max(v - 16, 0); };
+    asked_turn asked;
+    asked.pitch = live(y) * -0x80;
+    if (roll)
+        asked.roll = live(x) * -0x80;
+    else
+        asked.yaw = live(x) * 0x80;
+    return asked;
+}
+
 turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll, bool airplane,
-                       const asked_turn& keys) {
+                       const asked_turn& keys, const asked_turn& stick) {
     const auto steps = [](int moved) { return std::clamp(moved, -127, 127) * 0x100; };
     const auto share = [&](int sum, bool turned_round) {
         auto asked = static_cast<std::int16_t>(sum);
@@ -138,9 +149,11 @@ turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int ticks, bool roll,
             std::clamp<int>(asked, -static_cast<std::int16_t>(most), static_cast<std::int16_t>(most)) / ticks);
     };
     turn_rates rates;
-    rates.yaw = share((roll ? 0 : steps(dx)) + keys.yaw, false);
-    rates.roll = share((roll ? steps(-dx) : 0) + keys.roll, false);
-    rates.pitch = share(steps(-dy) + keys.pitch, airplane);
+    // (The joystick speaks for a turn the mouse says nothing about; the keys add to either.)
+    const auto either = [](int mouse, int joystick) { return mouse != 0 ? mouse : joystick; };
+    rates.yaw = share(either(roll ? 0 : steps(dx), stick.yaw) + keys.yaw, false);
+    rates.roll = share(either(roll ? steps(-dx) : 0, stick.roll) + keys.roll, false);
+    rates.pitch = share(either(steps(-dy), stick.pitch) + keys.pitch, airplane);
     return rates;
 }
 

@@ -308,3 +308,14 @@ TEST(palette_blink, a_shake_moves_the_picture_for_as_many_ticks_as_it_was_given)
     b.step();
     EXPECT_EQ(b.scroll(), 0);
 }
+
+TEST(attitude, a_joystick_asks_in_proportion_outside_its_middle) {
+    using namespace starspeed::games::flight;
+    EXPECT_EQ(stick_asks(16, -16, false).yaw, 0);
+    EXPECT_EQ(stick_asks(16, -16, false).pitch, 0);
+    EXPECT_EQ(stick_asks(18, 0, false).yaw, 0x100);
+    EXPECT_EQ(stick_asks(-18, 20, false).yaw, -0x100);
+    EXPECT_EQ(stick_asks(0, 20, false).pitch, -0x200);
+    EXPECT_EQ(stick_asks(18, 0, true).roll, -0x100);
+    EXPECT_EQ(stick_asks(18, 0, true).yaw, 0);
+}
