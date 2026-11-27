@@ -12,6 +12,7 @@
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/dissolve_into.h"
 #include "games/common/session.h"
+#include "games/hyperspeed/briefing_screen.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_ending.h"
 #include "games/hyperspeed/hyperspeed_events.h"
@@ -123,6 +124,60 @@ TEST(hyperspeed_slice, escape_leaves_the_briefing_for_its_closing_animations_and
     session.tap("key:return"); // and any key ends those; the menu follows, without the credits
     EXPECT_EQ(session.screens().size(), 1u);
     EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr);
+}
+
+// A key that cuts a page of words short does not leave the two officers behind the ships.
+TEST(hyperspeed_slice, a_key_on_the_page_before_the_ships_still_takes_the_officers_away) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+
+    // A strip at the left edge, where the officers' portrait is and no ship or caption is drawn.
+    const auto strip = [](const games::hyperspeed::briefing_screen& b) {
+        std::vector<std::uint8_t> out;
+        for (int y = 8; y < 80; ++y)
+            for (int x = 8; x < 22; ++x)
+                out.push_back(b.image().pixels[static_cast<std::size_t>(y * 320 + x)]);
+        return out;
+    };
+    constexpr int last_page_before_ships = 4;
+    const auto run = [&](bool keys) {
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_options_menu());
+        session.screens().push(game.value()->make_briefing());
+        auto* b = dynamic_cast<games::hyperspeed::briefing_screen*>(session.screens().top());
+        std::vector<std::uint8_t> portrait, now;
+        for (int i = 0; i < 40000; ++i) {
+            if (keys && i % 30 == 29 && portrait.empty())
+                session.tap("key:return");
+            else
+                session.tick();
+            if (b->page() != last_page_before_ships)
+                continue;
+            if (portrait.empty()) {
+                portrait = strip(*b);
+                if (keys)
+                    session.tap("key:return"); // cuts this page short as it comes up
+            } else if (strip(*b) != portrait) {
+                break; // the picture behind has changed: the officers are going, or a ship page is up
+            }
+        }
+        for (int i = 0; i < 200; ++i) // into the first ship page
+            session.tick();
+        now = strip(*b);
+        return std::pair{portrait, now};
+    };
+    const auto [portrait, left_alone] = run(false);
+    const auto [hurried_portrait, hurried] = run(true);
+    ASSERT_NE(left_alone, portrait);
+    EXPECT_EQ(hurried_portrait, portrait);
+    EXPECT_EQ(hurried, left_alone);
 }
 
 TEST(hyperspeed_slice, a_key_during_the_logos_ends_them_and_one_during_the_title_ends_the_opening) {

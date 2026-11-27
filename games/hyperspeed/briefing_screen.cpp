@@ -16,6 +16,7 @@ constexpr int panel_colours[4] = {213, 214, 215, 216};
 constexpr int text_x = 195, text_y_top = 10, text_y_bottom = 98, line_step = 7;
 constexpr int briefing_end_effect = 74; ///< the sound effect the briefing starts as it ends
 constexpr int change_ticks = 4; ///< sim ticks from the colours being replaced to the next animation loading
+constexpr int finish_step = briefing_screen::page_steps - 6; ///< the step of a page at which it is finishing
 constexpr int model_frames = 100, big_view_frames = 120, pause_ticks = 15, steps_between = 4;
 /// The windows of a ship page: where, and from which side each looks (camera tilt, turn of the model).
 struct window {
@@ -177,17 +178,17 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         break;
     }
     case phase::page_hold:
-        if (std::exchange(hurry_, false)) {
-            begin_stage();
-            break;
-        }
+        // A key ends the hold, not the steps after it: the commander is still told to have finished, which
+        // is what takes the picture behind him away before the ships.
+        if (hold_ < finish_step && std::exchange(hurry_, false))
+            hold_ = finish_step;
         if (clock_ >= next_step_) {
             next_step_ = clock_ + 2;
             step_animation();
             shown_ = scene_->image();
             // A few steps before the page ends the game tells the animation (variable one) that
             // the commander has finished speaking.
-            if (hold_ == page_steps - 6)
+            if (hold_ == finish_step)
                 scene_->set_variable(1, 1);
             if (++hold_ >= page_steps)
                 begin_stage();
