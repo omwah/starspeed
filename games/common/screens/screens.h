@@ -682,7 +682,9 @@ private:
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
     int blaster_clock_ = 0;        ///< ticks until a craft's blasters may fire again
-    bool fire_ready_ = false;      ///< the fire key was let go since the view changed
+    bool fire_ready_ = false;      ///< the fire key was let go since the view changed or a page closed
+    /// Puts a page over the cockpit.
+    ui::screen_action open_over(std::unique_ptr<ui::screen> page);
     /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};

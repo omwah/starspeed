@@ -727,19 +727,19 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_ = assets_.no_save_in_battle;
             banner_clock_ = banner_seconds * 15;
         } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_)) {
-            return screen_action::push(std::move(dialog));
+            return open_over(std::move(dialog));
         }
     }
     if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)
         if (auto page = assets_.on_status())
-            return screen_action::push(std::move(page));
+            return open_over(std::move(page));
     if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
         world_.viewpoint < 2) {
         if (auto room = assets_.on_engine_room(ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(0x16);
             back_from_room_ = true;
-            return screen_action::push(std::move(room));
+            return open_over(std::move(room));
         }
     }
     if (asked.probe && !practice_ && pod_phase_ < 0 && world_.viewpoint == 0 &&
@@ -796,7 +796,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(*loaded_));
     }
     if (probe_chart_)
-        return screen_action::push(std::move(probe_chart_));
+        return open_over(std::move(probe_chart_));
     if (probe_next_) {
         palette_.restore(ctx.renderer);
         if (assets_.on_end)
@@ -807,7 +807,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         auto nav = assets_.on_navigate(ship_, world_.phase == 2);
         departure_ = nav.departure;
         if (nav.chart)
-            return screen_action::push(std::move(nav.chart));
+            return open_over(std::move(nav.chart));
     }
     if (over_) {
         palette_.restore(ctx.renderer);
@@ -1218,6 +1218,12 @@ void combat_screen::next_view() {
 int combat_screen::view_height() const {
     // The turret sees over the whole screen; a craft over the top part with its instruments below.
     return world_.viewpoint == 1 ? screen_h : missile_view_h;
+}
+
+screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
+    // A key still down as the page closes (Enter, which is also fire) must not be a shot.
+    fire_ready_ = false;
+    return screen_action::push(std::move(page));
 }
 
 void combat_screen::fire_turret() {

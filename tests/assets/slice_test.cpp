@@ -2628,6 +2628,46 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
 }
 
+// A fire key still held as a page over the cockpit closes (Enter after a saved game's name) is not a shot.
+TEST(lightspeed_slice, a_fire_key_held_while_a_page_over_the_cockpit_closes_does_not_fire) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_held_fire_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    struct shots final : audio::sound_driver {
+        int main_gun = 0;
+        void play(int effect, int) override { main_gun += effect == 6; }
+        void stop() override {}
+        void tick() override {}
+    } heard;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&heard);
+    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_combat(2, 2));
+    for (int i = 0; i < 40; ++i)
+        session.tick();
+    session.tap("key:e");
+    ASSERT_NE(dynamic_cast<games::screens::engine_room_screen*>(session.screens().top()), nullptr);
+    session.feed({input::input_event::kind::button, "key:return", true, 0, 0});
+    session.tick();
+    session.tap("key:escape");
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    for (int i = 0; i < 60; ++i)
+        session.tick();
+    EXPECT_EQ(heard.main_gun, 0) << "held since the page: not a shot";
+    session.feed({input::input_event::kind::button, "key:return", false, 0, 0});
+    session.tick();
+    session.feed({input::input_event::kind::button, "key:return", true, 0, 0});
+    for (int i = 0; i < 60; ++i)
+        session.tick();
+    EXPECT_GT(heard.main_gun, 0) << "pressed again: it fires";
+}
+
 TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_time_it_takes) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
