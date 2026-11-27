@@ -523,6 +523,7 @@ TEST(bin, finds_text_runs) {
 // ------------------------------------------------------------------ cluster
 
 #include "formats/original/cluster.h"
+#include "formats/original/text_list.h"
 
 namespace {
 content::cluster sample_cluster() {
@@ -847,4 +848,19 @@ TEST(sav, rejects_what_is_not_a_saved_game) {
     file.pop_back();
     file.pop_back();
     EXPECT_EQ(formats::parse_sav(file).error().code, errc::bad_format); // cut short
+}
+
+TEST(text_list, reads_the_texts_in_order) {
+    const bytes file{2, 0, 3, 0, 0, 0, 6, 0, 'a', 'b', 0, 'c', 'd', 0};
+    auto texts = formats::parse_text_list(file);
+    ASSERT_TRUE(texts) << texts.error().message;
+    EXPECT_EQ(*texts, (std::vector<std::string>{"cd", "ab"}));
+}
+
+TEST(text_list, refuses_a_file_of_another_shape) {
+    EXPECT_FALSE(formats::parse_text_list({}));
+    EXPECT_FALSE(formats::parse_text_list(bytes{0, 0, 0, 0}));
+    EXPECT_FALSE(formats::parse_text_list(bytes{1, 0, 9, 0, 2, 0, 'a', 0}));    // offset outside
+    EXPECT_FALSE(formats::parse_text_list(bytes{1, 0, 0, 0, 9, 0, 'a', 0}));    // truncated
+    EXPECT_FALSE(formats::parse_text_list(bytes{1, 0, 0, 0, 2, 0, 'a', 0, 'b', 'c'})); // too long
 }

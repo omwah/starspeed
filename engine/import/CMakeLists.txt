@@ -4,7 +4,7 @@ starspeed_embed_manifests(${CMAKE_CURRENT_BINARY_DIR}/embedded_manifests.cpp
   hyperspeed-1991=${PROJECT_SOURCE_DIR}/games/hyperspeed/manifest.toml
   hyperspeed-gog=${PROJECT_SOURCE_DIR}/games/hyperspeed/manifest.toml)
 
-add_library(starspeed_import STATIC detect.cpp manifest.cpp exporter.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_manifests.cpp)
+add_library(starspeed_import STATIC detect.cpp manifest.cpp exporter.cpp export_text.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_manifests.cpp)
 add_library(starspeed::import ALIAS starspeed_import)
 target_include_directories(starspeed_import PUBLIC ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(starspeed_import PUBLIC starspeed::core starspeed::vfs starspeed::formats starspeed::content

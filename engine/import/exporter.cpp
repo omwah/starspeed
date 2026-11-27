@@ -7,12 +7,12 @@
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "import/exporter_internal.h"
 #include "import/manifest.h"
 
 #include <filesystem>
 #include <fstream>
 #include <sstream>
-#include <toml++/toml.hpp>
 
 namespace starspeed::import {
 
@@ -32,7 +32,7 @@ core::result<void> directory_writer::write(const std::string& path, core::byte_v
     return {};
 }
 
-namespace {
+namespace detail {
 
 std::string stem(const std::string& path) {
     const auto slash = path.rfind('/');
@@ -40,40 +40,75 @@ std::string stem(const std::string& path) {
     return name.substr(0, name.rfind('.'));
 }
 
+std::string to_utf8(std::string_view bytes) {
+    std::string out;
+    for (const char c : bytes) {
+        const auto b = static_cast<std::uint8_t>(c);
+        if (b < 0x80) {
+            out += c;
+        } else {
+            out += static_cast<char>(0xC0 | b >> 6);
+            out += static_cast<char>(0x80 | (b & 0x3F));
+        }
+    }
+    return out;
+}
+
+std::string to_lines(std::string_view bytes) {
+    std::string out;
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        if (bytes[i] != '\r')
+            out += bytes[i];
+        else if (i + 1 >= bytes.size() || bytes[i + 1] != '\n')
+            out += '\n';
+    }
+    return to_utf8(out);
+}
+
+void exporter::put(const std::string& path, core::byte_view data) {
+    if (auto r = out.write(path, data))
+        report.written.push_back(path);
+    else
+        report.skipped.push_back(path + ": " + r.error().message);
+}
+
+void exporter::put_text(const std::string& path, std::string_view text) {
+    put(path, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
+}
+
+void exporter::put_toml(const std::string& path, const toml::table& t, std::string_view comment) {
+    std::ostringstream s;
+    for (std::size_t from = 0; from < comment.size();) {
+        const auto to = std::min(comment.find('\n', from), comment.size());
+        s << "# " << comment.substr(from, to - from) << '\n';
+        from = to + 1;
+    }
+    s << t << '\n';
+    put_text(path, s.str());
+}
+
+void exporter::skip(const std::string& file, const std::string& why) {
+    report.skipped.push_back(file + ": " + why);
+}
+
+} // namespace detail
+
+namespace {
+
+using detail::stem;
+
 std::string extension(const std::string& path) {
     const auto dot = path.rfind('.');
     return dot == std::string::npos ? "" : path.substr(dot);
 }
 
-std::string to_text(const toml::table& t) {
-    std::ostringstream s;
-    s << t;
-    return s.str();
-}
-
-struct exporter {
-    const vfs::vfs& game;
-    pack_writer& out;
-    export_report report;
-
-    void put(const std::string& path, core::byte_view data) {
-        if (auto r = out.write(path, data))
-            report.written.push_back(path);
-        else
-            report.skipped.push_back(path + ": " + r.error().message);
-    }
-    void put_text(const std::string& path, const std::string& text) {
-        put(path, {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()});
-    }
+struct file_exporter : detail::exporter {
     void put_png(const std::string& path, const content::image& img) {
         auto png = formats::encode_png(img);
         if (png)
             put(path, *png);
         else
             report.skipped.push_back(path + ": " + png.error().message);
-    }
-    void skip(const std::string& file, const std::string& why) {
-        report.skipped.push_back(file + ": " + why);
     }
 
     void picture(const std::string& file, core::byte_view data) {
@@ -106,7 +141,7 @@ struct exporter {
         for (std::size_t i = 0; i < pan->sprites.size(); ++i)
             depth.push_back(pan->sprite_four_bit[i] ? 4 : 8);
         t.insert("sprite_bits", std::move(depth));
-        put_text(dir + "pan.toml", to_text(t));
+        put_toml(dir + "pan.toml", t);
         put(dir + "control.bin", pan->control);
 
         auto with_palette = [&](content::image img) {
@@ -166,7 +201,7 @@ struct exporter {
             for (auto w : f.widths)
                 widths.push_back(static_cast<int>(w));
             t.insert("widths", std::move(widths));
-            put_text(base + ".toml", to_text(t));
+            put_toml(base + ".toml", t);
         }
     }
 
@@ -207,7 +242,7 @@ struct exporter {
                 list.push_back(content->strings.get(a.id + "." + std::to_string(i)));
             strings.insert(a.id, std::move(list));
         }
-        put_text("text/strings.toml", to_text(strings));
+        put_toml("text/strings.toml", strings);
         for (const auto& [id, table] : content->tables) {
             toml::array rows;
             for (const auto& row : table.rows) {
@@ -222,7 +257,7 @@ struct exporter {
             }
             toml::table t;
             t.insert("rows", std::move(rows));
-            put_text("tables/" + id + ".toml", to_text(t));
+            put_toml("tables/" + id + ".toml", t);
         }
     }
 };
@@ -230,8 +265,8 @@ struct exporter {
 } // namespace
 
 core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
-                                        pack_writer& out) {
-    exporter ex{game, out, {}};
+                                        pack_writer& out, const export_options& options) {
+    file_exporter ex{{game, out, {}}};
     for (const auto& path : game.list()) {
         const std::string ext = extension(path);
         auto data = game.read(path);
@@ -254,18 +289,20 @@ core::result<export_report> export_pack(const vfs::vfs& game, const detection& b
         else if (ext == ".cat")
             ex.catalog(path, *data);
         else if (ext == ".bin")
-            ex.skip(path, "dialogue data is not converted yet");
+            ex.data_file(path, *data);
         else if (ext == ".lt" || ext == ".rol" || ext == ".bnk")
             ex.skip(path, "sound data is not converted yet");
     }
     ex.program_text(build);
+    for (const auto& file : options.files)
+        ex.put_text(file.path, file.text);
 
     toml::table pack;
     pack.insert("generator", "starspeed-import");
     pack.insert("source_build", build.build->id);
     pack.insert("files_written", static_cast<int>(ex.report.written.size()));
     pack.insert("files_skipped", static_cast<int>(ex.report.skipped.size()));
-    ex.put_text("pack.toml", to_text(pack));
+    ex.put_toml("pack.toml", pack);
     return ex.report;
 }
 

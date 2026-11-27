@@ -1,8 +1,11 @@
 #include "fixtures/builders.h"
 #include "formats/modern/png.h"
+#include "formats/original/cluster.h"
 #include "import/exporter.h"
+#include "import/port_files.h"
 
 #include <gtest/gtest.h>
+#include <toml++/toml.hpp>
 
 using namespace starspeed;
 using namespace starspeed::fixtures;
@@ -141,6 +144,46 @@ TEST(png, rejects_bad_images) {
 }
 
 namespace {
+/// Two nodes over five texts: node 0 says the first and offers a list line and a button; node 1
+/// says nothing and offers one button. The last text is no node's.
+bytes make_dialogue() {
+    const bytes pool = [] {
+        bytes p;
+        for (const char* text : {"Well\rmet.", "ASK", "LEAVE", "BYE", "spare\r\nline"})
+            put_text(p, text), p.push_back(0);
+        return p;
+    }();
+    // Where the texts begin: 0, 10, 14, 20, 24.
+    bytes f;
+    put16(f, 2);
+    for (const int w : {10, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 14, 0xFFFF, 0, 1, 1})
+        put16(f, static_cast<std::uint32_t>(w));
+    for (const int w : {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 20, 0xFFFF, 0xFFFF, 0, 1})
+        put16(f, static_cast<std::uint32_t>(w));
+    put16(f, static_cast<std::uint32_t>(pool.size() - 1)); // the last terminator follows the pool
+    f.insert(f.end(), pool.begin(), pool.end());
+    return f;
+}
+
+bytes make_text_list() {
+    bytes f;
+    for (const int w : {2, 0, 4, 7})
+        put16(f, static_cast<std::uint32_t>(w));
+    put_text(f, "One"), f.push_back(0), put_text(f, "Two"), f.push_back(0);
+    return f;
+}
+
+bytes make_clusters() {
+    content::cluster c;
+    c.systems.resize(2);
+    c.systems[1].name = "Second";
+    c.systems[1].x = -5;
+    c.systems[1].race = 4;
+    return formats::write_cluster(c);
+}
+
+std::string text_of(const core::byte_vector& b) { return {b.begin(), b.end()}; }
+
 vfs::vfs make_game() {
     auto mem = std::make_unique<vfs::memory_source>();
     mem->add("BACK.PIC", make_pic(8, 4, bytes(32, 3)));
@@ -156,6 +199,9 @@ vfs::vfs make_game() {
     mem->add("PAL.CAT", make_cat());
     mem->add("SHIP.ZDT", make_packed_file(bytes(300, 4)));
     mem->add("SPEECH.BIN", "Hello there, traveller");
+    mem->add("TALK1.BIN", make_dialogue());
+    mem->add("WORDS.BIN", make_text_list());
+    mem->add("STARS.BIN", make_clusters());
     mem->add("SOUND.LT", "x");
     mem->add("EMPTY.PIC", bytes{});
     mem->add("BROKEN.PIC", bytes{'M', '0', 2, 0, 5, 1});
@@ -203,7 +249,7 @@ TEST(export_pack, converts_each_kind_of_file) {
         }
         return false;
     };
-    EXPECT_TRUE(skipped_with("speech.bin: dialogue"));
+    EXPECT_TRUE(skipped_with("speech.bin: not a cluster"));
     EXPECT_TRUE(skipped_with("sound.lt: sound"));
     EXPECT_TRUE(skipped_with("empty.pic: the file is empty"));
     EXPECT_TRUE(skipped_with("broken.pic"));
@@ -220,6 +266,58 @@ TEST(export_pack, describes_animations_in_toml) {
     const std::string text(t.begin(), t.end());
     EXPECT_NE(text.find("width = 320"), std::string::npos);
     EXPECT_NE(text.find("sprite_bits = [ 8, 4 ]"), std::string::npos);
+}
+
+TEST(export_pack, writes_dialogue_as_text) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out));
+    const auto doc = toml::parse(text_of(out.files["text/dialogue/talk1.toml"]));
+    const auto first = doc["node"][0];
+    EXPECT_EQ(first["says"].value<std::string>(), "Well\nmet.");
+    EXPECT_EQ(first["says_text"].value<int>(), 0);
+    EXPECT_EQ(first["options"][0].value<std::string>(), "ASK");
+    EXPECT_EQ(first["options"][1].value<std::string>(), "LEAVE");
+    EXPECT_EQ(first["option_texts"][1].value<int>(), 2);
+    EXPECT_EQ(first["list_options"].value<int>(), 1);
+    EXPECT_FALSE(doc["node"][1]["says"]);
+    EXPECT_EQ(doc["node"][1]["options"][0].value<std::string>(), "BYE");
+    EXPECT_EQ(doc["other_text"][0]["number"].value<int>(), 4);
+    EXPECT_EQ(doc["other_text"][0]["text"].value<std::string>(), "spare\nline");
+}
+
+TEST(export_pack, tells_text_lists_and_clusters_apart_by_their_layout) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out));
+    const auto words = toml::parse(text_of(out.files["text/words.toml"]));
+    EXPECT_EQ(words["text"][1]["text"].value<std::string>(), "Two");
+    const auto stars = toml::parse(text_of(out.files["clusters/stars.toml"]));
+    EXPECT_EQ(stars["system"][1]["name"].value<std::string>(), "Second");
+    EXPECT_EQ(stars["system"][1]["x"].value<int>(), -5);
+    EXPECT_EQ(stars["system"][1]["race"].value<int>(), 4);
+}
+
+TEST(export_pack, adds_the_callers_files) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out, {{{"dialog/x.json", "{}"}}}));
+    EXPECT_EQ(text_of(out.files["dialog/x.json"]), "{}");
+}
+
+TEST(port_files, holds_the_graphs_of_the_dialogue_files_present) {
+    auto mem = std::make_unique<vfs::memory_source>();
+    mem->add("FEL1.BIN", "x");
+    vfs::vfs game;
+    game.mount("game", std::move(mem));
+    const auto options = tools::port_files(game, import::known_builds()[0]);
+    std::vector<std::string> paths;
+    for (const auto& f : options.files)
+        paths.push_back(f.path);
+    EXPECT_EQ(paths, (std::vector<std::string>{"dialog/races.json", "dialog/fel.json"}));
 }
 
 TEST(export_pack, writes_to_a_directory) {

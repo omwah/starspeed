@@ -46,6 +46,18 @@ struct export_report {
     std::vector<std::string> skipped;
 };
 
+/// A text file put into the pack as given.
+struct pack_file {
+    std::string path;
+    std::string text;
+};
+
+/// What the caller adds to an export. The importer knows only the original's files; what the engine
+/// itself ships (see `tools/import`) comes in through here.
+struct export_options {
+    std::vector<pack_file> files; ///< further files for the pack
+};
+
 /// Converts the user's game files into a modern content pack:
 ///
 ///     images/<name>.png                 pictures (.PIC), with their own palette
@@ -56,11 +68,13 @@ struct export_report {
 ///     models/<name>.bin                 unpacked 3D model data (format not converted yet)
 ///     palettes/<member>.bin             palette catalog members (.CAT), unchanged
 ///     text/strings.toml, tables/*.toml  text and tables read from the program file
+///     text/dialogue/<name>.toml         a race's dialogue (.BIN): nodes, their words and options
+///     text/<name>.toml                  numbered lists of texts (.BIN)
+///     clusters/<name>.toml              the star systems of a cluster (.BIN)
 ///     pack.toml                         what was exported and from which build
 ///
-/// Files whose formats are not converted yet (sound, dialogue) are listed in
-/// the report. Individual files that fail to decode are reported, not fatal.
+/// Files that are not converted (sound) are listed in the report. Individual files that fail to decode are reported, not fatal.
 core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
-                                        pack_writer& out);
+                                        pack_writer& out, const export_options& options = {});
 
 } // namespace starspeed::import

@@ -102,7 +102,9 @@ NUL-terminated texts the nodes point into. Line breaks are carriage returns
 laid out for the original's text window. Which node follows which is not in
 the file: it is the conversation graph's (see
 [conversations](../subsystems/conversation.md)). `ENDING.BIN` and
-`OPENING.BIN` are not dialogue files; `find_text_runs` (`bin.h`) lists the
+`OPENING.BIN` are not dialogue files but numbered lists of texts
+(`engine/formats/original/text_list.h`): `count:u16`, `count` offsets,
+`size:u16` and the NUL-terminated texts. `find_text_runs` (`bin.h`) lists the
 readable strings of any `.BIN`.
 
 ## Saved games (`.SAV`, `engine/formats/original/sav.h`)

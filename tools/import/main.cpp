@@ -3,6 +3,7 @@
 // used as a starting point for mods. Reads <game-dir>, writes <output-dir>.
 #include "import/detect.h"
 #include "import/exporter.h"
+#include "import/port_files.h"
 #include "vfs/vfs.h"
 
 #include <cstdio>
@@ -29,7 +30,7 @@ int main(int argc, char** argv) {
     std::printf("Found %s\n", build->build->description.c_str());
 
     import::directory_writer writer(argv[2]);
-    auto report = import::export_pack(game, *build, writer);
+    auto report = import::export_pack(game, *build, writer, tools::port_files(game, *build->build));
     if (!report) {
         std::fprintf(stderr, "%s\n", report.error().message.c_str());
         return 1;

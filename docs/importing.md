@@ -57,9 +57,43 @@ that names the entry. Hyperspeed's manifest is one file for both releases.
 
     starspeed-import <game-dir> <output-dir>
 
-writes PNG pictures, animation frames and font sheets, TOML text and tables,
-and the unchanged bytecode and model data, as a starting point for mods. Files
-whose formats are not converted yet are listed in the output.
+writes a content pack from your own copy of the game, as a starting point for mods. The pack holds the
+game's own material, so it is yours to keep and not to pass on. Files that are not converted are
+listed in the output, each with the reason.
+
+| In the pack | From | What it is |
+|---|---|---|
+| `images/*.png` | `.PIC` | pictures, with their own palettes |
+| `animations/<name>/` | `.PAN` | sprites and background as PNG, `pan.toml`, the animation bytecode unchanged |
+| `fonts/*.png`, `*.toml` | `.FNT` | glyph sheets and metrics |
+| `models/<name>.bin` | `.ZDT` | unpacked model data |
+| `palettes/*.bin` | `.CAT` | catalog members, unchanged |
+| `text/strings.toml`, `tables/*.toml` | program file | text and tables, found by the manifest |
+| `text/dialogue/<name>.toml` | `.BIN` | a race's dialogue (below) |
+| `text/<name>.toml` | `.BIN` | numbered lists of texts (the ending's words, a briefing) |
+| `clusters/<name>.toml` | `.BIN` | a cluster's star systems; per-system state and deposits as raw bytes |
+| `dialog/*.json` | the engine | the conversation graphs (below) |
+| `pack.toml` | | what was exported and from which build |
+
+The three kinds of `.BIN` file are told apart by their layouts, not their names.
+
+### Dialogue and conversations
+
+A conversation is in two halves, and the pack holds both:
+
+* `text/dialogue/<name>.toml` is the original's file, from your copy: its numbered **nodes**, each with
+  what is said (`says`) and the `options` offered, in the order the game numbers them (the first
+  `list_options` are the left list, the rest the buttons). The original's line breaks are kept.
+  `says_text` and `option_texts` are the places of those texts among all the file's texts, counted
+  from 0; texts that no node shows are under `other_text`.
+* `dialog/<graph>.json` is the engine's: which node is shown when, and where each option leads. It holds
+  no text. Its `bin` names the dialogue file, a state's `node` is a node's `number`, a choice's place in
+  `choices` is the option's number, and the `text` of a line in a state's `list` is a text's number.
+  `dialog/races.json` (`hs_races.json` for Hyperspeed) says which graph and file each race uses.
+
+A data mod can replace the graphs: copy `dialog/` into the mod (see [modding](modding/README.md)). The
+TOML text is for reading and editing; the engine does not load it, and reads the texts from the `.BIN`
+file, which a mod can also replace.
 
 ## Looking inside
 
