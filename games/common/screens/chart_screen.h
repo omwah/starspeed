@@ -91,6 +91,11 @@ public:
     /// How many times the chart's loop has run.
     int loops() const { return loops_; }
 
+    /// The deposit under a body of the information page: planet 1 has the system's first (the star, body 0,
+    /// has none: 0xFF). The page names it and the mine key takes it.
+    static int deposit_of(std::span<const std::uint8_t> slots, int body) {
+        return body >= 1 && static_cast<std::size_t>(body) <= slots.size() ? slots[static_cast<std::size_t>(body - 1)] : 0xFF;
+    }
     /// The body the information page's choice moves to from `body` (0 the star, 1 to 10 its
     /// planets): the next one there is in the system's row, `direction` forward or back.
     static int body_after(std::span<const std::uint8_t> row, int body, int direction);

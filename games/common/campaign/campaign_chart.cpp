@@ -448,13 +448,11 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     survey::mining_site site;
     site.is_current = world_.get<location>(player).system == system;
     site.minable = info.trailer[2] != 0;
-    std::size_t slot = deposits ? deposits->slots.size() : 0;
-    if (body >= 1 && deposits && static_cast<std::size_t>(body - 1) < deposits->slots.size())
-        slot = static_cast<std::size_t>(body - 1);
-    site.deposit = deposits && slot < deposits->slots.size() ? deposits->slots[slot] : survey::no_deposit;
+    site.deposit = deposits ? static_cast<std::uint8_t>(screens::starmap_screen::deposit_of(deposits->slots, body))
+                            : survey::no_deposit;
     switch (survey::mine(hold, site)) {
     case survey::mine_result::mined: {
-        deposits->slots[slot] = site.deposit;
+        deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
         // What is mined goes into the hold's resource counts.
         const int type = survey::deposit_type(site.deposit);
         if (auto* cargo = world_.try_get<trade::ship_cargo>(player);

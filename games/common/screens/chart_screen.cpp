@@ -487,7 +487,7 @@ void starmap_screen::draw_information(screen_context& ctx) {
     say(100, 0x41, word(0));
     std::string found = word(1);
     if (s.trailer[2] != 0 && env_.world.all_of<system_deposits>(entity)) {
-        const int deposit = env_.world.get<system_deposits>(entity).slots[static_cast<std::size_t>(body_)];
+        const int deposit = deposit_of(env_.world.get<system_deposits>(entity).slots, body_);
         const auto [which, mined] = deposit_words(deposit);
         found = word(static_cast<std::size_t>(which));
         if (mined)

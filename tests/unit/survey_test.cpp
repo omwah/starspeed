@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include "games/common/screens/chart_screen.h"
+
 using namespace starspeed::games::survey;
 
 TEST(survey, mining_takes_the_deposit_and_a_pod) {
@@ -47,4 +49,16 @@ TEST(survey, mining_state_round_trips_through_a_save) {
     add_mining_serializer(ser);
     SUCCEED(); // registration compiles and does not throw; full world round trips are covered in
                // the slice
+}
+
+// The information page and the mine key read the same deposit: planet 1's is the first.
+TEST(survey, a_planets_deposit_is_the_one_before_its_number) {
+    using starspeed::games::screens::starmap_screen;
+    const std::array<std::uint8_t, 11> slots{4, 0, 0xFF, 2, 0x13, 0xFF, 0xFF, 0xFF, 0xFF, 1, 0xFF};
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 0), 0xFF) << "the star";
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 1), 4);
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 2), 0);
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 3), 0xFF);
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 10), 1);
+    EXPECT_EQ(starmap_screen::deposit_of(slots, 12), 0xFF);
 }
