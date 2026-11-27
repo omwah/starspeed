@@ -5,6 +5,7 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -36,6 +37,8 @@ struct screen_context {
 class screen {
 public:
     virtual ~screen() = default;
+    /// A number no other screen has had: of this screen, or of the one it is showing in its place.
+    virtual std::uint64_t screen_serial() const { return serial_; }
     virtual screen_action update(screen_context& ctx) = 0;
     virtual void draw(screen_context& ctx) = 0;
     /// Whether the window should keep the mouse to itself while this screen is up (the pointer
@@ -44,6 +47,13 @@ public:
     /// Whether Escape does something here. On a screen that holds the mouse and has no use for Escape,
     /// Escape lets the mouse go.
     virtual bool uses_escape() const { return true; }
+
+private:
+    static std::uint64_t next_serial() {
+        static std::uint64_t last = 0;
+        return ++last;
+    }
+    std::uint64_t serial_ = next_serial();
 };
 
 /// What a screen asks the stack to do after an update.

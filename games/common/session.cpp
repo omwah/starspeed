@@ -44,6 +44,7 @@ void session::tap(const std::string& code) {
 }
 
 bool session::tick() {
+    const std::uint64_t before = on_display();
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
     // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
     if (state_.code_pressed("key:v") &&
@@ -62,6 +63,7 @@ bool session::tick() {
         !dynamic_cast<ui::quit_prompt*>(stack_.top())) {
         stack_.push(std::make_unique<ui::quit_prompt>(screen_holds_mouse()));
         state_.end_tick();
+        note_screen(before);
         return true;
     }
     ui::screen_context ctx{renderer_, state_, font_, theme_};
@@ -69,7 +71,13 @@ bool session::tick() {
     ctx.sound = sound_on_ ? sound_ : nullptr;
     const bool running = stack_.update(ctx);
     state_.end_tick();
+    note_screen(before);
     return running;
+}
+
+void session::note_screen(std::uint64_t before) {
+    if (on_display() != before)
+        state_.ignore_held();
 }
 
 const content::image& session::draw() {

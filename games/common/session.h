@@ -57,6 +57,11 @@ private:
     bool mouse_let_go_ = false;
     input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up
 
+    /// The screen on display (see `ui::screen::screen_serial`; 0 with none).
+    std::uint64_t on_display() const { return stack_.top() ? stack_.top()->screen_serial() : 0; }
+    /// A key or button held as the screen changes from `before` does nothing on the new one until pressed again.
+    void note_screen(std::uint64_t before);
+
     bool screen_holds_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
 };
 

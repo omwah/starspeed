@@ -61,6 +61,9 @@ public:
     void handle(const input_event& e);
     /// The next position of the pointer is not counted as a movement from the last.
     void forget_pointer() { seen_pointer_ = false; }
+    /// What is held now counts as not held, and its repeats are not seen, until it has been let go and pressed
+    /// again (for when the screen changes under a held key).
+    void ignore_held();
     /// Call once at the end of each simulation tick.
     void end_tick();
 
@@ -78,7 +81,7 @@ public:
     /// Every input that went down since the last `end_tick`.
     const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
     /// Whether the input named `code` is held now, whatever it is bound to.
-    bool code_down(const input_code& code) const { return held_.contains(code); }
+    bool code_down(const input_code& code) const { return held_.contains(code) && !ignored_.contains(code); }
     int pointer_x() const { return x_; }
     int pointer_y() const { return y_; }
     /// How far the pointer moved since the last `end_tick` (the first position seen is not a move).
@@ -96,6 +99,7 @@ private:
 
     const bindings* bindings_;
     std::set<input_code> held_;
+    std::set<input_code> ignored_; ///< held, but not since the screen changed (see `ignore_held`)
     std::set<std::string> pressed_, released_, repeated_;
     std::set<input_code> pressed_codes_;
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;

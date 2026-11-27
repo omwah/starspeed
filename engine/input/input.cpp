@@ -27,7 +27,7 @@ const std::vector<input_code>& bindings::codes(const std::string& action) const 
 
 bool input_state::any_held(const std::string& action) const {
     return std::ranges::any_of(bindings_->codes(action),
-                               [&](const input_code& c) { return held_.contains(c); });
+                               [&](const input_code& c) { return code_down(c); });
 }
 
 void input_state::handle(const input_event& e) {
@@ -51,12 +51,14 @@ void input_state::handle(const input_event& e) {
     }
     if (e.repeat) {
         // Nothing goes down or up: the actions of a held key are only noted as repeated.
-        if (held_.contains(e.code))
+        if (code_down(e.code))
             for (const auto& [action, codes] : bindings_->all())
                 if (std::ranges::find(codes, e.code) != codes.end())
                     repeated_.insert(action);
         return;
     }
+    if (e.pressed && ignored_.contains(e.code))
+        return; // (still the press from before the screen changed)
     if (e.pressed && !e.code.starts_with("mouse:"))
         any_pressed_ = true;
     // Which actions use this code, and were they down before?
@@ -73,7 +75,7 @@ void input_state::handle(const input_event& e) {
     if (e.pressed)
         held_.insert(e.code);
     else
-        held_.erase(e.code);
+        held_.erase(e.code), ignored_.erase(e.code);
     for (std::size_t i = 0; i < affected.size(); ++i) {
         const bool now = any_held(affected[i]);
         if (now && !was_down[i])
@@ -81,6 +83,10 @@ void input_state::handle(const input_event& e) {
         if (!now && was_down[i])
             released_.insert(affected[i]);
     }
+}
+
+void input_state::ignore_held() {
+    ignored_ = held_;
 }
 
 void input_state::end_tick() {

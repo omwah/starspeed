@@ -165,3 +165,25 @@ TEST(input_stick, the_sticks_share_of_the_pointers_movement_is_known) {
     in.end_tick();
     EXPECT_EQ(in.stick_pointer_dx(), 0);
 }
+
+TEST(input_state, a_key_held_when_the_screen_changes_counts_again_only_once_pressed_again) {
+    using namespace starspeed::input;
+    bindings b;
+    b.set("fire", {"key:space"});
+    input_state s(b);
+    s.handle({input_event::kind::button, "key:space", true, 0, 0});
+    s.end_tick();
+    s.ignore_held();
+    EXPECT_FALSE(s.down("fire"));
+    EXPECT_FALSE(s.code_down("key:space"));
+    input_event again{input_event::kind::button, "key:space", true, 0, 0};
+    again.repeat = true;
+    s.handle(again);
+    EXPECT_FALSE(s.repeated("fire"));
+    s.handle({input_event::kind::button, "key:space", false, 0, 0});
+    EXPECT_FALSE(s.released("fire")) << "it did not go down here";
+    s.end_tick();
+    s.handle({input_event::kind::button, "key:space", true, 0, 0});
+    EXPECT_TRUE(s.pressed("fire"));
+    EXPECT_TRUE(s.down("fire"));
+}
