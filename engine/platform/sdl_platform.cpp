@@ -227,6 +227,13 @@ void sdl_platform::set_volume(double volume) {
     impl_->volume.store(static_cast<float>(volume < 0 ? 0 : volume > 1 ? 1 : volume));
 }
 
+void sdl_platform::set_window(int scale, bool fullscreen) {
+    auto& i = *impl_;
+    SDL_SetWindowFullscreen(i.window, fullscreen);
+    if (!fullscreen)
+        SDL_SetWindowSize(i.window, i.logical_w * scale, i.logical_h * scale);
+}
+
 std::uint64_t sdl_platform::now_ns() const {
     return SDL_GetTicksNS();
 }

@@ -509,6 +509,8 @@ public:
         std::shared_ptr<int> detail;
         std::string detail_text;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
+        /// Told when the cockpit's keys have changed airplane control or the detail (may be empty).
+        std::function<void()> on_toggle;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
         bool empty = false;
         /// The ship in the spindrive: the cockpit with the stars rushing past for `drive_frames` game

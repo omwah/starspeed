@@ -40,10 +40,10 @@ add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::formats)
 
-add_library(starspeed_game_session STATIC common/session.cpp)
+add_library(starspeed_game_session STATIC common/session.cpp common/preferences.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)
 target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input)
+target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input starspeed::settings)
 
 include(embed_text)
 # The conversation graphs the build ships, from each game's folder.

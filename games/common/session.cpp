@@ -1,5 +1,6 @@
 #include "games/common/session.h"
 
+#include "games/common/preferences.h"
 #include "games/common/ui/quit_prompt.h"
 
 namespace starspeed::games {
@@ -8,6 +9,25 @@ session::session(content::font font, input::bindings bindings, content::font coc
     : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)), bindings_(std::move(bindings)),
       state_(bindings_) {
     ui::install_ui_palette(renderer_);
+}
+
+void session::set_preferences(std::shared_ptr<preferences> kept) {
+    preferences_ = std::move(kept);
+    // (What is in force from the start makes no noise of its own.)
+    sound_on_ = preferences_->values().audio.sound;
+    preferences_->listen([this](const settings::settings& s) { switch_sound(s.audio.sound); });
+}
+
+void session::switch_sound(bool on) {
+    if (on == sound_on_)
+        return;
+    sound_on_ = on;
+    if (sound_) {
+        if (sound_on_)
+            sound_->play(0x1A);
+        else
+            sound_->stop();
+    }
 }
 
 void session::feed(const input::input_event& e) {
@@ -49,13 +69,11 @@ bool session::tick() {
     // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
     if (state_.code_pressed("key:v") &&
         (state_.code_down("key:left_alt") || state_.code_down("key:right_alt"))) {
-        sound_on_ = !sound_on_;
-        if (sound_) {
-            if (sound_on_)
-                sound_->play(0x1A);
-            else
-                sound_->stop();
-        }
+        if (preferences_) {
+            preferences_->change([on = !sound_on_](settings::settings& s) { s.audio.sound = on; });
+            preferences_->save();
+        } else
+            switch_sound(!sound_on_);
     }
     // Alt-Q asks, wherever the game is, whether to end it (the original's key for leaving).
     if (state_.code_pressed("key:q") &&

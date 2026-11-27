@@ -35,6 +35,10 @@
 #include <memory>
 #include <optional>
 
+namespace starspeed::games {
+class preferences;
+}
+
 namespace starspeed::games::common {
 
 /// Whether a world reached is given its race's mark again: always, but in a game whose taken worlds keep the
@@ -209,6 +213,9 @@ public:
 
     /// The control layer of the cockpits made from now on (empty: the original's).
     void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
+    /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
+    /// keys change of them.
+    void set_preferences(std::shared_ptr<preferences> kept);
 
     /// What differs in a game built on this campaign (null for Lightspeed itself).
     void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }
@@ -323,6 +330,7 @@ private:
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
+    std::shared_ptr<preferences> preferences_;
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;

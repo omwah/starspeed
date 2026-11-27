@@ -52,6 +52,10 @@ public:
     void set_audio_source(audio::audio_source* source);
     void set_volume(double volume);
 
+    /// Sizes the window to `scale` times the logical size (kept for when it leaves full screen), and enters or
+    /// leaves full screen.
+    void set_window(int scale, bool fullscreen);
+
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;
 

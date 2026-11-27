@@ -1,3 +1,4 @@
+#include "games/common/preferences.h"
 #include "games/common/campaign/game_internal.h"
 
 namespace starspeed::games::common {
@@ -214,6 +215,14 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.detail = detail_;
+    if (preferences_)
+        a.on_toggle = [this] {
+            preferences_->change([this](settings::settings& s) {
+                s.controls.airplane = *airplane_control_;
+                s.video.detail = *detail_;
+            });
+            preferences_->save();
+        };
     a.detail_text = detail_text_;
     a.frame_rate_text = frame_rate_text_;
     a.on_engine_room = [this](combat::ship_systems& ship) {

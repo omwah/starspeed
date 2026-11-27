@@ -1,3 +1,4 @@
+#include "games/common/preferences.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
@@ -750,6 +751,14 @@ void campaign::load_ship_assets(const content::game_content& content) {
         ship_assets_ = std::move(a);
         return;
     }
+}
+
+void campaign::set_preferences(std::shared_ptr<preferences> kept) {
+    preferences_ = std::move(kept);
+    preferences_->listen([this](const settings::settings& s) {
+        *airplane_control_ = s.controls.airplane;
+        *detail_ = s.video.detail;
+    });
 }
 
 } // namespace starspeed::games::common

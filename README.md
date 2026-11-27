@@ -72,11 +72,13 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [video]
     scale = 3              # window size as a multiple of 320x200
     fullscreen = false
+    detail = 3             # graphics detail in a fight, 1 to 3 (Alt-D in a fight)
 
     [audio]
     volume = 0.8           # 0.0 .. 1.0
     music = true           # the tunes
     effects = true         # the other sounds
+    sound = true           # all sound (Alt-V)
 
     [simulation]
     tick_rate = 70         # ticks per second; 70 matches the original
@@ -92,7 +94,9 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]
 
-These replace the original's command-line switches and set-up.
+These replace the original's command-line switches and set-up. What Alt-A, Alt-D and Alt-V change is written back
+into the file (made if there is none); only the changed lines are rewritten, and a file that does not parse is left
+alone.
 
 ### Saved games
 

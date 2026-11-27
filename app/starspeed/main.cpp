@@ -17,6 +17,7 @@
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
+#include "games/common/preferences.h"
 #include "sim/simulation.h"
 #include "ext/data_mods.h"
 #include "vfs/vfs.h"
@@ -190,6 +191,10 @@ int main(int argc, char** argv) {
     }
     if (o.scale > 0)
         prefs.video.scale = o.scale;
+    if (!o.flight_controls.empty())
+        prefs.controls.flight = o.flight_controls;
+    // (A run that only draws a picture changes no one's settings.)
+    const auto preferences = std::make_shared<games::preferences>(prefs, o.shot.empty() ? settings_path : fs::path());
 
     auto source = vfs::directory_source::open(o.data);
     if (!source) {
@@ -239,10 +244,12 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (engine)
+        engine->set_preferences(preferences);
+    if (engine)
         engine->seed_random(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     {
-        const std::string& wanted = o.flight_controls.empty() ? prefs.controls.flight : o.flight_controls;
+        const std::string& wanted = prefs.controls.flight;
         const auto tuning = std::make_shared<games::controls::flight_tuning>();
         tuning->mouse_speed = prefs.controls.mouse_speed;
         if (auto make = games::controls::find_flight_layer(wanted, tuning)) {
@@ -266,6 +273,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(hyper ? hyper->font() : game->font(), std::move(bindings),
                            hyper ? hyper->engine()->cockpit_font() : game->cockpit_font());
+    session.set_preferences(preferences);
     session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
     if (hyper && o.fight_race == 0 && o.import_sav.empty() && !o.ending)
         if (auto menu = hyper->make_options_menu()) // (the menu the credits lead to, also with no intro)
@@ -334,7 +342,7 @@ int main(int argc, char** argv) {
         } else {
             session.set_sound(sound.get());
             // Hyperspeed's own start-up tune is playing from the first moment (under the logos).
-            if (hyper)
+            if (hyper && prefs.audio.sound)
                 sound->play(startup_tune);
         }
     }
@@ -349,10 +357,21 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    if (sound) {
-        (*plat)->set_volume(prefs.audio.volume);
+    if (sound)
         (*plat)->set_audio_source(&synth);
-    }
+    // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
+    // player may have sized it by hand.)
+    preferences->listen([&, window = std::pair{prefs.video.scale, prefs.video.fullscreen}](
+                            const settings::settings& s) mutable {
+        if (const std::pair wanted{s.video.scale, s.video.fullscreen}; wanted != window) {
+            window = wanted;
+            (*plat)->set_window(wanted.first, wanted.second);
+        }
+        if (sound) {
+            sound->set_enabled(s.audio.music, s.audio.effects);
+            (*plat)->set_volume(s.audio.volume);
+        }
+    });
 
     // The simulation runs at a fixed rate; the screens advance once per tick.
     sim::world world{core::sim_clock{prefs.simulation.tick_rate}};

@@ -2,6 +2,8 @@
 // it asks, the fight's rules still decide.
 #include "games/common/campaign/campaign.h"
 #include "games/common/controls/catalog.h"
+#include "games/common/preferences.h"
+#include "settings/settings_file.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 #include "vfs/vfs.h"
@@ -11,6 +13,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 
@@ -200,4 +204,57 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
         next_frame();
     }
     EXPECT_EQ(fight->world().objects[0].heading, course);
+}
+
+TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const auto file = fs::temp_directory_path() / "starspeed_toggle_slice_test" / "settings.toml";
+    fs::remove_all(file.parent_path());
+    const auto run = [&](const auto& play) {
+        vfs::vfs files;
+        auto src = vfs::directory_source::open(dir);
+        ASSERT_TRUE(src);
+        files.mount("game", std::move(*src));
+        auto game = games::common::campaign::load(files, file.parent_path());
+        ASSERT_TRUE(game);
+        std::ifstream in(file);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const auto values = starspeed::settings::parse_settings(text);
+        ASSERT_TRUE(values);
+        const auto kept = std::make_shared<games::preferences>(*values, file);
+        game.value()->set_preferences(kept);
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.set_preferences(kept);
+        session.screens().push(game.value()->make_title_screen());
+        session.tap("key:return");
+        session.screens().push(game.value()->make_combat(2, 2));
+        auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(fight, nullptr);
+        while (fight->coming_in())
+            ASSERT_TRUE(session.tick());
+        play(session, *kept);
+    };
+    const auto alt = [](games::session& session, const std::string& key) {
+        session.feed({starspeed::input::input_event::kind::button, "key:left_alt", true, 0, 0});
+        session.tap(key);
+        session.feed({starspeed::input::input_event::kind::button, "key:left_alt", false, 0, 0});
+        for (int i = 0; i < 10; ++i)
+            ASSERT_TRUE(session.tick());
+    };
+    run([&](games::session& session, games::preferences&) {
+        EXPECT_TRUE(session.sound_on());
+        alt(session, "key:a");
+        alt(session, "key:d");
+        alt(session, "key:v");
+    });
+    run([&](games::session& session, games::preferences& kept) {
+        EXPECT_TRUE(kept.values().controls.airplane);
+        EXPECT_EQ(kept.values().video.detail, 2);
+        EXPECT_FALSE(session.sound_on());
+        alt(session, "key:d"); // (from the detail remembered)
+        EXPECT_EQ(kept.values().video.detail, 1);
+    });
+    fs::remove_all(file.parent_path());
 }

@@ -10,6 +10,8 @@
 
 namespace starspeed::games {
 
+class preferences;
+
 /// The running game as far as input and screens go, independent of any window or device: raw
 /// input events go in, a picture comes out. The launcher drives it from SDL; tests drive it
 /// directly.
@@ -27,6 +29,10 @@ public:
 
     /// Whether sounds play (Alt-V switches them, as in the original, wherever keys are read).
     bool sound_on() const { return sound_on_; }
+
+    /// Takes the sound's being on or off from the player's settings, and has Alt-V change it there, so that it is
+    /// remembered.
+    void set_preferences(std::shared_ptr<preferences> kept);
 
     /// Queues an input event for the next tick.
     void feed(const input::input_event& e);
@@ -54,6 +60,9 @@ private:
     ui::screen_stack stack_;
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;
+    std::shared_ptr<preferences> preferences_;
+
+    void switch_sound(bool on);
     bool mouse_let_go_ = false;
     input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up
 

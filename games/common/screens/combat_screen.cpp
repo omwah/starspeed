@@ -896,6 +896,8 @@ screen_action combat_screen::step(screen_context& ctx) {
             step_detail();
         if (asked.toggle_airplane)
             *assets_.airplane_control = !*assets_.airplane_control;
+        if ((asked.lower_detail || asked.toggle_airplane) && assets_.on_toggle)
+            assets_.on_toggle();
     }
     // The main gun fires while the key is held; the cannon (a heavier gun that cannot hurt big
     // ships) fires one barrel after another.
