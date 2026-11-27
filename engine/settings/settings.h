@@ -11,16 +11,19 @@
 namespace starspeed::settings {
 
 /// User preferences, stored as TOML. This replaces the original's hardware
-/// setup menu and command-line switches (/GM /AA /K ...).
+/// setup menu and command-line switches (/GM /AA /K ...). The file is
+/// `default_settings_file()` unless another is named (see `settings_file.h`).
 ///
 ///     [video]
 ///     scale = 3              # window size as a multiple of 320x200
 ///     fullscreen = false
+///     detail = 3             # graphics detail in a fight, 1 .. 3 (3 the most)
 ///
 ///     [audio]
 ///     volume = 0.8           # 0.0 .. 1.0
 ///     music = true
 ///     effects = true
+///     sound = true           # all sound on or off
 ///
 ///     [simulation]
 ///     tick_rate = 70         # ticks per second; 70 matches the original
@@ -28,6 +31,7 @@ namespace starspeed::settings {
 ///     [controls]
 ///     flight = "original"    # the control layer of the fights: "original" or "quick" (--flight-controls overrides it)
 ///     mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns under the "quick" layer
+///     airplane = false       # up and down steering turned round
 ///
 ///     [mods]
 ///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the manifests
@@ -38,11 +42,13 @@ struct settings {
     struct {
         int scale = 3;
         bool fullscreen = false;
+        int detail = 3;
     } video;
     struct {
         double volume = 0.8;
         bool music = true;
         bool effects = true;
+        bool sound = true;
     } audio;
     struct {
         int tick_rate = 70;
@@ -50,6 +56,7 @@ struct settings {
     struct {
         std::string flight = "original";
         double mouse_speed = 1.0;
+        bool airplane = false;
     } controls;
     /// The data mods to load; unset (no `enabled` in the file) loads every one found.
     std::optional<std::vector<std::string>> enabled_mods;

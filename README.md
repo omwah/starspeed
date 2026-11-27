@@ -53,7 +53,7 @@ See `docs/importing.md` and `docs/formats/original-formats.md`.
 |---|---|
 | `--data DIR` | the game directory (required); which game it is comes from its files |
 | `--save-dir DIR` | where games are saved (default `$XDG_DATA_HOME/starspeed`, else `~/.local/share/starspeed`, else `%APPDATA%\starspeed`) |
-| `--settings FILE` | a TOML settings file (below); without it the defaults are used |
+| `--settings FILE` | a TOML settings file (below); without it `starspeed/settings.toml` in your configuration folder (`~/.config`), if there is one |
 | `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
 | `--mods DIR` | the directory of data mods (default `./mods` if there is one; see `docs/modding/README.md`) |
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
@@ -84,6 +84,7 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [controls]
     flight = "original"    # the control layer of the fights: "original" or "quick"
     mouse_speed = 1.0      # 0.25 to 4: the mouse under "quick"
+    airplane = false       # up and down steering turned round (Alt-A in a fight)
 
     [mods]
     enabled = ["my-mod"]   # only these data mods (without the line: every one found)

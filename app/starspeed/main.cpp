@@ -16,6 +16,7 @@
 #include "import/detect.h"
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
+#include "settings/settings_file.h"
 #include "sim/simulation.h"
 #include "ext/data_mods.h"
 #include "vfs/vfs.h"
@@ -169,17 +170,23 @@ int main(int argc, char** argv) {
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
 
+    // The settings: the file named, else the user's own if there is one. A named file that does not parse ends the
+    // program; the user's own is passed over (and left alone), so that a slip in it does not lock the game up.
     settings::settings prefs;
-    if (!o.settings_file.empty()) {
-        std::ifstream in(o.settings_file);
+    const fs::path settings_path = o.settings_file.empty() ? settings::default_settings_file() : o.settings_file;
+    if (std::error_code ec; !o.settings_file.empty() || fs::exists(settings_path, ec)) {
+        std::ifstream in(settings_path);
         const std::string text((std::istreambuf_iterator<char>(in)),
                                std::istreambuf_iterator<char>());
         auto parsed = settings::parse_settings(text);
-        if (!parsed) {
-            std::fprintf(stderr, "%s\n", parsed.error().message.c_str());
-            return 1;
+        if (parsed)
+            prefs = std::move(*parsed);
+        else {
+            std::fprintf(stderr, "%s: %s\n", settings_path.string().c_str(), parsed.error().message.c_str());
+            if (!o.settings_file.empty())
+                return 1;
+            std::fprintf(stderr, "warning: the settings file is not used\n");
         }
-        prefs = std::move(*parsed);
     }
     if (o.scale > 0)
         prefs.video.scale = o.scale;

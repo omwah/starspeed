@@ -1,6 +1,11 @@
 #include "settings/settings.h"
+#include "settings/settings_file.h"
 
 #include <gtest/gtest.h>
+
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 using namespace starspeed::settings;
 
@@ -102,4 +107,72 @@ TEST(settings, the_flight_control_layer_is_named_and_kept) {
     EXPECT_EQ(quick->controls.mouse_speed, 2.0);
     EXPECT_EQ(starspeed::settings::parse_settings(starspeed::settings::to_toml(*quick))->controls.mouse_speed, 2.0);
     EXPECT_FALSE(starspeed::settings::parse_settings("[controls]\nmouse_speed = 5\n"));
+}
+
+TEST(settings_file, only_the_changed_values_are_rewritten) {
+    const std::string text = "# mine\n[video]\nscale = 4   # big\nunknown = 'kept'\n\n[audio]\nmusic = false\n"
+                             "[bindings]\n\"flight.fire\" = [\n  \"key:f\", # f\n  \"pad:south\",\n]\n"
+                             "\"flight.probe\" = [\"key:q\"] # q\n";
+    const auto before = parse_settings(text);
+    ASSERT_TRUE(before) << before.error().message;
+    auto after = *before;
+    EXPECT_EQ(edit_settings(text, *before, after).value(), text);
+    after.video.scale = 2;
+    after.video.detail = 1;
+    after.controls.mouse_speed = 1.5;
+    after.binding_overrides.set("flight.fire", {"key:g"});
+    after.binding_overrides = [&] {
+        starspeed::input::bindings kept;
+        kept.set("flight.fire", {"key:g"});
+        kept.set("flight.kamikaze", {"key:z", "pad:west"});
+        return kept;
+    }();
+    const auto made = edit_settings(text, *before, after);
+    ASSERT_TRUE(made) << made.error().message;
+    EXPECT_EQ(*made, "# mine\n[video]\ndetail = 1\nscale = 2   # big\nunknown = 'kept'\n\n[audio]\nmusic = false\n"
+                     "[bindings]\n'flight.kamikaze' = ['key:z', 'pad:west']\n\"flight.fire\" = ['key:g']\n"
+                     "\n[controls]\nmouse_speed = 1.5\n");
+}
+
+TEST(settings_file, other_ways_of_writing_a_table_are_changed_in_place_or_added_to) {
+    for (const std::string text : {"controls.flight = 'original'\n", "controls = { flight = 'original' }\n",
+                                   "[bindings.flight]\nfire = ['key:f']\n", ""}) {
+        const auto before = parse_settings(text);
+        ASSERT_TRUE(before) << text;
+        auto after = *before;
+        after.controls.flight = "quick";
+        after.binding_overrides.set("flight.fire", {"key:g"});
+        const auto made = edit_settings(text, *before, after);
+        if (text.starts_with("controls = {")) {
+            EXPECT_TRUE(made) << text << made.error().message;
+        } else {
+            ASSERT_TRUE(made) << text << made.error().message;
+        }
+        const auto read = parse_settings(*made);
+        ASSERT_TRUE(read) << *made;
+        EXPECT_EQ(read->controls.flight, "quick") << *made;
+        EXPECT_EQ(read->binding_overrides.codes("flight.fire"), (std::vector<std::string>{"key:g"})) << *made;
+    }
+}
+
+TEST(settings_file, it_is_made_when_first_changed_and_never_overwritten_when_it_does_not_parse) {
+    namespace fs = std::filesystem;
+    const auto folder = fs::temp_directory_path() / "starspeed_settings_file_test";
+    fs::remove_all(folder);
+    const auto file = folder / "starspeed" / "settings.toml";
+    const settings before;
+    ASSERT_TRUE(save_settings(file, before, before));
+    EXPECT_FALSE(fs::exists(file));
+    auto after = before;
+    after.audio.sound = false;
+    ASSERT_TRUE(save_settings(file, before, after));
+    const auto contents = [&] {
+        std::ifstream in(file);
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    };
+    EXPECT_EQ(contents(), "[audio]\nsound = false\n");
+    std::ofstream(file) << "not toml =";
+    EXPECT_FALSE(save_settings(file, after, before));
+    EXPECT_EQ(contents(), "not toml =");
+    fs::remove_all(folder);
 }

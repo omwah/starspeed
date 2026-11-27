@@ -64,6 +64,12 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "video", "fullscreen", s.video.fullscreen)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "video", "detail", s.video.detail)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "sound", s.audio.sound)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "controls", "airplane", s.controls.airplane)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "audio", "volume", s.audio.volume)))
         return std::unexpected(r.error());
     if (!(r = read(t, "audio", "music", s.audio.music)))
@@ -81,6 +87,9 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
     if (s.video.scale < 1 || s.video.scale > 16) {
         return fail(errc::invalid, "settings: [video] scale must be 1..16");
+    }
+    if (s.video.detail < 1 || s.video.detail > 3) {
+        return fail(errc::invalid, "settings: [video] detail must be 1..3");
     }
     if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
         return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
@@ -137,12 +146,17 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
 std::string to_toml(const settings& s) {
     toml::table t;
-    t.insert("video", toml::table{{"scale", s.video.scale}, {"fullscreen", s.video.fullscreen}});
+    t.insert("video", toml::table{{"scale", s.video.scale},
+                                  {"fullscreen", s.video.fullscreen},
+                                  {"detail", s.video.detail}});
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},
-                                  {"effects", s.audio.effects}});
+                                  {"effects", s.audio.effects},
+                                  {"sound", s.audio.sound}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
-    t.insert("controls", toml::table{{"flight", s.controls.flight}, {"mouse_speed", s.controls.mouse_speed}});
+    t.insert("controls", toml::table{{"flight", s.controls.flight},
+                                     {"mouse_speed", s.controls.mouse_speed},
+                                     {"airplane", s.controls.airplane}});
     if (s.enabled_mods) {
         toml::array mods;
         for (const auto& m : *s.enabled_mods)
