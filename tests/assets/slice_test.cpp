@@ -2668,6 +2668,30 @@ TEST(lightspeed_slice, a_fire_key_held_while_a_page_over_the_cockpit_closes_does
     EXPECT_GT(heard.main_gun, 0) << "pressed again: it fires";
 }
 
+TEST(lightspeed_slice, alt_q_ends_the_game_from_any_screen) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_quit_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_combat(2, 2));
+    for (int i = 0; i < 10; ++i)
+        ASSERT_TRUE(session.tick());
+    session.tap("key:q"); // (without Alt it is not the way out)
+    ASSERT_TRUE(session.tick());
+    session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+    ASSERT_TRUE(session.tick());
+    session.feed({input::input_event::kind::button, "key:q", true, 0, 0});
+    EXPECT_FALSE(session.tick());
+    EXPECT_FALSE(session.tick()) << "a further tick of the same picture does not undo it";
+}
+
 // Escape lets the mouse go in a fight, where the key has no other use; a click takes it back and is not a shot.
 TEST(lightspeed_slice, escape_lets_the_mouse_go_in_a_fight_and_a_click_takes_it_back) {
     const auto dir = lightspeed_dir();

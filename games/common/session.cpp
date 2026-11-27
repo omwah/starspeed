@@ -41,6 +41,16 @@ void session::tap(const std::string& code) {
 }
 
 bool session::tick() {
+    // (Once ended it stays ended: the program may run several ticks before it looks.)
+    if (ended_)
+        return false;
+    // Alt-Q ends the game wherever it is, without asking (the original's keyboard poll does the same).
+    if (state_.code_pressed("key:q") &&
+        (state_.code_down("key:left_alt") || state_.code_down("key:right_alt"))) {
+        state_.end_tick();
+        ended_ = true;
+        return false;
+    }
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
     // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
     if (state_.code_pressed("key:v") &&
