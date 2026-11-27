@@ -864,6 +864,8 @@ bool ship_view_screen::muster() {
     for (; race_ < count_; ++race_) {
         if (parade_.races[race_].empty())
             continue;
+        if (!parade_.only.empty() && std::ranges::find(parade_.only, race_) == parade_.only.end())
+            continue;
         if (auto loaded = parade_.load(race_)) {
             fleet_ = std::move(*loaded);
             shot_ = 0;
@@ -900,7 +902,8 @@ screen_action ship_view_screen::update(screen_context& ctx) {
     };
     if (!begun_) {
         begun_ = true;
-        count_ = ctx.input.down("flight.stick_roll") ? parade_.races.size()
+        count_ = ctx.input.down("flight.stick_roll") || !parade_.only.empty()
+                     ? parade_.races.size()
                                                      : std::min<std::size_t>(usual_races, parade_.races.size());
         ctx.play(2);
         if (!muster())
@@ -910,6 +913,8 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         if (ctx.input.down("flight.stick_roll"))
             return screen_action::none();
     }
+    if (fleet_.blink)
+        fleet_.blink->step();
     const bool back = ctx.input.pressed("ui.back");
     if (back || ctx.input.any_pressed()) {
         ctx.play(0x1a);
@@ -960,6 +965,16 @@ void ship_view_screen::draw(screen_context& ctx) {
         r.set_palette(0, std::span<const content::rgb>(fleet_.palette.colors.data(), 256));
         new_colours_ = false;
     }
+    if (fleet_.blink)
+        for (const int entry :
+             {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
+              flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
+            if (!fleet_.blink->has(entry))
+                continue;
+            const auto c = fleet_.blink->at(entry);
+            const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
+            r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
+        }
     std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     for (int i = 0; i < flight::starfield::count; ++i) {
         const auto s = stars_.at(i);

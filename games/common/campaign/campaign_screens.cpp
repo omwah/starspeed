@@ -1,5 +1,6 @@
 #include "games/common/preferences.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/ui/quit_prompt.h"
 
 namespace starspeed::games::common {
 
@@ -405,9 +406,15 @@ std::unique_ptr<ui::screen> campaign::make_flight() {
 }
 
 std::unique_ptr<ui::screen> campaign::make_ship_view() {
-    if (!ship_assets_ || !flight_math_ || viewer_races_.empty())
-        return nullptr;
     screens::ship_view_screen::parade p;
+    if (!ship_parade(p))
+        return nullptr;
+    return std::make_unique<screens::ship_view_screen>(std::move(p), rng_);
+}
+
+bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
+    if (!ship_assets_ || !flight_math_ || viewer_races_.empty())
+        return false;
     p.trig = ship_assets_->trig;
     p.math = flight_math_;
     p.star_tables = star_tables_;
@@ -425,7 +432,7 @@ std::unique_ptr<ui::screen> campaign::make_ship_view() {
         }
         return fleet;
     };
-    return std::make_unique<screens::ship_view_screen>(std::move(p), rng_);
+    return true;
 }
 
 std::shared_ptr<screens::animated_scene> campaign::title_scene() {
@@ -511,8 +518,8 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     items.push_back({(*words)[1], true});
     items.push_back({(*words)[2], files_->exists("clust2.bin")});
     items.push_back({(*words)[3], true});
-    items.push_back({(*words)[4], fights});
-    items.push_back({(*words)[5], ship_assets_.has_value()});
+    items.push_back({has_port_menus() ? "Practice Combat" : (*words)[4], fights});
+    items.push_back({has_port_menus() ? "View Ships" : (*words)[5], ship_assets_.has_value()});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), (*words)[0], std::move(items),
@@ -529,11 +536,11 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
                 return ui::screen_action::push(std::move(dialog));
             }
             case 3: {
-                auto picker = make_alien_menu();
+                auto picker = has_port_menus() ? make_practice_clusters() : make_alien_menu();
                 return picker ? ui::screen_action::push(std::move(picker)) : ui::screen_action::none();
             }
             default: {
-                auto viewer = make_ship_view();
+                auto viewer = has_port_menus() ? make_view_clusters() : make_ship_view();
                 return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
             }
             }
@@ -541,16 +548,20 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
     *self = menu.get();
     set_menu_departure(*menu);
-    add_settings_line(*menu);
+    add_port_lines(*menu);
+    if (has_port_menus())
+        menu->set_seven_lines(); // (five of the original's lines and the port's two)
     return menu;
 }
 
-void campaign::add_settings_line(screens::cockpit_menu_screen& menu) {
-    if (preferences_)
-        menu.add_line({"Settings", true}, [this] {
-            auto page = make_settings_menu();
-            return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
-        });
+void campaign::add_port_lines(screens::cockpit_menu_screen& menu) {
+    if (!has_port_menus())
+        return;
+    menu.add_line({"Settings", true}, [this] {
+        auto page = make_settings_menu();
+        return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
+    });
+    menu.add_line({"Quit game", true}, [] { return ui::ask_to_quit(); });
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {

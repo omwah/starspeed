@@ -48,6 +48,9 @@ the distance, turning, with the stars streaming past. Any key or button brings t
 seventh race it ends by itself; held down as it opens, the roll button of a stick (`flight.stick_roll`) shows all
 eighteen. Which ships, how close each comes and the slant they are seen at come from the program file through the
 manifest (`viewer.ships`).
+Shown for a cluster (the program's own first menu), it goes through the player's ships and then those of the races
+living there. For the races the original's lists leave out (Hyperspeed's own), the program has its own choice of
+each race's models, each as far off as its own size, drawn in the colours a fight uses.
 
 In the 256-colour mode a model's colour numbers are palette numbers as they are (the game's own
 tables that remap them are for its CGA and EGA modes, and are not used). A face's colour is shaded

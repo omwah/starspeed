@@ -260,7 +260,7 @@ TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {
     fs::remove_all(file.parent_path());
 }
 
-TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_apply) {
+TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_changes_apply) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -290,7 +290,7 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
         session.tap("key:return");
         settle();
     };
-    choose(8); // (the last line, however many there are)
+    choose(5); // the line below the original's five
     auto* top = session.screens().top();
     ASSERT_NE(top, first);
     choose(0); // Controls
@@ -366,21 +366,16 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
         settle();
     };
     auto* menu = dynamic_cast<games::screens::cockpit_menu_screen*>(first);
-    point(100, 44);
-    point(160, 44);
+    point(100, 35); // (seven lines: they stand a little higher)
+    point(160, 35);
     EXPECT_EQ(menu->selected(), 0u);
-    point(160, 57);
+    point(160, 48);
     EXPECT_EQ(menu->selected(), 1u);
     point(160, 150);
     click();
     EXPECT_EQ(session.screens().top(), first);
-    int last = 0;
-    for (int line = 1; games::screens::cockpit_menu_screen::line_at(160, 40 + 10 * (line - 1) + 5, 6) != 0; ++line) {
-        point(160, 40 + 10 * (line - 1) + 5);
-        if (menu->selected() > static_cast<std::size_t>(last))
-            last = static_cast<int>(menu->selected());
-    }
-    point(160, 40 + 10 * last + 5);
+    point(160, 31 + 10 * 5 + 5);
+    EXPECT_EQ(menu->selected(), 5u);
     click();
-    EXPECT_NE(session.screens().top(), first) << "the last line is Settings";
+    EXPECT_NE(session.screens().top(), first) << "the sixth line is Settings";
 }

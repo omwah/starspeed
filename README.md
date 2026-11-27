@@ -106,6 +106,11 @@ alone.
 Escape in a cockpit (without Shift, which is the escape pod's), or a gamepad's Start button, pauses: resume, save,
 load, settings, back to the first menu or quit; in a practice fight, resume, leave, settings or quit.
 
+The first menu's "Practice Combat" and "View Ships" ask for a cluster first: the game's own (Hyades and Cerberus,
+and in Hyperspeed Sassanid and Ragnarok too), then which of the races living there to fight (more than seven are
+shown six at a time, with "More aliens" below), or their ships after the player's own. A practice fight left comes
+back to the list of races. "Quit game", the last line, asks before it ends the program.
+
 ### Saved games
 
 The games are saved and loaded with the original's file dialog (Alt-G and

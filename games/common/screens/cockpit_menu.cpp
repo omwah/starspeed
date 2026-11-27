@@ -38,8 +38,8 @@ int cockpit_menu_screen::line_at(int x, int y, int count) {
 std::optional<std::pair<int, int>> cockpit_menu_screen::take_pointer_place() {
     if (!pause_ || std::exchange(pointer_placed_, true))
         return std::nullopt;
-    const auto lines = static_cast<int>(std::min(items_.size(), lines_a_page));
-    return std::pair{text_x + text_w / 2, first_y + lines * line_step / 2};
+    const auto lines = static_cast<int>(std::min(items_.size(), page_));
+    return std::pair{text_x + text_w / 2, first_y - raised_ + lines * line_step / 2};
 }
 
 screen_action cockpit_menu_screen::leave_for(screen_action action) {
@@ -102,7 +102,7 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
     const auto first = first_shown();
-    const int under = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(std::min(count - first, lines_a_page)));
+    const int under = line_at(in.pointer_x(), in.pointer_y() + raised_, static_cast<int>(std::min(count - first, page_)));
     const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
     if (under > 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
         selected_ = first + static_cast<std::size_t>(under - 1);
@@ -183,13 +183,13 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     if (rush_frame_ >= 0)
         return; // (the view is empty but for the stars)
     std::string title = capture_ ? capture_title_ : title_;
-    if (!capture_ && !plain_ && items_.size() > lines_a_page)
-        title += " " + std::to_string(selected_ / lines_a_page + 1) + "/" +
-                 std::to_string((items_.size() + lines_a_page - 1) / lines_a_page);
+    if (!capture_ && !plain_ && items_.size() > page_)
+        title += " " + std::to_string(selected_ / page_ + 1) + "/" +
+                 std::to_string((items_.size() + page_ - 1) / page_);
     if (!title.empty()) {
-        line(title_y, title, green);
+        line(title_y - raised_, title, green);
         const int half = static_cast<int>((title.size() * 5) >> 1) + 2;
-        r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y, 0xA3 + half, rule_y);
+        r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y - raised_, 0xA3 + half, rule_y - raised_);
     }
     if (capture_) {
         line(first_y + line_step, "Press a key or button", white);
@@ -197,14 +197,14 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
         return;
     }
     const auto first = plain_ ? 0 : first_shown();
-    const auto end = plain_ ? items_.size() : std::min(items_.size(), first + lines_a_page);
+    const auto end = plain_ ? items_.size() : std::min(items_.size(), first + page_);
     for (std::size_t i = first; i < end; ++i)
-        line(first_y + static_cast<int>(i - first) * line_step, items_[i].label,
+        line(first_y - raised_ + static_cast<int>(i - first) * line_step, items_[i].label,
              !plain_ && i == selected_ ? white
              : items_[i].dim          ? faint
                                       : green);
     if (!note_.empty())
-        line(first_y + static_cast<int>(lines_a_page) * line_step, note_, green);
+        line(first_y - raised_ + static_cast<int>(page_) * line_step, note_, green);
 }
 
 } // namespace starspeed::games::screens

@@ -889,3 +889,41 @@ TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleport
             EXPECT_EQ(back->banner(), world.get<games::star_system_info>(theirs).name);
     }
 }
+
+TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto& engine = *(*game)->engine();
+    games::session session((*game)->font(), games::ui::default_bindings(), engine.cockpit_font());
+    session.screens().push((*game)->make_options_menu());
+    std::set<int> everyone;
+    for (int cluster = 1; cluster <= 4; ++cluster) {
+        const auto races = engine.cluster_races(cluster);
+        ASSERT_FALSE(races.empty()) << cluster;
+        everyone.insert(races.begin(), races.end());
+        auto made = engine.make_cluster_ship_view(cluster);
+        ASSERT_NE(made, nullptr);
+        auto* view = dynamic_cast<games::screens::ship_view_screen*>(made.get());
+        session.screens().push(std::move(made));
+        std::set<int> seen;
+        for (int i = 0; i < 200 && session.screens().size() == 2; ++i) {
+            session.tick();
+            seen.insert(static_cast<int>(view->race()) + 1);
+            for (int k = 0; k < 400; ++k)
+                session.tick();
+            shot(session, "view_" + std::to_string(view->race() + 1) + "_" + std::to_string(view->showing().model));
+            session.tap("key:space");
+        }
+        std::set<int> wanted(races.begin(), races.end());
+        wanted.insert(1);
+        EXPECT_EQ(seen, wanted) << cluster;
+    }
+    EXPECT_EQ(everyone.size(), 29u);
+}

@@ -72,6 +72,8 @@ public:
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
+    /// Makes room for a seventh line on a page: the title and the lines stand a little higher.
+    void set_seven_lines() { page_ = lines_a_page + 1, raised_ = 9; }
     /// A line said below the choices.
     void set_note(std::string note) { note_ = std::move(note); }
     /// Marks the menu as the pause over a cockpit.
@@ -110,6 +112,8 @@ private:
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
     bool pause_ = false;
     bool pointer_placed_ = false;
+    std::size_t page_ = lines_a_page; ///< lines shown at once
+    int raised_ = 0;                  ///< how much higher than usual they stand
     std::string note_;
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;
@@ -121,7 +125,7 @@ private:
     std::function<void(const input::input_code&)> capture_;
     bool capture_fresh_ = false; ///< the tick of the choice that began the capture is not looked at again
     /// The first line shown.
-    std::size_t first_shown() const { return selected_ / lines_a_page * lines_a_page; }
+    std::size_t first_shown() const { return selected_ / page_ * page_; }
     std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     screen_action after_;    ///< what to do once the stars have stopped

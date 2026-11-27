@@ -285,12 +285,14 @@ public:
     struct fleet {
         std::shared_ptr<const formats::model_catalog> models;
         content::palette palette;
+        std::optional<flight::palette_blink> blink{}; ///< the cockpit's changing colours, for ships drawn in them
     };
     struct parade {
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
         std::vector<std::vector<shot>> races; ///< by race, the player's people first
+        std::vector<std::size_t> only;        ///< the places of `races` to show (empty: as the original chooses)
         std::uint16_t pitch = 0;              ///< how far the eye looks down on them
         bool closing_sound = true;            ///< whether a sound ends it
         /// The ships of the race at this place of `races`; nothing if its files are not there.

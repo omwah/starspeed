@@ -65,7 +65,8 @@ target_link_libraries(starspeed_game_dialog_data PRIVATE starspeed::core)
 # The campaign both games run on.
 add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/races.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
-    common/campaign/pause_menu.cpp)
+    common/campaign/pause_menu.cpp
+    common/campaign/practice_menus.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import

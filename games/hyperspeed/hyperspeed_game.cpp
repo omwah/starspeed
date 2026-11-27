@@ -433,6 +433,11 @@ bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
     return true;
 }
 
+namespace {
+// (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
+constexpr int cluster_of_choice[] = {1, 2, 4, 3};
+} // namespace
+
 std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
@@ -485,8 +490,6 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
-            // (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
-            constexpr int cluster_of_choice[] = {1, 2, 4, 3};
             auto chart = campaign_->begin_new_game_from(**self, i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
             return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
                          : ui::screen_action::none();
@@ -514,11 +517,21 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         items[0].enabled = campaign_ && pages_.size() > 7;
     if (items.size() >= 2)
         items[1].enabled = campaign_ != nullptr;
+    const bool port_menus = campaign_ && campaign_->has_port_menus();
+    if (port_menus && pages_.size() > 7) {
+        if (items.size() >= 4)
+            items[2].label = "Practice Combat", items[3].label = "View Ships";
+        // (The clusters' names and their order are the cluster menu's.)
+        std::vector<common::campaign::cluster_choice> clusters;
+        for (std::size_t i = 2; i < pages_[7].size() && i - 2 < std::size(cluster_of_choice); ++i)
+            clusters.push_back({pages_[7][i], cluster_of_choice[i - 2]});
+        campaign_->set_cluster_choices(std::move(clusters));
+    }
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
+        std::move(a), words[0], std::move(items), [this, self, port_menus](std::size_t i) -> ui::screen_action {
             if (i == 3)
-                if (auto view = make_ship_view())
+                if (auto view = port_menus ? campaign_->make_view_clusters() : make_ship_view())
                     return ui::screen_action::push(std::move(view));
             if (i == 1) {
                 auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
@@ -531,14 +544,14 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
                 if (auto picker = make_cluster_menu())
                     return ui::screen_action::push(std::move(picker));
             if (i == 2)
-                if (auto picker = make_alien_menu())
+                if (auto picker = port_menus ? campaign_->make_practice_clusters() : make_alien_menu())
                     return ui::screen_action::push(std::move(picker));
             return ui::screen_action::none();
         }, campaign_->chance());
     *self = menu.get();
     if (campaign_) {
         campaign_->set_menu_departure(*menu);
-        campaign_->add_settings_line(*menu);
+        campaign_->add_port_lines(*menu);
     }
     return menu;
 }

@@ -55,6 +55,22 @@ class campaign {
 public:
     /// The title menu's viewer of the ships; null if its data is not there.
     std::unique_ptr<ui::screen> make_ship_view();
+    /// As `make_ship_view`, with the player's ships and then those of the races that live in `cluster`.
+    std::unique_ptr<ui::screen> make_cluster_ship_view(int cluster);
+    /// A cluster the first menu's sub-menus offer.
+    struct cluster_choice {
+        std::string name;
+        int number = 1;
+    };
+    void set_cluster_choices(std::vector<cluster_choice> choices) { cluster_choices_ = std::move(choices); }
+    /// The races that live in `cluster`, by the program's table.
+    std::vector<int> cluster_races(int cluster) const;
+    /// "Practice Combat": the cluster, then which of its races to fight.
+    std::unique_ptr<ui::screen> make_practice_clusters();
+    /// "View Ships": the cluster whose ships to see.
+    std::unique_ptr<ui::screen> make_view_clusters();
+    /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
+    bool has_port_menus() const { return preferences_ != nullptr; }
     /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
     static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir);
@@ -187,8 +203,8 @@ public:
     /// The pause menu over a journey's cockpit, or a practice fight's; `no_save` in a battle.
     std::unique_ptr<ui::screen> make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> asked,
                                                 bool practice, bool no_save);
-    /// Puts "Settings" below the lines of a first menu, if there are settings to change.
-    void add_settings_line(screens::cockpit_menu_screen& menu);
+    /// Puts "Settings" and "Quit game" below the lines of a first menu, if it has the port's lines.
+    void add_port_lines(screens::cockpit_menu_screen& menu);
     /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
     /// put there and the dialog closes; without, the dialog is replaced by it.
     /// A new game chosen on `menu`: its first cockpit goes on with the menu's stars.
@@ -386,6 +402,11 @@ private:
     flight::radar::tables radar_tables_;
     /// The ship viewer's list: each race's ships with the distance each comes to, and the eye's slant.
     std::vector<std::vector<screens::ship_view_screen::shot>> viewer_races_;
+    std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};
+    /// The ship viewer's parade of the original's lists; false if its data is not there.
+    bool ship_parade(screens::ship_view_screen::parade& p);
+    std::unique_ptr<ui::screen> make_cluster_menu(std::function<std::unique_ptr<ui::screen>(int cluster)> then);
+    std::unique_ptr<ui::screen> make_cluster_aliens(int cluster, std::size_t page);
     std::uint16_t viewer_pitch_ = 0;
     /// A race's ships and colours, as a fight at `level` shows them (race 1: the player's own).
     std::optional<screens::ship_view_screen::fleet> load_fleet(int race, int level) const;

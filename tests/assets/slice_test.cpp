@@ -2,6 +2,9 @@
 // title menu -> star chart -> system -> conversation -> save -> load.
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
+#include "games/common/preferences.h"
+#include "games/common/ui/quit_prompt.h"
+#include "engine/settings/settings.h"
 #include "formats/modern/png.h"
 #include "formats/original/cat.h"
 #include "formats/original/dialog_bin.h"
@@ -3552,4 +3555,80 @@ TEST(lightspeed_slice, the_pause_refuses_saving_in_battle_and_goes_to_the_main_m
     ASSERT_NE(menu(), nullptr);
     EXPECT_FALSE(menu()->is_pause());
     EXPECT_NE(session.screens().top(), cockpit);
+}
+
+// With the program's own menus the first menu ends with Quit game, and practice combat and the ship viewer ask
+// for a cluster first: every race of every cluster can be fought and looked at.
+TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and_can_quit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_cluster_menus_test");
+    ASSERT_TRUE(game) << game.error().message;
+    EXPECT_EQ(game.value()->cluster_races(1), (std::vector<int>{2, 3, 4, 5, 6, 7}));
+    EXPECT_EQ(game.value()->cluster_races(2),
+              (std::vector<int>{2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18}));
+    game.value()->set_preferences(std::make_shared<games::preferences>(starspeed::settings::settings{}, fs::path{}));
+    games::session session(game.value()->font(), games::ui::default_bindings(), game.value()->cockpit_font());
+    session.screens().push(game.value()->make_title_screen());
+    const auto menu = [&] { return dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()); };
+    const auto press = [&](const char* code, int times = 1) {
+        for (int i = 0; i < times; ++i) {
+            session.tap(code);
+            for (int k = 0; k < 400 && menu() == nullptr &&
+                            !dynamic_cast<games::screens::combat_screen*>(session.screens().top()) &&
+                            !dynamic_cast<games::screens::ship_view_screen*>(session.screens().top());
+                 ++k)
+                session.tick();
+            session.tick();
+        }
+    };
+    session.tick();
+    shot(session, "menu_first");
+    press("key:down", 6); // Quit game, the seventh line
+    press("key:return");
+    ASSERT_NE(dynamic_cast<games::ui::quit_prompt*>(session.screens().top()), nullptr);
+    press("key:n");
+    ASSERT_EQ(session.screens().size(), 1u);
+    press("key:up", 3); // Practice Combat
+    press("key:return");
+    ASSERT_EQ(session.screens().size(), 2u);
+    shot(session, "menu_clusters");
+    press("key:down"); // Cerberus
+    press("key:return");
+    ASSERT_EQ(session.screens().size(), 3u);
+    shot(session, "menu_cluster_aliens");
+    press("key:down", 6); // More aliens
+    press("key:return");
+    ASSERT_EQ(session.screens().size(), 3u);
+    shot(session, "menu_cluster_aliens_2");
+    press("key:return"); // the first of the second page
+    for (int i = 0; i < 600 && !dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
+        session.tick();
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    session.tick();
+    press("key:escape");
+    press("key:down");
+    press("key:return"); // Leave practice
+    ASSERT_EQ(session.screens().size(), 3u) << "back at the list of aliens";
+    press("key:escape", 2);
+    ASSERT_EQ(session.screens().size(), 1u);
+    press("key:down"); // View Ships
+    press("key:return");
+    press("key:down");
+    press("key:return");
+    auto* viewer = dynamic_cast<games::screens::ship_view_screen*>(session.screens().top());
+    ASSERT_NE(viewer, nullptr);
+    std::set<std::size_t> seen;
+    for (int i = 0; i < 100 && dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()); ++i) {
+        seen.insert(viewer->race());
+        session.tap("key:space");
+        session.tick();
+    }
+    EXPECT_EQ(seen, (std::set<std::size_t>{0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}));
+    EXPECT_EQ(session.screens().size(), 2u) << "the last ship leads back to the clusters";
 }
