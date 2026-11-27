@@ -312,8 +312,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         race >= 2 && at + a.salvage.size() <= salvage_table_.size())
         std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
                     a.salvage.begin());
-    return std::make_unique<screens::combat_screen>(std::move(a),
-                                                    static_cast<std::uint32_t>(ticks_ + 7));
+    return std::make_unique<screens::combat_screen>(std::move(a), rng_);
 }
 
 // What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel and,
@@ -410,7 +409,7 @@ std::unique_ptr<ui::screen> campaign::make_ship_view() {
         }
         return fleet;
     };
-    return std::make_unique<screens::ship_view_screen>(std::move(p), static_cast<std::uint32_t>(ticks_ + 5));
+    return std::make_unique<screens::ship_view_screen>(std::move(p), rng_);
 }
 
 std::shared_ptr<screens::animated_scene> campaign::title_scene() {
@@ -522,7 +521,7 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
                 return viewer ? ui::screen_action::push(std::move(viewer)) : ui::screen_action::none();
             }
             }
-        });
+        }, rng_);
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
     *self = menu.get();
     set_menu_departure(*menu);
@@ -602,7 +601,7 @@ std::unique_ptr<ui::screen> campaign::make_alien_menu() {
         std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
             auto fight = make_practice(static_cast<int>(i) + 2);
             return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
-        });
+        }, rng_);
     menu->set_back(ui::screen_action::pop());
     return menu;
 }
@@ -714,7 +713,7 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
         for (int x = 0; x < a.logo.width; ++x)
             a.logo.pixels[static_cast<std::size_t>(y * a.logo.width + x)] =
                 logo->pixels[static_cast<std::size_t>((0x15 + y) * logo->width + 1 + x)];
-    auto movie = std::make_unique<screens::opening_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 11));
+    auto movie = std::make_unique<screens::opening_screen>(std::move(a), rng_);
     // The credits follow, in the cockpit as the bay's doors open, unless the title was cut short.
     auto left = movie->result();
     return std::make_unique<then_screen>(std::move(movie), [this, left]() -> std::unique_ptr<ui::screen> {
@@ -745,7 +744,7 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
     if (cockpit_->pal)
         for (std::size_t i = 192; i < 256; ++i)
             a.palette.colors[i] = cockpit_->pal->colors[i];
-    auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages));
+    auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), rng_);
     credits->open_with({std::move(doors), {quiet_engines, profile_.doors_cue}, profile_.doors_open_cue, stop_sounds});
     return credits;
 }
@@ -811,7 +810,8 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
     a.bay_cue = profile_.bay_cue, a.bay_turn_cue = profile_.bay_turn_cue;
-    return std::make_unique<screens::opening_screen>(std::move(a), chance.value_or(static_cast<std::uint32_t>(ticks_ + 11)), true);
+    // (A number of its own, if one is asked for: the caller's picture, apart from the game's stream.)
+    return std::make_unique<screens::opening_screen>(std::move(a), chance ? core::shared_rng(*chance) : rng_, true);
 }
 
 } // namespace starspeed::games::common

@@ -202,6 +202,8 @@ public:
 
     /// Seeds the generator behind the chances of a journey (the same seed, the same meetings).
     void seed_random(std::uint32_t seed) { rng_.seed(seed); }
+    /// A handle on the game's stream of random numbers, for a screen made outside the campaign.
+    core::shared_rng chance() const { return rng_; }
 
     /// The control layer of the cockpits made from now on (empty: the original's).
     void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
@@ -392,7 +394,7 @@ private:
     bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
     std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
-    core::msc_lcg rng_{1};
+    core::shared_rng rng_{1}; ///< the game's one stream of random numbers: every screen is given it
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
     std::string didin_colony_name_; ///< what the Didin call the colony they settle

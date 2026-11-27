@@ -26,7 +26,7 @@ public:
         int page = 0;           ///< as each page comes up
         int end = 0;            ///< as the credits are left
     };
-    credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, std::uint32_t seed = 1);
+    credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, core::shared_rng chance = {});
     /// Puts the doors before the pages.
     void open_with(lead_in lead);
     /// A key was pressed before the credits began (see `open_with`): they end as their first page comes up.

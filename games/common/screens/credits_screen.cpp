@@ -15,10 +15,10 @@ constexpr int door_ticks = 58; ///< from the doors' appearing to the first page
 int to_updates(int ticks) { return static_cast<int>(ticks * updates_per_tick + 0.5); }
 } // namespace
 
-credits_screen::credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, std::uint32_t seed)
+credits_screen::credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, core::shared_rng chance)
     : pages_(std::move(pages)) {
     view_ = std::make_unique<cockpit_menu_screen>(std::move(a), "", std::vector<cockpit_menu_screen::item>{}, nullptr,
-                                                  seed);
+                                                  std::move(chance));
     show();
 }
 

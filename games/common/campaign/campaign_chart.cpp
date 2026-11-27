@@ -109,7 +109,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.groups = ending_groups_;
     a.math = flight_math_;
     a.star_tables = star_tables_;
-    return std::make_unique<ending_screen>(std::move(a), static_cast<std::uint32_t>(ticks_ + 5));
+    return std::make_unique<ending_screen>(std::move(a), rng_);
 }
 
 void campaign::forget_game() {
@@ -440,7 +440,9 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
     congratulate_if_met(d);
-    return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
+    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
+    page->draw_from(rng_);
+    return page;
 }
 
 void campaign::congratulate_if_met(screens::status_screen::data& page) {

@@ -30,7 +30,7 @@ Both games are playable through. The libraries:
 
 | Library | Contents |
 |---|---|
-| `core` | errors (`result<T>`), byte reader, `wrap`, `fixed`, `angle16`, `rng`, `sim_clock`, SHA-256 |
+| `core` | errors (`result<T>`), byte reader, `wrap`, `fixed`, `angle16`, `rng` (one stream per game, as the original had; screens hold a handle on it), `sim_clock`, SHA-256 |
 | `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods), data mods layered on the file system |
 | `vfs` | layered, case-insensitive file system |
 | `content` | neutral content model: image, palette, font, string table, data tables, clusters |

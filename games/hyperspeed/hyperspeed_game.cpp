@@ -447,7 +447,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
         page.lines.assign(words.begin() + 2, words.end());
         pages.push_back(std::move(page));
     }
-    return std::make_unique<screens::credits_screen>(std::move(a), std::move(pages));
+    return std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), campaign_->chance());
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
@@ -468,7 +468,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
             auto fight = campaign_->make_practice(static_cast<int>(i) + 2);
             return fight ? (*self)->leave_for(ui::screen_action::replace(std::move(fight)))
                          : ui::screen_action::none();
-        });
+        }, campaign_->chance());
     menu->set_back(ui::screen_action::pop());
     *self = menu.get();
     campaign_->set_menu_departure(*menu);
@@ -491,7 +491,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
             auto chart = campaign_->begin_new_game(i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
             return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
                          : ui::screen_action::none();
-        });
+        }, campaign_->chance());
     menu->set_back(ui::screen_action::pop());
     *self = menu.get();
     campaign_->set_menu_departure(*menu);
@@ -535,7 +535,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
                 if (auto picker = make_alien_menu())
                     return ui::screen_action::push(std::move(picker));
             return ui::screen_action::none();
-        });
+        }, campaign_->chance());
     *self = menu.get();
     if (campaign_)
         campaign_->set_menu_departure(*menu);

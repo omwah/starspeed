@@ -125,11 +125,12 @@ void status_screen::draw(screen_context& ctx) {
         say(0x94, 0x38, word(3));
         say(0x94, 0x3E, word(4));
     } else {
-        // (The original's random shade is the same each time round here: one stream, seeded alike.)
-        std::uint32_t seed = 1;
-        auto random = [&seed] {
-            seed = seed * 214013u + 2531011u;
-            return static_cast<int>((seed >> 16) & 0x7FFF);
+        // (The original shades the planet once, as it draws the page: the same numbers serve each redraw.)
+        std::size_t at = 0;
+        auto random = [this, &at] {
+            if (at == shade_.size())
+                shade_.push_back(chance_.next15());
+            return shade_[at++];
         };
         chart::draw_sphere(r, {}, panel_x + 0x7F, panel_y + 0x3C, 0x1D, *assets_.math, 0x4F00, 0x60, random);
         say(0x90, 0x5D, std::to_string(data_.colonies) + word(0) + (data_.colonies > 1 ? word(1) : std::string()));

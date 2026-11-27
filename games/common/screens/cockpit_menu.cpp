@@ -15,9 +15,9 @@ constexpr int pointer_left = 0x58, pointer_right = 0xE4; // (where the pointer p
 } // namespace
 
 cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vector<item> items,
-                                         chosen on_choose, std::uint32_t seed)
+                                         chosen on_choose, core::shared_rng chance)
     : assets_(std::move(a)), title_(std::move(title)), items_(std::move(items)),
-      on_choose_(std::move(on_choose)), rng_(seed) {
+      on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
     if (assets_.ship)
         panel_->refresh_lights(*assets_.ship);

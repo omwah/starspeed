@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 namespace starspeed::core {
 
@@ -35,6 +36,20 @@ public:
 
 private:
     std::uint32_t state_;
+};
+
+/// A handle on one generator, which every copy of it shares. The original drew all its numbers from one stream,
+/// so a game has one, and each screen is given a handle on it; made from a seed, it is a stream of its own.
+class shared_rng final : public rng {
+public:
+    shared_rng(std::uint32_t s = 1) : state_(std::make_shared<msc_lcg>(s)) {} // NOLINT: a seed stands for a stream
+    /// Seeds the stream, for every holder of it.
+    void seed(std::uint32_t s) override { state_->seed(s); }
+    std::uint16_t next15() override { return state_->next15(); }
+    bool same_stream(const shared_rng& other) const { return state_ == other.state_; }
+
+private:
+    std::shared_ptr<msc_lcg> state_;
 };
 
 } // namespace starspeed::core

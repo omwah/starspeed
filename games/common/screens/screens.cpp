@@ -640,8 +640,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
                 ++flicker_turns_;
                 --flicker_left_;
             }
-            flicker_seed_ = flicker_seed_ * 1103515245u + 12345u;
-            if ((flicker_seed_ >> 16) % 20 == 0) {
+            if (chance_.next15() % 20 == 0) {
                 flicker_left_ = 16;
                 flicker_turns_ = 0;
             }
@@ -850,8 +849,8 @@ namespace {
 constexpr int view_width = 320, view_height = 200;
 } // namespace
 
-ship_view_screen::ship_view_screen(parade p, std::uint32_t seed)
-    : parade_(std::move(p)), rng_(seed), renderer_(*parade_.trig),
+ship_view_screen::ship_view_screen(parade p, core::shared_rng chance)
+    : parade_(std::move(p)), rng_(std::move(chance)), renderer_(*parade_.trig),
       picture_(static_cast<std::size_t>(view_width) * view_height) {
     std::array<std::uint8_t, 256> colours{};
     for (int i = 0; i < 256; ++i)

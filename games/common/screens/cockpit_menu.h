@@ -31,7 +31,7 @@ public:
     };
     using chosen = std::function<screen_action(std::size_t index)>;
     cockpit_menu_screen(assets a, std::string title, std::vector<item> items, chosen on_choose,
-                        std::uint32_t seed = 1);
+                        core::shared_rng chance = {});
 
     /// The line (from 1) the pointer at (x, y) chooses in a menu of `count` lines, 0 for none.
     static int line_at(int x, int y, int count);
@@ -92,7 +92,7 @@ private:
     bool departing_ = false; ///< `after_` waits to be started
     int rush_frame_ = -1;    ///< frames of the rush so far, or -1
     int rush_ticks_ = 0;
-    core::msc_lcg rng_;
+    core::shared_rng rng_;
 };
 
 } // namespace starspeed::games::screens

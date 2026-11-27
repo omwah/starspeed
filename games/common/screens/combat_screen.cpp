@@ -88,8 +88,8 @@ void combat_screen::fade_enemy_colours() {
     }
 }
 
-combat_screen::combat_screen(assets a, std::uint32_t seed)
-    : assets_(std::move(a)), rng_(seed),
+combat_screen::combat_screen(assets a, core::shared_rng chance)
+    : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.empty ? 0 : assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get(),
               assets_.hyperspeed}),

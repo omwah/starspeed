@@ -60,7 +60,7 @@ public:
     std::shared_ptr<const outcome> result() const { return result_; }
 
     /// `seed` starts the stars (the original seeds its generator from the clock).
-    opening_screen(assets a, std::uint32_t seed, bool arrival = false);
+    opening_screen(assets a, core::shared_rng chance, bool arrival = false);
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
@@ -79,7 +79,7 @@ private:
     void credits_update();
 
     assets assets_;
-    core::msc_lcg rng_;
+    core::shared_rng rng_;
     opening::space_scene scene_;
     opening::space_view view_;
     std::unique_ptr<animated_scene> title_scene_;

@@ -424,6 +424,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 return make_trade(race);
             return nullptr;
         });
+    talk->draw_from(rng_);
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
     // After it the race is one the ship has met (the chart and the lines of an approach name only those), and the

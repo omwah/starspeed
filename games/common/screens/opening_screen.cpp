@@ -21,8 +21,9 @@ constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
 
 } // namespace
 
-opening_screen::opening_screen(assets a, std::uint32_t seed, bool arrival)
+opening_screen::opening_screen(assets a, core::shared_rng chance, bool arrival)
     : assets_(std::move(a)),
+      rng_(std::move(chance)),
       scene_({assets_.math.get(), &assets_.star_tables, &rng_, 15, ticks_per_frame}),
       view_(*assets_.trig),
       palette_(opening::space_view::movie_palette(assets_.palette)),
@@ -30,7 +31,6 @@ opening_screen::opening_screen(assets a, std::uint32_t seed, bool arrival)
                                         opening::space_scene::screen_height)),
       arrival_(arrival) {
     view_.set_hyperspeed_rounding(assets_.hyperspeed_rounding);
-    rng_.seed(seed);
     if (arrival_) {
         // The arrival at the home base plays the movie's last stretch (no title) and the bay.
         scene_.begin_arrival();

@@ -125,7 +125,9 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     const int divisor = cluster < g.status_divisors().size() ? g.status_divisors()[cluster] : 1;
     d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
     g.congratulate_if_met(d);
-    return std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &g.player_ship());
+    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &g.player_ship());
+    page->draw_from(g.chance());
+    return page;
 }
 
 

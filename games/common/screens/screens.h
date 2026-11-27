@@ -130,6 +130,8 @@ private:
 /// and the option labels are read from the file; the graph decides what each option does.
 class conversation_screen final : public screen {
 public:
+    /// The game's random numbers, which a home world's flickering is drawn from.
+    void draw_from(core::shared_rng chance) { chance_ = std::move(chance); }
     /// Called when the conversation runs a named action; it may return a screen to open (the trade
     /// table, say), which is pushed once the current choice has been handled.
     using action_handler = std::function<std::unique_ptr<screen>(
@@ -245,7 +247,7 @@ private:
     // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks, then
     // are set back, once in a while (one tick in twenty starts it).
     int flicker_seen_ = 0, flicker_left_ = 0, flicker_turns_ = 0;
-    std::uint32_t flicker_seed_ = 12345;
+    core::shared_rng chance_; ///< the game's random numbers (see `draw_from`)
     bool more_above_ = false, more_below_ = false;
 };
 
@@ -294,7 +296,7 @@ public:
         /// The ships of the race at this place of `races`; nothing if its files are not there.
         std::function<std::optional<fleet>(std::size_t race)> load;
     };
-    ship_view_screen(parade p, std::uint32_t seed);
+    ship_view_screen(parade p, core::shared_rng chance);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -319,7 +321,7 @@ private:
     void frame();
 
     parade parade_;
-    core::msc_lcg rng_;
+    core::shared_rng rng_;
     fleet fleet_;
     std::size_t race_ = 0, shot_ = 0, count_ = 0;
     int distance_ = first_distance, shown_distance_ = first_distance;
@@ -524,7 +526,7 @@ public:
         std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
         int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, from the ship and from a craft
     };
-    explicit combat_screen(assets a, std::uint32_t seed = 1);
+    explicit combat_screen(assets a, core::shared_rng chance = {});
     int target() const { return target_; }
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
@@ -627,7 +629,7 @@ private:
     void draw_target_model();
     void draw_target_hull(render::renderer& r);
     assets assets_;
-    core::msc_lcg rng_;
+    core::shared_rng rng_;
     combat::world world_;
     flight::attitude attitude_;
     flight::throttle throttle_;

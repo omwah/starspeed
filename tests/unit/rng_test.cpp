@@ -33,3 +33,16 @@ TEST(rng, below_stays_in_range) {
     for (int i = 0; i < 10000; ++i)
         EXPECT_LT(r.below(7), 7);
 }
+
+TEST(shared_rng, copies_draw_from_one_stream_and_a_seed_makes_a_stream_of_its_own) {
+    starspeed::core::shared_rng game(7);
+    starspeed::core::shared_rng screen = game;
+    starspeed::core::msc_lcg alone(7);
+    EXPECT_TRUE(screen.same_stream(game));
+    EXPECT_EQ(game.next15(), alone.next15());
+    EXPECT_EQ(screen.next15(), alone.next15()); // (the second number, not the first again)
+    screen.seed(7);                             // (a seed is for every holder)
+    alone.seed(7);
+    EXPECT_EQ(game.next15(), alone.next15());
+    EXPECT_FALSE(starspeed::core::shared_rng(7).same_stream(game));
+}

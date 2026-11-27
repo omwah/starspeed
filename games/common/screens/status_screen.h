@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/rng.h"
 #include "games/common/screens/chart_view.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
@@ -18,6 +19,8 @@ namespace starspeed::games::screens {
 /// with and the races gone, the time the expedition has taken, the cargo and the rating.
 class status_screen final : public screen {
 public:
+    /// The game's random numbers, which the shading of the planet is drawn from (once: the page keeps them).
+    void draw_from(core::shared_rng chance) { chance_ = std::move(chance); }
     /// What the page tells, taken from the world when it is opened.
     struct data {
         std::array<int, 4> found{}; ///< radioactives, water, organics and metals mined
@@ -56,6 +59,8 @@ private:
     std::string word(std::size_t i) const;
     assets assets_;
     data data_;
+    core::shared_rng chance_;
+    std::vector<int> shade_; ///< the numbers the planet was first shaded with
     int fuel_, missiles_;
     std::unique_ptr<cockpit_panel> panel_;
     int ticks_ = 0;

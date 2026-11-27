@@ -47,7 +47,7 @@ public:
         /// The screen the game goes back to when the ending is over (unset or null: the ending just leaves).
         std::function<std::unique_ptr<ui::screen>()> title;
     };
-    ending_screen(assets a, std::uint32_t seed);
+    ending_screen(assets a, core::shared_rng chance);
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;
@@ -81,7 +81,7 @@ private:
     void upload_text_colour(int level);
 
     assets assets_;
-    core::msc_lcg rng_;
+    core::shared_rng rng_;
     std::unique_ptr<screens::animated_scene> scene_;
     flight::starfield stars_;
     std::vector<std::uint8_t> picture_;

@@ -29,9 +29,8 @@ constexpr int hold_ticks = 738;
 std::uint8_t u8_of(int v) { return static_cast<std::uint8_t>(v); }
 } // namespace
 
-ending_screen::ending_screen(assets a, std::uint32_t seed)
-    : assets_(std::move(a)), picture_(static_cast<std::size_t>(width * height)) {
-    rng_.seed(seed);
+ending_screen::ending_screen(assets a, core::shared_rng chance)
+    : assets_(std::move(a)), rng_(std::move(chance)), picture_(static_cast<std::size_t>(width * height)) {
     content::image black;
     black.width = width, black.height = height;
     black.pixels.assign(static_cast<std::size_t>(width * height), 0);
