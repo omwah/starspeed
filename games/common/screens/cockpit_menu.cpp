@@ -21,7 +21,7 @@ cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vecto
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
     if (assets_.ship)
         panel_->refresh_lights(*assets_.ship);
-    stars_.scatter(rng_, assets_.star_tables, cockpit_panel::window_w, cockpit_panel::window_h);
+    stars_->scatter(rng_, assets_.star_tables, cockpit_panel::window_w, cockpit_panel::window_h);
 }
 
 int cockpit_menu_screen::line_at(int x, int y, int count) {
@@ -62,7 +62,7 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
             return std::move(after_);
         }
         constexpr int w = cockpit_panel::window_w - 1, h = cockpit_panel::window_h - 1;
-        stars_.run_out(rng_, assets_.star_tables, speed, flight::measure_frame(rush_updates).rate, w, h, w, h);
+        stars_->run_out(rng_, assets_.star_tables, speed, flight::measure_frame(rush_updates).rate, w, h, w, h);
         ++rush_frame_;
         return screen_action::none();
     }
@@ -106,7 +106,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     // The stars still in the dark view.
     constexpr int w = cockpit_panel::window_w, h = cockpit_panel::window_h;
     for (int i = 0; i < flight::starfield::count; ++i) {
-        const auto s = stars_.at(i);
+        const auto s = stars_->at(i);
         const auto plot = [&](int x, int y) {
             x += (w - 1) / 2, y += (h - 1) / 2;
             if (x >= 0 && x < w && y >= 0 && y < h)
@@ -118,7 +118,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
             plot(s.x, s.y);
             continue;
         }
-        const auto l = stars_.streak_of(i); // (a line from where the star was to where it is)
+        const auto l = stars_->streak_of(i); // (a line from where the star was to where it is)
         const int steps = std::max(std::abs(l.x1 - l.x0), std::abs(l.y1 - l.y0));
         for (int k = 0; k <= steps; ++k)
             plot(steps ? l.x0 + (l.x1 - l.x0) * k / steps : l.x0,

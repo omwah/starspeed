@@ -33,6 +33,7 @@ public:
     explicit msc_lcg(std::uint32_t s = 1) noexcept : state_(s) {}
     void seed(std::uint32_t s) override { state_ = s; }
     std::uint16_t next15() override;
+    std::uint32_t state() const noexcept { return state_; }
 
 private:
     std::uint32_t state_;
@@ -47,6 +48,8 @@ public:
     void seed(std::uint32_t s) override { state_->seed(s); }
     std::uint16_t next15() override { return state_->next15(); }
     bool same_stream(const shared_rng& other) const { return state_ == other.state_; }
+    /// Where the stream is: what a seed would have to be to go on from here.
+    std::uint32_t state() const noexcept { return state_->state(); }
 
 private:
     std::shared_ptr<msc_lcg> state_;

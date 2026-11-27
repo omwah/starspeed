@@ -69,6 +69,8 @@ public:
     void leave_for_what_comes(std::shared_ptr<std::unique_ptr<screen>> sink) { sink_ = std::move(sink); }
     /// Whether the menu is on its way to a game (one chosen, or one just read from a saved game).
     bool leaving() const { return departing_ || (sink_ && *sink_); }
+    /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
+    std::shared_ptr<const flight::starfield> stars() const { return stars_; }
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -78,7 +80,7 @@ private:
     std::vector<item> items_;
     chosen on_choose_;
     std::unique_ptr<cockpit_panel> panel_;
-    flight::starfield stars_;
+    std::shared_ptr<flight::starfield> stars_ = std::make_shared<flight::starfield>();
     std::size_t selected_ = 0;
     screen_action back_;
     bool has_back_ = false;

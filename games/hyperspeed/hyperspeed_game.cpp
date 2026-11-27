@@ -488,7 +488,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
         std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             // (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
             constexpr int cluster_of_choice[] = {1, 2, 4, 3};
-            auto chart = campaign_->begin_new_game(i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
+            auto chart = campaign_->begin_new_game_from(**self, i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
             return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
                          : ui::screen_action::none();
         }, campaign_->chance());

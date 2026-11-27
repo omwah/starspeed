@@ -391,6 +391,9 @@ public:
     void show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after);
 
     struct assets {
+        /// The stars on the screen before, which the cockpit goes on with as they are when it is first shown
+        /// (none: it scatters its own).
+        std::shared_ptr<const flight::starfield> stars;
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
         std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
         content::palette enemy_palette;                      ///< only entries 192..255 are used
@@ -681,6 +684,7 @@ private:
     bool doors_colours_gone_ = false;
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
+    void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
     void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned and its speed
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();

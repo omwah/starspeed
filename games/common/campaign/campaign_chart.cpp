@@ -178,6 +178,13 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     });
 }
 
+std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index) {
+    carried_stars_ = menu.stars();
+    auto game = begin_new_game(cluster_index);
+    carried_stars_.reset();
+    return game;
+}
+
 std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     entt::entity here = entt::null;
     if (!ship_adrift_)

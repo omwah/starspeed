@@ -118,6 +118,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     if (!fleet)
         return nullptr;
     screens::combat_screen::assets a;
+    a.stars = std::exchange(carried_stars_, nullptr);
     a.player = *ship_assets_;
     a.ship_hum = profile_.ship_hum, a.craft_hum = profile_.craft_hum;
     a.enemy = std::move(fleet->models);
@@ -502,8 +503,8 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
         std::move(a), (*words)[0], std::move(items),
         [this, self](std::size_t i) -> ui::screen_action {
             switch (i) {
-            case 0: return (*self)->leave_for(ui::screen_action::push(begin_new_game(1)));
-            case 1: return (*self)->leave_for(ui::screen_action::push(begin_new_game(2)));
+            case 0: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 1)));
+            case 1: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 2)));
             case 2: {
                 auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
                 auto dialog = make_file_dialog(false, sink);

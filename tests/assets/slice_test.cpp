@@ -313,6 +313,7 @@ TEST(lightspeed_slice, trades_with_the_broodmasters_and_keeps_the_cargo_across_a
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // enter the first cluster
     into_chart(session, *game.value());
+    game.value()->seed_random(1); // (a stream on which the journey meets nobody)
     const auto player = *game.value()->world().view<games::player_tag>().begin();
     const auto& start = game.value()->world().get<games::trade::ship_cargo>(player);
     EXPECT_EQ(start.goods.count(games::trade::currency_item), 15); // the program's starting grid
@@ -1832,6 +1833,7 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
     into_chart(session, *game.value());
+    game.value()->seed_random(1); // (a stream on which the journey meets nobody)
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
     const auto home = world.get<games::location>(player).system;

@@ -153,7 +153,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         // Every light starts as the colour of an empty slot (the cockpit's picture has them so).
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
-    stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
+    if (!assets_.stars)
+        stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
     combat::spawn_player(world_);
     world_.system_number = assets_.system_number;
     world_.level = assets_.level;
@@ -621,6 +622,7 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    take_stars();
     if (back_from_room_) {
         back_from_room_ = false;
         ctx.play(0);
@@ -1415,6 +1417,7 @@ void combat_screen::draw_ship_gauges() {
 }
 
 void combat_screen::draw(screen_context& ctx) {
+    take_stars();
     draw_scene(ctx);
     if (assets_.cockpit && blink_.scroll() != 0)
         shake_screen(ctx.renderer, blink_.scroll());
@@ -1465,6 +1468,13 @@ void combat_screen::apply_palettes(screen_context& ctx) {
 }
 
 // The doors of the bay, closed over the view as the cockpit appears.
+void combat_screen::take_stars() {
+    if (!assets_.stars)
+        return;
+    stars_ = *assets_.stars;
+    assets_.stars.reset();
+}
+
 void combat_screen::draw_doors() {
     if (assets_.doors && arrival_updates_ != 0)
         draw_bay_doors(picture_, *assets_.doors, static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));

@@ -179,6 +179,8 @@ public:
     /// put there and the dialog closes; without, the dialog is replaced by it.
     /// Has `menu` left as the game's first menu is for a game.
     void set_menu_departure(screens::cockpit_menu_screen& menu) const;
+    /// A new game chosen on `menu`: its first cockpit goes on with the menu's stars.
+    std::unique_ptr<ui::screen> begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index);
     std::unique_ptr<ui::screen> make_file_dialog(bool saving,
                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
@@ -394,6 +396,7 @@ private:
     bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
     std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
+    std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
     core::shared_rng rng_{1}; ///< the game's one stream of random numbers: every screen is given it
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
