@@ -9,8 +9,7 @@ Codes are `key:<name>`, `mouse:left` or `mouse:right`, and `pad:<button>` for a 
 gamepad's left stick works as the original's joystick: in a fight it steers (see [flight](subsystems/flight.md)),
 and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens. The
 window holds it in the cockpit, the chart and the menus; where Escape has no other use (in a fight, and in a menu
-there is no backing out of) Escape lets it go, and a click takes it back. (With Ctrl or Shift held, Escape is the escape
-pod's key.)
+there is no backing out of) Escape lets it go, and a click takes it back.
 Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to
 quit there: Y (or a gamepad's south button) ends it, any other key goes back. (The window's close button ends it
 at once.) Alt-V turns the sound off and on. These two key combinations are not among the actions below and
@@ -62,8 +61,7 @@ on the same screens.
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, races gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
-| `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Ctrl or Shift held (it takes you home to a new one) |
-| `flight.pod_hold` | `key:left_ctrl`, `key:right_ctrl` | Fight: hold with the escape pod key (Shift does as well) |
+| `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) |
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
