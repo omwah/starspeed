@@ -17,13 +17,11 @@ public:
     static constexpr int race = 12;
     enum role { ship, fighter, carrier, carrier_part, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0xC05, .model = 0x100, .hull = 300, .top_speed = 100, .starts_at_top_speed = true, .turn_rate = 0xC00, .radius = 0x140},
-        {.state = 0xC03, .model = 0x101, .hull = 0x32, .top_speed = 0x96, .starts_at_top_speed = true, .turn_rate = 0x1400, .radius = 0x78},
-        {.state = 0xC06, .model = 0x102, .hull = 600, .radius = 0x226, .light = 1},
-        {.state = 0xC07, .model = 0x183, .hull = 1, .radius = 200},
-    }};
-    explicit dacian(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("dacian", "ship"), book.at("dacian", "fighter"), book.at("dacian", "carrier"), book.at("dacian", "carrier_part")}};
+    }
+    explicit dacian(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

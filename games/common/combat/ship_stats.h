@@ -1,7 +1,12 @@
 #pragma once
-// What a race's main ship is made of, as data: a race takes its stats when it is made, so a game (or a mod)
-// registers the same race with other numbers instead of editing its code.
+// What the races' ships are made of, as data (`ship_stats.json`, which a mod can override): a race takes its stats
+// when it is made, so other numbers need no change of code.
+#include "core/error.h"
 #include "games/common/combat/combat.h"
+
+#include <map>
+#include <string>
+#include <string_view>
 
 namespace starspeed::games::combat {
 
@@ -15,6 +20,26 @@ struct ship_stats {
     std::int16_t radius = 0;
     std::uint8_t light = 0;
 };
+
+/// The ships' stats by the race's name and the role's.
+class stats_book {
+public:
+    /// The ones the build ships.
+    static const stats_book& shipped();
+
+    /// This book with the changes of `text`, JSON of the shipped file's form: races hold roles, roles hold the
+    /// fields to change (numbers, or strings such as "0x0E03"). A race, role or field the book does not have fails.
+    core::result<stats_book> with(std::string_view text) const;
+
+    /// The stats of a role; one the book does not have is a programming error (throws).
+    const ship_stats& at(std::string_view race, std::string_view role) const;
+
+private:
+    std::map<std::string, std::map<std::string, ship_stats, std::less<>>, std::less<>> races_;
+};
+
+/// The text of the shipped `ship_stats.json` (`key` is "ship_stats").
+std::string_view shipped_ship_stats(std::string_view key);
 
 /// Gives a ship its stats. A stat left at zero is not written (a field the original never sets stays as it was).
 inline void apply(object& s, const ship_stats& stats) {

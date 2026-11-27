@@ -29,7 +29,7 @@ int thoth::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t 
     ++w.drones;
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    apply(s, fighter_stats);
+    apply(s, stats_[fighter_ship]);
     s.target = 0;
     s.heading = heading;
     s.pitch = s.roll = 0;
@@ -55,11 +55,11 @@ void thoth::spawn_encounter(world& w, int level, int) const {
         return n;
     };
     auto carrier = [&] {
-        const int n = ship(carrier_stats, 0, 6000, w16(-1500), 0);
+        const int n = ship(stats_[carrier_ship], 0, 6000, w16(-1500), 0);
         add_part(w, n, 0x185, 0x37A, 0x550, w16(-102));
     };
     auto cruiser = [&](std::int16_t x, std::int16_t z, std::uint16_t heading) {
-        const int n = ship(cruiser_stats, x, 0x1194, z, heading);
+        const int n = ship(stats_[cruiser_ship], x, 0x1194, z, heading);
         auto& part = add_part(w, n, 0x184, 0, 0xF0, 0x21C);
         part.turn_rate = 0xFFFF;
         part.top_speed = 0x96;

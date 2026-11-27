@@ -34,7 +34,7 @@ object& add_part(world& w, std::uint16_t model, std::int16_t x, std::int16_t y, 
 
 void vorc::spawn_encounter(world& w, int level, int) const {
     auto mother = [&] {
-        const int n = add_ship(w, mother_stats, 0, 5000, w16(-1000));
+        const int n = add_ship(w, stats_[mother_ship], 0, 5000, w16(-1000));
         auto& s = w.objects[static_cast<std::size_t>(n)];
         s.target = 0;
         s.heading = 0;
@@ -44,7 +44,7 @@ void vorc::spawn_encounter(world& w, int level, int) const {
         part.flag_36 = 3;
     };
     auto cruiser = [&](std::int16_t x, std::int16_t y, std::int16_t z) {
-        const int n = add_ship(w, cruiser_stats, x, y, z);
+        const int n = add_ship(w, stats_[cruiser_ship], x, y, z);
         w.objects[static_cast<std::size_t>(n)].target = 0;
         auto& part = add_part(w, 0x184, 0, w16(-100), 0);
         part.turn_rate = 0x4000;
@@ -52,7 +52,7 @@ void vorc::spawn_encounter(world& w, int level, int) const {
         part.damage_dealt = w16(0x8000);
         part.flag_36 = 0;
     };
-    auto fighter = [&](std::int16_t x, std::int16_t y, std::int16_t z) { add_ship(w, fighter_stats, x, y, z); };
+    auto fighter = [&](std::int16_t x, std::int16_t y, std::int16_t z) { add_ship(w, stats_[fighter_ship], x, y, z); };
     if (level == 0) {
         mother();
         cruiser(0, 4000, 500);

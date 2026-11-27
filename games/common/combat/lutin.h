@@ -15,13 +15,11 @@ public:
     static constexpr int race = 6;
     enum role { escort, small_fighter, large_fighter, carrier, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x603, .model = 0x101, .hull = 0x14, .top_speed = 200, .starts_at_top_speed = true, .turn_rate = 0x1E00, .radius = 0x18},
-        {.state = 0x604, .model = 0x100, .hull = 0xF, .top_speed = 0xDC, .starts_at_top_speed = true, .turn_rate = 0x1E00, .radius = 0x18},
-        {.state = 0x605, .model = 0x102, .hull = 0x4B, .top_speed = 0x96, .starts_at_top_speed = true, .turn_rate = 0x1E00, .radius = 0x6C},
-        {.state = 0x606, .model = 0x103, .hull = 1000, .turn_rate = 0x400, .radius = 0x420},
-    }};
-    explicit lutin(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("lutin", "escort"), book.at("lutin", "small_fighter"), book.at("lutin", "large_fighter"), book.at("lutin", "carrier")}};
+    }
+    explicit lutin(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

@@ -10,8 +10,9 @@ namespace starspeed::games::combat {
 class balath final : public enemy_race {
 public:
     static constexpr int race = 11;
-    static constexpr ship_stats standard_stats{.state = 0xB05, .hull = 100, .top_speed = 0x96, .turn_rate = 0x1400, .radius = 100};
-    explicit balath(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("balath", "ship"); }
+    explicit balath(const ship_stats& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

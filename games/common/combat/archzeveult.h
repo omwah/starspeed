@@ -3,6 +3,8 @@
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_stats.h"
 
+#include <array>
+
 namespace starspeed::games::combat {
 
 /// Enemy race 30 (Hyperspeed's Archzeveult): a single huge craft that does not move. Whatever damage it has
@@ -10,10 +12,19 @@ namespace starspeed::games::combat {
 class archzeveult final : public enemy_race {
 public:
     static constexpr int race = 30;
-    static constexpr ship_stats craft_stats{.state = 0x1E06, .model = 0x103, .hull = 2100, .radius = 2000, .light = 3};
+    enum role { craft_ship, roles };
+    using stats_set = std::array<ship_stats, roles>;
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("archzeveult", "craft")}};
+    }
+    explicit archzeveult(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
+
+private:
+    stats_set stats_;
 };
 
 } // namespace starspeed::games::combat

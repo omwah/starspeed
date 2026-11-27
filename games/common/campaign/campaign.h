@@ -330,6 +330,7 @@ private:
     std::shared_ptr<const formats::model_catalog> shield_box_;
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_race_;
+    combat::stats_book ship_stats_ = combat::stats_book::shipped();
     combat::race_registry races_ = combat::race_registry::standard();   ///< the rules of each enemy race by number
     std::array<std::string, 12> combat_messages_;
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2

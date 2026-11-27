@@ -14,11 +14,11 @@ class monad final : public enemy_race {
 public:
     enum role { early_ship, late_ship, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x1003, .model = 0x100, .hull = 0x65, .top_speed = 0x96, .starts_at_top_speed = true, .turn_rate = 0x7FFF, .radius = 0x50},
-        {.state = 0x1003, .model = 0x100, .hull = 0x28, .top_speed = 100, .starts_at_top_speed = true, .turn_rate = 0x7FFF, .radius = 0x50},
-    }};
-    explicit monad(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("monad", "early_ship"), book.at("monad", "late_ship")}};
+    }
+    explicit monad(const stats_set& stats = standard_stats()) : stats_(stats) {}
     static constexpr int race = 16;
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;

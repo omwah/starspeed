@@ -13,10 +13,10 @@ namespace starspeed::games::combat {
 class moonchi final : public enemy_race {
 public:
     static constexpr int race = 27;
-    static constexpr ship_stats standard_stats{.state = 0x1B03, .hull = 100, .top_speed = 130,
-                                               .starts_at_top_speed = true, .turn_rate = 0x2800, .radius = 100};
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("moonchi", "ship"); }
     /// `counts`: how many ships each of the four set-ups has, from the player's program (four words).
-    explicit moonchi(core::byte_view counts, const ship_stats& stats = standard_stats);
+    explicit moonchi(core::byte_view counts, const ship_stats& stats = standard_stats());
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

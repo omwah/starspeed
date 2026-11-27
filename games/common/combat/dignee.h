@@ -16,13 +16,11 @@ public:
     static constexpr int race = 13;
     enum role { leader, ship, leader_part, ship_part, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0xD06, .model = 0x101, .hull = 2000, .radius = 2000, .light = 1},
-        {.state = 0xD04, .model = 0x100, .hull = 0x2EE, .top_speed = 0x1E, .starts_at_top_speed = true, .turn_rate = 0xC00, .radius = 0x2EE, .light = 1},
-        {.state = 0xD07, .model = 0x184, .hull = 1, .radius = 0x365},
-        {.state = 0xD07, .model = 0x183, .hull = 1, .radius = 0xC0},
-    }};
-    explicit dignee(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("dignee", "leader"), book.at("dignee", "ship"), book.at("dignee", "leader_part"), book.at("dignee", "ship_part")}};
+    }
+    explicit dignee(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

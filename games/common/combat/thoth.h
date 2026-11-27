@@ -3,6 +3,8 @@
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_stats.h"
 
+#include <array>
+
 namespace starspeed::games::combat {
 
 /// Enemy race 22 (Hyperspeed's Thoth): a turning carrier and a slow cruiser, each with a part that
@@ -11,11 +13,13 @@ namespace starspeed::games::combat {
 class thoth final : public enemy_race {
 public:
     static constexpr int race = 22;
-    static constexpr ship_stats carrier_stats{.state = 0x1606, .model = 0x102, .hull = 1500, .radius = 1300, .light = 1};
-    static constexpr ship_stats cruiser_stats{.state = 0x1605, .model = 0x101, .hull = 800, .top_speed = 15,
-                                              .starts_at_top_speed = true, .turn_rate = 0x600, .radius = 800, .light = 1};
-    static constexpr ship_stats fighter_stats{.state = 0x1603, .hull = 50, .top_speed = 90, .starts_at_top_speed = true,
-                                              .turn_rate = 0x1E00, .radius = 80};
+    enum role { carrier_ship, cruiser_ship, fighter_ship, roles };
+    using stats_set = std::array<ship_stats, roles>;
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("thoth", "carrier"), book.at("thoth", "cruiser"), book.at("thoth", "fighter")}};
+    }
+    explicit thoth(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
@@ -24,6 +28,7 @@ public:
     int spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z, std::uint16_t heading) const;
 
 private:
+    stats_set stats_;
     void think_capital(world& w, int index) const;
     void think_fighter(world& w, int index) const;
 };

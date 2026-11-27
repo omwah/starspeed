@@ -29,6 +29,7 @@ mod's and the game's. A file is replaced by giving the same path.
 | Path in the mod | What it replaces |
 |---|---|
 | `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
+| `ship_stats.json` | the races' ships: for each race and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three races (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` lists Lightspeed's, `dialog/hs_races.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 

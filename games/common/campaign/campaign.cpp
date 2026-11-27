@@ -102,6 +102,16 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
         g->conversations_[race] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
+    // The ships' stats: a mod's `ship_stats.json` changes what it names.
+    if (files.exists("ship_stats.json")) {
+        auto bytes = files.read("ship_stats.json");
+        if (!bytes)
+            return std::unexpected(bytes.error());
+        auto changed = g->ship_stats_.with({reinterpret_cast<const char*>(bytes->data()), bytes->size()});
+        if (!changed)
+            return std::unexpected(changed.error());
+        g->ship_stats_ = std::move(*changed);
+    }
     g->load_ship_assets(*content);
     g->load_trade_page(*content);
     g->load_engine_room(*content);
@@ -344,6 +354,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
+    races_ = combat::race_registry::standard(ship_stats_);
     if (brood_)
         races_.add(2, [fleet = brood_] { return fleet; });
     if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
@@ -355,11 +366,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         races_.add(combat::trajan::race, [rules] { return rules; });
     }
     if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty()) {
-        const auto rules = std::make_shared<const combat::vitagen>((*lights)[0]);
+        const auto rules = std::make_shared<const combat::vitagen>((*lights)[0], combat::vitagen::standard_stats(ship_stats_));
         races_.add(combat::vitagen::race, [rules] { return rules; });
     }
     if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty()) {
-        const auto rules = std::make_shared<const combat::moonchi>((*counts)[0]);
+        const auto rules = std::make_shared<const combat::moonchi>((*counts)[0], combat::moonchi::standard_stats(ship_stats_));
         races_.add(combat::moonchi::race, [rules] { return rules; });
     }
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())

@@ -1,0 +1,104 @@
+#include "games/common/combat/ship_stats.h"
+
+#include <charconv>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <stdexcept>
+
+namespace starspeed::games::combat {
+
+namespace {
+
+using json = nlohmann::json;
+
+/// A field's value: a number, or a string of one ("0x..." for hexadecimal).
+std::optional<long> number(const json& v) {
+    if (v.is_number_integer())
+        return v.get<long>();
+    if (!v.is_string())
+        return std::nullopt;
+    std::string_view text = v.get_ref<const std::string&>();
+    int base = 10;
+    if (text.starts_with("0x") || text.starts_with("0X"))
+        text.remove_prefix(2), base = 16;
+    long out = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), out, base);
+    if (error != std::errc{} || end != text.data() + text.size() || text.empty())
+        return std::nullopt;
+    return out;
+}
+
+template <class T>
+bool put(T& field, const json& v) {
+    const auto n = number(v);
+    if (!n || *n < std::numeric_limits<T>::min() || *n > std::numeric_limits<T>::max())
+        return false;
+    field = static_cast<T>(*n);
+    return true;
+}
+
+bool change(ship_stats& s, const std::string& name, const json& v) {
+    if (name == "starts_at_top_speed") {
+        if (!v.is_boolean())
+            return false;
+        s.starts_at_top_speed = v.get<bool>();
+        return true;
+    }
+    if (name == "state") return put(s.state, v);
+    if (name == "model") return put(s.model, v);
+    if (name == "hull") return put(s.hull, v);
+    if (name == "top_speed") return put(s.top_speed, v);
+    if (name == "turn_rate") return put(s.turn_rate, v);
+    if (name == "radius") return put(s.radius, v);
+    if (name == "light") return put(s.light, v);
+    return false;
+}
+
+} // namespace
+
+core::result<stats_book> stats_book::with(std::string_view text) const {
+    const auto refuse = [](const std::string& what) { return core::fail(core::errc::bad_format, "ship_stats.json: " + what); };
+    const auto doc = json::parse(text, nullptr, false);
+    if (!doc.is_object())
+        return refuse("not a JSON object");
+    stats_book out = *this;
+    for (const auto& [race, roles] : doc.items()) {
+        const auto r = out.races_.find(race);
+        if (r == out.races_.end() || !roles.is_object())
+            return refuse("no race '" + race + "' with roles");
+        for (const auto& [role, fields] : roles.items()) {
+            const auto s = r->second.find(role);
+            if (s == r->second.end() || !fields.is_object())
+                return refuse("no role '" + role + "' of '" + race + "' with fields");
+            for (const auto& [name, value] : fields.items())
+                if (!change(s->second, name, value))
+                    return refuse("bad field '" + name + "' of " + race + "." + role);
+        }
+    }
+    return out;
+}
+
+const stats_book& stats_book::shipped() {
+    static const stats_book book = [] {
+        // The shipped file names every race and role: they are made empty first, then filled as a change is.
+        stats_book empty;
+        const auto doc = json::parse(shipped_ship_stats("ship_stats"));
+        for (const auto& [race, roles] : doc.items())
+            for (const auto& [role, fields] : roles.items())
+                empty.races_[race][role];
+        auto filled = empty.with(shipped_ship_stats("ship_stats"));
+        if (!filled)
+            throw std::logic_error(filled.error().message);
+        return std::move(*filled);
+    }();
+    return book;
+}
+
+const ship_stats& stats_book::at(std::string_view race, std::string_view role) const {
+    if (const auto r = races_.find(race); r != races_.end())
+        if (const auto s = r->second.find(role); s != r->second.end())
+            return s->second;
+    throw std::logic_error("no ship stats for " + std::string(race) + "." + std::string(role));
+}
+
+} // namespace starspeed::games::combat

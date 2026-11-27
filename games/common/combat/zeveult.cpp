@@ -58,7 +58,7 @@ void move_out(world& w, object& shot, std::uint16_t heading, std::uint16_t pitch
 void zeveult::spawn_encounter(world& w, int level, int) const {
     int kind;
     if (level == 1) {
-        const int n = add_ship(w, mother_stats, 0, 5000, 2000);
+        const int n = add_ship(w, stats_[mother_ship], 0, 5000, 2000);
         auto& s = w.objects[static_cast<std::size_t>(n)];
         s.heading = s.pitch = s.roll = 0;
         s.weapons = s.light;
@@ -72,15 +72,15 @@ void zeveult::spawn_encounter(world& w, int level, int) const {
         kind = w.env().rng->below(8);
     }
     if (kind < 3) {
-        add_ship(w, fighter_stats, 0, 4000, 1000);
-        add_ship(w, fighter_stats, 0, w16(-4000), 1000);
+        add_ship(w, stats_[fighter_ship], 0, 4000, 1000);
+        add_ship(w, stats_[fighter_ship], 0, w16(-4000), 1000);
         if (level < 3) {
-            add_ship(w, fighter_stats, 4000, 0, w16(-1000));
-            add_ship(w, fighter_stats, w16(-4000), 0, w16(-1000));
+            add_ship(w, stats_[fighter_ship], 4000, 0, w16(-1000));
+            add_ship(w, stats_[fighter_ship], w16(-4000), 0, w16(-1000));
         }
     } else if (kind < 6) {
         auto cruiser = [&](std::int16_t y, std::int16_t z) {
-            const int n = add_ship(w, cruiser_stats, 0, y, z);
+            const int n = add_ship(w, stats_[cruiser_ship], 0, y, z);
             auto& s = w.objects[static_cast<std::size_t>(n)];
             s.want_yaw = s.want_pitch = 0;
             s.heading = 0xE000;
@@ -92,7 +92,7 @@ void zeveult::spawn_encounter(world& w, int level, int) const {
             cruiser(w16(-4000), 0);
     } else {
         w.fade_stretch = 64;
-        const int n = add_ship(w, fader_stats, w16(-2000), 5000, 1000);
+        const int n = add_ship(w, stats_[fader_ship], w16(-2000), 5000, 1000);
         auto& s = w.objects[static_cast<std::size_t>(n)];
         s.heading = 0x4000;
         s.pitch = s.roll = 0;

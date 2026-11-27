@@ -1,0 +1,121 @@
+{
+  "acari": {
+    "fighter": {"state": "0x0803", "model": "0x0101", "hull": 400, "top_speed": 120, "starts_at_top_speed": true, "turn_rate": "0x1000", "radius": 324},
+    "ship": {"state": "0x0805", "model": "0x0100", "hull": 200, "top_speed": 60, "starts_at_top_speed": true, "turn_rate": "0x1800", "radius": 198},
+    "carrier": {"state": "0x0806", "model": "0x0104", "hull": 750, "radius": 1200},
+    "fighter_part": {"state": "0x0807", "model": "0x0188", "hull": 1, "top_speed": 30, "radius": 15},
+    "carrier_part_a": {"state": "0x0804", "model": "0x0189", "hull": 16383, "radius": 1388},
+    "carrier_part_b": {"state": "0x0804", "model": "0x018A", "hull": 16383, "radius": 1388}
+  },
+  "archzeveult": {
+    "craft": {"state": "0x1E06", "model": "0x0103", "hull": 2100, "radius": 2000, "light": 3}
+  },
+  "athdal": {
+    "ship": {"state": "0x0904", "hull": 300, "top_speed": 80, "starts_at_top_speed": true, "turn_rate": "0x1400", "radius": 260}
+  },
+  "balath": {
+    "ship": {"state": "0x0B05", "hull": 100, "top_speed": 150, "turn_rate": "0x1400", "radius": 100}
+  },
+  "blephar": {
+    "ship": {"state": "0x1303", "hull": 200, "top_speed": 120, "turn_rate": "0x1000", "radius": 200}
+  },
+  "collector": {
+    "ship": {"state": "0x1A03", "hull": 800, "top_speed": 70, "starts_at_top_speed": true, "turn_rate": "0x1400", "radius": 750}
+  },
+  "dacian": {
+    "ship": {"state": "0x0C05", "model": "0x0100", "hull": 300, "top_speed": 100, "starts_at_top_speed": true, "turn_rate": "0x0C00", "radius": 320},
+    "fighter": {"state": "0x0C03", "model": "0x0101", "hull": 50, "top_speed": 150, "starts_at_top_speed": true, "turn_rate": "0x1400", "radius": 120},
+    "carrier": {"state": "0x0C06", "model": "0x0102", "hull": 600, "radius": 550, "light": 1},
+    "carrier_part": {"state": "0x0C07", "model": "0x0183", "hull": 1, "radius": 200}
+  },
+  "didin": {
+    "ship": {"state": "0x0405", "hull": 300, "top_speed": 60, "turn_rate": "0x1000", "radius": 300, "light": 1}
+  },
+  "dignee": {
+    "leader": {"state": "0x0D06", "model": "0x0101", "hull": 2000, "radius": 2000, "light": 1},
+    "ship": {"state": "0x0D04", "model": "0x0100", "hull": 750, "top_speed": 30, "starts_at_top_speed": true, "turn_rate": "0x0C00", "radius": 750, "light": 1},
+    "leader_part": {"state": "0x0D07", "model": "0x0184", "hull": 1, "radius": 869},
+    "ship_part": {"state": "0x0D07", "model": "0x0183", "hull": 1, "radius": 192}
+  },
+  "fel": {
+    "fighter": {"state": "0x0503", "model": "0x0100", "hull": 100, "top_speed": 60, "turn_rate": "0x0800", "radius": 200, "light": 1},
+    "escort": {"state": "0x0504", "model": "0x0101", "hull": 125, "top_speed": 90, "turn_rate": "0x0800", "radius": 120},
+    "carrier": {"state": "0x0506", "model": "0x0102", "hull": 500, "radius": 512},
+    "fighter_part": {"state": "0x0507", "model": "0x0186", "hull": 100, "radius": 168},
+    "carrier_part": {"state": "0x0505", "model": "0x0187", "hull": 16383, "radius": 512}
+  },
+  "halicot": {
+    "fighter": {"state": "0x0E03", "model": "0x0100", "hull": 20, "top_speed": 150, "starts_at_top_speed": true, "turn_rate": "0x3200", "radius": 20},
+    "carrier": {"state": "0x0E06", "model": "0x0101", "hull": 700, "radius": 672, "light": 31},
+    "carrier_part": {"state": "0x0E07", "model": "0x0184", "hull": 1, "radius": 112}
+  },
+  "human": {
+    "ship": {"state": "0x1403", "hull": 100, "top_speed": 200, "starts_at_top_speed": true, "turn_rate": "0x0C00", "radius": 100}
+  },
+  "jot": {
+    "fighter": {"state": "0x0F03", "model": "0x0101", "hull": 200, "top_speed": 70, "starts_at_top_speed": true, "turn_rate": "0x2000", "radius": 208},
+    "escort": {"state": "0x0F04", "model": "0x0100", "hull": 200, "top_speed": 90, "starts_at_top_speed": true, "turn_rate": "0x4000", "radius": 208},
+    "gunship": {"state": "0x0F05", "model": "0x0102", "hull": 650, "top_speed": 25, "starts_at_top_speed": true, "turn_rate": "0x0800", "radius": 700, "light": 3},
+    "carrier": {"state": "0x0F06", "model": "0x0104", "hull": 1000, "radius": 1100, "light": 7}
+  },
+  "lutin": {
+    "escort": {"state": "0x0603", "model": "0x0101", "hull": 20, "top_speed": 200, "starts_at_top_speed": true, "turn_rate": "0x1E00", "radius": 24},
+    "small_fighter": {"state": "0x0604", "model": "0x0100", "hull": 15, "top_speed": 220, "starts_at_top_speed": true, "turn_rate": "0x1E00", "radius": 24},
+    "large_fighter": {"state": "0x0605", "model": "0x0102", "hull": 75, "top_speed": 150, "starts_at_top_speed": true, "turn_rate": "0x1E00", "radius": 108},
+    "carrier": {"state": "0x0606", "model": "0x0103", "hull": 1000, "turn_rate": "0x0400", "radius": 1056}
+  },
+  "monad": {
+    "early_ship": {"state": "0x1003", "model": "0x0100", "hull": 101, "top_speed": 150, "starts_at_top_speed": true, "turn_rate": "0x7FFF", "radius": 80},
+    "late_ship": {"state": "0x1003", "model": "0x0100", "hull": 40, "top_speed": 100, "starts_at_top_speed": true, "turn_rate": "0x7FFF", "radius": 80}
+  },
+  "moonchi": {
+    "ship": {"state": "0x1B03", "hull": 100, "top_speed": 130, "starts_at_top_speed": true, "turn_rate": "0x2800", "radius": 100}
+  },
+  "rill": {
+    "ship": {"state": "0x1C04", "hull": 250, "top_speed": 160, "turn_rate": "0x1E00", "radius": 200}
+  },
+  "second_race": {
+    "mothership": {"state": "0x0306", "model": "0x0102", "hull": 750, "radius": 768, "light": 7},
+    "ship": {"state": "0x0304", "model": "0x0101", "hull": 200, "top_speed": 40, "starts_at_top_speed": true, "turn_rate": "0x0C00", "radius": 168, "light": 3},
+    "fighter": {"state": "0x0303", "model": "0x0100", "hull": 50, "top_speed": 90, "starts_at_top_speed": true, "turn_rate": "0x2000", "radius": 52},
+    "mothership_turret": {"state": "0x0307", "model": "0x018B", "hull": 1, "top_speed": 100, "turn_rate": "0xB398", "radius": 20},
+    "ship_turret": {"state": "0x0307", "model": "0x018A", "hull": 1, "top_speed": 30, "turn_rate": "0xF5CD", "radius": 20}
+  },
+  "stentor": {
+    "leader": {"state": "0x0703", "model": "0x0100", "hull": 30, "top_speed": 130, "turn_rate": "0x3000", "radius": 30},
+    "follower": {"state": "0x0703", "model": "0x0100", "hull": 35, "top_speed": 130, "starts_at_top_speed": true, "turn_rate": "0x3000", "radius": 35}
+  },
+  "thoth": {
+    "carrier": {"state": "0x1606", "model": "0x0102", "hull": 1500, "radius": 1300, "light": 1},
+    "cruiser": {"state": "0x1605", "model": "0x0101", "hull": 800, "top_speed": 15, "starts_at_top_speed": true, "turn_rate": "0x0600", "radius": 800, "light": 1},
+    "fighter": {"state": "0x1603", "hull": 50, "top_speed": 90, "starts_at_top_speed": true, "turn_rate": "0x1E00", "radius": 80}
+  },
+  "venge": {
+    "ship": {"state": "0x1105", "model": "0x0100", "hull": 500, "top_speed": 40, "starts_at_top_speed": true, "turn_rate": "0x0800", "radius": 600, "light": 7},
+    "carrier": {"state": "0x1106", "model": "0x0101", "hull": 1500, "radius": 1344, "light": 31},
+    "ship_part": {"state": "0x1107", "model": "0x0185", "hull": 1, "radius": 100},
+    "carrier_armour": {"state": "0x1107", "model": "0x0187", "hull": 1, "radius": 200},
+    "carrier_turret": {"state": "0x1107", "model": "0x0186", "hull": 1, "radius": 150}
+  },
+  "vitagen": {
+    "ship": {"state": "0x1503", "hull": 1300, "top_speed": 120, "starts_at_top_speed": true, "turn_rate": "0x4000", "radius": 800, "light": 1}
+  },
+  "vorc": {
+    "fighter": {"state": "0x1803", "hull": 75, "top_speed": 120, "starts_at_top_speed": true, "turn_rate": "0x1E00", "radius": 75},
+    "cruiser": {"state": "0x1805", "model": "0x0101", "hull": 300, "top_speed": 60, "turn_rate": "0x0A00", "radius": 300, "light": 1},
+    "mother": {"state": "0x1806", "model": "0x0102", "hull": 1000, "radius": 1000, "light": 1}
+  },
+  "vort": {
+    "fighter": {"state": "0x1203", "model": "0x0100", "hull": 25, "top_speed": 120, "turn_rate": "0x2400", "radius": 64},
+    "gunship": {"state": "0x1205", "model": "0x0102", "hull": 400, "top_speed": 30, "turn_rate": "0x0C00", "radius": 400}
+  },
+  "zeveult": {
+    "mother": {"state": "0x1D06", "model": "0x0104", "hull": 1500, "radius": 1500, "light": 3},
+    "fighter": {"state": "0x1D03", "hull": 40, "top_speed": 150, "starts_at_top_speed": true, "turn_rate": "0x1400", "radius": 60},
+    "cruiser": {"state": "0x1D04", "model": "0x0101", "hull": 300, "top_speed": 80, "starts_at_top_speed": true, "turn_rate": "0x1400", "radius": 300},
+    "fader": {"state": "0x1D05", "model": "0x0102", "hull": 1000, "top_speed": 240, "turn_rate": "0x1400", "radius": 600}
+  },
+  "zor": {
+    "ship": {"state": "0x1905", "hull": 1000, "top_speed": 400, "starts_at_top_speed": true, "turn_rate": "0x7FFF", "radius": 1000}
+  }
+}

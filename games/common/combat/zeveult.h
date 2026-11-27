@@ -3,6 +3,8 @@
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_stats.h"
 
+#include <array>
+
 namespace starspeed::games::combat {
 
 /// Enemy race 29 (Hyperspeed's Zeveult): a fleet that is one of three kinds, picked at random or, at
@@ -15,18 +17,19 @@ namespace starspeed::games::combat {
 class zeveult final : public enemy_race {
 public:
     static constexpr int race = 29;
-    static constexpr ship_stats mother_stats{.state = 0x1D06, .model = 0x104, .hull = 1500, .radius = 1500, .light = 3};
-    static constexpr ship_stats fighter_stats{.state = 0x1D03, .hull = 40, .top_speed = 150, .starts_at_top_speed = true,
-                                              .turn_rate = 0x1400, .radius = 60};
-    static constexpr ship_stats cruiser_stats{.state = 0x1D04, .model = 0x101, .hull = 300, .top_speed = 80,
-                                              .starts_at_top_speed = true, .turn_rate = 0x1400, .radius = 300};
-    static constexpr ship_stats fader_stats{.state = 0x1D05, .model = 0x102, .hull = 1000, .top_speed = 240,
-                                            .turn_rate = 0x1400, .radius = 600};
+    enum role { mother_ship, fighter_ship, cruiser_ship, fader_ship, roles };
+    using stats_set = std::array<ship_stats, roles>;
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("zeveult", "mother"), book.at("zeveult", "fighter"), book.at("zeveult", "cruiser"), book.at("zeveult", "fader")}};
+    }
+    explicit zeveult(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 
 private:
+    stats_set stats_;
     void think_fighter(world& w, int index, const senses& s) const;
     void think_cruiser(world& w, int index, const senses& s) const;
     void think_fader(world& w, int index) const;

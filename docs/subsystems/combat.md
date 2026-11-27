@@ -431,9 +431,10 @@ rhythm, the barrel choice and the heat are tested here only. Sound effects the f
 ## The other fifteen races
 
 Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
-decision per object; parts that are turrets use the shared turret rule). Their numbers are in the
-original's code, except the Automata's, which come from a table in the game's data (`combat.drone_race_stats`
-in the manifest). What each does, in one line (the class header has the details):
+decision per object; parts that are turrets use the shared turret rule). The original
+keeps their numbers in its code (here the ships' are in `games/common/combat/ship_stats.json`, which a mod can
+change), except the Automata's, which come from a table in the game's data (`combat.drone_race_stats` in the
+manifest). What each does, in one line (the class header has the details):
 
 | Race | Species | Ships |
 |---|---|---|

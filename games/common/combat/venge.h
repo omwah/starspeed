@@ -16,14 +16,11 @@ public:
     static constexpr int race = 17;
     enum role { ship, carrier, ship_part, carrier_armour, carrier_turret, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x1105, .model = 0x100, .hull = 500, .top_speed = 0x28, .starts_at_top_speed = true, .turn_rate = 0x800, .radius = 600, .light = 7},
-        {.state = 0x1106, .model = 0x101, .hull = 0x5DC, .radius = 0x540, .light = 0x1F},
-        {.state = 0x1107, .model = 0x185, .hull = 1, .radius = 100},
-        {.state = 0x1107, .model = 0x187, .hull = 1, .radius = 200},
-        {.state = 0x1107, .model = 0x186, .hull = 1, .radius = 0x96},
-    }};
-    explicit venge(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("venge", "ship"), book.at("venge", "carrier"), book.at("venge", "ship_part"), book.at("venge", "carrier_armour"), book.at("venge", "carrier_turret")}};
+    }
+    explicit venge(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

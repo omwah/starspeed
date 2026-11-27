@@ -11,9 +11,9 @@ class human final : public enemy_race {
 public:
     static constexpr int race = 20;
     static constexpr ship_stats station_stats{.state = 0x1406, .model = 0x101, .hull = 1000, .radius = 1000};
-    static constexpr ship_stats standard_stats{
-        .state = 0x1403, .hull = 100, .top_speed = 200, .starts_at_top_speed = true, .turn_rate = 0xC00, .radius = 100};
-    explicit human(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("human", "ship"); }
+    explicit human(const ship_stats& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

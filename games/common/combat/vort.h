@@ -15,11 +15,11 @@ public:
     static constexpr int race = 18;
     enum role { fighter, gunship, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x1203, .model = 0x100, .hull = 0x19, .top_speed = 0x78, .turn_rate = 0x2400, .radius = 0x40},
-        {.state = 0x1205, .model = 0x102, .hull = 400, .top_speed = 0x1E, .turn_rate = 0xC00, .radius = 400},
-    }};
-    explicit vort(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("vort", "fighter"), book.at("vort", "gunship")}};
+    }
+    explicit vort(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

@@ -13,10 +13,10 @@ class vitagen final : public enemy_race {
 public:
     static constexpr int race = 21;
     static constexpr ship_stats station_stats{.state = 0x1506, .model = 0x101, .hull = 1250, .radius = 1026, .light = 3};
-    static constexpr ship_stats standard_stats{.state = 0x1503, .hull = 1300, .top_speed = 120,
-                                               .starts_at_top_speed = true, .turn_rate = 0x4000, .radius = 800, .light = 1};
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("vitagen", "ship"); }
     /// `lights`: the eight steps of the station's lights, from the player's program.
-    explicit vitagen(core::byte_view lights, const ship_stats& stats = standard_stats);
+    explicit vitagen(core::byte_view lights, const ship_stats& stats = standard_stats());
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

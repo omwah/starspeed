@@ -16,11 +16,11 @@ public:
     static constexpr int race = 7;
     enum role { leader, follower, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x703, .model = 0x100, .hull = 0x1E, .top_speed = 0x82, .turn_rate = 0x3000, .radius = 0x1E},
-        {.state = 0x703, .model = 0x100, .hull = 0x23, .top_speed = 0x82, .starts_at_top_speed = true, .turn_rate = 0x3000, .radius = 0x23},
-    }};
-    explicit stentor(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("stentor", "leader"), book.at("stentor", "follower")}};
+    }
+    explicit stentor(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

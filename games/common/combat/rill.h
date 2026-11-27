@@ -10,9 +10,9 @@ namespace starspeed::games::combat {
 class rill final : public enemy_race {
 public:
     static constexpr int race = 28;
-    static constexpr ship_stats standard_stats{
-        .state = 0x1C04, .hull = 250, .top_speed = 160, .turn_rate = 0x1E00, .radius = 200};
-    explicit rill(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("rill", "ship"); }
+    explicit rill(const ship_stats& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

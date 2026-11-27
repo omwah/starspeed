@@ -16,12 +16,11 @@ public:
     static constexpr int race = 14;
     enum role { fighter, carrier, carrier_part, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0xE03, .model = 0x100, .hull = 0x14, .top_speed = 0x96, .starts_at_top_speed = true, .turn_rate = 0x3200, .radius = 0x14},
-        {.state = 0xE06, .model = 0x101, .hull = 700, .radius = 0x2A0, .light = 0x1F},
-        {.state = 0xE07, .model = 0x184, .hull = 1, .radius = 0x70},
-    }};
-    explicit halicot(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("halicot", "fighter"), book.at("halicot", "carrier"), book.at("halicot", "carrier_part")}};
+    }
+    explicit halicot(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

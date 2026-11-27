@@ -11,9 +11,9 @@ class collector final : public enemy_race {
 public:
     static constexpr int race = 26;
     static constexpr ship_stats station_stats{.state = 0x1A06, .model = 0x101, .hull = 1500, .radius = 1800, .light = 1};
-    static constexpr ship_stats standard_stats{.state = 0x1A03, .hull = 800, .top_speed = 70,
-                                               .starts_at_top_speed = true, .turn_rate = 0x1400, .radius = 750};
-    explicit collector(const ship_stats& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race's ship is built with: those `book` names for it.
+    static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("collector", "ship"); }
+    explicit collector(const ship_stats& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

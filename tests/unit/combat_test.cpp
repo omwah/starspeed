@@ -950,7 +950,7 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
 }
 
 TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
-    auto stats = didin::standard_stats;
+    auto stats = didin::standard_stats();
     stats.hull = 999;
     stats.top_speed = 7;
     race_registry races;
@@ -966,8 +966,31 @@ TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
     EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].light, 1);
 }
 
+TEST(race_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
+    const auto changed = stats_book::shipped().with(R"({"lutin": {"carrier": {"radius": 1234, "turn_rate": "0x0100"}},
+                                                       "thoth": {"fighter": {"hull": 7}}})");
+    ASSERT_TRUE(changed) << changed.error().message;
+    EXPECT_EQ(changed->at("lutin", "carrier").radius, 1234);
+    EXPECT_EQ(changed->at("lutin", "carrier").turn_rate, 0x100);
+    EXPECT_EQ(changed->at("lutin", "carrier").hull, 1000);
+    EXPECT_EQ(changed->at("thoth", "fighter").hull, 7);
+    EXPECT_EQ(stats_book::shipped().at("thoth", "fighter").hull, 50);
+
+    // The registry's races are built with the book's numbers.
+    const auto races = race_registry::standard(*changed);
+    fixture f;
+    const int n = static_cast<const lutin&>(*races.make(6)).spawn_carrier(f.w, 0, 0, 0);
+    EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].radius, 1234);
+
+    for (const char* bad : {"[]", R"({"nobody": {}})", R"({"lutin": {"barge": {}}})",
+                            R"({"lutin": {"carrier": {"armour": 1}}})", R"({"lutin": {"carrier": {"hull": 40000}}})",
+                            R"({"lutin": {"carrier": {"hull": "many"}}})"})
+        EXPECT_FALSE(stats_book::shipped().with(bad)) << bad;
+}
+
+// Every registered race finds its roles in the shipped file.
 TEST(race_registry, a_race_with_several_kinds_of_ship_takes_each_kinds_stats) {
-    auto stats = lutin::standard_stats;
+    auto stats = lutin::standard_stats();
     stats[lutin::small_fighter].hull = 77;
     stats[lutin::carrier].radius = 1234;
     fixture f;

@@ -6,7 +6,7 @@ namespace starspeed::games::combat {
 void archzeveult::spawn_encounter(world& w, int, int) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
-    apply(s, craft_stats);
+    apply(s, stats_[craft_ship]);
     s.target = 0;
     s.heading = s.pitch = s.roll = 0;
     s.x = s.previous_x = 0;

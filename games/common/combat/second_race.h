@@ -17,14 +17,11 @@ public:
     static constexpr int race = 3;
     enum role { mothership, ship, fighter, mothership_turret, ship_turret, roles };
     using stats_set = std::array<ship_stats, roles>;
-    static constexpr stats_set standard_stats{{
-        {.state = 0x306, .model = 0x102, .hull = 750, .radius = 0x300, .light = 7},
-        {.state = 0x304, .model = 0x101, .hull = 200, .top_speed = 0x28, .starts_at_top_speed = true, .turn_rate = 0xC00, .radius = 0xA8, .light = 3},
-        {.state = 0x303, .model = 0x100, .hull = 0x32, .top_speed = 0x5A, .starts_at_top_speed = true, .turn_rate = 0x2000, .radius = 0x34},
-        {.state = 0x307, .model = 0x18B, .hull = 1, .top_speed = 100, .turn_rate = 0xB398, .radius = 0x14},
-        {.state = 0x307, .model = 0x18A, .hull = 1, .top_speed = 0x1E, .turn_rate = 0xF5CD, .radius = 0x14},
-    }};
-    explicit second_race(const stats_set& stats = standard_stats) : stats_(stats) {}
+    /// The stats the race is built with: those `book` names for its roles.
+    static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
+        return {{book.at("second_race", "mothership"), book.at("second_race", "ship"), book.at("second_race", "fighter"), book.at("second_race", "mothership_turret"), book.at("second_race", "ship_turret")}};
+    }
+    explicit second_race(const stats_set& stats = standard_stats()) : stats_(stats) {}
     int number() const override { return race; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;

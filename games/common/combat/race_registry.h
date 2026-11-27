@@ -2,6 +2,7 @@
 // The enemy races by number: what builds each one's rules. A game asks for a race here instead of naming its
 // class, and a game (or a mod) adds or replaces a race by registering its own maker.
 #include "games/common/combat/enemy_race.h"
+#include "games/common/combat/ship_stats.h"
 
 #include <functional>
 #include <map>
@@ -34,7 +35,8 @@ public:
 
     /// The races that need nothing but their code. The two that are built from the player's data
     /// files (the first race's fleets and the automata) are added by the game.
-    static race_registry standard();
+    /// Their ships are built with the stats of `book`.
+    static race_registry standard(const stats_book& book = stats_book::shipped());
 
 private:
     std::map<int, maker> makers_;
