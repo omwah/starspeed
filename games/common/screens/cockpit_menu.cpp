@@ -71,13 +71,23 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
         ++rush_frame_;
         return screen_action::none();
     }
+    if (live_ && !plain_)
+        items_ = live_();
+    if (capture_) {
+        if (std::exchange(capture_fresh_, false) || in.codes_pressed().empty())
+            return screen_action::none();
+        const auto taken = std::exchange(capture_, nullptr);
+        if (!in.code_pressed("key:escape")) {
+            ctx.play(assets_.choose_effect);
+            taken(*in.codes_pressed().begin());
+        }
+        return screen_action::none();
+    }
     if (in.pressed("ui.back") && has_back_) {
         if (back_.what == screen_action::kind::quit) // (ending the game is asked about first)
             return ui::ask_to_quit(captures_mouse());
         return std::move(back_);
     }
-    if (live_ && !plain_)
-        items_ = live_();
     const auto count = items_.size();
     if (count == 0 || plain_)
         return screen_action::none();
@@ -86,10 +96,12 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
     if (in.pointer_dx() != 0 || in.pointer_dy() != 0) {
-        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(count),
-                                     static_cast<int>(count - added_.size()));
+        const auto first = first_shown();
+        const auto shown = std::min(count - first, lines_a_page);
+        const auto own = std::min(count - added_.size(), lines_a_page);
+        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(shown), static_cast<int>(own));
             line > 0)
-            selected_ = static_cast<std::size_t>(line - 1);
+            selected_ = first + static_cast<std::size_t>(line - 1);
     }
     if (adjust_ && (in.pressed("ui.left") || in.pressed("ui.right"))) {
         ctx.play(assets_.choose_effect);
@@ -150,13 +162,25 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     };
     if (rush_frame_ >= 0)
         return; // (the view is empty but for the stars)
-    if (!title_.empty()) {
-        line(title_y, title_, green);
-        const int half = static_cast<int>((title_.size() * 5) >> 1) + 2;
+    std::string title = capture_ ? capture_title_ : title_;
+    if (!capture_ && !plain_ && items_.size() > lines_a_page)
+        title += " " + std::to_string(selected_ / lines_a_page + 1) + "/" +
+                 std::to_string((items_.size() + lines_a_page - 1) / lines_a_page);
+    if (!title.empty()) {
+        line(title_y, title, green);
+        const int half = static_cast<int>((title.size() * 5) >> 1) + 2;
         r.line({}, {green, render::color_op::replace}, 0xA3 - half, rule_y, 0xA3 + half, rule_y);
     }
-    for (std::size_t i = 0; i < items_.size(); ++i)
-        line(first_y + static_cast<int>(i) * line_step, items_[i].label, !plain_ && i == selected_ ? white : green);
+    if (capture_) {
+        line(first_y + line_step, "Press a key or button", white);
+        line(first_y + 3 * line_step, "Escape cancels", green);
+        return;
+    }
+    const auto first = plain_ ? 0 : first_shown();
+    const auto end = plain_ ? items_.size() : std::min(items_.size(), first + lines_a_page);
+    for (std::size_t i = first; i < end; ++i)
+        line(first_y + static_cast<int>(i - first) * line_step, items_[i].label,
+             !plain_ && i == selected_ ? white : green);
 }
 
 } // namespace starspeed::games::screens

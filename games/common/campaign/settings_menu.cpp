@@ -2,6 +2,7 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_menu.h"
+#include "games/common/ui/ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +21,42 @@ struct line {
 };
 
 std::string on_off(bool on) { return on ? "On" : "Off"; }
+
+constexpr std::size_t line_room = 42; ///< the letters a line of the view holds
+
+/// What each graphics detail draws, by its number.
+std::string detail_words(int detail) {
+    return detail >= 3 ? "3, full" : detail == 2 ? "2, still target picture" : "1, simple ships";
+}
+
+/// An action's line: its name and keys, and what else on the same screens has one of them.
+std::string key_line(const settings::settings& s, const std::string& action) {
+    auto bound = ui::default_bindings();
+    bound.apply_overrides(s.binding_overrides);
+    const auto& codes = bound.codes(action);
+    std::string clash;
+    if (const auto others = ui::actions_sharing(bound, action); !others.empty())
+        clash = " (also: " + ui::binding_label(others.front()) + (others.size() > 1 ? ", ..." : "") + ")";
+    // (As many of the keys as there is room for.)
+    for (std::size_t shown = codes.size(); shown > 0; --shown) {
+        std::string words = ui::binding_label(action) + ": ";
+        for (std::size_t i = 0; i < shown; ++i)
+            words += (i ? ", " : "") + ui::code_words(codes[i]);
+        if (shown < codes.size())
+            words += " +" + std::to_string(codes.size() - shown);
+        if (words.size() + clash.size() <= line_room || shown == 1)
+            return words + clash;
+    }
+    return ui::binding_label(action) + ": none" + clash;
+}
+
+/// Gives `action` these codes: an override only where they are not the usual ones.
+void bind(settings::settings& s, const std::string& action, std::vector<input::input_code> codes) {
+    if (codes == ui::default_bindings().codes(action))
+        s.binding_overrides.erase(action);
+    else
+        s.binding_overrides.set(action, std::move(codes));
+}
 
 /// The next of `count` values from `at`, going round.
 int round_about(int at, int way, int count) { return ((at + way) % count + count) % count; }
@@ -56,6 +93,52 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
     menu->set_live_items(items);
     menu->set_adjust(alter);
     menu->set_back(ui::screen_action::pop());
+    menu->set_frees_mouse();
+    return menu;
+}
+
+std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, const std::string& group) {
+    screens::cockpit_menu_screen::assets a;
+    if (!preferences_ || !menu_assets(a))
+        return nullptr;
+    std::vector<std::string> actions;
+    for (const auto& e : ui::binding_table())
+        if (e.action.starts_with(group))
+            actions.push_back(e.action);
+    const auto kept = preferences_;
+    const auto items = [kept, actions] {
+        std::vector<screens::cockpit_menu_screen::item> out;
+        for (const auto& action : actions)
+            out.push_back({key_line(kept->values(), action), true});
+        out.push_back({"Restore defaults", true});
+        return out;
+    };
+    const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), title, items(), [kept, actions, self](std::size_t i) -> ui::screen_action {
+            if (i == actions.size()) {
+                kept->change([&](settings::settings& s) {
+                    for (const auto& action : actions)
+                        s.binding_overrides.erase(action);
+                });
+                kept->save();
+                return ui::screen_action::none();
+            }
+            const auto action = actions[i];
+            (*self)->capture(ui::binding_label(action), [kept, action](const input::input_code& code) {
+                kept->change([&](settings::settings& s) {
+                    auto bound = ui::default_bindings();
+                    bound.apply_overrides(s.binding_overrides);
+                    bind(s, action, ui::rebound(action, bound.codes(action), code));
+                });
+                kept->save();
+            });
+            return ui::screen_action::none();
+        });
+    *self = menu.get();
+    menu->set_live_items(items);
+    menu->set_back(ui::screen_action::pop());
+    menu->set_frees_mouse();
     return menu;
 }
 
@@ -98,6 +181,15 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              [](settings::settings& s, int) { s.controls.airplane = !s.controls.airplane; }},
         };
     }));
+    top.push_back(page("Keys", [this, named] {
+        std::vector<settings_line> groups;
+        for (const auto& [name, group] : {std::pair{"Menus", "ui."}, {"Chart", "chart."}, {"Trading", "trade."},
+                                          {"Fight", "flight."}})
+            groups.push_back({named(name), {}, [this, name = std::string(name), group = std::string(group)] {
+                                  return make_keys_page(name + " keys", group);
+                              }});
+        return groups;
+    }));
     top.push_back(page("Sound", [] {
         return std::vector<settings_line>{
             {[](const settings::settings& s) { return "Sound: " + on_off(s.audio.sound); },
@@ -124,7 +216,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              }},
             {[](const settings::settings& s) { return "Full screen: " + on_off(s.video.fullscreen); },
              [](settings::settings& s, int) { s.video.fullscreen = !s.video.fullscreen; }},
-            {[](const settings::settings& s) { return "Graphics detail: " + std::to_string(s.video.detail); },
+            {[](const settings::settings& s) { return "Detail: " + detail_words(s.video.detail); },
              [](settings::settings& s, int way) { s.video.detail = round_about(s.video.detail - 1, way, 3) + 1; }},
         };
     }));

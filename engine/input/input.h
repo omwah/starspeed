@@ -39,6 +39,8 @@ public:
     void set(const std::string& action, std::vector<input_code> codes);
     /// Adds a code to an action's list if it is not there yet.
     void add(const std::string& action, input_code code);
+    /// Forgets an action's list.
+    void erase(const std::string& action) { map_.erase(action); }
     /// Replaces the bindings of every action present in `overrides`, keeps the rest.
     void apply_overrides(const bindings& overrides);
 

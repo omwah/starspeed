@@ -1,6 +1,7 @@
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
+#include <cctype>
 #include <iterator>
 #include <map>
 
@@ -96,6 +97,97 @@ std::vector<std::string> binding_conflicts(const input::bindings& b) {
                 if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
                     out.push_back(code + " is bound to both " + a->first + " and " + c->first);
         }
+    return out;
+}
+
+std::string binding_label(const std::string& action) {
+    static const std::map<std::string, std::string> labels{
+        {"ui.up", "Up"}, {"ui.down", "Down"}, {"ui.left", "Left"}, {"ui.right", "Right"},
+        {"ui.select", "Choose"}, {"ui.back", "Back"},
+        {"chart.left", "Turn left"}, {"chart.right", "Turn right"}, {"chart.up", "Tip up"},
+        {"chart.down", "Tip down"}, {"chart.zoom_in", "Move in"}, {"chart.zoom_out", "Move out"},
+        {"chart.next", "Next system"}, {"chart.previous", "Previous system"}, {"chart.mine", "Mine"},
+        {"chart.info", "Information"}, {"chart.home", "Home base"}, {"chart.drive", "Spindrive"},
+        {"chart.leave", "Leave"}, {"chart.alt", "Emergency (hold)"},
+        {"trade.accept", "Settle"}, {"trade.cancel", "Clear"}, {"trade.choose", "Choose"},
+        {"trade.mode", "Lists or buttons"}, {"trade.category", "Next list"},
+        {"flight.pitch_up", "Nose up"}, {"flight.pitch_down", "Nose down"}, {"flight.left", "Turn left"},
+        {"flight.right", "Turn right"}, {"flight.shift", "Roll (hold)"}, {"flight.navigate", "Star chart"},
+        {"flight.alt", "Alt (hold)"}, {"flight.fire", "Fire"}, {"flight.view_next", "Next view"},
+        {"flight.kamikaze", "Kamikaze"}, {"flight.guided_missile", "Guided (Alt: save)"},
+        {"flight.fighter", "Fighter"}, {"flight.missile_return", "Return craft"},
+        {"flight.match_speed", "Match speed"}, {"flight.target_next", "Next target"},
+        {"flight.load", "Alt: load"}, {"flight.status", "Status page"}, {"flight.probe", "Probe"},
+        {"flight.escape_pod", "Shift: escape pod"}, {"flight.spindrive", "Spindrive"},
+        {"flight.engine_room", "Engine room"}, {"flight.mouse_roll", "Mouse roll (hold)"},
+        {"flight.airplane", "Alt: airplane"}, {"flight.detail", "Alt: detail"},
+        {"flight.stick_roll", "Stick roll (hold)"}, {"flight.origin", "Go to middle"},
+        {"flight.jettison", "Jettison"}, {"flight.throttle_full", "Full throttle"},
+        {"flight.throttle_up", "Throttle up"}, {"flight.throttle_down", "Throttle down"},
+        {"flight.radar_out", "Radar out"}, {"flight.radar_in", "Radar in"},
+    };
+    const auto found = labels.find(action);
+    return found == labels.end() ? action : found->second;
+}
+
+std::string code_words(const input::input_code& code) {
+    const auto colon = code.find(':');
+    const std::string kind = code.substr(0, colon), name = colon == std::string::npos ? "" : code.substr(colon + 1);
+    std::string words = name;
+    // (The two codes that name a character by an underscore.)
+    if (name == "_")
+        words = "-";
+    else if (name == "keypad__")
+        words = "keypad -";
+    else
+        std::replace(words.begin(), words.end(), '_', ' ');
+    if (kind == "mouse")
+        words += " button";
+    else if (kind == "pad")
+        words = "pad " + words;
+    if (!words.empty())
+        words[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(words[0])));
+    return words;
+}
+
+std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action) {
+    std::map<std::string, int> where;
+    for (const auto& e : binding_table())
+        where[e.action] = e.where;
+    std::vector<std::string> out;
+    for (const auto& e : binding_table()) {
+        if (e.action == action || (e.where & where[action]) == 0)
+            continue;
+        const auto& theirs = b.codes(e.action);
+        const auto& mine = b.codes(action);
+        if (std::any_of(mine.begin(), mine.end(), [&](const auto& code) {
+                return std::find(theirs.begin(), theirs.end(), code) != theirs.end();
+            }))
+            out.push_back(e.action);
+    }
+    return out;
+}
+
+std::vector<input::input_code> rebound(const std::string& action, const std::vector<input::input_code>& codes,
+                                       const input::input_code& code) {
+    const auto kind = [](const input::input_code& c) { return c.substr(0, c.find(':')); };
+    const auto stays = [&](const input::input_code& c) {
+        return (action == "ui.select" && c == "mouse:left") ||
+               (action == "ui.back" && (c == "mouse:right" || c == "key:escape"));
+    };
+    std::vector<input::input_code> out;
+    bool placed = false;
+    for (const auto& old : codes) {
+        if (kind(old) != kind(code) || stays(old)) {
+            if (old != code)
+                out.push_back(old);
+        } else if (!placed) {
+            out.push_back(code);
+            placed = true;
+        }
+    }
+    if (!placed)
+        out.push_back(code);
     return out;
 }
 

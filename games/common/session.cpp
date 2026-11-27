@@ -2,6 +2,7 @@
 
 #include "games/common/preferences.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/common/ui/ui.h"
 
 namespace starspeed::games {
 
@@ -15,7 +16,16 @@ void session::set_preferences(std::shared_ptr<preferences> kept) {
     preferences_ = std::move(kept);
     // (What is in force from the start makes no noise of its own.)
     sound_on_ = preferences_->values().audio.sound;
-    preferences_->listen([this](const settings::settings& s) { switch_sound(s.audio.sound); });
+    preferences_->listen([this, bound = preferences_->values().binding_overrides.all()](
+                             const settings::settings& s) mutable {
+        switch_sound(s.audio.sound);
+        // (Keys chosen anew in the game count at once.)
+        if (s.binding_overrides.all() != bound) {
+            bound = s.binding_overrides.all();
+            bindings_ = ui::default_bindings();
+            bindings_.apply_overrides(s.binding_overrides);
+        }
+    });
 }
 
 void session::switch_sound(bool on) {
@@ -51,7 +61,7 @@ void session::feed(const input::input_event& e) {
         }
     }
     if (button && e.pressed && !e.repeat && e.code == "key:escape" && screen_holds_mouse() &&
-        !stack_.top()->uses_escape() && !state_.down("flight.shift"))
+        stack_.top()->escape_frees_mouse() && !state_.down("flight.shift"))
         mouse_let_go_ = true;
     state_.handle(e);
 }

@@ -347,6 +347,8 @@ private:
         std::function<std::unique_ptr<ui::screen>()> open = {};
     };
     std::unique_ptr<ui::screen> make_settings_page(const std::string& title, std::vector<settings_line> lines);
+    /// The page of the actions whose names start with `group`.
+    std::unique_ptr<ui::screen> make_keys_page(const std::string& title, const std::string& group);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;

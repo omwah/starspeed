@@ -41,6 +41,9 @@ public:
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
     bool uses_escape() const override { return has_back_; }
+    bool escape_frees_mouse() const override { return frees_mouse_ || !has_back_; }
+    /// Has Escape let the mouse go as well as whatever else it does here.
+    void set_frees_mouse() { frees_mouse_ = true; }
     std::size_t selected() const { return selected_; }
     /// Shows other words (a page of the credits, say) in place of the title and choices.
     void set_page(std::string title, std::vector<item> items) {
@@ -76,6 +79,15 @@ public:
     void set_live_items(std::function<std::vector<item>()> items) { live_ = std::move(items); }
     /// What the left and right keys do on the line chosen (`way` -1 or 1).
     void set_adjust(std::function<void(std::size_t index, int way)> adjust) { adjust_ = std::move(adjust); }
+    /// Shows `title` and waits for a key or button, which goes to `taken`; Escape gives it up.
+    void capture(std::string title, std::function<void(const input::input_code&)> taken) {
+        capture_title_ = std::move(title);
+        capture_ = std::move(taken);
+        capture_fresh_ = true;
+    }
+    bool capturing() const { return static_cast<bool>(capture_); }
+    /// How many lines the view holds: a longer menu shows this many at a time, turning as the choice moves.
+    static constexpr std::size_t lines_a_page = 6;
     /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
     void add_line(item line, std::function<screen_action()> on_choose);
     /// What Escape does (nothing by default: the original's menus have no way back).
@@ -92,12 +104,18 @@ private:
     screen_action back_;
     bool has_back_ = false;
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
+    bool frees_mouse_ = false;
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;
     int door_tick_ = 0;
     departure departure_;
     std::function<std::vector<item>()> live_;
     std::function<void(std::size_t, int)> adjust_;
+    std::string capture_title_;
+    std::function<void(const input::input_code&)> capture_;
+    bool capture_fresh_ = false; ///< the tick of the choice that began the capture is not looked at again
+    /// The first line shown.
+    std::size_t first_shown() const { return selected_ / lines_a_page * lines_a_page; }
     std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     screen_action after_;    ///< what to do once the stars have stopped

@@ -47,6 +47,8 @@ public:
     /// Whether Escape does something here. On a screen that holds the mouse and has no use for Escape,
     /// Escape lets the mouse go.
     virtual bool uses_escape() const { return true; }
+    /// Whether Escape lets a held mouse go here: where it has no other use, and on pages that it also backs out of.
+    virtual bool escape_frees_mouse() const { return !uses_escape(); }
 
 private:
     static std::uint64_t next_serial() {

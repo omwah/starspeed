@@ -12,6 +12,10 @@ gamepad's left stick works as the original's joystick: in a fight it steers (see
 and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens. The
 window holds it in the cockpit, the chart and the menus; where Escape has no other use (in a fight, and in a menu
 there is no backing out of) Escape lets it go, and a click takes it back.
+Alt-D steps the graphics detail down (after the least, the most). At 3 everything is drawn. At 2 the picture of
+the chosen target stands still, seen from one side, instead of turning. At 1 the ships are also drawn in their
+simpler shapes (where they have one) at every distance.
+In the Settings pages Escape goes back a page and also lets the window's mouse go.
 Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to
 quit there: Y (or a gamepad's south button) ends it, any other key goes back. (The window's close button ends it
 at once.) Alt-V turns the sound off and on. These two key combinations are not among the actions below and

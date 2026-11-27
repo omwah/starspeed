@@ -298,3 +298,36 @@ TEST(flight_controls, a_layer_is_found_by_its_name) {
     ASSERT_TRUE(controls::find_flight_layer("quick"));
     EXPECT_EQ(controls::find_flight_layer("quick")()->basis(), controls::turn_basis::whole_frame);
 }
+
+TEST(rebinding, a_new_code_takes_the_place_of_those_of_its_kind_only) {
+    namespace ui = starspeed::games::ui;
+    using codes = std::vector<std::string>;
+    EXPECT_EQ(ui::rebound("flight.fire", {"key:return", "pad:south", "mouse:left"}, "key:f"),
+              (codes{"key:f", "pad:south", "mouse:left"}));
+    EXPECT_EQ(ui::rebound("flight.radar_out", {"key:.", "key:x"}, "key:o"), (codes{"key:o"}));
+    EXPECT_EQ(ui::rebound("flight.probe", {"key:p"}, "pad:north"), (codes{"key:p", "pad:north"}));
+}
+
+TEST(rebinding, the_menus_keep_the_means_to_be_worked_and_left) {
+    namespace ui = starspeed::games::ui;
+    using codes = std::vector<std::string>;
+    const auto defaults = ui::default_bindings();
+    EXPECT_EQ(ui::rebound("ui.back", defaults.codes("ui.back"), "key:q"),
+              (codes{"key:escape", "pad:east", "mouse:right", "key:q"}));
+    EXPECT_EQ(ui::rebound("ui.back", defaults.codes("ui.back"), "mouse:middle"),
+              (codes{"key:escape", "pad:east", "mouse:right", "mouse:middle"}));
+    EXPECT_EQ(ui::rebound("ui.select", defaults.codes("ui.select"), "key:f"),
+              (codes{"key:f", "pad:south", "mouse:left"}));
+}
+
+TEST(rebinding, every_action_has_a_short_name_and_the_usual_keys_clash_nowhere) {
+    namespace ui = starspeed::games::ui;
+    for (const auto& e : ui::binding_table()) {
+        EXPECT_NE(ui::binding_label(e.action), e.action);
+        EXPECT_LE(ui::binding_label(e.action).size(), 20u);
+        EXPECT_TRUE(ui::actions_sharing(ui::default_bindings(), e.action).empty()) << e.action;
+    }
+    EXPECT_EQ(ui::code_words("key:left_alt"), "Left alt");
+    EXPECT_EQ(ui::code_words("mouse:left"), "Left button");
+    EXPECT_EQ(ui::code_words("pad:south"), "Pad south");
+}

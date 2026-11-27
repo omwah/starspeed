@@ -38,6 +38,18 @@ struct binding_entry {
 };
 const std::vector<binding_entry>& binding_table();
 
+/// A short name for an action, for the pages where its keys are chosen (it names what the key does with Shift or
+/// Alt held, which moves with it).
+std::string binding_label(const std::string& action);
+/// A code as a person would say it: "Return", "Left Alt", "Left button", "Pad south".
+std::string code_words(const input::input_code& code);
+/// The actions used on the same screens as `action` that have one of its codes.
+std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action);
+/// `codes` with `code` in place of those of its kind (keyboard, mouse or gamepad). The mouse's buttons on choosing
+/// and backing out, and Escape on backing out, stay whatever is chosen: the menus can always be worked and left.
+std::vector<input::input_code> rebound(const std::string& action, const std::vector<input::input_code>& codes,
+                                       const input::input_code& code);
+
 /// The codes that two actions used on the same screen share (one line each), for warning about a
 /// settings file that binds them so.
 std::vector<std::string> binding_conflicts(const input::bindings& b);

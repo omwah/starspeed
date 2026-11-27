@@ -294,6 +294,7 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
     auto* top = session.screens().top();
     ASSERT_NE(top, first);
     choose(0); // Controls
+    EXPECT_TRUE(session.captures_mouse());
     choose(0); // Flight controls
     EXPECT_EQ(kept->values().controls.flight, "quick");
     choose(1); // Mouse speed
@@ -301,15 +302,55 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
     session.tap("key:left");
     settle();
     EXPECT_EQ(kept->values().controls.mouse_speed, 1.0);
-    session.tap("key:escape");
+    session.tap("key:escape"); // (back a page, with the mouse let go)
     settle();
     EXPECT_EQ(session.screens().top(), top);
-    choose(1); // Sound
+    EXPECT_FALSE(session.captures_mouse());
+    choose(2); // Sound
     choose(0);
     EXPECT_FALSE(session.sound_on());
     session.tap("key:escape");
     settle();
-    choose(2); // Restore all defaults
+    session.tap("key:up");
+    settle();
+    choose(0); // Keys
+    auto* groups = session.screens().top();
+    choose(3); // Fight
+    auto* keys = dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top());
+    ASSERT_NE(keys, nullptr);
+    ASSERT_NE(keys, groups);
+    const auto fire = [] {
+        const auto& table = games::ui::binding_table();
+        int at = 0;
+        for (const auto& e : table)
+            if (e.action.starts_with("flight.")) {
+                if (e.action == "flight.fire")
+                    break;
+                ++at;
+            }
+        return at;
+    }();
+    choose(fire);
+    ASSERT_TRUE(keys->capturing());
+    session.tap("key:escape"); // (which gives it up, and is not backing out)
+    settle();
+    EXPECT_EQ(session.screens().top(), keys);
+    EXPECT_FALSE(keys->capturing());
+    session.tap("key:return");
+    settle();
+    session.tap("key:p");
+    settle();
+    EXPECT_EQ(session.bindings().codes("flight.fire"),
+              (std::vector<std::string>{"key:p", "pad:south", "mouse:left"}));
+    EXPECT_EQ(games::ui::actions_sharing(session.bindings(), "flight.fire"),
+              (std::vector<std::string>{"flight.probe"}));
+    session.tap("key:escape");
+    settle();
+    session.tap("key:escape");
+    settle();
+    ASSERT_EQ(session.screens().top(), top);
+    choose(4); // Restore all defaults (the choice moves on from Keys)
+    EXPECT_EQ(session.bindings().codes("flight.fire"), games::ui::default_bindings().codes("flight.fire"));
     EXPECT_EQ(kept->values().controls.flight, "original");
     EXPECT_TRUE(session.sound_on());
     session.tap("key:escape");
