@@ -117,7 +117,7 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     if (assets_.cockpit) {
         // The display looks down on the target from a slant.
         const auto& t = *assets_.player.trig;
-        target_renderer_.set_view(space3d::rotation_zyx(t, 0, 0x1000, 0), 0x80, true);
+        target_renderer_.set_view(space3d::rotation_zyx(t, 0, 0x1000, 0), 0x80, false);
         target_renderer_.set_window({display_x, display_y, display_x + display_w - 1,
                                      display_y + display_h - 1, display_x + (display_w - 1) / 2,
                                      display_y + display_h / 2});
@@ -1114,7 +1114,7 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     const auto& t = *assets_.player.trig;
     const auto& me = world_.objects[static_cast<std::size_t>(eye)];
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    renderer_.set_view(view_of(t, look), 0x80, true);
+    renderer_.set_view(view_of(t, look), 0x80, false);
     renderer_.set_plain(detail() < 2);
 
     if (view_stale_ || view_.eye != eye) {

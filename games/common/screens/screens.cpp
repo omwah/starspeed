@@ -858,7 +858,7 @@ ship_view_screen::ship_view_screen(parade p, std::uint32_t seed)
         colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
     renderer_.set_colours(colours);
     renderer_.set_window({0, 0, view_width - 1, view_height - 1, (view_width - 1) / 2, (view_height - 1) / 2});
-    renderer_.set_view(space3d::rotation_zyx(*parade_.trig, 0, parade_.pitch, 0), 0x80, true);
+    renderer_.set_view(space3d::rotation_zyx(*parade_.trig, 0, parade_.pitch, 0), 0x80, false);
 }
 
 bool ship_view_screen::muster() {
@@ -1071,7 +1071,7 @@ void flight_screen::draw(screen_context& ctx) {
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     renderer_.set_view(
         space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch), attitude_.roll), 0x80,
-        true);
+        false);
     const auto objects_orientation = space3d::rotation_zyx(t, 0, 0, 0);
     struct placed {
         const body* b;

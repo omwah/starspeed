@@ -42,7 +42,8 @@ public:
     explicit object_renderer(const trig& t) : trig_(&t) {}
 
     /// The view: camera orientation (Q15) and zoom, as the game sets them once per frame.
-    /// `wide_pixels` is the aspect correction flag (pixels taller than wide).
+    /// `wide_pixels` leaves out the correction for pixels taller than wide. The game always draws with the correction
+    /// (`false`), as do the target's bracket and the beams, which are projected apart from the models.
     void set_view(const mat3& camera, int zoom, bool wide_pixels);
     void set_window(const view_window& w) { window_ = w; }
     /// The light direction in camera space (the game uses (-36, 36, 36)).
