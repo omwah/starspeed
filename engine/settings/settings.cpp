@@ -76,12 +76,17 @@ core::result<settings> parse_settings(std::string_view toml_text) {
 
     if (!(r = read(t, "controls", "flight", s.controls.flight)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "controls", "mouse_speed", s.controls.mouse_speed)))
+        return std::unexpected(r.error());
 
     if (s.video.scale < 1 || s.video.scale > 16) {
         return fail(errc::invalid, "settings: [video] scale must be 1..16");
     }
     if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
         return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
+    }
+    if (!(s.controls.mouse_speed >= 0.25 && s.controls.mouse_speed <= 4.0)) {
+        return fail(errc::invalid, "settings: [controls] mouse_speed must be 0.25..4");
     }
     if (s.simulation.tick_rate < 1 || s.simulation.tick_rate > 1000) {
         return fail(errc::invalid, "settings: [simulation] tick_rate must be 1..1000");
@@ -137,7 +142,7 @@ std::string to_toml(const settings& s) {
                                   {"music", s.audio.music},
                                   {"effects", s.audio.effects}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
-    t.insert("controls", toml::table{{"flight", s.controls.flight}});
+    t.insert("controls", toml::table{{"flight", s.controls.flight}, {"mouse_speed", s.controls.mouse_speed}});
     if (s.enabled_mods) {
         toml::array mods;
         for (const auto& m : *s.enabled_mods)

@@ -61,6 +61,12 @@ What the player wants and what the fight allows are kept apart (`games/common/co
 - `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
   a frame, the mouse summed between frames, the joystick, airplane control.
 
+- `quick_flight_controls` keeps the original's keys and orders and turns much faster: each frame up to a quarter of
+  the thing's turn of a second (ship 42 degrees a second, turret 337, flown craft 253; the original's 11, 90 and 67).
+  A pixel of the mouse is `0x40` of turn times `mouse_speed`; movement beyond a frame's most is carried on, up to 45
+  degrees, and dropped when the view changes, a beam holds, or the ship goes home. A held key and a joystick pushed
+  all the way turn at the most. From the turret the ship holds its course, as under the original's.
+
 Another layer implements the interface and is added to the list in `catalog.cpp`; `tests/assets/flight_controls_slice_test.cpp`
 has a small one. The chart, the trading page and the other screens still read their input themselves.
 

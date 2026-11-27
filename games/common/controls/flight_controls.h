@@ -51,6 +51,11 @@ enum class turn_basis : std::uint8_t {
     whole_frame      ///< the frame's own turn, which the fight holds only to an eighth of a full turn
 };
 
+/// What the player may set of a control layer that has something to set.
+struct flight_tuning {
+    double mouse_speed = 1.0; ///< how far the mouse turns what is flown, 1 being the layer's own
+};
+
 /// A control layer. The fight asks it, in this order, `orders` in each tick in which it takes orders, `fly` in each
 /// of those in which what is flown can be steered, and `take_turn` and then `turn_limit` once in each game frame.
 class flight_controls {

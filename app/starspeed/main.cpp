@@ -236,7 +236,9 @@ int main(int argc, char** argv) {
 
     {
         const std::string& wanted = o.flight_controls.empty() ? prefs.controls.flight : o.flight_controls;
-        if (auto make = games::controls::find_flight_layer(wanted)) {
+        const auto tuning = std::make_shared<games::controls::flight_tuning>();
+        tuning->mouse_speed = prefs.controls.mouse_speed;
+        if (auto make = games::controls::find_flight_layer(wanted, tuning)) {
             if (engine)
                 engine->set_flight_controls(std::move(make));
         } else

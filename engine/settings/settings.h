@@ -26,7 +26,8 @@ namespace starspeed::settings {
 ///     tick_rate = 70         # ticks per second; 70 matches the original
 ///
 ///     [controls]
-///     flight = "original"    # the control layer of the fights (--flight-controls overrides it)
+///     flight = "original"    # the control layer of the fights: "original" or "quick" (--flight-controls overrides it)
+///     mouse_speed = 1.0      # 0.25 .. 4: how far the mouse turns under the "quick" layer
 ///
 ///     [mods]
 ///     enabled = ["my-mod"]   # only these (left out: every mod found); the order comes from the manifests
@@ -48,6 +49,7 @@ struct settings {
     } simulation;
     struct {
         std::string flight = "original";
+        double mouse_speed = 1.0;
     } controls;
     /// The data mods to load; unset (no `enabled` in the file) loads every one found.
     std::optional<std::vector<std::string>> enabled_mods;

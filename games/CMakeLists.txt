@@ -28,7 +28,8 @@ add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed::core nlohmann_json::nlohmann_json)
 
-add_library(starspeed_game_controls STATIC common/controls/original_flight_controls.cpp common/controls/catalog.cpp)
+add_library(starspeed_game_controls STATIC common/controls/original_flight_controls.cpp common/controls/quick_flight_controls.cpp
+  common/controls/catalog.cpp)
 add_library(starspeed::game_controls ALIAS starspeed_game_controls)
 target_include_directories(starspeed_game_controls PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_controls PUBLIC starspeed::input starspeed::game_flight)

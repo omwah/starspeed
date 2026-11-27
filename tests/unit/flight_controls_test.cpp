@@ -1,5 +1,6 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/controls/original_flight_controls.h"
+#include "games/common/controls/quick_flight_controls.h"
 #include "games/common/ui/ui.h"
 
 #include <gtest/gtest.h>
@@ -22,7 +23,138 @@ struct bench {
     void pointer(int x, int y) { in.handle({input::input_event::kind::pointer, {}, false, x, y}); }
 };
 
+struct quick_bench : bench {
+    std::shared_ptr<controls::flight_tuning> tuning = std::make_shared<controls::flight_tuning>();
+    controls::quick_flight_controls quick{tuning};
+    int at_x = 0, at_y = 0;
+    quick_bench() { pointer(0, 0); } // (movement is counted from the first place seen)
+    void move(int dx, int dy) { pointer(at_x += dx, at_y += dy); }
+    /// One tick of steering and the game frame that follows it.
+    flight::asked_turn frame(const controls::flight_situation& now) {
+        quick.fly(in, now);
+        const auto turned = quick.take_turn(now);
+        in.end_tick();
+        return turned;
+    }
+};
+
+// What the ship, its turret and a flown craft can turn in a second in the original.
+const controls::flight_situation ship{0, false, 0x800}, turret{1, false, 0x4000}, craft{2, false, 0x3000};
+
 } // namespace
+
+TEST(quick_flight_controls, a_pixel_of_the_mouse_turns_its_share_up_to_the_frames_most) {
+    for (const auto& [now, most] : {std::pair{ship, 0x200}, {turret, 0x1000}, {craft, 0xC00}}) {
+        quick_bench b;
+        b.move(3, -2);
+        auto turned = b.frame(now);
+        EXPECT_EQ(turned.yaw, 3 * 0x40);
+        EXPECT_EQ(turned.pitch, 2 * 0x40);
+        b.move(-1000, 0);
+        EXPECT_EQ(b.frame(now).yaw, -most);
+    }
+}
+
+TEST(quick_flight_controls, the_mouse_speed_scales_the_mouse) {
+    quick_bench b;
+    b.tuning->mouse_speed = 0.25;
+    b.move(4, 0);
+    EXPECT_EQ(b.frame(ship).yaw, 0x40);
+    b.tuning->mouse_speed = 2.0;
+    b.move(2, 0);
+    EXPECT_EQ(b.frame(ship).yaw, 0x100);
+}
+
+TEST(quick_flight_controls, movement_beyond_the_most_is_carried_on_up_to_45_degrees) {
+    quick_bench b;
+    b.move(20, 0); // 0x500 of turn
+    EXPECT_EQ(b.frame(ship).yaw, 0x200);
+    EXPECT_EQ(b.frame(ship).yaw, 0x200);
+    EXPECT_EQ(b.frame(ship).yaw, 0x100);
+    EXPECT_EQ(b.frame(ship).yaw, 0);
+    b.move(0, -10000);
+    int total = 0;
+    for (int i = 0; i < 40; ++i)
+        total += b.frame(ship).pitch;
+    EXPECT_EQ(total, 0x200 + 0x2000);
+}
+
+TEST(quick_flight_controls, moving_back_uses_up_what_was_carried) {
+    quick_bench b;
+    b.move(24, 0); // 0x600
+    EXPECT_EQ(b.frame(ship).yaw, 0x200); // 0x400 left over
+    b.move(-16, 0);                   // 0x400 back
+    EXPECT_EQ(b.frame(ship).yaw, 0);
+    EXPECT_EQ(b.frame(ship).yaw, 0);
+}
+
+TEST(quick_flight_controls, a_change_of_view_a_hold_and_going_home_drop_what_was_carried) {
+    {
+        quick_bench b;
+        b.move(100, 0);
+        b.frame(ship);
+        EXPECT_EQ(b.frame(turret).yaw, 0);
+    }
+    {
+        quick_bench b;
+        b.move(100, 0);
+        b.frame(ship);
+        auto held = ship;
+        held.held = true;
+        EXPECT_EQ(b.frame(held).yaw, 0);
+        EXPECT_EQ(b.frame(ship).yaw, 0);
+    }
+    {
+        quick_bench b;
+        b.move(100, 0);
+        b.frame(ship);
+        b.key("key:home");
+        b.quick.orders(b.in, ship);
+        EXPECT_EQ(b.frame(ship).yaw, 0);
+    }
+}
+
+TEST(quick_flight_controls, a_held_key_turns_as_fast_as_can_be_in_every_frame_and_a_tap_in_one) {
+    quick_bench b;
+    b.key("key:left");
+    for (int i = 0; i < 3; ++i)
+        EXPECT_EQ(b.frame(craft).yaw, -0xC00);
+    b.key("key:left", false);
+    EXPECT_EQ(b.frame(craft).yaw, 0);
+    b.key("key:up");
+    b.key("key:up", false);
+    EXPECT_EQ(b.frame(turret).pitch, 0x1000);
+    EXPECT_EQ(b.frame(turret).pitch, 0);
+    b.key("key:left_shift");
+    b.key("key:right");
+    const auto rolled = b.frame(ship);
+    EXPECT_EQ(rolled.roll, -0x200);
+    EXPECT_EQ(rolled.yaw, 0);
+}
+
+TEST(quick_flight_controls, a_joystick_pushed_all_the_way_turns_as_fast_as_can_be) {
+    for (const auto& [now, most] : {std::pair{ship, 0x200}, {turret, 0x1000}, {craft, 0xC00}}) {
+        quick_bench b;
+        b.in.handle({input::input_event::kind::stick, {}, false, 127, 0});
+        EXPECT_EQ(b.frame(now).yaw, most);
+        b.in.handle({input::input_event::kind::stick, {}, false, -128, 0});
+        EXPECT_EQ(b.frame(now).yaw, -most);
+        b.in.handle({input::input_event::kind::stick, {}, false, 10, 10});
+        EXPECT_EQ(b.frame(now).yaw, 0);
+    }
+}
+
+TEST(quick_flight_controls, the_right_button_rolls_and_airplane_control_turns_the_pitch_round) {
+    quick_bench b;
+    b.key("mouse:right");
+    b.move(2, 2);
+    auto airplane = ship;
+    airplane.airplane = true;
+    const auto turned = b.frame(airplane);
+    EXPECT_EQ(turned.roll, -0x80);
+    EXPECT_EQ(turned.yaw, 0);
+    EXPECT_EQ(turned.pitch, 0x80);
+}
 
 TEST(flight_controls, shift_and_alt_make_different_orders_of_a_key) {
     const auto with = [](const char* modifier, const char* code) {
@@ -163,4 +295,6 @@ TEST(flight_controls, a_layer_is_found_by_its_name) {
     EXPECT_EQ(controls::flight_layers().front().name, "original");
     EXPECT_TRUE(controls::find_flight_layer("original"));
     EXPECT_FALSE(controls::find_flight_layer("none"));
+    ASSERT_TRUE(controls::find_flight_layer("quick"));
+    EXPECT_EQ(controls::find_flight_layer("quick")()->basis(), controls::turn_basis::whole_frame);
 }

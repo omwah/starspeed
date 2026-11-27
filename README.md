@@ -56,7 +56,7 @@ See `docs/importing.md` and `docs/formats/original-formats.md`.
 | `--settings FILE` | a TOML settings file (below); without it the defaults are used |
 | `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
 | `--mods DIR` | the directory of data mods (default `./mods` if there is one; see `docs/modding/README.md`) |
-| `--flight-controls NAME` | the control layer of the fights (overrides the settings; only `original` is shipped) |
+| `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
 | `--no-intro`, `--intro` | leave out the logos and the opening movie; or show them in a headless run too |
 | `--fight RACE[:LEVEL]` | start in a practice fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 |
 | `--approach` | with `--fight`: start before anyone has fired |
@@ -82,7 +82,8 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     tick_rate = 70         # ticks per second; 70 matches the original
 
     [controls]
-    flight = "original"    # the control layer of the fights
+    flight = "original"    # the control layer of the fights: "original" or "quick"
+    mouse_speed = 1.0      # 0.25 to 4: the mouse under "quick"
 
     [mods]
     enabled = ["my-mod"]   # only these data mods (without the line: every one found)

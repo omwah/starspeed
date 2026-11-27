@@ -1,6 +1,7 @@
 // A control layer other than the original's, driven by the test itself: it sets how fast the ship may turn; what else
 // it asks, the fight's rules still decide.
 #include "games/common/campaign/campaign.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 #include "vfs/vfs.h"
@@ -146,4 +147,57 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
     ASSERT_TRUE(session.tick());
     EXPECT_EQ(session.screens().top(), fight);
     EXPECT_FALSE(fight->banner().empty());
+}
+
+TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone_from_the_turret) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_quick_slice_test");
+    ASSERT_TRUE(game);
+    game.value()->set_flight_controls(games::controls::find_flight_layer("quick"));
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    while (fight->coming_in())
+        ASSERT_TRUE(session.tick());
+    const auto next_frame = [&] {
+        for (const int at = fight->frames(); fight->frames() == at;)
+            ASSERT_TRUE(session.tick());
+    };
+    const auto turned_since = [&](std::uint16_t before) {
+        return std::abs(static_cast<std::int16_t>(fight->world().objects[0].heading - before));
+    };
+
+    // A held key turns the ship a quarter of its turn of a second in each frame, 3.75 times the original's.
+    const int most = fight->world().objects[0].turn_rate / 4;
+    session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
+    next_frame();
+    for (int i = 0; i < 5; ++i) {
+        const auto before = fight->world().objects[0].heading;
+        next_frame();
+        EXPECT_NEAR(turned_since(before), most, 8);
+    }
+    session.feed({starspeed::input::input_event::kind::button, "key:right", false, 0, 0});
+    next_frame();
+    next_frame();
+
+    // From the turret neither the mouse nor the keys turn the ship.
+    session.tap("key:space");
+    ASSERT_EQ(fight->world().viewpoint, 1);
+    next_frame();
+    const auto course = fight->world().objects[0].heading;
+    session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
+    for (int i = 0; i < 8; ++i) {
+        session.feed({starspeed::input::input_event::kind::pointer, {}, false, 40 * i, 10 * i});
+        next_frame();
+    }
+    EXPECT_EQ(fight->world().objects[0].heading, course);
 }

@@ -97,4 +97,9 @@ TEST(settings, the_flight_control_layer_is_named_and_kept) {
     EXPECT_EQ(parsed->controls.flight, "mine");
     EXPECT_EQ(starspeed::settings::parse_settings(starspeed::settings::to_toml(*parsed))->controls.flight, "mine");
     EXPECT_FALSE(starspeed::settings::parse_settings("[controls]\nflight = 3\n"));
+    const auto quick = starspeed::settings::parse_settings("[controls]\nmouse_speed = 2\n");
+    ASSERT_TRUE(quick);
+    EXPECT_EQ(quick->controls.mouse_speed, 2.0);
+    EXPECT_EQ(starspeed::settings::parse_settings(starspeed::settings::to_toml(*quick))->controls.mouse_speed, 2.0);
+    EXPECT_FALSE(starspeed::settings::parse_settings("[controls]\nmouse_speed = 5\n"));
 }
