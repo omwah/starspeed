@@ -556,7 +556,7 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
-    bool uses_escape() const override { return practice_; } ///< (with Shift it is the pod's key: see the session)
+    bool uses_escape() const override { return practice_; } ///< (with Ctrl or Shift it is the pod's key: see the session)
 
     const combat::world& world() const { return world_; }
     const flight::starfield& stars() const { return stars_; }

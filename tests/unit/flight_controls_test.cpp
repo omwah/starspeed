@@ -35,6 +35,9 @@ TEST(flight_controls, shift_and_alt_make_different_orders_of_a_key) {
     EXPECT_TRUE(with(nullptr, "key:escape").leave_practice);
     EXPECT_FALSE(with(nullptr, "key:escape").escape_pod);
     EXPECT_TRUE(with("key:left_shift", "key:escape").escape_pod);
+    EXPECT_TRUE(with("key:left_ctrl", "key:escape").escape_pod);
+    EXPECT_TRUE(with("key:right_ctrl", "key:escape").escape_pod);
+    EXPECT_FALSE(with("key:left_ctrl", "key:return").escape_pod);
     EXPECT_TRUE(with(nullptr, "key:s").spindrive);
     EXPECT_FALSE(with(nullptr, "key:s").emergency_spindrive);
     EXPECT_TRUE(with("key:left_alt", "key:s").emergency_spindrive);

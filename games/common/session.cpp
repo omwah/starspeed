@@ -31,7 +31,7 @@ void session::feed(const input::input_event& e) {
         }
     }
     if (button && e.pressed && !e.repeat && e.code == "key:escape" && screen_holds_mouse() &&
-        !stack_.top()->uses_escape() && !state_.down("flight.shift"))
+        !stack_.top()->uses_escape() && !state_.down("flight.shift") && !state_.down("flight.pod_hold"))
         mouse_let_go_ = true;
     state_.handle(e);
 }

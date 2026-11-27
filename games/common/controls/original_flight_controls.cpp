@@ -7,9 +7,9 @@ namespace starspeed::games::controls {
 flight_orders original_flight_controls::orders(const input::input_state& in, const flight_situation&) {
     const bool shift = in.down("flight.shift"), alt = in.down("flight.alt");
     flight_orders o;
-    // A practice fight is left with Escape; the pod's key is Escape with a Shift held.
+    // A practice fight is left with Escape; the pod's key is Escape with Ctrl or a Shift held.
     o.leave_practice = in.pressed("flight.escape_pod");
-    o.escape_pod = in.pressed("flight.escape_pod") && shift;
+    o.escape_pod = in.pressed("flight.escape_pod") && (shift || in.down("flight.pod_hold"));
     o.save_game = alt && in.pressed("flight.guided_missile");
     o.load_game = alt && in.pressed("flight.load");
     o.status_page = in.pressed("flight.status");
