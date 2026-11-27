@@ -1563,7 +1563,9 @@ void combat_screen::draw_scene(screen_context& ctx) {
                     static_cast<std::uint8_t>(s.colour);
         }
     }
-    draw_objects(0, attitude_,
+    // (In the meeting on a journey only the stars are in the view: the ships are known by the target's display.)
+    if (passing_ == 0)
+        draw_objects(0, attitude_,
                  assets_.cockpit ? space3d::view_window{window_x, window_y, window_x + window_w - 1, window_y + window_h - 1}
                                  : space3d::view_window{0, 0, view_w - 1, view_h - 1});
     if (assets_.cockpit)
@@ -1580,6 +1582,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
     const bool leaving_bay = !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
     if (assets_.cockpit && (leaving_bay || driving())) {
         // (nothing over the view or in the displays)
+    } else if (assets_.cockpit && passing_ > 0) {
+        draw_target_hull(r); // (no sight, bracket or radar)
     } else if (assets_.cockpit) {
         draw_cockpit_sight(r, window_x + (window_w + 1) / 2, window_y + (window_h + 1) / 2, 0, 0x960);
         render::view window;

@@ -532,9 +532,10 @@ public:
     /// off, the stars streaming, and the ship then stands still. No orders are taken meanwhile.
     void come_out_of_drive();
     bool coming_in() const { return coming_in_ > 0; }
-    /// Makes this cockpit a passing sight of the other fleet, as the drive brings the ship near one that does not
-    /// attack: `line` is up for a few frames while the ship slows and takes no orders. A key leads to `on_key`, and
-    /// the passing of the moment to `on_timeout`.
+    /// Makes this cockpit the meeting with a fleet that does not attack, as the drive brings the ship near it:
+    /// `line` is up for a few frames while the ship slows and takes no orders. The view has only the stars (the fleet
+    /// is known by the target's display; there is no sight or radar). A key leads to `on_key`, and the passing of the
+    /// moment to `on_timeout`.
     using next_fn = std::function<std::unique_ptr<screen>()>;
     void pass_by(std::string line, next_fn on_key, next_fn on_timeout);
     /// Puts `line` on the cockpit's message line.
