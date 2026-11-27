@@ -546,7 +546,7 @@ public:
     /// The graphics detail: 3 (the most) down to 1.
     int detail() const { return passing_ > 0 ? 3 : assets_.detail ? *assets_.detail : 3; }
     /// How far back along the way in the view still is with `frames_left` (1 to `coming_in_frames`) to be drawn.
-    static constexpr int coming_in_frames = 40, coming_in_speed = 190;
+    static constexpr int coming_in_frames = 40, coming_in_speed = 190, coming_in_low_speed = 10;
     static constexpr int coming_in_distance(int frames_left) { return (frames_left - 1) * (0x7FFF / coming_in_frames); }
     /// The missiles left in the ship's store (one for every kind).
     int missiles() const { return missiles_; }

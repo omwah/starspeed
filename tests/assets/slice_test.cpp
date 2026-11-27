@@ -2714,6 +2714,64 @@ TEST(lightspeed_slice, alt_q_asks_whether_to_end_the_game) {
     EXPECT_FALSE(session.tick()) << "a further tick of the same picture does not undo it";
 }
 
+// The ship comes out of the spindrive slowing, and after the surge out of the bay it stands.
+TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the_bay) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_slowing_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    {
+        games::session session(game.value()->font(), games::ui::default_bindings());
+        session.screens().push(game.value()->make_title_screen());
+        session.screens().push(game.value()->make_combat(2, 2, false, entt::null, true));
+        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(cockpit, nullptr);
+        cockpit->come_out_of_drive();
+        std::vector<int> speeds;
+        for (int i = 0; i < 400 && cockpit->coming_in(); ++i) {
+            speeds.push_back(cockpit->world().objects[0].speed);
+            session.tick();
+        }
+        EXPECT_EQ(speeds.front(), 190);
+        EXPECT_TRUE(std::is_sorted(speeds.rbegin(), speeds.rend())) << "it only slows";
+        EXPECT_LE(speeds.back(), 10);
+        EXPECT_EQ(cockpit->world().objects[0].speed, 0);
+    }
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    (void)game.value()->start_new_game(1);
+    entt::entity home = entt::null;
+    for (const auto e : game.value()->world().view<games::star_system_info>())
+        if (game.value()->world().get<games::star_system_info>(e).race == 1)
+            home = e;
+    ASSERT_TRUE(home != entt::null);
+    session.screens().push(game.value()->make_arrival(home));
+    int fastest = 0;
+    games::screens::combat_screen* cockpit = nullptr;
+    for (int i = 0; i < 20000; ++i) {
+        session.tick();
+        if (!cockpit)
+            cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        if (cockpit) {
+            fastest = std::max<int>(fastest, cockpit->world().objects[0].speed);
+            if (fastest > 0)
+                break;
+        }
+    }
+    ASSERT_NE(cockpit, nullptr);
+    for (int i = 0; i < 700; ++i) {
+        session.tick();
+        fastest = std::max<int>(fastest, cockpit->world().objects[0].speed);
+    }
+    EXPECT_EQ(fastest, 150) << "the surge out of the bay";
+    EXPECT_EQ(cockpit->world().objects[0].speed, 0);
+}
+
 // Escape lets the mouse go in a fight, where the key has no other use; a click takes it back and is not a shot.
 TEST(lightspeed_slice, escape_lets_the_mouse_go_in_a_fight_and_a_click_takes_it_back) {
     const auto dir = lightspeed_dir();

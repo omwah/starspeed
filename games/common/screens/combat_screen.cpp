@@ -382,12 +382,16 @@ void combat_screen::frame() {
         return;
     }
     if (coming_in_ > 0) {
-        // Nothing but the view and the stars move; the last frame leaves the ship standing.
+        // Nothing but the view and the stars move. The ship slows as it comes, the stars' rush with it, and
+        // the last frame leaves it standing.
         ++frames_;
         view_stale_ = true;
         move_stars();
-        if (--coming_in_ == 0)
-            world_.objects[0].speed = 0;
+        flight::space_object ship;
+        ship.speed = world_.objects[0].speed;
+        ship.top_speed = coming_in_speed;
+        flight::accelerate(ship, coming_in_low_speed, ticks_per_frame);
+        world_.objects[0].speed = --coming_in_ == 0 ? std::int16_t{0} : ship.speed;
         return;
     }
     apply_engines();
@@ -687,8 +691,11 @@ screen_action combat_screen::step(screen_context& ctx) {
             const int settled_at = open_at + 53 * 700000 / 182065;
             if (arrival_updates_ == open_at)
                 cues_.push_back(assets_.doors_open_cue), cues_.push_back(surge_cue);
-            if (arrival_updates_ == settled_at)
+            if (arrival_updates_ == settled_at) {
+                throttle_.target = 0; // (the surge is over: the ship stands)
+                world_.objects[0].speed = 0;
                 view_sound(); // (the flight begins)
+            }
             if (arrival_updates_ >= open_at && arrival_updates_ < settled_at) {
                 const int ticks = static_cast<int>((arrival_updates_ - open_at) * 182065LL / 700000);
                 const int speed = ticks < 40 ? 150 : std::max(0, 150 - 10 * (ticks - 39));
