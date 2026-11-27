@@ -8,8 +8,9 @@
 
 namespace starspeed::tools {
 
-/// For a build the engine runs: the conversation graphs for the dialogue files that `game` has, and
-/// the table that lists them, at the paths a data mod replaces them by (`dialog/<name>.json`).
+/// For a build the engine runs: the description of its AdLib driver (`sound.json`), the conversation
+/// graphs for the dialogue files that `game` has and the table that lists them, each at the path a
+/// data mod replaces it by (`dialog/<name>.json`).
 import::export_options port_files(const vfs::vfs& game, const import::known_build& build);
 
 } // namespace starspeed::tools

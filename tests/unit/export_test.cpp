@@ -1,9 +1,12 @@
+#include "audio/adlib_data.h"
 #include "fixtures/builders.h"
+#include "formats/original/adlib_files.h"
 #include "formats/modern/png.h"
 #include "formats/original/cluster.h"
 #include "import/exporter.h"
 #include "import/port_files.h"
 
+#include <bit>
 #include <gtest/gtest.h>
 #include <toml++/toml.hpp>
 
@@ -182,6 +185,98 @@ bytes make_clusters() {
     return formats::write_cluster(c);
 }
 
+/// A driver file with one audible tune: its data segment starts four paragraphs into the program.
+audio::sequencer_layout driver_layout() {
+    audio::sequencer_layout l;
+    l.data_paragraph = 4;
+    l.instruments = 0x50;
+    l.channel_operators = 0x100;
+    l.operator_registers = 0x120;
+    l.note_frequencies = 0x140;
+    l.level_registers = 0x160;
+    l.rhythm_flags = 0x170;
+    l.random_seed = 0x180;
+    l.vibrato_seed = 0x182;
+    l.sweep_frequency = 0x184;
+    l.silence = 0x50 + 2 * 0x2C; // two instruments come before it
+    l.effects = 2;
+    return l;
+}
+
+bytes make_driver() {
+    constexpr int header = 32, data = header + 4 * 16;
+    bytes f(data + 0x400, 0);
+    f[0] = 'M', f[1] = 'Z', f[8] = header / 16, f[header + 0x2A] = 4;
+    auto image = [&](int at, int v) {
+        f[static_cast<std::size_t>(data + at)] = static_cast<std::uint8_t>(v);
+    };
+    for (const int op : {0x50, 0x50 + 0x16}) { // instrument 0: quick to sound, held
+        image(op + 0, 15), image(op + 4, 1), image(op + 9, 1), image(op + 0xD, 1);
+    }
+    image(0x50 + 0x16 + 6, 0x3F);
+    for (int ch = 0; ch < 9; ++ch)
+        image(0x100 + ch * 2, ch), image(0x101 + ch * 2, ch + 3), image(0x160 + ch, 0x43 + ch);
+    for (int op = 0; op < 24; ++op)
+        image(0x120 + op, op);
+    for (int note = 0; note < 12; ++note)
+        image(0x140 + note * 2, 0x80 + note * 8), image(0x141 + note * 2, 1);
+    int at = 0x200; // instrument 0, full volume, a note of a quarter of a second, the end
+    for (const int v : {0xFC, 0, 0xF9, 0x3F, 48, 18, 0xFD})
+        image(at++, v);
+    at = 0x220; // a note, then a note of no ticks, which stops the voice
+    for (const int v : {0xF8, 2, 0xFF, 48, 18, 0, 0, 9, 9})
+        image(at++, v);
+    return f;
+}
+
+import::adlib_description driver_description() {
+    import::adlib_description d{driver_layout(), {}};
+    audio::script_op start;
+    start.what = audio::script_op::kind::start;
+    start.seq = 0x200;
+    d.scripts.effects = {{}, {start}};
+    return d;
+}
+
+bytes make_bank() {
+    bytes f{1, 0};
+    put_text(f, "ADLIB-");
+    put16(f, 1), put16(f, 1), put32(f, 28), put32(f, 40);
+    f.resize(28);
+    put16(f, 0), f.push_back(1), put_text(f, "BASS", 9);
+    f.insert(f.end(), {0, 0});
+    for (int v = 0; v < 26; ++v)
+        f.push_back(static_cast<std::uint8_t>(v));
+    f.insert(f.end(), {1, 2});
+    return f;
+}
+
+/// A song whose first voice plays one note and whose others are empty.
+bytes make_song() {
+    bytes f;
+    auto word = [&](int v) { put16(f, static_cast<std::uint32_t>(v)); };
+    auto real = [&](float v) { put32(f, std::bit_cast<std::uint32_t>(v)); };
+    auto name = [&] { f.resize(f.size() + 15); };
+    word(0), word(4);
+    f.resize(44);
+    word(4), word(4);
+    f.resize(182);
+    name(), real(120), word(1), word(0), real(1.5F);
+    for (int v = 0; v < 11; ++v) {
+        name();
+        if (v == 0)
+            word(8), word(40), word(8);
+        else
+            word(0);
+        name(), word(v == 0);
+        if (v == 0)
+            word(0), put_text(f, "BASS", 9), f.insert(f.end(), 3, 0);
+        name(), word(0);
+        name(), word(0);
+    }
+    return f;
+}
+
 std::string text_of(const core::byte_vector& b) { return {b.begin(), b.end()}; }
 
 /// A palette catalog with one member, which defines colours 6 and 7.
@@ -218,6 +313,11 @@ vfs::vfs make_game() {
     mem->add("WORDS.BIN", make_text_list());
     mem->add("STARS.BIN", make_clusters());
     mem->add("SOUND.LT", "x");
+    mem->add("ASOUND.LT", make_driver());
+    mem->add("RSOUND.LT", "x");
+    mem->add("BANK.BNK", make_bank());
+    mem->add("TUNE.ROL", make_song());
+    mem->add("BAD.ROL", "x");
     mem->add("EMPTY.PIC", bytes{});
     mem->add("BROKEN.PIC", bytes{'M', '0', 2, 0, 5, 1});
     mem->add("README.TXT", "ignored");
@@ -268,7 +368,10 @@ TEST(export_pack, converts_each_kind_of_file) {
     EXPECT_TRUE(skipped_with("speech.bin: not a cluster"));
     EXPECT_TRUE(skipped_with("ship.zdt: unpacked, but not converted"));
     EXPECT_TRUE(skipped_with("pal.cat: A.PAL: no palette"));
-    EXPECT_TRUE(skipped_with("sound.lt: sound"));
+    EXPECT_TRUE(skipped_with("sound.lt: a sound driver the importer does not know"));
+    EXPECT_TRUE(skipped_with("rsound.lt: the sound driver for the Roland MT-32"));
+    EXPECT_TRUE(skipped_with("asound.lt: the AdLib sound driver, of which there is no description"));
+    EXPECT_TRUE(skipped_with("bad.rol: song"));
     EXPECT_TRUE(skipped_with("empty.pic: the file is empty"));
     EXPECT_TRUE(skipped_with("broken.pic"));
     EXPECT_FALSE(skipped_with("readme.txt"));
@@ -340,11 +443,70 @@ TEST(export_pack, writes_models_as_obj_with_their_colours) {
     EXPECT_EQ(colours["colours"][1].value<std::string>(), "#ff0055");
 }
 
+TEST(export_pack, writes_the_drivers_tables_and_renders_its_effects) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    import::export_options options;
+    options.music_seconds = options.effect_seconds = 2;
+    options.adlib = driver_description();
+    ASSERT_TRUE(import::export_pack(game, det, out, options));
+    const auto effects = toml::parse(text_of(out.files["sound/adlib/effects.toml"]));
+    EXPECT_FALSE(effects["effect"][0]["file"]); // it does nothing
+    EXPECT_EQ(effects["effect"][1]["file"].value<std::string>(), "effect_01.wav");
+    const auto& wav = out.files["sound/adlib/effect_01.wav"];
+    ASSERT_GT(wav.size(), 10000u);
+    EXPECT_EQ(std::string(wav.begin(), wav.begin() + 4), "RIFF");
+    const auto sequences = toml::parse(text_of(out.files["sound/adlib/sequences.toml"]));
+    EXPECT_EQ(sequences["sequence"][0]["steps"][0].value<std::string>(), "instrument 0");
+    EXPECT_EQ(sequences["sequence"][0]["steps"][2].value<std::string>(), "note 48 18");
+    EXPECT_EQ(sequences["sequence"][0]["steps"][3].value<std::string>(), "end");
+    const auto instruments = toml::parse(text_of(out.files["sound/adlib/instruments.toml"]));
+    EXPECT_EQ(instruments["instrument"].as_array()->size(), 2u);
+    EXPECT_EQ(instruments["instrument"][0]["carrier"]["level"].value<int>(), 0x3F);
+}
+
+TEST(adlib_data, a_note_of_no_ticks_ends_a_sequence) {
+    std::string error;
+    const auto data = audio::driver_data(make_driver(), driver_layout(), error);
+    ASSERT_FALSE(data.empty()) << error;
+    const auto steps = audio::read_sequence_steps(data, 0x220);
+    ASSERT_EQ(steps.size(), 3u);
+    EXPECT_EQ(steps[0].what, audio::sequence_step::kind::volume_slide);
+    EXPECT_EQ(steps[0].values, (std::vector<int>{2, -1}));
+    EXPECT_EQ(steps[2].values, (std::vector<int>{0, 0}));
+}
+
+TEST(export_pack, writes_ad_libs_banks_and_songs_as_text) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out));
+    const auto bank = toml::parse(text_of(out.files["sound/bank_bank.toml"]));
+    EXPECT_EQ(bank["instrument"][0]["name"].value<std::string>(), "BASS");
+    EXPECT_EQ(bank["instrument"][0]["carrier"]["key_scale_level"].value<int>(), 13);
+    EXPECT_EQ(bank["instrument"][0]["carrier"]["waveform"].value<int>(), 2);
+    const auto song = toml::parse(text_of(out.files["sound/tune_song.toml"]));
+    EXPECT_EQ(song["tempo"].value<double>(), 120.0);
+    EXPECT_EQ(song["voice"][0]["notes"][0][0].value<int>(), 40);
+    EXPECT_EQ(song["voice"][0]["instruments"][0][1].value<std::string>(), "BASS");
+    EXPECT_EQ(song["voice"].as_array()->size(), 11u);
+}
+
+TEST(adlib_files, refuse_a_song_or_bank_cut_short) {
+    auto song = make_song();
+    song.pop_back();
+    EXPECT_FALSE(formats::parse_song(song));
+    auto bank = make_bank();
+    bank.pop_back();
+    EXPECT_FALSE(formats::parse_instrument_bank(bank));
+}
+
 TEST(export_pack, adds_the_callers_files) {
     const auto game = make_game();
     import::memory_writer out;
     import::detection det{&import::known_builds()[0], "lightspd.exe"};
-    ASSERT_TRUE(import::export_pack(game, det, out, {{{"dialog/x.json", "{}"}}}));
+    ASSERT_TRUE(import::export_pack(game, det, out, {{{"dialog/x.json", "{}"}}, {}}));
     EXPECT_EQ(text_of(out.files["dialog/x.json"]), "{}");
 }
 
@@ -354,10 +516,11 @@ TEST(port_files, holds_the_graphs_of_the_dialogue_files_present) {
     vfs::vfs game;
     game.mount("game", std::move(mem));
     const auto options = tools::port_files(game, import::known_builds()[0]);
+    ASSERT_TRUE(options.adlib);
     std::vector<std::string> paths;
     for (const auto& f : options.files)
         paths.push_back(f.path);
-    EXPECT_EQ(paths, (std::vector<std::string>{"dialog/races.json", "dialog/fel.json"}));
+    EXPECT_EQ(paths, (std::vector<std::string>{"sound.json", "dialog/races.json", "dialog/fel.json"}));
 }
 
 TEST(export_pack, writes_to_a_directory) {

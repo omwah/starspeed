@@ -1,5 +1,7 @@
 #include "audio/adlib_sequencer.h"
 
+#include "audio/adlib_data.h"
+
 #include <bit>
 
 #include <algorithm>
@@ -64,7 +66,7 @@ struct adlib_sequencer::state {
     sequencer_layout layout;
     sound_scripts scripts;
     opl_port* chip = nullptr;
-    std::vector<u8> image = std::vector<u8>(0x10000);
+    std::vector<u8> image;
     std::array<u8, 256> shadow{};
     std::array<voice, voice_count> voices{};
     std::array<random_voice, 2> rv{};
@@ -681,29 +683,14 @@ adlib_sequencer::~adlib_sequencer() = default;
 std::unique_ptr<adlib_sequencer>
 adlib_sequencer::create(std::span<const std::uint8_t> file, const sequencer_layout& layout,
                         sound_scripts scripts, opl_port& chip, std::string& error) {
-    if (file.size() < 0x20 || file[0] != 'M' || file[1] != 'Z') {
-        error = "the sound driver is not a program file";
+    auto image = driver_data(file, layout, error);
+    if (image.empty())
         return nullptr;
-    }
-    const std::size_t header = static_cast<std::size_t>(file[8] | file[9] << 8) * 16;
-    if (file.size() < header + 0x30) {
-        error = "the sound driver is too short";
-        return nullptr;
-    }
-    const u16 paragraph = static_cast<u16>(file[header + 0x2A] | file[header + 0x2B] << 8);
-    if (paragraph != layout.data_paragraph) {
-        error = "this is not the sound driver the game expects";
-        return nullptr;
-    }
     auto s = std::make_unique<state>();
     s->layout = layout;
     s->scripts = std::move(scripts);
     s->chip = &chip;
-    const std::size_t data = header + static_cast<std::size_t>(layout.data_paragraph) * 16u;
-    if (file.size() > data)
-        std::copy(file.begin() + static_cast<std::ptrdiff_t>(data),
-                  file.begin() + static_cast<std::ptrdiff_t>(std::min(file.size(), data + 0x10000)),
-                  s->image.begin());
+    s->image = std::move(image);
     s->seed = s->w(layout.random_seed);
     s->vibrato_seed = s->w(layout.vibrato_seed);
     s->sweep_frequency = s->w(layout.sweep_frequency);

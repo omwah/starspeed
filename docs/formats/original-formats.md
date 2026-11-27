@@ -38,7 +38,7 @@ files the lower half, and the game combines them.
 
 ### `.PAN` animation file (`engine/formats/original/pan.h`)
 
-`"PANI"`, four version bytes, tagged blocks (palette `M0`(a line of the game)`E1`),
+`"PANI"`, four version bytes, tagged blocks (palette `M0`, a small `E1`),
 an 11-byte info block (`min_x min_y max_x max_y` as `u16`, one unknown word,
 background type `u8`), the background, the 500-byte **cel table** (250
 words), more tagged blocks (`E0`, `C0`, then the sprites `X0`/`X1` in file
@@ -114,6 +114,11 @@ A run of raw blocks, each a size and a count, in a fixed order: a version
 three tables, then the player's variables and the ship. `parse_sav` keeps
 every block's bytes, decoded or not, so `write_sav` writes a file back as it
 was; the game reads and writes both versions.
+
+## Ad Lib files (`.BNK`, `.ROL`, `engine/formats/original/adlib_files.h`)
+
+Lightspeed ships an instrument bank and a song in the formats of Ad Lib's Visual
+Composer; the header comments give their layouts.
 
 ## Sound (`ASOUND.LT`)
 

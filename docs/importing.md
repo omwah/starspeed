@@ -74,7 +74,12 @@ listed in the output, each with the reason.
 | `text/dialogue/<name>.toml` | `.BIN` | a race's dialogue (below) |
 | `text/<name>.toml` | `.BIN` | numbered lists of texts (the ending's words, a briefing) |
 | `clusters/<name>.toml` | `.BIN` | a cluster's star systems; per-system state and deposits as raw bytes |
+| `sound/adlib/` | `ASOUND.LT` | the AdLib driver's tables as text and its effects as WAV (below) |
+| `sound/<name>_bank.toml` | `.BNK` | an Ad Lib instrument bank |
+| `sound/<name>_song.toml` | `.ROL` | an Ad Lib Visual Composer song |
+| `sound/asound.lt`, `*.bnk`, `*.rol` | | those files, unchanged |
 | `dialog/*.json` | the engine | the conversation graphs (below) |
+| `sound.json` | the engine | the description of the AdLib driver (see [modding](modding/README.md)) |
 | `pack.toml` | | what was exported and from which build |
 
 The three kinds of `.BIN` file are told apart by their layouts, not their names.
@@ -98,6 +103,29 @@ moving parts (the animation value that turns each, its axis and pivot).
   show models under other colours.
 
 The engine reads models from the `.ZDT` files; it does not load OBJ.
+
+### Sound
+
+`ASOUND.LT` is a program that holds the game's music and sound effects for the AdLib card. Using the
+engine's description of it (`sound.json`: where its tables are and what each numbered effect does),
+`sound/adlib/` holds:
+
+* `instruments.toml`: the instruments (the two operators of the chip) and the note frequencies;
+* `sequences.toml`: the sequences the effects start, as notes (`note <number> <ticks>`; note 0 is a
+  rest, 0 ticks stops the voice) and the driver's commands;
+* `effects.toml` and `effect_NN.wav`: each effect started on its own and rendered by the engine's
+  synthesiser (mono, at the chip's rate of about 49716 Hz). Music that goes on is cut off after 60
+  seconds, other effects after 10. An effect that only changes what is already playing makes no sound
+  and has no file; so the later parts a tune moves to when the game asks are not rendered.
+
+Rendering takes a minute or so, and the WAV files are the bulk of the pack (100 to 200 MB). The engine
+does not read any of these files back.
+
+The other drivers (`ISOUND.LT` for the PC speaker, `RSOUND.LT` for the Roland MT-32, `TSOUND.LT` for
+Tandy sound) are not converted: how their music is laid out is not decoded, and the engine does not
+play them. `NSOUND.LT`, for playing without sound, holds none. Lightspeed also ships an instrument bank
+and a song in Ad Lib's own formats, which are converted to text; they are not rendered, since the engine
+does not play them.
 
 ### Dialogue and conversations
 

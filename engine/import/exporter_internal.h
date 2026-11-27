@@ -41,6 +41,12 @@ struct exporter {
     void model(const std::string& file, core::byte_view data);
     /// A palette catalog (`.CAT`).
     void catalog(const std::string& file, core::byte_view data);
+    /// The AdLib driver: tables as text and its effects as WAV files.
+    void adlib_driver_file(const std::string& file, core::byte_view data,
+                           const export_options& options);
+    /// An Ad Lib instrument bank (`.BNK`) and song (`.ROL`).
+    void instrument_bank(const std::string& file, core::byte_view data);
+    void song(const std::string& file, core::byte_view data);
 };
 
 } // namespace starspeed::import::detail

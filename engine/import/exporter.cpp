@@ -100,6 +100,23 @@ std::string extension(const std::string& path) {
     return dot == std::string::npos ? "" : path.substr(dot);
 }
 
+/// Why a sound driver other than the AdLib one is left alone.
+std::string unread_driver(const std::string& file) {
+    if (file == "nsound.lt")
+        return "the driver for playing without sound: it holds no music";
+    std::string device;
+    if (file == "isound.lt")
+        device = "the PC speaker";
+    else if (file == "rsound.lt")
+        device = "the Roland MT-32";
+    else if (file == "tsound.lt")
+        device = "Tandy sound";
+    else
+        return "a sound driver the importer does not know";
+    return "the sound driver for " + device +
+           ": a program whose music data is not decoded (the engine plays the AdLib driver only)";
+}
+
 struct file_exporter : detail::exporter {
     void put_png(const std::string& path, const content::image& img) {
         auto png = formats::encode_png(img);
@@ -274,8 +291,14 @@ core::result<export_report> export_pack(const vfs::vfs& game, const detection& b
             ex.catalog(path, *data);
         else if (ext == ".bin")
             ex.data_file(path, *data);
-        else if (ext == ".lt" || ext == ".rol" || ext == ".bnk")
-            ex.skip(path, "sound data is not converted yet");
+        else if (path == "asound.lt")
+            ex.adlib_driver_file(path, *data, options);
+        else if (ext == ".lt")
+            ex.skip(path, unread_driver(path));
+        else if (ext == ".bnk")
+            ex.instrument_bank(path, *data);
+        else if (ext == ".rol")
+            ex.song(path, *data);
     }
     ex.program_text(build);
     for (const auto& file : options.files)

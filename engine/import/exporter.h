@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/adlib_sequencer.h"
 #include "core/bytes.h"
 #include "core/error.h"
 #include "import/detect.h"
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,10 +54,20 @@ struct pack_file {
     std::string text;
 };
 
+/// Where the tables of an AdLib driver file are, and what its effects do.
+struct adlib_description {
+    audio::sequencer_layout layout;
+    audio::sound_scripts scripts;
+};
+
 /// What the caller adds to an export. The importer knows only the original's files; what the engine
 /// itself ships (see `tools/import`) comes in through here.
 struct export_options {
     std::vector<pack_file> files; ///< further files for the pack
+    /// The description of the game's `ASOUND.LT`; without one the driver is not converted.
+    std::optional<adlib_description> adlib;
+    int music_seconds = 60;  ///< the longest a tune is rendered
+    int effect_seconds = 10; ///< the longest another effect is rendered
 };
 
 /// Converts the user's game files into a modern content pack:
@@ -72,9 +84,12 @@ struct export_options {
 ///     text/dialogue/<name>.toml         a race's dialogue (.BIN): nodes, their words and options
 ///     text/<name>.toml                  numbered lists of texts (.BIN)
 ///     clusters/<name>.toml              the star systems of a cluster (.BIN)
+///     sound/adlib/                      the AdLib driver: tables as text, effects as WAV
+///     sound/<name>_bank.toml, _song.toml  Ad Lib instrument banks (.BNK) and songs (.ROL)
 ///     pack.toml                         what was exported and from which build
 ///
-/// Files that are not converted (sound) are listed in the report. Individual files that fail to decode are reported, not fatal.
+/// Files that are not converted are listed in the report with the reason. Individual files that
+/// fail to decode are reported, not fatal.
 core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
                                         pack_writer& out, const export_options& options = {});
 

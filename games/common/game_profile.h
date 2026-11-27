@@ -10,6 +10,7 @@ namespace starspeed::games {
 
 struct game_profile {
     const char* dialog_set = "races";   ///< which race-dialog table the game uses
+    const char* sound_description = "lightspeed"; ///< which shipped AdLib driver description it uses
     std::uint16_t hit_box_base = 0x0AEE; ///< where the collision boxes' pointers count from
     int standings_cap = 18;             ///< how many races a conversation's screen clamps standings for
     bool hyperspeed_combat_rules = false; ///< the fight rules and approach lines of the later game
@@ -54,6 +55,7 @@ struct game_profile {
         if (!id.starts_with("hyperspeed"))
             return std::nullopt;
         p.dialog_set = "hs_races";
+        p.sound_description = "hyperspeed";
         p.hit_box_base = 0x0B0E;
         p.standings_cap = 30;
         p.hyperspeed_combat_rules = p.rotated_status_words = p.warning_first_refusals = p.own_ending = true;
