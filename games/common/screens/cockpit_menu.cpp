@@ -24,11 +24,16 @@ cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vecto
     stars_->scatter(rng_, assets_.star_tables, cockpit_panel::window_w, cockpit_panel::window_h);
 }
 
-int cockpit_menu_screen::line_at(int x, int y, int count) {
+void cockpit_menu_screen::add_line(item line, std::function<screen_action()> on_choose) {
+    items_.push_back(std::move(line));
+    added_.push_back(std::move(on_choose));
+}
+
+int cockpit_menu_screen::line_at(int x, int y, int count, int of) {
     if (x < pointer_left || x > pointer_right)
         return 0;
     const int line = y / line_step - 3;
-    return line >= 1 && line <= count && y % line_step <= count ? line : 0;
+    return line >= 1 && line <= count && y % line_step <= (of < 0 ? count : of) ? line : 0;
 }
 
 screen_action cockpit_menu_screen::leave_for(screen_action action) {
@@ -71,6 +76,8 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
             return ui::ask_to_quit(captures_mouse());
         return std::move(back_);
     }
+    if (live_ && !plain_)
+        items_ = live_();
     const auto count = items_.size();
     if (count == 0 || plain_)
         return screen_action::none();
@@ -79,11 +86,19 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
     if (in.pointer_dx() != 0 || in.pointer_dy() != 0) {
-        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(count)); line > 0)
+        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(count),
+                                     static_cast<int>(count - added_.size()));
+            line > 0)
             selected_ = static_cast<std::size_t>(line - 1);
+    }
+    if (adjust_ && (in.pressed("ui.left") || in.pressed("ui.right"))) {
+        ctx.play(assets_.choose_effect);
+        adjust_(selected_, in.pressed("ui.left") ? -1 : 1);
     }
     if (in.pressed("ui.select") && items_[selected_].enabled) {
         ctx.play(assets_.choose_effect);
+        if (const auto own = count - added_.size(); selected_ >= own)
+            return added_[selected_ - own]();
         if (on_choose_)
             return on_choose_(selected_);
     }

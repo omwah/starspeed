@@ -30,10 +30,15 @@ public:
     /// changes are tried again at the next save.
     void save();
 
+    /// The largest window size (as a multiple of 320x200) that the screen has room for.
+    int largest_scale() const { return largest_scale_; }
+    void set_largest_scale(int scale) { largest_scale_ = scale; }
+
 private:
     settings::settings values_, saved_;
     std::filesystem::path file_;
     std::vector<listener> listeners_;
+    int largest_scale_ = 6;
 };
 
 } // namespace starspeed::games

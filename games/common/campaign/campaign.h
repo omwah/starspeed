@@ -38,6 +38,9 @@
 namespace starspeed::games {
 class preferences;
 }
+namespace starspeed::settings {
+struct settings;
+}
 
 namespace starspeed::games::common {
 
@@ -179,10 +182,12 @@ public:
     /// The saved games (names), newest first, as the file dialog lists them.
     std::vector<std::string> saved_names() const;
     std::filesystem::path save_file_named(const std::string& name) const;
-    /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
-    /// put there and the dialog closes; without, the dialog is replaced by it.
     /// Has `menu` left as the game's first menu is for a game.
     void set_menu_departure(screens::cockpit_menu_screen& menu) const;
+    /// Puts "Settings" below the lines of a first menu, if there are settings to change.
+    void add_settings_line(screens::cockpit_menu_screen& menu);
+    /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
+    /// put there and the dialog closes; without, the dialog is replaced by it.
     /// A new game chosen on `menu`: its first cockpit goes on with the menu's stars.
     std::unique_ptr<ui::screen> begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index);
     std::unique_ptr<ui::screen> make_file_dialog(bool saving,
@@ -224,6 +229,8 @@ private:
     campaign() = default;
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
+    /// The Settings pages (null without the player's settings: see `set_preferences`).
+    std::unique_ptr<ui::screen> make_settings_menu();
     /// The opening's credits: the cockpit as the bay's doors open, then the pages. Null if the copy lacks them.
     std::unique_ptr<screens::credits_screen> make_credits();
     std::shared_ptr<content::image> load_bay_doors();
@@ -331,6 +338,15 @@ private:
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
     std::shared_ptr<preferences> preferences_;
+    std::shared_ptr<controls::flight_tuning> flight_tuning_ = std::make_shared<controls::flight_tuning>();
+    /// A line of a Settings page: what it reads now; what choosing it, or left and right, do to the settings; or the
+    /// page it opens.
+    struct settings_line {
+        std::function<std::string(const settings::settings&)> words;
+        std::function<void(settings::settings&, int way)> change;
+        std::function<std::unique_ptr<ui::screen>()> open = {};
+    };
+    std::unique_ptr<ui::screen> make_settings_page(const std::string& title, std::vector<settings_line> lines);
     std::shared_ptr<bool> airplane_control_ = std::make_shared<bool>(false);
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;

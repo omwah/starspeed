@@ -538,7 +538,16 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
     *self = menu.get();
     set_menu_departure(*menu);
+    add_settings_line(*menu);
     return menu;
+}
+
+void campaign::add_settings_line(screens::cockpit_menu_screen& menu) {
+    if (preferences_)
+        menu.add_line({"Settings", true}, [this] {
+            auto page = make_settings_menu();
+            return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
+        });
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {

@@ -33,8 +33,9 @@ public:
     cockpit_menu_screen(assets a, std::string title, std::vector<item> items, chosen on_choose,
                         core::shared_rng chance = {});
 
-    /// The line (from 1) the pointer at (x, y) chooses in a menu of `count` lines, 0 for none.
-    static int line_at(int x, int y, int count);
+    /// The line (from 1) the pointer at (x, y) chooses in a menu of `count` lines, 0 for none. (How much of each
+    /// line's height counts grows with the number of lines, `of` the original's: left out, `count`.)
+    static int line_at(int x, int y, int count, int of = -1);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -71,6 +72,12 @@ public:
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
+    /// Words that may change while the menu is up: asked for in every tick.
+    void set_live_items(std::function<std::vector<item>()> items) { live_ = std::move(items); }
+    /// What the left and right keys do on the line chosen (`way` -1 or 1).
+    void set_adjust(std::function<void(std::size_t index, int way)> adjust) { adjust_ = std::move(adjust); }
+    /// Adds a line the original's menu has not, below its own, which answer the pointer as before.
+    void add_line(item line, std::function<screen_action()> on_choose);
     /// What Escape does (nothing by default: the original's menus have no way back).
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
@@ -89,6 +96,9 @@ private:
     std::shared_ptr<const content::image> doors_;
     int door_tick_ = 0;
     departure departure_;
+    std::function<std::vector<item>()> live_;
+    std::function<void(std::size_t, int)> adjust_;
+    std::vector<std::function<screen_action()>> added_; ///< what the added lines do, which are the last
     std::shared_ptr<std::unique_ptr<screen>> sink_;
     screen_action after_;    ///< what to do once the stars have stopped
     bool departing_ = false; ///< `after_` waits to be started

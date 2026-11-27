@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/cockpit_menu.h"
 #include "settings/settings_file.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
@@ -257,4 +258,61 @@ TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {
         EXPECT_EQ(kept.values().video.detail, 1);
     });
     fs::remove_all(file.parent_path());
+}
+
+TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_apply) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_settings_slice_test");
+    ASSERT_TRUE(game);
+    const auto kept = std::make_shared<games::preferences>(starspeed::settings::settings{});
+    game.value()->set_preferences(kept);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_preferences(kept);
+    session.screens().push(game.value()->make_title_screen()); // (which is the first menu)
+    const auto settle = [&] {
+        for (int i = 0; i < 3; ++i)
+            ASSERT_TRUE(session.tick());
+    };
+    settle();
+    auto* first = dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top());
+    ASSERT_NE(first, nullptr);
+    const auto choose = [&](int down) {
+        for (int i = 0; i < down; ++i) {
+            session.tap("key:down");
+            settle();
+        }
+        session.tap("key:return");
+        settle();
+    };
+    choose(8); // (the last line, however many there are)
+    auto* top = session.screens().top();
+    ASSERT_NE(top, first);
+    choose(0); // Controls
+    choose(0); // Flight controls
+    EXPECT_EQ(kept->values().controls.flight, "quick");
+    choose(1); // Mouse speed
+    EXPECT_EQ(kept->values().controls.mouse_speed, 1.25);
+    session.tap("key:left");
+    settle();
+    EXPECT_EQ(kept->values().controls.mouse_speed, 1.0);
+    session.tap("key:escape");
+    settle();
+    EXPECT_EQ(session.screens().top(), top);
+    choose(1); // Sound
+    choose(0);
+    EXPECT_FALSE(session.sound_on());
+    session.tap("key:escape");
+    settle();
+    choose(2); // Restore all defaults
+    EXPECT_EQ(kept->values().controls.flight, "original");
+    EXPECT_TRUE(session.sound_on());
+    session.tap("key:escape");
+    settle();
+    EXPECT_EQ(session.screens().top(), first);
 }

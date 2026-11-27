@@ -248,17 +248,9 @@ int main(int argc, char** argv) {
     if (engine)
         engine->seed_random(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
-    {
-        const std::string& wanted = prefs.controls.flight;
-        const auto tuning = std::make_shared<games::controls::flight_tuning>();
-        tuning->mouse_speed = prefs.controls.mouse_speed;
-        if (auto make = games::controls::find_flight_layer(wanted, tuning)) {
-            if (engine)
-                engine->set_flight_controls(std::move(make));
-        } else
-            std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
-                         wanted.c_str());
-    }
+    if (!games::controls::find_flight_layer(prefs.controls.flight))
+        std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
+                     prefs.controls.flight.c_str());
 
     auto bindings = games::ui::default_bindings();
     bindings.apply_overrides(prefs.binding_overrides);
@@ -361,6 +353,7 @@ int main(int argc, char** argv) {
         (*plat)->set_audio_source(&synth);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
+    preferences->set_largest_scale((*plat)->largest_scale());
     preferences->listen([&, window = std::pair{prefs.video.scale, prefs.video.fullscreen}](
                             const settings::settings& s) mutable {
         if (const std::pair wanted{s.video.scale, s.video.fullscreen}; wanted != window) {

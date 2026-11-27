@@ -234,6 +234,15 @@ void sdl_platform::set_window(int scale, bool fullscreen) {
         SDL_SetWindowSize(i.window, i.logical_w * scale, i.logical_h * scale);
 }
 
+int sdl_platform::largest_scale() const {
+    const auto& i = *impl_;
+    SDL_Rect room{};
+    if (!SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(i.window), &room))
+        return 1;
+    const int fits = std::min(room.w / i.logical_w, room.h / i.logical_h);
+    return std::clamp(fits, 1, 16);
+}
+
 std::uint64_t sdl_platform::now_ns() const {
     return SDL_GetTicksNS();
 }

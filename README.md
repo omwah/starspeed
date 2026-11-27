@@ -94,7 +94,9 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]
 
-These replace the original's command-line switches and set-up. What Alt-A, Alt-D and Alt-V change is written back
+These replace the original's command-line switches and set-up. All but the game's speed and the mods can also be
+changed in the game, under "Settings" on the first menu (up and down choose, Return, left and right change, Escape
+goes back). What Alt-A, Alt-D and Alt-V change is written back
 into the file (made if there is none); only the changed lines are rewritten, and a file that does not parse is left
 alone.
 

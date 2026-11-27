@@ -1,4 +1,5 @@
 #include "games/common/preferences.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
@@ -755,9 +756,15 @@ void campaign::load_ship_assets(const content::game_content& content) {
 
 void campaign::set_preferences(std::shared_ptr<preferences> kept) {
     preferences_ = std::move(kept);
-    preferences_->listen([this](const settings::settings& s) {
+    preferences_->listen([this, layer = std::string()](const settings::settings& s) mutable {
         *airplane_control_ = s.controls.airplane;
         *detail_ = s.video.detail;
+        flight_tuning_->mouse_speed = s.controls.mouse_speed;
+        // (A name that is no layer's leaves the fights the original's.)
+        if (s.controls.flight != layer) {
+            layer = s.controls.flight;
+            flight_controls_ = controls::find_flight_layer(layer, flight_tuning_);
+        }
     });
 }
 

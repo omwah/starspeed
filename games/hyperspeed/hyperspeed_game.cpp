@@ -536,8 +536,10 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
             return ui::screen_action::none();
         }, campaign_->chance());
     *self = menu.get();
-    if (campaign_)
+    if (campaign_) {
         campaign_->set_menu_departure(*menu);
+        campaign_->add_settings_line(*menu);
+    }
     return menu;
 }
 

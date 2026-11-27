@@ -56,6 +56,9 @@ public:
     /// leaves full screen.
     void set_window(int scale, bool fullscreen);
 
+    /// The largest such scale whose window fits on the window's display (at least 1).
+    int largest_scale() const;
+
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;
 
