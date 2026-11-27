@@ -418,12 +418,21 @@ TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
     auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
+    (void)game.value()->start_new_game(1);
     session.screens().push(game.value()->make_plain_title_screen());
     auto made = game.value()->make_combat(2, 2);
     auto* fight = dynamic_cast<games::screens::combat_screen*>(made.get());
     ASSERT_NE(fight, nullptr);
     fight->set_stays_after_win(true);
     session.screens().push(std::move(made));
+    auto kept = [&] {
+        std::map<std::string, std::int64_t> all;
+        for (const auto e : game.value()->world().view<games::variables>())
+            for (const auto& [name, value] : game.value()->world().get<games::variables>(e).values)
+                all[name] = value;
+        return all;
+    };
+    const auto before = kept();
     session.tap("key:+");
     for (int ticks = 0; ticks < 40000 && !fight->won(); ++ticks) {
         const auto& w = fight->world();
@@ -449,6 +458,8 @@ TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
             session.tap("key:return");
     }
     ASSERT_TRUE(fight->won()) << "the scripted pilot should win";
+    // The races take stock at once, not when the line of the win goes: a probe sent meanwhile sees it.
+    EXPECT_NE(kept(), before);
     for (int i = 0; i < 1500; ++i) // (well past the time the line of the win is up)
         session.tap("key:f24");
     EXPECT_EQ(session.screens().top(), fight);

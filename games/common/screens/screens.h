@@ -665,6 +665,7 @@ private:
     bool stays_after_win_ = false;
     bool settled_ = false; ///< what the win left has been taken stock of
     void end_fight();      ///< hands the ship's state (and, once, a win) back
+    void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;
     bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
     combat::ship_systems ship_;

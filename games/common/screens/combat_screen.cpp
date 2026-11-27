@@ -295,6 +295,12 @@ bool combat_screen::drive_trap_springs() {
     return true;
 }
 
+void combat_screen::settle_win() {
+    // (The original marks the beaten world the moment the fight ends, not when its line goes.)
+    if (stays_after_win_ && !practice_ && won_ && !settled_)
+        end_fight();
+}
+
 void combat_screen::end_fight() {
     if (assets_.on_end)
         assets_.on_end(ship_, missiles_, won_ && !settled_);
@@ -306,6 +312,7 @@ bool combat_screen::save_refused() const { return world_.phase != 0; }
 // The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
+    settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
     if (assets_.probe_chart)
         probe_chart_ = assets_.probe_chart();
     if (!probe_chart_ && assets_.probe_system && world_.phase == 0)
@@ -543,6 +550,7 @@ void combat_screen::frame() {
         }
     }
     world_.events.clear();
+    settle_win();
     // When the fight is over the unguided missiles still flying are taken back into the store.
     if (won_ && !missiles_returned_) {
         missiles_returned_ = true;
