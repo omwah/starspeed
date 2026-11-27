@@ -1,3 +1,4 @@
+#include "games/common/session.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
@@ -212,4 +213,47 @@ TEST(controls, the_mouse_buttons_do_not_leave_a_fight) {
     for (const auto& code : b.codes("flight.navigate"))
         EXPECT_FALSE(code.starts_with("mouse:")) << code << " would end the fight when it is clicked";
     EXPECT_TRUE(binding_conflicts(b).empty());
+}
+
+namespace {
+/// Opens another of itself on Return, and counts what it sees of the fire key.
+class opener final : public starspeed::games::ui::screen {
+public:
+    explicit opener(int& fired) : fired_(fired) {}
+    starspeed::games::ui::screen_action update(starspeed::games::ui::screen_context& ctx) override {
+        using starspeed::games::ui::screen_action;
+        if (ctx.input.code_down("key:space"))
+            ++fired_;
+        if (ctx.input.code_pressed("key:return"))
+            return screen_action::push(std::make_unique<opener>(fired_));
+        return screen_action::none();
+    }
+    void draw(starspeed::games::ui::screen_context&) override {}
+
+private:
+    int& fired_;
+};
+} // namespace
+
+TEST(session, a_key_held_as_a_screen_opens_does_nothing_there_until_pressed_again) {
+    using starspeed::input::input_event;
+    starspeed::games::session session({}, starspeed::games::ui::default_bindings());
+    int fired = 0;
+    session.screens().push(std::make_unique<opener>(fired));
+    const auto key = [&](const char* code, bool down) {
+        session.feed({input_event::kind::button, code, down, 0, 0});
+    };
+    key("key:space", true);
+    session.tick();
+    EXPECT_EQ(fired, 1);
+    key("key:return", true);
+    session.tick(); // (the first screen sees both, and opens the second)
+    EXPECT_EQ(fired, 2);
+    session.tick();
+    session.tick();
+    EXPECT_EQ(fired, 2) << "the second screen has not seen the key go down";
+    key("key:space", false);
+    key("key:space", true);
+    session.tick();
+    EXPECT_EQ(fired, 3);
 }
