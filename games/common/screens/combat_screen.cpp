@@ -275,7 +275,7 @@ void combat_screen::steer() {
 void combat_screen::step_detail() {
     *assets_.detail = *assets_.detail <= 1 ? 3 : *assets_.detail - 1;
     still_target_.reset();
-    banner_ = assets_.detail_text + std::to_string(*assets_.detail);
+    banner_ = assets_.detail_text + std::string(detail_name(*assets_.detail));
     banner_clock_ = 3 * 15;
 }
 

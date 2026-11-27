@@ -294,7 +294,7 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
     auto* top = session.screens().top();
     ASSERT_NE(top, first);
     choose(0); // Controls
-    EXPECT_TRUE(session.captures_mouse());
+    EXPECT_FALSE(session.captures_mouse());
     choose(0); // Flight controls
     EXPECT_EQ(kept->values().controls.flight, "quick");
     choose(1); // Mouse speed
@@ -302,10 +302,9 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
     session.tap("key:left");
     settle();
     EXPECT_EQ(kept->values().controls.mouse_speed, 1.0);
-    session.tap("key:escape"); // (back a page, with the mouse let go)
+    session.tap("key:escape");
     settle();
     EXPECT_EQ(session.screens().top(), top);
-    EXPECT_FALSE(session.captures_mouse());
     choose(2); // Sound
     choose(0);
     EXPECT_FALSE(session.sound_on());
@@ -356,4 +355,32 @@ TEST(lightspeed_slice, settings_is_the_first_menus_last_line_and_its_changes_app
     session.tap("key:escape");
     settle();
     EXPECT_EQ(session.screens().top(), first);
+
+    // The pointer chooses the line it is over, and a click takes it; one beside the lines does nothing.
+    const auto point = [&](int x, int y) {
+        session.feed({starspeed::input::input_event::kind::pointer, {}, false, x, y});
+        settle();
+    };
+    const auto click = [&] {
+        session.tap("mouse:left");
+        settle();
+    };
+    auto* menu = dynamic_cast<games::screens::cockpit_menu_screen*>(first);
+    point(100, 44);
+    point(160, 44);
+    EXPECT_EQ(menu->selected(), 0u);
+    point(160, 57);
+    EXPECT_EQ(menu->selected(), 1u);
+    point(160, 150);
+    click();
+    EXPECT_EQ(session.screens().top(), first);
+    int last = 0;
+    for (int line = 1; games::screens::cockpit_menu_screen::line_at(160, 40 + 10 * (line - 1) + 5, 6) != 0; ++line) {
+        point(160, 40 + 10 * (line - 1) + 5);
+        if (menu->selected() > static_cast<std::size_t>(last))
+            last = static_cast<int>(menu->selected());
+    }
+    point(160, 40 + 10 * last + 5);
+    click();
+    EXPECT_NE(session.screens().top(), first) << "the last line is Settings";
 }

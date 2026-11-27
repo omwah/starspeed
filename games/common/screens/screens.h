@@ -374,6 +374,11 @@ private:
 /// A practice fight against an enemy race: fly the player's ship, shoot with Space, and the
 /// enemy ships hunt you by the original's rules (see games/common/combat). Ship colours come from
 /// each side's palette: the player's, with the enemy race's own colours over its top 64 entries.
+/// What the graphics detail (3, the most, down to 1) is called.
+constexpr std::string_view detail_name(int detail) {
+    return detail >= 3 ? "Full" : detail == 2 ? "Still Target" : "Simple Ships";
+}
+
 class combat_screen final : public screen {
 public:
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
@@ -505,7 +510,7 @@ public:
         /// The control layer of the cockpit (empty: the original's).
         controls::flight_controls_factory make_controls;
         /// The graphics detail the player has chosen with Alt-D (3, the most, down to 1), kept between cockpits;
-        /// and what is said of it, before the number.
+        /// and what is said of it, before its name.
         std::shared_ptr<int> detail;
         std::string detail_text;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second

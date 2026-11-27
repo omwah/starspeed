@@ -11,18 +11,12 @@ namespace {
 
 constexpr int frames_a_second_shared = 4; ///< a frame turns up to this share of the original's turn of a second
 constexpr int pixel_turn = 0x40;          ///< a pixel of mouse movement, at mouse speed 1
-constexpr int most_carried = 0x2000;      ///< 45 degrees
 constexpr int stick_live_range = 111;     ///< how far a joystick goes beyond its dead middle
 
-/// One of yaw, pitch and roll: what the frame turns, leaving in `carry` the part of the mouse's movement left over.
-int turn_axis(int mouse, int stick, int keys, int most, int& carry) {
+/// One of yaw, pitch and roll: what the frame turns.
+int turn_axis(int mouse, int stick, int keys, int most) {
     // (The joystick speaks for a turn the mouse says nothing about; the keys add to either.)
-    const int wanted = (mouse != 0 ? mouse : stick) + keys;
-    const int turned = std::clamp(wanted, -most, most);
-    const int excess = wanted - turned;
-    const int of_mouse = excess > 0 ? std::min(excess, std::max(mouse, 0)) : std::max(excess, std::min(mouse, 0));
-    carry = std::clamp(of_mouse, -most_carried, most_carried);
-    return turned;
+    return std::clamp((mouse != 0 ? mouse : stick) + keys, -most, most);
 }
 
 } // namespace
@@ -30,16 +24,8 @@ int turn_axis(int mouse, int stick, int keys, int most, int& carry) {
 quick_flight_controls::quick_flight_controls(std::shared_ptr<const flight_tuning> tuning)
     : tuning_(std::move(tuning)) {}
 
-void quick_flight_controls::forget_movement() {
-    mouse_dx_ = mouse_dy_ = 0;
-    carry_ = {};
-}
-
 flight_orders quick_flight_controls::orders(const input::input_state& in, const flight_situation&) {
-    const auto o = original_orders(in);
-    if (o.go_to_origin)
-        forget_movement();
-    return o;
+    return original_orders(in);
 }
 
 throttle_orders quick_flight_controls::fly(const input::input_state& in, const flight_situation&) {
@@ -69,12 +55,6 @@ throttle_orders quick_flight_controls::fly(const input::input_state& in, const f
 }
 
 flight::asked_turn quick_flight_controls::take_turn(const flight_situation& now) {
-    // What was left over was meant for what was flown then, and a beam's hold ends it too.
-    if (now.viewpoint != viewpoint_)
-        carry_ = {};
-    viewpoint_ = now.viewpoint;
-    if (now.held)
-        forget_movement();
     const int dx = std::exchange(mouse_dx_, 0), dy = std::exchange(mouse_dy_, 0);
     const auto keys = std::exchange(keys_, {});
     up_ = down_ = left_ = right_ = false;
@@ -91,11 +71,9 @@ flight::asked_turn quick_flight_controls::take_turn(const flight_situation& now)
     const auto pushed = [&](int asked) { return asked / 0x80 * stick_gain; };
 
     flight::asked_turn turned;
-    turned.yaw = turn_axis((mouse_rolls_ ? 0 : moved(dx)) + carry_.yaw, pushed(stick.yaw), keys.yaw * most, most,
-                           carry_.yaw);
-    turned.roll = turn_axis((mouse_rolls_ ? moved(-dx) : 0) + carry_.roll, pushed(stick.roll), keys.roll * most, most,
-                            carry_.roll);
-    turned.pitch = turn_axis(moved(-dy) + carry_.pitch, pushed(stick.pitch), keys.pitch * most, most, carry_.pitch);
+    turned.yaw = turn_axis(mouse_rolls_ ? 0 : moved(dx), pushed(stick.yaw), keys.yaw * most, most);
+    turned.roll = turn_axis(mouse_rolls_ ? moved(-dx) : 0, pushed(stick.roll), keys.roll * most, most);
+    turned.pitch = turn_axis(moved(-dy), pushed(stick.pitch), keys.pitch * most, most);
     if (now.airplane)
         turned.pitch = -turned.pitch;
     return turned;

@@ -13,7 +13,8 @@ namespace starspeed::games::screens {
 
 /// The original's menus: the cockpit with its view dark and a few stars still in it, a title with
 /// a line under it and the choices below, centred, the one chosen in white and the others in green.
-/// Up and down choose, Return (or a click) takes it, and the pointer chooses what it is over.
+/// Up and down choose and Return takes the choice; the system's pointer, which the menu leaves free, chooses the
+/// line it is over, and a click on a line takes it.
 class cockpit_menu_screen final : public screen {
 public:
     struct item {
@@ -33,17 +34,12 @@ public:
     cockpit_menu_screen(assets a, std::string title, std::vector<item> items, chosen on_choose,
                         core::shared_rng chance = {});
 
-    /// The line (from 1) the pointer at (x, y) chooses in a menu of `count` lines, 0 for none. (How much of each
-    /// line's height counts grows with the number of lines, `of` the original's: left out, `count`.)
-    static int line_at(int x, int y, int count, int of = -1);
+    /// The line (from 1) under the pointer at (x, y) when `count` lines are shown, 0 for none.
+    static int line_at(int x, int y, int count);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    bool captures_mouse() const override { return true; }
     bool uses_escape() const override { return has_back_; }
-    bool escape_frees_mouse() const override { return frees_mouse_ || !has_back_; }
-    /// Has Escape let the mouse go as well as whatever else it does here.
-    void set_frees_mouse() { frees_mouse_ = true; }
     std::size_t selected() const { return selected_; }
     /// Shows other words (a page of the credits, say) in place of the title and choices.
     void set_page(std::string title, std::vector<item> items) {
@@ -104,7 +100,6 @@ private:
     screen_action back_;
     bool has_back_ = false;
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
-    bool frees_mouse_ = false;
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;
     int door_tick_ = 0;

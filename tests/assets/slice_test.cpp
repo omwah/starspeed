@@ -2746,7 +2746,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.tap("key:d");
         session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
         EXPECT_EQ(fight->detail(), want);
-        EXPECT_EQ(fight->banner(), "(a line of the game)" + std::to_string(want));
+        EXPECT_EQ(fight->banner(), "(a line of the game)" + std::string(games::screens::detail_name(want)));
         for (int i = 0; i < 20; ++i)
             ASSERT_TRUE(session.tick());
     }

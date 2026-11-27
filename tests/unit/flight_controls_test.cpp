@@ -65,53 +65,24 @@ TEST(quick_flight_controls, the_mouse_speed_scales_the_mouse) {
     EXPECT_EQ(b.frame(ship).yaw, 0x100);
 }
 
-TEST(quick_flight_controls, movement_beyond_the_most_is_carried_on_up_to_45_degrees) {
+TEST(quick_flight_controls, the_turning_stops_when_the_mouse_does) {
     quick_bench b;
-    b.move(20, 0); // 0x500 of turn
-    EXPECT_EQ(b.frame(ship).yaw, 0x200);
-    EXPECT_EQ(b.frame(ship).yaw, 0x200);
-    EXPECT_EQ(b.frame(ship).yaw, 0x100);
-    EXPECT_EQ(b.frame(ship).yaw, 0);
-    b.move(0, -10000);
-    int total = 0;
-    for (int i = 0; i < 40; ++i)
-        total += b.frame(ship).pitch;
-    EXPECT_EQ(total, 0x200 + 0x2000);
+    b.move(1000, -1000);
+    const auto turned = b.frame(ship);
+    EXPECT_EQ(turned.yaw, 0x200);
+    EXPECT_EQ(turned.pitch, 0x200);
+    const auto after = b.frame(ship);
+    EXPECT_EQ(after.yaw, 0);
+    EXPECT_EQ(after.pitch, 0);
 }
 
-TEST(quick_flight_controls, moving_back_uses_up_what_was_carried) {
+TEST(quick_flight_controls, a_beams_hold_loses_what_was_asked_for) {
     quick_bench b;
-    b.move(24, 0); // 0x600
-    EXPECT_EQ(b.frame(ship).yaw, 0x200); // 0x400 left over
-    b.move(-16, 0);                   // 0x400 back
+    b.move(10, 0);
+    auto held = ship;
+    held.held = true;
+    EXPECT_EQ(b.frame(held).yaw, 0);
     EXPECT_EQ(b.frame(ship).yaw, 0);
-    EXPECT_EQ(b.frame(ship).yaw, 0);
-}
-
-TEST(quick_flight_controls, a_change_of_view_a_hold_and_going_home_drop_what_was_carried) {
-    {
-        quick_bench b;
-        b.move(100, 0);
-        b.frame(ship);
-        EXPECT_EQ(b.frame(turret).yaw, 0);
-    }
-    {
-        quick_bench b;
-        b.move(100, 0);
-        b.frame(ship);
-        auto held = ship;
-        held.held = true;
-        EXPECT_EQ(b.frame(held).yaw, 0);
-        EXPECT_EQ(b.frame(ship).yaw, 0);
-    }
-    {
-        quick_bench b;
-        b.move(100, 0);
-        b.frame(ship);
-        b.key("key:home");
-        b.quick.orders(b.in, ship);
-        EXPECT_EQ(b.frame(ship).yaw, 0);
-    }
 }
 
 TEST(quick_flight_controls, a_held_key_turns_as_fast_as_can_be_in_every_frame_and_a_tap_in_one) {

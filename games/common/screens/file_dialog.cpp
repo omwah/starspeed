@@ -69,7 +69,17 @@ screen_action file_dialog_screen::update(screen_context& ctx) {
             typed_ += c;
     if (in.code_pressed("key:backspace") && !typed_.empty())
         typed_.pop_back();
-    if (in.code_pressed("key:return") || in.code_pressed("key:keypad enter")) {
+    // The pointer: the file it is over, if any.
+    const int across = in.pointer_x() - origin_x - list_x, down = in.pointer_y() - origin_y - list_y;
+    std::size_t under = count;
+    if (across >= 0 && down >= 0 && across / column_step < columns && down / row_step < rows)
+        under = std::min(count, static_cast<std::size_t>(across / column_step * rows + down / row_step));
+    const bool clicked = in.code_pressed("mouse:left") && under < count;
+    if (under < count && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
+        selected_ = under;
+    if (clicked)
+        typed_.clear(); // (the file clicked, whatever had been typed)
+    if (clicked || in.code_pressed("key:return") || in.code_pressed("key:keypad enter")) {
         std::string name = typed_;
         if (name.empty() && selected_ < count)
             name = files_[selected_];

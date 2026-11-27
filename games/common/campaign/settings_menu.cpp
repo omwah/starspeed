@@ -2,6 +2,7 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/screens.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -23,11 +24,6 @@ struct line {
 std::string on_off(bool on) { return on ? "On" : "Off"; }
 
 constexpr std::size_t line_room = 42; ///< the letters a line of the view holds
-
-/// What each graphics detail draws, by its number.
-std::string detail_words(int detail) {
-    return detail >= 3 ? "3, full" : detail == 2 ? "2, still target picture" : "1, simple ships";
-}
 
 /// An action's line: its name and keys, and what else on the same screens has one of them.
 std::string key_line(const settings::settings& s, const std::string& action) {
@@ -87,13 +83,12 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
                 auto next = open();
                 return next ? ui::screen_action::push(std::move(next)) : ui::screen_action::none();
             }
-            alter(i, 1);
+            alter(i, (*shared)[i].chosen_way);
             return ui::screen_action::none();
         });
     menu->set_live_items(items);
     menu->set_adjust(alter);
     menu->set_back(ui::screen_action::pop());
-    menu->set_frees_mouse();
     return menu;
 }
 
@@ -138,7 +133,6 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     *self = menu.get();
     menu->set_live_items(items);
     menu->set_back(ui::screen_action::pop());
-    menu->set_frees_mouse();
     return menu;
 }
 
@@ -216,8 +210,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              }},
             {[](const settings::settings& s) { return "Full screen: " + on_off(s.video.fullscreen); },
              [](settings::settings& s, int) { s.video.fullscreen = !s.video.fullscreen; }},
-            {[](const settings::settings& s) { return "Detail: " + detail_words(s.video.detail); },
-             [](settings::settings& s, int way) { s.video.detail = round_about(s.video.detail - 1, way, 3) + 1; }},
+            {[](const settings::settings& s) { return "Detail: " + std::string(screens::detail_name(s.video.detail)); },
+             [](settings::settings& s, int way) { s.video.detail = round_about(s.video.detail - 1, way, 3) + 1; },
+             {}, -1},
         };
     }));
     // (What the menu does not show, the speed of the game and the mods, stays as it is.)

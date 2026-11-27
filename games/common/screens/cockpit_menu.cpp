@@ -11,7 +11,6 @@ constexpr int title_y = 0x18, rule_y = 0x23, first_y = 0x28, line_step = 10;
 constexpr int green = 0x13, white = 0x0F;
 // The rush: frames of four updates, the stars as at this speed for a while, then ten slower each frame.
 constexpr int rush_updates = 4, rush_speed = 150, rush_full_frames = 38, rush_slowing = 10;
-constexpr int pointer_left = 0x58, pointer_right = 0xE4; // (where the pointer picks a line, both included)
 } // namespace
 
 cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vector<item> items,
@@ -29,11 +28,11 @@ void cockpit_menu_screen::add_line(item line, std::function<screen_action()> on_
     added_.push_back(std::move(on_choose));
 }
 
-int cockpit_menu_screen::line_at(int x, int y, int count, int of) {
-    if (x < pointer_left || x > pointer_right)
+int cockpit_menu_screen::line_at(int x, int y, int count) {
+    if (x < text_x || x >= text_x + text_w || y < first_y)
         return 0;
-    const int line = y / line_step - 3;
-    return line >= 1 && line <= count && y % line_step <= (of < 0 ? count : of) ? line : 0;
+    const int line = (y - first_y) / line_step + 1;
+    return line <= count ? line : 0;
 }
 
 screen_action cockpit_menu_screen::leave_for(screen_action action) {
@@ -95,14 +94,13 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
         --selected_;
     if (in.pressed("ui.down") && selected_ + 1 < count)
         ++selected_;
-    if (in.pointer_dx() != 0 || in.pointer_dy() != 0) {
-        const auto first = first_shown();
-        const auto shown = std::min(count - first, lines_a_page);
-        const auto own = std::min(count - added_.size(), lines_a_page);
-        if (const int line = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(shown), static_cast<int>(own));
-            line > 0)
-            selected_ = first + static_cast<std::size_t>(line - 1);
-    }
+    const auto first = first_shown();
+    const int under = line_at(in.pointer_x(), in.pointer_y(), static_cast<int>(std::min(count - first, lines_a_page)));
+    const bool clicked = in.code_pressed("mouse:left") && in.pressed("ui.select");
+    if (under > 0 && (clicked || in.pointer_dx() != 0 || in.pointer_dy() != 0))
+        selected_ = first + static_cast<std::size_t>(under - 1);
+    if (clicked && under == 0)
+        return screen_action::none(); // (a click beside the lines chooses nothing)
     if (adjust_ && (in.pressed("ui.left") || in.pressed("ui.right"))) {
         ctx.play(assets_.choose_effect);
         adjust_(selected_, in.pressed("ui.left") ? -1 : 1);

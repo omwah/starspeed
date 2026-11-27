@@ -12,7 +12,8 @@ namespace starspeed::games::screens {
 
 /// The original's file dialog (save and load): in the cockpit's dark view, a title, "Enter File
 /// Name:" and the saved files in columns of ten, the chosen one in white. The arrows choose, typing
-/// makes a name, Return takes it and Escape gives up. A name that cannot be opened is said so
+/// makes a name, Return takes it and Escape gives up; the system's pointer, left free, chooses the
+/// file it is over, and a click on one takes it. A name that cannot be opened is said so
 /// (in red) and the dialog starts again.
 class file_dialog_screen final : public screen {
 public:
@@ -36,7 +37,6 @@ public:
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    bool captures_mouse() const override { return true; }
     const std::string& typed() const { return typed_; }
     std::size_t selected() const { return selected_; }
 

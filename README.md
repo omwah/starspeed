@@ -72,8 +72,8 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [video]
     scale = 3              # window size as a multiple of 320x200
     fullscreen = false
-    detail = 3             # graphics detail in a fight (Alt-D): 3 full; 2 the chosen target is shown still;
-                           # 1 also draws ships in their simpler shapes at every distance
+    detail = 3             # graphics detail in a fight (Alt-D): 3 Full; 2 Still Target (the chosen
+                           # target is shown still); 1 Simple Ships (and ships in simpler shapes)
 
     [audio]
     volume = 0.8           # 0.0 .. 1.0
@@ -96,8 +96,8 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     "flight.fire" = ["key:f", "pad:south"]
 
 These replace the original's command-line switches and set-up. All but the game's speed and the mods can also be
-changed in the game, under "Settings" on the first menu (up and down choose, Return, left and right change, Escape
-goes back). Its "Keys" pages rebind the actions: choose one and press the key or button, which takes the place of
+changed in the game, under "Settings" on the first menu (up and down or the pointer choose; Return or a click, and left and right,
+change; Escape or the right button goes back). Its "Keys" pages rebind the actions: choose one and press the key or button, which takes the place of
 the action's others of the same kind; one that another action on the same screen has is allowed, and both lines say
 so. What Alt-A, Alt-D and Alt-V change is written back
 into the file (made if there is none); only the changed lines are rewritten, and a file that does not parse is left

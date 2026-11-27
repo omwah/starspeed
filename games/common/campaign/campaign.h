@@ -345,6 +345,7 @@ private:
         std::function<std::string(const settings::settings&)> words;
         std::function<void(settings::settings&, int way)> change;
         std::function<std::unique_ptr<ui::screen>()> open = {};
+        int chosen_way = 1; ///< which way choosing the line goes through its values
     };
     std::unique_ptr<ui::screen> make_settings_page(const std::string& title, std::vector<settings_line> lines);
     /// The page of the actions whose names start with `group`.
