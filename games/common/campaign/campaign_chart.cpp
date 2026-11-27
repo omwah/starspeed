@@ -166,16 +166,12 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     if (!chart)
         return nullptr;
     // A new game starts in the cockpit with the Monad's test (the single ship of the third level,
-    // already fighting); when it is over the ship is adrift in its cockpit, ten units from the home
-    // base, and the chart is one key away.
+    // already fighting). Won, the ship flies on in that cockpit, adrift ten units from the home base,
+    // and the chart is one key away.
     auto fight = make_combat(16, 3, false, entt::null, false, true);
     if (!fight)
         return chart;
-    return std::make_unique<then_screen>(std::move(fight), [this]() -> std::unique_ptr<ui::screen> {
-        if (auto cockpit = make_combat(2, 2, false, entt::null, true))
-            return cockpit;
-        return make_chart();
-    });
+    return stays_after_win(std::move(fight));
 }
 
 std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index) {

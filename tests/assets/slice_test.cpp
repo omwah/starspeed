@@ -465,6 +465,43 @@ TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
     EXPECT_EQ(session.screens().top(), fight);
 }
 
+// The fight a new game begins with, won, goes on in the same cockpit: the ship keeps its way.
+TEST(lightspeed_slice, the_first_fight_of_a_new_game_won_leaves_the_ship_flying_as_it_was) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_first_fight_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_plain_title_screen());
+    session.screens().push(game.value()->begin_new_game(1));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    for (int i = 0; i < 10; ++i)
+        session.tick();
+    for (int i = 0; i < 6; ++i)
+        session.tap("key:+");
+    for (int i = 0; i < 200; ++i)
+        session.tick();
+    const auto speed = fight->world().objects[0].speed;
+    ASSERT_GT(speed, 0);
+    auto& world = const_cast<games::combat::world&>(fight->world());
+    for (int i = world.count - 1; i >= 2; --i)
+        if (world.objects[static_cast<std::size_t>(i)].state() != 0 && world.objects[static_cast<std::size_t>(i)].owner != 1)
+            world.remove(i);
+    for (int i = 0; i < 12 && !fight->won(); ++i)
+        session.tap("key:f12");
+    ASSERT_TRUE(fight->won());
+    for (int i = 0; i < 1500; ++i) // (well past the time the line of the win is up)
+        session.tick();
+    ASSERT_EQ(session.screens().top(), fight);
+    EXPECT_EQ(fight->world().objects[0].speed, speed);
+}
+
 // A scripted pilot flies the practice fight: it turns toward the nearest enemy with the arrow keys,
 // holds full throttle and fires. The Brood ships fight back by the original's rules; the test needs
 // the fight to run its course: shots fly, and the pilot's cannon destroys the enemy ships.
