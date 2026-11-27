@@ -4,6 +4,17 @@
 
 namespace starspeed::games::controls {
 
+// The original's handling of its keys, for layers that keep it.
+
+/// What a tick's keys ask of the ship.
+flight_orders original_orders(const input::input_state& in);
+/// Takes the frame's steering key into `keys`: once for a press and once for each automatic repeat, one key a frame
+/// (`key_taken` says whether the frame has had its key).
+void take_steering_key(const input::input_state& in, flight::asked_turn& keys, bool& key_taken);
+/// What the throttle keys ask this tick. One held works again with each automatic repeat, within the same one key a
+/// frame.
+throttle_orders original_throttle(const input::input_state& in, bool& key_taken);
+
 /// The controls of the original games: its keys and their Shift and Alt combinations, the mouse's movement summed up
 /// between frames, a joystick read at each frame, and one steering or repeating throttle key a frame.
 class original_flight_controls final : public flight_controls {

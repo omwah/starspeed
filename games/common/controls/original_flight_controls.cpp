@@ -4,7 +4,7 @@
 
 namespace starspeed::games::controls {
 
-flight_orders original_flight_controls::orders(const input::input_state& in, const flight_situation&) {
+flight_orders original_orders(const input::input_state& in) {
     const bool shift = in.down("flight.shift"), alt = in.down("flight.alt");
     flight_orders o;
     // A practice fight is left with Escape; the pod's key is Escape with a Shift held.
@@ -36,7 +36,7 @@ flight_orders original_flight_controls::orders(const input::input_state& in, con
     return o;
 }
 
-throttle_orders original_flight_controls::fly(const input::input_state& in, const flight_situation&) {
+void take_steering_key(const input::input_state& in, flight::asked_turn& keys, bool& key_taken) {
     const bool shift = in.down("flight.shift");
     // A steering key turns what is flown at the next game frame, as far as it can turn in one: once for the press and
     // once for each automatic repeat (the original takes one key a frame from the keyboard).
@@ -46,17 +46,21 @@ throttle_orders original_flight_controls::fly(const input::input_state& in, cons
         {"flight.left", flight::steering_key::left},
         {"flight.right", flight::steering_key::right}};
     for (const auto& [action, key] : steering)
-        if (!key_taken_ && (in.pressed(action) || in.repeated(action))) {
-            keys_ = flight::key_asks(key, shift);
-            key_taken_ = true;
+        if (!key_taken && (in.pressed(action) || in.repeated(action))) {
+            keys = flight::key_asks(key, shift);
+            key_taken = true;
         }
+}
+
+throttle_orders original_throttle(const input::input_state& in, bool& key_taken) {
+    const bool shift = in.down("flight.shift");
     // A throttle key held works again with each automatic repeat, one key a frame like the steering keys.
     const auto struck = [&](const char* action) {
         if (in.pressed(action))
             return true;
-        if (key_taken_ || !in.repeated(action))
+        if (key_taken || !in.repeated(action))
             return false;
-        key_taken_ = true;
+        key_taken = true;
         return true;
     };
     const bool full = struck("flight.throttle_full"), up = struck("flight.throttle_up");
@@ -69,6 +73,16 @@ throttle_orders original_flight_controls::fly(const input::input_state& in, cons
         t.faster = throttle_move::step;
     if (down)
         t.slower = shift ? throttle_move::all_the_way : throttle_move::step;
+    return t;
+}
+
+flight_orders original_flight_controls::orders(const input::input_state& in, const flight_situation&) {
+    return original_orders(in);
+}
+
+throttle_orders original_flight_controls::fly(const input::input_state& in, const flight_situation&) {
+    take_steering_key(in, keys_, key_taken_);
+    const auto t = original_throttle(in, key_taken_);
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
     mouse_dx_ += in.pointer_dx() - in.stick_pointer_dx();
     mouse_dy_ += in.pointer_dy() - in.stick_pointer_dy();
