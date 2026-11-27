@@ -1863,6 +1863,43 @@ TEST(lightspeed_slice, the_spindrive_takes_the_ship_to_the_system_burning_fuel_a
     EXPECT_EQ(session.screens().size(), 2u);
 }
 
+TEST(lightspeed_slice, the_cockpits_drive_key_goes_where_the_charts_cursor_was_left) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_drive_key_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    into_chart(session, *game.value());
+    // The cockpit of a ship adrift, as a saved game gives it.
+    const auto file = fs::temp_directory_path() / "starspeed_drive_key_test.json";
+    ASSERT_TRUE(game.value()->save_to(file));
+    auto cockpit = game.value()->load_from(file);
+    ASSERT_TRUE(cockpit) << cockpit.error().message;
+    session.screens().pop();
+    session.screens().push(std::move(*cockpit));
+    let_the_drive_rush(session);
+    session.tap("key:n");
+    ASSERT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    game.value()->seed_random(1); // (a stream on which the journey meets nobody)
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const int fuel = world.get<games::trade::ship_cargo>(player).fuel;
+    session.tap("key:."); // the cursor to the next star out
+    session.tap("key:escape"); // and the chart left, nothing asked of it
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, fuel);
+    session.tap("key:s");
+    let_the_drive_rush(session);
+    EXPECT_LT(world.get<games::trade::ship_cargo>(player).fuel, fuel);
+}
+
 TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_original_does) {
     auto c = games::dialog::parse_conversation(
         nlohmann::json::parse(games::dialogs::shipped("dacian2"), nullptr, false));

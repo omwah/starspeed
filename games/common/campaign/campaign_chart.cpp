@@ -569,6 +569,14 @@ void campaign::begin_journey(entt::entity to) {
 
 // Why the emergency spindrive will not do (in the order the original asks): no working navigator,
 // nowhere chosen to go, or no fuel.
+void campaign::aim_at_chosen_system() {
+    const auto systems = systems_in_file_order(world_);
+    const auto& vars = world_.get<variables>(ensure_player(world_)).values;
+    if (const auto kept = vars.find(world_var::chart_selected);
+        kept != vars.end() && kept->second > 0 && static_cast<std::size_t>(kept->second) <= systems.size())
+        journey_.to = systems[static_cast<std::size_t>(kept->second) - 1];
+}
+
 std::string campaign::emergency_refusal(const combat::ship_systems& ship) const {
     if (ship.at(0x76) == 0) {
         const bool none_spare = ship.spares[9] == 0 && ship.spares[20] == 0 && ship.spares[31] == 0;

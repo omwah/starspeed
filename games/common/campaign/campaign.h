@@ -246,6 +246,8 @@ private:
     std::unique_ptr<ui::screen> fly_on();
     void begin_journey(entt::entity to);
     std::string emergency_refusal(const combat::ship_systems& ship) const;
+    /// Makes the system the chart's cursor was left on the drive's destination.
+    void aim_at_chosen_system();
     /// A drive a talk has tampered with, asked for: it does not go, `ship` takes its harm, and what is said
     /// is returned (empty: nothing is wrong with it).
     std::string spring_drive_trap(combat::ship_systems& ship);

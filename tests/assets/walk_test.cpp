@@ -52,7 +52,7 @@ int from_env(const char* name, int otherwise) {
 // The keys a walk presses. (No Y: it is what answers the question about ending the game.)
 const std::vector<std::string> keys{
     "return", "return", "return", "escape", "escape", "up",     "down",   "left",   "right",  "space",  "tab",
-    "period", "comma",  "a",      "b",      "c",      "e",      "f",      "m",      "n",      "n",      "p",
+    ".",      ",",      "a",      "b",      "c",      "e",      "f",      "m",      "n",      "n",      "p",
     "r",      "s",      "t",      "v",      "z",      "1",      "2",      "3",      "4",      "5",      "backspace",
     "keypad_plus",      "keypad_minus"};
 const std::vector<std::string> with_alt{"s", "g", "l", "v"};
