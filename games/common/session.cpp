@@ -66,6 +66,16 @@ void session::feed(const input::input_event& e) {
     state_.handle(e);
 }
 
+std::optional<std::pair<int, int>> session::take_pointer_place() {
+    auto* top = stack_.top();
+    const auto place = top ? top->take_pointer_place() : std::nullopt;
+    if (place) {
+        state_.forget_pointer();
+        state_.handle({input::input_event::kind::pointer, {}, false, place->first, place->second});
+    }
+    return place;
+}
+
 void session::tap(const std::string& code) {
     // A press is seen for one tick; the release follows after it.
     feed({input::input_event::kind::button, code, true, 0, 0});

@@ -47,6 +47,10 @@ public:
     /// Pointer events keep coming in logical coordinates either way.
     void set_mouse_captured(bool captured);
 
+    /// Lets the mouse go (if held) and puts the pointer at a place of the picture, in logical coordinates. No
+    /// pointer event tells of the move. (Some window systems move a pointer only as it is let go.)
+    void place_pointer(int x, int y);
+
     /// Sets (or, with nullptr, clears) the audio source. The source must
     /// outlive its use here; clear it before destroying the source.
     void set_audio_source(audio::audio_source* source);

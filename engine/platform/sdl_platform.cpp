@@ -216,6 +216,23 @@ void sdl_platform::set_mouse_captured(bool captured) {
     SDL_SetWindowRelativeMouseMode(i.window, captured);
 }
 
+void sdl_platform::place_pointer(int x, int y) {
+    auto& i = *impl_;
+    float wx = 0, wy = 0;
+    if (!SDL_RenderCoordinatesToWindow(i.renderer, static_cast<float>(x), static_cast<float>(y), &wx, &wy))
+        return;
+    // Once while still held, which says where it is to reappear; once more when free.
+    if (i.captured) {
+        SDL_WarpMouseInWindow(i.window, wx, wy);
+        set_mouse_captured(false);
+    }
+    SDL_WarpMouseInWindow(i.window, wx, wy);
+    i.pointer_x = static_cast<float>(x);
+    i.pointer_y = static_cast<float>(y);
+    SDL_PumpEvents();
+    SDL_FlushEvent(SDL_EVENT_MOUSE_MOTION);
+}
+
 void sdl_platform::set_audio_source(audio::audio_source* source) {
     impl_->source.store(source);
     // The callback may be mid-render; locking the stream waits for it to finish.

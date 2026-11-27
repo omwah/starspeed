@@ -386,6 +386,8 @@ int main(int argc, char** argv) {
             break;
         for (const auto& e : pending)
             session.feed(e);
+        if (const auto place = session.take_pointer_place())
+            (*plat)->place_pointer(place->first, place->second);
         (*plat)->set_mouse_captured(session.captures_mouse());
 
         const auto now = std::chrono::steady_clock::now();

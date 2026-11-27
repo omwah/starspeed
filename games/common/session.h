@@ -46,6 +46,9 @@ public:
     /// Whether the window should hold the mouse: the screen on top wants it, and Escape has not let it go.
     /// While it is let go the mouse's movement is not seen, and a click takes it back (and does nothing else).
     bool captures_mouse() const { return !mouse_let_go_ && screen_holds_mouse(); }
+    /// Where the window should put the pointer now, if anywhere (a screen asks as it opens). The pointer then
+    /// counts as there, without having moved.
+    std::optional<std::pair<int, int>> take_pointer_place();
 
     /// Draws the current screen and returns the frame.
     const content::image& draw();

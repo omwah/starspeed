@@ -77,6 +77,8 @@ public:
     /// Marks the menu as the pause over a cockpit.
     void set_pause() { pause_ = true; }
     bool is_pause() const { return pause_; }
+    /// The pause puts the pointer in the middle of its lines.
+    std::optional<std::pair<int, int>> take_pointer_place() override;
     /// Words that may change while the menu is up: asked for in every tick.
     void set_live_items(std::function<std::vector<item>()> items) { live_ = std::move(items); }
     /// What the left and right keys do on the line chosen (`way` -1 or 1).
@@ -107,6 +109,7 @@ private:
     bool has_back_ = false;
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
     bool pause_ = false;
+    bool pointer_placed_ = false;
     std::string note_;
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;

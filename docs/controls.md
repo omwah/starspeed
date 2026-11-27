@@ -25,7 +25,8 @@ are also drawn in their simpler shapes (where they have one) at every distance.
 In a cockpit that is taking orders, Escape (without Shift) or the gamepad's Start button opens the Pause menu:
 Resume, Save game and Load game (not in battle), Settings, Main menu (what is not saved is lost: it asks first) and
 Quit game; in a practice fight, Resume, Leave practice, Settings and Quit game. Escape, the right mouse button or a
-pad's east button resumes. Nothing in the cockpit goes on while it is up; what is changed in its Settings holds
+pad's east button resumes. The pointer starts in
+the middle of its lines (Resume stays chosen until the mouse moves). Nothing in the cockpit goes on while it is up; what is changed in its Settings holds
 as soon as the fight goes on.
 
 Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to

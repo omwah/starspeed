@@ -3032,6 +3032,14 @@ TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_
     ASSERT_NE(pause, nullptr);
     EXPECT_TRUE(pause->is_pause());
     EXPECT_FALSE(free.captures_mouse());
+    // The pointer goes to the middle of the lines, once, and the first stays chosen until it moves.
+    const auto place = free.take_pointer_place();
+    ASSERT_TRUE(place);
+    EXPECT_NEAR(place->first, 160, 8);
+    EXPECT_GT(place->second, 0x28);
+    EXPECT_LT(place->second, 0x28 + 10 * 6);
+    EXPECT_FALSE(free.take_pointer_place());
+    free.tick();
     const int heading = flown->world().objects[0].heading, frames = flown->frames();
     free.feed({input::input_event::kind::pointer, {}, false, 310, 150});
     for (int i = 0; i < 20; ++i)

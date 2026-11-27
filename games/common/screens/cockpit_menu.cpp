@@ -35,6 +35,13 @@ int cockpit_menu_screen::line_at(int x, int y, int count) {
     return line <= count ? line : 0;
 }
 
+std::optional<std::pair<int, int>> cockpit_menu_screen::take_pointer_place() {
+    if (!pause_ || std::exchange(pointer_placed_, true))
+        return std::nullopt;
+    const auto lines = static_cast<int>(std::min(items_.size(), lines_a_page));
+    return std::pair{text_x + text_w / 2, first_y + lines * line_step / 2};
+}
+
 screen_action cockpit_menu_screen::leave_for(screen_action action) {
     after_ = std::move(action);
     departing_ = true;

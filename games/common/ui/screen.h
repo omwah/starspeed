@@ -5,6 +5,8 @@
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <optional>
+#include <utility>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -54,6 +56,10 @@ private:
         return ++last;
     }
     std::uint64_t serial_ = next_serial();
+
+public:
+    /// Where the screen, newly open, wants the freed pointer put (in the picture's places); told once.
+    virtual std::optional<std::pair<int, int>> take_pointer_place() { return std::nullopt; }
 };
 
 /// What a screen asks the stack to do after an update.
