@@ -17,6 +17,9 @@
 #include "games/hyperspeed/hyperspeed_ending.h"
 #include "games/hyperspeed/hyperspeed_events.h"
 
+#include <algorithm>
+#include <map>
+#include <vector>
 #include <cstdlib>
 #include <entt/entt.hpp>
 #include <filesystem>
@@ -684,6 +687,34 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     session.tap("key:return"); // TALK
     for (int i = 0; i < 20; ++i) session.tick();
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
+}
+
+// The races that can be talked to in each cluster, as in the original; the fourth cluster's Lutin say what the
+// first's do, from the same file.
+TEST(hyperspeed_slice, every_cluster_has_the_talks_of_the_original) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    const std::map<int, std::vector<int>> talkers{
+        {1, {2, 3, 4, 5, 6, 7}},
+        {2, {2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18}},
+        {3, {4, 7, 9, 10, 11, 12, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25}},
+        {4, {2, 5, 6, 8, 10, 11, 14, 17, 22, 23, 24, 25, 26, 27, 28, 29, 30}}};
+    for (const auto& [cluster, races] : talkers) {
+        auto game = games::hyperspeed::hyperspeed_game::load(files);
+        ASSERT_TRUE(game) << game.error().message;
+        auto* engine = game.value()->engine();
+        ASSERT_NE(engine, nullptr);
+        (void)engine->begin_new_game(cluster);
+        for (int race = 2; race <= 30; ++race) {
+            const bool talks = std::find(races.begin(), races.end(), race) != races.end();
+            EXPECT_EQ(engine->meet(race, 1) != nullptr, talks) << "cluster " << cluster << " race " << race;
+        }
+    }
 }
 
 TEST(hyperspeed_slice, a_new_game_starts_in_the_cockpit_with_the_opening_fight) {

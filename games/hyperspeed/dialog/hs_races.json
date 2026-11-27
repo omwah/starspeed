@@ -36,6 +36,7 @@
  {"cluster": 3, "race": 25, "graph": "hs_zor3", "bin": "zor3.bin", "pan": "xxv.pan"},
  {"cluster": 4, "race": 2, "graph": "hs_brood4", "bin": "brood4.bin", "pan": "brooc.pan"},
  {"cluster": 4, "race": 5, "graph": "hs_fel4", "bin": "fel4.bin", "pan": "felc.pan"},
+ {"cluster": 4, "race": 6, "graph": "hs_lutin1", "bin": "lutin1.bin", "pan": "lutinc.pan"},
  {"cluster": 4, "race": 8, "graph": "hs_acari4", "bin": "acari4.bin", "pan": "acaric.pan"},
  {"cluster": 4, "race": 10, "graph": "hs_auto4", "bin": "auto4.bin", "pan": "autoc.pan"},
  {"cluster": 4, "race": 11, "graph": "hs_balath4", "bin": "balath4.bin", "pan": "bathc.pan"},
