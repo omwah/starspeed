@@ -194,7 +194,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
         const int seen = race_in_sight(here);
         if (seen >= 2)
             if (auto near = make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
-                return near;
+                return stays_after_win(std::move(near));
     }
     if (auto cockpit = make_combat(2, 2, false, here, true))
         return cockpit;
@@ -758,7 +758,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 greeting_ = arrival_words(journey_.to);
             if (seen >= 2)
                 if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
-                    return out_of_drive(std::move(near));
+                    return out_of_drive(stays_after_win(std::move(near)));
             if (target.race != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return out_of_drive(std::move(cockpit));
@@ -804,7 +804,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
             // who is attacking.
             journey_.active = false;
-            auto fight = out_of_drive(make_combat(race, level, false));
+            auto fight = out_of_drive(stays_after_win(make_combat(race, level, false)));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
                 cockpit->say(attack_words(race));
             return fight;
@@ -812,7 +812,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (!attacks) {
             // A race that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
-            auto near = make_combat(race, level, false);
+            auto near = stays_after_win(make_combat(race, level, false));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
                 cockpit->pass_by(travel_words(1), announce, [this] { return fly_on(); });
                 return near;

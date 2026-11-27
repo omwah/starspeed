@@ -295,6 +295,12 @@ bool combat_screen::drive_trap_springs() {
     return true;
 }
 
+void combat_screen::end_fight() {
+    if (assets_.on_end)
+        assets_.on_end(ship_, missiles_, won_ && !settled_);
+    settled_ = settled_ || won_;
+}
+
 bool combat_screen::save_refused() const { return world_.phase != 0; }
 
 // The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
@@ -770,8 +776,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
         } else {
             palette_.restore(ctx.renderer);
-            if (assets_.on_end)
-                assets_.on_end(ship_, missiles_, won_);
+            end_fight();
             auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
                                   : assets_.on_spindrive(ship_, missiles_);
             if (next)
@@ -789,8 +794,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (drive_trap_springs())
             return screen_action::none();
         palette_.restore(ctx.renderer);
-        if (assets_.on_end)
-            assets_.on_end(ship_, missiles_, won_);
+        end_fight();
         auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
                               : assets_.on_spindrive(ship_, missiles_);
         if (next)
@@ -808,8 +812,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return open_over(std::move(probe_chart_));
     if (probe_next_) {
         palette_.restore(ctx.renderer);
-        if (assets_.on_end)
-            assets_.on_end(ship_, missiles_, won_);
+        end_fight();
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
@@ -819,10 +822,14 @@ screen_action combat_screen::step(screen_context& ctx) {
             return open_over(std::move(nav.chart));
     }
     if (over_) {
-        palette_.restore(ctx.renderer);
-        if (assets_.on_end)
-            assets_.on_end(ship_, missiles_, won_);
-        return screen_action::pop();
+        if (stays_after_win_ && !practice_) {
+            end_fight();
+            over_ = ends_with_banner_ = false; // (the line goes, and the cockpit is simply quiet)
+        } else {
+            palette_.restore(ctx.renderer);
+            end_fight();
+            return screen_action::pop();
+        }
     }
     if (flash_clock_ > 0) {
         if (--flash_clock_ == 0) { // the white-out: nothing moves

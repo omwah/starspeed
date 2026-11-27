@@ -70,6 +70,13 @@ inline std::string dialog_text(const vfs::vfs& files, std::string_view key) {
 
 /// Plays one screen, and when it is done goes on to the next the factory makes (the stack then holds
 /// the next in its place). Whatever the first screen pushes or replaces with is its own business.
+/// A fight met on a journey: the ship stays in its cockpit when it is won.
+inline std::unique_ptr<ui::screen> stays_after_win(std::unique_ptr<ui::screen> fight) {
+    if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
+        cockpit->set_stays_after_win(true);
+    return fight;
+}
+
 class then_screen final : public ui::screen {
 public:
     then_screen(std::unique_ptr<ui::screen> first, std::function<std::unique_ptr<ui::screen>()> next)

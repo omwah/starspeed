@@ -403,6 +403,57 @@ TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_th
     }
 }
 
+// A fight met on a journey, won, leaves the ship in its cockpit: it does not fall back to what is
+// under it (once the title menu).
+TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_won_fight_test";
+    fs::remove_all(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, save_dir);
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_plain_title_screen());
+    auto made = game.value()->make_combat(2, 2);
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(made.get());
+    ASSERT_NE(fight, nullptr);
+    fight->set_stays_after_win(true);
+    session.screens().push(std::move(made));
+    session.tap("key:+");
+    for (int ticks = 0; ticks < 40000 && !fight->won(); ++ticks) {
+        const auto& w = fight->world();
+        int best = -1, best_distance = 1 << 30;
+        for (int i = 2; i < w.count; ++i) {
+            const auto& o = w.objects[static_cast<std::size_t>(i)];
+            if (o.state() == 0 || o.category != 5 || o.owner != 2)
+                continue;
+            const int d = std::abs(o.x - w.objects[0].x) + std::abs(o.y - w.objects[0].y) +
+                          std::abs(o.z - w.objects[0].z);
+            if (d < best_distance)
+                best = i, best_distance = d;
+        }
+        if (best < 0)
+            break;
+        const auto a = games::combat::aim_at(w.objects[0], w.objects[static_cast<std::size_t>(best)]);
+        const auto yaw = static_cast<int>(a.yaw_error), pitch = static_cast<int>(a.pitch_error);
+        if (std::abs(yaw) > 0x0300)
+            session.tap(yaw > 0 ? "key:right" : "key:left");
+        else if (std::abs(pitch) > 0x0300)
+            session.tap(pitch > 0 ? "key:up" : "key:down");
+        else
+            session.tap("key:return");
+    }
+    ASSERT_TRUE(fight->won()) << "the scripted pilot should win";
+    for (int i = 0; i < 1500; ++i) // (well past the time the line of the win is up)
+        session.tap("key:f24");
+    EXPECT_EQ(session.screens().top(), fight);
+}
+
 // A scripted pilot flies the practice fight: it turns toward the nearest enemy with the arrow keys,
 // holds full throttle and fires. The Brood ships fight back by the original's rules; the test needs
 // the fight to run its course: shots fly, and the pilot's cannon destroys the enemy ships.

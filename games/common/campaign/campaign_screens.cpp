@@ -229,8 +229,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.probe_launched = probe_launched_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
-    // Arriving at a system (an empty cockpit near it) the probe reads it.
-    if ((empty || approach) && system != entt::null) {
+    // In a system's reach the probe reads it (one with a race is met only while nothing is hostile).
+    if (system != entt::null) {
         // A system with no race (or one that is taken) is read: its star and planets show on
         // the chart's information page. One with a race is met (its page).
         a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
@@ -286,11 +286,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                     }
                     if (fight)
                         if (auto battle = make_combat(race, level, false, system))
-                            return battle;
+                            return stays_after_win(std::move(battle));
                     // Leaving the talk brings the ship back to where it was: the race's base and ships
                     // are still there.
                     if (auto again = make_combat(race, level, true, system))
-                        return again;
+                        return stays_after_win(std::move(again));
                     return make_combat(2, 2, false, system, true);
                 });
         };

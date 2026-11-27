@@ -379,6 +379,9 @@ public:
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
     /// status page and probe are not there.
     void set_practice(bool practice) { practice_ = practice; }
+    /// A fight of a journey does not end the cockpit: when it is won the ship flies on in it, with nothing
+    /// hostile left (the original's only returns to the quiet cockpit). Otherwise the screen leaves.
+    void set_stays_after_win(bool stays) { stays_after_win_ = stays; }
     /// One hit of the emergency spindrive, as it is shown: the line, whether something broke, and the ship
     /// after it.
     struct drive_hit {
@@ -659,6 +662,9 @@ private:
     int turned_yaw_ = 0, turned_pitch_ = 0, turned_roll_ = 0;
     bool won_ = false;
     bool ends_with_banner_ = false; ///< the fight is over and says so: it ends when the line has been up
+    bool stays_after_win_ = false;
+    bool settled_ = false; ///< what the win left has been taken stock of
+    void end_fight();      ///< hands the ship's state (and, once, a win) back
     bool over_ = false;
     bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
     combat::ship_systems ship_;
