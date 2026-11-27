@@ -39,7 +39,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.shift", {"key:left_shift", "key:right_shift"}, "Fight: hold to roll instead of turn", 1},
         {"flight.navigate", {"key:n", "pad:east"}, "Fight: the star chart over the fight (choose where to go, S there is the spindrive, Escape goes back)", 1},
         {"flight.alt", {"key:left_alt", "key:right_alt"}, "Fight: hold with the spindrive key for the emergency spindrive", 1},
-        {"flight.fire", {"key:return", "key:left_ctrl", "pad:south", "mouse:left"},
+        {"flight.fire", {"key:return", "pad:south", "mouse:left"},
          "Fight: fire the main gun, the turret's barrels or a fighter's blasters", 1},
         {"flight.view_next", {"key:space"}, "Fight: the next view: blaster turret, each craft in flight, then the ship", 1},
         {"flight.kamikaze", {"key:k"}, "Fight: launch a kamikaze (a missile you fly yourself)", 1},
