@@ -1,10 +1,8 @@
 #include "import/exporter.h"
 
 #include "formats/modern/png.h"
-#include "formats/original/cat.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
-#include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "import/exporter_internal.h"
@@ -205,21 +203,6 @@ struct file_exporter : detail::exporter {
         }
     }
 
-    void model(const std::string& file, core::byte_view data) {
-        auto raw = formats::unpack_data_file(data);
-        if (!raw)
-            return skip(file, raw.error().message);
-        put("models/" + stem(file) + ".bin", *raw);
-    }
-
-    void catalog(const std::string& file, core::byte_view data) {
-        auto cat = formats::parse_cat(data);
-        if (!cat)
-            return skip(file, cat.error().message);
-        for (const auto& e : *cat)
-            put("palettes/" + e.name + ".bin", formats::cat_member(data, e));
-    }
-
     void program_text(const detection& build) {
         auto manifest = shipped_manifest(build.build->id);
         if (!manifest)
@@ -267,6 +250,7 @@ struct file_exporter : detail::exporter {
 core::result<export_report> export_pack(const vfs::vfs& game, const detection& build,
                                         pack_writer& out, const export_options& options) {
     file_exporter ex{{game, out, {}}};
+    ex.load_palettes();
     for (const auto& path : game.list()) {
         const std::string ext = extension(path);
         auto data = game.read(path);

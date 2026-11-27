@@ -65,8 +65,9 @@ struct export_options {
 ///     animations/<name>/pan.toml        canvas size, palette range, cel table, sprite list
 ///     animations/<name>/control.bin     the animation bytecode, unchanged
 ///     fonts/<name>_N.png, .toml         glyph sheets and metrics (.FNT)
-///     models/<name>.bin                 unpacked 3D model data (format not converted yet)
-///     palettes/<member>.bin             palette catalog members (.CAT), unchanged
+///     models/<name>/object_NN.obj       3D models (.ZDT), with <name>.mtl and model.toml
+///     models/<name>.zdt, <name>.bin     the model catalog, unchanged and unpacked
+///     palettes/<member>.toml, .bin      palette catalog members (.CAT): colours, and unchanged
 ///     text/strings.toml, tables/*.toml  text and tables read from the program file
 ///     text/dialogue/<name>.toml         a race's dialogue (.BIN): nodes, their words and options
 ///     text/<name>.toml                  numbered lists of texts (.BIN)

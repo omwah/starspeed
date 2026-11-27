@@ -184,6 +184,19 @@ bytes make_clusters() {
 
 std::string text_of(const core::byte_vector& b) { return {b.begin(), b.end()}; }
 
+/// A palette catalog with one member, which defines colours 6 and 7.
+bytes make_palettes() {
+    bytes member;
+    tagged_block(member, "M0", bytes{6, 7, 1, 2, 3, 63, 0, 21});
+    bytes f;
+    put16(f, 1);
+    put_text(f, "US3D.PAL", 12);
+    for (const std::size_t w : {std::size_t{0}, member.size(), std::size_t{26}})
+        put32(f, static_cast<std::uint32_t>(w));
+    f.insert(f.end(), member.begin(), member.end());
+    return f;
+}
+
 vfs::vfs make_game() {
     auto mem = std::make_unique<vfs::memory_source>();
     mem->add("BACK.PIC", make_pic(8, 4, bytes(32, 3)));
@@ -199,6 +212,8 @@ vfs::vfs make_game() {
     mem->add("PAL.CAT", make_cat());
     mem->add("SHIP.ZDT", make_packed_file(bytes(300, 4)));
     mem->add("SPEECH.BIN", "Hello there, traveller");
+    mem->add("COLOURS.CAT", make_palettes());
+    mem->add("TRI.ZDT", make_packed_file(make_model_catalog()));
     mem->add("TALK1.BIN", make_dialogue());
     mem->add("WORDS.BIN", make_text_list());
     mem->add("STARS.BIN", make_clusters());
@@ -233,6 +248,7 @@ TEST(export_pack, converts_each_kind_of_file) {
     EXPECT_TRUE(has("palettes/A.PAL.bin"));
     EXPECT_TRUE(has("palettes/B.PAL.bin"));
     EXPECT_EQ(out.files["models/ship.bin"], bytes(300, 4));
+    EXPECT_EQ(out.files["models/ship.zdt"], make_packed_file(bytes(300, 4)));
     EXPECT_TRUE(has("pack.toml"));
 
     // The converted picture is a valid PNG with the right pixels.
@@ -250,6 +266,8 @@ TEST(export_pack, converts_each_kind_of_file) {
         return false;
     };
     EXPECT_TRUE(skipped_with("speech.bin: not a cluster"));
+    EXPECT_TRUE(skipped_with("ship.zdt: unpacked, but not converted"));
+    EXPECT_TRUE(skipped_with("pal.cat: A.PAL: no palette"));
     EXPECT_TRUE(skipped_with("sound.lt: sound"));
     EXPECT_TRUE(skipped_with("empty.pic: the file is empty"));
     EXPECT_TRUE(skipped_with("broken.pic"));
@@ -298,6 +316,28 @@ TEST(export_pack, tells_text_lists_and_clusters_apart_by_their_layout) {
     EXPECT_EQ(stars["system"][1]["name"].value<std::string>(), "Second");
     EXPECT_EQ(stars["system"][1]["x"].value<int>(), -5);
     EXPECT_EQ(stars["system"][1]["race"].value<int>(), 4);
+}
+
+TEST(export_pack, writes_models_as_obj_with_their_colours) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out));
+    const auto obj = text_of(out.files["models/tri/object_00.obj"]);
+    EXPECT_NE(obj.find("mtllib tri.mtl\nv 10 0 0\nv 0 10 0\nv -10 -10 0\n"), std::string::npos);
+    // The loop is turned to run anticlockwise about the face's normal.
+    EXPECT_NE(obj.find("g part0\nusemtl face_07\nf 3 2 1\n"), std::string::npos) << obj;
+    EXPECT_NE(text_of(out.files["models/tri/tri.mtl"])
+                  .find("newmtl face_07\n# palette colour 7\nKd 1.0000 0.0000 0.3333\n"),
+              std::string::npos);
+    // The two levels of detail share one model, written once.
+    EXPECT_FALSE(out.files.contains("models/tri/object_00_level_1.obj"));
+    const auto doc = toml::parse(text_of(out.files["models/tri/model.toml"]));
+    EXPECT_EQ(doc["object"][0]["level"][1]["file"].value<std::string>(), "object_00.obj");
+    EXPECT_EQ(doc["object"][0]["level"][1]["limit"].value<int>(), 0x8001);
+    const auto colours = toml::parse(text_of(out.files["palettes/US3D.PAL.toml"]));
+    EXPECT_EQ(colours["first"].value<int>(), 6);
+    EXPECT_EQ(colours["colours"][1].value<std::string>(), "#ff0055");
 }
 
 TEST(export_pack, adds_the_callers_files) {

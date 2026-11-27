@@ -66,8 +66,10 @@ listed in the output, each with the reason.
 | `images/*.png` | `.PIC` | pictures, with their own palettes |
 | `animations/<name>/` | `.PAN` | sprites and background as PNG, `pan.toml`, the animation bytecode unchanged |
 | `fonts/*.png`, `*.toml` | `.FNT` | glyph sheets and metrics |
-| `models/<name>.bin` | `.ZDT` | unpacked model data |
-| `palettes/*.bin` | `.CAT` | catalog members, unchanged |
+| `models/<name>/*.obj`, `.mtl`, `model.toml` | `.ZDT` | 3D models (below) |
+| `models/<name>.zdt`, `<name>.bin` | `.ZDT` | the model catalog, unchanged and unpacked |
+| `palettes/*.toml` | `.CAT` | the colours of each catalog member |
+| `palettes/*.cat`, `*.bin` | `.CAT` | the catalog and its members, unchanged |
 | `text/strings.toml`, `tables/*.toml` | program file | text and tables, found by the manifest |
 | `text/dialogue/<name>.toml` | `.BIN` | a race's dialogue (below) |
 | `text/<name>.toml` | `.BIN` | numbered lists of texts (the ending's words, a briefing) |
@@ -76,6 +78,26 @@ listed in the output, each with the reason.
 | `pack.toml` | | what was exported and from which build |
 
 The three kinds of `.BIN` file are told apart by their layouts, not their names.
+
+### Models
+
+Each model catalog becomes a folder of Wavefront OBJ files, `object_NN.obj` for the nearest level of
+detail of object `NN` and `object_NN_level_K.obj` for the others, with one material file and
+`model.toml`, which lists the objects, the viewing distance up to which each level is drawn, and the
+moving parts (the animation value that turns each, its axis and pivot).
+
+* Units and axes are the game's (right handed, y up). Moving parts are at rest.
+* Groups are named for the part (`part0`, ...). A surface drawn only while an animation value has a
+  certain value is in a group such as `part0_if_3_is_1` (value number 3 is 1). All of them are in the
+  file, so alternatives overlap; hide the groups you do not want.
+* Surfaces keep the original's order, in which later ones are drawn over earlier ones, so a viewer may
+  show flickering where two lie in the same plane. Lines and points are `l` and `p` elements.
+* Materials are named for the palette colour the model asks for. A surface of colour 64 or higher is
+  shaded by the light in the game; its material has the middle shade. The colours are those of
+  `US3D.PAL` under the catalog's own palette member where it has one (`<name>.PAL`). Some scenes
+  show models under other colours.
+
+The engine reads models from the `.ZDT` files; it does not load OBJ.
 
 ### Dialogue and conversations
 

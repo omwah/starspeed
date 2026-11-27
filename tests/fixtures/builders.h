@@ -181,6 +181,34 @@ inline bytes make_packed_file(const bytes& content, bool packed = true) {
     return f;
 }
 
+/// A model catalog with one object of two details: a triangle with one face (so its drawing list is
+/// found through the face table), three edges and a polygon command of colour 7. The face's normal
+/// points along -z.
+inline bytes make_model_catalog() {
+    bytes d;
+    auto w16 = [&](int v) { put16(d, static_cast<std::uint32_t>(v)); };
+    w16(1);               // one object
+    w16(4);               // its detail table is at 4
+    w16(100), w16(12);    // near detail, model at 12
+    w16(0x8001), w16(12); // far detail uses the same model
+    // model at 12
+    w16(50);                              // radius
+    w16(1);                               // one part
+    w16(3);                               // three vertices
+    w16(1);                               // one face
+    w16(0), w16(0), w16(-32), put32(d, static_cast<std::uint32_t>(-1000)); // normal, plane constant
+    d.insert(d.end(), {3, 0, 1, 2});      // the face needs vertices 0, 1, 2
+    w16(10), w16(0), w16(0);
+    w16(0), w16(10), w16(0);
+    w16(-10), w16(-10), w16(0);
+    w16(3); // three edges
+    w16(0 | 1 << 8), w16(1 | 2 << 8), w16(2 | 0 << 8);
+    const int table = static_cast<int>(d.size());
+    w16(table + 2); // the face's list is right after the table
+    d.insert(d.end(), {3, 0, 1, 2, 7, 0xFF});
+    return d;
+}
+
 /// A plain MZ executable. `module` is the load module; `relocs` are (offset, segment) pairs,
 /// as stored in the file. `tail` is appended after the module (like Lightspeed's extra block).
 inline bytes make_mz(const bytes& module,
