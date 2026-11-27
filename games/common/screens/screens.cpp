@@ -1,3 +1,4 @@
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/screens/screens.h"
 
 #include "games/common/survey/survey.h"
@@ -82,7 +83,7 @@ screen_action title_screen::update(screen_context& ctx) {
             return e.action();
         break;
     case ui::menu::result::back:
-        return screen_action::quit();
+        return ui::ask_to_quit();
     case ui::menu::result::none:
         break;
     }

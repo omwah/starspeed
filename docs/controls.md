@@ -10,8 +10,10 @@ gamepad's left stick works as the original's joystick: in a fight it steers (see
 and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens. The
 window holds it in the cockpit, the chart and the menus; where Escape has no other use (in a fight, and in a menu
 there is no backing out of) Escape lets it go, and a click takes it back.
-Alt-Q ends the game from any screen, without asking, as in the original; Alt-V turns the sound off and on. These
-two are not among the actions below and cannot be bound to other keys.
+Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to
+quit there: Y (or a gamepad's south button) ends it, any other key goes back. (The window's close button ends it
+at once.) Alt-V turns the sound off and on. These two key combinations are not among the actions below and
+cannot be bound to other keys.
 
 The settings warn about a bound name that is not an action, and about a code bound to two actions that are used
 on the same screens.

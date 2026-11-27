@@ -253,10 +253,12 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("race.5.standing"), 12);
     shot(session2, "8_loaded");
 
-    // Backing out of the chart and the title ends the game.
+    // Backing out of the chart and the title asks whether to end the game.
     session2.tap("key:escape");
-    EXPECT_FALSE(session2.tick() && false); // (a tick with no input keeps running)
+    EXPECT_TRUE(session2.tick());
     session2.tap("key:escape");
+    session2.tap("key:y");
+    session2.tick();
     EXPECT_TRUE(session2.screens().empty());
     fs::remove_all(save_dir);
 }
@@ -2668,7 +2670,8 @@ TEST(lightspeed_slice, a_fire_key_held_while_a_page_over_the_cockpit_closes_does
     EXPECT_GT(heard.main_gun, 0) << "pressed again: it fires";
 }
 
-TEST(lightspeed_slice, alt_q_ends_the_game_from_any_screen) {
+// Alt-Q asks, from any screen, whether to end the game; only Y ends it.
+TEST(lightspeed_slice, alt_q_asks_whether_to_end_the_game) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2681,14 +2684,33 @@ TEST(lightspeed_slice, alt_q_ends_the_game_from_any_screen) {
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_title_screen());
     session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = session.screens().top();
+    const auto feed = [&](const char* code, bool down) {
+        session.feed({input::input_event::kind::button, code, down, 0, 0});
+        return session.tick();
+    };
     for (int i = 0; i < 10; ++i)
         ASSERT_TRUE(session.tick());
     session.tap("key:q"); // (without Alt it is not the way out)
-    ASSERT_TRUE(session.tick());
-    session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
-    ASSERT_TRUE(session.tick());
-    session.feed({input::input_event::kind::button, "key:q", true, 0, 0});
-    EXPECT_FALSE(session.tick());
+    EXPECT_EQ(session.screens().top(), fight);
+    ASSERT_TRUE(feed("key:left_alt", true));
+    ASSERT_TRUE(feed("key:q", true));
+    EXPECT_NE(session.screens().top(), fight);
+    EXPECT_TRUE(session.captures_mouse());
+    session.draw();
+    ASSERT_TRUE(feed("key:q", false));
+    ASSERT_TRUE(feed("key:left_alt", false));
+    EXPECT_NE(session.screens().top(), fight) << "the question stays until it is answered";
+    ASSERT_TRUE(feed("key:return", true));
+    EXPECT_NE(session.screens().top(), fight) << "it waits for the key to be let up";
+    ASSERT_TRUE(feed("key:return", false));
+    EXPECT_EQ(session.screens().top(), fight);
+    ASSERT_TRUE(feed("key:left_alt", true));
+    ASSERT_TRUE(feed("key:q", true));
+    ASSERT_TRUE(feed("key:q", false));
+    ASSERT_TRUE(feed("key:left_alt", false));
+    ASSERT_TRUE(feed("key:y", true));
+    EXPECT_FALSE(feed("key:y", false));
     EXPECT_FALSE(session.tick()) << "a further tick of the same picture does not undo it";
 }
 

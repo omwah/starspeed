@@ -1,5 +1,7 @@
 #include "games/common/session.h"
 
+#include "games/common/ui/quit_prompt.h"
+
 namespace starspeed::games {
 
 session::session(content::font font, input::bindings bindings)
@@ -41,16 +43,6 @@ void session::tap(const std::string& code) {
 }
 
 bool session::tick() {
-    // (Once ended it stays ended: the program may run several ticks before it looks.)
-    if (ended_)
-        return false;
-    // Alt-Q ends the game wherever it is, without asking (the original's keyboard poll does the same).
-    if (state_.code_pressed("key:q") &&
-        (state_.code_down("key:left_alt") || state_.code_down("key:right_alt"))) {
-        state_.end_tick();
-        ended_ = true;
-        return false;
-    }
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
     // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
     if (state_.code_pressed("key:v") &&
@@ -62,6 +54,14 @@ bool session::tick() {
             else
                 sound_->stop();
         }
+    }
+    // Alt-Q asks, wherever the game is, whether to end it (the original's key for leaving).
+    if (state_.code_pressed("key:q") &&
+        (state_.code_down("key:left_alt") || state_.code_down("key:right_alt")) && stack_.top() &&
+        !dynamic_cast<ui::quit_prompt*>(stack_.top())) {
+        stack_.push(std::make_unique<ui::quit_prompt>(screen_holds_mouse()));
+        state_.end_tick();
+        return true;
     }
     ui::screen_context ctx{renderer_, state_, font_, theme_};
     ctx.sound = sound_on_ ? sound_ : nullptr;

@@ -1,3 +1,4 @@
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/screens/cockpit_menu.h"
 
 #include "games/common/screens/bay_doors.h"
@@ -65,8 +66,11 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
         ++rush_frame_;
         return screen_action::none();
     }
-    if (in.pressed("ui.back") && has_back_)
+    if (in.pressed("ui.back") && has_back_) {
+        if (back_.what == screen_action::kind::quit) // (ending the game is asked about first)
+            return ui::ask_to_quit(captures_mouse());
         return std::move(back_);
+    }
     const auto count = items_.size();
     if (count == 0 || plain_)
         return screen_action::none();

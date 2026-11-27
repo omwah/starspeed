@@ -75,6 +75,8 @@ public:
     /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
     /// bound to (for typing).
     bool code_pressed(const input_code& code) const { return pressed_codes_.contains(code); }
+    /// Every input that went down since the last `end_tick`.
+    const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
     /// Whether the input named `code` is held now, whatever it is bound to.
     bool code_down(const input_code& code) const { return held_.contains(code); }
     int pointer_x() const { return x_; }

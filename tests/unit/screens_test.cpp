@@ -142,7 +142,14 @@ TEST(title_screen, runs_the_chosen_entry_and_skips_disabled_ones) {
     f.s.tap("key:return");
     EXPECT_EQ(log, "first;second;first;");
     EXPECT_TRUE(f.s.tick());
-    f.s.tap("key:escape"); // back on the title quits
+    f.s.tap("key:escape"); // back on the title asks whether to quit
+    EXPECT_EQ(f.s.screens().size(), 2u);
+    f.s.tap("key:n"); // no: back where it was
+    f.s.tick();
+    EXPECT_EQ(f.s.screens().size(), 1u);
+    f.s.tap("key:escape");
+    f.s.tap("key:y");
+    f.s.tick();
     EXPECT_TRUE(f.s.screens().empty());
 }
 

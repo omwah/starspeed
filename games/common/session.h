@@ -53,7 +53,6 @@ private:
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;
     bool mouse_let_go_ = false;
-    bool ended_ = false; ///< Alt-Q has ended the game
     input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up
 
     bool screen_holds_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
