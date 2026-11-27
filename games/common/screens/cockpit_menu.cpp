@@ -152,6 +152,21 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     if (doors_)
         draw_bay_doors(picture.pixels, *doors_, door_tick_);
     r.draw_sprite({}, 0, 0, picture);
+    // A faint green for lines not to be had: in a colour the picture does not use.
+    int faint = green;
+    {
+        bool used[192] = {};
+        for (const auto pixel : picture.pixels)
+            if (pixel < 192)
+                used[pixel] = true;
+        for (int i = 191; i > green; --i)
+            if (!used[i] && i != white) {
+                faint = i;
+                const content::rgb colour = content::palette::from_vga6(0, 0x1A, 0);
+                r.set_palette(faint, std::span<const content::rgb>(&colour, 1));
+                break;
+            }
+    }
     auto line = [&](int y, const std::string& words, int colour) {
         render::text_style style;
         style.fg = static_cast<render::color_index>(colour);
@@ -178,7 +193,11 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     const auto end = plain_ ? items_.size() : std::min(items_.size(), first + lines_a_page);
     for (std::size_t i = first; i < end; ++i)
         line(first_y + static_cast<int>(i - first) * line_step, items_[i].label,
-             !plain_ && i == selected_ ? white : green);
+             !plain_ && i == selected_ ? white
+             : items_[i].dim          ? faint
+                                      : green);
+    if (!note_.empty())
+        line(first_y + static_cast<int>(lines_a_page) * line_step, note_, green);
 }
 
 } // namespace starspeed::games::screens

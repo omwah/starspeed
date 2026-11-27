@@ -20,6 +20,7 @@ public:
     struct item {
         std::string label;
         bool enabled = true;
+        bool dim = false; ///< shown faintly: choosing it does no more than say why
     };
     struct assets {
         cockpit_panel::assets cockpit;
@@ -71,6 +72,11 @@ public:
     bool leaving() const { return departing_ || (sink_ && *sink_); }
     /// The stars in the view, which the cockpit of a new game goes on with (as they are by then).
     std::shared_ptr<const flight::starfield> stars() const { return stars_; }
+    /// A line said below the choices.
+    void set_note(std::string note) { note_ = std::move(note); }
+    /// Marks the menu as the pause over a cockpit.
+    void set_pause() { pause_ = true; }
+    bool is_pause() const { return pause_; }
     /// Words that may change while the menu is up: asked for in every tick.
     void set_live_items(std::function<std::vector<item>()> items) { live_ = std::move(items); }
     /// What the left and right keys do on the line chosen (`way` -1 or 1).
@@ -100,6 +106,8 @@ private:
     screen_action back_;
     bool has_back_ = false;
     bool plain_ = false;     ///< a page of words: every line is green and nothing is chosen
+    bool pause_ = false;
+    std::string note_;
     int green_level_ = -1;
     std::shared_ptr<const content::image> doors_;
     int door_tick_ = 0;

@@ -214,6 +214,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.on_status = [this] { return make_status_page(); };
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
+    a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };
+    a.on_pause = [this](std::shared_ptr<screens::combat_screen::assets::pause_request> asked, bool practice,
+                        bool no_save) { return make_pause_menu(std::move(asked), practice, no_save); };
     a.detail = detail_;
     if (preferences_)
         a.on_toggle = [this] {

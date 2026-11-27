@@ -298,7 +298,12 @@ TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     for (int i = 0; i < 200; ++i)
         session.tick();
     shot(session, "hs_fight");
-    session.tap("key:escape");
+    // Escape pauses; the pause's second line leaves the practice fight.
+    for (const char* key : {"key:escape", "key:down", "key:return"}) {
+        session.tap(key);
+        session.tick();
+    }
+    session.tick();
     EXPECT_EQ(session.screens().size(), 1u);
 }
 

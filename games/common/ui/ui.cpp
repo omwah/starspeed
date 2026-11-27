@@ -55,6 +55,7 @@ const std::vector<binding_entry>& binding_table() {
         {"flight.load", {"key:l"}, "Fight: with Alt held, the load dialog (not in battle)", 1},
         {"flight.status", {"key:c"}, "Fight: the cluster's status page (what has been found, treaties, races gone, time and rating)", 1},
         {"flight.probe", {"key:p"}, "Fight: launch the probe (it looks for a system to answer)", 1},
+        {"flight.pause", {"key:escape", "pad:start"}, "Fight: the Pause menu", 1},
         {"flight.escape_pod", {"key:escape"}, "Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one)", 1},
         {"flight.spindrive", {"key:s"}, "Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components)", 1},
         {"flight.engine_room", {"key:e"}, "Fight: the engine room (from the ship or its turret)", 1},
@@ -80,6 +81,15 @@ input::bindings default_bindings() {
     return b;
 }
 
+namespace {
+
+/// Two actions meant to share a code: a Shift held makes Escape the pod's instead of the pause's.
+bool meant_to_share(const std::string& a, const std::string& b) {
+    return (a == "flight.pause" && b == "flight.escape_pod") || (b == "flight.pause" && a == "flight.escape_pod");
+}
+
+} // namespace
+
 std::vector<std::string> binding_conflicts(const input::bindings& b) {
     std::map<std::string, int> where;
     for (const auto& e : binding_table())
@@ -91,7 +101,7 @@ std::vector<std::string> binding_conflicts(const input::bindings& b) {
             // (An action the table does not know is taken to be used everywhere.)
             const int wa = where.count(a->first) ? where[a->first] : 3;
             const int wc = where.count(c->first) ? where[c->first] : 3;
-            if ((wa & wc) == 0)
+            if ((wa & wc) == 0 || meant_to_share(a->first, c->first))
                 continue;
             for (const auto& code : a->second)
                 if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
@@ -118,7 +128,7 @@ std::string binding_label(const std::string& action) {
         {"flight.fighter", "Fighter"}, {"flight.missile_return", "Return craft"},
         {"flight.match_speed", "Match speed"}, {"flight.target_next", "Next target"},
         {"flight.load", "Alt: load"}, {"flight.status", "Status page"}, {"flight.probe", "Probe"},
-        {"flight.escape_pod", "Shift: escape pod"}, {"flight.spindrive", "Spindrive"},
+        {"flight.pause", "Pause"}, {"flight.escape_pod", "Shift: escape pod"}, {"flight.spindrive", "Spindrive"},
         {"flight.engine_room", "Engine room"}, {"flight.mouse_roll", "Mouse roll (hold)"},
         {"flight.airplane", "Alt: airplane"}, {"flight.detail", "Alt: detail"},
         {"flight.stick_roll", "Stick roll (hold)"}, {"flight.origin", "Go to middle"},
@@ -156,7 +166,7 @@ std::vector<std::string> actions_sharing(const input::bindings& b, const std::st
         where[e.action] = e.where;
     std::vector<std::string> out;
     for (const auto& e : binding_table()) {
-        if (e.action == action || (e.where & where[action]) == 0)
+        if (e.action == action || (e.where & where[action]) == 0 || meant_to_share(action, e.action))
             continue;
         const auto& theirs = b.codes(e.action);
         const auto& mine = b.codes(action);

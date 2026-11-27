@@ -184,6 +184,9 @@ public:
     std::filesystem::path save_file_named(const std::string& name) const;
     /// Has `menu` left as the game's first menu is for a game.
     void set_menu_departure(screens::cockpit_menu_screen& menu) const;
+    /// The pause menu over a journey's cockpit, or a practice fight's; `no_save` in a battle.
+    std::unique_ptr<ui::screen> make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> asked,
+                                                bool practice, bool no_save);
     /// Puts "Settings" below the lines of a first menu, if there are settings to change.
     void add_settings_line(screens::cockpit_menu_screen& menu);
     /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
@@ -338,6 +341,7 @@ private:
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
     std::shared_ptr<preferences> preferences_;
+    int controls_serial_ = 0; ///< changes with the choice of control layer
     std::shared_ptr<controls::flight_tuning> flight_tuning_ = std::make_shared<controls::flight_tuning>();
     /// A line of a Settings page: what it reads now; what choosing it, or left and right, do to the settings; or the
     /// page it opens.

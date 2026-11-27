@@ -16,6 +16,10 @@ line it is over, and a click takes it.
 Alt-D steps the graphics detail down (after the least, the most). With Full everything is drawn. With Still Target
 the picture of the chosen target stands still, seen from one side, instead of turning. With Simple Ships the ships
 are also drawn in their simpler shapes (where they have one) at every distance.
+In a cockpit that is taking orders, Escape (without Shift) or the gamepad's Start button opens the Pause menu:
+Resume, Save game and Load game (not in battle), Settings, Main menu (what is not saved is lost: it asks first) and
+Quit game; in a practice fight, Resume, Leave practice, Settings and Quit game. Escape, the right mouse button or a
+pad's east button resumes. The mouse is free while paused.
 Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to
 quit there: Y (or a gamepad's south button) ends it, any other key goes back. (The window's close button ends it
 at once.) Alt-V turns the sound off and on. These two key combinations are not among the actions below and
@@ -69,6 +73,7 @@ on the same screens.
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
 | `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, races gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
+| `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
 | `flight.spindrive` | `key:s` | Fight: spindrive to the chosen system (not while the enemy fights); with Alt held, the emergency spindrive (at a cost in components) |
 | `flight.engine_room` | `key:e` | Fight: the engine room (from the ship or its turret) |

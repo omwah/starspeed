@@ -15,6 +15,7 @@ namespace starspeed::games::controls {
 /// it lasts).
 struct flight_orders {
     bool leave_practice = false;
+    bool pause = false;
     bool escape_pod = false;
     bool save_game = false, load_game = false;
     bool status_page = false, engine_room = false, probe = false, navigate = false;

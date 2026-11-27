@@ -10,6 +10,8 @@ flight_orders original_orders(const input::input_state& in) {
     // A practice fight is left with Escape; the pod's key is Escape with a Shift held.
     o.leave_practice = in.pressed("flight.escape_pod");
     o.escape_pod = in.pressed("flight.escape_pod") && shift;
+    // The pause's key (not the original's): with a Shift held, Escape is the pod's.
+    o.pause = in.pressed("flight.pause") && !shift;
     o.save_game = alt && in.pressed("flight.guided_missile");
     o.load_game = alt && in.pressed("flight.load");
     o.status_page = in.pressed("flight.status");

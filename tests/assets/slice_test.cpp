@@ -2492,7 +2492,7 @@ TEST(lightspeed_slice, the_status_key_in_the_cockpit_shows_the_cluster_page_and_
     session.tap("key:space");
 }
 
-TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_alien_then_escape_leaves_the_fight) {
+TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_alien_and_the_pause_leaves_the_fight) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2517,8 +2517,33 @@ TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_al
     session.tap("key:return");
     ASSERT_EQ(session.screens().size(), 2u) << "the picker gives way to the fight";
     ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    auto* fight = session.screens().top();
+    for (int i = 0; i < 20; ++i)
+        session.tick();
+    // Escape pauses, with Shift too (the pod's key, which left a practice fight in the original).
+    for (const bool shift : {false, true}) {
+        if (shift)
+            session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+        session.tap("key:escape");
+        if (shift)
+            session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+        session.tick();
+        auto* pause = dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top());
+        ASSERT_NE(pause, nullptr);
+        ASSERT_TRUE(pause->is_pause());
+        shot(session, "pause_practice");
+        session.tap("key:return"); // Resume
+        session.tick();
+        ASSERT_EQ(session.screens().top(), fight);
+    }
     session.tap("key:escape");
-    EXPECT_EQ(session.screens().size(), 1u) << "Escape leaves a practice fight, back to the menu";
+    session.tick();
+    session.tap("key:down"); // Leave practice
+    session.tick();
+    session.tap("key:return");
+    session.tick();
+    session.tick();
+    EXPECT_EQ(session.screens().size(), 1u) << "back to the menu";
 }
 
 TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_when_it_cannot_open_one) {
@@ -2899,8 +2924,8 @@ TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the
     EXPECT_EQ(cockpit->world().objects[0].speed, 0);
 }
 
-// Escape lets the mouse go in a fight, where the key has no other use; a click takes it back and is not a shot.
-TEST(lightspeed_slice, escape_lets_the_mouse_go_in_a_fight_and_a_click_takes_it_back) {
+// Escape pauses a cockpit; the mouse is free there, and resuming takes it back.
+TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_takes_it_back) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2940,25 +2965,31 @@ TEST(lightspeed_slice, escape_lets_the_mouse_go_in_a_fight_and_a_click_takes_it_
         free.tick();
     free.feed({input::input_event::kind::pointer, {}, false, 100, 100});
     free.tick();
-    free.tap("key:escape");
+    free.tap("key:escape"); // the pause, with the mouse free
+    free.tick();
+    auto* pause = dynamic_cast<games::screens::cockpit_menu_screen*>(free.screens().top());
+    ASSERT_NE(pause, nullptr);
+    EXPECT_TRUE(pause->is_pause());
     EXPECT_FALSE(free.captures_mouse());
-    EXPECT_EQ(free.screens().top(), flown);
-    const int heading = flown->world().objects[0].heading;
-    free.feed({input::input_event::kind::pointer, {}, false, 310, 100}); // moving the free mouse does not steer
+    const int heading = flown->world().objects[0].heading, frames = flown->frames();
+    free.feed({input::input_event::kind::pointer, {}, false, 310, 150});
     for (int i = 0; i < 20; ++i)
         free.tick();
-    EXPECT_EQ(flown->world().objects[0].heading, heading);
+    free.tap("mouse:left"); // (beside the lines)
+    free.tick();
+    EXPECT_EQ(free.screens().top(), pause);
+    EXPECT_EQ(flown->frames(), frames) << "nothing goes on while paused";
     const int before = heard.main_gun;
-    free.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    free.tap("key:escape"); // and on again
+    free.tick();
+    ASSERT_EQ(free.screens().top(), flown);
     EXPECT_TRUE(free.captures_mouse());
-    for (int i = 0; i < 40; ++i)
-        free.tick();
-    EXPECT_EQ(heard.main_gun, before) << "the click that takes the mouse back is not a shot";
-    free.feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
-    free.feed({input::input_event::kind::pointer, {}, false, 20, 100}); // (nor is the place it comes back a sweep)
+    EXPECT_EQ(flown->frames(), frames);
     for (int i = 0; i < 20; ++i)
         free.tick();
-    EXPECT_EQ(flown->world().objects[0].heading, heading);
+    EXPECT_GT(flown->frames(), frames);
+    EXPECT_EQ(flown->world().objects[0].heading, heading) << "where the pointer went is no steering";
+    EXPECT_EQ(heard.main_gun, before);
     free.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
     for (int i = 0; i < 40; ++i)
         free.tick();
@@ -3387,4 +3418,69 @@ TEST(lightspeed_slice, the_flight_controls_keep_their_rules) {
     session.tap("key:g");
     key("key:left_alt", false);
     EXPECT_EQ(fight->missiles(), missiles);
+}
+
+TEST(lightspeed_slice, the_pause_refuses_saving_in_battle_and_goes_to_the_main_menu_when_told_yes) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_pause_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    const auto press = [&](const char* code) {
+        session.tap(code);
+        for (int i = 0; i < 3; ++i)
+            session.tick();
+    };
+    const auto menu = [&] { return dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()); };
+    for (const bool battle : {true, false}) {
+        session.screens().push(game.value()->make_combat(2, 2, false, entt::null, !battle));
+        auto* cockpit = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+        ASSERT_NE(cockpit, nullptr);
+        for (int i = 0; i < 400 && cockpit->coming_in(); ++i)
+            session.tick();
+        for (int i = 0; i < 20; ++i)
+            session.tick();
+        press("pad:start");
+        ASSERT_NE(menu(), nullptr);
+        shot(session, battle ? "pause_battle" : "pause_quiet");
+        press("key:down"); // Save game
+        press("key:return");
+        if (battle) {
+            ASSERT_NE(menu(), nullptr) << "no saving in battle";
+            shot(session, "pause_refused");
+            press("key:escape");
+            ASSERT_EQ(session.screens().top(), cockpit);
+        } else {
+            ASSERT_NE(dynamic_cast<games::screens::file_dialog_screen*>(session.screens().top()), nullptr);
+            press("key:escape");
+            ASSERT_EQ(session.screens().top(), cockpit);
+        }
+        session.screens().pop();
+        session.tick();
+    }
+    session.screens().push(game.value()->make_combat(2, 2, false, entt::null, true));
+    auto* cockpit = session.screens().top();
+    for (int i = 0; i < 40; ++i)
+        session.tick();
+    press("key:escape");
+    auto* pause = menu();
+    ASSERT_NE(pause, nullptr);
+    for (int i = 0; i < 3; ++i)
+        press("key:down"); // Main menu (without settings: there is no line for them)
+    press("key:return");
+    press("key:n");
+    ASSERT_EQ(session.screens().top(), pause) << "no: still paused";
+    press("key:return");
+    shot(session, "pause_ask");
+    press("key:y");
+    EXPECT_EQ(session.screens().size(), 1u);
+    ASSERT_NE(menu(), nullptr);
+    EXPECT_FALSE(menu()->is_pause());
+    EXPECT_NE(session.screens().top(), cockpit);
 }

@@ -514,6 +514,15 @@ public:
         std::shared_ptr<int> detail;
         std::string detail_text;
         std::string frame_rate_text; ///< said with Alt-Z, before ten times the frames in a second
+        /// What the pause menu asks of the cockpit as it closes.
+        struct pause_request {
+            enum class choice : std::uint8_t { none, leave, save, load };
+            choice what = choice::none;
+        };
+        /// The pause menu over this cockpit (empty: no pausing, and Escape leaves a practice fight at once).
+        std::function<std::unique_ptr<screen>(std::shared_ptr<pause_request>, bool practice, bool no_save)> on_pause;
+        /// The control layer now chosen, and a number that changes with the choice (may be empty).
+        std::function<std::pair<int, controls::flight_controls_factory>()> controls_now;
         /// Told when the cockpit's keys have changed airplane control or the detail (may be empty).
         std::function<void()> on_toggle;
         /// The ship is in open space with no enemy (the cockpit of a ship adrift).
@@ -572,7 +581,8 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
-    bool uses_escape() const override { return practice_; } ///< (with Shift it is the pod's key: see the session)
+    /// (With Shift Escape is the pod's key: see the session.)
+    bool uses_escape() const override { return practice_ || can_pause(); }
 
     const combat::world& world() const { return world_; }
     const flight::starfield& stars() const { return stars_; }
@@ -674,6 +684,11 @@ private:
     void end_fight();      ///< hands the ship's state (and, once, a win) back
     void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;
+    /// Whether the cockpit is taking orders, so that it can be paused.
+    bool can_pause() const;
+    std::shared_ptr<assets::pause_request> paused_; ///< a pause menu was opened over this cockpit
+    assets::pause_request::choice chosen_ = assets::pause_request::choice::none; ///< what it asked on closing
+    int controls_serial_ = 0;
     bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
     combat::ship_systems ship_;
     std::string banner_;

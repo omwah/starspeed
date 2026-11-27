@@ -1,0 +1,69 @@
+#include "games/common/campaign/game_internal.h"
+#include "games/common/screens/cockpit_menu.h"
+#include "games/common/screens/screens.h"
+#include "games/common/ui/quit_prompt.h"
+
+/// The pause over a cockpit: the port's own, in the look of the original's menus.
+namespace starspeed::games::common {
+
+std::unique_ptr<ui::screen> campaign::make_pause_menu(
+    std::shared_ptr<screens::combat_screen::assets::pause_request> asked, bool practice, bool no_save) {
+    screens::cockpit_menu_screen::assets a;
+    if (!menu_assets(a))
+        return nullptr;
+    a.ship = &player_ship_;
+    using choice = screens::combat_screen::assets::pause_request::choice;
+    std::vector<screens::cockpit_menu_screen::item> items;
+    std::vector<std::function<ui::screen_action(screens::cockpit_menu_screen&)>> does;
+    const auto add = [&](const std::string& label, auto what, bool dim = false) {
+        items.push_back({label, true, dim});
+        does.emplace_back(std::move(what));
+    };
+    // A choice the cockpit carries out once the menu is gone.
+    const auto close_with = [asked](choice what) {
+        return [asked, what](screens::cockpit_menu_screen&) {
+            asked->what = what;
+            return ui::screen_action::pop();
+        };
+    };
+    add("Resume", close_with(choice::none));
+    if (practice)
+        add("Leave practice", close_with(choice::leave));
+    else
+        for (const auto& [label, what] : {std::pair{"Save game", choice::save}, std::pair{"Load game", choice::load}}) {
+            if (!no_save) {
+                add(label, close_with(what));
+                continue;
+            }
+            // (Not while there is a battle: the original's line says so.)
+            const std::string refusal = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
+            add(label, [refusal](screens::cockpit_menu_screen& menu) {
+                menu.set_note(refusal);
+                return ui::screen_action::none();
+            }, true);
+        }
+    if (preferences_)
+        add("Settings", [this](screens::cockpit_menu_screen&) {
+            auto page = make_settings_menu();
+            return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
+        });
+    if (!practice)
+        add("Main menu", [this](screens::cockpit_menu_screen&) {
+            return ui::screen_action::push(std::make_unique<ui::confirm_prompt>(
+                "RETURN TO THE MAIN MENU?  Y/N", "ANYTHING NOT SAVED IS LOST", [this] {
+                    forget_game();
+                    return ui::screen_action::restart(title_ ? title_() : make_title_screen());
+                }));
+        });
+    add("Quit game", [](screens::cockpit_menu_screen&) { return ui::ask_to_quit(); });
+    const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        std::move(a), "Pause", std::move(items),
+        [does = std::move(does), self](std::size_t i) { return does[i](**self); });
+    *self = menu.get();
+    menu->set_back(ui::screen_action::pop());
+    menu->set_pause();
+    return menu;
+}
+
+} // namespace starspeed::games::common

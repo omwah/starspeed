@@ -181,6 +181,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     if (!assets_.airplane_control)
         assets_.airplane_control = std::make_shared<bool>(false);
     controls_ = assets_.make_controls ? assets_.make_controls() : controls::make_original_flight_controls();
+    if (assets_.controls_now)
+        controls_serial_ = assets_.controls_now().first;
     if (!assets_.detail)
         assets_.detail = std::make_shared<int>(3);
     apply_engines();
@@ -313,6 +315,11 @@ void combat_screen::end_fight() {
 }
 
 bool combat_screen::save_refused() const { return world_.phase != 0; }
+
+bool combat_screen::can_pause() const {
+    return assets_.on_pause && drive_hits_.empty() && passing_ == 0 && coming_in_ == 0 && drive_left_ <= 0 &&
+           flash_clock_ == 0 && pod_phase_ < 0 && !over_;
+}
 
 // The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
 // otherwise what it found is said.
@@ -649,6 +656,19 @@ screen_action combat_screen::update(screen_context& ctx) {
         ctx.play(0);
         view_sound();
     }
+    if (paused_) {
+        // Back from the pause: the view's sounds again, and what was chosen there.
+        chosen_ = paused_->what;
+        paused_.reset();
+        ctx.play(0);
+        view_sound();
+        still_target_.reset();
+        if (assets_.controls_now)
+            if (const auto [serial, make] = assets_.controls_now(); serial != controls_serial_) {
+                controls_serial_ = serial;
+                controls_ = make ? make() : controls::make_original_flight_controls();
+            }
+    }
     auto action = step(ctx);
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
@@ -733,11 +753,24 @@ screen_action combat_screen::step(screen_context& ctx) {
     }
     if (assets_.cockpit)
         blink_.step();
-    const auto asked = controls_->orders(ctx.input, situation());
-    // (The original's pod key leaves a practice fight.)
-    if (practice_ && asked.leave_practice) {
+    auto asked = controls_->orders(ctx.input, situation());
+    using choice = assets::pause_request::choice;
+    const auto chosen = std::exchange(chosen_, choice::none);
+    asked.save_game = asked.save_game || chosen == choice::save;
+    asked.load_game = asked.load_game || chosen == choice::load;
+    // (The original's pod key leaves a practice fight: here it pauses, and the pause offers to leave.)
+    if (chosen == choice::leave || (practice_ && asked.leave_practice && !assets_.on_pause)) {
         palette_.restore(ctx.renderer);
         return screen_action::pop();
+    }
+    if ((asked.pause || (practice_ && asked.leave_practice)) && can_pause()) {
+        paused_ = std::make_shared<assets::pause_request>();
+        if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
+            palette_.restore(ctx.renderer);
+            ctx.play(0);
+            return open_over(std::move(menu));
+        }
+        paused_.reset();
     }
     if (asked.escape_pod && assets_.on_pod && pod_phase_ < 0) {
         // The pod needs a home base to go to; it leaves the ship and is flown for a moment.

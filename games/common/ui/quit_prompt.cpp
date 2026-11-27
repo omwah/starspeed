@@ -22,7 +22,7 @@ render::color_index extreme(const content::palette& p, bool brightest) {
 
 } // namespace
 
-screen_action quit_prompt::update(screen_context& ctx) {
+screen_action confirm_prompt::update(screen_context& ctx) {
     if (answer_.empty()) {
         for (const auto& code : ctx.input.codes_pressed())
             if (answer_.empty() || yes(code))
@@ -33,21 +33,25 @@ screen_action quit_prompt::update(screen_context& ctx) {
     }
     if (answer_.empty() || ctx.input.code_down(answer_))
         return screen_action::none();
-    return yes(answer_) ? screen_action::quit() : screen_action::pop();
+    return yes(answer_) ? yes_() : screen_action::pop();
 }
 
-void quit_prompt::draw(screen_context& ctx) {
+void confirm_prompt::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
-    constexpr std::string_view question = "QUIT THE GAME?  Y/N";
     const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
-    const int width = r.text_width(font, question);
-    const render::rect box{(320 - width) / 2 - 8, 88, width + 16, ctx.line_height + 12};
+    const int width = std::max(r.text_width(font, question_), r.text_width(font, below_));
+    const int lines = below_.empty() ? 1 : 2;
+    const render::rect box{(320 - width) / 2 - 8, 88, width + 16, lines * ctx.line_height + 12};
     const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
     r.fill_rect({}, {dark, render::color_op::replace}, box);
     draw_frame(r, {}, box, light);
     render::text_style style;
     style.fg = light;
-    r.draw_text({}, font, style, (320 - width) / 2, box.y + 7, question, render::clip_all);
+    int y = box.y + 7;
+    for (const auto* line : {&question_, &below_}) {
+        r.draw_text({}, font, style, (320 - r.text_width(font, *line)) / 2, y, *line, render::clip_all);
+        y += ctx.line_height;
+    }
 }
 
 screen_action ask_to_quit(bool captures_mouse) {
