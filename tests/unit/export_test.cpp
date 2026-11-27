@@ -1,12 +1,14 @@
 #include "audio/adlib_data.h"
 #include "fixtures/builders.h"
-#include "formats/original/adlib_files.h"
+#include "formats/modern/midi.h"
 #include "formats/modern/png.h"
+#include "formats/original/adlib_files.h"
 #include "formats/original/cluster.h"
 #include "import/exporter.h"
 #include "import/port_files.h"
 
 #include <bit>
+#include <cmath>
 #include <gtest/gtest.h>
 #include <toml++/toml.hpp>
 
@@ -277,7 +279,9 @@ bytes make_song() {
     return f;
 }
 
-std::string text_of(const core::byte_vector& b) { return {b.begin(), b.end()}; }
+std::string text_of(const core::byte_vector& b) {
+    return {b.begin(), b.end()};
+}
 
 /// A palette catalog with one member, which defines colours 6 and 7.
 bytes make_palettes() {
@@ -370,7 +374,8 @@ TEST(export_pack, converts_each_kind_of_file) {
     EXPECT_TRUE(skipped_with("pal.cat: A.PAL: no palette"));
     EXPECT_TRUE(skipped_with("sound.lt: a sound driver the importer does not know"));
     EXPECT_TRUE(skipped_with("rsound.lt: the sound driver for the Roland MT-32"));
-    EXPECT_TRUE(skipped_with("asound.lt: the AdLib sound driver, of which there is no description"));
+    EXPECT_TRUE(
+        skipped_with("asound.lt: the AdLib sound driver, of which there is no description"));
     EXPECT_TRUE(skipped_with("bad.rol: song"));
     EXPECT_TRUE(skipped_with("empty.pic: the file is empty"));
     EXPECT_TRUE(skipped_with("broken.pic"));
@@ -493,6 +498,195 @@ TEST(export_pack, writes_ad_libs_banks_and_songs_as_text) {
     EXPECT_EQ(song["voice"].as_array()->size(), 11u);
 }
 
+/// A MIDI file read back: each track's events with their times in the file's ticks.
+struct midi_read {
+    struct event {
+        std::uint32_t time = 0;
+        int status = 0, first = 0, second = 0; ///< a meta event's type is `first`
+        std::string text;                      ///< a meta event's bytes
+    };
+    int format = 0, division = 0;
+    std::vector<std::vector<event>> tracks;
+
+    /// The events of one status (its high nibble), from every track.
+    std::vector<event> of(int status) const {
+        std::vector<event> out;
+        for (const auto& t : tracks)
+            for (const auto& e : t)
+                if ((e.status & 0xF0) == status && e.status != 0xFF)
+                    out.push_back(e);
+        return out;
+    }
+    std::vector<event> meta(int type) const {
+        std::vector<event> out;
+        for (const auto& t : tracks)
+            for (const auto& e : t)
+                if (e.status == 0xFF && e.first == type)
+                    out.push_back(e);
+        return out;
+    }
+};
+
+midi_read read_midi(const core::byte_vector& b) {
+    midi_read out;
+    std::size_t at = 0;
+    auto byte = [&] { return static_cast<int>(b.at(at++)); };
+    auto number = [&](int n) {
+        std::uint32_t v = 0;
+        while (n-- > 0)
+            v = v << 8 | static_cast<std::uint32_t>(byte());
+        return v;
+    };
+    auto quantity = [&] {
+        std::uint32_t v = 0;
+        int c = 0;
+        do {
+            c = byte();
+            v = v << 7 | static_cast<std::uint32_t>(c & 0x7F);
+        } while (c & 0x80);
+        return v;
+    };
+    EXPECT_EQ(number(4), 0x4D546864u);
+    EXPECT_EQ(number(4), 6u);
+    out.format = static_cast<int>(number(2));
+    const auto count = number(2);
+    out.division = static_cast<int>(number(2));
+    for (std::uint32_t t = 0; t < count; ++t) {
+        EXPECT_EQ(number(4), 0x4D54726Bu);
+        const auto size = number(4);
+        const std::size_t end = at + size;
+        std::vector<midi_read::event> events;
+        std::uint32_t time = 0;
+        while (at < end) {
+            midi_read::event e;
+            e.time = time += quantity();
+            e.status = byte();
+            EXPECT_TRUE(e.status & 0x80);
+            e.first = byte();
+            if (e.status == 0xFF) {
+                for (auto n = quantity(); n > 0; --n)
+                    e.text.push_back(static_cast<char>(byte()));
+            } else if ((e.status & 0xF0) != 0xC0 && (e.status & 0xF0) != 0xD0) {
+                e.second = byte();
+            }
+            events.push_back(std::move(e));
+        }
+        EXPECT_EQ(at, end);
+        EXPECT_FALSE(events.empty());
+        EXPECT_EQ(events.back().first, 0x2F); // the end of the track
+        out.tracks.push_back(std::move(events));
+    }
+    EXPECT_EQ(at, b.size());
+    return out;
+}
+
+TEST(midi, writes_tracks_that_read_back) {
+    std::vector<formats::midi_track> tracks(2);
+    tracks[0].tempo(0, 500000);
+    tracks[0].text(200000, 0x06, "far");
+    tracks[1].channel(0, 0xC0, 2, 80);
+    tracks[1].channel(0, 0x90, 2, 60, 127);
+    tracks[1].bend(5, 2, -8192);
+    tracks[1].channel(200, 0x80, 2, 60);
+    const auto m = read_midi(formats::encode_midi(480, tracks, 300000));
+    EXPECT_EQ(m.format, 1);
+    EXPECT_EQ(m.division, 480);
+    ASSERT_EQ(m.tracks.size(), 2u);
+    EXPECT_EQ(m.meta(0x06).at(0).time, 200000u);
+    EXPECT_EQ(m.meta(0x06).at(0).text, "far");
+    EXPECT_EQ(m.of(0xE0).at(0).first, 0);
+    EXPECT_EQ(m.of(0xE0).at(0).second, 0);
+    EXPECT_EQ(m.of(0x80).at(0).time, 200u);
+    EXPECT_EQ(m.tracks[1].back().time, 300000u);
+}
+
+/// The synthetic driver's first tune, as the export writes it.
+midi_read exported_tune(const import::export_options& options) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    EXPECT_TRUE(import::export_pack(game, det, out, options));
+    return read_midi(out.files["sound/adlib/effect_01.mid"]);
+}
+
+TEST(export_pack, writes_the_drivers_tunes_as_midi) {
+    import::export_options options;
+    options.adlib = driver_description();
+    // An effect is a tune if it sets the music's beat.
+    audio::script_op tune;
+    tune.what = audio::script_op::kind::tune, tune.a = 4;
+    auto& script = options.adlib->scripts.effects[1];
+    script.insert(script.begin(), tune);
+    const auto m = exported_tune(options);
+    ASSERT_EQ(m.tracks.size(), 2u); // the markers, and the one voice that plays
+    EXPECT_EQ(m.meta(0x51).at(0).text, std::string("\x07\xA1\x20", 3));
+    EXPECT_EQ(m.meta(0x03).at(0).text, "instrument 0 (voice 0)");
+    const auto on = m.of(0x90);
+    ASSERT_EQ(on.size(), 1u);
+    EXPECT_EQ(on[0].time, 0u);
+    EXPECT_EQ(on[0].status, 0x90);
+    // The driver's lowest note is its first frequency number in the chip's lowest octave: key 14.
+    EXPECT_EQ(on[0].first, 14 + 48);
+    // Its frequency numbers are not in equal temperament: the bend says how far off this one is.
+    const double hertz = (0x180 * 3'579'545.0 / 72.0) / (1 << 16);
+    const double off = 69 + 12 * std::log2(hertz / 440.0) - 62;
+    const auto bend = m.of(0xE0).at(0);
+    EXPECT_NEAR(((bend.second << 7 | bend.first) - 8192) * 12.0 / 8192, off, 0.002);
+    // 18 steps of 16 ticks, and then the tune has come round.
+    EXPECT_EQ(m.of(0x80).at(0).time, 18u * 16);
+    const auto markers = m.meta(0x06);
+    ASSERT_EQ(markers.size(), 3u);
+    EXPECT_EQ(markers[1].text, "loopStart");
+    EXPECT_EQ(markers[2].text, "loopEnd");
+    EXPECT_EQ(markers[2].time - markers[1].time, 18u * 16);
+}
+
+TEST(export_pack, follows_a_tune_into_the_parts_its_cues_begin) {
+    using K = audio::script_op::kind;
+    auto d = driver_description();
+    audio::script_op tune, start, schedule, later;
+    tune.what = K::tune, tune.a = 4;
+    start.what = K::start, start.seq = 0x200;
+    schedule.what = K::schedule, schedule.a = 0;
+    later.what = K::start, later.seq = 0x220;
+    d.scripts.effects = {{}, {tune, start}, {schedule}};
+    d.scripts.callbacks = {{later}};
+    import::export_options options;
+    options.adlib = d;
+    options.later_cues = {{1, {2}}};
+    const auto m = exported_tune(options);
+    const auto markers = m.meta(0x06);
+    ASSERT_GE(markers.size(), 2u);
+    EXPECT_EQ(markers[0].text, "the tune");
+    const auto second = std::find_if(markers.begin(), markers.end(),
+                                     [](const auto& e) { return e.text == "cue 2"; });
+    ASSERT_NE(second, markers.end());
+    // The second part's sequence plays its note twice more (its repeat) and stops the voice.
+    const auto on = m.of(0x90);
+    const auto after =
+        std::count_if(on.begin(), on.end(), [&](const auto& e) { return e.time >= second->time; });
+    EXPECT_GE(after, 1);
+    EXPECT_EQ(m.of(0x80).size(), on.size());
+}
+
+TEST(export_pack, writes_ad_lib_songs_as_midi) {
+    const auto game = make_game();
+    import::memory_writer out;
+    import::detection det{&import::known_builds()[0], "lightspd.exe"};
+    ASSERT_TRUE(import::export_pack(game, det, out));
+    const auto m = read_midi(out.files["sound/tune_song.mid"]);
+    ASSERT_EQ(m.tracks.size(), 2u);
+    // 120 beats a minute, half as fast again from the start.
+    const auto tempo = m.meta(0x51);
+    ASSERT_EQ(tempo.size(), 1u);
+    EXPECT_EQ(tempo[0].text, std::string("\x05\x16\x15", 3));
+    EXPECT_EQ(m.meta(0x03).at(0).text, "BASS (voice 0)");
+    ASSERT_EQ(m.of(0x90).size(), 1u);
+    EXPECT_EQ(m.of(0x90)[0].first, 40);
+    // Eight of the song's ticks, four to a beat.
+    EXPECT_EQ(m.of(0x80).at(0).time, 2u * 480);
+}
+
 TEST(adlib_files, refuse_a_song_or_bank_cut_short) {
     auto song = make_song();
     song.pop_back();
@@ -506,7 +700,9 @@ TEST(export_pack, adds_the_callers_files) {
     const auto game = make_game();
     import::memory_writer out;
     import::detection det{&import::known_builds()[0], "lightspd.exe"};
-    ASSERT_TRUE(import::export_pack(game, det, out, {{{"dialog/x.json", "{}"}}, {}}));
+    import::export_options options;
+    options.files = {{"dialog/x.json", "{}"}};
+    ASSERT_TRUE(import::export_pack(game, det, out, options));
     EXPECT_EQ(text_of(out.files["dialog/x.json"]), "{}");
 }
 
@@ -520,7 +716,8 @@ TEST(port_files, holds_the_graphs_of_the_dialogue_files_present) {
     std::vector<std::string> paths;
     for (const auto& f : options.files)
         paths.push_back(f.path);
-    EXPECT_EQ(paths, (std::vector<std::string>{"sound.json", "dialog/races.json", "dialog/fel.json"}));
+    EXPECT_EQ(paths,
+              (std::vector<std::string>{"sound.json", "dialog/races.json", "dialog/fel.json"}));
 }
 
 TEST(export_pack, writes_to_a_directory) {

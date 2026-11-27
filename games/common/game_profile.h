@@ -33,6 +33,12 @@ struct game_profile {
     bool later_tune_order = false;      ///< races 21 to 26 have their conversation tunes in another order
     /// The ending's first sound: the four of the scene, the three of the outcomes and the page's follow it.
     int ending_cue = 0x2F;
+    /// The cues the ending's tune moves on by, counted from `ending_cue`: at four steps of its scene,
+    /// with its page, and one of the three outcomes.
+    static constexpr int ending_scene_cues = 4, ending_outcome_after = 5, ending_page_after = 8;
+    /// The tune of the opening, and the cue by which Hyperspeed's briefing moves it on as it ends.
+    static constexpr int opening_tune = 2, briefing_end_cue = 74;
+    int opening_next_cue = 0; ///< the cue that moves the opening's tune on, if one does
     /// What is heard as a game is started from the first menu, and whether the stars rush past first.
     int menu_departure_cue = 5;
     bool menu_star_rush = true;
@@ -70,6 +76,7 @@ struct game_profile {
         p.reads_new_text = false;
         p.later_tune_order = true;
         p.ending_cue = 0x3B;
+        p.opening_next_cue = briefing_end_cue;
         p.menu_departure_cue = 1;
         p.menu_star_rush = false;
         p.contact_makes_colony = false;

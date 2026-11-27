@@ -1,5 +1,7 @@
 #include "games/hyperspeed/briefing_screen.h"
 
+#include "games/common/game_profile.h"
+
 #include "games/common/screens/dissolve_into.h"
 
 #include "games/common/ui/ui.h"
@@ -14,7 +16,8 @@ namespace {
 constexpr int page_colour[2] = {0xC0, 0xC1};
 constexpr int panel_colours[4] = {213, 214, 215, 216};
 constexpr int text_x = 195, text_y_top = 10, text_y_bottom = 98, line_step = 7;
-constexpr int briefing_end_effect = 74; ///< the sound effect the briefing starts as it ends
+/// the sound effect the briefing starts as it ends
+constexpr int briefing_end_effect = games::game_profile::briefing_end_cue;
 constexpr int change_ticks = 4; ///< sim ticks from the colours being replaced to the next animation loading
 constexpr int finish_step = briefing_screen::page_steps - 6; ///< the step of a page at which it is finishing
 constexpr int model_frames = 100, big_view_frames = 120, pause_ticks = 15, steps_between = 4;

@@ -95,6 +95,20 @@ inline constexpr int detune = 0x18;
 enum class cue_kind { music, effect, control };
 cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect);
 
+/// What one of the sequencer's voices is doing, for tools that follow the music.
+struct voice_report {
+    bool playing = false; ///< its sequence goes on
+    unsigned notes = 0; ///< how many notes (rests apart) it has begun since the sequencer was made
+    std::uint8_t note = 0; ///< the last note of its sequence
+    std::uint8_t instrument = 0;
+    std::uint8_t level = 0; ///< how loud: 0 to 63, each step three quarters of a decibel
+    bool key_down = false;  ///< the chip's channel has its key down
+    std::uint16_t frequency_number = 0; ///< the channel's frequency, as the chip holds it
+    std::uint8_t block = 0;             ///< ... and its octave
+    /// If not 0, the instrument plays random pitches (a noise), for this many ticks a note.
+    std::uint8_t noise_ticks = 0;
+};
+
 /// The AdLib driver's sequencer: seven voices read their tunes, a list of notes and commands, and
 /// play them on the chip's channels, one step per tick of the game's frame clock.
 ///
@@ -126,6 +140,19 @@ public:
     int ticks() const;
     /// Whether the tune playing is one of those that end the game's music.
     bool closing() const;
+
+    static constexpr int voices = 7;
+    /// What voice `voice` (0 to `voices` - 1, which is also its channel on the chip) is doing.
+    voice_report report(int voice) const;
+    /// Whether a cue is waiting for the next beat to take effect.
+    bool callback_pending() const;
+    /// Where voice `voice` is: everything that says what it will do next, apart from the random
+    /// numbers and the driver's data. The same value again means the voice has come round. A repeat
+    /// count of `long_repeat` or more is left out, so that a repeat of that many times counts as
+    /// coming round each time.
+    std::vector<std::uint16_t> position(int voice, int long_repeat = 0x10000) const;
+    /// The arrangement asked for last, which later sequences can ask about.
+    std::uint16_t arrangement() const;
 
 private:
     struct state;

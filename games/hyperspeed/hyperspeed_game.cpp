@@ -253,8 +253,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
     }
     auto show = std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
     // The opening's tune starts with the logos and goes on until a game is started from the menu.
-    constexpr int opening_tune = 2;
-    show->play_first(opening_tune);
+    show->play_first(games::game_profile::opening_tune);
     return show;
 }
 

@@ -60,14 +60,21 @@ struct adlib_description {
     audio::sound_scripts scripts;
 };
 
+/// The cues by which the game moves a tune on to later parts, in the order it sends them.
+struct tune_cues {
+    int tune = 0; ///< the effect that starts the tune
+    std::vector<int> cues;
+};
+
 /// What the caller adds to an export. The importer knows only the original's files; what the engine
 /// itself ships (see `tools/import`) comes in through here.
 struct export_options {
     std::vector<pack_file> files; ///< further files for the pack
     /// The description of the game's `ASOUND.LT`; without one the driver is not converted.
     std::optional<adlib_description> adlib;
-    int music_seconds = 60;  ///< the longest a tune is rendered
-    int effect_seconds = 10; ///< the longest another effect is rendered
+    std::vector<tune_cues> later_cues; ///< what moves the driver's tunes on, for the MIDI files
+    int music_seconds = 60;            ///< the longest a tune is rendered
+    int effect_seconds = 10;           ///< the longest another effect is rendered
 };
 
 /// Converts the user's game files into a modern content pack:
@@ -84,8 +91,9 @@ struct export_options {
 ///     text/dialogue/<name>.toml         a race's dialogue (.BIN): nodes, their words and options
 ///     text/<name>.toml                  numbered lists of texts (.BIN)
 ///     clusters/<name>.toml              the star systems of a cluster (.BIN)
-///     sound/adlib/                      the AdLib driver: tables as text, effects as WAV
-///     sound/<name>_bank.toml, _song.toml  Ad Lib instrument banks (.BNK) and songs (.ROL)
+///     sound/adlib/                      the AdLib driver: tables as text, effects as WAV, tunes as MIDI
+///     sound/<name>_bank.toml            Ad Lib instrument banks (.BNK)
+///     sound/<name>_song.toml, .mid      Ad Lib songs (.ROL)
 ///     pack.toml                         what was exported and from which build
 ///
 /// Files that are not converted are listed in the report with the reason. Individual files that

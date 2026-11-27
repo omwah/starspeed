@@ -188,6 +188,25 @@ void exporter::adlib_driver_file(const std::string& file, core::byte_view data,
         toml::table t;
         t.insert("number", n);
         t.insert("kind", music ? "music" : kind == audio::cue_kind::effect ? "effect" : "control");
+        // A tune is an effect of music that starts voices (the others only move a tune on).
+        const auto& script = d.scripts.effects[static_cast<std::size_t>(n)];
+        if (music && std::any_of(script.begin(), script.end(), [](const auto& op) {
+                return op.what == audio::script_op::kind::start;
+            })) {
+            const auto parts = tune_parts(d.scripts, n, options.later_cues);
+            std::string why;
+            if (const auto midi = tune_midi(data, d, parts, why)) {
+                const std::string name = "effect_" + two_digits(n) + ".mid";
+                put(dir + name, *midi);
+                t.insert("midi", name);
+                toml::array labels;
+                for (const auto& p : parts)
+                    labels.push_back(p.label);
+                t.insert("midi_parts", std::move(labels));
+            } else {
+                skip(file, "effect " + std::to_string(n) + " has no MIDI file: " + why);
+            }
+        }
         std::uint32_t rate = 0;
         const auto samples =
             render(data, d, n, music ? options.music_seconds : options.effect_seconds, rate);
@@ -269,6 +288,7 @@ void exporter::song(const std::string& file, core::byte_view data) {
     t.insert("tempo_changes", changes(s->tempo_changes));
     t.insert("voice", std::move(voices));
     put("sound/" + file, data); // the original
+    put("sound/" + stem(file) + "_song.mid", song_midi(*s));
     put_toml("sound/" + stem(file) + "_song.toml", t,
              "The Ad Lib song " + file +
                  ". Notes are [note, ticks], note 0 a rest; the other tracks are\n"

@@ -43,6 +43,7 @@ struct voice {
     u16 restart = 0;        ///< where the end of the sequence goes back to (0: the start)
     u8 detune = 0;          ///< added to the note's F-number (signed)
     u8 volume_offset = 0;   ///< added to the volume (signed)
+    unsigned notes = 0;     ///< notes begun (kept for `report`; the driver has no such count)
 };
 
 /// A voice borrowed for a random pitch: it plays noise-like pitches on a channel until it runs out.
@@ -461,6 +462,7 @@ struct adlib_sequencer::state {
             key_off(ch);
         } else {
             v.key_off_in = static_cast<u8>(v.ticks_left - v.release_gap);
+            ++v.notes;
             play_note(ch);
         }
     }
@@ -743,6 +745,59 @@ int adlib_sequencer::ticks() const {
 
 bool adlib_sequencer::closing() const {
     return s_->closing_flag != 0;
+}
+
+voice_report adlib_sequencer::report(int voice) const {
+    const auto& s = *s_;
+    const auto& v = s.voices.at(static_cast<std::size_t>(voice));
+    const u8 low = s.shadow[static_cast<std::size_t>(0xA0 + voice)];
+    const u8 high = s.shadow[static_cast<std::size_t>(0xB0 + voice)];
+    voice_report r;
+    r.playing = v.ticks_left != 0;
+    r.notes = v.notes;
+    r.note = v.note;
+    r.instrument = v.instrument;
+    r.level = static_cast<u8>((v.volume + static_cast<i8>(v.volume_offset)) & 0x3F);
+    r.key_down = (high & 0x20) != 0;
+    r.frequency_number = static_cast<u16>(low | (high & 3) << 8);
+    r.block = static_cast<u8>(high >> 2 & 7);
+    r.noise_ticks = s.setups[static_cast<std::size_t>(voice)].count;
+    return r;
+}
+
+bool adlib_sequencer::callback_pending() const {
+    return s_->callback_wait != 0;
+}
+
+std::vector<std::uint16_t> adlib_sequencer::position(int voice, int long_repeat) const {
+    const auto& v = s_->voices.at(static_cast<std::size_t>(voice));
+    if (v.ticks_left == 0) // a stopped voice stays as it is
+        return {0};
+    const bool sliding = v.volume_step != 0; // (the slide's counter matters only then)
+    auto count = [&](u16 c) { return c < long_repeat ? c : u16{0xFFFF}; };
+    return {v.ticks_left,
+            v.pitch_slide,
+            v.volume_step,
+            v.note,
+            v.instrument,
+            v.volume,
+            v.release_gap,
+            v.key_off_in,
+            sliding ? v.slide_count : u8{0},
+            sliding ? v.slide_period : u8{0},
+            v.start,
+            v.cursor,
+            v.loop_a,
+            v.loop_b,
+            count(v.count_a),
+            count(v.count_b),
+            v.restart,
+            v.detune,
+            v.volume_offset};
+}
+
+std::uint16_t adlib_sequencer::arrangement() const {
+    return s_->variant;
 }
 
 cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect) {

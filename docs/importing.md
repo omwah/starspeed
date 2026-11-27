@@ -74,9 +74,9 @@ listed in the output, each with the reason.
 | `text/dialogue/<name>.toml` | `.BIN` | a race's dialogue (below) |
 | `text/<name>.toml` | `.BIN` | numbered lists of texts (the ending's words, a briefing) |
 | `clusters/<name>.toml` | `.BIN` | a cluster's star systems; per-system state and deposits as raw bytes |
-| `sound/adlib/` | `ASOUND.LT` | the AdLib driver's tables as text and its effects as WAV (below) |
+| `sound/adlib/` | `ASOUND.LT` | the AdLib driver's tables as text, its effects as WAV and its tunes as MIDI (below) |
 | `sound/<name>_bank.toml` | `.BNK` | an Ad Lib instrument bank |
-| `sound/<name>_song.toml` | `.ROL` | an Ad Lib Visual Composer song |
+| `sound/<name>_song.toml`, `.mid` | `.ROL` | an Ad Lib Visual Composer song (below) |
 | `sound/asound.lt`, `*.bnk`, `*.rol` | | those files, unchanged |
 | `dialog/*.json` | the engine | the conversation graphs (below) |
 | `sound.json` | the engine | the description of the AdLib driver (see [modding](modding/README.md)) |
@@ -116,7 +116,9 @@ engine's description of it (`sound.json`: where its tables are and what each num
 * `effects.toml` and `effect_NN.wav`: each effect started on its own and rendered by the engine's
   synthesiser (mono, at the chip's rate of about 49716 Hz). Music that goes on is cut off after 60
   seconds, other effects after 10. An effect that only changes what is already playing makes no sound
-  and has no file; so the later parts a tune moves to when the game asks are not rendered.
+  and has no file; so the later parts a tune moves to when the game asks are not in the WAV files
+  (they are in the MIDI files);
+* `effect_NN.mid`: each tune as a Standard MIDI File, with its later parts (below).
 
 Rendering takes a minute or so, and the WAV files are the bulk of the pack (100 to 200 MB). The engine
 does not read any of these files back.
@@ -125,7 +127,61 @@ The other drivers (`ISOUND.LT` for the PC speaker, `RSOUND.LT` for the Roland MT
 Tandy sound) are not converted: how their music is laid out is not decoded, and the engine does not
 play them. `NSOUND.LT`, for playing without sound, holds none. Lightspeed also ships an instrument bank
 and a song in Ad Lib's own formats, which are converted to text; they are not rendered, since the engine
-does not play them.
+does not play them. The song is also written as MIDI.
+
+### MIDI files
+
+**Tunes of the AdLib driver.** The exporter runs the engine's own sequencer and writes down what each of
+its seven voices does, so notes, rests, repeats, slides and volume changes fall where the engine plays
+them. The files are format 1, 480 ticks to the quarter note at 120 quarter notes a minute; one step of
+the sequencer (a sixtieth of a second) is 16 ticks. The quarter note is only a unit of time here: it
+says nothing about the music's bars. (In play, the steps are spread over a 70 Hz interrupt that skips
+one in seven, so they are not perfectly even; the files make them even.)
+
+A tune's file runs through its parts one after another. A marker names each: `the tune`, then the cue
+(the number of the effect) that begins each later part. These are the other arrangements that the tune
+has (cue 29, with arrangement 0, 1 or 2), and, for the opening's and the ending's tunes, the cues the
+game sends as it goes. In the game a cue comes when something happens on screen; in the file it comes:
+
+* after the music has stopped; or
+* once every voice has been through its own music (`every voice has come round`). A repeat of 32 times
+  or more is the driver's way of going on for as long as it is wanted, and once round counts.
+
+So the parts are in the order and with the notes of the game, but not at its times. The ending's three
+outcomes (the last three cues of its tune) are alternatives, of which a game plays one; the file has
+all three in a row.
+
+The last part ends in one of these ways:
+
+* where the music stops;
+* between `loopStart` and `loopEnd` markers, if all the voices come round together within ten minutes;
+* at `every voice has come round`, if each voice repeats but they do not line up in that time (they
+  repeat separately, each in its own length, so there is no one loop to mark);
+* at `cut off`, after ten minutes, failing all that.
+
+What is approximate or lost:
+
+* **Timbre.** The chip's FM instruments have no General MIDI equivalent. Every voice is given program
+  81, "Lead 1 (square)"; tracks and instrument events carry the driver's instrument number (its
+  settings are in `instruments.toml`). Pick sounds in your own program.
+* **Pitch.** The key is the driver's note, and a pitch bend (range 12 semitones) gives the chip's actual
+  pitch: its tuning (about a sixth of a semitone flat), detuning and slides. Where a slide goes further
+  than the bend reaches, a new key is struck; pitches below MIDI's lowest key, which are below hearing,
+  are left at the limit. An FM instrument's multipliers can make it sound octaves away from its note;
+  the files do not shift for that.
+* **Loudness.** The voice's level is channel volume (controller 7), on General MIDI's curve. Notes are
+  all struck at full velocity. Envelopes, tremolo, vibrato and how an instrument's level scales with
+  pitch are lost.
+* **Noise.** An instrument that plays random pitches would be written on the percussion channel as a
+  snare drum for as long as the noise lasts. (None of the tunes uses one.)
+* **Random choices.** Some sequences pick notes or repeat counts at random. The file records one run
+  (the same each export), and a loop marked in such a tune plays the same notes each time round, where
+  the game's would vary.
+
+**The Ad Lib song** converts directly: its tempo and tempo changes, notes, volume (channel volume) and
+pitch tracks (bend range one semitone), each track named after its instruments. In percussive mode the
+five drum voices go to the percussion channel (bass drum, snare, tom, cymbal, hi-hat), with the volume
+as each note's velocity and no pitch changes. Melodic voices get the same program as above.
 
 ### Dialogue and conversations
 
