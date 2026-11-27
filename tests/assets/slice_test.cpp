@@ -3062,6 +3062,18 @@ TEST(lightspeed_slice, a_journey_begins_with_the_stars_rushing_past_the_cockpit)
     for (int i = 0; i < 30; ++i)
         session.tick();
     EXPECT_TRUE(before.x != rush->stars().at(0).x || before.y != rush->stars().at(0).y);
+    // The rush holds its speed to the end, and what follows takes it up: no step down and up again between them.
+    int last = 0;
+    games::screens::combat_screen* top = rush;
+    for (int i = 0; i < 4000 && top == rush; ++i) {
+        last = rush->world().objects[0].speed;
+        session.tick();
+        top = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    }
+    EXPECT_EQ(last, 190);
+    if (top && top->coming_in()) {
+        EXPECT_EQ(top->world().objects[0].speed, 190);
+    }
     let_the_drive_rush(session);
     EXPECT_FALSE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr &&
                  dynamic_cast<games::screens::combat_screen*>(session.screens().top())->driving());

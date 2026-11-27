@@ -171,9 +171,8 @@ combat_screen::combat_screen(assets a, std::uint32_t seed)
     }
     throttle_.target = 0;
     if (assets_.drive_frames > 0) {
-        // The spindrive (recorded from the original's routine after the opening fight, the ship standing
-        // still): the speed goes from 10 up to 190 by about 7 a frame, is held, and falls to 110 over
-        // the last nine frames. The stars stream past as lines.
+        // The spindrive: the speed goes from 10 up to 190 by about 7 a frame and is held to the end (the way
+        // into the system, or whatever else follows, slows the ship from there). The stars stream past as lines.
         drive_left_ = assets_.drive_frames;
         world_.objects[0].speed = 10;
         throttle_.target = 10;
@@ -661,21 +660,20 @@ screen_action combat_screen::step(screen_context& ctx) {
     if (drive_left_ > 0) {
         // The spindrive takes no orders: the stars rush by, and then on to where it leads.
         const int before = frames_;
-        {
-            const int elapsed = assets_.drive_frames - drive_left_;
-            const int speed = std::min(190, 10 + 7 * elapsed);
-            const int slowing = 9 - drive_left_;
-            const int now = slowing > 0 ? std::max(110, 190 - 7 * slowing) : speed;
-            throttle_.target = static_cast<std::int16_t>(std::min(speed, now));
-            world_.objects[0].speed = throttle_.target;
-        }
+        throttle_.target = static_cast<std::int16_t>(
+            std::min(coming_in_speed, 10 + 7 * (assets_.drive_frames - drive_left_)));
+        world_.objects[0].speed = throttle_.target;
         run_clock(ctx);
         drive_left_ -= frames_ - before;
         if (drive_left_ <= 0) {
             palette_.restore(ctx.renderer);
             if (assets_.after_drive)
-                if (auto next = assets_.after_drive())
+                if (auto next = assets_.after_drive()) {
+                    // The way in goes on from the rush: the same stars, still streaming.
+                    if (auto* there = dynamic_cast<combat_screen*>(next.get()); there && there->coming_in())
+                        there->stars_ = stars_;
                     return screen_action::replace(std::move(next));
+                }
             return screen_action::pop();
         }
         return screen_action::none();
