@@ -253,8 +253,9 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("race.5.standing"), 12);
     shot(session2, "8_loaded");
 
-    // Backing out of the chart and the title asks whether to end the game.
-    session2.tap("key:escape");
+    // The loaded game goes on in the cockpit. Backing out of the title asks whether to end the game.
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session2.screens().top()), nullptr);
+    session2.screens().pop();
     EXPECT_TRUE(session2.tick());
     session2.tap("key:escape");
     session2.tap("key:y");
@@ -2417,7 +2418,14 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
     files.mount("game", std::move(*src));
     auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
+    struct shots final : audio::sound_driver {
+        int main_gun = 0;
+        void play(int effect, int) override { main_gun += effect == 6; }
+        void stop() override {}
+        void tick() override {}
+    } heard;
     games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&heard);
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // a new game, which is saved under a name from the cockpit
     into_chart(session, *game.value());
@@ -2440,11 +2448,15 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
     ASSERT_EQ(session.screens().size(), 2u) << "the error stays";
     session.tap("key:space");  // a key, and it begins again
     EXPECT_EQ(dialog->typed(), "");
-    session.tap("key:return"); // the file chosen from the list
+    // The file chosen from the list, the key held on into the loaded game: no shot.
+    session.feed({input::input_event::kind::button, "key:return", true, 0, 0});
     session.tick();
     starspeed::testing::leave_menu(session);
+    for (int i = 0; i < 60; ++i)
+        session.tick();
     EXPECT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
-    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr) << "the cockpit";
+    EXPECT_EQ(heard.main_gun, 0);
 }
 
 TEST(lightspeed_slice, the_chart_over_a_fight_chooses_where_the_spindrive_goes_and_is_refused_while_the_enemy_fights) {

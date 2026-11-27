@@ -401,7 +401,7 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     session.tap("key:return"); // the file from the list
     starspeed::testing::leave_menu(session);
     ASSERT_EQ(session.screens().size(), 2u) << "the dialog gives way to the loaded game";
-    EXPECT_NE(dynamic_cast<games::screens::starmap_screen*>(session.screens().top()), nullptr);
+    EXPECT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr) << "the cockpit";
 }
 
 TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_returns_to_the_chart) {
@@ -581,6 +581,16 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
             engine.world().get<games::variables>(p).values["c3.moved"] = 1234 + cluster;
         const auto file = save_dir / ("c" + std::to_string(cluster) + ".json");
         ASSERT_TRUE(engine.save_to(file));
+        {   // A game of the original whose systems have been renamed since it began is still of this cluster.
+            auto& first = engine.world().get<games::star_system_info>(*engine.world().view<games::star_system_info>().begin());
+            const auto name = first.name;
+            first.name = "FORMER " + name.substr(0, 20);
+            const auto renamed = save_dir / ("R" + std::to_string(cluster) + ".SAV");
+            ASSERT_TRUE(engine.export_original_save(renamed));
+            auto again = engine.load_from(renamed);
+            ASSERT_TRUE(again) << again.error().message;
+            ASSERT_TRUE(engine.load_from(file));
+        }
         {   // The original's format too (with EXPORT_SAV_DIR set the file is kept for the original's own loader).
             const auto sav = save_dir / ("C" + std::to_string(cluster) + ".SAV");
             ASSERT_TRUE(engine.export_original_save(sav));

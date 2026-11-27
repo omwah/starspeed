@@ -308,19 +308,25 @@ campaign::import_original_save(const std::filesystem::path& file) {
     if (!saved)
         return std::unexpected(saved.error());
     using F = formats::original_save;
-    // Which cluster it is: the one whose systems have its names.
+    // Which cluster it is: the one whose systems stand where its systems stand (their names change as the game goes
+    // on, so they do not tell).
     int cluster_index = 0;
+    std::size_t most = saved->cluster.systems.size() / 2; // (over half of them, to be that cluster)
     for (const int candidate : {1, 2, 3, 4}) {
         auto data = files_->read("clust" + std::to_string(candidate) + ".bin");
         if (!data)
             continue;
         auto cluster = formats::parse_cluster(*data);
-        if (cluster && cluster->systems.size() == saved->cluster.systems.size() &&
-            std::equal(cluster->systems.begin(), cluster->systems.end(), saved->cluster.systems.begin(),
-                       [](const auto& a, const auto& b) { return a.name == b.name; })) {
-            cluster_index = candidate;
-            break;
+        if (!cluster || cluster->systems.size() != saved->cluster.systems.size())
+            continue;
+        std::size_t same = 0;
+        for (std::size_t i = 0; i < cluster->systems.size(); ++i) {
+            const auto& a = cluster->systems[i];
+            const auto& b = saved->cluster.systems[i];
+            same += a.x == b.x && a.y == b.y && a.z == b.z;
         }
+        if (same > most)
+            most = same, cluster_index = candidate;
     }
     if (cluster_index == 0)
         return fail(errc::invalid, "this saved game is of a cluster this game does not have");
@@ -407,7 +413,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
-    return make_chart();
+    return make_loaded_cockpit();
 }
 
 core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }
@@ -450,7 +456,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
             journey_from_ = in_file_order[static_cast<std::size_t>(from)];
     }
-    return make_chart();
+    return make_loaded_cockpit();
 }
 
 } // namespace starspeed::games::common

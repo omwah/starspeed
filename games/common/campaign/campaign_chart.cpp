@@ -178,6 +178,22 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     });
 }
 
+std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
+    entt::entity here = entt::null;
+    if (!ship_adrift_)
+        for (const auto p : world_.view<player_tag, location>())
+            here = world_.get<location>(p).system;
+    if (here != entt::null && world_.valid(here)) {
+        const int seen = race_in_sight(here);
+        if (seen >= 2)
+            if (auto near = make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
+                return near;
+    }
+    if (auto cockpit = make_combat(2, 2, false, here, true))
+        return cockpit;
+    return make_chart(); // (a game without what the cockpit needs)
+}
+
 std::unique_ptr<ui::screen> campaign::make_chart() {
     auto systems = systems_in_file_order(world_);
     screens::environment env{world_, strings_};

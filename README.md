@@ -95,7 +95,8 @@ These replace the original's command-line switches and set-up.
 ### Saved games
 
 The games are saved and loaded with the original's file dialog (Alt-G and
-Alt-L in the cockpit, and the first menu's load entry). A name is saved in this
+Alt-L in the cockpit, and the first menu's load entry); a loaded game goes on in
+the cockpit, where it was saved. A name is saved in this
 game's own format (`.json`) unless it is typed with `.SAV`: then it is written
 in the original's format, which the original can load. Choosing a `.SAV` file
 in the save directory loads a saved game of the original. Both games read and

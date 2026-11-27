@@ -53,6 +53,8 @@ public:
     load(const vfs::vfs& files, const std::filesystem::path& save_dir);
 
     const content::font& font() const { return font_; }
+    /// The small lettering of the cockpit's messages.
+    const content::font& cockpit_font() const { return message_font_; }
     const content::string_table& strings() const { return strings_; }
     entt::registry& world() { return world_; }
     const entt::registry& world() const { return world_; }
@@ -83,6 +85,9 @@ public:
     std::unique_ptr<ui::screen> make_status_page();
     /// The star chart of the cluster (the ship's view of it).
     std::unique_ptr<ui::screen> make_chart();
+    /// Where a saved game goes on: the cockpit, where the ship was saved (near its system, with the ships in sight
+    /// there, or in open space).
+    std::unique_ptr<ui::screen> make_loaded_cockpit();
     /// The ship's translator with the race (null if the race has no talk in this cluster); `kind` is
     /// the system's record byte that picks the scene (1 a colony, 2 a home world).
     /// Speaks the dialogue of another cluster in the world already made (for tests that compare with the original's probe).
