@@ -394,8 +394,41 @@ bool deals_in_resources(const trade::price_row& p) {
 }
 } // namespace
 
+void original_trade_screen::keys_to_buttons() {
+    on_buttons_ = mark_by_keys_ = true;
+    keyed_ = false;
+    marked_ = 0;
+}
+
+void original_trade_screen::keys_to_lists() {
+    on_buttons_ = false;
+    keyed_ = true;
+    marked_ = -1;
+    right_ = false;
+    cursor_ = left_offset_; // (the top row shown of each list)
+    other_cursor_ = right_offset_;
+}
+
+int original_trade_screen::buttons_shown() const {
+    const bool resources_too = trade_page::trades_resources(session_.prices());
+    return viewing_ ? 3 : resources_ ? 4 : resources_too ? 6 : 5;
+}
+
+ui::screen_action original_trade_screen::at_buttons(ui::screen_context& ctx) {
+    using way = trade_page::way;
+    mark_by_keys_ = true;
+    for (const auto& [action, to] : {std::pair{"ui.up", way::up}, std::pair{"ui.down", way::down},
+                                     std::pair{"ui.right", way::right}, std::pair{"ui.left", way::left}})
+        if (ctx.input.pressed(action))
+            marked_ = trade_page::button_toward(page_->data().button_moves, buttons_shown(), std::max(marked_, 0), to);
+    if (ctx.input.pressed("trade.choose"))
+        return press(std::max(marked_, 0));
+    return ui::screen_action::none();
+}
+
 void original_trade_screen::open_values(bool of_resources) {
-    marked_ = -1; // (the view comes up with its first button marked)
+    before_view_ = std::max(marked_, 0);
+    marked_ = mark_by_keys_ ? 0 : -1; // (the view comes up with its first button marked)
     shown_ = known_ ? known_() : std::vector<known_race>{};
     std::erase_if(shown_, [&](const known_race& k) { return of_resources && !deals_in_resources(k.prices); });
     std::ranges::sort(shown_, {}, &known_race::row);
@@ -446,10 +479,7 @@ int original_trade_screen::resource_row_at(const std::vector<trade_page::place>&
 }
 
 int original_trade_screen::button_at(int x, int y) const {
-    const auto& buttons = page_->data().buttons;
-    const bool resources_too = trade_page::trades_resources(session_.prices());
-    const std::size_t shown = viewing_ ? 3 : resources_ ? 4 : resources_too ? 6 : 5;
-    return trade_page::button_hit(buttons, shown, x, y);
+    return trade_page::button_hit(page_->data().buttons, static_cast<std::size_t>(buttons_shown()), x, y);
 }
 
 ui::screen_action original_trade_screen::press(int button) {
@@ -459,8 +489,11 @@ ui::screen_action original_trade_screen::press(int button) {
             step_values(1);
         else if (button == 1)
             step_values(-1);
-        else if (button == 2)
+        else if (button == 2) {
             viewing_.reset();
+            if (mark_by_keys_)
+                marked_ = before_view_;
+        }
         return ui::screen_action::none();
     }
     const bool resources_too = trade_page::trades_resources(session_.prices());
@@ -474,8 +507,10 @@ ui::screen_action original_trade_screen::press(int button) {
             return ui::screen_action::none();
         }
     } else if (resources_too) {
-        if (button == 2) { // to the resources
+        if (button == 2) { // to the resources: the keys start at its lists
             resources_ = true;
+            if (mark_by_keys_)
+                keys_to_lists();
             return ui::screen_action::none();
         }
         if (button == 5)
@@ -551,7 +586,7 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
                          : resources_ ? resource_row_at(page_->data().right_resource_slots, px, py)
                                       : row_at(page_->data().right_slots, px, py);
     if (moved)
-        keyed_ = false;
+        keyed_ = mark_by_keys_ = false;
     // The button the pointer reaches stays marked until it reaches another, a scroll arrow or an entry of a list;
     // the entry last reached is marked again when no button is.
     if (!keyed_ && moved) {
@@ -564,11 +599,11 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
             on_arrow = on_arrow || (arrow.x0 < px && px < arrow.x1 && arrow.y0 < py && py < arrow.y1);
         }
         if (on >= 0)
-            marked_ = on;
+            marked_ = on, on_buttons_ = true;
         else if (on_left || on_right)
-            marked_ = -1, rest_left_ = on_left ? hover_left_ : -1, rest_right_ = on_left ? -1 : hover_right_;
+            marked_ = -1, on_buttons_ = false, rest_left_ = on_left ? hover_left_ : -1, rest_right_ = on_left ? -1 : hover_right_;
         else if (on_arrow)
-            marked_ = -1;
+            marked_ = -1, on_buttons_ = false;
     } else if (keyed_) {
         marked_ = -1;
     }
@@ -576,29 +611,61 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         box_alternate_ = !box_alternate_, box_wait_ = 13;
 
     if (viewing_) {
-        if (const int on = button_at(px, py); on >= 0) // (the view's button under the pointer is marked at once)
-            marked_ = on;
-        if (ctx.input.pressed("ui.back"))
+        if (!mark_by_keys_)
+            if (const int on = button_at(px, py); on >= 0) // (the view's button under the pointer is marked at once)
+                marked_ = on, on_buttons_ = true;
+        if (ctx.input.pressed("ui.back")) {
             viewing_.reset();
-        else if (ctx.input.pressed("ui.right") || ctx.input.pressed("ui.down"))
-            step_values(1);
-        else if (ctx.input.pressed("ui.left") || ctx.input.pressed("ui.up"))
-            step_values(-1);
-        else if (ctx.input.pressed("ui.select") && !keyed_) {
-            const int button = button_at(px, py);
-            if (button >= 0)
-                return press(button);
+            if (mark_by_keys_)
+                marked_ = before_view_;
+            return ui::screen_action::none();
         }
+        // (The view has no list: the keys are at its buttons.)
+        if (ctx.input.pressed("ui.up") || ctx.input.pressed("ui.down") || ctx.input.pressed("ui.left") ||
+            ctx.input.pressed("ui.right") || ctx.input.pressed("trade.choose")) {
+            on_buttons_ = true, keyed_ = false;
+            return at_buttons(ctx);
+        }
+        if (ctx.input.pressed("ui.select") && !ctx.input.pressed("trade.mode"))
+            if (const int button = button_at(px, py); button >= 0)
+                return press(button);
         return ui::screen_action::none();
     }
     if (ctx.input.pressed("ui.back"))
         return ui::screen_action::pop();
-    // The keys: left and right change list, up and down walk it.
+    if (ctx.input.pressed("trade.accept"))
+        return press(0);
+    if (ctx.input.pressed("trade.cancel"))
+        return press(1);
+    if (ctx.input.pressed("trade.mode")) { // (the space bar: from the lists to the buttons, and back)
+        if (on_buttons_)
+            keys_to_lists();
+        else
+            keys_to_buttons();
+        return ui::screen_action::none();
+    }
+    if (on_buttons_) {
+        if (ctx.input.pressed("ui.up") || ctx.input.pressed("ui.down") || ctx.input.pressed("ui.left") ||
+            ctx.input.pressed("ui.right") || ctx.input.pressed("trade.choose")) {
+            keyed_ = false;
+            return at_buttons(ctx);
+        }
+        if (!ctx.input.pressed("ui.select")) // (what is left is a click)
+            return ui::screen_action::none();
+        if (const int button = button_at(px, py); button >= 0)
+            return press(button);
+    }
+    // The keys at the lists: left and right change list (when both hold something), up and down walk it.
+    if ((ctx.input.pressed("ui.left") && right_) || (ctx.input.pressed("ui.right") && !right_)) {
+        if (!left.empty() && !right.empty())
+            right_ = !right_, std::swap(cursor_, other_cursor_);
+        keyed_ = true;
+    } else if (ctx.input.pressed("ui.left") || ctx.input.pressed("ui.right")) {
+        keyed_ = true;
+    }
     auto& items = right_ ? right : left;
-    if (ctx.input.pressed("ui.left"))
-        right_ = false, cursor_ = 0, keyed_ = true;
-    if (ctx.input.pressed("ui.right"))
-        right_ = true, cursor_ = 0, keyed_ = true;
+    if (ctx.input.pressed("trade.choose"))
+        keyed_ = true; // (a key chooses the entry under the keys' cursor, wherever the pointer rests)
     if (ctx.input.pressed("ui.up") && cursor_ > 0)
         walk_list(-1, static_cast<int>(items.size()));
     if (ctx.input.pressed("ui.down") && cursor_ + 1 < static_cast<int>(items.size()))
@@ -607,10 +674,6 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         cursor_ = std::clamp(cursor_, 0, static_cast<int>(items.size()) - 1);
     if (keyed_) // (the list follows the keys' cursor; the pointer scrolls it by its arrows)
         follow_cursor();
-    if (ctx.input.pressed("trade.accept"))
-        return press(0);
-    if (ctx.input.pressed("trade.cancel"))
-        return press(1);
 
     if (ctx.input.pressed("ui.select") && !resources_ && !keyed_ && page_->data().buttons.size() >= 10) {
         // The arrows at the ends of the scroll bars move a list one row.

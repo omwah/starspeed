@@ -38,6 +38,18 @@ public:
                 return static_cast<int>(i);
         return -1;
     }
+    /// A key's way between the buttons.
+    enum class way { up, down, right, left };
+    /// The button an arrow moves the mark to from `from` on a page of `shown` buttons (2 to 6); `from` where the table
+    /// says nothing.
+    static int button_toward(const std::vector<std::uint8_t>& moves, int shown, int from, way to) {
+        if (shown < 2 || shown > 6 || from < 0 || from >= shown)
+            return from;
+        const auto at = static_cast<std::size_t>(((shown - 2) * 6 + from) * 4 + static_cast<int>(to));
+        if (at >= moves.size() || moves[at] == 0 || moves[at] > shown)
+            return from;
+        return moves[at] - 1;
+    }
     /// Whether the race buys or sells any resource (the page then has its resources view).
     static bool trades_resources(const trade::price_row& prices) {
         for (int i = trade::first_resource; i < trade::item_count; ++i)
@@ -63,6 +75,7 @@ public:
         std::vector<cut> item_cuts;    ///< where each picture is cut from the sheet
         std::vector<int> item_picture; ///< which picture each item has
         std::vector<button> buttons;
+        std::vector<std::uint8_t> button_moves; ///< where the arrows move the mark (see button_toward)
         std::vector<button> resource_hits;   ///< the resources page's 14 click areas: six for its buttons, then the four rows of each list
         std::vector<cut> left_slots, right_slots; ///< the lists' rows (corners)
         std::vector<place> offer_slots, request_slots;
@@ -121,9 +134,9 @@ private:
 };
 
 /// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
-/// table, a button to settle, clear or leave) or with the keys (the arrows pick an item, select puts it on
-/// the table; accept, cancel and back do what the buttons do). The engine-room and value views of the
-/// original are not here.
+/// table, a button to press it) or with the keys. The arrows walk the lists and select puts the item on the
+/// table; the space bar moves the keys to the buttons, where the arrows move the mark, select presses the
+/// marked button and the space bar goes back to the lists. Accept, cancel and back are shortcuts for buttons.
 class original_trade_screen final : public ui::screen {
 public:
     /// A race the ship has traded with, for the values view's "next" and "previous".
@@ -147,6 +160,12 @@ private:
     int button_at(int x, int y) const;
     int resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
     ui::screen_action press(int button);
+    int buttons_shown() const; ///< how many buttons the page has up
+    /// The keys go to the buttons, the first of them marked; or to the lists, at the top of the left one.
+    void keys_to_buttons();
+    void keys_to_lists();
+    /// What the keys do while they are at the buttons.
+    ui::screen_action at_buttons(ui::screen_context& ctx);
 
     std::shared_ptr<const trade_page> page_;
     std::string race_;
@@ -167,6 +186,10 @@ private:
     void follow_cursor();
     bool right_ = false, keyed_ = false, resources_ = false;
     int cursor_ = 0, left_offset_ = 0, right_offset_ = 0;
+    int other_cursor_ = 0;      ///< the cursor of the list the keys are not on
+    bool on_buttons_ = false;   ///< the keys are at the buttons
+    bool mark_by_keys_ = false; ///< the keys placed the mark: a resting pointer does not take it
+    int before_view_ = 0;       ///< the button marked when the values view came up
     int hover_left_ = -1, hover_right_ = -1;
     int rest_left_ = 0, rest_right_ = -1; ///< the entry marked: the one the pointer was last on (at first the top of the left list)
     int marked_ = -1;            ///< the button marked: the one the pointer was last on

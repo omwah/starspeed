@@ -42,6 +42,8 @@ on the same screens.
 | `chart.alt` | `key:left_alt`, `key:right_alt` | Chart over a fight: hold with the drive key for the emergency spindrive |
 | `trade.accept` | `key:a`, `pad:north` | Trading: settle the deal |
 | `trade.cancel` | `key:c`, `pad:west` | Trading: clear the table |
+| `trade.choose` | `key:return`, `pad:south` | Trading: choose the marked entry or button with the keys |
+| `trade.mode` | `key:space`, `pad:left_shoulder` | Trading: move the keys between the lists and the buttons |
 | `trade.category` | `key:tab`, `pad:right_shoulder` | Trading: switch component and resource lists |
 | `flight.pitch_up` | `key:up`, `key:keypad_8` | Fight: nose up (the ship, or the craft or turret looked from) |
 | `flight.pitch_down` | `key:down`, `key:keypad_2` | Fight: nose down |

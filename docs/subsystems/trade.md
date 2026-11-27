@@ -54,9 +54,11 @@ player's side.
 Trading is reached from a conversation, when the race offers it. The page is the original's: the player's
 items and the race's in two lists, the table between them with the value bar, and the buttons (accept,
 cancel, the engine room, the values view, exit), played with the pointer as in the original, with a caption
-for what the pointer is over. The keys of [controls](../controls.md) also work: `A` settles the deal, `C`
-clears the table, Tab switches between components and resources, and the arrow keys walk the lists (the
-original's arrow keys move between the buttons instead). Some talks trade at special prices or draw the
+for what the pointer is over. With the keys it also works as in the original: the arrows walk the lists and
+select puts the entry on the table; the space bar moves the keys to the buttons, where the arrows move the
+mark and select presses the marked button, and the space bar goes back to the lists. In the values view the
+keys are always at its buttons. The [controls](../controls.md) add shortcuts: `A` settles the deal, `C`
+clears the table and Escape leaves. Some talks trade at special prices or draw the
 race's prices afresh.
 
 ## Verification

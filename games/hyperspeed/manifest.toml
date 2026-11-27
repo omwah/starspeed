@@ -657,6 +657,13 @@ offset = 0x72AE
 count = 1
 stride = 0xF8
 
+# Which button each arrow moves the mark to: for pages of 2 to 6 buttons, six rows of up, down, right, left (the number plus one).
+[[blob_table]]
+id = "trade.ui.button_moves"
+offset = 0x77C2
+count = 1
+stride = 0x78
+
 [[blob_table]]
 id = "trade.ui.buttons"
 offset = 0x73BE

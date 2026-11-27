@@ -7,7 +7,8 @@
 namespace starspeed::games::ui {
 
 const std::vector<binding_entry>& binding_table() {
-    // Where an action is used: the fight (1), the menus and the trading screens (2), or both.
+    // Where an action is used: the fight (1), the menus and the trading screens (2), or both; the trading page's own
+    // reading of the menu keys (8), which tells a key from a click and the space bar from the other choosing keys.
     static const std::vector<binding_entry> table{
         {"ui.up", {"key:up", "pad:dpad_up"}, "Menus: move up", 2},
         {"ui.down", {"key:down", "pad:dpad_down"}, "Menus: move down", 2},
@@ -31,6 +32,8 @@ const std::vector<binding_entry>& binding_table() {
         {"chart.alt", {"key:left_alt", "key:right_alt"}, "Chart over a fight: hold with the drive key for the emergency spindrive", 4},
         {"trade.accept", {"key:a", "pad:north"}, "Trading: settle the deal", 2},
         {"trade.cancel", {"key:c", "pad:west"}, "Trading: clear the table", 2},
+        {"trade.choose", {"key:return", "pad:south"}, "Trading: choose the marked entry or button with the keys", 8},
+        {"trade.mode", {"key:space", "pad:left_shoulder"}, "Trading: move the keys between the lists and the buttons", 8},
         {"trade.category", {"key:tab", "pad:right_shoulder"}, "Trading: switch component and resource lists", 2},
         {"flight.pitch_up", {"key:up", "key:keypad_8"}, "Fight: nose up (the ship, or the craft or turret looked from)", 1},
         {"flight.pitch_down", {"key:down", "key:keypad_2"}, "Fight: nose down", 1},
