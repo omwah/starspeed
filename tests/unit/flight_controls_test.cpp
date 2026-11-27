@@ -151,6 +151,13 @@ TEST(flight_controls, a_frame_turns_no_further_than_its_share_of_the_limit) {
     EXPECT_EQ(rates.roll, 25);
 }
 
+TEST(flight_controls, a_frames_own_turn_is_only_held_to_the_most_a_frame_may_have) {
+    const auto rates = flight::frame_turn({1 << 30, -0x1000, -(1 << 30)}, 0x2000);
+    EXPECT_EQ(rates.yaw, 0x2000);
+    EXPECT_EQ(rates.pitch, static_cast<std::uint16_t>(-0x1000));
+    EXPECT_EQ(rates.roll, static_cast<std::uint16_t>(-0x2000));
+}
+
 TEST(flight_controls, a_layer_is_found_by_its_name) {
     ASSERT_FALSE(controls::flight_layers().empty());
     EXPECT_EQ(controls::flight_layers().front().name, "original");

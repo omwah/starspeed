@@ -47,6 +47,9 @@ asked_turn original_asks(int dx, int dy, bool roll, bool airplane, const asked_t
 /// no more than the frame's share. `most` is the control layer's to say (the original's: what the thing flown can turn).
 turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int per_second);
 
+/// What a frame turns when `asked` is the frame's own turn: each of the three held to `most` either way.
+turn_rates frame_turn(const asked_turn& asked, std::uint16_t most);
+
 /// A frame's turns for a mouse that has moved `dx`, `dy` since the last: each step (to 127 either way) asks
 /// for 0x100 of turn, held to `most` (what the thing flown can turn in a second); the frame gets one of the
 /// `per_second` shares of that. Sideways motion yaws, or rolls with `roll`; `airplane` turns up and down round. What `keys`

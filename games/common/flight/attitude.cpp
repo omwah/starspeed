@@ -164,6 +164,10 @@ turn_rates limit_turn(const asked_turn& asked, std::uint16_t most, int per_secon
     return rates;
 }
 
+turn_rates frame_turn(const asked_turn& asked, std::uint16_t most) {
+    return limit_turn(asked, most, 1);
+}
+
 turn_rates mouse_turns(int dx, int dy, std::uint16_t most, int per_second, bool roll, bool airplane,
                        const asked_turn& keys, const asked_turn& stick) {
     return limit_turn(original_asks(dx, dy, roll, airplane, keys, stick), most, per_second);

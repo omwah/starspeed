@@ -260,11 +260,16 @@ void combat_screen::steer() {
     const auto asked = controls_->take_turn(now);
     if (world_.held)
         return; // (a beam holds what is flown as it is)
-    const int craft = world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate;
+    auto& look = world_.viewpoint != 0 ? missile_attitude_ : attitude_;
+    if (controls_->basis() == controls::turn_basis::whole_frame) {
+        constexpr std::uint16_t most_a_frame = 0x2000; // (45 degrees)
+        turn_flown(look, flight::frame_turn(asked, most_a_frame));
+        return;
+    }
     // (A turn is a signed 16-bit number: half a turn a second is as much as it can say.)
-    const auto most = static_cast<std::uint16_t>(std::clamp(controls_->turn_limit(craft, now), 0, 0x7FFF));
-    turn_flown(world_.viewpoint != 0 ? missile_attitude_ : attitude_,
-               flight::limit_turn(asked, most, timing.rate)); // (the limit is by the second: a frame has its share)
+    const auto most =
+        static_cast<std::uint16_t>(std::clamp(controls_->turn_limit(now.craft_turn, now), 0, 0x7FFF));
+    turn_flown(look, flight::limit_turn(asked, most, timing.rate)); // (the limit is by the second: a frame has its share)
 }
 
 void combat_screen::step_detail() {

@@ -41,6 +41,14 @@ struct throttle_orders {
 struct flight_situation {
     int viewpoint = 0;     ///< what is flown or looked from: 0 the ship, 1 its turret, higher a craft
     bool airplane = false; ///< the player has chosen airplane control (up and down the other way round)
+    int craft_turn = 0;    ///< what is flown can turn this much a second in the original (65536 to a full turn)
+    bool held = false;     ///< a beam holds what is flown: the turn asked for in this frame is not made
+};
+
+/// What a layer's `take_turn` answers with.
+enum class turn_basis : std::uint8_t {
+    share_of_second, ///< what is asked for: the frame turns no further than its share of `turn_limit`
+    whole_frame      ///< the frame's own turn, which the fight holds only to an eighth of a full turn
 };
 
 /// A control layer. The fight asks it, in this order, `orders` in each tick in which it takes orders, `fly` in each
@@ -51,11 +59,13 @@ public:
     virtual flight_orders orders(const input::input_state& in, const flight_situation& now) = 0;
     /// Gathers the steering asked for until the next frame, and says what the throttle should do now.
     virtual throttle_orders fly(const input::input_state& in, const flight_situation& now) = 0;
-    /// The turn asked for since the last frame (before any limit), which is then forgotten.
+    /// The turn asked for since the last frame (before any limit; see `basis`), which is then forgotten.
     virtual flight::asked_turn take_turn(const flight_situation& now) = 0;
     /// The most that what is flown may turn in a second (65536 to a full turn), where `craft` is what it can turn in
     /// the original. A layer may let it turn faster or slower, up to half a turn a second; the original's keeps to it.
     virtual int turn_limit(int craft, const flight_situation&) const { return craft; }
+    /// With `whole_frame` the layer limits the turns itself, and `turn_limit` is not asked.
+    virtual turn_basis basis() const { return turn_basis::share_of_second; }
 };
 
 using flight_controls_factory = std::function<std::unique_ptr<flight_controls>()>;

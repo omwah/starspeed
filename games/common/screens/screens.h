@@ -713,7 +713,8 @@ private:
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
     controls::flight_situation situation() const {
-        return {world_.viewpoint, assets_.airplane_control && *assets_.airplane_control};
+        return {world_.viewpoint, assets_.airplane_control && *assets_.airplane_control,
+                world_.objects[static_cast<std::size_t>(world_.viewpoint)].turn_rate, world_.held};
     }
     void choose_next_target();
     std::string target_text() const;
