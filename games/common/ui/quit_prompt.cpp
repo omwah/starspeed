@@ -38,15 +38,16 @@ screen_action quit_prompt::update(screen_context& ctx) {
 
 void quit_prompt::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
-    constexpr std::string_view question = "QUIT THE GAME? (Y/N)";
-    const int width = r.text_width(ctx.font, question);
+    constexpr std::string_view question = "QUIT THE GAME?  Y/N";
+    const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
+    const int width = r.text_width(font, question);
     const render::rect box{(320 - width) / 2 - 8, 88, width + 16, ctx.line_height + 12};
     const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
     r.fill_rect({}, {dark, render::color_op::replace}, box);
     draw_frame(r, {}, box, light);
     render::text_style style;
     style.fg = light;
-    r.draw_text({}, ctx.font, style, (320 - width) / 2, box.y + 7, question, render::clip_all);
+    r.draw_text({}, font, style, (320 - width) / 2, box.y + 7, question, render::clip_all);
 }
 
 screen_action ask_to_quit(bool captures_mouse) {

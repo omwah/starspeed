@@ -4,8 +4,9 @@
 
 namespace starspeed::games {
 
-session::session(content::font font, input::bindings bindings)
-    : font_(std::move(font)), bindings_(std::move(bindings)), state_(bindings_) {
+session::session(content::font font, input::bindings bindings, content::font cockpit_font)
+    : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)), bindings_(std::move(bindings)),
+      state_(bindings_) {
     ui::install_ui_palette(renderer_);
 }
 
@@ -64,6 +65,7 @@ bool session::tick() {
         return true;
     }
     ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     const bool running = stack_.update(ctx);
     state_.end_tick();
@@ -72,6 +74,7 @@ bool session::tick() {
 
 const content::image& session::draw() {
     ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     stack_.draw(ctx);
     return renderer_.screen_image();

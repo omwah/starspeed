@@ -15,7 +15,8 @@ namespace starspeed::games {
 /// directly.
 class session {
 public:
-    session(content::font font, input::bindings bindings);
+    /// `cockpit_font` is the small lettering of the cockpit's messages (empty: `font` serves).
+    session(content::font font, input::bindings bindings, content::font cockpit_font = {});
 
     ui::screen_stack& screens() { return stack_; }
     render::indexed_renderer& renderer() { return renderer_; }
@@ -45,6 +46,7 @@ public:
 
 private:
     content::font font_;
+    content::font cockpit_font_;
     input::bindings bindings_;
     input::input_state state_;
     ui::theme theme_;

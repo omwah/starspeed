@@ -22,6 +22,7 @@ struct screen_context {
     const theme& colors;
     int line_height = 9;
     audio::sound_driver* sound = nullptr; ///< where a screen starts sounds (null: none)
+    const content::font* cockpit_font = nullptr; ///< the small lettering of the cockpit's messages (null: `font`)
 
     /// Starts sound effect `n` of the original, if there is a driver.
     void play(int n) const {

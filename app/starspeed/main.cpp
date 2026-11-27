@@ -255,7 +255,8 @@ int main(int argc, char** argv) {
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
-    games::session session(hyper ? hyper->font() : game->font(), std::move(bindings));
+    games::session session(hyper ? hyper->font() : game->font(), std::move(bindings),
+                           hyper ? hyper->engine()->cockpit_font() : game->cockpit_font());
     session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
     if (hyper && o.fight_race == 0 && o.import_sav.empty() && !o.ending)
         if (auto menu = hyper->make_options_menu()) // (the menu the credits lead to, also with no intro)
