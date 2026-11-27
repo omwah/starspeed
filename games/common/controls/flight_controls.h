@@ -72,6 +72,9 @@ public:
     virtual int turn_limit(int craft, const flight_situation&) const { return craft; }
     /// With `whole_frame` the layer limits the turns itself, and `turn_limit` is not asked.
     virtual turn_basis basis() const { return turn_basis::share_of_second; }
+    /// With this, going between the ship and its turret leaves each looking as it was: the turret is found aiming
+    /// as it was left (without it, straight ahead), and a turn asked for and not yet made is forgotten.
+    virtual bool keeps_aim() const { return false; }
 };
 
 using flight_controls_factory = std::function<std::unique_ptr<flight_controls>()>;

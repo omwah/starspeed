@@ -286,6 +286,8 @@ void combat_screen::go_to_origin() {
     flown.x = flown.y = flown.z = 0;
     flown.heading = flown.pitch = flown.roll = 0;
     flown.speed = 0;
+    if (world_.viewpoint == 1)
+        turret_aim_.reset();
     auto& look = world_.viewpoint != 0 ? missile_attitude_ : attitude_;
     look = {};
     look.orientation = flight::matrix_from_angles(*assets_.math, 0, 0, 0);
@@ -1235,6 +1237,12 @@ void combat_screen::fly_missile(int index) {
     // The controls and the view go to the missile, which keeps the heading it was launched with
     // and goes on at its own speed.
     auto& m = world_.objects[static_cast<std::size_t>(index)];
+    leave_turret();
+    if (index == 1 && controls_->keeps_aim()) {
+        controls_->take_turn(situation()); // (what was asked of the ship stays unmade)
+        if (turret_aim_)
+            m.heading = turret_aim_->heading, m.pitch = turret_aim_->pitch, m.roll = turret_aim_->roll;
+    }
     world_.viewpoint = index;
     world_.bounce.frames = 0;
     system_name_clock_ = 0; // (a change of view takes the name down)
@@ -1251,6 +1259,7 @@ void combat_screen::fly_missile(int index) {
 
 void combat_screen::leave_missile(bool heard) {
     // Back to the ship, whose throttle is where its speed is.
+    leave_turret();
     world_.viewpoint = 0;
     world_.bounce.frames = 0;
     system_name_clock_ = 0;
@@ -1259,6 +1268,14 @@ void combat_screen::leave_missile(bool heard) {
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     if (heard)
         view_sound();
+}
+
+void combat_screen::leave_turret() {
+    if (world_.viewpoint != 1)
+        return;
+    turret_aim_ = missile_attitude_;
+    if (controls_->keeps_aim())
+        controls_->take_turn(situation()); // (what was asked of the turret does not go to the next view)
 }
 
 void combat_screen::next_view() {

@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -205,6 +206,39 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
         next_frame();
     }
     EXPECT_EQ(fight->world().objects[0].heading, course);
+    session.feed({starspeed::input::input_event::kind::button, "key:right", false, 0, 0});
+    next_frame();
+    next_frame();
+
+    // The turret is left aiming as it is: mouse movement not yet turned into a turn does not go to the ship, and
+    // the turret is found aiming the same way however the ship has turned meanwhile.
+    const auto aim = [&] {
+        const auto& turret = fight->world().objects[1];
+        return std::array{turret.heading, turret.pitch, turret.roll};
+    };
+    const auto left_at = aim();
+    ASSERT_NE(left_at[0], course);
+    session.feed({starspeed::input::input_event::kind::pointer, {}, false, 300, 100});
+    session.tap("key:space"); // (no craft is out: back to the ship)
+    ASSERT_EQ(fight->world().viewpoint, 0);
+    next_frame();
+    next_frame();
+    EXPECT_EQ(fight->world().objects[0].heading, course);
+    session.feed({starspeed::input::input_event::kind::button, "key:right", true, 0, 0});
+    for (int i = 0; i < 4; ++i)
+        next_frame();
+    session.feed({starspeed::input::input_event::kind::button, "key:right", false, 0, 0});
+    next_frame();
+    next_frame();
+    const auto new_course = fight->world().objects[0].heading;
+    ASSERT_NE(new_course, course);
+    session.tap("key:space");
+    ASSERT_EQ(fight->world().viewpoint, 1);
+    EXPECT_EQ(aim(), left_at);
+    next_frame();
+    next_frame();
+    EXPECT_EQ(aim(), left_at);
+    EXPECT_EQ(fight->world().objects[0].heading, new_course);
 }
 
 TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {

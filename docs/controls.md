@@ -1,8 +1,8 @@
 Keys and buttons are bound to actions, which can be changed in the settings file (`[bindings]`). What the actions do
 in a fight is up to its control layer, chosen with `[controls] flight = "..."` or `--flight-controls`:
 `original`, which behaves as the games did and is used unless another is chosen, or `quick`, with the same keys,
-where what is flown turns up to 3.75 times as fast and `[controls] mouse_speed` (0.25 to 4) scales the mouse (see
-[flight](subsystems/flight.md#control-layers)).
+where what is flown turns up to 3.75 times as fast, the blaster turret keeps its aim while the ship is flown and
+`[controls] mouse_speed` (0.25 to 4) scales the mouse (see [flight](subsystems/flight.md#control-layers)).
 `starspeed --controls` prints this table from the program itself.
 
 The "Settings" line of the first menu (and of the Pause menu) changes the control layer, the mouse speed, airplane

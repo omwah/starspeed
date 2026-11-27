@@ -65,7 +65,10 @@ What the player wants and what the fight allows are kept apart (`games/common/co
   the thing's turn of a second (ship 42 degrees a second, turret 337, flown craft 253; the original's 11, 90 and 67).
   A pixel of the mouse is `0x40` of turn times `mouse_speed`; movement beyond a frame's most is dropped, so the
   turning stops when the mouse does. A held key and a joystick pushed
-  all the way turn at the most. From the turret the ship holds its course, as under the original's.
+  all the way turn at the most. From the turret the ship holds its course, as under the original's. Unlike the
+  original's, it keeps each view's aim (`keeps_aim`): the turret is found aiming as it was left, in the same
+  direction in space however the ship has turned meanwhile (the original's starts straight ahead each time), and a
+  turn asked for and not yet made when the view changes between ship and turret is forgotten.
 
 Another layer implements the interface and is added to the list in `catalog.cpp`; `tests/assets/flight_controls_slice_test.cpp`
 has a small one. The chart, the trading page and the other screens still read their input themselves.

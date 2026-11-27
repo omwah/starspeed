@@ -633,6 +633,8 @@ private:
     void draw_missile_gauges();
     void fly_missile(int index);
     void leave_missile(bool heard = true);
+    /// Notes where the turret aims, as the view goes from it.
+    void leave_turret();
     void next_view();
     void fire_turret();
     /// The ship's top speed follows what the engines give.
@@ -699,6 +701,7 @@ private:
     /// Rounds left of each launchable weapon (stand-ins: the original takes them from the ship's
     /// stores) and the tick the last was launched.
     flight::attitude missile_attitude_; ///< where the missile being flown points
+    std::optional<flight::attitude> turret_aim_; ///< how the turret aimed when it was last looked from
     flight::throttle missile_throttle_;
     flight::starfield missile_stars_;   ///< the stars across the missile's wide view
     std::vector<std::uint8_t> missile_panel_;

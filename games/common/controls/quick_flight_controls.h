@@ -11,7 +11,7 @@ namespace starspeed::games::controls {
 /// Each pixel of the mouse's movement is 0x40 of turn (65536 to a full turn) times the mouse speed; movement beyond
 /// a frame's most is dropped, so the turning stops when the mouse does. A held steering key turns as fast as can
 /// be in every frame, as does a joystick pushed all the way. As in the original, steering turns only what is looked
-/// from: in the turret the ship holds its course.
+/// from: in the turret the ship holds its course, and the turret keeps its aim while the ship is flown.
 class quick_flight_controls final : public flight_controls {
 public:
     /// `tuning` is read as the fight goes on (null: the usual values).
@@ -21,6 +21,7 @@ public:
     throttle_orders fly(const input::input_state& in, const flight_situation& now) override;
     flight::asked_turn take_turn(const flight_situation& now) override;
     turn_basis basis() const override { return turn_basis::whole_frame; }
+    bool keeps_aim() const override { return true; }
 
 private:
     std::shared_ptr<const flight_tuning> tuning_;
