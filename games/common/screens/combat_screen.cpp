@@ -625,6 +625,8 @@ screen_action combat_screen::update(screen_context& ctx) {
     take_stars();
     if (back_from_room_) {
         back_from_room_ = false;
+        // The view is set up afresh, with stars of its own.
+        stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
         ctx.play(0);
         view_sound();
     }
