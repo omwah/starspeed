@@ -5,21 +5,29 @@ where what is flown turns up to 3.75 times as fast and `[controls] mouse_speed` 
 [flight](subsystems/flight.md#control-layers)).
 `starspeed --controls` prints this table from the program itself.
 
+The "Settings" line of the first menu (and of the Pause menu) changes the control layer, the mouse speed, airplane
+control and the bindings while the program runs, with sound and display settings; what it changes is kept in the
+settings file (see the [README](../README.md)).
+
 Codes are `key:<name>`, `mouse:left` or `mouse:right`, and `pad:<button>` for a gamepad's buttons: `south`, `east`,
 `west` and `north` (the four face buttons, by where they are), `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`,
 `left_shoulder`, `right_shoulder`, `left_stick`, `right_stick`, `back`, `start` and `guide`. Besides the buttons, a
 gamepad's left stick works as the original's joystick: in a fight it steers (see [flight](subsystems/flight.md)),
 and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens. The
-window holds it in the cockpit, the chart and the status page; in a fight, where Escape has no other use, Escape
-lets it go, and a click takes it back. The menus and the file dialog leave the mouse free: the pointer chooses the
-line it is over, and a click takes it.
+window holds it in the cockpit, the chart and the status page. The menus (the Pause menu among them) and the file
+dialog leave the mouse free: the pointer chooses the line it is over, and a click takes it. Where Escape has no
+use (a cockpit that is taking no orders, as while the ship comes out of the drive), it lets the mouse go, and a
+click takes it back.
 Alt-D steps the graphics detail down (after the least, the most). With Full everything is drawn. With Still Target
 the picture of the chosen target stands still, seen from one side, instead of turning. With Simple Ships the ships
 are also drawn in their simpler shapes (where they have one) at every distance.
+
 In a cockpit that is taking orders, Escape (without Shift) or the gamepad's Start button opens the Pause menu:
 Resume, Save game and Load game (not in battle), Settings, Main menu (what is not saved is lost: it asks first) and
 Quit game; in a practice fight, Resume, Leave practice, Settings and Quit game. Escape, the right mouse button or a
-pad's east button resumes. The mouse is free while paused.
+pad's east button resumes. Nothing in the cockpit goes on while it is up; what is changed in its Settings holds
+as soon as the fight goes on.
+
 Alt-Q asks, from any screen, whether to end the game, and so does backing out of the first menu or choosing to
 quit there: Y (or a gamepad's south button) ends it, any other key goes back. (The window's close button ends it
 at once.) Alt-V turns the sound off and on. These two key combinations are not among the actions below and

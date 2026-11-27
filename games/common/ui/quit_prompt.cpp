@@ -1,5 +1,6 @@
 #include "games/common/ui/quit_prompt.h"
 
+#include <algorithm>
 #include <string_view>
 
 namespace starspeed::games::ui {
@@ -18,6 +19,23 @@ render::color_index extreme(const content::palette& p, bool brightest) {
             best = i, best_light = light;
     }
     return static_cast<render::color_index>(best);
+}
+
+// The first row and the row past the last that the letters of `text` mark, from where the text is drawn.
+std::pair<int, int> inked_rows(const content::font& font, std::string_view text) {
+    int first = font.rows(), past = 0;
+    for (const char ch : text) {
+        if (!font.has(static_cast<unsigned char>(ch)))
+            continue;
+        const auto& glyph = font.glyphs[static_cast<std::size_t>(static_cast<unsigned char>(ch) - font.first_char)];
+        for (std::size_t i = 0; i < glyph.size(); ++i)
+            if (glyph[i] != 0) {
+                const int row = static_cast<int>(i) / font.row_bytes;
+                first = std::min(first, row);
+                past = std::max(past, row + 1);
+            }
+    }
+    return first < past ? std::pair{first, past} : std::pair{0, font.rows()};
 }
 
 } // namespace
@@ -39,17 +57,24 @@ screen_action confirm_prompt::update(screen_context& ctx) {
 void confirm_prompt::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
-    const int width = std::max(r.text_width(font, question_), r.text_width(font, below_));
-    const int lines = below_.empty() ? 1 : 2;
-    const render::rect box{(320 - width) / 2 - 8, 88, width + 16, lines * ctx.line_height + 12};
+    // As much room on each side of the letters: what they mark, not the spacing after the last or rows left blank.
+    const auto inked = [&](const std::string& line) { return r.text_width(font, line) - font.spacing; };
+    const int width = std::max(inked(question_), below_.empty() ? 0 : inked(below_));
+    const int top = inked_rows(font, question_).first;
+    const int bottom = below_.empty() ? inked_rows(font, question_).second
+                                      : ctx.line_height + inked_rows(font, below_).second;
+    constexpr int margin = 7; // (the frame's line and six clear)
+    const int height = bottom - top + 2 * margin;
+    const render::rect box{(320 - width) / 2 - 8, 100 - height / 2, width + 16, height};
     const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
     r.fill_rect({}, {dark, render::color_op::replace}, box);
     draw_frame(r, {}, box, light);
     render::text_style style;
     style.fg = light;
-    int y = box.y + 7;
+    int y = box.y + margin - top;
     for (const auto* line : {&question_, &below_}) {
-        r.draw_text({}, font, style, (320 - r.text_width(font, *line)) / 2, y, *line, render::clip_all);
+        if (!line->empty())
+            r.draw_text({}, font, style, box.x + (box.w - inked(*line)) / 2, y, *line, render::clip_all);
         y += ctx.line_height;
     }
 }

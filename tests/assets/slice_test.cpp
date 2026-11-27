@@ -2833,7 +2833,8 @@ TEST(lightspeed_slice, alt_q_asks_whether_to_end_the_game) {
     files.mount("game", std::move(*src));
     auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_quit_slice_test");
     ASSERT_TRUE(game) << game.error().message;
-    games::session session(game.value()->font(), games::ui::default_bindings());
+    games::session session(game.value()->font(), games::ui::default_bindings(),
+                           game.value()->cockpit_font());
     session.screens().push(game.value()->make_title_screen());
     session.screens().push(game.value()->make_combat(2, 2));
     auto* fight = session.screens().top();
@@ -2849,7 +2850,30 @@ TEST(lightspeed_slice, alt_q_asks_whether_to_end_the_game) {
     ASSERT_TRUE(feed("key:q", true));
     EXPECT_NE(session.screens().top(), fight);
     EXPECT_TRUE(session.captures_mouse());
-    session.draw();
+    shot(session, "quit_prompt");
+    // The question has as many clear rows below its letters as above them.
+    {
+        const auto& picture = session.draw();
+        const auto lit = [&](int x, int y) { return picture.pixels[static_cast<std::size_t>(y * picture.width + x)]; };
+        // (The box's middle columns: one colour across a row of its frame, another across a clear row inside.)
+        const auto across = [&](int y) -> int {
+            for (int x = 121; x < 200; ++x)
+                if (lit(x, y) != lit(120, y))
+                    return -1;
+            return lit(120, y);
+        };
+        int top = 60;
+        while (top < 120 && !(across(top) >= 0 && across(top + 1) >= 0 && across(top + 1) != across(top)))
+            ++top;
+        const int frame = across(top), ground = across(top + 1);
+        std::vector<int> inked;
+        int bottom = top + 1;
+        for (; bottom < 140 && across(bottom) != frame; ++bottom)
+            if (across(bottom) != ground)
+                inked.push_back(bottom);
+        ASSERT_FALSE(inked.empty());
+        EXPECT_EQ(inked.front() - top, bottom - inked.back());
+    }
     ASSERT_TRUE(feed("key:q", false));
     ASSERT_TRUE(feed("key:left_alt", false));
     EXPECT_NE(session.screens().top(), fight) << "the question stays until it is answered";

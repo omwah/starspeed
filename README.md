@@ -103,6 +103,9 @@ so. What Alt-A, Alt-D and Alt-V change is written back
 into the file (made if there is none); only the changed lines are rewritten, and a file that does not parse is left
 alone.
 
+Escape in a cockpit (without Shift, which is the escape pod's), or a gamepad's Start button, pauses: resume, save,
+load, settings, back to the first menu or quit; in a practice fight, resume, leave, settings or quit.
+
 ### Saved games
 
 The games are saved and loaded with the original's file dialog (Alt-G and
