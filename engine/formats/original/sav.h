@@ -33,7 +33,7 @@ struct original_save {
         current_system,   ///< 1: the index of the system the ship is at
         destination,      ///< 1: the index of the system it is going to
         fuel,             ///< 2: fuel in the tanks (500 is full)
-        engine_class,     ///< 2: 3 for a new ship
+        engine_class,     ///< 2: the mining pods carried (3 for a new ship)
         score,            ///< 4: the player's score
         score_pending,    ///< 2: score gained and not yet added in
         stage,            ///< 2

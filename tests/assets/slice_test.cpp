@@ -1496,6 +1496,8 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put] = 0x2C, file[file.size() - put + 1] = 0x01; // 300
         if (f == F::missiles)
             file[file.size() - put] = 4;
+        if (f == F::engine_class)
+            file[file.size() - put] = 7;              // mining pods
         if (f == F::current_system)
             file[file.size() - put] = 2;
         if (f == F::race_records)
@@ -1534,6 +1536,18 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     const auto& cargo = game.value()->world().get<games::trade::ship_cargo>(player);
     EXPECT_EQ(cargo.fuel, 300);
     EXPECT_EQ(cargo.missiles, 4);
+    EXPECT_EQ(game.value()->world().get<games::survey::mining_hold>(player).pods, 7);
+    {   // The pods go out as the ship holds them now.
+        game.value()->world().get<games::survey::mining_hold>(player).pods = 5;
+        const fs::path out = save_dir / "PODS.SAV";
+        ASSERT_TRUE(game.value()->export_original_save(out));
+        std::ifstream written(out, std::ios::binary);
+        const std::vector<std::uint8_t> data((std::istreambuf_iterator<char>(written)), std::istreambuf_iterator<char>());
+        auto read = formats::parse_sav(data);
+        ASSERT_TRUE(read);
+        EXPECT_EQ(read->word(F::engine_class), 5);
+        game.value()->world().get<games::survey::mining_hold>(player).pods = 7;
+    }
     {   // The ending reckons with what the saved game holds.
         auto ending = game.value()->make_ending();
         ASSERT_NE(ending, nullptr);

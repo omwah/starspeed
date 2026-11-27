@@ -153,7 +153,7 @@ constexpr loose_field loose_fields[] = {
 /// (`sav.<block>.<byte>`) and written out again.
 std::vector<std::size_t> kept_blocks(std::uint16_t version) {
     using F = formats::original_save;
-    std::vector<std::size_t> kept = {F::engine_class, F::unknown_d, F::unknown_g, F::triple,  F::words_14,
+    std::vector<std::size_t> kept = {F::unknown_d, F::unknown_g, F::triple,  F::words_14,
                                      F::kind_group,   F::hold_a,    F::hold_b,    F::hold_c,  F::hold_d,
                                      F::hold_e,       F::long_b,    F::long_d,    F::word_e,  F::long_f,
                                      F::word_g};
@@ -240,7 +240,8 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             for (const auto w : words)
                 formats::set_sav_word(saved, f, k++, w);
         };
-        put(F::engine_class, {3});
+        const auto* hold = world_.try_get<survey::mining_hold>(player);
+        put(F::engine_class, {static_cast<std::uint16_t>(hold ? hold->pods : survey::starting_pods)}); // (mining pods)
         put(F::stage, {16});
         put(F::unknown_e, {2});
         put(F::unknown_f, {3});
@@ -346,6 +347,9 @@ campaign::import_original_save(const std::filesystem::path& file) {
     for (std::size_t r = 0; r < cargo.goods.resources.size(); ++r)
         cargo.goods.resources[r] = static_cast<std::int16_t>(saved->word(F::resource_counts, r));
     world_.emplace_or_replace<trade::ship_cargo>(player, cargo);
+    survey::mining_hold hold;
+    hold.pods = saved->word(F::engine_class); // (the mining pods)
+    world_.emplace_or_replace<survey::mining_hold>(player, hold);
     auto& vars = world_.get<variables>(player).values;
     if (const auto to = saved->byte(F::destination); to < systems.size())
         vars[world_var::chart_selected] = to + 1;
