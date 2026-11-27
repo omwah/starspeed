@@ -90,6 +90,7 @@ public:
     }
     void draw(ui::screen_context& ctx) override { inner_->draw(ctx); }
     bool captures_mouse() const override { return inner_->captures_mouse(); }
+    bool uses_escape() const override { return inner_->uses_escape(); }
 
 private:
     std::unique_ptr<ui::screen> inner_;

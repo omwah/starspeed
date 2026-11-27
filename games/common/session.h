@@ -28,7 +28,7 @@ public:
     bool sound_on() const { return sound_on_; }
 
     /// Queues an input event for the next tick.
-    void feed(const input::input_event& e) { state_.handle(e); }
+    void feed(const input::input_event& e);
     /// Convenience for tests and scripts: a key press and release ("key:return").
     void tap(const std::string& code);
 
@@ -36,8 +36,9 @@ public:
     /// @return false when the game has ended (the last screen closed).
     bool tick();
 
-    /// Whether the screen on top wants the mouse captured by the window.
-    bool captures_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
+    /// Whether the window should hold the mouse: the screen on top wants it, and Escape has not let it go.
+    /// While it is let go the mouse's movement is not seen, and a click takes it back (and does nothing else).
+    bool captures_mouse() const { return !mouse_let_go_ && screen_holds_mouse(); }
 
     /// Draws the current screen and returns the frame.
     const content::image& draw();
@@ -51,6 +52,10 @@ private:
     ui::screen_stack stack_;
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;
+    bool mouse_let_go_ = false;
+    input::input_code taking_back_; ///< the button whose click took the mouse back, until it is let up
+
+    bool screen_holds_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
 };
 
 } // namespace starspeed::games

@@ -59,6 +59,8 @@ public:
     explicit input_state(const bindings& b) : bindings_(&b) {}
 
     void handle(const input_event& e);
+    /// The next position of the pointer is not counted as a movement from the last.
+    void forget_pointer() { seen_pointer_ = false; }
     /// Call once at the end of each simulation tick.
     void end_tick();
 

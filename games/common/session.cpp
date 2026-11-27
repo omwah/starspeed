@@ -7,11 +7,37 @@ session::session(content::font font, input::bindings bindings)
     ui::install_ui_palette(renderer_);
 }
 
+void session::feed(const input::input_event& e) {
+    using kind = input::input_event::kind;
+    const bool button = e.type == kind::button;
+    if (button && !taking_back_.empty() && e.code == taking_back_) {
+        if (!e.pressed)
+            taking_back_.clear();
+        return;
+    }
+    if (mouse_let_go_ && screen_holds_mouse()) {
+        if (e.type == kind::pointer)
+            return;
+        if (button && e.code.starts_with("mouse:")) {
+            if (e.pressed) {
+                mouse_let_go_ = false;
+                taking_back_ = e.code;
+                state_.forget_pointer(); // (where it comes back is not a movement)
+            }
+            return;
+        }
+    }
+    if (button && e.pressed && !e.repeat && e.code == "key:escape" && screen_holds_mouse() &&
+        !stack_.top()->uses_escape() && !state_.down("flight.shift"))
+        mouse_let_go_ = true;
+    state_.handle(e);
+}
+
 void session::tap(const std::string& code) {
     // A press is seen for one tick; the release follows after it.
-    state_.handle({input::input_event::kind::button, code, true, 0, 0});
+    feed({input::input_event::kind::button, code, true, 0, 0});
     tick();
-    state_.handle({input::input_event::kind::button, code, false, 0, 0});
+    feed({input::input_event::kind::button, code, false, 0, 0});
 }
 
 bool session::tick() {

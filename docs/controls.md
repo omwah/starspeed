@@ -7,7 +7,9 @@ Codes are `key:<name>`, `mouse:left` or `mouse:right`, and `pad:<button>` for a 
 `west` and `north` (the four face buttons, by where they are), `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`,
 `left_shoulder`, `right_shoulder`, `left_stick`, `right_stick`, `back`, `start` and `guide`. Besides the buttons, a
 gamepad's left stick works as the original's joystick: in a fight it steers (see [flight](subsystems/flight.md)),
-and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens.
+and on the other screens it moves the pointer. The mouse steers in a fight and points on the other screens. The
+window holds it in the cockpit, the chart and the menus; where Escape has no other use (in a fight, and in a menu
+there is no backing out of) Escape lets it go, and a click takes it back.
 The settings warn about a bound name that is not an action, and about a code bound to two actions that are used
 on the same screens.
 

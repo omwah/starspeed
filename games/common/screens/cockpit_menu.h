@@ -39,6 +39,7 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return true; }
+    bool uses_escape() const override { return has_back_; }
     std::size_t selected() const { return selected_; }
     /// Shows other words (a page of the credits, say) in place of the title and choices.
     void set_page(std::string title, std::vector<item> items) {

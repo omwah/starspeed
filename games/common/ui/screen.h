@@ -40,6 +40,9 @@ public:
     /// Whether the window should keep the mouse to itself while this screen is up (the pointer
     /// hidden and held, so steering with it cannot run out of room or leave the window).
     virtual bool captures_mouse() const { return false; }
+    /// Whether Escape does something here. On a screen that holds the mouse and has no use for Escape,
+    /// Escape lets the mouse go.
+    virtual bool uses_escape() const { return true; }
 };
 
 /// What a screen asks the stack to do after an update.

@@ -2668,6 +2668,72 @@ TEST(lightspeed_slice, a_fire_key_held_while_a_page_over_the_cockpit_closes_does
     EXPECT_GT(heard.main_gun, 0) << "pressed again: it fires";
 }
 
+// Escape lets the mouse go in a fight, where the key has no other use; a click takes it back and is not a shot.
+TEST(lightspeed_slice, escape_lets_the_mouse_go_in_a_fight_and_a_click_takes_it_back) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_mouse_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    struct shots final : audio::sound_driver {
+        int main_gun = 0;
+        void play(int effect, int) override { main_gun += effect == 6; }
+        void stop() override {}
+        void tick() override {}
+    } heard;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.set_sound(&heard);
+    session.screens().push(game.value()->make_title_screen());
+    session.screens().push(game.value()->make_combat(2, 2));
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
+    ASSERT_NE(fight, nullptr);
+    for (int i = 0; i < 40; ++i)
+        session.tick();
+    EXPECT_TRUE(session.captures_mouse());
+    session.feed({input::input_event::kind::button, "key:left_shift", true, 0, 0});
+    session.feed({input::input_event::kind::button, "key:escape", true, 0, 0}); // (the pod's key keeps the mouse)
+    EXPECT_TRUE(session.captures_mouse());
+    session.feed({input::input_event::kind::button, "key:escape", false, 0, 0});
+    session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
+
+    games::session free(game.value()->font(), games::ui::default_bindings());
+    free.set_sound(&heard);
+    free.screens().push(game.value()->make_title_screen());
+    free.screens().push(game.value()->make_combat(2, 2));
+    auto* flown = dynamic_cast<games::screens::combat_screen*>(free.screens().top());
+    for (int i = 0; i < 40; ++i)
+        free.tick();
+    free.feed({input::input_event::kind::pointer, {}, false, 100, 100});
+    free.tick();
+    free.tap("key:escape");
+    EXPECT_FALSE(free.captures_mouse());
+    EXPECT_EQ(free.screens().top(), flown);
+    const int heading = flown->world().objects[0].heading;
+    free.feed({input::input_event::kind::pointer, {}, false, 310, 100}); // moving the free mouse does not steer
+    for (int i = 0; i < 20; ++i)
+        free.tick();
+    EXPECT_EQ(flown->world().objects[0].heading, heading);
+    const int before = heard.main_gun;
+    free.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    EXPECT_TRUE(free.captures_mouse());
+    for (int i = 0; i < 40; ++i)
+        free.tick();
+    EXPECT_EQ(heard.main_gun, before) << "the click that takes the mouse back is not a shot";
+    free.feed({input::input_event::kind::button, "mouse:left", false, 0, 0});
+    free.feed({input::input_event::kind::pointer, {}, false, 20, 100}); // (nor is the place it comes back a sweep)
+    for (int i = 0; i < 20; ++i)
+        free.tick();
+    EXPECT_EQ(flown->world().objects[0].heading, heading);
+    free.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
+    for (int i = 0; i < 40; ++i)
+        free.tick();
+    EXPECT_GT(heard.main_gun, before);
+}
+
 TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_time_it_takes) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
