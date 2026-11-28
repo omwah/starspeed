@@ -2,18 +2,13 @@
 
 ## What is supported
 
-| Release | Program file | Overlay file |
+| Game | Program file | Overlay file |
 |---|---|---|
 | Lightspeed | `lightspd.exe` | `lightspd.ovl` |
-| Hyperspeed | `hyper.exe` (or `hyperspd.exe`) | `hyperspd.ovl` |
-| Hyperspeed (second release) | `hyperspd.exe` (or `hyper.exe`) | `hyperspd.ovl` |
+| Hyperspeed | `hyper.exe` or `hyperspd.exe` | `hyperspd.ovl` |
 
-Builds are recognised by the SHA-256 of both files, not by file name. The two
-Hyperspeed releases have the same program file and different overlay files, so
-the overlay tells them apart. Anything else is refused with a message that
-lists what was found and what is supported. (The second release ships a
-zero-byte `BLEAK5.PIC`; the 1991 release has the full file. The engine treats
-empty files as missing.)
+The program recognises the files by their contents, not by their names. Anything else is refused with a message
+that lists what was found and what is supported. An empty file in the game's directory is treated as missing.
 
 ## Import manifests
 
@@ -27,7 +22,7 @@ build = "lightspeed-1990"
 
 [[string_array]]          # an array of near pointers to NUL-terminated strings
 id = "race.name"          # entry i becomes the string  race.name.<i>
-offset = 0x2EA            # offset in the program's default data segment
+offset = 0x2EA            # where it is among the program's tables
 count = 17
 
 [[table]]                 # an array of fixed-size records
@@ -51,7 +46,7 @@ stride = 46
 
 Field types: `u8 i8 u16 i16 u32 i32 cstring_ptr`. Every pointer and record is
 bounds-checked when read; a manifest that does not match the file is an error
-that names the entry. Hyperspeed's manifest is one file for both releases.
+that names the entry. Each game has one manifest.
 
 ## Exporting a content pack
 

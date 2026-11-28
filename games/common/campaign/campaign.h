@@ -149,7 +149,7 @@ public:
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
 
     /// What a won fight against a system's base does to the system: it is taken (its flag set,
-    /// no longer a home or colony), its name becomes "FORMER ...", and the ship's tanks are filled.
+    /// no longer a home or colony), its name is marked as a former one, and the ship's tanks are filled.
     void take_system(entt::entity system, int race);
     /// What a fight won at `system` (or in open space) against `race` at `level` leaves behind.
     void win_fight(entt::entity system, int race, int level, bool opening = false);
@@ -326,7 +326,7 @@ private:
 
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
-    std::uint16_t hit_box_base_ = 0x0AEE; ///< where the collision boxes' pointers count from
+    std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block
     std::string build_id_;
     game_profile profile_; ///< what differs in this game
     content::font font_;
@@ -423,7 +423,7 @@ private:
     std::shared_ptr<const content::image> load_cockpit();
     /// The star chart's colours (the cockpit's, the ship's upper range, the chart's own over them).
     std::optional<content::palette> chart_palette_;
-    std::vector<std::string> chart_text_; ///< "(a line of the game)", "(a line of the game)", unknown, gathering
+    std::vector<std::string> chart_text_; ///< the fuel needed, the fuel aboard, unknown, gathering
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
     combat::ship_systems player_ship_; ///< the ship as the last fight left it
@@ -434,7 +434,7 @@ private:
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     std::vector<std::uint8_t> ending_presence_; ///< which races live in which cluster (3 bytes a race)
-    std::vector<std::string> travel_text_; ///< the words of a journey ("(a line of the game)", ...)
+    std::vector<std::string> travel_text_; ///< the words of a journey
     struct {
         bool active = false;
         entt::entity to = entt::null;
@@ -460,7 +460,7 @@ private:
     bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
     emptied_system emptied_;           ///< what a system a race gives up is left as
     std::map<std::string, std::string> abandoned_names_; ///< by race: the name a talk gives the system it empties
-    std::string former_text_, new_text_; ///< "FORMER " and "NEW " (the words of a taken system's name)
+    std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
     std::function<std::unique_ptr<ui::screen>()> title_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.

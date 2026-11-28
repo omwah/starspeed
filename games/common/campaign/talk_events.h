@@ -14,7 +14,7 @@ namespace starspeed::games::common {
 
 /// What an emptied system is left as: the name the game gives it and the byte of its header that marks it.
 struct emptied_system {
-    std::string name;            ///< "(a line of the game)" (from the game's own data)
+    std::string name;            ///< the name of an uninhabited world (from the game's own data)
     std::uint8_t header_byte = 0; ///< the third of the header's three fields
 };
 

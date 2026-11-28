@@ -237,7 +237,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             const auto* vars = world_.try_get<variables>(p);
             if (vars)
                 s.race_met = [vars](int race) {
-                    return vars->get(variable_name(race_record(race, 10))) != 0;
+                    return vars->get(race_field(race, 10)) != 0;
                 };
         }
         s.systems = &player_ship_;
@@ -536,12 +536,12 @@ std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& re
         const auto& there = world_.get<star_system_info>(to);
         const auto here = ship_position();
         if (there.x == here[0] && there.y == here[1] && there.z == here[2]) {
-            refusal = travel_words(12); // NO (a line of the game)
+            refusal = travel_words(12);
             return nullptr;
         }
     }
     if (world_.get<trade::ship_cargo>(player).fuel <= 0) {
-        refusal = travel_words(13); // (a line of the game)
+        refusal = travel_words(13);
         return nullptr;
     }
     begin_journey(to);
@@ -790,8 +790,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             continue;
         const bool attacks = race_attacks(
             current_cluster_, met.race,
-            [&](unsigned address) {
-                const auto name = variable_name(address);
+            [&](int of, unsigned offset) {
+                const auto name = race_field(of, offset);
                 return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
             },
             [this] { return static_cast<int>(rng_.next15()); });

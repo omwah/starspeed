@@ -1,5 +1,4 @@
 {
- "_comment": "The Fel's conversation, transcribed from the original's race overlay. Structure only: nodes are numbers in the dialogue file FEL1.BIN, whose texts are read from the player's own copy. Variable names are this engine's.",
  "bin": "fel1.bin",
  "on_start": [
   "update_treaty:fel"

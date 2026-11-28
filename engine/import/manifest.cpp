@@ -238,6 +238,7 @@ core::result<content::game_content> extract_content(const formats::program_image
         if (raw.size() != std::size_t{spec.count} * spec.stride) {
             return fail(errc::bad_format, "blob_table '" + spec.id + "' lies outside the image");
         }
+        out.blob_offsets[spec.id] = static_cast<std::uint16_t>(spec.offset);
         auto& rows = out.blobs[spec.id];
         for (std::uint32_t r = 0; r < spec.count; ++r) {
             const auto rec = raw.subspan(std::size_t{r} * spec.stride, spec.stride);

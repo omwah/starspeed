@@ -142,7 +142,7 @@ private:
     std::size_t position_ = 0;       ///< where the chosen one is in `order_`
     chart::camera camera_;
     int clock_ = 0, loops_ = 0;
-    int wait_ = 0; ///< ticks of "(a line of the game)" left
+    int wait_ = 0; ///< ticks left of the wait for a system's data
     bool informing_ = false;
     int body_ = 0;
     int blink_ = 0;  ///< ticks until the chosen body blinks again

@@ -124,12 +124,11 @@ constexpr const char* new_game_slots[5] = {
 
 std::uint8_t hex_nibble(char c) { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); }
 
-/// The saved game's loose numbers the races' conversations read, by the address the original keeps them at (bytes, or
-/// words with the low byte first).
+/// The saved game's loose numbers the races' conversations read, each under its variable's name (a word as its
+/// low byte and its high byte).
 struct loose_field {
     formats::original_save::field field;
-    unsigned address;
-    unsigned bytes;
+    std::array<const char*, 2> names; ///< the second only for a word
 };
 /// The scores a saved game keeps from the last talk with a race that goes by how far the score has moved since: the
 /// Fel's, the Jot's and the Monad's.
@@ -140,13 +139,17 @@ constexpr std::pair<formats::original_save::field, const char*> score_marks[] = 
 };
 
 constexpr loose_field loose_fields[] = {
-    {formats::original_save::byte_a, 0x0, 1}, {formats::original_save::byte_b, 0x0, 1},
-    {formats::original_save::byte_c, 0x0, 1}, {formats::original_save::byte_d, 0x0, 1},
-    {formats::original_save::byte_e, 0x0, 1}, {formats::original_save::byte_f, 0x0, 1},
-    {formats::original_save::stage, 0x0, 2},   {formats::original_save::unknown_e, 0x0, 2},
-    {formats::original_save::unknown_f, 0x0, 2},
-    {formats::original_save::word_c, 0x0, 1}, ///< the race last spoken of
-    {formats::original_save::byte_j, 0x30e, 1},
+    {formats::original_save::byte_a, {"saved.byte_a"}},
+    {formats::original_save::byte_b, {"fel_stage"}},
+    {formats::original_save::byte_c, {"saved.byte_c"}},
+    {formats::original_save::byte_d, {"saved.byte_d"}},
+    {formats::original_save::byte_e, {"cicis_stage"}},
+    {formats::original_save::byte_f, {"brood_stage"}},
+    {formats::original_save::stage, {"saved.stage.low", "saved.stage.high"}},
+    {formats::original_save::unknown_e, {"saved.word_e.low", "saved.word_e.high"}},
+    {formats::original_save::unknown_f, {"saved.word_f.low", "saved.word_f.high"}},
+    {formats::original_save::word_c, {world_var::named_race}}, ///< the race last spoken of
+    {formats::original_save::byte_j, {"saved.byte_j"}},
 };
 
 /// The blocks of a saved game that this game does not use. What an imported one held is kept in the world's variables
@@ -251,9 +254,9 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         put(F::second_unknown, {static_cast<std::uint16_t>(space_position_[1])});
         put(F::third_unknown, {static_cast<std::uint16_t>(space_position_[2])});
         for (const auto& l : loose_fields)   // (what the races' conversations have kept replaces the new game's)
-            if (record_bytes.has(l.address))
-                for (unsigned i = 0; i < l.bytes; ++i)
-                    saved.blocks[l.field].bytes[i] = static_cast<std::uint8_t>(record_bytes.get(l.address + i));
+            if (record_bytes.has(l.names[0]))
+                for (unsigned i = 0; i < l.names.size() && l.names[i]; ++i)
+                    saved.blocks[l.field].bytes[i] = static_cast<std::uint8_t>(record_bytes.get(l.names[i]));
         put(F::word_e, {0xFFFF});
         put(F::word_g, {0xFFFF});
         if (!hs) {
@@ -383,8 +386,8 @@ campaign::import_original_save(const std::filesystem::path& file) {
         for (unsigned i = 0; i < 23; ++i)
             record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i), saved->byte(F::race_records_b, r * 23 + i));
     for (const auto& l : loose_fields)
-        for (unsigned i = 0; i < l.bytes; ++i)
-            record_bytes.set(l.address + i, saved->byte(l.field, i));
+        for (unsigned i = 0; i < l.names.size() && l.names[i]; ++i)
+            record_bytes.set(l.names[i], saved->byte(l.field, i));
     if (saved->version == 3) // (what the Humans' installations have been given: every second of the extra blocks)
         for (int p = 0; p < 5; ++p) {
             const auto& given = saved->blocks[F::field_count + 2 * p + 1].bytes;

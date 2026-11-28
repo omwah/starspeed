@@ -275,7 +275,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             teleported_ = false;
             auto contact = make_conversation(race, info.kind);
             if (!contact)
-                return nullptr; // (no one answers: the probe's "(a line of the game)")
+                return nullptr; // (no one answers the probe)
             return std::make_unique<then_screen>(
                 std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
                     // The cockpit names the system the talk was at.
@@ -375,7 +375,7 @@ void campaign::take_stock_after_fight(int race, int level) {
             else if (ext_)
                 ext_->race_events(vars);
         } else if (counts && !(ext_ && ext_->fight_won(*this, vars, race, level, mend)) && current_cluster_ == 2) {
-            const bool talked = bytes.get(0x0) == race - 2; // (the race the Athdalde last spoke of)
+            const bool talked = bytes.get(world_var::named_race) == race - 2; // (the race the Athdalde last spoke of)
             mend = second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)) || mend;
         }
     }
@@ -505,7 +505,7 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     return true;
 }
 
-// The first menu of the game (the original's "(a line of the game)"): the cockpit's view with the title,
+// The first menu of the game: the cockpit's view with the title,
 // and the choices below it.
 std::unique_ptr<ui::screen> campaign::make_options_menu() {
     screens::cockpit_menu_screen::assets a;

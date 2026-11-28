@@ -9,12 +9,12 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     records r(vars);
     // The first stage of the expedition (a byte of the game state).
     if (r.get("race.2.treaty") != 0) {
-        r.ds("expedition_stage", 2);
+        r.set("expedition_stage", 2);
     } else if (r.get("race.2.fights_0") == 0 && r.get("race.2.fights_1") == 0) {
         if (r.get("race.6.fights_1") + r.get("race.6.fights_0") == 3 && r.get("race.5.fights_1") + r.get("race.5.fights_0") == 2 && r.get("race.3.fights_1") + r.get("race.3.fights_0") == 1)
-            r.ds("expedition_stage", 1);
+            r.set("expedition_stage", 1);
     } else {
-        r.ds("expedition_stage", 3);
+        r.set("expedition_stage", 3);
     }
     // The first race's standing.
     if (r.get("row.0.0") != 0)
@@ -30,16 +30,16 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     r.clamp("race.2.standing");
     // The stage the conversations read.
     if (r.get("race.3.treaty") != 0) {
-        r.ds("conversation_stage", 1);
+        r.set("conversation_stage", 1);
     } else if ((r.get("race.5.encounters") != 0 || r.get("race.5.contacts") != 0) && r.get("race.5.told_cicisbeo_of_fel") == 0) {
-        r.ds("conversation_stage", 5);
+        r.set("conversation_stage", 5);
     } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") == 1 || (r.get("race.7.fights_1") + r.get("race.7.fights_0") == 1 && r.get("race.5.told_cicisbeo_of_fel") != 0)) {
-        r.ds("conversation_stage", 3);
+        r.set("conversation_stage", 3);
     } else if (r.get("race.4.fights_0") + r.get("race.4.fights_1") != 1 && r.get("race.7.fights_1") + r.get("race.7.fights_0") != 1) {
         if (r.get("race.5.told_cicisbeo_of_fel") != 0)
-            r.ds("conversation_stage", 4);
+            r.set("conversation_stage", 4);
     } else {
-        r.ds("conversation_stage", 2);
+        r.set("conversation_stage", 2);
     }
     // The second standing.
     if (r.any({"row.2.1", "row.2.0"}))
@@ -55,11 +55,11 @@ void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars) {
     r.clamp("race.3.standing");
     // A byte of the game state.
     if (r.get("race.5.treaty") != 0)
-        r.ds("fel_contact_stage", 2);
+        r.set("fel_contact_stage", 2);
     else if (r.get("race.5.contacts") + r.get("race.5.encounters") < 3)
-        r.ds("fel_contact_stage", 0);
+        r.set("fel_contact_stage", 0);
     else
-        r.ds("fel_contact_stage", 1);
+        r.set("fel_contact_stage", 1);
     // The third standing.
     if (r.get("row.3.2") != 0)
         r.add("race.5.standing", 6);

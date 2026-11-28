@@ -197,9 +197,9 @@ count = 1
 stride = 0x10
 
 # The words drawn in the cockpit's view, page after page: the five pages of credits and the first
-# menu (each a title, a blank for the rule, and the lines), as one run of strings from ... to the
+# menu (each a title, a blank for the rule, and the lines), as one run of strings up to the
 # last menu's end (then the choice of an alien and the choice of a cluster); and the table of how many strings each of the six pages has (a word, then
-# ten pointers, per page: 0x16 bytes each).
+# ten pointers, per page: 22 bytes each).
 [[blob_table]]
 id = "menu.pages"
 offset = 0x4C9E
@@ -214,7 +214,7 @@ stride = 0xB0
 
 # The rest of what a fight needs. These are the same tables as Lightspeed's, at other places (the
 # program was rebuilt): the missile panel's picture name, the radar and gauge tables, the sine
-# table, the collision boxes (their pointers count from ... here), the player's weapons, the
+# table, the collision boxes (whose table of box lists is elsewhere in the block here), the player's weapons, the
 # first two enemy races' statistics and the lines the fights put up.
 [[blob_table]]
 id = "cockpit.bracket_picture"
@@ -292,7 +292,7 @@ offset = 0x92FA
 count = 1
 stride = 0x8
 
-# The lines the approach to a fight puts up (NUL-separated text from ... to ...): the warning, the
+# The lines the approach to a fight puts up (NUL-separated text): the warning, the
 # treaty refusal, the refusal of the Dignee, the refusal of the Human, the opening of hostilities.
 [[blob_table]]
 id = "combat.messages"
@@ -820,7 +820,7 @@ offset = 0x7936
 count = 1
 stride = 0x9
 
-# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line says "(a line of the game)").
+# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line differs).
 [[blob_table]]
 id = "travel.text"
 offset = 0x8096

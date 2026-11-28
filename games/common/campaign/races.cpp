@@ -6,28 +6,25 @@
 
 namespace starspeed::games::common {
 
-namespace {
-std::string name_of(unsigned address) { return variable_name(address); }
-} // namespace
-
-int race_bytes::get(unsigned address) const { return get(std::string_view(name_of(address))); }
+int race_bytes::get(unsigned position) const { return get(std::string_view(state_field(position))); }
 
 int race_bytes::get(std::string_view name) const {
     const auto found = vars_->find(std::string(name));
     return found == vars_->end() ? 0 : static_cast<std::int8_t>(found->second & 0xFF);
 }
 
-bool race_bytes::has(unsigned address) const { return vars_->find(name_of(address)) != vars_->end(); }
+bool race_bytes::has(unsigned position) const { return vars_->find(state_field(position)) != vars_->end(); }
 
-void race_bytes::set(unsigned address, int value) { set(std::string_view(name_of(address)), value); }
+bool race_bytes::has(std::string_view name) const { return vars_->find(std::string(name)) != vars_->end(); }
+
+void race_bytes::set(unsigned position, int value) { set(std::string_view(state_field(position)), value); }
 
 void race_bytes::set(std::string_view name, int value) { (*vars_)[std::string(name)] = value & 0xFF; }
 
-unsigned race_bytes::counter(int race, unsigned index) const {
+std::string race_bytes::counter(int race, unsigned index) const {
     if (!rows_)
-        return race_counter(race, index);
-    constexpr unsigned rows_at = 0x349, row = 23; // (from the first record's start)
-    return record_address(2, rows_at + row * static_cast<unsigned>(race - 2) + index);
+        return tally_field(race, index);
+    return state_field(rows_start + row_size * static_cast<unsigned>(race - 2) + index);
 }
 
 void start_races(race_bytes& b, bool hyperspeed) {
@@ -60,11 +57,11 @@ void count_fight(race_bytes& b, int race, int level, bool counts_kill) {
 }
 
 namespace {
-void clamp_standing(race_bytes& b, std::string_view address) {
-    if (b.get(address) < 1)
-        b.set(address, 1);
-    if (b.get(address) > 0x18)
-        b.set(address, 0x18);
+void clamp_standing(race_bytes& b, std::string_view name) {
+    if (b.get(name) < 1)
+        b.set(name, 1);
+    if (b.get(name) > 0x18)
+        b.set(name, 0x18);
 }
 
 // The Brood's stage.
@@ -168,12 +165,12 @@ void settle_first_cluster(race_bytes& b) {
     // The counters start again.
     for (int race = 2; race <= 18; ++race)
         for (unsigned i = 0; i < 23; ++i)
-            b.set(race_counter(race, i), 0);
+            b.set(tally_field(race, i), 0);
 }
 
 void clamp_standings(race_bytes& b, int last_race) {
     for (int race = 2; race <= last_race; ++race) {
-        clamp_standing(b, variable_name(race_record(race, 1)));
+        clamp_standing(b, race_field(race, 1));
     }
 }
 

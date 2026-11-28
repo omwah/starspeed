@@ -15,7 +15,7 @@ public:
     static constexpr int kinds = 5;
     int number() const override { return race; }
 
-    /// `stats` is the stretch of the program's data segment that starts at 0xBE.
+    /// `stats` is the race's block of tables, as the manifest locates it in the program.
     explicit automata(core::byte_view stats);
 
     void spawn_encounter(world& w, int level, int stage = 0) const override;

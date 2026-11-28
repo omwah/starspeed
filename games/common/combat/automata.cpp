@@ -6,7 +6,7 @@ namespace starspeed::games::combat {
 namespace {
 using i16 = std::int16_t;
 using u16 = std::uint16_t;
-// Where each table starts, as offsets from the first byte of the stretch (0xBE).
+// Where each table starts, as offsets from the first byte of the stretch.
 constexpr int category_table = 0x00, model_table = 0x0A, part_model_table = 0x14,
               top_speed_table = 0x1E, turn_table = 0x28, size_table = 0x32;
 } // namespace

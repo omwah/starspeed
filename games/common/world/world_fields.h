@@ -1,23 +1,24 @@
 #pragma once
-// The game's world variables by name. The original keeps them in its data segment; here a variable is named by
-// what it is where that is known (`race.5.standing`, `tally.5.1`, `brood_stage`) and by its place otherwise
-// (`video_mode`). The layout is `world_fields.json`; a save file keeps the original's offsets, not these names.
-#include <optional>
+// The game's world variables that hold the races' records, by name: `race.5.standing`, `tally.5.1`,
+// `row.3.0`. The layout is `world_fields.json`. A record is 29 bytes (races 2 and up, one after the
+// other); the rows of 23 counters follow the last record, and a position may run on from a record into
+// the next ones, as the original's arithmetic does.
 #include <string>
-#include <string_view>
 
 namespace starspeed::games::common {
 
-/// The name of the variable at the original's address `address`.
-std::string variable_name(unsigned address);
-/// The address a name stands for (also a `raw.<hex>` name from an older save), if it names one.
-std::optional<unsigned> variable_address(std::string_view name);
+inline constexpr unsigned record_size = 29, row_size = 23;
+inline constexpr unsigned rows_start = 29 * record_size; ///< the position of the first row's first counter
 
-/// The address of byte `offset` of race `race`'s record, and of counter `index` of its tally (the layout's regions).
-unsigned record_address(int race, unsigned offset);
-unsigned tally_address(int race, unsigned index);
-
+/// The position of byte `offset` of race `race`'s record, counted from the first record's start.
+inline constexpr unsigned record_position(int race, unsigned offset) {
+    return static_cast<unsigned>(race - 2) * record_size + offset;
+}
+/// The variable at a position among the records and rows.
+std::string state_field(unsigned position);
 /// The variable of byte `offset` of race `race`'s record (race numbers 2 and up).
-std::string race_field(int race, unsigned offset);
+inline std::string race_field(int race, unsigned offset) { return state_field(record_position(race, offset)); }
+/// The variable of counter `index` of race `race`'s tally.
+std::string tally_field(int race, unsigned index);
 
 } // namespace starspeed::games::common

@@ -35,6 +35,8 @@
 #include <set>
 #include <gtest/gtest.h>
 
+#include "fixtures/game_text.h"
+
 using namespace starspeed;
 namespace fs = std::filesystem;
 
@@ -118,7 +120,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     shot(session, "1_title");
     EXPECT_EQ(session.screens().size(), 1u);
 
-    // "(a line of the game)" is not available before anything was saved: the cursor starts on entry 0.
+    // Loading is not available before anything was saved: the cursor starts on entry 0.
     session.tap("key:return"); // enter the first cluster
     into_chart(session, *game.value());
     ASSERT_EQ(session.screens().size(), 2u);
@@ -182,7 +184,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     EXPECT_EQ(talk->runner().current()->id, "s2"); // and returns to the menu
 
     session.tap("key:down");
-    session.tap("key:down"); // (a line of the game): they do not know us well enough yet
+    session.tap("key:down"); // (the third choice, a treaty: they do not know us well enough yet)
     session.tap("key:return");
     settle();
     EXPECT_EQ(talk->runner().current()->id, "s5a");
@@ -248,7 +250,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     games::session session2(game2.value()->font(), games::ui::default_bindings());
     session2.screens().push(game2.value()->make_plain_title_screen());
     session2.tap("key:down");
-    session2.tap("key:down"); // "(a line of the game)"
+    session2.tap("key:down"); // (the line that loads a game)
     session2.tap("key:return");
     ASSERT_EQ(session2.screens().size(), 2u);
     EXPECT_EQ(game2.value()->world().view<games::star_system_info>().size(), 19u);
@@ -1395,8 +1397,8 @@ TEST(lightspeed_slice, a_won_fight_says_so_in_the_originals_words_and_ends_by_it
     for (int i = 0; i < 12 && !fight->won(); ++i)
         session.tap("key:f12");
     ASSERT_TRUE(fight->won());
-    EXPECT_EQ(fight->banner().substr(0, 6), "ALIENS");
-    EXPECT_NE(fight->banner().find("(a line of the game)"), std::string::npos) << fight->banner();
+    EXPECT_TRUE(starspeed::testing::is_words(std::string_view(fight->banner()).substr(0, 6), {6, 0x418EDF1C46EC374Dull})) << fight->banner();
+    EXPECT_TRUE(starspeed::testing::has_words(fight->banner(), {17, 0xAF221FEA555ECEF3ull})) << fight->banner();
     // The line is set in the small font (five rows, rows 109..113 of the screen) and centred in the
     // bar that is 174 wide from column 73, as the original draws it.
     {
@@ -1609,7 +1611,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         if (f == F::race_records_b)
             file[file.size() - put + 23 * 3 + 5] = 9; // what the ship has done to race 5
         if (f == F::byte_e)
-            file[file.size() - put] = 4;              // a standing the conversations read (0x0)
+            file[file.size() - put] = 4;              // a standing the conversations read
         if (f == F::stage)
             file[file.size() - put] = 21;
         if (f == F::eight_words)
@@ -1708,7 +1710,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
     {   // What the races keep, the lit places and the engine room's fittings are read, and written back.
         const auto now = *game.value()->world().view<games::player_tag>().begin();
         const auto& values = game.value()->world().get<games::variables>(now).values;
-        EXPECT_EQ(values.at("tally.5.5"), 9);   // (the counters sit at 0xE95, 23 to a race: race 5, the sixth byte)
+        EXPECT_EQ(values.at("tally.5.5"), 9);   // (the counters are 23 to a race: race 5, the sixth byte)
         EXPECT_EQ(values.at("cicis_stage"), 4);
         EXPECT_EQ(values.at("saved.stage.low"), 21);
         const fs::path out = save_dir / "OUT2.SAV";
@@ -1896,8 +1898,30 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     const auto& info = world.get<games::star_system_info>(fel);
     EXPECT_EQ(info.trailer[3], 1);
     EXPECT_EQ(info.kind, 0xFF);
-    EXPECT_EQ(info.name.rfind("FORMER ", 0), 0u) << info.name;
+    EXPECT_TRUE(starspeed::testing::is_words(std::string_view(info.name).substr(0, 7), {7, 0xCFCC24015E474214ull})) << info.name;
     EXPECT_EQ(world.get<games::trade::ship_cargo>(player).fuel, games::trade::full_fuel);
+}
+
+TEST(lightspeed_slice, the_cicisbeo_s_time_runs_while_their_standing_is_high) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_cicis_time_test");
+    ASSERT_TRUE(game) << game.error().message;
+    ASSERT_NE(game.value()->start_new_game(1), nullptr);
+    auto& world = game.value()->world();
+    auto& vars = world.get<games::variables>(*world.view<games::player_tag>().begin()).values;
+    vars["time.cicis"] = 0;
+    vars["race.3.standing"] = 10;
+    game.value()->first_cluster_events(7);
+    EXPECT_EQ(vars["time.cicis"], 0);
+    vars["race.3.standing"] = 20;
+    game.value()->first_cluster_events(7);
+    EXPECT_EQ(vars["time.cicis"], 7);
 }
 
 TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since_the_last_talk) {
@@ -2089,7 +2113,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
         if (auto* passing = dynamic_cast<games::screens::combat_screen*>(top); passing && passing->passing()) {
             // The other fleet goes by, seen from the cockpit.
-            EXPECT_EQ(passing->banner().find("PROXIMITY"), 0u) << passing->banner();
+            EXPECT_TRUE(starspeed::testing::is_words(std::string_view(passing->banner()).substr(0, 9), {9, 0x73C5B640BB74C342ull})) << passing->banner();
             ++offered;
             session.tap("key:return"); // attack it
         } else {
@@ -2097,7 +2121,7 @@ TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_
         }
         auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         ASSERT_NE(fight, nullptr);
-        EXPECT_NE(fight->banner().find("ATTACKING"), std::string::npos) << fight->banner();
+        EXPECT_TRUE(starspeed::testing::has_words(fight->banner(), {9, 0xB9842AE2B6158E43ull})) << fight->banner();
         ++fought;
     }
     EXPECT_GT(arrived, 0);
@@ -2142,7 +2166,7 @@ TEST(lightspeed_slice, a_ship_that_runs_dry_on_a_journey_is_stranded_and_the_esc
     // Adrift: the cockpit in open space says so; the pod is there (Shift and Escape).
     auto* adrift = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(adrift, nullptr);
-    if (adrift->banner().find("(a line of the game)") == std::string::npos)
+    if (!starspeed::testing::has_words(adrift->banner(), {11, 0x32395A0F1267D364ull}))
         GTEST_SKIP() << "met someone on the way with this seed";
     EXPECT_EQ(cargo.fuel, 0);
     EXPECT_TRUE(world.get<games::location>(player).system == entt::null);
@@ -2717,7 +2741,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.tap("key:return");
         let_the_drive_rush(session);
         auto* met = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
-        if (!met || met->banner().find("ATTACKING") == std::string::npos)
+        if (!met || !starspeed::testing::has_words(met->banner(), {9, 0xB9842AE2B6158E43ull}))
             continue;
         let_the_drive_rush(session);
         done = true;
@@ -2728,7 +2752,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.tick();
         auto* lost = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
         ASSERT_NE(lost, nullptr);
-        EXPECT_NE(lost->banner().find("(a line of the game)"), std::string::npos) << lost->banner();
+        EXPECT_TRUE(starspeed::testing::has_words(lost->banner(), {15, 0xDD92C7742E5E4B79ull})) << lost->banner();
         EXPECT_EQ(session.screens().size(), size);
         EXPECT_EQ(world.get<games::variables>(player).get("escape_cost"), 0x18 + 6);
         const auto fuel = world.get<games::trade::ship_cargo>(player).fuel;
@@ -2811,7 +2835,8 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
         session.tap("key:d");
         session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
         EXPECT_EQ(fight->detail(), want);
-        EXPECT_EQ(fight->banner(), "(a line of the game)" + std::string(games::screens::detail_name(want)));
+        EXPECT_TRUE(starspeed::testing::is_words(std::string_view(fight->banner()).substr(0, 13), {13, 0x6DAB1C2350821C66ull}));
+        EXPECT_EQ(fight->banner().substr(13), games::screens::detail_name(want));
         for (int i = 0; i < 20; ++i)
             ASSERT_TRUE(session.tick());
     }
@@ -3141,18 +3166,18 @@ TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involv
     games::common::race_bytes bytes(vars);
     // Beating a base of the race numbered 8 (race 10) at a home world: its own standing rises...
     EXPECT_FALSE(games::common::second_cluster_fight(bytes, 10, 0, true, 1));
-    EXPECT_EQ(bytes.get(0xF84), 1);   // (one more fight with it)
-    EXPECT_EQ(bytes.get(0x17A), 2);   // (the race it is bound to)
-    EXPECT_EQ(bytes.get(0x123), 1);   // (standings are kept between 1 and 24)
-    EXPECT_EQ(bytes.get(0x1), 1);
-    EXPECT_EQ(bytes.get(0xFFA), 1);   // (and a message to tell)
-    EXPECT_EQ(bytes.get(0xCB), 3);   // (the Athdalde's talk has moved on)
+    EXPECT_EQ(bytes.get("tally.12.9"), 1);   // (one more fight with it)
+    EXPECT_EQ(bytes.get("race.15.standing"), 2);   // (the race it is bound to)
+    EXPECT_EQ(bytes.get("race.12.standing"), 1);   // (standings are kept between 1 and 24)
+    EXPECT_EQ(bytes.get("race.2.standing"), 1);
+    EXPECT_EQ(bytes.get("tally.17.12"), 1);   // (and a message to tell)
+    EXPECT_EQ(bytes.get("race.9.stage"), 3);   // (the Athdalde's talk has moved on)
     // ...and the next time a message is already waiting.
     games::common::second_cluster_fight(bytes, 10, 2, true, 1);
-    EXPECT_EQ(bytes.get(0xFDF), 1);
+    EXPECT_EQ(bytes.get("tally.16.8"), 1);
     // A race of a number with no worlds left is noted (the Monad's remains are cleared for 13).
     EXPECT_TRUE(games::common::second_cluster_fight(bytes, 13, 2, false, 0));
-    EXPECT_EQ(bytes.get(0xFDE), 1);
+    EXPECT_EQ(bytes.get("tally.16.7"), 1);
     // Race 16 is never counted at all.
     std::map<std::string, std::int64_t> none;
     games::common::race_bytes quiet(none);

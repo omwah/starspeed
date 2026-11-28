@@ -40,13 +40,12 @@ struct event {
     int value = 0; ///< sound number, object index or damage
 };
 
-/// The player's launchable weapons (the original's three types), as the program's data segment has
-/// them from 0x876: what each does when it hits, what rides on it, how guided it is and how fast it
+/// The player's launchable weapons (the original's three types), as the program's table has
+/// them: what each does when it hits, what rides on it, how guided it is and how fast it
 /// goes. Type 0 is a kamikaze (a missile that does a lot of damage, flown by the pilot), 1 a guided missile (homing) and 2 a fighter (a small ship the pilot flies, which does its damage with blasters, not by hitting).
 struct weapon_stats {
     static constexpr int types = 3;
-    static constexpr std::uint16_t base = 0x876;
-    static constexpr std::size_t bytes = 0x12; ///< 0x876 up to 0x888
+    static constexpr std::size_t bytes = 0x12; ///< the table's length
     std::array<std::int16_t, types> damage{};
     std::array<std::uint8_t, types> parts{}; ///< the weapon count the object carries
     std::array<std::uint8_t, types>

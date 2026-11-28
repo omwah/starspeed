@@ -1,6 +1,5 @@
 #include "games/common/world/world_save.h"
 
-#include "games/common/world/world_fields.h"
 
 namespace starspeed::games {
 
@@ -75,11 +74,8 @@ save::component_serializers world_serializers() {
         "variables", [](const variables& v, const entity_index&) { return json(v.values); },
         [](const json& j, const entity_index&) {
             variables v;
-            for (const auto& [k, val] : j.items()) {
-                // (A save from before the variables had names keeps the original's addresses: `raw.<hex>`.)
-                const auto address = k.starts_with("raw.") ? common::variable_address(k) : std::nullopt;
-                v.values[address ? common::variable_name(*address) : k] = val.get<std::int64_t>();
-            }
+            for (const auto& [k, val] : j.items())
+                v.values[k] = val.get<std::int64_t>();
             return v;
         });
     s.add<player_tag>(

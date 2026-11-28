@@ -8,8 +8,7 @@ using i16 = std::int16_t;
 using u16 = std::uint16_t;
 using M = flight::flight_math;
 
-// Where each table sits in the data segment (the stretch passed in starts at 0x0).
-constexpr u16 base = 0x0;
+// Where each table starts, as offsets from the first byte of the stretch.
 constexpr u16 top_speed_table = 0x12, turn_table = 0x1A, hull_table = 0x22,
               model_table = 0x2A, part_speed_table = 0x32, part_radius_table = 0x3A,
               part_top_speed_table = 0x42, shot_count_table = 0xB0;
@@ -23,7 +22,7 @@ brood::brood(core::byte_view stats) : data_(stats.begin(), stats.end()) {}
 
 std::int16_t brood::table(std::uint16_t address, int i) const {
     const std::size_t at =
-        static_cast<std::size_t>(address - base) + 2 * static_cast<std::size_t>(i);
+        static_cast<std::size_t>(address) + 2 * static_cast<std::size_t>(i);
     if (at + 1 >= data_.size())
         return 0;
     return static_cast<i16>(data_[at] | data_[at + 1] << 8);

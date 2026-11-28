@@ -47,11 +47,11 @@ void cockpit_panel::refresh_lights(const combat::ship_systems& ship) {
         int count;
         std::uint16_t fitted, stamp, working;
     };
-    static constexpr group groups[5] = {{13, 0x6A, 0x84, 0x77},
-                                        {13, 0x42, 0x5C, 0x4F},
-                                        {10, 0x0, 0x14, 0xA},
-                                        {7, 0x92, 0xA0, 0x99},
-                                        {12, 0x1E, 0x36, 0x2A}};
+    static constexpr group groups[5] = {{13, 106, 132, 119},
+                                        {13, 66, 92, 79},
+                                        {10, 0, 20, 10},
+                                        {7, 146, 160, 153},
+                                        {12, 30, 54, 42}};
     std::size_t light = 0;
     for (const auto& g : groups) {
         for (int i = 0; i < g.count; ++i, ++light) {

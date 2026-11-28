@@ -35,7 +35,7 @@ struct hyperspeed_ending_words {
     bool complete() const { return file.size() >= file_count && program.size() >= program_count; }
 };
 
-/// The page of the report, as paragraphs (the last is the line that closes it, "(a line of the game)").
+/// The page of the report, as paragraphs (and the line that closes it).
 ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& s,
                                         const hyperspeed_ending_words& words, int random);
 

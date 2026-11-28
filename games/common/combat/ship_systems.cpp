@@ -6,15 +6,15 @@ namespace starspeed::games::combat {
 
 namespace {
 using u8 = std::uint8_t;
-// Where each group's three arrays start (fitted, working, last hit), as data-segment addresses.
+// Where each group's three arrays start (fitted, working, last hit) in the ship's block.
 struct group_at {
     std::uint16_t fitted, working, stamp;
 };
-constexpr std::array<group_at, ship_systems::group_count> groups{{{0x0, 0xA, 0x14},
-                                                                  {0x1E, 0x2A, 0x36},
-                                                                  {0x42, 0x4F, 0x5C},
-                                                                  {0x6A, 0x77, 0x84},
-                                                                  {0x92, 0x99, 0xA0}}};
+constexpr std::array<group_at, ship_systems::group_count> groups{{{0, 10, 20},
+                                                                  {30, 42, 54},
+                                                                  {66, 79, 92},
+                                                                  {106, 119, 132},
+                                                                  {146, 153, 160}}};
 constexpr std::uint16_t spare_row_stride = 11; // cells
 } // namespace
 
@@ -42,9 +42,9 @@ ship_systems ship_systems::gifted(std::span<const std::uint8_t> table) {
             s.at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].stamp + i)) = 0;
         }
     for (int i = 0; i < 4; ++i)
-        s.at(static_cast<std::uint16_t>(0x6 + i)) = 3;   // four places of the first group hold three each
-    s.at(0x4E) = 3;
-    s.at(0x76) = 2;
+        s.at(static_cast<std::uint16_t>(6 + i)) = 3;   // four places of the first group hold three each
+    s.at(78) = 3;
+    s.at(118) = 2;
     s.kind_counts = {9, 4, 10, 4, 4, 8, 8, 6, 1, 1, 15};
     s.armour() = 15;
     for (std::size_t i = 0; i < pick_entries && i < table.size(); ++i)
@@ -79,63 +79,63 @@ void ship_systems::refresh() {
             at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].working + i)) =
                 at(static_cast<std::uint16_t>(groups[static_cast<std::size_t>(g)].fitted + i));
     // ...less whatever hangs on something that is missing.
-    if (at(0x4E) == 0)
+    if (at(78) == 0)
         for (int i = 0; i < 13; ++i)
-            at(static_cast<std::uint16_t>(0x4F + i)) = 0;
+            at(static_cast<std::uint16_t>(79 + i)) = 0;
     for (int i = 0; i < 4; ++i)
-        if (at(static_cast<std::uint16_t>(0x46 + i)) == 0) {
-            at(static_cast<std::uint16_t>(0x4F + i)) = 0;
-            at(static_cast<std::uint16_t>(0x57 + i)) = 0;
+        if (at(static_cast<std::uint16_t>(70 + i)) == 0) {
+            at(static_cast<std::uint16_t>(79 + i)) = 0;
+            at(static_cast<std::uint16_t>(87 + i)) = 0;
         }
     for (int i = 0; i < 4; ++i)
-        if (at(static_cast<std::uint16_t>(0x42 + i)) == 0)
-            at(static_cast<std::uint16_t>(0x57 + i)) = 0;
+        if (at(static_cast<std::uint16_t>(66 + i)) == 0)
+            at(static_cast<std::uint16_t>(87 + i)) = 0;
     for (int i = 0; i < 2; ++i) {
-        if (at(static_cast<std::uint16_t>(0x6 + i * 2)) == 0) {
-            at(static_cast<std::uint16_t>(0xC + i)) = 0;
-            at(static_cast<std::uint16_t>(0xE + i)) = 0;
+        if (at(static_cast<std::uint16_t>(6 + i * 2)) == 0) {
+            at(static_cast<std::uint16_t>(12 + i)) = 0;
+            at(static_cast<std::uint16_t>(14 + i)) = 0;
         }
-        if (at(static_cast<std::uint16_t>(0x4 + i)) == 0)
-            at(static_cast<std::uint16_t>(0xC + i)) = 0;
+        if (at(static_cast<std::uint16_t>(4 + i)) == 0)
+            at(static_cast<std::uint16_t>(12 + i)) = 0;
     }
     for (int i = 0; i < 2; ++i)
-        if (at(static_cast<std::uint16_t>(0x7 + i * 2)) == 0)
-            at(static_cast<std::uint16_t>(0xA + (i ^ 1))) = 0;
-    if (at(0x76) == 0) {
+        if (at(static_cast<std::uint16_t>(7 + i * 2)) == 0)
+            at(static_cast<std::uint16_t>(10 + (i ^ 1))) = 0;
+    if (at(118) == 0) {
         for (int i = 0; i < 6; ++i) {
-            at(static_cast<std::uint16_t>(0x77 + i)) = 0;
-            at(static_cast<std::uint16_t>(0x7D + i)) = 0;
+            at(static_cast<std::uint16_t>(119 + i)) = 0;
+            at(static_cast<std::uint16_t>(125 + i)) = 0;
         }
     } else {
         for (int i = 0; i < 6; ++i)
-            if (at(static_cast<std::uint16_t>(0x6A + i)) == 0 ||
-                at(static_cast<std::uint16_t>(0x70 + i)) == 0) {
-                at(static_cast<std::uint16_t>(0x77 + i)) = 0;
-                at(static_cast<std::uint16_t>(0x7D + i)) = 0;
+            if (at(static_cast<std::uint16_t>(106 + i)) == 0 ||
+                at(static_cast<std::uint16_t>(112 + i)) == 0) {
+                at(static_cast<std::uint16_t>(119 + i)) = 0;
+                at(static_cast<std::uint16_t>(125 + i)) = 0;
             }
     }
-    if (at(0x29) == 0 || at(0x25) == 0)
+    if (at(41) == 0 || at(37) == 0)
         for (int i = 0; i < 3; ++i) {
-            at(static_cast<std::uint16_t>(0x2A + i)) = 0;
-            at(static_cast<std::uint16_t>(0x2D + i)) = 0;
-            at(static_cast<std::uint16_t>(0x30 + i)) = 0;
+            at(static_cast<std::uint16_t>(42 + i)) = 0;
+            at(static_cast<std::uint16_t>(45 + i)) = 0;
+            at(static_cast<std::uint16_t>(48 + i)) = 0;
         }
     for (int i = 0; i < 2; ++i) {
         const int k = i * 2;
-        if (at(static_cast<std::uint16_t>(0x27 + i)) == 0) {
-            at(static_cast<std::uint16_t>(0x2D + k)) = 0;
-            at(static_cast<std::uint16_t>(0x30 + k)) = 0;
-            at(static_cast<std::uint16_t>(0x2A + k)) = 0;
+        if (at(static_cast<std::uint16_t>(39 + i)) == 0) {
+            at(static_cast<std::uint16_t>(45 + k)) = 0;
+            at(static_cast<std::uint16_t>(48 + k)) = 0;
+            at(static_cast<std::uint16_t>(42 + k)) = 0;
         }
-        if (at(static_cast<std::uint16_t>(0x24 + k)) == 0) {
-            at(static_cast<std::uint16_t>(0x2D + k)) = 0;
-            at(static_cast<std::uint16_t>(0x2A + k)) = 0;
+        if (at(static_cast<std::uint16_t>(36 + k)) == 0) {
+            at(static_cast<std::uint16_t>(45 + k)) = 0;
+            at(static_cast<std::uint16_t>(42 + k)) = 0;
         }
-        if (at(static_cast<std::uint16_t>(0x21 + k)) == 0)
-            at(static_cast<std::uint16_t>(0x2A + k)) = 0;
+        if (at(static_cast<std::uint16_t>(33 + k)) == 0)
+            at(static_cast<std::uint16_t>(42 + k)) = 0;
     }
-    if (at(0x22) == 0)
-        at(0x2B) = 0;
+    if (at(34) == 0)
+        at(43) = 0;
 }
 
 void ship_systems::lose(int kind) {
@@ -193,17 +193,17 @@ int ship_systems::spend_spares(int budget, core::rng& rng) {
 void ship_systems::group_a(int& budget) {
     std::array<int, 4> n{};
     for (int i = 0; i < 2; ++i) {
-        if (at(static_cast<std::uint16_t>(0x2 + i)))
+        if (at(static_cast<std::uint16_t>(2 + i)))
             n[static_cast<std::size_t>(i * 2)] += 2;
-        if (at(static_cast<std::uint16_t>(0x4 + i)))
+        if (at(static_cast<std::uint16_t>(4 + i)))
             n[static_cast<std::size_t>(i * 2)] += 1;
-        if (at(static_cast<std::uint16_t>(0x6 + i * 2)))
+        if (at(static_cast<std::uint16_t>(6 + i * 2)))
             n[static_cast<std::size_t>(i * 2)] += 1;
     }
     for (int i = 0; i < 2; ++i) {
-        if (at(static_cast<std::uint16_t>(0x0 + i)))
+        if (at(static_cast<std::uint16_t>(0 + i)))
             n[static_cast<std::size_t>(i * 2 + 1)] += 2;
-        if (at(static_cast<std::uint16_t>(0x7 + i * 2)))
+        if (at(static_cast<std::uint16_t>(7 + i * 2)))
             n[static_cast<std::size_t>(i * 2 + 1)] += 1;
     }
     int best = 0;
@@ -221,14 +221,14 @@ void ship_systems::group_a(int& budget) {
     };
     if (best == 0 || best == 2) {
         const int h = best / 2;
-        knock(0x2 + h, 0xC + h, 0x16 + h, 0);
-        knock(0x4 + h, 0xE + h, 0x18 + h, 0xB);
-        knock(0x6 + best, 0x10 + best, 0x1A + best, 1);
+        knock(2 + h, 12 + h, 22 + h, 0);
+        knock(4 + h, 14 + h, 24 + h, 0xB);
+        knock(6 + best, 16 + best, 26 + best, 1);
     }
     if (best == 1 || best == 3) {
         const int h = best / 2;
-        knock(0x0 + h, 0xA + h, 0x14 + h, 7);
-        knock(0x6 + best, 0x10 + best, 0x1A + best, 1);
+        knock(0 + h, 10 + h, 20 + h, 7);
+        knock(6 + best, 16 + best, 26 + best, 1);
     }
     refresh();
 }
@@ -243,82 +243,82 @@ void ship_systems::group_b(int& budget) {
             --budget;
         }
     };
-    if (at(0x27) == 0 && at(0x28) == 0 && at(0x25) == 0 && at(0x29) != 0) {
-        at(0x35) = 0;
-        at(0x41) = stamp_;
-        at(0x29) = 0;
+    if (at(39) == 0 && at(40) == 0 && at(37) == 0 && at(41) != 0) {
+        at(53) = 0;
+        at(65) = stamp_;
+        at(41) = 0;
         lose(7);
         return; // no clean-up on this path
     }
     std::array<int, 3> n{};
     for (int i = 0; i < 2; ++i) {
-        if (at(0x27))
+        if (at(39))
             ++n[0];
-        if (at(0x28))
+        if (at(40))
             ++n[2];
     }
     for (int i = 0; i < 3; ++i) {
-        if (at(static_cast<std::uint16_t>(0x1E + i)))
+        if (at(static_cast<std::uint16_t>(30 + i)))
             ++n[static_cast<std::size_t>(i)];
-        if (at(static_cast<std::uint16_t>(0x21 + i)))
+        if (at(static_cast<std::uint16_t>(33 + i)))
             ++n[static_cast<std::size_t>(i)];
-        if (at(static_cast<std::uint16_t>(0x24 + i)))
+        if (at(static_cast<std::uint16_t>(36 + i)))
             ++n[static_cast<std::size_t>(i)];
     }
     int best = 0;
     for (int i = 0; i < 3; ++i)
         if (n[static_cast<std::size_t>(best)] < n[static_cast<std::size_t>(i)])
             best = i;
-    knock(0x1E + best, 0x2A + best, 0x36 + best, 9);
-    knock(0x21 + best, 0x2D + best, 0x39 + best, 4);
-    knock(0x24 + best, 0x30 + best, 0x3C + best, 0xB);
+    knock(30 + best, 42 + best, 54 + best, 9);
+    knock(33 + best, 45 + best, 57 + best, 4);
+    knock(36 + best, 48 + best, 60 + best, 0xB);
     if (best == 0)
-        knock(0x27, 0x33, 0x3F, 10);
+        knock(39, 51, 63, 10);
     if (best == 2)
-        knock(0x28, 0x34, 0x40, 10);
+        knock(40, 52, 64, 10);
     refresh();
 }
 
 void ship_systems::group_c(int& budget) {
-    if (at(0x4E) == 0)
+    if (at(78) == 0)
         return;
     std::array<int, 4> n{};
     for (int i = 0; i < 4; ++i) {
-        if (at(static_cast<std::uint16_t>(0x4A + i)))
+        if (at(static_cast<std::uint16_t>(74 + i)))
             ++n[static_cast<std::size_t>(i)];
-        if (at(static_cast<std::uint16_t>(0x42 + i)))
+        if (at(static_cast<std::uint16_t>(66 + i)))
             ++n[static_cast<std::size_t>(i)];
-        if (at(static_cast<std::uint16_t>(0x46 + i)))
+        if (at(static_cast<std::uint16_t>(70 + i)))
             ++n[static_cast<std::size_t>(i)];
     }
     if (n[0] == 0 && n[1] == 0 && n[2] == 0 && n[3] == 0) {
-        at(0x4E) = 0;
-        at(0x68) = stamp_;
-        at(0x5B) = 0;
+        at(78) = 0;
+        at(104) = stamp_;
+        at(91) = 0;
         lose(0xC);
     } else {
         int best = 0;
         for (int i = 0; i < 4; ++i)
             if (n[static_cast<std::size_t>(best)] < n[static_cast<std::size_t>(i)])
                 best = i;
-        if (at(static_cast<std::uint16_t>(0x4A + best)) != 0 && budget != 0) {
-            at(static_cast<std::uint16_t>(0x4A + best)) = 0;
-            at(static_cast<std::uint16_t>(0x57 + best)) = 0;
-            at(static_cast<std::uint16_t>(0x64 + best)) = stamp_;
+        if (at(static_cast<std::uint16_t>(74 + best)) != 0 && budget != 0) {
+            at(static_cast<std::uint16_t>(74 + best)) = 0;
+            at(static_cast<std::uint16_t>(87 + best)) = 0;
+            at(static_cast<std::uint16_t>(100 + best)) = stamp_;
             lose(9);
             --budget;
         }
-        if (at(static_cast<std::uint16_t>(0x42 + best)) != 0 && budget != 0) {
-            at(static_cast<std::uint16_t>(0x42 + best)) = 0;
-            at(static_cast<std::uint16_t>(0x5C + best)) = stamp_;
-            at(static_cast<std::uint16_t>(0x4F + best)) = 0;
+        if (at(static_cast<std::uint16_t>(66 + best)) != 0 && budget != 0) {
+            at(static_cast<std::uint16_t>(66 + best)) = 0;
+            at(static_cast<std::uint16_t>(92 + best)) = stamp_;
+            at(static_cast<std::uint16_t>(79 + best)) = 0;
             lose(5);
             --budget;
         }
-        if (at(static_cast<std::uint16_t>(0x46 + best)) != 0 && budget != 0) {
-            at(static_cast<std::uint16_t>(0x46 + best)) = 0;
-            at(static_cast<std::uint16_t>(0x53 + best)) = 0;
-            at(static_cast<std::uint16_t>(0x60 + best)) = stamp_;
+        if (at(static_cast<std::uint16_t>(70 + best)) != 0 && budget != 0) {
+            at(static_cast<std::uint16_t>(70 + best)) = 0;
+            at(static_cast<std::uint16_t>(83 + best)) = 0;
+            at(static_cast<std::uint16_t>(96 + best)) = stamp_;
             lose(10);
             --budget;
         }
@@ -327,20 +327,20 @@ void ship_systems::group_c(int& budget) {
 }
 
 void ship_systems::group_d(int& budget, core::rng& rng) {
-    while (budget >= 1 && at(0x76) != 0) {
+    while (budget >= 1 && at(118) != 0) {
         int zeros = 0;
         for (int i = 0; i < 6; ++i) {
-            if (at(static_cast<std::uint16_t>(0x6A + i)) == 0)
+            if (at(static_cast<std::uint16_t>(106 + i)) == 0)
                 ++zeros;
-            if (at(static_cast<std::uint16_t>(0x70 + i)) == 0)
+            if (at(static_cast<std::uint16_t>(112 + i)) == 0)
                 ++zeros;
         }
         const int k = rng.next15() % 13;
         if (k == 12) {
-            if (at(0x76) != 0 && zeros > 9) {
-                at(0x83) = 0;
-                at(0x90) = stamp_;
-                at(0x76) = 0;
+            if (at(118) != 0 && zeros > 9) {
+                at(131) = 0;
+                at(144) = stamp_;
+                at(118) = 0;
                 lose(0xF);
                 --budget;
             }
@@ -348,18 +348,18 @@ void ship_systems::group_d(int& budget, core::rng& rng) {
         }
         const int j = k / 2;
         if (k % 2 == 0) {
-            if (at(static_cast<std::uint16_t>(0x70 + j)) == 0)
+            if (at(static_cast<std::uint16_t>(112 + j)) == 0)
                 continue;
-            at(static_cast<std::uint16_t>(0x7D + j)) = 0;
-            at(static_cast<std::uint16_t>(0x8A + j)) = stamp_;
-            at(static_cast<std::uint16_t>(0x70 + j)) = 0;
+            at(static_cast<std::uint16_t>(125 + j)) = 0;
+            at(static_cast<std::uint16_t>(138 + j)) = stamp_;
+            at(static_cast<std::uint16_t>(112 + j)) = 0;
             lose(4);
         } else {
-            if (at(static_cast<std::uint16_t>(0x6A + j)) == 0)
+            if (at(static_cast<std::uint16_t>(106 + j)) == 0)
                 continue;
-            at(static_cast<std::uint16_t>(0x77 + j)) = 0;
-            at(static_cast<std::uint16_t>(0x84 + j)) = stamp_;
-            at(static_cast<std::uint16_t>(0x6A + j)) = 0;
+            at(static_cast<std::uint16_t>(119 + j)) = 0;
+            at(static_cast<std::uint16_t>(132 + j)) = stamp_;
+            at(static_cast<std::uint16_t>(106 + j)) = 0;
             lose(0);
         }
         --budget;
@@ -377,13 +377,13 @@ void ship_systems::group_e(int& budget) {
             --budget;
         }
     };
-    knock(0x98, 0x9F, 0xA6, 9);
-    knock(0x97, 0x9E, 0xA5, 4);
-    knock(0x96, 0x9D, 0xA4, 0);
-    knock(0x95, 0x9C, 0xA3, 0xB);
-    knock(0x94, 0x9B, 0xA2, 7);
-    knock(0x92, 0x99, 0xA0, 10);
-    knock(0x93, 0x9A, 0xA1, 10);
+    knock(152, 159, 166, 9);
+    knock(151, 158, 165, 4);
+    knock(150, 157, 164, 0);
+    knock(149, 156, 163, 0xB);
+    knock(148, 155, 162, 7);
+    knock(146, 153, 160, 10);
+    knock(147, 154, 161, 10);
     refresh();
 }
 
@@ -422,14 +422,14 @@ int ship_systems::damage(int budget, core::rng& rng) {
 
 int ship_systems::break_panel(core::rng& rng) {
     // The fitted and working bytes of the eight places (two bytes each, in the ship's block).
-    static constexpr std::array<std::array<std::uint16_t, 2>, 8> place{{{0x1E, 0x36},
-                                                                        {0x1F, 0x37},
-                                                                        {0x20, 0x38},
-                                                                        {0x4A, 0x64},
-                                                                        {0x4B, 0x65},
-                                                                        {0x4C, 0x66},
-                                                                        {0x4D, 0x67},
-                                                                        {0x98, 0xA6}}};
+    static constexpr std::array<std::array<std::uint16_t, 2>, 8> place{{{30, 54},
+                                                                        {31, 55},
+                                                                        {32, 56},
+                                                                        {74, 100},
+                                                                        {75, 101},
+                                                                        {76, 102},
+                                                                        {77, 103},
+                                                                        {152, 166}}};
     for (int tries = 0; tries < 20; ++tries) {
         const auto which = static_cast<std::size_t>(rng.next15() % 8);
         if (flash[which] != 0)
@@ -569,16 +569,16 @@ int ship_systems::main_gun_delay() const {
     static constexpr std::array<int, 5> items{0, 1, 4, 5, 6};
     int delay = 0x30C;
     for (const int i : items)
-        if (at(static_cast<std::uint16_t>(0x99 + i)) != 0)
+        if (at(static_cast<std::uint16_t>(153 + i)) != 0)
             delay -= 0x78;
     return delay;
 }
 
 int ship_systems::main_gun_damage() const {
     int damage = 0x96;
-    if (at(0x95) != 0)
+    if (at(149) != 0)
         damage += working_in_fourth_group() * 0x32;
-    if (at(0x94) != 0)
+    if (at(148) != 0)
         damage += 100;
     return damage;
 }
@@ -587,14 +587,14 @@ int ship_systems::power_capacity() const {
     auto s = [&](int a) {
         return static_cast<int>(static_cast<std::int8_t>(at(static_cast<std::uint16_t>(a))));
     };
-    int from_fourth_group = (s(0xE) + s(0xF)) * 3;
+    int from_fourth_group = (s(14) + s(15)) * 3;
     if (working_in_fourth_group() < from_fourth_group)
         from_fourth_group = working_in_fourth_group();
-    const int value = (((s(0x10) + 1) >> 1) + ((s(0x11) + 1) >> 1) + ((s(0x12) + 1) >> 1) +
-                       ((s(0x13) + 1) >> 1)) *
+    const int value = (((s(16) + 1) >> 1) + ((s(17) + 1) >> 1) + ((s(18) + 1) >> 1) +
+                       ((s(19) + 1) >> 1)) *
                           4 +
-                      (s(0xA) + s(0xB)) * 5 + from_fourth_group +
-                      (s(0xC) + s(0xD)) * 2 + s(0xE) + s(0xF);
+                      (s(10) + s(11)) * 5 + from_fourth_group +
+                      (s(12) + s(13)) * 2 + s(14) + s(15);
     return static_cast<std::int16_t>(value) < 0 ? 0 : static_cast<std::int16_t>(value);
 }
 
@@ -610,23 +610,23 @@ int ship_systems::fitted_count() const {
 int ship_systems::working_in_fourth_group() const {
     int n = 0;
     for (int i = 0; i < 6; ++i)
-        n += at(static_cast<std::uint16_t>(0x77 + i)) != 0;
+        n += at(static_cast<std::uint16_t>(119 + i)) != 0;
     return n;
 }
 
 int ship_systems::shield_front() const {
     auto s = [&](int a) { return static_cast<std::int8_t>(at(static_cast<std::uint16_t>(a))); };
-    int v = s(0x2A) + s(0x2D) + s(0x2C) + s(0x2F);
+    int v = s(42) + s(45) + s(44) + s(47);
     if (working_in_fourth_group() > 3)
-        v += s(0x30) + s(0x32);
+        v += s(48) + s(50);
     return v;
 }
 
 int ship_systems::shield_back() const {
     auto s = [&](int a) { return static_cast<std::int8_t>(at(static_cast<std::uint16_t>(a))); };
-    int v = s(0x2B) + s(0x2E) + s(0x35);
+    int v = s(43) + s(46) + s(53);
     if (working_in_fourth_group() > 3)
-        v += s(0x31);
+        v += s(49);
     return v;
 }
 

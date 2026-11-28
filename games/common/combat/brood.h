@@ -13,7 +13,7 @@ public:
     static constexpr int race = 2;
     int number() const override { return race; }
 
-    /// `stats` is the stretch of the program's data segment starting at 0x0.
+    /// `stats` is the fleet's block of tables, as the manifest locates it in the program.
     explicit brood(core::byte_view stats);
 
     /// A ship of the given kind at (x, y, z), heading for the player (object 0); its part goes with

@@ -2,46 +2,42 @@
 
 #include "games/common/world/world_fields.h"
 
+#include <set>
+
 using namespace starspeed::games::common;
 
-TEST(world_fields, every_address_has_a_name_that_leads_back_to_it) {
-    for (unsigned a = 0; a < 0x10000; ++a) {
-        const auto name = variable_name(a);
-        const auto back = variable_address(name);
-        ASSERT_TRUE(back.has_value()) << name;
-        ASSERT_EQ(*back, a) << name;
-    }
+TEST(world_fields, no_two_places_among_the_records_share_a_name) {
+    std::set<std::string> names;
+    for (unsigned at = 0; at < rows_start + 31 * row_size; ++at)
+        ASSERT_TRUE(names.insert(state_field(at)).second) << state_field(at);
+    for (int race = 2; race <= 18; ++race)
+        for (unsigned i = 0; i < row_size; ++i)
+            ASSERT_TRUE(names.insert(tally_field(race, i)).second) << tally_field(race, i);
 }
 
 TEST(world_fields, a_races_record_is_named_by_race_and_field) {
     EXPECT_EQ(race_field(5, 1), "race.5.standing");
     EXPECT_EQ(race_field(2, 10), "race.2.met");
-    EXPECT_EQ(variable_name(0x0 + 29 * 3 + 8), "race.5.treaty");
-    EXPECT_EQ(variable_name(0x0 + 29 * 3 + 20), "race.5.f14");
-    EXPECT_EQ(variable_name(0xE95 + 23 * 3 + 1), "tally.5.1");
+    EXPECT_EQ(race_field(5, 8), "race.5.treaty");
+    EXPECT_EQ(race_field(5, 20), "race.5.f14");
+    EXPECT_EQ(tally_field(5, 1), "tally.5.1");
+    EXPECT_EQ(race_field(9, 0), "race.9.stage");
 }
 
-TEST(world_fields, known_variables_have_names_and_an_older_save_name_still_resolves) {
-    EXPECT_EQ(variable_name(0x112), "panels_broken");
-    EXPECT_EQ(variable_address("brood_stage"), 0x0u);
-    EXPECT_EQ(variable_address("race.5.standing"), 0x58u);
-    EXPECT_FALSE(variable_address("score.total").has_value());
+TEST(world_fields, a_position_runs_on_from_a_record_into_the_next_ones_and_the_rows) {
+    EXPECT_EQ(race_field(2, record_size + 1), "race.3.standing");
+    EXPECT_EQ(state_field(rows_start), "row.0.0");
+    EXPECT_EQ(state_field(rows_start + 9 * row_size + 8), "row.9.8");
 }
 
-TEST(world_fields, what_the_original_s_code_shows_is_named) {
-    EXPECT_EQ(variable_name(0x0), "tune.shared");        // the tune the conversation routine is given
-    EXPECT_EQ(variable_name(0x3BE), "hs_metal");            // the four resources are words from 0x3B8
-    EXPECT_EQ(variable_name(0x62C0 + 11 + 9), "hs_spare.1.9"); // spares: tier * 11 + type
-    EXPECT_EQ(variable_name(0x1105 + 50 * 3), "hs_system.3.race");
-    EXPECT_EQ(variable_name(0x112A), "hs_system.0.contact");
-    EXPECT_EQ(variable_name(0x7934), "emptied_mark.2");
-    EXPECT_EQ(variable_name(0x0 + 0xF6), "hs_has_circuit");
-    EXPECT_EQ(variable_address("hs_prize.3"), 0x0u + 0x217 + 3);
-    EXPECT_EQ(variable_name(record_address(9, 0)), "race.9.stage");
+TEST(world_fields, a_place_the_program_also_knows_by_name_has_that_name) {
+    // (The philosophical circuit the conversations give is the one the status page lists.)
+    EXPECT_EQ(state_field(0xF6), "carries_item");
+    EXPECT_EQ(state_field(0x112), "panels_broken");
+    EXPECT_EQ(tally_field(11, 8), "panels_mended");
 }
 
 TEST(world_fields, a_race_can_name_a_field_for_itself) {
-    EXPECT_EQ(variable_name(record_address(17, 0x0F)), "race.17.vow_vorticella");
-    EXPECT_EQ(variable_address("race.17.vow_vorticella"), record_address(17, 0x0F));
-    EXPECT_EQ(variable_name(record_address(18, 0x0F)), "race.18.f0f"); // another race's byte keeps its place name
+    EXPECT_EQ(race_field(17, 0x0F), "race.17.vow_vorticella");
+    EXPECT_EQ(race_field(18, 0x0F), "race.18.f0f"); // another race's byte keeps its place name
 }

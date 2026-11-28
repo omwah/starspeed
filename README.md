@@ -22,17 +22,15 @@ or their other sound devices.
 
 ## What you need
 
-A copy of the game you want to play, as its files in a directory. These releases are recognised (by the SHA-256 of
-the two program files, not by their names):
+A copy of the game you want to play, *Lightspeed* or *Hyperspeed*, as its files in a directory:
 
-| Release | Program file | Overlay file |
+| Game | Program file | Overlay file |
 |---|---|---|
 | Lightspeed | `LIGHTSPD.EXE` | `LIGHTSPD.OVL` |
-| Hyperspeed | `HYPER.EXE` | `HYPERSPD.OVL` |
-| Hyperspeed (second release) | `HYPERSPD.EXE` | `HYPERSPD.OVL` |
+| Hyperspeed | `HYPER.EXE` or `HYPERSPD.EXE` | `HYPERSPD.OVL` |
 
-File names may be in either case. Any other version is refused with a message that says what was found. See
-[docs/importing.md](docs/importing.md).
+File names may be in either case. Files the program does not know are refused with a message that says what was
+found. See [docs/importing.md](docs/importing.md).
 
 ## Build
 
@@ -135,8 +133,8 @@ Saved games are kept in the save directory. A name is saved in the program's own
 is typed with `.SAV`: then the file is written in the original's format, which the original can load. To go on with
 a game saved by the original, copy its `.SAV` file into the save directory, where the load dialog lists it, or start
 with `--import-sav FILE`. Both games' formats are read and written, and what a `.SAV` file holds that this program
-does not use is kept and written out again. A saved game belongs to the game, and in the program's own format to
-the release, it was made with.
+does not use is kept and written out again. A saved game belongs to the game it was made with; in the program's
+own format it also needs the same program files.
 
 ## Mods
 
@@ -165,7 +163,7 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 |---|---|
 | [docs/differences.md](docs/differences.md) | how the program differs from the original games |
 | [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
-| [docs/importing.md](docs/importing.md) | supported releases, import manifests, the content pack |
+| [docs/importing.md](docs/importing.md) | supported games, import manifests, the content pack |
 | [docs/modding/README.md](docs/modding/README.md) | data mods |
 | [docs/architecture.md](docs/architecture.md) | how the source is laid out |
 | [docs/formats/original-formats.md](docs/formats/original-formats.md) | the original games' file formats |

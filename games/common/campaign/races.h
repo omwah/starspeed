@@ -10,35 +10,33 @@
 namespace starspeed::games::common {
 
 /// The bytes of the original's race records and counters, kept in a conversation's variables under
-/// the names `raw.<address>` (the address in lower-case hexadecimal), which the races' graphs read.
+/// their names (`world_fields.h`), which the races' graphs read.
 class race_bytes {
 public:
     /// `counters_in_rows`: the game keeps the races' counters in the rows after the records
     /// (`row.<race - 2>.<n>`), as Hyperspeed does, not in `tally.<race>.<n>`.
     explicit race_bytes(std::map<std::string, std::int64_t>& vars, bool counters_in_rows = false)
         : vars_(&vars), rows_(counters_in_rows) {}
-    /// The byte at an address as a signed number (the original's arithmetic on them is signed).
-    int get(unsigned address) const;
+    /// The byte at a position as a signed number (the original's arithmetic on them is signed).
+    int get(unsigned position) const;
     int get(std::string_view name) const;
     /// Whether the byte has been given a value.
-    bool has(unsigned address) const;
-    void set(unsigned address, int value);
+    bool has(unsigned position) const;
+    bool has(std::string_view name) const;
+    void set(unsigned position, int value);
     void set(std::string_view name, int value);
-    void add(unsigned address, int delta) { set(address, get(address) + delta); }
+    void add(unsigned position, int delta) { set(position, get(position) + delta); }
     void add(std::string_view name, int delta) { set(name, get(name) + delta); }
-    /// The address of byte `index` of a race's 23 counters, where this game keeps them.
-    unsigned counter(int race, unsigned index) const;
+    /// The variable of byte `index` of a race's 23 counters, where this game keeps them.
+    std::string counter(int race, unsigned index) const;
 
 private:
     std::map<std::string, std::int64_t>* vars_;
     bool rows_ = false;
 };
 
-/// The address of byte `offset` of a race's record (races 2 to 18, 29 bytes each).
-inline unsigned race_record(int race, unsigned offset = 0) { return record_address(race, offset); }
-/// The address of byte `index` of a race's 23 counters of what the ship has done to it since they
-/// were last settled (0: bases beaten at a colony, 1: at a home world, 2: fleets in space).
-inline unsigned race_counter(int race, unsigned index) { return tally_address(race, index); }
+/// The position of byte `offset` of a race's record (races 2 to 18, 29 bytes each).
+inline unsigned race_record(int race, unsigned offset = 0) { return record_position(race, offset); }
 
 /// What a new game starts the races at: each one's standing.
 void start_races(race_bytes& bytes, bool hyperspeed = false);

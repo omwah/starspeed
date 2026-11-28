@@ -54,11 +54,12 @@ struct hit_box {
 };
 
 /// The collision shapes the game ships in its program file: for each model file, per object number,
-/// a short list of boxes. A blob of the program's data segment starting at `base`.
+/// a short list of boxes. A block of the program's tables; `base` is
+/// what the pointers inside it count its first byte as.
 class hit_boxes {
 public:
     /// `pointers` is where the program keeps the table of the files' box lists (the player's, then one for each enemy race).
-    hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers = 0x1376);
+    hit_boxes(core::byte_view data, std::uint16_t base, std::uint16_t pointers);
     /// The boxes for `model` (object in the low 7 bits, file in the high byte). File 0 is the
     /// player's own; file 1 belongs to the enemy race `race`.
     std::vector<hit_box> boxes_for(std::uint16_t model, int race) const;

@@ -43,9 +43,8 @@ public:
         content::palette palette;
         std::shared_ptr<const flight::flight_math> math;
         content::font font;
-        /// The page's words, in the program's order (" PLANET", "S", "NO", "COLONY", "PLANET",
-        /// the four labels, "TREATIES", "ELIMINATED", "TIME", " MONTHS", "CARGO", "(a line of the game)", "S",
-        /// "(a line of the game)", "(a line of the game)", "%", "/").
+        /// The page's words, in the program's order (the planet counts' words, the four resources' labels,
+        /// the treaties and the races eliminated, the time, the cargo and the rating).
         std::vector<std::string> words;
         std::array<content::image, 4> icons; ///< the four resources' pictures
     };

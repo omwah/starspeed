@@ -11,7 +11,7 @@
 namespace starspeed::games::trade {
 
 /// Items are numbered as the original does: 0..17 ship components, 18 fuel, 19..22 resources.
-/// Item 17, "(a line of the game)", is bought by every race and is in effect the currency.
+/// Item 17 is bought by every race and is in effect the currency.
 constexpr int component_count = 18;
 constexpr int fuel_item = 18;
 constexpr int first_resource = 19;

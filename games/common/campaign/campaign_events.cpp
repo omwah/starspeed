@@ -42,10 +42,10 @@ void campaign::first_cluster_events(int time) {
     }
     race_bytes bytes(vars);
     if (live(3) != 0) {
-        const bool standing_high = static_cast<std::int8_t>(bytes.get(0x1E)) > 0x12; // (a signed byte)
+        const bool standing_high = static_cast<std::int8_t>(bytes.get("race.3.standing")) > 0x12; // (a signed byte)
         if (standing_high)
             vars["time.cicis"] += time;
-        if (vars["time.cicis"] >= 600 && standing_high && bytes.get(0x1F) == 0) {
+        if (vars["time.cicis"] >= 600 && standing_high && bytes.get("race.3.fights_0") == 0) {
             forced_meeting_ = 3;
             vars["time.cicis"] = 0;
         }
@@ -74,7 +74,7 @@ void campaign::pick_named_race(std::map<std::string, std::int64_t>& vars) {
             race == 1 || race == 0)
             named = -1;
     } while (named == -1);
-    race_bytes(vars).set(0x0, named - 2);
+    race_bytes(vars).set(world_var::named_race, named - 2);
 }
 
 int campaign::live_worlds(int race) const {
@@ -298,7 +298,7 @@ void campaign::third_cluster_events() {
 }
 
 // Hyperspeed's fourth cluster: what the conversations ordered is carried out as time passes: the
-// first world of a race that is not taken is taken (its name becomes "FORMER " and what it was) when a
+// first world of a race that is not taken is taken (its name is marked as a former one) when a
 // flag of the races' records says so.
 void campaign::fourth_cluster_events() {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
@@ -322,7 +322,7 @@ void campaign::fourth_cluster_events() {
     if (bytes.get("race.27.f11") != 0)
         seize(0x1E, 2);
     for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
-        bytes.set(variable_name(record_address(2, at)), 0);
+        bytes.set(state_field(at), 0);
 }
 
 // A ship carrying the trajans leaves them at a taken or empty world (at the named world of the fourth

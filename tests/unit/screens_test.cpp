@@ -56,7 +56,7 @@ content::string_table make_strings() {
     t.set("race.name.3", "FEL");
     t.set("hello", "Greetings, traveller. This is a rather long sentence meant to wrap onto "
                    "several lines of the window.");
-    t.set("opt.peace", "(a line of the game)");
+    t.set("opt.peace", "WE BRING NEWS");
     t.set("opt.bye", "GOODBYE");
     t.set("reply", "Then you are welcome.");
     return t;
@@ -241,7 +241,7 @@ TEST(dialog_screen, plays_a_conversation_and_changes_the_players_variables) {
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 3u);
     const auto frame_before = f.s.draw().pixels;
-    f.s.tap("key:return"); // "(a line of the game)"
+    f.s.tap("key:return"); // (the first answer)
     const auto player = *f.world.view<player_tag>().begin();
     EXPECT_EQ(f.world.get<variables>(player).get("friends"), 1);
     EXPECT_NE(f.s.draw().pixels, frame_before); // the reply is on screen now

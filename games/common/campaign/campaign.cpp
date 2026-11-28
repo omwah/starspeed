@@ -24,7 +24,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
     g->profile_ = *profile;
-    g->hit_box_base_ = profile->hit_box_base;
+    g->hit_box_table_ = profile->hit_box_table;
 
     // Text and tables from the program file.
     auto manifest = import::shipped_manifest(g->build_id_);
@@ -352,8 +352,12 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (const auto* box = blob("fight.shield_box"); box && !box->empty())
         if (auto catalog = formats::parse_model_catalog((*box)[0]); catalog && !catalog->objects.empty())
             shield_box_ = std::make_shared<const formats::model_catalog>(std::move(*catalog));
-    if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty())
-        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], hit_box_base_, hit_box_base_ == 0x0B0E ? 0x1670 : 0x1376);
+    if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty()) {
+        const auto at = content.blob_offsets.find("combat.hit_boxes");
+        const std::uint16_t base = at == content.blob_offsets.end() ? std::uint16_t{0} : at->second;
+        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], base,
+                                                               static_cast<std::uint16_t>(base + hit_box_table_));
+    }
     if (const auto* weapons = blob("combat.player_weapons");
         weapons && !weapons->empty() && (*weapons)[0].size() >= combat::weapon_stats::bytes)
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
@@ -668,8 +672,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         // (Hyperspeed's stretch begins at the warning, and has a second refusal, for the Human.)
         const bool hs = profile_.warning_first_refusals;
         const std::array<std::size_t, 4> at = hs ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
-                                                 : std::array<std::size_t, 4>{0x8d4 - 0x892, 0x8f6 - 0x892,
-                                                                              0x892 - 0x892, 0x8bb - 0x892};
+                                                 : std::array<std::size_t, 4>{0x42, 0x64, 0x0, 0x29};
         for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
             for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
                 combat_messages_[i].push_back(static_cast<char>(bytes[k]));
@@ -680,14 +683,14 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (const auto* demand = blob("combat.demand_text"); demand && !demand->empty()) {
         const auto& bytes = (*demand)[0];
         const std::array<std::size_t, 4> at{0x1D, 0x0, 0xA,
-                                            0x36}; // refusal, "JETTISON ", " ... DIE", met
+                                            0x36}; // the refusal, the demand's two halves, met
         const std::array<std::size_t, 4> into{4, 5, 6, 7};
         for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
             for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
                 combat_messages_[into[i]].push_back(static_cast<char>(bytes[k]));
     }
     if (const auto* text = blob("combat.scavenge_text"); text && !text->empty()) {
-        // "(a line of the game)" and "(a line of the game)" follow each other (NUL-separated), then the
+        // The lines for a fleet gone and a fleet destroyed follow each other (NUL-separated), then the
         // surrender line.
         const auto& bytes = (*text)[0];
         const std::array<std::size_t, 2> at{0x0, 0x22};

@@ -56,7 +56,7 @@ void draw_bracket(render::renderer& r, const render::view& window, const content
 }
 
 std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const combat::ship_systems& ship) {
-    static constexpr std::uint16_t groups[5][2] = {{0x4F, 13}, {0x99, 7}, {0x2A, 12}, {0x77, 13}, {0xA, 10}};
+    static constexpr std::uint16_t groups[5][2] = {{79, 13}, {153, 7}, {42, 12}, {119, 13}, {10, 10}};
     std::vector<dark_bar> out;
     for (int i = 0; i < 5; ++i) {
         const auto k = static_cast<std::size_t>(i);

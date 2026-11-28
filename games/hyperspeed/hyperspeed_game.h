@@ -42,7 +42,7 @@ public:
     /// The part after that, in the docking bay's cockpit: the five pages of credits. Null if the
     /// cockpit's files are not there.
     std::unique_ptr<ui::screen> make_credits();
-    /// The first menu of the game (the original's "(a line of the game)"), in the same cockpit. Its choices
+    /// The first menu of the game, in the same cockpit. Its choices
     /// lead nowhere yet. Null if the cockpit's files are not there.
     std::unique_ptr<ui::screen> make_options_menu();
     /// The choice of an alien for a practice fight (the menu's third choice; each choice leads to

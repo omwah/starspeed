@@ -31,16 +31,16 @@ offset = 0x51AE
 count = 1
 stride = 0xF6
 
-# What the stars are like: the colour by brightness (five words from ...), then the divisor by
-# speed in tens (25 words from ...), to ....
+# What the stars are like: the colour by brightness (five words), then the divisor by
+# speed in tens (25 words).
 [[blob_table]]
 id = "cockpit.star_tables"
 offset = 0x522
 count = 1
 stride = 0x3A
 
-# The radar: the box width by kind (7 words from ...), the box height by kind (7 words from
-# ...) and how far it sees at its three levels (3 words from ...), to ....
+# The radar: the box width by kind (7 words), the box height by kind (7 words)
+# and how far it sees at its three levels (3 words).
 [[blob_table]]
 id = "cockpit.radar_tables"
 offset = 0x7EE
@@ -56,7 +56,7 @@ stride = 0xC
 
 # The tables the cockpit's blinking colours step through: four words' worth of the pulse (4
 # colours, entry 16), the amber sweep (16 colours, entry 17) and the blue sweep (16 colours,
-# entry 18), three bytes each (6-bit), from ... to ....
+# entry 18), three bytes each (6-bit).
 [[blob_table]]
 id = "cockpit.blink_tables"
 offset = 0x16E8
@@ -71,7 +71,7 @@ count = 1
 stride = 0x34
 
 # The bars along the edges of the missile panel: x, y, width and height of five bars as four runs
-# of six bytes, then what each counts up to (five bytes), from ... to ... (inclusive).
+# of six bytes, then what each counts up to (five bytes).
 [[blob_table]]
 id = "cockpit.gauge_bars"
 offset = 0x850
@@ -79,7 +79,7 @@ count = 1
 stride = 0x1D
 
 # The 55 lights on the cockpit's panels, one record of 8 bytes each (x and y as words, width and
-# height as bytes, then two more) from ... to ....
+# height as bytes, then two more).
 [[blob_table]]
 id = "cockpit.lights"
 offset = 0x634
@@ -151,7 +151,7 @@ offset = 0x4A9E
 count = 5
 
 # The pages of credits drawn in the cockpit's view before the first menu, as one run of strings, and the table
-# of how many strings each page has (a word, then ten pointers, per page: 0x16 bytes each).
+# of how many strings each page has (a word, then ten pointers, per page: 22 bytes each).
 [[blob_table]]
 id = "menu.pages"
 offset = 0x482E
@@ -222,7 +222,7 @@ offset = 0x1768
 count = 1
 stride = 514
 
-# The collision boxes of every model (a stretch of the data segment starting at ...: box lists,
+# The collision boxes of every model (box lists,
 # then a table of pointers to them per model, then one such table per race).
 [[blob_table]]
 id = "combat.hit_boxes"
@@ -238,14 +238,14 @@ count = 1
 stride = 0xC0
 
 # The player's three launchable weapons (damage words, then per-type bytes: parts carried, guidance,
-# speed), from ... up to ....
+# speed).
 [[blob_table]]
 id = "combat.player_weapons"
 offset = 0x876
 count = 1
 stride = 0x12
 
-# The lines the approach to a fight puts up (NUL-separated text from ... to ...): the treaty
+# The lines the approach to a fight puts up (NUL-separated text): the treaty
 # refusal, the refusal of the race that never fights, the warning and the opening of hostilities.
 [[blob_table]]
 id = "combat.messages"
@@ -253,16 +253,16 @@ offset = 0x892
 count = 1
 stride = 0xCE
 
-# The lines about a demand: "JETTISON ", "(a line of the game)", the refusal, and what is said when it
-# is met (NUL-separated text from ...).
+# The lines about a demand: its two halves, the refusal, and what is said when it is met
+# (NUL-separated text).
 [[blob_table]]
 id = "combat.demand_text"
 offset = 0xA3D
 count = 1
 stride = 0x58
 
-# What a new ship is fitted with (five groups, the stretch from ...) and which group a hit goes
-# to for each value of a four-bit random number (16 bytes from ...).
+# What a new ship is fitted with (five groups) and which group a hit goes
+# to for each value of a four-bit random number (16 bytes).
 [[blob_table]]
 id = "ship.new_fitting"
 offset = 0x5352
@@ -275,8 +275,8 @@ offset = 0x44A
 count = 1
 stride = 0x10
 
-# What the end of a fight says: "(a line of the game)" and "(a line of the game)" (from
-# ..., NUL-separated), and when the leader is destroyed "(a line of the game)" (...).
+# What the end of a fight says: the fleet gone or destroyed (NUL-separated), and the line for when the
+# leader is destroyed.
 [[blob_table]]
 id = "combat.scavenge_text"
 offset = 0x7B61
@@ -290,7 +290,7 @@ count = 1
 stride = 0x28
 
 # What each enemy race's wreckage can give: eight items (0xFF for none) for each race from the
-# first (race 2), 17 races from ....
+# first (race 2), 17 races.
 [[blob_table]]
 id = "combat.salvage"
 offset = 0x98A
@@ -298,7 +298,7 @@ count = 1
 stride = 0x88
 
 # The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
-# speed, turn rate (high byte), and hull (all words, from ...).
+# speed, turn rate (high byte), and hull (all words).
 [[blob_table]]
 id = "combat.drone_race_stats"
 offset = 0x83BE
@@ -315,7 +315,7 @@ count = 2
 stride = 0xA
 
 # The ending: the planet's picture (a NUL-ended file name), the program's pieces of the page's text
-# (" year", "s", ", " ... up to "(a line of the game)"), and the thirteen colour fades of the
+# (the words of the time taken, up to the closing line), and the thirteen colour fades of the
 # outcomes (28 bytes each: from and to as three words, the two colour entries, and the working words).
 [[blob_table]]
 id = "ending.picture"
@@ -342,14 +342,14 @@ offset = 0x7C8A
 count = 1
 stride = 0x33
 
-# The words of a taken system's name: "FORMER " and "NEW " (NUL-ended, one after the other).
+# The two words of a taken system's name (NUL-ended, one after the other).
 [[blob_table]]
 id = "combat.former_text"
 offset = 0x7B54
 count = 1
 stride = 0xD
 
-# The words of a journey (NUL-ended, one after the other, from "(a line of the game)").
+# The words of a journey (NUL-ended, one after the other).
 [[blob_table]]
 id = "travel.text"
 offset = 0x79D6
@@ -507,7 +507,7 @@ offset = 0x64A2
 count = 1
 stride = 0xFB
 
-# The cluster status page's words (from " PLANET" to the slash: NUL-separated, in the program's
+# The cluster status page's words (NUL-separated, in the program's
 # order) and the name of the picture its four resource icons are cut from.
 [[blob_table]]
 id = "status.words"
@@ -521,7 +521,7 @@ offset = 0xACA
 count = 1
 stride = 0xC
 
-# The file dialog's words (from "(a line of the game)" to the bad-file line): the prompt, the
+# The file dialog's words: the prompt, the
 # extension, the open error, the refusal in battle, the two titles with their file modes, and the
 # bad-file line.
 [[blob_table]]
@@ -817,7 +817,7 @@ offset = 0x7336
 count = 1
 stride = 0x9
 
-# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line says "(a line of the game)").
+# The journey's lines (the same ones in the same order as Lightspeed's; the first attack line differs).
 
 [[blob_table]]
 id = "refit.doors_picture"

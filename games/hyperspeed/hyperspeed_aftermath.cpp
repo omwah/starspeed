@@ -14,15 +14,15 @@ bool at_base(int level) { return level == 0 || level == 1; }
 bool in_space(int level) { return level == 2 || level == 3; }
 
 constexpr int last_race = 30;
-constexpr unsigned met_before = 0x0;   // (a fight has been counted before)
-constexpr unsigned spoken_of = 0x0;    // (the race last spoken of, less two)
-constexpr unsigned orders_won = 0x0;
+constexpr const char* met_before = "fight_counted";   // (a fight has been counted before)
+constexpr const char* spoken_of = "named_race";       // (the race last spoken of, less two)
+constexpr const char* orders_won = "orders_won";
 
 /// What ends the second and third clusters' sheets, whatever the race: the fight is counted, a race with no world
 /// left is noted (one race's end mends the ship), and the standings are kept in range.
 void count_and_close(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, bool& mend) {
     records r(vars);
-    auto& met = vars[common::variable_name(met_before)];
+    auto& met = vars[met_before];
     r.add(0x439u, 1);
     if (met != 0)
         r.set(0x493u, 1);
@@ -43,9 +43,9 @@ void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     records r(vars);
     auto add = [&](unsigned at, int d) { r.add(at, d); };
     auto flag = [&](unsigned at) { r.set(at, 1); };
-    auto& met = vars[common::variable_name(met_before)];
+    auto& met = vars[met_before];
     // The conversation's stage with the race that was fought.
-    auto stage = [&] { r.set(0xcbu, vars[common::variable_name(spoken_of)] == which && r.get(0xcbu) == 1 ? 2 : 3); };
+    auto stage = [&] { r.set(0xcbu, vars[spoken_of] == which && r.get(0xcbu) == 1 ? 2 : 3); };
     const bool base = at_base(level), space = in_space(level);
     switch (which) {
     case 0:
@@ -170,9 +170,9 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
     auto flag = [&](unsigned at) { r.set(at, 1); };
     // The second time on, some losses weigh more.
     auto after_another = [&](unsigned at, int d) {
-        if (vars[common::variable_name(met_before)] != 0)
+        if (vars[met_before] != 0)
             add(at, d);
-        vars[common::variable_name(met_before)] = 1;
+        vars[met_before] = 1;
     };
     auto marked_if = [&](int kind) {
         if (r.get(0xf8u) == kind)
@@ -318,7 +318,7 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
     }
     // Whatever the race, the fight is counted.
     if (base)
-        r.set(0xcbu, vars[common::variable_name(spoken_of)] == which && r.get(0xcbu) == 1 ? 2 : 3);
+        r.set(0xcbu, vars[spoken_of] == which && r.get(0xcbu) == 1 ? 2 : 3);
     count_and_close(g, vars, which, mend);
 }
 
@@ -393,10 +393,10 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     auto add = [&](unsigned at, int d) { r.add(at, d); };
     auto set = [&](unsigned at, int v) { r.set(at, v); };
     auto after_another = [&](std::initializer_list<std::pair<unsigned, int>> changes) {
-        if (vars[common::variable_name(met_before)] != 0)
+        if (vars[met_before] != 0)
             for (const auto& [at, d] : changes)
                 add(at, d);
-        vars[common::variable_name(met_before)] = 1;
+        vars[met_before] = 1;
     };
     // A race's base won: the first time it is told of, after that it costs.
     auto first_or_costly = [&](unsigned told, int number) {
@@ -499,7 +499,7 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
         break;
     case 24:
         if (base)
-            ++vars[common::variable_name(orders_won)];
+            ++vars[orders_won];
         break;
     case 25:
         set(0x4ae, 1);

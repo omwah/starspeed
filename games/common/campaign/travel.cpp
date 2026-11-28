@@ -136,16 +136,16 @@ encounter roll_encounter(const encounter_world& w) {
     return out;
 }
 
-bool race_attacks(int cluster, int race, const std::function<int(unsigned)>& standing,
+bool race_attacks(int cluster, int race, const std::function<int(int, unsigned)>& standing,
                   const std::function<int()>& random) {
     const int p = race - 2;
-    const auto signed8 = [&](unsigned address) { return static_cast<std::int8_t>(standing(address)); };
+    const auto signed8 = [&](int of, unsigned offset) { return static_cast<std::int8_t>(standing(of, offset)); };
     if (cluster == 1) {
         switch (p) {
         case 0:
-            return signed8(0x1) > 12 && (random() & 1) != 0;
+            return signed8(2, 1) > 12 && (random() & 1) != 0;
         case 1:
-            return signed8(0x1E) >= 19;
+            return signed8(3, 1) >= 19;
         case 3:
             return false;
         case 4:
@@ -155,27 +155,27 @@ bool race_attacks(int cluster, int race, const std::function<int(unsigned)>& sta
         }
     }
     if (cluster == 3 || cluster == 4) {
-        const unsigned base = 0x1 + 29u * static_cast<unsigned>(std::max(p, 0));
+        const int of = 2 + std::max(p, 0); // (whose standing is asked)
         if (cluster == 3) {
             if (p < 2 || p > 23)
                 return true;
             switch (p) {
-            case 17: return signed8(base) == 2;
+            case 17: return signed8(of, 1) == 2;
             case 21: return false;
-            case 10: case 13: case 20: return signed8(base) >= (p == 10 ? 13 : p == 13 ? 4 : 7) && (random() & 1) != 0;
+            case 10: case 13: case 20: return signed8(of, 1) >= (p == 10 ? 13 : p == 13 ? 4 : 7) && (random() & 1) != 0;
             case 19: case 23: return (random() & 1) != 0;
-            case 22: return signed8(0x0 + 29u * 22 + 13) != 0 && (random() & 1) != 0;
+            case 22: return signed8(24, 13) != 0 && (random() & 1) != 0;
             case 7: case 8: return (random() & 3) == 0;
             default: return true;
             }
         }
         switch (p) {
-        case 0: case 6: case 12: return signed8(base) >= 13 && (random() & 1) != 0;
+        case 0: case 6: case 12: return signed8(of, 1) >= 13 && (random() & 1) != 0;
         case 4: case 8: return (random() & 3) != 0;
-        case 20: return signed8(base) >= 7 && (random() & 1) != 0;
-        case 15: return signed8(base) > 1;
+        case 20: return signed8(of, 1) >= 7 && (random() & 1) != 0;
+        case 15: return signed8(of, 1) > 1;
         case 22: case 23: case 26: return (random() & 1) != 0;
-        case 27: return signed8(base) > 0x12;
+        case 27: return signed8(of, 1) > 0x12;
         case 9: case 24: return true;
         case 3: case 21: case 25: return false;
         default: return true;
@@ -183,16 +183,16 @@ bool race_attacks(int cluster, int race, const std::function<int(unsigned)>& sta
     }
     if (p > 0x10 || p < 0)
         return (random() & 3) == 0;
-    const unsigned at = 0x1 + 29u * static_cast<unsigned>(p);
+    const int of = 2 + p;
     switch (p) {
     case 0: case 6: case 10: case 12:
-        return signed8(at) >= 13 && (random() & 1) != 0;
+        return signed8(of, 1) >= 13 && (random() & 1) != 0;
     case 1: case 11:
-        return signed8(at) >= 19;
+        return signed8(of, 1) >= 19;
     case 13:
-        return signed8(0x17A) >= 4 && (random() & 1) != 0;
+        return signed8(15, 1) >= 4 && (random() & 1) != 0;
     case 15:
-        return signed8(0x1B4) >= 2;
+        return signed8(17, 1) >= 2;
     case 2: case 3: case 4: case 5: case 7: case 8: case 14:
         return (random() & 3) == 0;
     default:

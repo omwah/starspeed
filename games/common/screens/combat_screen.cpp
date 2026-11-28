@@ -631,7 +631,7 @@ void combat_screen::choose_next_target() {
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
     if (!held && target_ >= 0)
-        target_spin_ = detail() == 3 ? 0x8000 : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000 : 0xB3;
+        target_spin_ = detail() == 3 ? 0x8000 : static_cast<std::int16_t>(target_spin_) < 1 ? 0x6000 : 0xA000;
 }
 
 void combat_screen::launch(int type) {
@@ -1043,11 +1043,11 @@ void combat_screen::refresh_lights() {
         std::uint16_t fitted, stamp, working;
     };
     // In the order of the table: (the fitted flag, the hit mark, what the item works as).
-    static constexpr group groups[5] = {{13, 0x6A, 0x84, 0x77},
-                                        {13, 0x42, 0x5C, 0x4F},
-                                        {10, 0x0, 0x14, 0xA},
-                                        {7, 0x92, 0xA0, 0x99},
-                                        {12, 0x1E, 0x36, 0x2A}};
+    static constexpr group groups[5] = {{13, 106, 132, 119},
+                                        {13, 66, 92, 79},
+                                        {10, 0, 20, 10},
+                                        {7, 146, 160, 153},
+                                        {12, 30, 54, 42}};
     std::size_t light = 0;
     for (const auto& g : groups) {
         for (int i = 0; i < g.count; ++i, ++light) {
@@ -1314,17 +1314,17 @@ void combat_screen::fire_turret() {
     const int mode = ship_.at(0x4E);
     std::array<int, 4> barrel{-1, -1, -1, -1};
     for (int k = 0, n = 0; k < 4; ++k)
-        if (ship_.at(static_cast<std::uint16_t>(0x4F + k)) != 0)
+        if (ship_.at(static_cast<std::uint16_t>(79 + k)) != 0)
             barrel[static_cast<std::size_t>(n++)] = k;
     const auto shoot = [&](int slot) {
         const int k = barrel[static_cast<std::size_t>(slot)];
         if (k < 0 || turret_heat_[static_cast<std::size_t>(k)] <= 0)
             return;
         // A radiator keeps the barrel cool.
-        if (ship_.at(static_cast<std::uint16_t>(0x4A + k)) == 0)
+        if (ship_.at(static_cast<std::uint16_t>(74 + k)) == 0)
             --turret_heat_[static_cast<std::size_t>(k)];
         // (Hyperspeed's barrels of the second grade and up fire a heavier bolt.)
-        const bool heavy = assets_.hyperspeed && ship_.at(static_cast<std::uint16_t>(0x42 + k)) >= 2;
+        const bool heavy = assets_.hyperspeed && ship_.at(static_cast<std::uint16_t>(66 + k)) >= 2;
         world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800), heavy);
     };
     if (mode == 1) {

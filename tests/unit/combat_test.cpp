@@ -59,26 +59,28 @@ std::vector<std::uint8_t> trig_tables() {
 
 // A collision table where every model is one 100-unit box around its centre, for the player's file
 // and for the enemy race 2.
+constexpr std::uint16_t box_base = 0x100, box_pointers = box_base + 0x888; ///< (any place will do)
+
 std::vector<std::uint8_t> box_table() {
     std::vector<std::uint8_t> d(0x8B2, 0);
     auto put = [&](std::uint16_t addr, int v) {
-        const std::size_t at = addr - 0x0AEE;
+        const std::size_t at = addr - box_base;
         d[at] = static_cast<std::uint8_t>(v);
         d[at + 1] = static_cast<std::uint8_t>(v >> 8);
     };
-    const std::uint16_t box = 0x0AEE, pointers = 0x0B86, race_pointers = 0x0C32;
+    const std::uint16_t box = box_base, pointers = box_base + 0x98, race_pointers = box_base + 0x144;
     const int values[6] = {-50, -50, -50, 100, 100, 100};
     for (int i = 0; i < 6; ++i)
         put(static_cast<std::uint16_t>(box + 2 * i), values[i]);
     put(box + 12, -0x8000);
     for (int m = 0; m < 128; m += 1) {
-        if (pointers + 2 * m < 0x13A0)
+        if (pointers + 2 * m < box_base + 0x8B2)
             put(static_cast<std::uint16_t>(pointers + 2 * m), box);
     }
     for (int m = 0; m < 16; ++m)
         put(static_cast<std::uint16_t>(race_pointers + 2 * m), box);
-    put(0x1376, pointers);
-    put(0x137A + 2 * 2, race_pointers);
+    put(box_pointers, pointers);
+    put(box_pointers + 4 + 2 * 2, race_pointers);
     return d;
 }
 
@@ -86,7 +88,7 @@ std::vector<std::uint8_t> box_table() {
 std::vector<std::uint8_t> brood_stats() {
     std::vector<std::uint8_t> d(0xC0, 0);
     auto put = [&](std::uint16_t addr, int v) {
-        const std::size_t at = addr - 0x0;
+        const std::size_t at = addr;
         d[at] = static_cast<std::uint8_t>(v);
         d[at + 1] = static_cast<std::uint8_t>(v >> 8);
     };
@@ -114,7 +116,7 @@ struct fixture {
     weapon_stats weapons{weapon_table()};
     flight::flight_math math{sine_table()};
     space3d::trig trig{trig_tables(), std::array<std::uint16_t, 16>{}};
-    hit_boxes boxes{box_table(), 0x0AEE};
+    hit_boxes boxes{box_table(), box_base, box_pointers};
     core::msc_lcg rng{1};
     brood fighters{brood_stats()};
     environment env{&math, &trig, &boxes, &rng, 2, 4, 4, &weapons};
@@ -805,7 +807,7 @@ TEST(ship_systems, a_hit_breaks_one_item_per_point_then_the_armour_then_the_spar
     std::array<std::uint8_t, ship_systems::pick_entries> picks{};
     picks.fill(4);
     ship_systems ship({}, picks);
-    for (const auto address : {0x92, 0x93, 0x94})
+    for (const auto address : {146, 147, 148})
         ship.at(static_cast<std::uint16_t>(address)) = 1;
     ship.refresh();
     ship.armour() = 2;
@@ -826,17 +828,17 @@ TEST(ship_systems, a_hit_breaks_one_item_per_point_then_the_armour_then_the_spar
 TEST(ship_systems, items_that_hang_on_a_missing_one_stop_working) {
     std::array<std::uint8_t, ship_systems::pick_entries> picks{};
     ship_systems ship({}, picks);
-    ship.at(0x1E) = 1; // a shield generator, which needs the five things below to work
+    ship.at(30) = 1; // a shield generator, which needs the five things below to work
     ship.refresh();
-    EXPECT_EQ(ship.at(0x2A), 0) << "it is fitted but cannot work alone";
-    for (const auto address : {0x21, 0x24, 0x25, 0x27, 0x29})
+    EXPECT_EQ(ship.at(42), 0) << "it is fitted but cannot work alone";
+    for (const auto address : {33, 36, 37, 39, 41})
         ship.at(static_cast<std::uint16_t>(address)) = 1;
     ship.refresh();
-    EXPECT_EQ(ship.at(0x2A), 1);
+    EXPECT_EQ(ship.at(42), 1);
     EXPECT_EQ(ship.shield_front(), 2) << "the generator and the one riding on it";
-    ship.at(0x25) = 0;
+    ship.at(37) = 0;
     ship.refresh();
-    EXPECT_EQ(ship.at(0x2A), 0);
+    EXPECT_EQ(ship.at(42), 0);
     EXPECT_EQ(ship.shield_front(), 0);
 }
 
@@ -845,7 +847,7 @@ TEST(ship_systems, jettisoning_gives_up_spares_before_fitted_items) {
     ship_systems ship({}, picks);
     ship.armour() = 0;
     ship.spares[0] = 2;
-    ship.at(0x94) = 1;
+    ship.at(148) = 1;
     ship.refresh();
     core::msc_lcg rng(3);
     EXPECT_EQ(ship.jettison(2, rng), 0);
@@ -877,8 +879,8 @@ TEST(ship_systems, the_gun_and_the_power_gauge_follow_what_is_working) {
     EXPECT_EQ(bare.main_gun_delay(), 0x30C) << "a bare ship's gun is slow";
     EXPECT_EQ(bare.main_gun_damage(), 0x96);
     EXPECT_EQ(bare.power_capacity(), 0);
-    bare.at(0x92) = 1; // one of the gun group's items
-    bare.at(0x94) = 1; // one that adds damage
+    bare.at(146) = 1; // one of the gun group's items
+    bare.at(148) = 1; // one that adds damage
     bare.refresh();
     EXPECT_EQ(bare.main_gun_delay(), 0x30C - 0x78);
     EXPECT_EQ(bare.main_gun_damage(), 0x96 + 100);
@@ -931,7 +933,7 @@ TEST(ship_systems, salvage_joins_the_spares) {
 TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
     std::array<std::uint8_t, ship_systems::pick_entries> picks{};
     ship_systems ship({}, picks);
-    for (const auto address : {0x1E, 0x36, 0x98, 0xA6})
+    for (const auto address : {30, 54, 152, 166})
         ship.at(static_cast<std::uint16_t>(address)) = 2;
     core::msc_lcg rng(5);
     std::array<bool, 8> seen{};
@@ -944,9 +946,9 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
     }
     EXPECT_GE(ship.panels_broken, 6) << "twenty tries each time find nearly all of eight";
     if (seen[0])
-        EXPECT_EQ(ship.at(0x1E), 0);
+        EXPECT_EQ(ship.at(30), 0);
     if (seen[7])
-        EXPECT_EQ(ship.at(0x98), 0);
+        EXPECT_EQ(ship.at(152), 0);
 }
 
 TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {

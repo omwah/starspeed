@@ -52,6 +52,8 @@ struct game_content {
     std::map<std::string, data_table> tables;
     /// Arrays of fixed-size records kept as raw bytes (price rows, grids): `blobs[id][row]`.
     std::map<std::string, std::vector<std::vector<std::uint8_t>>> blobs;
+    /// Where each blob was read from (its manifest offset), for the blobs whose contents point into themselves.
+    std::map<std::string, std::uint16_t> blob_offsets;
 };
 
 } // namespace starspeed::content

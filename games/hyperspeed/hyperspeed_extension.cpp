@@ -24,7 +24,7 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campai
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
         vars = &g.world().get<variables>(p);
-    auto record_byte = [&](unsigned offset) { return vars && vars->get(variable_name(record_address(2, offset))) != 0; };
+    auto record_byte = [&](unsigned offset) { return vars && vars->get(state_field(offset)) != 0; };
     if (vars)
         e.score = static_cast<std::int32_t>(vars->get("score.total"));
     for (const auto p : g.world().view<trade::ship_cargo>())
@@ -78,7 +78,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
         vars = &g.world().get<variables>(p);
-    auto record_byte = [&](unsigned offset) { return vars && vars->get(variable_name(record_address(2, offset))) != 0; };
+    auto record_byte = [&](unsigned offset) { return vars && vars->get(state_field(offset)) != 0; };
     if (vars)
         e.score = static_cast<std::int32_t>(vars->get("score.total"));
     for (const auto p : g.world().view<trade::ship_cargo>()) {

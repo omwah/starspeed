@@ -92,6 +92,12 @@ TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
     for (const char* game : {"lightspeed", "hyperspeed"})
         for (const auto& entry : fs::directory_iterator(fs::path(STARSPEED_SOURCE_DIR) / "games" / game / "dialog"))
             graphs.push_back(entry);
+    std::set<std::string> records;
+    for (unsigned at = 0; at < games::common::rows_start + 31 * games::common::row_size; ++at)
+        records.insert(games::common::state_field(at));
+    for (int race = 2; race <= 18; ++race)
+        for (unsigned i = 0; i < games::common::row_size; ++i)
+            records.insert(games::common::tally_field(race, i));
     int checked = 0;
     for (const auto& entry : graphs) {
         if (entry.path().extension() != ".json")
@@ -103,10 +109,10 @@ TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
             open.pop_back();
             if (node.is_string()) {
                 const auto name = node.get<std::string>();
-                if (name.find('.') == std::string::npos && !name.starts_with("hs_"))
-                    continue;
-                if (const auto at = games::common::variable_address(name)) {
-                    EXPECT_EQ(name, games::common::variable_name(*at)) << entry.path().filename();
+                // A variable that holds part of the races' records is one the program names so.
+                if ((name.starts_with("race.") || name.starts_with("row.") || name.starts_with("tally.")) &&
+                    std::count(name.begin(), name.end(), '.') == 2) { // (a longer name is derived from one)
+                    EXPECT_TRUE(records.contains(name)) << entry.path().filename() << ' ' << name;
                     ++checked;
                 }
                 continue;

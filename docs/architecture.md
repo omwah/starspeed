@@ -17,7 +17,7 @@ A layer uses only the layers above it in this list.
    palette, font, string table, data tables, clusters).
 4. `engine/formats`: decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D
    models, clusters, dialogue files, saved games, program files) and writers for PNG, WAV and MIDI (`modern/`).
-5. `engine/import`: recognising a release by its hashes, the import manifests, and the content-pack exporter.
+5. `engine/import`: recognising the game by its files, the import manifests, and the content-pack exporter.
 6. `engine/sim`, `engine/save`: the EnTT world, the schedule, the fixed-step simulation; versioned JSON saves with a
    serializer per component.
 7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
@@ -59,7 +59,7 @@ data mod can replace the sound description, the conversation graphs and the ship
 
 | File | What it is |
 |---|---|
-| `games/<game>/manifest.toml` | where the tables and strings are in the release's program files (see [importing](importing.md)) |
+| `games/<game>/manifest.toml` | where the tables and strings are in the game's program files (see [importing](importing.md)) |
 | `games/<game>/sound.json` | where the AdLib driver's tables are, and what each numbered effect starts |
 | `games/<game>/dialog/*.json` | the conversation graphs: which node of a dialogue file is shown when; no text |
 | `games/common/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |

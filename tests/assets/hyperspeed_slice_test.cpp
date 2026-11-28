@@ -26,6 +26,8 @@
 #include <fstream>
 #include <gtest/gtest.h>
 
+#include "fixtures/game_text.h"
+
 #include "menu_helpers.h"
 
 #include "games/common/world/world_fields.h"
@@ -403,7 +405,7 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     for (int i = 0; i < 3; ++i)
         session.tick();
     session.tap("key:down");
-    session.tap("key:return"); // (a line of the game)
+    session.tap("key:return"); // (the line that loads a game)
     ASSERT_EQ(session.screens().size(), 2u);
     shot(session, "hs_load_dialog");
     session.tap("key:return"); // the file from the list
@@ -504,7 +506,7 @@ TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
         auto& vars = world.get<games::variables>(p).values;
         vars["score.total"] = 5000;
         for (const unsigned at : {8u, 0x5Fu, 0xB6u, 0x164u, 0x24Cu, 0xF6u, 0x2FFu, 0x26Eu}) {
-            vars[games::common::variable_name(0x0 + at)] = 1;
+            vars[games::common::state_field(at)] = 1;
         }
         auto& cargo = world.get<games::trade::ship_cargo>(p);
         cargo.goods.resources = {3, 0, 12, 7};
@@ -592,7 +594,7 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
         {   // A game of the original whose systems have been renamed since it began is still of this cluster.
             auto& first = engine.world().get<games::star_system_info>(*engine.world().view<games::star_system_info>().begin());
             const auto name = first.name;
-            first.name = "FORMER " + name.substr(0, 20);
+            first.name = "RENAMED" + name.substr(0, 20);
             const auto renamed = save_dir / ("R" + std::to_string(cluster) + ".SAV");
             ASSERT_TRUE(engine.export_original_save(renamed));
             auto again = engine.load_from(renamed);
@@ -634,9 +636,9 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     hyperspeed_ending_words words;
     words.file = parse_ending_strings(std::vector<std::uint8_t>(data->begin(), data->end()));
     ASSERT_EQ(words.file.size(), 67u);
-    words.program = {" year", "s", ", ", " ", " month", "s", ", ", " ", " day", "s", " ", "", "", "",
-                     "(a line of the game)", "(a line of the game)", ". ", ", ", " and ",
-                     ". ", "y", "ies", ". ", ", ", " and ", ". ", "", "", "", ""};
+    const auto loaded = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(loaded);
+    words.program = loaded.value()->engine()->ending_program_words();
     hyperspeed_ending_state s;
     s.expedition.cluster = 3;
     s.expedition.resources = {1, 0, 0, 1};
@@ -646,15 +648,13 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     s.in_cluster[5] = s.in_cluster[9] = true;
     const auto page = make_hyperspeed_ending_page(s, words, 0);
     ASSERT_EQ(page.paragraphs.size(), 4u);
-    EXPECT_NE(page.paragraphs[0].find("(a line of the game)"), std::string::npos);
-    EXPECT_NE(page.paragraphs[0].find("(a line of the game)"), std::string::npos);
-    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"),
-              std::string::npos);
-    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"),
-              std::string::npos);
-    EXPECT_NE(page.paragraphs[1].find("(a line of the game)"), std::string::npos);
-    EXPECT_NE(page.paragraphs[2].find("(a line of the game)"), std::string::npos);
-    EXPECT_EQ(page.prompt, "(a line of the game)");
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[0], {27, 0x156FDB85F5313179ull}));
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[0], {43, 0xD79DC6270CBCAD27ull}));
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[1], {88, 0xAD0B253EF3BA1E05ull}));
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[1], {67, 0x4B79B4EF937C9C86ull}));
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[1], {44, 0x53D9102466166359ull}));
+    EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[2], {16, 0x80C5D44719BFA238ull}));
+    EXPECT_TRUE(starspeed::testing::is_words(page.prompt, {28, 0xF539791C0E639927ull})) << page.prompt;
 }
 
 TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems_page) {
@@ -750,16 +750,16 @@ TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
     auto game = games::hyperspeed::hyperspeed_game::load(files);
     ASSERT_TRUE(game);
     const auto& lines = game.value()->engine()->combat_messages();
-    EXPECT_EQ(lines[0], "(a line of the game)");
-    EXPECT_EQ(lines[1], "(a line of the game)");
-    EXPECT_EQ(lines[2], "(a line of the game)");
-    EXPECT_EQ(lines[3], "(a line of the game)");
-    EXPECT_EQ(lines[11], "DO NOT ATTACK OTHER HUMANS");
+    EXPECT_TRUE(starspeed::testing::is_words(lines[0], {33, 0x452B68CBA5C962A1ull})) << 0;
+    EXPECT_TRUE(starspeed::testing::is_words(lines[1], {19, 0x178F3A32E2DD999Aull})) << 1;
+    EXPECT_TRUE(starspeed::testing::is_words(lines[2], {40, 0x007803F1FA5DF618ull})) << 2;
+    EXPECT_TRUE(starspeed::testing::is_words(lines[3], {24, 0xE8C996B647E80A9Eull})) << 3;
+    EXPECT_TRUE(starspeed::testing::is_words(lines[11], {26, 0x90B145DC8C2C9DADull})) << 11;
 }
 
 namespace {
 std::string record_name(unsigned offset) {
-    return games::common::variable_name(0x0 + offset);
+    return games::common::state_field(offset);
 }
 } // namespace
 

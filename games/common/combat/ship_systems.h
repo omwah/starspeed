@@ -24,10 +24,9 @@ class ship_systems {
 public:
     static constexpr int group_count = 5;
     static constexpr std::array<int, group_count> group_size{10, 12, 13, 13, 7};
-    /// The first address of the block, and its length (the original's data-segment offsets).
-    static constexpr std::uint16_t base = 0x0;
+    /// The length of the block.
     static constexpr std::size_t length = 0xA7;
-    static constexpr std::size_t kinds = 11; ///< the original's counters at 0x0
+    static constexpr std::size_t kinds = 11; ///< the kinds of item that are counted
     static constexpr std::size_t spare_cells =
         33; ///< three rows of eleven (the last of row 0 is the armour reserve)
 
@@ -67,13 +66,9 @@ public:
     std::uint8_t working_at(int group, int slot) const;
     std::uint8_t stamp_at(int group, int slot) const;
 
-    /// The byte at a data-segment address in the block.
-    std::uint8_t& at(std::uint16_t address) {
-        return raw[static_cast<std::size_t>(address - base)];
-    }
-    std::uint8_t at(std::uint16_t address) const {
-        return raw[static_cast<std::size_t>(address - base)];
-    }
+    /// The byte at an offset in the block.
+    std::uint8_t& at(std::uint16_t offset) { return raw[offset]; }
+    std::uint8_t at(std::uint16_t offset) const { return raw[offset]; }
 
     /// Works out what is working from what is fitted (the original's pair of clean-up routines).
     void refresh();

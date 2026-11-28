@@ -53,7 +53,7 @@ encounter roll_encounter(const encounter_world& world);
 /// Whether the race attacks when met (and so pulls the ship out of the drive) or only offers the
 /// ship the chance to attack it. `standing(address)` reads a byte of the race records; `random`
 /// gives 15-bit numbers.
-bool race_attacks(int cluster, int race, const std::function<int(unsigned address)>& standing,
+bool race_attacks(int cluster, int race, const std::function<int(int race, unsigned offset)>& standing,
                   const std::function<int()>& random);
 
 /// Where the ship is after the `leg`-th of `legs` stretches (the journey's position is kept in
