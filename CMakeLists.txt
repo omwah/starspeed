@@ -15,6 +15,7 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(deps)
+include(mt32)
 
 add_subdirectory(third_party)
 add_subdirectory(engine)

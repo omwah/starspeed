@@ -39,6 +39,11 @@ files. The other libraries (EnTT, toml++, nlohmann/json and, for the tests, Goog
 otherwise downloaded at fixed versions while CMake configures, so the first configuration needs a network
 connection.
 
+Sound for the Roland MT-32 is built on libmt32emu, from the [Munt](https://github.com/munt/munt) project: an
+installed copy (2.6 or later) is used, else a pinned release is downloaded and built, and if neither works the
+configuration warns and carries on without it. `-DSTARSPEED_MT32=OFF` leaves it out; `=ON` makes its absence an
+error. (The program does not offer MT-32 sound in play yet.)
+
     git clone <this repository>
     cd starspeed
     cmake --preset linux-debug
@@ -157,6 +162,9 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 
     STARSPEED_DATA=/path/to/your/Lightspeed:/path/to/your/Hyperspeed ctest --preset linux-debug
 
+The test of the MT-32 synthesiser also needs `STARSPEED_MT32_ROMS` to name a directory with the ROMs of an MT-32 or
+CM-32L, which are not part of this program.
+
 ## Documentation
 
 | | |
@@ -174,5 +182,7 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 The source of starspeed is under the MIT licence (see [LICENSE](LICENSE)). The OPL2 emulation in
 `third_party/ymfm` is ymfm by Aaron Giles, under the BSD 3-Clause licence (see `third_party/ymfm/LICENSE`). The
 libraries the build finds or downloads (EnTT, toml++, nlohmann/json, GoogleTest, SDL3) have their own licences.
+libmt32emu, when the build has it, is under the GNU Lesser General Public License 2.1 or later and is linked as a
+shared library; a copy of the program passed on with it must come with that licence and say where its source is.
 
 The licence covers this program only. The games' data is not part of it and is not distributed with it.

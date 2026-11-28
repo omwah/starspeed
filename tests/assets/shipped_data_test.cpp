@@ -5,6 +5,7 @@
 #include "games/common/audio/sound_data.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "audio/mt32_synth.h"
 #include "games/common/world/world_fields.h"
 
 #include <filesystem>
@@ -88,6 +89,32 @@ std::vector<fs::path> data_directories() {
     return out;
 }
 
+/// The driver of whichever game `files` hold (the file says itself which game's it is).
+std::unique_ptr<audio::mt32_driver> make_driver(const vfs::vfs& files, audio::midi_sink& synth, std::string& error) {
+    const auto period = std::chrono::microseconds(14286);
+    auto driver = games::lightspeed::make_mt32_driver(files, synth, period, error);
+    if (!driver)
+        driver = games::hyperspeed::make_mt32_driver(files, synth, period, error);
+    return driver;
+}
+
+/// The system-exclusive messages in a MIDI stream: of each, the address and data (the header, checksum and end left off).
+std::vector<std::vector<std::uint8_t>> system_messages(const std::vector<std::uint8_t>& bytes) {
+    std::vector<std::vector<std::uint8_t>> out;
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        if (bytes[i] != 0xF0)
+            continue;
+        std::size_t end = i + 1;
+        while (end < bytes.size() && bytes[end] < 0x80)
+            ++end;
+        if (end < bytes.size() && bytes[end] == 0xF7 && end - i > 8)
+            out.emplace_back(bytes.begin() + static_cast<std::ptrdiff_t>(i + 5),
+                             bytes.begin() + static_cast<std::ptrdiff_t>(end - 1));
+        i = end;
+    }
+    return out;
+}
+
 } // namespace
 
 // The player's own MT-32 driver: what it uploads is a well-formed list of system-exclusive messages.
@@ -101,15 +128,10 @@ TEST(mt32_data, the_games_driver_uploads_checked_messages) {
         files.mount("game", std::move(*source));
         if (!files.exists("rsound.lt"))
             continue;
-        // (the driver says itself which game's it is)
         byte_sink synth;
         std::string error;
-        bool hyper = false;
-        auto driver = games::lightspeed::make_mt32_driver(files, synth, std::chrono::microseconds(14286), error);
-        if (!driver) {
-            hyper = true;
-            driver = games::hyperspeed::make_mt32_driver(files, synth, std::chrono::microseconds(14286), error);
-        }
+        auto driver = make_driver(files, synth, error);
+        const bool hyper = driver && driver->effects() == games::hyperspeed::mt32_sound_layout().effects;
         ASSERT_TRUE(driver) << dir << ": " << error;
         ++tried;
         int messages = 0;
@@ -148,6 +170,81 @@ TEST(mt32_data, the_games_driver_uploads_checked_messages) {
         synth.bytes.clear();
         driver->play(2);
         EXPECT_TRUE(synth.bytes.empty()) << "music off";
+    }
+    if (tried == 0)
+        GTEST_SKIP() << "STARSPEED_DATA has no game with an MT-32 driver";
+}
+
+// The player's driver, played on the synthesiser with the player's ROMs: the sounds arrive in its memory, the first
+// message on its display, and a tune and an effect are heard.
+TEST(mt32_data, the_synthesiser_takes_the_games_sounds_and_plays_them) {
+    const char* roms_dir = std::getenv("STARSPEED_MT32_ROMS");
+    if (!audio::mt32_available() || !roms_dir)
+        GTEST_SKIP() << "no synthesiser in this build, or STARSPEED_MT32_ROMS is not set";
+    const auto roms = audio::choose_mt32_roms(audio::scan_mt32_roms(roms_dir));
+    ASSERT_TRUE(roms) << "no complete set of ROMs in " << roms_dir;
+    int tried = 0;
+    for (const auto& dir : data_directories()) {
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir);
+        if (!source)
+            continue;
+        files.mount("game", std::move(*source));
+        if (!files.exists("rsound.lt"))
+            continue;
+        ++tried;
+        std::string error;
+        auto synth = audio::mt32_synth::create(*roms, 44100, error);
+        ASSERT_TRUE(synth) << error;
+
+        // What the driver sends, kept as it goes through to the synthesiser.
+        struct tap : audio::midi_sink {
+            audio::mt32_synth& synth;
+            std::vector<std::uint8_t> bytes;
+            explicit tap(audio::mt32_synth& s) : synth(s) {}
+            void write(std::uint8_t b) override { bytes.push_back(b), synth.write(b); }
+            void advance(std::chrono::nanoseconds t) override { synth.advance(t); }
+        } line(*synth);
+        auto driver = make_driver(files, line, error);
+        ASSERT_TRUE(driver) << error;
+        std::vector<std::int16_t> out(2 * 4410);
+        auto play = [&](int ticks) { // returns how many samples were loud
+            int loud = 0;
+            for (int t = 0; t < ticks; ++t) {
+                driver->tick();
+                out.assign(2 * 630, 0); // (a tick's worth at 44100 Hz)
+                synth->render(out, 44100);
+                for (const auto v : out)
+                    loud += std::abs(v) > 300;
+            }
+            return loud;
+        };
+        play(35);
+
+        const auto messages = system_messages(line.bytes);
+        ASSERT_GT(messages.size(), 50u);
+        const auto& first = messages.front(); // (address, then data)
+        const std::string text(first.begin() + 3, first.end());
+        EXPECT_EQ(synth->display().substr(0, text.size()), text) << dir;
+        int timbres = 0;
+        for (const auto& m : messages) {
+            if (m[0] != 0x08) // the memory of the player's own sounds, kept as sent
+                continue;
+            const std::uint32_t address = static_cast<std::uint32_t>(m[0] << 16 | m[1] << 8 | m[2]);
+            std::vector<std::uint8_t> held(14); // the name and the first settings of the sound
+            synth->read_memory(address, held);
+            EXPECT_EQ(held, std::vector<std::uint8_t>(m.begin() + 3, m.begin() + 17)) << dir << " sound " << timbres;
+            ++timbres;
+        }
+        EXPECT_GT(timbres, 40) << dir;
+
+        driver->play(2);
+        EXPECT_GT(play(210), 5000) << dir << ": the opening tune is heard";
+        driver->stop();
+        play(140);
+        EXPECT_LT(play(35), 500) << dir << ": and stops";
+        driver->play(0xD);
+        EXPECT_GT(play(70), 500) << dir << ": an effect is heard";
     }
     if (tried == 0)
         GTEST_SKIP() << "STARSPEED_DATA has no game with an MT-32 driver";

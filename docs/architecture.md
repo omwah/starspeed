@@ -22,7 +22,8 @@ A layer uses only the layers above it in this list.
    serializer per component.
 7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
    320x200 implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
-   interface; actions and their bindings; the settings file.
+   interface, with beside them the MT-32 driver, which sends MIDI, and the synthesiser that plays it (libmt32emu,
+   optional, from the player's ROMs); actions and their bindings; the settings file.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
    SDL, and the rest builds without it.
 9. `games/`: the games themselves.
@@ -61,6 +62,7 @@ data mod can replace the sound description, the conversation graphs and the ship
 |---|---|
 | `games/<game>/manifest.toml` | where the tables and strings are in the game's program files (see [importing](importing.md)) |
 | `games/<game>/sound.json` | where the AdLib driver's tables are, and what each numbered effect starts |
+| `games/<game>/mt32.json` | the same for the MT-32 driver |
 | `games/<game>/dialog/*.json` | the conversation graphs: which node of a dialogue file is shown when; no text |
 | `games/common/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |
 | `games/common/world/world_fields.json` | names for the world's variables |

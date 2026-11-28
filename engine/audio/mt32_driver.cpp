@@ -59,6 +59,8 @@ void mt32_driver::tick() {
         d.sequencer->tick();
 }
 
+int mt32_driver::effects() const { return i_->layout.effects; }
+
 int mt32_driver::driver_ticks() const { return i_->sequencer->ticks(); }
 
 } // namespace starspeed::audio
