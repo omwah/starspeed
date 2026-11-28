@@ -53,6 +53,11 @@ inline constexpr int reshuffle_standing_item = 18, reshuffle_dear = 4;
 void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
                       core::rng& rng);
 
+/// Whether a deal at the race of price row `row` lets a talk reshuffle that race's prices once more: one that
+/// brings the ship a component from the race whose prices are reshuffled.
+inline constexpr int reshuffled_row = 13;
+bool allows_another_reshuffle(int row, std::span<const int> received);
+
 /// What the player owns.
 struct holdings {
     std::array<std::int32_t, component_count> components{};

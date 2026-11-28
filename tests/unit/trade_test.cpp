@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 using namespace starspeed::games::trade;
 
 namespace {
@@ -35,6 +37,14 @@ TEST(trade_price_row, reads_the_originals_46_byte_rows) {
     EXPECT_EQ(r->sells[3], 7);
     EXPECT_EQ(r->buys[4], 9);
     EXPECT_FALSE(price_row::from_bytes(std::vector<std::uint8_t>(45)));
+}
+
+TEST(trade_reshuffle, a_component_from_the_reshuffled_race_allows_another) {
+    const std::vector<int> component{3}, others{fuel_item, first_resource}, none;
+    EXPECT_TRUE(allows_another_reshuffle(reshuffled_row, component));
+    EXPECT_FALSE(allows_another_reshuffle(reshuffled_row, others));
+    EXPECT_FALSE(allows_another_reshuffle(reshuffled_row, none));
+    EXPECT_FALSE(allows_another_reshuffle(reshuffled_row - 1, component));
 }
 
 TEST(trade_holdings, counts_components_and_resources_by_item_number) {

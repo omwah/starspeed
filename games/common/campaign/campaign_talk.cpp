@@ -562,7 +562,9 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
     if (!world_.all_of<trade::ship_cargo>(player))
         world_.emplace<trade::ship_cargo>(player,
                                           trade::ship_cargo{starting_goods_, trade::full_fuel});
-    const auto on_deal = [this](const trade::deal&) {
+    const auto on_deal = [this, row](const trade::deal& deal) {
+        if (trade::allows_another_reshuffle(row, deal.received))
+            prices_reshuffled_ = false;
         auto& vars = world_.get<variables>(ensure_player(world_)).values;
         ++vars["trade.deals"];
         hold_into_spares();

@@ -621,6 +621,53 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
     }
 }
 
+TEST(hyperspeed_slice, changed_prices_are_kept_by_a_saved_game) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_prices_slice_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game);
+    auto& engine = *game.value()->engine();
+    // The price rows as a saved game of the original holds them.
+    const auto prices_of = [&](const char* name) {
+        const auto file = save_dir / name;
+        EXPECT_TRUE(engine.export_original_save(file));
+        std::ifstream in(file, std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        auto saved = formats::parse_sav({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
+        EXPECT_TRUE(saved);
+        return std::move(*saved);
+    };
+    constexpr auto field = formats::original_save::prices;
+    ASSERT_NE(engine.start_new_game(1), nullptr);
+    const auto fresh_file = save_dir / "fresh.json";
+    ASSERT_TRUE(engine.save_to(fresh_file));
+    auto changed = prices_of("A.SAV");
+    const auto standard = changed.blocks[field].bytes;
+    changed.blocks[field].bytes[13 * 46 + 19] = 7;
+    const auto bytes = formats::write_sav(changed);
+    ASSERT_TRUE(bytes);
+    std::ofstream(save_dir / "B.SAV", std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes->data()), static_cast<std::streamsize>(bytes->size()));
+    ASSERT_TRUE(engine.load_from(save_dir / "B.SAV"));
+    ASSERT_TRUE(engine.save_to(save_dir / "changed.json"));
+
+    ASSERT_NE(engine.start_new_game(1), nullptr);
+    EXPECT_EQ(prices_of("C.SAV").blocks[field].bytes, standard);
+    ASSERT_TRUE(engine.load_from(save_dir / "changed.json"));
+    EXPECT_EQ(prices_of("D.SAV").blocks[field].bytes, changed.blocks[field].bytes);
+    // A game saved with the program's own prices has them again.
+    ASSERT_TRUE(engine.load_from(fresh_file));
+    EXPECT_EQ(prices_of("E.SAV").blocks[field].bytes, standard);
+}
+
 TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_original) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())

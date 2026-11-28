@@ -80,6 +80,16 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
         ship["from"] = from;
         doc["ship"] = std::move(ship);
     }
+    // The price rows a talk (or an imported game) has changed, by row: what is charged, then what is paid.
+    if (first_prices_)
+        for (std::size_t row = 0; row < prices_.size() && row < first_prices_->size(); ++row) {
+            const auto &now = prices_[row], &first = (*first_prices_)[row];
+            if (now.sells == first.sells && now.buys == first.buys)
+                continue;
+            std::vector<int> bytes(now.sells.begin(), now.sells.end());
+            bytes.insert(bytes.end(), now.buys.begin(), now.buys.end());
+            doc["prices"][std::to_string(row)] = std::move(bytes);
+        }
     std::error_code ec;
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(file, std::ios::binary);
@@ -463,6 +473,18 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         if (from >= 0 && static_cast<std::size_t>(from) < in_file_order.size())
             journey_from_ = in_file_order[static_cast<std::size_t>(from)];
     }
+    // (A save without them has the program's prices, which `forget_game` has put back.)
+    if (const auto it = doc->find("prices"); it != doc->end() && it->is_object())
+        for (std::size_t row = 0; row < prices_.size(); ++row) {
+            const auto f = it->find(std::to_string(row));
+            if (f == it->end() || !f->is_array() || f->size() != 2 * trade::item_count)
+                continue;
+            std::vector<std::uint8_t> bytes;
+            for (const auto& v : *f)
+                bytes.push_back(static_cast<std::uint8_t>(v.get<int>()));
+            if (auto parsed = trade::price_row::from_bytes(bytes))
+                prices_[row] = *parsed;
+        }
     return make_loaded_cockpit();
 }
 

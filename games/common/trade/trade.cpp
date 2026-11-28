@@ -22,6 +22,11 @@ price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes
     return row;
 }
 
+bool allows_another_reshuffle(int row, std::span<const int> received) {
+    return row == reshuffled_row &&
+           std::any_of(received.begin(), received.end(), [](int item) { return item >= 0 && item < component_count; });
+}
+
 void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
                       core::rng& rng) {
     if (items.size() < 10 || prices.size() < 8)
