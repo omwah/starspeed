@@ -720,6 +720,8 @@ private:
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
     void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
     void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned and its speed
+    /// The stars into a window of the picture, each pushed one as the line of its push.
+    void draw_streaking_stars(const flight::starfield& stars, int left, int top, int width, int height);
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)

@@ -2213,8 +2213,22 @@ TEST(lightspeed_slice, the_escape_pod_in_a_fight_takes_the_player_home_to_a_new_
     session.tap("key:escape");
     session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
     EXPECT_EQ(session.screens().size(), size) << "the pod flies a while before the fight is left";
-    for (int i = 0; i < 2000 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
+    // On the pod's way only the stars are in its view (ships are drawn in the colours from 192 on).
+    int ship_pixels = 0, star_pixels = 0, frames_looked_at = 0;
+    for (int i = 0; i < 2000 && dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i) {
         session.tick();
+        if (i < 200 || i % 25 != 0 || !dynamic_cast<games::screens::combat_screen*>(session.screens().top()))
+            continue;
+        const auto& frame = session.draw();
+        ++frames_looked_at;
+        for (int at = 0; at < 320 * 0x72; ++at) {
+            ship_pixels += frame.pixels[static_cast<std::size_t>(at)] >= 192;
+            star_pixels += frame.pixels[static_cast<std::size_t>(at)] != 0;
+        }
+    }
+    EXPECT_GT(frames_looked_at, 10);
+    EXPECT_GT(star_pixels, 0);
+    EXPECT_EQ(ship_pixels, 0);
     // (The way ends at the home base: the docking takes the fight's place.)
     EXPECT_EQ(session.screens().size(), size);
     EXPECT_EQ(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);

@@ -1411,7 +1411,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         std::fill_n(picture_.begin() + y * screen_w + missile_radar_x, flight::radar::width,
                     std::uint8_t{0});
     const bool flying = world_.viewpoint != 0;
-    if (flying) {
+    // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
+    const bool leaving = pod_phase_ >= 0;
+    if (leaving) {
+        draw_streaking_stars(missile_stars_, 0, 0, screen_w, view_h);
+    } else if (flying) {
         for (int i = 0; i < flight::starfield::count; ++i) {
             const auto s = missile_stars_.at(i);
             const int x = (screen_w - 1) / 2 + s.x, y = (view_h - 1) / 2 + s.y;
@@ -1433,12 +1437,13 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     shot.height = screen_h;
     shot.pixels = picture_;
     r.draw_sprite({}, 0, 0, shot);
-    if (!turret && system_name_clock_ > 0 && ship_.last_hit >= 0 &&
+    if (!turret && !leaving && system_name_clock_ > 0 && ship_.last_hit >= 0 &&
         ship_.last_hit < static_cast<int>(assets_.system_names.size()))
         draw_system_name(r, {}, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
                          assets_.system_names[static_cast<std::size_t>(ship_.last_hit)]);
     if (flying) {
-        draw_cockpit_sight(r, (screen_w + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
+        if (!leaving)
+            draw_cockpit_sight(r, (screen_w + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
         // (The target's brackets are drawn from the ship's own view only.)
         draw_radar(r, world_.viewpoint, missile_radar_x, radar_y);
     } else {
@@ -1554,6 +1559,38 @@ void combat_screen::draw_doors() {
         draw_bay_doors(picture_, *assets_.doors, static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));
 }
 
+void combat_screen::draw_streaking_stars(const flight::starfield& stars, int left, int top, int width,
+                                         int height) {
+    // (The middle of the view is one column and row short of the window's.)
+    const int mx = (width - 1) / 2, my = (height - 1) / 2;
+    const auto put = [&](int x, int y, int colour) {
+        if (x >= 0 && x < width && y >= 0 && y < height)
+            picture_[static_cast<std::size_t>(top + y) * screen_w + static_cast<std::size_t>(left + x)] =
+                static_cast<std::uint8_t>(colour);
+    };
+    for (int i = 0; i < flight::starfield::count; ++i) {
+        const auto s = stars.at(i);
+        const auto l = stars.streak_of(i);
+        if (l.x0 == l.x1 && l.y0 == l.y1) {
+            put(mx + s.x, my + s.y, s.colour);
+            continue;
+        }
+        // A star pushed out leaves a line (from where the push began to where it ended).
+        int x0 = mx + l.x0, y0 = my + l.y0;
+        const int x1 = mx + l.x1, y1 = my + l.y1;
+        const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        for (int guard = 0; guard < 400; ++guard) {
+            put(x0, y0, s.colour);
+            if (x0 == x1 && y0 == y1)
+                break;
+            const int e2 = 2 * err;
+            if (e2 >= dy) err += dy, x0 += sx;
+            if (e2 <= dx) err += dx, y0 += sy;
+        }
+    }
+}
+
 void combat_screen::draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
     apply_palettes(ctx);
@@ -1616,36 +1653,8 @@ void combat_screen::draw_scene(screen_context& ctx) {
     } else
         std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     if (assets_.cockpit) {
-        // The stars, before the ships (the middle of the view is one column and row short of the
-        // window's).
-        for (int i = 0; i < flight::starfield::count; ++i) {
-            const auto s = stars_.at(i);
-            const auto l = stars_.streak_of(i);
-            // A star pushed out leaves a line (from where the push began to where it ended).
-            const int mx = (window_w - 1) / 2, my = (window_h - 1) / 2;
-            int x0 = mx + l.x0, y0 = my + l.y0;
-            const int x1 = mx + l.x1, y1 = my + l.y1;
-            const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-            int err = dx + dy;
-            const bool streak = l.x0 != l.x1 || l.y0 != l.y1;
-            for (int guard = 0; streak && guard < 400; ++guard) {
-                if (x0 >= 0 && x0 < window_w && y0 >= 0 && y0 < window_h)
-                    picture_[static_cast<std::size_t>(window_y + y0) * screen_w +
-                             static_cast<std::size_t>(window_x + x0)] = static_cast<std::uint8_t>(s.colour);
-                if (x0 == x1 && y0 == y1)
-                    break;
-                const int e2 = 2 * err;
-                if (e2 >= dy) err += dy, x0 += sx;
-                if (e2 <= dx) err += dx, y0 += sy;
-            }
-            if (streak)
-                continue;
-            const int x = mx + s.x, y = my + s.y;
-            if (x >= 0 && x < window_w && y >= 0 && y < window_h)
-                picture_[static_cast<std::size_t>(window_y + y) * screen_w +
-                         static_cast<std::size_t>(window_x + x)] =
-                    static_cast<std::uint8_t>(s.colour);
-        }
+        // The stars, before the ships.
+        draw_streaking_stars(stars_, window_x, window_y, window_w, window_h);
     }
     // (In the meeting on a journey only the stars are in the view: the ships are known by the target's display.)
     if (passing_ == 0)
