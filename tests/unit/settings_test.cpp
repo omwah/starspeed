@@ -75,6 +75,23 @@ TEST(settings, round_trips) {
     EXPECT_EQ(back->binding_overrides.codes("fire"), s.binding_overrides.codes("fire"));
 }
 
+TEST(settings, the_sound_device_is_named_and_kept) {
+    EXPECT_EQ(parse_settings("")->audio.device, "adlib");
+    EXPECT_FALSE(parse_settings("[audio]\ndevice = 'tandy'"));
+    auto s = parse_settings("[audio]\ndevice = 'mt32'\nmt32_roms = '/roms'");
+    ASSERT_TRUE(s) << s.error().message;
+    auto back = parse_settings(to_toml(*s));
+    ASSERT_TRUE(back);
+    EXPECT_EQ(back->audio.device, "mt32");
+    EXPECT_EQ(back->audio.mt32_roms, "/roms");
+    // Changing it rewrites its line alone.
+    auto after = *s;
+    after.audio.device = "adlib";
+    const auto text = edit_settings("[audio]\ndevice = \"mt32\" # mine\nmt32_roms = \"/roms\"\n", *s, after);
+    ASSERT_TRUE(text) << text.error().message;
+    EXPECT_EQ(*text, "[audio]\ndevice = 'adlib' # mine\nmt32_roms = \"/roms\"\n");
+}
+
 TEST(settings, an_action_name_can_be_quoted_or_spread_over_a_table) {
     auto s = parse_settings(R"(
         [bindings]

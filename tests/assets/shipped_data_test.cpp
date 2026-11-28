@@ -183,6 +183,9 @@ TEST(mt32_data, the_synthesiser_takes_the_games_sounds_and_plays_them) {
         GTEST_SKIP() << "no synthesiser in this build, or STARSPEED_MT32_ROMS is not set";
     const auto roms = audio::choose_mt32_roms(audio::scan_mt32_roms(roms_dir));
     ASSERT_TRUE(roms) << "no complete set of ROMs in " << roms_dir;
+    const auto searched = audio::find_mt32_roms(std::vector<fs::path>{"", "/no/such/folder", roms_dir});
+    ASSERT_TRUE(searched);
+    EXPECT_EQ(searched->name, roms->name);
     int tried = 0;
     for (const auto& dir : data_directories()) {
         vfs::vfs files;

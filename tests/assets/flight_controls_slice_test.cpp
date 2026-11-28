@@ -342,6 +342,15 @@ TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_change
     choose(2); // Sound
     choose(0);
     EXPECT_FALSE(session.sound_on());
+    EXPECT_EQ(kept->values().audio.device, "adlib");
+    choose(4); // Device
+    EXPECT_EQ(kept->values().audio.device, "mt32");
+    kept->set_mt32_missing("no MT-32 ROMs");
+    session.tap("key:return");
+    settle();
+    EXPECT_EQ(kept->values().audio.device, "mt32") << "an MT-32 that cannot be had leaves the choice alone";
+    kept->set_mt32_missing({});
+    kept->change([](starspeed::settings::settings& s) { s.audio.mt32_roms = "/roms"; });
     session.tap("key:escape");
     settle();
     session.tap("key:up");
@@ -383,6 +392,8 @@ TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_change
     settle();
     ASSERT_EQ(session.screens().top(), top);
     choose(4); // Restore all defaults (the choice moves on from Keys)
+    EXPECT_EQ(kept->values().audio.device, "adlib");
+    EXPECT_EQ(kept->values().audio.mt32_roms, "/roms") << "where the ROMs are is kept";
     EXPECT_EQ(session.bindings().codes("flight.fire"), games::ui::default_bindings().codes("flight.fire"));
     EXPECT_EQ(kept->values().controls.flight, "original");
     EXPECT_TRUE(session.sound_on());

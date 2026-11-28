@@ -23,7 +23,7 @@ A layer uses only the layers above it in this list.
 7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
    320x200 implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
    interface, with beside them the MT-32 driver, which sends MIDI, and the synthesiser that plays it (libmt32emu,
-   optional, from the player's ROMs); actions and their bindings; the settings file.
+   optional, from the player's ROMs), and a switch over whichever of the two devices is in use; actions and their bindings; the settings file.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
    SDL, and the rest builds without it.
 9. `games/`: the games themselves.

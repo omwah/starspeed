@@ -9,7 +9,10 @@
 #include "formats/modern/png.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/session.h"
+#include "audio/mt32_roms.h"
+#include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
+#include "audio/sound_switch.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/common/campaign/campaign.h"
@@ -96,6 +99,79 @@ int usage() {
         "(headless)\n");
     return 2;
 }
+
+/// The player's sound devices.
+struct sound_setup {
+    const vfs::vfs& files;
+    bool hyperspeed;
+    std::chrono::nanoseconds tick_period;
+    fs::path game_dir;
+
+    /// The folders searched for the MT-32's ROMs: the one the settings name, the program's own data folder's
+    /// `mt32-roms`, and the game's.
+    std::vector<fs::path> rom_folders(const std::string& named) const {
+        fs::path first = named;
+        if (const char* home = std::getenv("HOME"); home && named.starts_with("~/"))
+            first = fs::path(home) / named.substr(2);
+        return {first, default_save_dir() / "mt32-roms", game_dir};
+    }
+
+    /// Why there can be no MT-32 sound, in a few words; empty when there can.
+    std::string mt32_missing(const std::string& named) const {
+        if (!audio::mt32_available())
+            return "MT-32 not built";
+        if (!files.exists("rsound.lt"))
+            return "no MT-32 driver";
+        if (!audio::find_mt32_roms(rom_folders(named)))
+            return "no MT-32 ROMs";
+        return {};
+    }
+
+    audio::sound_device adlib(std::string& error) const {
+        auto synth = std::make_shared<audio::opl_synth>();
+        auto driver = hyperspeed ? games::hyperspeed::make_sound_driver(files, *synth, tick_period, error)
+                                 : games::lightspeed::make_sound_driver(files, *synth, tick_period, error);
+        if (!driver)
+            return {};
+        return {std::move(synth), std::move(driver)};
+    }
+
+    audio::sound_device mt32(const std::string& named, int sample_rate, std::string& error) const {
+        const auto roms = audio::find_mt32_roms(rom_folders(named));
+        if (!roms) {
+            error = audio::mt32_available() ? "no complete set of MT-32 ROMs found" : "this build has no MT-32 synthesiser";
+            return {};
+        }
+        std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, sample_rate, error);
+        if (!synth)
+            return {};
+        auto driver = hyperspeed ? games::hyperspeed::make_mt32_driver(files, *synth, tick_period, error)
+                                 : games::lightspeed::make_mt32_driver(files, *synth, tick_period, error);
+        if (!driver)
+            return {};
+        std::fprintf(stderr, "MT-32 sound (%s from %s)\n", roms->name.c_str(),
+                     roms->control.front().parent_path().string().c_str());
+        return {std::move(synth), std::move(driver)};
+    }
+
+    /// Puts the device the settings ask for into `out`; AdLib stands in for an MT-32 that cannot be had, and the
+    /// answer is then false.
+    bool choose(const settings::settings& s, int sample_rate, audio::sound_switch& out) const {
+        std::string error;
+        if (s.audio.device == "mt32") {
+            if (auto device = mt32(s.audio.mt32_roms, sample_rate, error); device.driver) {
+                out.use(std::move(device));
+                return true;
+            }
+            std::fprintf(stderr, "warning: no MT-32 sound (%s); using AdLib\n", error.c_str());
+        }
+        auto device = adlib(error);
+        if (!device.driver)
+            std::fprintf(stderr, "warning: no sound (%s)\n", error.c_str());
+        out.use(std::move(device));
+        return s.audio.device != "mt32";
+    }
+};
 
 bool parse_args(int argc, char** argv, options& o) {
     for (int i = 1; i < argc; ++i) {
@@ -317,29 +393,26 @@ int main(int argc, char** argv) {
         return run_headless(session, o);
 
 #ifdef STARSPEED_HAVE_SDL
-    // The sound: the original's AdLib driver on an OPL2 synth, stepped by the simulation. (These
-    // outlive the platform, which pulls from the synth.)
-    audio::opl_synth synth;
-    std::string sound_error;
-    std::unique_ptr<audio::sound_driver> sound;
-    {
-        const auto tick_period =
-            std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate));
-        sound = hyper ? games::hyperspeed::make_sound_driver(files, synth, tick_period, sound_error)
-                      : games::lightspeed::make_sound_driver(files, synth, tick_period, sound_error);
-        if (sound)
-            sound->set_enabled(prefs.audio.music, prefs.audio.effects);
-        if (!sound) {
-            std::fprintf(stderr, "warning: no sound (%s)\n", sound_error.c_str());
-        } else {
-            session.set_sound(sound.get());
-            // Hyperspeed's own start-up tune is playing from the first moment (under the logos).
-            if (hyper && prefs.audio.sound)
-                sound->play(startup_tune);
-        }
-    }
-
+    // The sound: the original's AdLib driver on an OPL2 synthesiser, or its MT-32 driver on an MT-32 one, stepped by
+    // the simulation. (These outlive the platform, which pulls its audio from the switch.)
     platform::platform_config pc;
+    const sound_setup devices{files, hyper != nullptr,
+                              std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)),
+                              o.data};
+    audio::sound_switch sound;
+    sound.set_enabled(prefs.audio.music, prefs.audio.effects);
+    preferences->set_mt32_missing(devices.mt32_missing(prefs.audio.mt32_roms));
+    const auto choose_device = [&](const settings::settings& s) {
+        // (One that has everything it needs and still does not start is not offered again.)
+        if (!devices.choose(s, pc.sample_rate, sound) && preferences->mt32_missing().empty())
+            preferences->set_mt32_missing("MT-32 failed");
+    };
+    choose_device(prefs);
+    session.set_sound(&sound);
+    // Hyperspeed's own start-up tune is playing from the first moment (under the logos).
+    if (hyper && prefs.audio.sound)
+        sound.play(startup_tune);
+
     pc.title = "starspeed";
     pc.scale = prefs.video.scale;
     pc.fullscreen = prefs.video.fullscreen;
@@ -349,21 +422,23 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    if (sound)
-        (*plat)->set_audio_source(&synth);
+    (*plat)->set_audio_source(&sound);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
-    preferences->listen([&, window = std::pair{prefs.video.scale, prefs.video.fullscreen}](
+    preferences->listen([&, window = std::pair{prefs.video.scale, prefs.video.fullscreen},
+                         device = std::pair{prefs.audio.device, prefs.audio.mt32_roms}](
                             const settings::settings& s) mutable {
         if (const std::pair wanted{s.video.scale, s.video.fullscreen}; wanted != window) {
             window = wanted;
             (*plat)->set_window(wanted.first, wanted.second);
         }
-        if (sound) {
-            sound->set_enabled(s.audio.music, s.audio.effects);
-            (*plat)->set_volume(s.audio.volume);
+        if (const std::pair wanted{s.audio.device, s.audio.mt32_roms}; wanted != device) {
+            device = wanted;
+            choose_device(s);
         }
+        sound.set_enabled(s.audio.music, s.audio.effects);
+        (*plat)->set_volume(s.audio.volume);
     });
 
     // The simulation runs at a fixed rate; the screens advance once per tick.
@@ -373,8 +448,7 @@ int main(int argc, char** argv) {
     bool running = true;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();
-        if (sound)
-            sound->tick();
+        sound.tick();
     });
     sim::simulation simulation(world, schedule, events);
 

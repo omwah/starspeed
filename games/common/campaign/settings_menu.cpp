@@ -184,7 +184,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                               }});
         return groups;
     }));
-    top.push_back(page("Sound", [] {
+    top.push_back(page("Sound", [this] {
         return std::vector<settings_line>{
             {[](const settings::settings& s) { return "Sound: " + on_off(s.audio.sound); },
              [](settings::settings& s, int) { s.audio.sound = !s.audio.sound; }},
@@ -199,6 +199,16 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
              [](settings::settings& s, int) { s.audio.music = !s.audio.music; }},
             {[](const settings::settings& s) { return "Effects: " + on_off(s.audio.effects); },
              [](settings::settings& s, int) { s.audio.effects = !s.audio.effects; }},
+            // (AdLib plays while the MT-32 cannot; what was chosen is kept for when it can.)
+            {[kept = preferences_](const settings::settings& s) {
+                 if (const auto& why = kept->mt32_missing(); !why.empty())
+                     return "Device: AdLib (" + why + ")";
+                 return std::string(s.audio.device == "mt32" ? "Device: Roland MT-32" : "Device: AdLib");
+             },
+             [kept = preferences_](settings::settings& s, int) {
+                 if (kept->mt32_missing().empty())
+                     s.audio.device = s.audio.device == "mt32" ? "adlib" : "mt32";
+             }},
         };
     }));
     top.push_back(page("Display", [this] {
@@ -219,7 +229,9 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
     top.push_back({named("Restore all defaults"), [](settings::settings& s, int) {
                        const settings::settings usual;
                        s.video = usual.video;
+                       const auto roms = s.audio.mt32_roms; // (where they are is not a choice of the menu)
                        s.audio = usual.audio;
+                       s.audio.mt32_roms = roms;
                        s.controls = usual.controls;
                        s.binding_overrides = usual.binding_overrides;
                    }});

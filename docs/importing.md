@@ -118,9 +118,9 @@ engine's description of it (`sound.json`: where its tables are and what each num
 Rendering takes a minute or so, and the WAV files are the bulk of the pack (100 to 200 MB). The engine
 does not read any of these files back.
 
-The other drivers (`ISOUND.LT` for the PC speaker, `RSOUND.LT` for the Roland MT-32, `TSOUND.LT` for
-Tandy sound) are not converted: how their music is laid out is not decoded, and the engine does not
-play them. `NSOUND.LT`, for playing without sound, holds none. Lightspeed also ships an instrument bank
+`RSOUND.LT`, the driver for the Roland MT-32, is played by the engine (described by `mt32.json`) but not
+converted. The other drivers (`ISOUND.LT` for the PC speaker, `TSOUND.LT` for Tandy sound) are not converted:
+how their music is laid out is not decoded, and the engine does not play them. `NSOUND.LT`, for playing without sound, holds none. Lightspeed also ships an instrument bank
 and a song in Ad Lib's own formats, which are converted to text; they are not rendered, since the engine
 does not play them. The song is also written as MIDI.
 

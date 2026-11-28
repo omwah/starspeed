@@ -64,6 +64,11 @@ TEST(mt32_roms, files_that_are_no_roms_are_passed_over) {
     fs::remove_all(dir);
 }
 
+TEST(mt32_roms, the_first_folder_with_a_set_is_used) {
+    EXPECT_FALSE(find_mt32_roms(std::vector<fs::path>{}));
+    EXPECT_FALSE(find_mt32_roms(std::vector<fs::path>{"", fs::temp_directory_path() / "starspeed_no_such_folder"}));
+}
+
 TEST(mt32_synth, does_not_start_without_roms) {
     std::string error;
     EXPECT_EQ(mt32_synth::create({}, 44100, error), nullptr);

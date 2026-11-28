@@ -76,6 +76,10 @@ core::result<settings> parse_settings(std::string_view toml_text) {
         return std::unexpected(r.error());
     if (!(r = read(t, "audio", "effects", s.audio.effects)))
         return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "device", s.audio.device)))
+        return std::unexpected(r.error());
+    if (!(r = read(t, "audio", "mt32_roms", s.audio.mt32_roms)))
+        return std::unexpected(r.error());
     if (!(r = read(t, "simulation", "tick_rate", s.simulation.tick_rate))) {
         return std::unexpected(r.error());
     }
@@ -93,6 +97,9 @@ core::result<settings> parse_settings(std::string_view toml_text) {
     }
     if (s.audio.volume < 0.0 || s.audio.volume > 1.0) {
         return fail(errc::invalid, "settings: [audio] volume must be 0.0..1.0");
+    }
+    if (s.audio.device != "adlib" && s.audio.device != "mt32") {
+        return fail(errc::invalid, "settings: [audio] device must be \"adlib\" or \"mt32\"");
     }
     if (!(s.controls.mouse_speed >= 0.25 && s.controls.mouse_speed <= 4.0)) {
         return fail(errc::invalid, "settings: [controls] mouse_speed must be 0.25..4");
@@ -152,7 +159,9 @@ std::string to_toml(const settings& s) {
     t.insert("audio", toml::table{{"volume", s.audio.volume},
                                   {"music", s.audio.music},
                                   {"effects", s.audio.effects},
-                                  {"sound", s.audio.sound}});
+                                  {"sound", s.audio.sound},
+                                  {"device", s.audio.device},
+                                  {"mt32_roms", s.audio.mt32_roms}});
     t.insert("simulation", toml::table{{"tick_rate", s.simulation.tick_rate}});
     t.insert("controls", toml::table{{"flight", s.controls.flight},
                                      {"mouse_speed", s.controls.mouse_speed},

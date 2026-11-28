@@ -24,6 +24,8 @@ namespace starspeed::settings {
 ///     music = true
 ///     effects = true
 ///     sound = true           # all sound on or off
+///     device = "adlib"       # the sound card played: "adlib" or "mt32"
+///     mt32_roms = ""         # a folder with the MT-32's ROMs, searched before the usual ones
 ///
 ///     [simulation]
 ///     tick_rate = 70         # ticks per second; 70 matches the original
@@ -49,6 +51,8 @@ struct settings {
         bool music = true;
         bool effects = true;
         bool sound = true;
+        std::string device = "adlib";
+        std::string mt32_roms;
     } audio;
     struct {
         int tick_rate = 70;

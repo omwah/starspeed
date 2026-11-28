@@ -104,17 +104,17 @@ std::string extension(const std::string& path) {
 std::string unread_driver(const std::string& file) {
     if (file == "nsound.lt")
         return "the driver for playing without sound: it holds no music";
+    if (file == "rsound.lt")
+        return "the sound driver for the Roland MT-32: its sounds and tunes are not converted (the engine plays it)";
     std::string device;
     if (file == "isound.lt")
         device = "the PC speaker";
-    else if (file == "rsound.lt")
-        device = "the Roland MT-32";
     else if (file == "tsound.lt")
         device = "Tandy sound";
     else
         return "a sound driver the importer does not know";
     return "the sound driver for " + device +
-           ": a program whose music data is not decoded (the engine plays the AdLib driver only)";
+           ": a program whose music data is not decoded (the engine does not play it)";
 }
 
 struct file_exporter : detail::exporter {

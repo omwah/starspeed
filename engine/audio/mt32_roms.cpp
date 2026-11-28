@@ -70,6 +70,14 @@ std::optional<mt32_rom_set> choose_mt32_roms(const std::vector<mt32_rom_file>& f
     return std::nullopt;
 }
 
+std::optional<mt32_rom_set> find_mt32_roms(std::span<const std::filesystem::path> directories) {
+    for (const auto& directory : directories)
+        if (!directory.empty())
+            if (auto set = choose_mt32_roms(scan_mt32_roms(directory)))
+                return set;
+    return std::nullopt;
+}
+
 #ifdef STARSPEED_HAVE_MT32EMU
 
 bool mt32_available() { return true; }

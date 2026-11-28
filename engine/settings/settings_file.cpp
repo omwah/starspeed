@@ -185,6 +185,8 @@ core::result<std::string> edit_settings(std::string_view old_text, const setting
     compare("audio", "music", before.audio.music, after.audio.music);
     compare("audio", "effects", before.audio.effects, after.audio.effects);
     compare("audio", "sound", before.audio.sound, after.audio.sound);
+    compare("audio", "device", before.audio.device, after.audio.device);
+    compare("audio", "mt32_roms", before.audio.mt32_roms, after.audio.mt32_roms);
     compare("simulation", "tick_rate", wide(before.simulation.tick_rate), wide(after.simulation.tick_rate));
     compare("controls", "flight", before.controls.flight, after.controls.flight);
     compare("controls", "mouse_speed", before.controls.mouse_speed, after.controls.mouse_speed);

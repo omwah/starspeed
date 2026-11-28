@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace starspeed::games {
@@ -34,11 +35,16 @@ public:
     int largest_scale() const { return largest_scale_; }
     void set_largest_scale(int scale) { largest_scale_ = scale; }
 
+    /// Why MT-32 sound cannot be chosen, in the few words of the settings menu ("no MT-32 ROMs"); empty when it can.
+    const std::string& mt32_missing() const { return mt32_missing_; }
+    void set_mt32_missing(std::string why) { mt32_missing_ = std::move(why); }
+
 private:
     settings::settings values_, saved_;
     std::filesystem::path file_;
     std::vector<listener> listeners_;
     int largest_scale_ = 6;
+    std::string mt32_missing_;
 };
 
 } // namespace starspeed::games

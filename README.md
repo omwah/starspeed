@@ -42,7 +42,7 @@ connection.
 Sound for the Roland MT-32 is built on libmt32emu, from the [Munt](https://github.com/munt/munt) project: an
 installed copy (2.6 or later) is used, else a pinned release is downloaded and built, and if neither works the
 configuration warns and carries on without it. `-DSTARSPEED_MT32=OFF` leaves it out; `=ON` makes its absence an
-error. (The program does not offer MT-32 sound in play yet.)
+error. Playing it needs ROMs of your own as well (see [MT-32 sound](#mt-32-sound)).
 
     git clone <this repository>
     cd starspeed
@@ -109,6 +109,8 @@ written by hand:
     music = true           # the tunes
     effects = true         # the other sounds
     sound = true           # all sound (Alt-V)
+    device = "adlib"       # the sound card played: "adlib" or "mt32"
+    mt32_roms = ""         # a folder with the MT-32's ROMs, searched before the usual ones
 
     [simulation]
     tick_rate = 70         # ticks per second; 70 matches the original
@@ -124,10 +126,28 @@ written by hand:
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]
 
-The values shown are the defaults; a file need only hold what differs. `tick_rate` and `[mods]` can only be set in
-the file. When the program changes a setting it rewrites that line alone (the file is made if there is none). A
+The values shown are the defaults; a file need only hold what differs. `tick_rate`, `mt32_roms` and `[mods]` can
+only be set in the file. When the program changes a setting it rewrites that line alone (the file is made if there is none). A
 settings file of your own that does not parse is passed over with a warning and left as it is; one named with
 `--settings` that does not parse stops the program.
+
+### MT-32 sound
+
+The games also came with music and effects for the Roland MT-32. To hear them, put the ROMs of an MT-32 or CM-32L,
+which are not part of this program, in a folder and choose "Device: Roland MT-32" under Settings, Sound (or
+`device = "mt32"` in the file). The program looks, in this order, in:
+
+1. the folder named by `mt32_roms` (`~/` stands for your home folder);
+2. `mt32-roms` in the program's data folder (`~/.local/share/starspeed/mt32-roms`);
+3. the game's directory.
+
+It looks at the files there and in the folders just inside, and knows the ROMs by their contents, whatever their
+names. It takes one control ROM and its sample (PCM) ROM, whole or in halves, preferring the newest first-generation
+MT-32, then a later MT-32, then a CM-32L. The game's own directory must hold `RSOUND.LT`.
+
+Changing the device during play takes effect at once; the new one is silent until the game next starts a tune or a
+sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. The MT-32 is quieter than
+the AdLib, as emulated here.
 
 ### Saved games
 

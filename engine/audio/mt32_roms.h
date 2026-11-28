@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -32,5 +33,8 @@ std::optional<mt32_rom_set> choose_mt32_roms(const std::vector<mt32_rom_file>& f
 /// The ROM images in `directory` and the directories just inside it, told by their contents, whatever their names.
 /// Nothing is written. Empty in a build without the synthesiser.
 std::vector<mt32_rom_file> scan_mt32_roms(const std::filesystem::path& directory);
+
+/// The set to use from the first of `directories` that holds a complete one; empty names are passed over.
+std::optional<mt32_rom_set> find_mt32_roms(std::span<const std::filesystem::path> directories);
 
 } // namespace starspeed::audio

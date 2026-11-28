@@ -15,6 +15,7 @@ With the settings left alone the controls behave as the original's do.
 | **Other keys and buttons.** Every action can be bound to other keys, mouse buttons or gamepad buttons. | the original's keys, and gamepad buttons beside them | Settings, Keys; `[bindings]` in the settings file |
 | **Window size and full screen.** | three times 320x200, in a window | Settings, Display; `[video]` |
 | **Volume**, and music and effects turned off separately (beside Alt-V, which turns all sound off and on). | all on, volume 0.8 | Settings, Sound; `[audio]` |
+| **Sound card**: AdLib or Roland MT-32 (below). | AdLib | Settings, Sound; `[audio] device`, `mt32_roms` |
 | **Data mods**: files layered over the game's (see [modding](modding/README.md)). | those found in a `mods` directory where the program is started, if there is one | `--mods DIR`; `[mods] enabled` |
 | **A saved game in the program's own format** beside the original's (see below). | its own format, unless the name is typed with `.SAV` | the name typed in the save dialog |
 
@@ -65,13 +66,18 @@ and that file the original can load. A `.SAV` file put in the save directory is 
 
 **Gamepads.** A gamepad's left stick is the original's joystick; its buttons are bound to actions beside the keys.
 
+**Sound card.** AdLib or Roland MT-32 is chosen in the settings, and can be changed during play, where the original
+takes the choice as it starts. When the MT-32 cannot be had (no ROMs, no `RSOUND.LT`, or a build without the
+synthesiser), AdLib plays instead; the original plays nothing without its card. The MT-32 itself is emulated, and
+the pauses the original makes while sending its sounds to the card are left out.
+
 **One speed.** The game runs at the pace of the original on a machine fast enough for it (70 ticks a second, 15
 frames a second in a fight). The original slows down on a slow machine; this does not.
 
 ## Left out
 
 - Only the VGA (256-colour) graphics are reproduced, not the CGA, EGA and Tandy modes.
-- Only the AdLib music and effects are played, not the PC speaker, Tandy or Roland MT-32 ones.
+- The AdLib and Roland MT-32 music and effects are played, not the PC speaker or Tandy ones.
 - The set-up program and the command-line switches of the original (the settings replace them).
 
 ## Faults of the original that are not reproduced
