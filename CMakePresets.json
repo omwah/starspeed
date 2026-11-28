@@ -5,6 +5,8 @@
       "cacheVariables": { "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" } },
     { "name": "linux-debug", "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+    { "name": "linux-release", "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
     { "name": "linux-vcpkg", "inherits": "linux-debug",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" },
     { "name": "windows-msvc", "inherits": "base", "generator": "Visual Studio 17 2022",
@@ -12,11 +14,13 @@
   ],
   "buildPresets": [
     { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "linux-vcpkg", "configurePreset": "linux-vcpkg" },
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Debug" }
   ],
   "testPresets": [
     { "name": "linux-debug", "configurePreset": "linux-debug", "output": { "outputOnFailure": true } },
+    { "name": "linux-release", "configurePreset": "linux-release", "output": { "outputOnFailure": true } },
     { "name": "linux-vcpkg", "configurePreset": "linux-vcpkg", "output": { "outputOnFailure": true } },
     { "name": "windows-msvc", "configurePreset": "windows-msvc", "configuration": "Debug",
       "output": { "outputOnFailure": true } }
