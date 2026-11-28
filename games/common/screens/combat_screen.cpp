@@ -43,7 +43,9 @@ constexpr int crosses_x = 0x127, crosses_y = 0x31, crosses_w = 0x14, crosses_h =
 // The speed slider (a 10 x 39 sprite sliding down a column) and the fuel gauge (13 x 40, sliding
 // down as the tank empties), both cut from the cockpit picture.
 constexpr int slider_x = 0x127, slider_top = 0x3D, slider_w = 10, slider_h = 0x27,
-              slider_cut_x = 0x23, slider_cut_y = 2, slider_range = 0x36, slider_max_y = 99;
+              slider_cut_x = 0x23, slider_cut_y = 2, slider_max_y = 99;
+// The speed at the top of the slider's column: the most that any fitting of the engines gives.
+constexpr int slider_range = 64;
 constexpr int fuel_x = 0x132, fuel_w = 0xB, fuel_h = 0x28, fuel_cut_x = 0x32, fuel_cut_w = 13,
               fuel_line_x = 0x13E, fuel_line_colour = 0x81, fuel_max_y = 100, full_tank = 500;
 constexpr int glow_first = 26; // the palette entries (26..30) of the red glow on the cockpit
@@ -1475,16 +1477,13 @@ void combat_screen::draw_ship_gauges() {
         for (int j = 0; j < h; ++j)
             std::fill_n(picture_.begin() + (y + j) * screen_w + x, w, std::uint8_t{0});
     };
-    // The speed: the slider is at the bottom when stopped. (The original does the sum on
-    // 16 bits and unsigned: a speed above the scale puts it off the bottom.)
+    // The speed: the slider is at the bottom when stopped and at the top at the best engines' speed, where it
+    // stays for anything faster (the rush in from the spindrive).
     // (While the ship surges out of the bay the original leaves the slider where it was.)
     const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
                          arrival_updates_ < (58 + 53) * 700000 / 182065;
-    const int speed = surging ? 0 : world_.objects[0].speed;
-    const int down = static_cast<int>(
-        (static_cast<std::uint32_t>(static_cast<std::int32_t>(slider_range - speed) * 0x25) &
-         0xFFFFu) /
-        slider_range);
+    const int speed = surging ? 0 : std::clamp<int>(world_.objects[0].speed, 0, slider_range);
+    const int down = (slider_range - speed) * 0x25 / slider_range;
     clear(slider_x, slider_top, slider_w, slider_h);
     put(slider_cut_x, slider_cut_y, slider_w, slider_h, slider_x, down + slider_top, slider_max_y);
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.

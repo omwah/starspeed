@@ -71,6 +71,10 @@ takes the choice as it starts. When the MT-32 cannot be had (no ROMs, no `RSOUND
 synthesiser), AdLib plays instead; the original plays nothing without its card. The MT-32 itself is emulated, and
 the pauses the original makes while sending its sounds to the card are left out.
 
+**The speed slider** reaches its top at a speed of 64, the most that any fitting of the engines gives, so only
+the best engines take it all the way up; it stays there for anything faster. The original's column tops out at 54,
+and a faster ship's slider drops out of sight.
+
 **One speed.** The game runs at the pace of the original on a machine fast enough for it (70 ticks a second, 15
 frames a second in a fight). The original slows down on a slow machine; this does not.
 

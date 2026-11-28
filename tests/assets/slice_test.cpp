@@ -3671,3 +3671,94 @@ TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and
     EXPECT_EQ(seen, (std::set<std::size_t>{0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}));
     EXPECT_EQ(session.screens().size(), 2u) << "the last ship leads back to the clusters";
 }
+
+namespace {
+/// A Lightspeed cockpit in a fight, drawn after every tick as the program draws it.
+struct drawn_fight {
+    vfs::vfs files;
+    std::unique_ptr<games::common::campaign> game;
+    std::unique_ptr<games::session> session;
+    drawn_fight(const fs::path& dir, const char* name, bool best_engines) {
+        auto src = vfs::directory_source::open(dir);
+        if (!src)
+            return;
+        files.mount("game", std::move(*src));
+        auto loaded = games::common::campaign::load(files, fs::temp_directory_path() / name);
+        if (!loaded)
+            return;
+        game = std::move(*loaded);
+        session = std::make_unique<games::session>(game->font(), games::ui::default_bindings());
+        session->screens().push(game->make_title_screen());
+        session->tap("key:return");
+        starspeed::testing::leave_menu(*session);
+        if (best_engines) {
+            auto& ship = const_cast<games::combat::ship_systems&>(game->player_ship());
+            for (const auto [slot, tier] : {std::pair{0, 2}, {1, 2}, {6, 3}, {7, 3}, {8, 3}, {9, 3}})
+                ship.fitted_at(0, slot) = static_cast<std::uint8_t>(tier);
+            ship.refresh();
+        }
+        session->screens().push(game->make_combat(2, 2));
+        run(100);
+    }
+    const content::image& run(int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            session->tick();
+            session->draw();
+        }
+        return session->draw();
+    }
+};
+} // namespace
+
+TEST(lightspeed_slice, the_cockpit_has_its_own_colours_again_after_the_star_chart) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    drawn_fight fight(dir, "starspeed_chart_colours_slice_test", false);
+    ASSERT_TRUE(fight.session);
+    // The enemy's ships are drawn in the colours from 192 on.
+    const auto colours = [&] {
+        const auto& frame = fight.run(1);
+        std::vector<int> out;
+        for (int i = 192; frame.pal && i < 256; ++i) {
+            const auto c = frame.pal->colors[static_cast<std::size_t>(i)];
+            out.insert(out.end(), {c.r, c.g, c.b});
+        }
+        return out;
+    };
+    const auto before = colours();
+    ASSERT_FALSE(before.empty());
+    const auto cockpit = fight.session->screens().size();
+    fight.session->tap("key:n");
+    fight.run(600);
+    ASSERT_GT(fight.session->screens().size(), cockpit) << "the chart is over the cockpit";
+    EXPECT_NE(colours(), before) << "the chart colours its star";
+    fight.session->tap("key:escape");
+    fight.run(100);
+    ASSERT_EQ(fight.session->screens().size(), cockpit);
+    EXPECT_EQ(colours(), before);
+}
+
+TEST(lightspeed_slice, the_speed_slider_reaches_its_top_only_with_the_best_engines) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    // The highest row of the slider's column with anything in it, at full throttle.
+    const auto slider_at = [&](bool best) {
+        drawn_fight fight(dir, "starspeed_speed_slider_slice_test", best);
+        if (!fight.session)
+            return -1;
+        fight.session->tap("key:+");
+        const auto& frame = fight.run(1500);
+        for (int y = 0x3d; y <= 99; ++y)
+            for (int x = 0x127; x < 0x127 + 10; ++x)
+                if (frame.pixels[static_cast<std::size_t>(y * 320 + x)] != 0)
+                    return y;
+        return 200;
+    };
+    const int usual = slider_at(false), best = slider_at(true);
+    EXPECT_GE(best, 0x3d);
+    EXPECT_LT(best, 0x3d + 4) << "at the top";
+    EXPECT_GT(usual, best) << "below the top";
+    EXPECT_LE(usual, 99);
+}
