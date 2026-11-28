@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
 #include "fixtures/game_text.h"
 
@@ -666,6 +667,33 @@ TEST(hyperspeed_slice, changed_prices_are_kept_by_a_saved_game) {
     // A game saved with the program's own prices has them again.
     ASSERT_TRUE(engine.load_from(fresh_file));
     EXPECT_EQ(prices_of("E.SAV").blocks[field].bytes, standard);
+}
+
+TEST(hyperspeed_slice, a_saved_game_tells_its_goal_and_names) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_about_slice_test";
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    ASSERT_TRUE(game);
+    auto& engine = *game.value()->engine();
+    const int goals[] = {5, 10, 9, 4};
+    for (int cluster = 1; cluster <= 4; ++cluster) {
+        ASSERT_NE(engine.start_new_game(cluster), nullptr);
+        const auto file = save_dir / "about.json";
+        ASSERT_TRUE(engine.save_to(file));
+        std::ifstream in(file);
+        const auto about = nlohmann::json::parse(in).at("about");
+        EXPECT_EQ(about.at("resource_goal"), goals[cluster - 1]) << "cluster " << cluster;
+        EXPECT_EQ(about.at("item_names").size(), 23u);
+        EXPECT_EQ(about.at("race_names").size(), 29u);
+    }
 }
 
 TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_original) {

@@ -418,7 +418,7 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
     screens::status_screen::data d;
     for (std::size_t i = 0; i < 4; ++i)
         d.found[i] = state.resources[i];
-    d.goal = current_cluster_ == 2 ? 10 : 5;
+    d.goal = resource_goal();
     d.colonies = state.colony;
     for (std::size_t r = 0; r < 17; ++r) {
         if (!state.in_cluster[r])
@@ -446,6 +446,17 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
     auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
     page->draw_from(rng_);
     return page;
+}
+
+int campaign::resource_goal() {
+    if (!profile_.own_ending)
+        return current_cluster_ == 2 ? 10 : 5;
+    const auto cluster = static_cast<std::size_t>(current_cluster_);
+    int goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;
+    if (current_cluster_ == raised_cluster)
+        for (const auto p : world_.view<variables>())
+            goal += static_cast<int>(world_.get<variables>(p).get(world_var::goal_raise));
+    return goal;
 }
 
 void campaign::congratulate_if_met(screens::status_screen::data& page) {

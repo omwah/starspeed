@@ -92,7 +92,8 @@ public:
     const std::vector<std::string>& fourth_cluster_names() const { return fourth_names_; }
     const std::vector<std::string>& status_words() const { return status_words_; }
     const std::vector<std::string>& congratulation() const { return congratulation_; }
-    const std::vector<int>& status_goals() const { return status_goals_; }
+    /// How many of each resource the cluster being played asks for.
+    int resource_goal();
     const std::vector<int>& status_divisors() const { return status_divisors_; }
     const combat::ship_systems& player_ship() const { return player_ship_; }
     /// The collision boxes of every model (null when the game's files gave none).

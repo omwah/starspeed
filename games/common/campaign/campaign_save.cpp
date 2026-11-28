@@ -63,6 +63,23 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     header.tick = ticks_;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
+    // For tools that read a saved game without the game's files: what the cluster asks for, and the names of the
+    // items (by item number) and of the races (from race 2). The program does not read these back.
+    {
+        auto& about = doc["about"];
+        about["resource_goal"] = resource_goal();
+        const auto names = [this](const std::string& prefix) {
+            auto out = nlohmann::json::array();
+            for (int i = 0;; ++i) {
+                const auto* s = strings_.find(prefix + std::to_string(i));
+                if (!s)
+                    return out;
+                out.push_back(*s);
+            }
+        };
+        about["item_names"] = names("item.name.");
+        about["race_names"] = names("race.name.");
+    }
     // The ship: its fittings and damage, where it is between systems, and the system it left.
     {
         const auto in_file_order = systems_in_file_order(world_);
