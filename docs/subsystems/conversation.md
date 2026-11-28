@@ -24,11 +24,10 @@ returns, such as the trade table.
 
 ## Lightspeed
 
-All 19 Lightspeed conversations are in `games/lightspeed/dialog/` (`races.json` lists them by cluster and
-race): Fel, Didin, Lutin and Stentor were transcribed by hand; the rest were produced by tooling that runs
-the original on a test harness. Each was compared with the original over about 2,500 seeded runs.
+Lightspeed's 19 conversations are in `games/lightspeed/dialog/` (`races.json` lists them by cluster and
+race). Each follows the original's: the same node for the same choices and the same state of the game.
 
-The model grew a few features for them, all described in the JSON:
+Besides states and choices, a graph can use:
 
 - `start`, `init` and `on_end` rules. The first state and the start-up assignments are decided from the
   values as given, then applied (an `init` rule may also name actions); `on_end` rules run once when the
@@ -43,13 +42,11 @@ The model grew a few features for them, all described in the JSON:
 
 ## Hyperspeed
 
-Hyperspeed's 51 conversations are in `games/hyperspeed/dialog/`, named `hs_*.json` and listed by `hs_races.json`; all
-but the third cluster's Humans (written by hand) were produced by the same tooling and compared with the
-original in the same way.
+Hyperspeed's 51 conversations are in `games/hyperspeed/dialog/`, named `hs_*.json` and listed by `hs_races.json`.
 
 Leaving a talk brings back the cockpit, which names the system the talk was at. A talk that teleports the
-ship ends in empty space by another system, in both games; Hyperspeed then says "TELEPORTATION
-COMPLETED" instead.
+ship ends in empty space by another system, in both games; Hyperspeed then says that the teleportation is
+done instead.
 
 In Hyperspeed's third and fourth clusters a race, or a world, can have been named as one to keep away
 from; opening that talk costs standing, once (`campaign::seek_out`).
@@ -65,7 +62,7 @@ missiles and pods reaches the ship. As most talks end, what the ship has done to
 last settled is added to the race's record (`settle:N`). When it is over the race counts as met and its standing is held within its
 bounds.
 
-## Deviations and gaps
+## Differences from the original
 
 - Hyperspeed's Zeveult, asked in the fourth cluster for a second order when no race is left to pick, end the
   talk; the original loops for ever there.

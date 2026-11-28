@@ -1,0 +1,92 @@
+# Differences from the original games
+
+The rules, pictures and sounds are the original's: what the races do in a fight, what a conversation leads to, what
+a trade costs, what the cockpit shows. Nothing in this list changes them. What is added is there to make the games
+easier to live with on a modern machine, and each entry says whether it is always on or a choice, and what it is set
+to in a new installation.
+
+With the settings left alone the controls behave as the original's do.
+
+## Choices (off unless chosen)
+
+| What | Default | How to choose |
+|---|---|---|
+| **Quick flight controls.** The same keys and orders as the original's, but what is flown turns up to 3.75 times as fast (the ship about 42 degrees a second instead of 11, the blaster turret 337 instead of 90, a kamikaze or fighter 253 instead of 67). The mouse is as much more sensitive, with its own speed setting (0.25 to 4), and the turning stops when the mouse does. A held key and a stick pushed all the way turn at the most. The blaster turret keeps its aim while the ship is flown: it is found pointing where it was left, in the same direction in space, where the original's starts straight ahead each time. | `original` | Settings, Controls; `[controls] flight = "quick"`; `--flight-controls quick` |
+| **Other keys and buttons.** Every action can be bound to other keys, mouse buttons or gamepad buttons. | the original's keys, and gamepad buttons beside them | Settings, Keys; `[bindings]` in the settings file |
+| **Window size and full screen.** | three times 320x200, in a window | Settings, Display; `[video]` |
+| **Volume**, and music and effects turned off separately (beside Alt-V, which turns all sound off and on). | all on, volume 0.8 | Settings, Sound; `[audio]` |
+| **Data mods**: files layered over the game's (see [modding](modding/README.md)). | those found in a `mods` directory where the program is started, if there is one | `--mods DIR`; `[mods] enabled` |
+| **A saved game in the program's own format** beside the original's (see below). | its own format, unless the name is typed with `.SAV` | the name typed in the save dialog |
+
+## Always on
+
+**Settings.** The first menu of both games has a "Settings" line, and so has the Pause menu. Its pages (Controls,
+Keys, Sound, Display, and restoring the defaults) take the place of the original's set-up program and command-line
+switches. What is changed there holds at once and is kept in a settings file (`settings.toml`), of which only the
+changed lines are rewritten.
+
+**The Pause menu.** Escape without Shift in a cockpit that is taking orders (or a gamepad's Start button) stops the
+game and offers Resume, Save game, Load game, Settings, Main menu and Quit game; in a practice fight Resume, Leave
+practice, Settings and Quit game. Saving and loading are refused in a battle, as the original's own keys refuse
+them. In the original, Escape alone does nothing on a journey and leaves a practice fight at once, and there is no
+way back to the first menu during a game. Shift with Escape is still the escape pod.
+
+**Leaving the program.** Every way of ending the program from within the game asks first, and only Y (or a gamepad's
+south button) ends it: Alt-Q on any screen, backing out of the first menu, and the "Quit game" line that the first
+menu and the Pause menu have. The window's close button ends it at once.
+
+**A free pointer in the menus.** The menus and the save and load dialog do not hold the mouse: the system's pointer
+chooses the line it is over, and a click takes it. (The original moves its choice by the mouse's movement.) The
+cockpit, the star chart and the status page hold the mouse, as steering needs; where Escape has no other use there, it
+lets the mouse go, and a click in the window takes it back.
+
+**Toggles are remembered.** Airplane control (Alt-A), the graphics detail (Alt-D) and sound on or off (Alt-V) are
+kept from one run to the next. The original forgets them when it ends.
+
+**Named detail levels.** The three levels of graphics detail are called Full, Still Target and Simple Ships, in the
+cockpit's message and in Settings, instead of 3, 2 and 1. What each level draws is unchanged.
+
+**Practice combat and the ship viewer for every cluster.** The first menu's "Practice Combat" and "View Ships" ask
+for a cluster first (two in Lightspeed, four in Hyperspeed), then offer the races living there, or show their ships
+after the player's own. The original's offer the first cluster's races only. A practice fight that is left comes
+back to the list of races, not to the first menu. Hyperspeed's own races have no ships in the original's viewer;
+here each is shown with its models from the fights, in the fight's colours.
+
+**A held key does not carry over.** A key or button that is held while the screen changes does nothing on the new
+screen until it is let go and pressed again. (So the Return that ends a saved game's name does not also fire the
+main gun.)
+
+**After the ending.** When the ending has played, the game goes back to its first menu. The original leaves the
+program.
+
+**Saved games.** Games are saved with the original's dialog, into a directory of their own instead of the game's.
+A name is saved in the program's own format unless it is typed with `.SAV`, which writes the original's format,
+and that file the original can load. A `.SAV` file put in the save directory is listed and loads like any other.
+
+**Gamepads.** A gamepad's left stick is the original's joystick; its buttons are bound to actions beside the keys.
+
+**One speed.** The game runs at the pace of the original on a machine fast enough for it (70 ticks a second, 15
+frames a second in a fight). The original slows down on a slow machine; this does not.
+
+## Left out
+
+- Only the VGA (256-colour) graphics are reproduced, not the CGA, EGA and Tandy modes.
+- Only the AdLib music and effects are played, not the PC speaker, Tandy or Roland MT-32 ones.
+- The set-up program and the command-line switches of the original (the settings replace them).
+
+## Faults of the original that are not reproduced
+
+A few things the original does are mistakes with no use in the game, and are left out:
+
+- In Hyperspeed's fourth cluster, one conversation can ask for a choice when there is nothing left to choose, and
+  the original then goes round for ever. Here the conversation ends.
+- After a visit to the engine room from the trade page, the original can leave items on the table that the ship no
+  longer has. Here those offers are taken off.
+- Single points in a 3D model are drawn where the model puts them; the original draws them at unrelated places.
+
+## Launcher options
+
+The launcher has options the original has no counterpart for: a practice fight against any race at any level
+(`--fight`), the ending by itself (`--ending`), starting from a saved game of the original (`--import-sav`), and
+drawing one screen to a picture file without a window (`--keys`, `--shot`). They are listed in the
+[README](../README.md).

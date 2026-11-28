@@ -1,7 +1,6 @@
 # Flight
 
-How a ship turns and moves. These parts are the original's, reproduced exactly (compared
-with it over hundreds of thousands of random cases):
+How a ship turns and moves. These parts are the original's, reproduced exactly:
 
 **Arithmetic** (`flight_math`). Angles are 16-bit fractions of a turn. Sine and cosine come from a
 257-word table (one entry per 1/256 turn) interpolated on the low byte; products are Q15 and round.
@@ -71,17 +70,18 @@ What the player wants and what the fight allows are kept apart (`games/common/co
   turn asked for and not yet made when the view changes between ship and turret is forgotten.
 
 Another layer implements the interface and is added to the list in `catalog.cpp`; `tests/assets/flight_controls_slice_test.cpp`
-has a small one. The chart, the trading page and the other screens still read their input themselves.
+has a small one. Only the fights go through a layer: the chart, the trading page and the other screens read their
+input themselves.
 
 The fights themselves (the cockpit, the other ships, weapons, the stars and the instruments) are in
 [combat](combat.md).
 
 ## The flight screen
 
-`flight_screen` (FLY on the system page, which only the tests reach: the launcher refuses a copy of the game without
-the cockpit's files) flies the player's ship among a few of the ship catalog's small objects, with stand-ins for the
-top speed, the frame rate and the scene. The camera matrix is built from the ship's angles the way the original
-builds it, objects are placed relative to the ship with depth as a negative z, and far objects are drawn first.
+`flight_screen` is a small screen for the tests, which the game does not reach: it flies the player's ship among a
+few of the ship catalog's small objects. The camera matrix is built from the ship's angles the way the original
+builds it, objects are placed relative to the ship with depth as a negative z, and far objects are drawn first. The
+game's own cockpit is `combat_screen` (see [combat](combat.md)).
 
 ## What the player's ship models are
 
@@ -96,6 +96,6 @@ Read from how the original uses them (its models are numbered; the player's cata
 - **5**: what a shot turns into when it hits.
 - **6 to 12**: the seven frames of an explosion. A destroyed ship is replaced by an explosion object
   whose model number is 6 plus its frame counter.
-- **13**: the probe the player launches to survey a system ("(a line of the game)" when it ends).
-- **14, 15, 16**: never used as a model number anywhere in the flight code, so probably unused in
-  Lightspeed. (They look like simplified copies of 0, 1 and 2.)
+- **13**: the probe the player launches to survey a system.
+- **14, 15, 16**: not used as a model number by the flight code. (They look like simplified copies of 0, 1 and
+  2.)

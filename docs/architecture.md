@@ -1,55 +1,90 @@
 # Architecture
 
-starspeed recreates MicroProse's *Lightspeed* (1990) and *Hyperspeed* (1991)
-from the player's own game files. No game data is in this repository.
+starspeed runs *Lightspeed* (1990) and *Hyperspeed* (1991) from the player's own game files. No game data is in this
+repository: the pictures, models, text, music and tables are read from the player's copy when the program starts.
+What the repository holds is the program, and the descriptions it needs of where things are in those files and of
+how the games' rules use them.
 
 ## Layers
 
-Each layer depends only on the layers above it in this list.
+A layer uses only the layers above it in this list.
 
-1. `engine/core`: errors, IDs, fixed-point and wrap types, RNG, `sim_clock`.
-2. `engine/ext`: service registry, decorator chains, event bus, mod manifests.
-3. `engine/vfs`, `engine/content`: layered file system and the neutral content model.
-4. `engine/formats`: decoders for original and modern file formats.
-5. `engine/import`: game detection, per-version manifests, EXE table extraction.
-6. `engine/sim`: ECS registry, system schedule, fixed-step loop, saves.
-7. `engine/render`, `audio`, `input`, `ui`: presentation, behind interfaces.
-8. `engine/platform`: SDL3 (the only layer that includes SDL).
-9. `games/*`: game rules, built only from registered services and policies.
+1. `engine/core`: errors (`result<T>`), a byte reader, fixed-point, angle and wrapping types, the random number
+   generator (one stream per game, as the original has), `sim_clock`, SHA-256.
+2. `engine/ext`: a service registry with decorator chains, an event bus, mod manifests and load order, and the
+   layering of data mods on the file system.
+3. `engine/vfs`, `engine/content`: a layered, case-insensitive file system, and the neutral content model (image,
+   palette, font, string table, data tables, clusters).
+4. `engine/formats`: decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D
+   models, clusters, dialogue files, saved games, program files) and writers for PNG, WAV and MIDI (`modern/`).
+5. `engine/import`: recognising a release by its hashes, the import manifests, and the content-pack exporter.
+6. `engine/sim`, `engine/save`: the EnTT world, the schedule, the fixed-step simulation; versioned JSON saves with a
+   serializer per component.
+7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
+   320x200 implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
+   interface; actions and their bindings; the settings file.
+8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
+   SDL, and the rest builds without it.
+9. `games/`: the games themselves.
 10. `app/starspeed`: the launcher.
 
-## Extension model
+## The games
 
-Behaviour is changed by substitution or decoration, never by editing the core.
-What works today is data mods (files layered over the game's) and flight control layers; see
-`docs/modding/README.md` and [flight](subsystems/flight.md#control-layers).
+Both games run on one campaign (`games/common/campaign`): the world and its rules, journeys, conversations, fights,
+saved games and the ending. What differs between the two is a profile (`games/common/game_profile.h`) and, for
+Hyperspeed, an extension (`games/hyperspeed`): its opening and briefing, menus, events, rating and ending.
 
-## Status
-
-Both games are playable through. The libraries:
-
-| Library | Contents |
+| Directory | Contents |
 |---|---|
-| `core` | errors (`result<T>`), byte reader, `wrap`, `fixed`, `angle16`, `rng` (one stream per game, as the original had; screens hold a handle on it), `sim_clock`, SHA-256 |
-| `ext` | registry with decorator chains, event bus, mod manifests, load order, mod loader (static mods), data mods layered on the file system |
-| `vfs` | layered, case-insensitive file system |
-| `content` | neutral content model: image, palette, font, string table, data tables, clusters |
-| `formats` | decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D models, clusters, dialogue files, saved games, program files) and a PNG writer (`modern/`) |
-| `import` | release detection by hash, import manifests, content extraction, content-pack exporter |
-| `sim` | EnTT world, named-anchor schedule, exact fixed-step simulation |
-| `input`, `settings` | action bindings, TOML preferences |
-| `render` | `renderer` interface and the indexed 320x200 implementation |
-| `audio` | OPL2 synth on vendored ymfm, the AdLib sequencer, `sound_driver` interface |
-| `save` | versioned JSON saves with per-component serializers |
-| `platform` | SDL3 window, input events, gamepads, audio output |
-| `games/common/controls` | flight control layers: input to what the pilot wants |
-| `games/common/campaign` | the game both titles share: the world and its rules, journeys, talks, fights, saves, the ending |
-| `games/common` | animation interpreter, world components, trade model, survey, 3D arithmetic and renderer, flight, combat (every race), opening scenes, UI toolkit, screens, dialog engine, sound data, session |
-| `games/lightspeed` | Lightspeed's manifest, sound description and conversation graphs |
-| `games/hyperspeed` | Hyperspeed's manifest, sound description and conversation graphs, and what differs in it: its opening and briefing, menus, events, rating and ending |
-| `app/starspeed` | the launcher |
+| `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
+| `games/common/combat` | the fight: the object table, the player's ship and weapons, one file per enemy race |
+| `games/common/controls` | flight control layers: from input to what the pilot asks for |
+| `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic and renderer |
+| `games/common/dialog` | the conversation runner |
+| `games/common/trade`, `survey` | the trade model; survey and mining |
+| `games/common/screens`, `ui` | the screens (cockpit, chart, trade page, engine room, status page, menus, file dialog) and the toolkit under them |
+| `games/common/animation`, `opening` | the animation interpreter; the opening scenes |
+| `games/common/world`, `audio` | the world's components and variables; the sound driver's description |
+| `games/lightspeed`, `games/hyperspeed` | each game's import manifest, sound description and conversation graphs |
 
-Tools: `starspeed-import` (export a content pack), `starspeed-inspect` (look inside a game directory).
+The subsystems have a page each: [flight](subsystems/flight.md), [combat](subsystems/combat.md),
+[3D](subsystems/space3d.md), [conversations](subsystems/conversation.md), [trade](subsystems/trade.md),
+[survey and mining](subsystems/survey.md).
 
-Not done yet: Lua scripts and plugins (a mod of those kinds is skipped), and data mods for what is still
-code (per-race ship statistics, the rules).
+## Data shipped with the program
+
+These files describe the games without holding their text, pictures or sound, and are compiled into the program. A
+data mod can replace the sound description, the conversation graphs and the ship numbers (see
+[modding](modding/README.md)).
+
+| File | What it is |
+|---|---|
+| `games/<game>/manifest.toml` | where the tables and strings are in the release's program files (see [importing](importing.md)) |
+| `games/<game>/sound.json` | where the AdLib driver's tables are, and what each numbered effect starts |
+| `games/<game>/dialog/*.json` | the conversation graphs: which node of a dialogue file is shown when; no text |
+| `games/common/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |
+| `games/common/world/world_fields.json` | names for the world's variables |
+
+## Time
+
+The simulation runs in fixed steps, 70 a second unless the settings say otherwise, and the screens advance once a
+step. A fight's frame is four of the original's 60 Hz ticks, so 15 frames a second
+([combat](subsystems/combat.md#how-long-a-frame-is)).
+
+## Extending
+
+Behaviour is changed by substitution, not by editing the core. Two things can be substituted now:
+
+- files, by a data mod layered over the game's ([modding](modding/README.md));
+- the flight control layer ([flight](subsystems/flight.md#control-layers)).
+
+A mod manifest can also name the kinds `lua`, `plugin` and `static`. The program does not load these: a mod of one
+of those kinds is skipped with a message.
+
+## Tools and tests
+
+`tools/import` is `starspeed-import`, which writes a content pack from a game directory, and `tools/inspect` is
+`starspeed-inspect`, which looks inside the program files ([importing](importing.md)).
+
+`tests/unit` needs no game files. `tests/assets` reads the player's copy and runs only when `STARSPEED_DATA` names
+it (see the [README](../README.md#tests)).

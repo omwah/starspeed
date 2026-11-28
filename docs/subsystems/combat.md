@@ -1,9 +1,8 @@
 # Combat
 
-How ships fight: what is in space, how the first enemy race (the Broodmasters) decides what to do, what
-a shot does. The rules below are the original's. Each of them has been compared with the original
-over tens of thousands of random scenes: spawning, aiming, steering, collision, the Broodmaster ships'
-decisions, shots, damage, explosions, movement and the cannon.
+How ships fight: what is in space, what a shot does, how the enemy races decide what to do, what the cockpit
+shows. The rules below are the original's, for every race of both games. The first two races are described in
+full; the others in a line each, with the details in each race's class header (`games/common/combat`).
 
 ## What is in space
 
@@ -171,8 +170,8 @@ fight proper (phases 0 and 1, below) enemy ships do not act.
 
 A fight met in flight does not start with shooting. In phase 0 nobody has fired. Each frame
 (`world::approach_step`), if the player has a ship picked out and the ship has power, the enemy puts up
-"(a line of the game)" and phase 1 begins, with five seconds of frames to count down; when it
-runs out the line "(a line of the game)" goes up and the fight (phase 2) begins. If the power fails during
+its warning and phase 1 begins, with five seconds of frames to count down; when it
+runs out the enemy says so and the fight (phase 2) begins. If the power fails during
 the countdown, the phase falls back to 0. Picking or firing any weapon in phase 0 or 1
 (`world::weapon_chosen`) opens hostilities at once. Two things forbid fighting instead: a treaty with the
 race, and the race the original calls the Dignee (race 13), which never fights; the player is told so
@@ -201,8 +200,7 @@ still left is lost. The original has no death by damage: a ship stripped of ever
 nothing more to lose; a ship is given up only in the escape pod, which takes the player home to a new one.
 
 What the fittings give in a fight is worked out by `main_gun_delay` (how long between main-gun shots, in
-the original's timer ticks: shorter for each working item of the gun group; the screen divides it by a
-stand-in 15 to get its own ticks), `main_gun_damage` (a base, more for a damage item and for each working
+the original's timer ticks: shorter for each working item of the gun group), `main_gun_damage` (a base, more for a damage item and for each working
 item of the fourth group) and `power_capacity` (the power gauge; with nothing to supply it the ship has no
 power and cannot even be warned off, see the approach). The ship's top speed in a fight is what its engines
 give (`power_capacity`).
@@ -222,9 +220,9 @@ as in the original).
 ## The end of a fight and the salvage
 
 The end is announced once (`world::finish`; the original's `over` flag): when the leader (a
-carrier or mothership) is destroyed ("(a line of the game)"), or when the last enemy
-ship goes, either destroyed or having run ("(a line of the game)" in phase 3, "(a line of the game)" otherwise;
-the ship that runs is removed before the phase turns to 3, as in the original). The fight's phase then
+carrier or mothership) is destroyed (the cockpit says the aliens surrender), or when the last enemy
+ship goes, either destroyed or having run (the cockpit says which; the ship that runs is removed before the
+phase turns to 3, as in the original). The fight's phase then
 goes back to 0. Then the wreckage is salvaged: the score (what the destroyed ships were worth, or the
 score at the moment the enemy began to run, in phase 3) divided by 100 is the most pieces there can be; a
 random number below that, plus half of the damage the player's ship's systems took (`world::absorbed`),
@@ -362,7 +360,7 @@ is in, and a key during the closing animations goes to the menu without the cred
 
 A kamikaze or a fighter (the two craft that are not guided) is flown from the moment it leaves: the
 controls and the view go to it (`world::viewpoint`, the original's viewpoint; 0 is the ship). The
-launch was compared with the original: the craft that is made becomes the
+craft that is made becomes the
 viewpoint, and the throttle's target is its speed. A guided missile leaves the controls with the
 ship. While one is flown no other is launched.
 
@@ -375,9 +373,7 @@ picture that rise with each), and five bars along the edges show how much of eac
 systems is working (the manual's damage readout of the main ship; the rest goes dark). When a hit
 lands on the ship, the name of the group it took (or the hold) stands under the ship's outline for
 three seconds, or until the view is changed. The ship
-itself is one of the things seen, and a mark on the radar. A frame of this was compared with the
-original's pixel by pixel: apart from the colours that blink, and the radar's marks, which differ
-because the scenes do, the panel is the same.
+itself is one of the things seen, and a mark on the radar.
 
 The space bar changes the view (the original's way): from the ship to the blaster turret (see below),
 then to each craft in flight, oldest first, and then back to the ship. A launch goes straight to the
@@ -403,8 +399,7 @@ doing 10 damage (the main gun's are 20) and flying for one frame less than the m
 manual says they cannot hurt very big ships but can destroy pinpoint targets such as turrets and
 screen generators; that falls out of the damage numbers. The sight of a craft is the ship's, taken
 from the craft, with a range of 800 (the ship's is 0x960), and it also sees the shots in the sky.
-`M` (the manual's Match Speeds) sets the craft's throttle to the speed of what is in its sights, no more than the craft's top speed. Verified against the
-original: the bolts' geometry, damage and the charge on random scenes, and the craft's sights. The rhythm of the volleys, the key release and the recharge are only tested here.
+`M` (the manual's Match Speeds) sets the craft's throttle to the speed of what is in its sights, no more than the craft's top speed.
 
 ## The blaster turret
 
@@ -424,9 +419,12 @@ turn, one a press (the places of the four count, so two of four shots fire nothi
 time, with 3 all four. A barrel has up to three shots in it, none at the start; each eighth beat of
 the game's clock gives every barrel one back; a shot costs one unless the barrel has a radiator, which
 is what a new ship has. The delay between volleys is twelve ticks, as for a craft's blasters, and the key
-must be let go after the view changes. Compared with the original: the bolt from the turret (the cannon from the
-part's place and angles), and that the part keeps its angles while it is looked from. The volleys'
-rhythm, the barrel choice and the heat are tested here only. Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`); which cue goes with what is the original's own numbering.
+must be let go after the view changes.
+
+Under the `quick` control layer the turret keeps its aim, in space, while another view is used; under the
+original's it starts straight ahead each time it is looked from (see [flight](flight.md#control-layers)).
+
+Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`); which cue goes with what is the original's own numbering.
 
 ## The other fifteen races
 
@@ -484,15 +482,10 @@ Races 19 and 29 fade, as the original draws them in its VGA mode.
 
 ## Practice fights
 
-The first menu's practice combat offers a list of races (in Lightspeed, the first cluster's six) and fights the hardest of a race's
-fights, with a new ship, as the original's does. `starspeed --data DIR --fight RACE[:LEVEL]` starts a practice
-fight against any of Lightspeed's seventeen races (2 to 18) at any level; the launcher refuses `--fight` for
-Hyperspeed.
+The first menu's "Practice Combat" asks for a cluster and then for one of the races living there, and fights the
+hardest of that race's fights (level 3) with a new ship, as the original's practice does for the first cluster's
+races. A practice fight has no star chart, status page, engine room or probe. Escape opens the Pause menu, whose "Leave
+practice" goes back to the list of races.
 
-## What is done and not
-
-Done: the fights of every race of both games (each compared with the original over
-about 20,000 random scenes: the objects, the random state, the beam and missile lists, the demand
-clock), the player's cannon, main gun and the three missile types (launch, the lists, removal), the probe,
-the engine room, the escape pod, the cockpit's displays and targeting, and what a won fight does to the
-star chart and the races' records.
+`starspeed --data DIR --fight RACE[:LEVEL]` starts in a fight against any race (2 to 18 in Lightspeed, 2 to 30 in
+Hyperspeed) at any level (0 to 3; 2 unless given).

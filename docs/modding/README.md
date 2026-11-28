@@ -1,7 +1,8 @@
 # Modding
 
-Starspeed can layer **data mods** over a game's files. This is all that works today; Lua scripts, plugins and
-compiled-in mods are recognised by the manifest but are not loaded (a mod of those kinds is skipped with a message).
+starspeed layers **data mods** over a game's files: a mod replaces a file by giving one of the same name. The
+manifest also knows the kinds `lua`, `plugin` and `static`, but the program does not load them: a mod of one of
+those kinds is skipped with a message.
 
 ## A data mod
 
@@ -10,6 +11,8 @@ A mod is a directory under `mods/` (or the directory given with `--mods DIR`):
     mods/short-laser/
         mod.toml
         sound.json
+
+Without `--mods`, the program looks for `mods/` in the directory it is started from.
 
 `mod.toml`:
 
@@ -50,7 +53,7 @@ launcher).
 How the fights read the keys, mouse and gamepad is a replaceable layer, chosen by name with `[controls] flight` or
 `--flight-controls`. A new layer is code: see [flight](../subsystems/flight.md#control-layers).
 
-## Not yet
+## What a mod cannot change
 
-Per-race ship statistics, rules and the world's variables are code or are named by the original's memory layout and
-cannot be changed by a data mod yet.
+The rules themselves (what a race does in a fight, what an event does to the world) are code. The import manifests
+and the names of the world's variables are compiled into the program and are not read from a mod.

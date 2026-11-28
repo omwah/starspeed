@@ -1,6 +1,6 @@
 {
   "name": "starspeed",
-  "version-string": "0.0.1",
+  "version-string": "1.0.0",
   "dependencies": [
     "gtest",
     "entt",
@@ -9,6 +9,6 @@
   ],
   "features": {
     "platform": { "description": "SDL3 window/audio/input", "dependencies": ["sdl3"] },
-    "lua":      { "description": "Lua 5.4 scripting (M6)",   "dependencies": ["lua", "sol2"] }
+    "lua":      { "description": "Lua 5.4 scripting (not used by the program)", "dependencies": ["lua", "sol2"] }
   }
 }

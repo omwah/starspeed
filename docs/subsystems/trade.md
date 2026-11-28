@@ -1,7 +1,6 @@
 # Trade
 
-How trading works in *Lightspeed* and *Hyperspeed*, as the original's trade code does it, checked against it.
-The model is `games::trade::session`.
+How trading works in *Lightspeed* and *Hyperspeed*, as the original does it. The model is `games::trade::session`.
 
 ## Items
 
@@ -61,12 +60,8 @@ keys are always at its buttons. The [controls](../controls.md) add shortcuts: `A
 clears the table and Escape leaves. Some talks trade at special prices or draw the
 race's prices afresh.
 
-## Verification
-
-A comparison drives the original's trade routines
-and the model through the same random sessions, from the real price rows, and compares
-the totals, slot counts, holdings and fuel after every step (about 29,000 steps, 430 accepted deals).
-Changing the acceptance rule, a slot limit or the fuel refill each makes it fail.
+The engine room can be visited from the page. If what the ship holds has changed on coming back, offers of items it
+no longer has are taken off the table (the original leaves them; see [differences](../differences.md)).
 
 ## What trading leaves behind
 

@@ -30,5 +30,5 @@ if(STARSPEED_BUILD_TESTS)
   endif()
 endif()
 
-# SDL3 is optional: without it the platform layer and launcher are not built.
+# SDL3 is optional: without it the platform layer is not built, and the launcher can only run headless.
 find_package(SDL3 CONFIG QUIET GLOBAL)

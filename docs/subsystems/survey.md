@@ -19,13 +19,10 @@ Otherwise one pod is used, the stock for the deposit type goes up by one, and th
 mined marker. Types 0-4 have a stock; types 5-15 are still consumed but add to no stock, as in the
 original. `mining_hold` (pods and five stocks) is a player component and is saved.
 
-## Not decoded
+## Not known
 
 - What trailer byte 2 means beyond "must be non-zero".
 - How the five ore stocks relate to the four resource items in trade.
-
-A comparison runs the original routine over 4,000 seeded situations and compares the
-refusal, pods, stocks and deposit byte; it is mutation-checked.
 
 ## In the game
 
@@ -33,7 +30,3 @@ As in the original, mining is done from the star chart: on the information page 
 choose the planet), `M` mines that planet's deposit. The ship must be at that system and the system's own flag
 set; the refusals come in the original's order and their words are read from the game's files
 (`chart.mine_words` in the manifest). What is mined also goes into the hold's resource counts.
-
-The system page (only the tests reach it) has a MINE A
-DEPOSIT entry when the ship is at that system: it mines the first deposit that is not yet mined, without the
-system's flag.

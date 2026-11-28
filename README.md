@@ -1,82 +1,108 @@
 # starspeed
 
-A modern C++23 recreation of *Lightspeed* (1990) and *Hyperspeed* (1991) that
-reads the original game files and can be extended through mods. You need your
-own copy of the games; none of their data is included here.
+A C++23 reimplementation of the DOS games *Lightspeed* (1990) and *Hyperspeed* (1991). It reads the data of your own
+copy of the games and runs them on a modern machine. None of the games' data is in this repository, and the program
+does nothing without it.
 
-Status: both games can be played through, from the opening to the ending, with
-the original's menus, star chart, journeys, fights against every race,
-conversations, trading, the engine room, mining, the status page and saved
-games. The rules, pictures and sounds are the original's and are checked against
-it. After the ending the game goes back to its first menu. Only the VGA
-(256-colour) graphics and the AdLib sound are reproduced: the originals' CGA,
-EGA and Tandy modes and their other sound cards are not. See
-`docs/architecture.md`.
+starspeed is an independent project. It is not affiliated with, or endorsed by, the games' authors, publisher or
+present rights holders; the games and their names belong to their owners.
+
+## Status
+
+Both games can be played from the opening to the ending: the menus, the star chart, journeys, the fights against
+every race, conversations, trading, the engine room, mining, the status page, saved games and the ending.
+
+The rules, pictures and sounds are the original's. What the program adds (a settings menu with key rebinding, a
+pause menu, a faster optional control layer, a free mouse pointer in the menus and so on) leaves them as they are;
+[docs/differences.md](docs/differences.md) lists every addition, whether it is a choice, and what it is set to at
+the start.
+
+Only the VGA (256-colour) graphics and the AdLib sound are reproduced, not the originals' CGA, EGA and Tandy modes
+or their other sound devices.
+
+## What you need
+
+A copy of the game you want to play, as its files in a directory. These releases are recognised (by the SHA-256 of
+the two program files, not by their names):
+
+| Release | Program file | Overlay file |
+|---|---|---|
+| Lightspeed | `LIGHTSPD.EXE` | `LIGHTSPD.OVL` |
+| Hyperspeed | `HYPER.EXE` | `HYPERSPD.OVL` |
+| Hyperspeed (second release) | `HYPERSPD.EXE` | `HYPERSPD.OVL` |
+
+File names may be in either case. Any other version is refused with a message that says what was found. See
+[docs/importing.md](docs/importing.md).
 
 ## Build
 
-Needs CMake 3.25+ and a C++23 compiler (GCC 13+, Clang 17+, MSVC 2022).
-Dependencies (EnTT, toml++, nlohmann/json, GoogleTest) are found with
-`find_package` (for example from vcpkg) or otherwise downloaded at pinned
-versions. SDL3 must be installed for the window, sound, mouse and gamepads;
-without it everything else still builds, and the launcher can only run headless
-(`--keys`/`--shot`, below).
+Needs CMake 3.25 or later, a C++23 compiler, Git and, for the window, sound and input, SDL3 with its development
+files. The other libraries (EnTT, toml++, nlohmann/json and, for the tests, GoogleTest) are used if installed and
+otherwise downloaded at fixed versions while CMake configures, so the first configuration needs a network
+connection.
 
+    git clone <this repository>
+    cd starspeed
     cmake --preset linux-debug
     cmake --build --preset linux-debug
     ctest --preset linux-debug
 
-With vcpkg (`VCPKG_ROOT` set) use the `linux-vcpkg` or `windows-msvc` presets.
-A preset builds into `build/<preset>/`.
+A preset builds into `build/<preset>/`. With vcpkg (`VCPKG_ROOT` set) there are the `linux-vcpkg` and `windows-msvc`
+presets. Without SDL3 everything still builds, but the launcher can only draw a screen to a file (`--keys` and
+`--shot`, below).
 
-Tests that need game files run only when `STARSPEED_DATA` points at them
-(one or more game directories, separated by `:`).
+The program is developed and played on Linux.
 
-## Using your game files
-
-Point the launcher at one game directory: a supported release of Lightspeed or
-Hyperspeed (see `docs/importing.md`), recognised by its program files.
-
-    export STARSPEED_DATA=/path/to/your/Lightspeed    # several: dir1:dir2
-
-    build/linux-debug/tools/starspeed-import $STARSPEED_DATA my-pack   # convert to PNG/TOML
-    build/linux-debug/tools/starspeed-inspect $STARSPEED_DATA summary  # look inside
-
-See `docs/importing.md` and `docs/formats/original-formats.md`.
-
-## Playing
+## Play
 
     build/linux-debug/app/starspeed --data /path/to/your/Lightspeed
     build/linux-debug/app/starspeed --data /path/to/your/Hyperspeed
 
+Which game it is comes from the files. The first menu starts a game, loads one, and has practice combat, the ship
+viewer, Settings and Quit game.
+
 | Option | What it does |
 |---|---|
-| `--data DIR` | the game directory (required); which game it is comes from its files |
+| `--data DIR` | the game directory (required) |
 | `--save-dir DIR` | where games are saved (default `$XDG_DATA_HOME/starspeed`, else `~/.local/share/starspeed`, else `%APPDATA%\starspeed`) |
-| `--settings FILE` | a TOML settings file (below); without it `starspeed/settings.toml` in your configuration folder (`~/.config`), if there is one |
+| `--settings FILE` | the settings file (default `starspeed/settings.toml` under `$XDG_CONFIG_HOME`, else `~/.config`, else `%APPDATA%`) |
 | `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
-| `--mods DIR` | the directory of data mods (default `./mods` if there is one; see `docs/modding/README.md`) |
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
-| `--no-intro`, `--intro` | leave out the logos and the opening movie; or show them in a headless run too |
-| `--fight RACE[:LEVEL]` | start in a practice fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 |
+| `--mods DIR` | the directory of data mods (default `./mods`, if there is one) |
+| `--no-intro` | leave out the logos and the opening |
+| `--fight RACE[:LEVEL]` | start in a fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
 | `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
 | `--ending` | show the ending of a new game |
-| `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG |
+| `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG; the opening is left out unless `--intro` is given, and no settings are written |
 | `--controls` (alone) | print the actions and their default keys as Markdown |
 
-The keys, mouse and gamepad controls are in `docs/controls.md`.
+### Controls
+
+The keys are the original's, so the games' manuals apply. In the cockpit: the arrow keys steer (with Shift, roll),
+`+`, `=` and `-` are the throttle, Return fires, Space changes the view, `T` picks a target, `K`, `G` and `F`
+launch a kamikaze, a guided missile and a fighter, `N` is the star chart, `S` the spindrive, `E` the engine room,
+`C` the status page and `P` the probe. Alt-G saves and Alt-L loads. The mouse and a gamepad steer as well.
+
+Not the original's: Escape pauses (Shift with Escape is still the escape pod), and leaving the program is asked
+about first.
+
+Every action, its default keys and buttons and the two control layers are in [docs/controls.md](docs/controls.md).
 
 ### Settings
 
+"Settings" on the first menu and on the Pause menu changes the control layer, the mouse speed, airplane control,
+the keys and buttons, the sound and the display. What it changes is kept in the settings file, which can also be
+written by hand:
+
     [video]
-    scale = 3              # window size as a multiple of 320x200
+    scale = 3              # window size as a multiple of 320x200 (1 to 16)
     fullscreen = false
     detail = 3             # graphics detail in a fight (Alt-D): 3 Full; 2 Still Target (the chosen
                            # target is shown still); 1 Simple Ships (and ships in simpler shapes)
 
     [audio]
-    volume = 0.8           # 0.0 .. 1.0
+    volume = 0.8           # 0.0 to 1.0
     music = true           # the tunes
     effects = true         # the other sounds
     sound = true           # all sound (Alt-V)
@@ -95,29 +121,60 @@ The keys, mouse and gamepad controls are in `docs/controls.md`.
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]
 
-These replace the original's command-line switches and set-up. All but the game's speed and the mods can also be
-changed in the game, under "Settings" on the first menu (up and down or the pointer choose; Return or a click, and left and right,
-change; Escape or the right button goes back). Its "Keys" pages rebind the actions: choose one and press the key or button, which takes the place of
-the action's others of the same kind; one that another action on the same screen has is allowed, and both lines say
-so. What Alt-A, Alt-D and Alt-V change is written back
-into the file (made if there is none); only the changed lines are rewritten, and a file that does not parse is left
-alone.
-
-Escape in a cockpit (without Shift, which is the escape pod's), or a gamepad's Start button, pauses: resume, save,
-load, settings, back to the first menu or quit; in a practice fight, resume, leave, settings or quit.
-
-The first menu's "Practice Combat" and "View Ships" ask for a cluster first: the game's own (Hyades and Cerberus,
-and in Hyperspeed Sassanid and Ragnarok too), then which of the races living there to fight (more than seven are
-shown six at a time, with "More aliens" below), or their ships after the player's own. A practice fight left comes
-back to the list of races. "Quit game", the last line, asks before it ends the program.
+The values shown are the defaults; a file need only hold what differs. `tick_rate` and `[mods]` can only be set in
+the file. When the program changes a setting it rewrites that line alone (the file is made if there is none). A
+settings file of your own that does not parse is passed over with a warning and left as it is; one named with
+`--settings` that does not parse stops the program.
 
 ### Saved games
 
-The games are saved and loaded with the original's file dialog (Alt-G and
-Alt-L in the cockpit, and the first menu's load entry); a loaded game goes on in
-the cockpit, where it was saved. A name is saved in this
-game's own format (`.json`) unless it is typed with `.SAV`: then it is written
-in the original's format, which the original can load. Choosing a `.SAV` file
-in the save directory loads a saved game of the original. Both games read and
-write the original's format; what an imported file held that this game does not
-use is kept and written out again.
+Games are saved and loaded with the original's dialog: Alt-G and Alt-L in the cockpit (not during a battle), the
+Pause menu, and the first menu's load line. A loaded game goes on in the cockpit, where it was saved.
+
+Saved games are kept in the save directory. A name is saved in the program's own format (`<name>.json`) unless it
+is typed with `.SAV`: then the file is written in the original's format, which the original can load. To go on with
+a game saved by the original, copy its `.SAV` file into the save directory, where the load dialog lists it, or start
+with `--import-sav FILE`. Both games' formats are read and written, and what a `.SAV` file holds that this program
+does not use is kept and written out again. A saved game belongs to the game, and in the program's own format to
+the release, it was made with.
+
+## Mods
+
+Files in a mod's directory are layered over the game's, so a mod can replace a picture, a model, a conversation, the
+ships' statistics or the description of the sound driver. See [docs/modding/README.md](docs/modding/README.md).
+`starspeed-import` converts your copy of a game into a pack of PNG, OBJ, TOML, WAV and MIDI files to start from, and
+`starspeed-inspect` looks inside the program files:
+
+    build/linux-debug/tools/starspeed-import /path/to/your/Lightspeed my-pack
+    build/linux-debug/tools/starspeed-inspect /path/to/your/Lightspeed summary
+
+The pack is made from the game's own material: it is yours to use, not to pass on.
+
+## Tests
+
+    ctest --preset linux-debug
+
+The unit tests need no game files. The tests that read a game run only when `STARSPEED_DATA` names one or more game
+directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
+
+    STARSPEED_DATA=/path/to/your/Lightspeed:/path/to/your/Hyperspeed ctest --preset linux-debug
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/differences.md](docs/differences.md) | how the program differs from the original games |
+| [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
+| [docs/importing.md](docs/importing.md) | supported releases, import manifests, the content pack |
+| [docs/modding/README.md](docs/modding/README.md) | data mods |
+| [docs/architecture.md](docs/architecture.md) | how the source is laid out |
+| [docs/formats/original-formats.md](docs/formats/original-formats.md) | the original games' file formats |
+| [docs/subsystems/](docs/subsystems) | flight, combat, 3D, conversations, trade, survey and mining |
+
+## Licence
+
+The source of starspeed is under the MIT licence (see [LICENSE](LICENSE)). The OPL2 emulation in
+`third_party/ymfm` is ymfm by Aaron Giles, under the BSD 3-Clause licence (see `third_party/ymfm/LICENSE`). The
+libraries the build finds or downloads (EnTT, toml++, nlohmann/json, GoogleTest, SDL3) have their own licences.
+
+The licence covers this program only. The games' data is not part of it and is not distributed with it.
