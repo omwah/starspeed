@@ -1,6 +1,6 @@
 {
   "name": "starspeed",
-  "version-string": "1.0.0",
+  "version-string": "1.1.0",
   "dependencies": [
     "gtest",
     "entt",
