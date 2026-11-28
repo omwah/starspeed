@@ -1304,6 +1304,7 @@ int combat_screen::view_height() const {
 screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
     // A key still down as the page closes (Enter, which is also fire) must not be a shot.
     fire_ready_ = false;
+    covered_ = true;
     return screen_action::push(std::move(page));
 }
 
@@ -1593,6 +1594,10 @@ void combat_screen::draw_streaking_stars(const flight::starfield& stars, int lef
 
 void combat_screen::draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
+    // A page that was over this cockpit may have left colours of its own (the star chart colours its star in
+    // entries the enemy's ships use): the cockpit puts all of its colours back.
+    if (std::exchange(covered_, false))
+        palette_.restore(r);
     apply_palettes(ctx);
     if (assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0)) {
         draw_missile_scene(ctx);

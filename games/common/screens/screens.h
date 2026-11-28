@@ -738,6 +738,7 @@ private:
     int drive_hit_left_ = 0; ///< ticks the hit on show has left
     std::function<std::unique_ptr<screen>()> after_hits_;
     bool back_from_room_ = false; ///< the engine room was opened over this cockpit
+    bool covered_ = false;        ///< a page was opened over this cockpit since it last drew
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes
