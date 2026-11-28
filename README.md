@@ -59,11 +59,19 @@ That is the debug build. For an optimized one, to play with:
 `ctest --preset linux-release` runs its tests. Without presets, give CMake the build type itself:
 `cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release`, then `cmake --build build/release`.
 
-A preset builds into `build/<preset>/`. With vcpkg (`VCPKG_ROOT` set) there are the `linux-vcpkg` and `windows-msvc`
+A preset builds into `build/<preset>/`. With vcpkg (`VCPKG_ROOT` set) there are the `linux-vcpkg` and `windows`
 presets. Without SDL3 everything still builds, but the launcher can only draw a screen to a file (`--keys` and
 `--shot`, below).
 
-The program is developed and played on Linux.
+On Windows, with Visual Studio 2022 and vcpkg (which also fetches SDL3), an optimized build is:
+
+    cmake --preset windows
+    cmake --build --preset windows-release
+    build\windows\app\Release\starspeed.exe --data C:\path\to\your\Hyperspeed
+
+`ctest --preset windows-release` runs its tests. The debug build is the `windows-debug` build and test presets.
+
+The program is developed and played on Linux; the Windows build is not tested regularly.
 
 ## Play
 
