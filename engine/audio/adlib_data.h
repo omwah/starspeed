@@ -17,6 +17,10 @@ namespace starspeed::audio {
 std::vector<std::uint8_t> driver_data(std::span<const std::uint8_t> driver_file,
                                       const sequencer_layout& layout, std::string& error);
 
+/// The same for any of the original's driver files, whose data segment starts at `data_paragraph`.
+std::vector<std::uint8_t> driver_image(std::span<const std::uint8_t> driver_file,
+                                       std::uint16_t data_paragraph, std::string& error);
+
 /// One step of a voice's sequence: a note or a command.
 struct sequence_step {
     enum class kind {

@@ -12,7 +12,7 @@ using K = audio::script_op::kind;
 
 constexpr const char* kind_names[] = {"reset", "silence_all", "tune", "start", "stop_if_playing", "voice_byte", "jump",
                                       "laser", "laser_if_idle", "sweep", "end_sweep", "variant", "schedule", "closing",
-                                      "rebase", "patch", "if_variant"};
+                                      "rebase", "patch", "if_variant", "drone", "drone_off", "if_drone_idle"};
 
 json op_to_json(const audio::script_op& o) {
     json j = json::object();
@@ -68,6 +68,38 @@ bool script_from_json(const json& j, audio::script& s, std::string& why) {
     return true;
 }
 
+bool scripts_from_json(const json& doc, audio::sound_scripts& scripts, std::string& why) {
+    for (const char* key : {"effects", "callbacks"}) {
+        if (!doc.contains(key) || !doc[key].is_array()) {
+            why = std::string("sound data lacks ") + key;
+            return false;
+        }
+        auto& into = std::string(key) == "effects" ? scripts.effects : scripts.callbacks;
+        for (const auto& s : doc[key]) {
+            audio::script script;
+            if (!script_from_json(s, script, why))
+                return false;
+            into.push_back(std::move(script));
+        }
+    }
+    return true;
+}
+
+/// A shipped or layered description file: `name` from the files when a mod gives it, else the shipped one.
+template <class D>
+core::result<D> layered(const vfs::vfs& files, const char* name, const D& otherwise,
+                        core::result<D> (*parse_it)(std::string_view)) {
+    if (!files.exists(name))
+        return otherwise;
+    auto bytes = files.read(name);
+    if (!bytes)
+        return std::unexpected(bytes.error());
+    auto parsed = parse_it(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
+    if (!parsed)
+        return core::fail(parsed.error().code, std::string(name) + ": " + parsed.error().message);
+    return parsed;
+}
+
 const char* layout_keys[] = {"data_paragraph", "instruments", "channel_operators", "operator_registers", "note_frequencies",
                              "level_registers", "rhythm_flags", "random_seed", "vibrato_seed", "sweep_frequency", "silence"};
 
@@ -87,16 +119,9 @@ core::result<description> parse(std::string_view text) {
         if (!doc["layout"].contains(layout_keys[i])) return core::fail(core::errc::bad_format, std::string("layout lacks ") + layout_keys[i]);
         *layout_field(d.layout, i) = static_cast<std::uint16_t>(doc["layout"][layout_keys[i]].get<int>());
     }
-    for (const char* key : {"effects", "callbacks"}) {
-        if (!doc.contains(key) || !doc[key].is_array()) return core::fail(core::errc::bad_format, std::string("sound data lacks ") + key);
-        auto& into = std::string(key) == "effects" ? d.scripts.effects : d.scripts.callbacks;
-        for (const auto& s : doc[key]) {
-            audio::script script;
-            std::string why;
-            if (!script_from_json(s, script, why)) return core::fail(core::errc::bad_format, why);
-            into.push_back(std::move(script));
-        }
-    }
+    std::string why;
+    if (!scripts_from_json(doc, d.scripts, why))
+        return core::fail(core::errc::bad_format, why);
     d.layout.effects = static_cast<int>(d.scripts.effects.size());
     return d;
 }
@@ -109,16 +134,61 @@ const description& shipped(std::string_view game) {
 }
 
 core::result<description> for_game(const vfs::vfs& files, std::string_view game) {
-    if (files.exists("sound.json")) {
-        auto bytes = files.read("sound.json");
-        if (!bytes)
-            return std::unexpected(bytes.error());
-        auto parsed = parse(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
-        if (!parsed)
-            return core::fail(parsed.error().code, "sound.json: " + parsed.error().message);
-        return parsed;
+    return layered<description>(files, "sound.json", shipped(game), parse);
+}
+
+core::result<mt32_description> parse_mt32(std::string_view text) {
+    const json doc = json::parse(text, nullptr, false);
+    if (doc.is_discarded() || !doc.is_object() || !doc.contains("layout") || !doc["layout"].is_object())
+        return core::fail(core::errc::bad_format, "MT-32 sound data is not JSON with a layout");
+    const json& l = doc["layout"];
+    mt32_description d;
+    const std::pair<const char*, std::uint16_t*> words[] = {{"data_paragraph", &d.layout.data_paragraph},
+                                                            {"random_seed", &d.layout.random_seed},
+                                                            {"sysex_header", &d.layout.sysex_header},
+                                                            {"sysex_messages", &d.layout.sysex_messages},
+                                                            {"silence", &d.layout.silence}};
+    for (const auto& [key, into] : words) {
+        if (!l.contains(key) || !l[key].is_number_integer())
+            return core::fail(core::errc::bad_format, std::string("layout lacks ") + key);
+        *into = static_cast<std::uint16_t>(l[key].get<int>());
     }
-    return shipped(game);
+    const std::pair<const char*, bool*> flags[] = {
+        {"releases_before_note", &d.layout.releases_before_note},
+        {"keeps_held_chord_notes", &d.layout.keeps_held_chord_notes},
+        {"centres_pan_at_sweep_end", &d.layout.centres_pan_at_sweep_end},
+        {"silences_after_upload", &d.layout.silences_after_upload}};
+    for (const auto& [key, into] : flags) {
+        if (!l.contains(key) || !l[key].is_boolean())
+            return core::fail(core::errc::bad_format, std::string("layout lacks ") + key);
+        *into = l[key].get<bool>();
+    }
+    if (!l.contains("first_tune") || !l["first_tune"].is_number_integer())
+        return core::fail(core::errc::bad_format, "layout lacks first_tune");
+    d.layout.first_tune = l["first_tune"].get<int>();
+    if (!l.contains("channels") || !l["channels"].is_array() || l["channels"].empty() || l["channels"].size() > 16)
+        return core::fail(core::errc::bad_format, "layout lacks its voices' channels");
+    for (const auto& c : l["channels"]) {
+        if (!c.is_number_integer() || c.get<int>() < 0 || c.get<int>() > 15)
+            return core::fail(core::errc::bad_format, "a channel is not one of 0 to 15");
+        d.layout.channels.push_back(c.get<int>());
+    }
+    std::string why;
+    if (!scripts_from_json(doc, d.scripts, why))
+        return core::fail(core::errc::bad_format, why);
+    d.layout.effects = static_cast<int>(d.scripts.effects.size());
+    return d;
+}
+
+const mt32_description& shipped_mt32(std::string_view game) {
+    static const mt32_description lightspeed = parse_mt32(embedded("lightspeed_mt32")).value_or(mt32_description{});
+    static const mt32_description hyperspeed = parse_mt32(embedded("hyperspeed_mt32")).value_or(mt32_description{});
+    static const mt32_description none;
+    return game == "lightspeed" ? lightspeed : game == "hyperspeed" ? hyperspeed : none;
+}
+
+core::result<mt32_description> mt32_for_game(const vfs::vfs& files, std::string_view game) {
+    return layered<mt32_description>(files, "mt32.json", shipped_mt32(game), parse_mt32);
 }
 
 std::string write(const description& d) {

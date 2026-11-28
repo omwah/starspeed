@@ -18,7 +18,8 @@ target_link_libraries(starspeed_game_ui PUBLIC starspeed::render starspeed::inpu
 
 include(embed_text)
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp "games/common/audio/embedded_sound.h"
-  starspeed::games::sound_data::embedded lightspeed=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/sound.json hyperspeed=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/sound.json)
+  starspeed::games::sound_data::embedded lightspeed=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/sound.json hyperspeed=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/sound.json
+  lightspeed_mt32=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/mt32.json hyperspeed_mt32=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/mt32.json)
 add_library(starspeed_game_sound_data STATIC common/audio/sound_data.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp)
 add_library(starspeed::game_sound_data ALIAS starspeed_game_sound_data)
 target_include_directories(starspeed_game_sound_data PUBLIC ${PROJECT_SOURCE_DIR})

@@ -650,6 +650,10 @@ struct adlib_sequencer::state {
         case K::if_variant:
             run(variant == op.a ? op.then : op.otherwise, c);
             break;
+        case K::drone:
+        case K::drone_off:
+        case K::if_drone_idle:
+            break; // (the MT-32 driver's)
         }
     }
 
@@ -801,6 +805,10 @@ std::uint16_t adlib_sequencer::arrangement() const {
 }
 
 cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect) {
+    return kind_of_cue(scripts, layout.silence, effect, 4);
+}
+
+cue_kind kind_of_cue(const sound_scripts& scripts, std::uint16_t silence, int effect, int tune_voices) {
     using K = script_op::kind;
     if (effect < 0 || static_cast<std::size_t>(effect) >= scripts.effects.size())
         return cue_kind::control;
@@ -809,13 +817,14 @@ cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layou
     for (const auto& op : scripts.effects[static_cast<std::size_t>(effect)]) {
         if (op.what == K::tune || op.what == K::schedule || op.what == K::closing || op.what == K::variant)
             return cue_kind::music;
-        if (op.what == K::start && op.seq != layout.silence)
+        if (op.what == K::start && op.seq != silence)
             sounds = true, voices |= 1u << (op.voice & 7);
-        else if (op.what == K::laser || op.what == K::laser_if_idle || (op.what == K::sweep && op.a != 0))
+        else if (op.what == K::laser || op.what == K::laser_if_idle || op.what == K::drone ||
+                 (op.what == K::sweep && op.a != 0))
             sounds = true;
     }
-    // (A few tunes have no beat of their own; they are told by playing on four voices or more.)
-    if (std::popcount(voices) >= 4)
+    // (A few tunes have no beat of their own; they are told by the number of voices they play on.)
+    if (std::popcount(voices) >= tune_voices)
         return cue_kind::music;
     return sounds ? cue_kind::effect : cue_kind::control;
 }

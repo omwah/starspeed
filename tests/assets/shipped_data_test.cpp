@@ -51,6 +51,108 @@ TEST(sound_data, each_cue_is_music_an_effect_or_a_control) {
     EXPECT_EQ(audio::kind_of_cue(hs.scripts, hs.layout, 0x4A), cue_kind::music) << "carries the opening's tune on";
 }
 
+// The MT-32 drivers take the same effect numbers as the AdLib ones, so each means the same to the settings.
+TEST(sound_data, the_mt32_descriptions_have_the_same_cues) {
+    for (const char* game : {"lightspeed", "hyperspeed"}) {
+        const auto& adlib = games::sound_data::shipped(game);
+        const auto& mt32 = games::sound_data::shipped_mt32(game);
+        ASSERT_EQ(mt32.scripts.effects.size(), adlib.scripts.effects.size()) << game;
+        EXPECT_EQ(mt32.scripts.callbacks.size(), adlib.scripts.callbacks.size()) << game;
+        for (int cue = 0; cue < adlib.layout.effects; ++cue)
+            EXPECT_EQ(static_cast<int>(audio::mt32_driver::kind(mt32.scripts, mt32.layout, cue)),
+                      static_cast<int>(audio::kind_of_cue(adlib.scripts, adlib.layout, cue)))
+                << game << " " << cue;
+    }
+    EXPECT_FALSE(games::sound_data::parse_mt32("not json"));
+    EXPECT_FALSE(games::sound_data::parse_mt32("{\"layout\": {}}"));
+}
+
+namespace {
+
+struct byte_sink : audio::midi_sink {
+    std::vector<std::uint8_t> bytes;
+    void write(std::uint8_t byte) override { bytes.push_back(byte); }
+};
+
+std::vector<fs::path> data_directories() {
+    std::vector<fs::path> out;
+    if (const char* env = std::getenv("STARSPEED_DATA")) {
+        const std::string s(env);
+        for (std::size_t p = 0; p <= s.size();) {
+            const auto q = std::min(s.find(':', p), s.size());
+            if (q > p)
+                out.emplace_back(s.substr(p, q - p));
+            p = q + 1;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+// The player's own MT-32 driver: what it uploads is a well-formed list of system-exclusive messages.
+TEST(mt32_data, the_games_driver_uploads_checked_messages) {
+    int tried = 0;
+    for (const auto& dir : data_directories()) {
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir);
+        if (!source)
+            continue;
+        files.mount("game", std::move(*source));
+        if (!files.exists("rsound.lt"))
+            continue;
+        // (the driver says itself which game's it is)
+        byte_sink synth;
+        std::string error;
+        bool hyper = false;
+        auto driver = games::lightspeed::make_mt32_driver(files, synth, std::chrono::microseconds(14286), error);
+        if (!driver) {
+            hyper = true;
+            driver = games::hyperspeed::make_mt32_driver(files, synth, std::chrono::microseconds(14286), error);
+        }
+        ASSERT_TRUE(driver) << dir << ": " << error;
+        ++tried;
+        int messages = 0;
+        for (std::size_t i = 0; i < synth.bytes.size(); ++i) {
+            if (synth.bytes[i] != 0xF0)
+                continue;
+            std::size_t end = i + 1;
+            while (end < synth.bytes.size() && synth.bytes[end] < 0x80)
+                ++end;
+            ASSERT_LT(end, synth.bytes.size()) << dir;
+            ASSERT_EQ(synth.bytes[end], 0xF7) << dir << " message " << messages;
+            ASSERT_GT(end - i, 8u);
+            EXPECT_EQ(synth.bytes[i + 1], 0x41) << "Roland's";
+            EXPECT_EQ(synth.bytes[i + 3], 0x16) << "the MT-32's";
+            int sum = 0;
+            for (std::size_t k = i + 5; k < end; ++k)
+                sum += synth.bytes[k];
+            EXPECT_EQ(sum % 128, 0) << dir << " message " << messages;
+            ++messages;
+            i = end;
+        }
+        // The list, between the display's message of the silencing before it and (one game) after it.
+        EXPECT_EQ(messages, hyper ? 1 + 56 : 1 + 52 + 1) << dir;
+
+        // A tune is heard, and the closing tune is never waited for.
+        synth.bytes.clear();
+        driver->play(2);
+        for (int i = 0; i < 140; ++i)
+            driver->tick();
+        int notes = 0;
+        for (const auto byte : synth.bytes)
+            notes += (byte & 0xF0) == 0x90;
+        EXPECT_GT(notes, 0) << dir;
+        EXPECT_TRUE(driver->closing_tune_done());
+        driver->set_enabled(false, true);
+        synth.bytes.clear();
+        driver->play(2);
+        EXPECT_TRUE(synth.bytes.empty()) << "music off";
+    }
+    if (tried == 0)
+        GTEST_SKIP() << "STARSPEED_DATA has no game with an MT-32 driver";
+}
+
 TEST(sound_data, a_bad_file_is_refused) {
     EXPECT_FALSE(games::sound_data::parse("not json"));
     EXPECT_FALSE(games::sound_data::parse("{\"layout\": {}}"));

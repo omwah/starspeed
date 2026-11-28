@@ -4,10 +4,8 @@ namespace starspeed::audio {
 
 namespace {
 
-/// The ratio of the fast clock to the frame clock, and how many frames the game lets go by for each
-/// one it skips (the display is 70 Hz, the game 60).
+/// The ratio of the fast clock to the frame clock.
 constexpr int fast_ratio = 4;
-constexpr int frames_per_skip = 7;
 
 class synth_port final : public opl_port {
 public:

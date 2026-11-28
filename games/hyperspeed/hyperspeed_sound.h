@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio/adlib_driver.h"
+#include "audio/mt32_driver.h"
 #include "audio/adlib_sequencer.h"
 #include "vfs/vfs.h"
 
@@ -21,5 +22,13 @@ audio::sound_scripts sound_scripts();
 std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, audio::opl_synth& synth,
                                                        std::chrono::nanoseconds tick_period,
                                                        std::string& error);
+
+/// Where the tables are in the game's MT-32 driver file (rsound.lt), and what its effects and beat callbacks do.
+audio::mt32_layout mt32_sound_layout();
+audio::sound_scripts mt32_sound_scripts();
+
+/// The game's MT-32 driver, made from the driver file in `files`, sending to `synth`.
+std::unique_ptr<audio::mt32_driver> make_mt32_driver(const vfs::vfs& files, audio::midi_sink& synth,
+                                                     std::chrono::nanoseconds tick_period, std::string& error);
 
 } // namespace starspeed::games::hyperspeed

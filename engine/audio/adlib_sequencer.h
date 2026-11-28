@@ -60,6 +60,10 @@ struct script_op {
         rebase,         ///< voice `voice` moves to the arrangement `seq`, keeping its place
         patch,          ///< the byte at `seq` of the image is made `value`
         if_variant,     ///< runs `then` if the variant chosen is `a`, `otherwise` if not
+        // The MT-32 driver's: an engine drone on a channel of its own, whose pitch `sweep` moves.
+        drone,          ///< starts the drone with instrument `a`
+        drone_off,
+        if_drone_idle,  ///< runs `then` unless the drone is sounding
     };
     kind what = kind::reset;
     int voice = 0;
@@ -94,6 +98,9 @@ inline constexpr int detune = 0x18;
 /// control (silencing and the like), which is always obeyed.
 enum class cue_kind { music, effect, control };
 cue_kind kind_of_cue(const sound_scripts& scripts, const sequencer_layout& layout, int effect);
+/// The same, given only the sequence of one rest, which stops a voice, and how many voices it takes
+/// to tell a tune that has no beat of its own from a sound effect.
+cue_kind kind_of_cue(const sound_scripts& scripts, std::uint16_t silence, int effect, int tune_voices);
 
 /// What one of the sequencer's voices is doing, for tools that follow the music.
 struct voice_report {

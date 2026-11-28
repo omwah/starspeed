@@ -2,6 +2,10 @@
 
 namespace starspeed::audio {
 
+/// The original game's timer calls its sound driver 70 times a second and drops one call in this
+/// many, so that it runs at 60.
+inline constexpr int frames_per_skip = 7;
+
 /// An overridable sound driver: what the game calls to start tunes and sound
 /// effects. The default does nothing; a driver for the original's AdLib
 /// sequences, or one that plays samples, is registered over it.

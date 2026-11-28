@@ -6,6 +6,11 @@ namespace starspeed::audio {
 
 std::vector<std::uint8_t> driver_data(std::span<const std::uint8_t> file,
                                       const sequencer_layout& layout, std::string& error) {
+    return driver_image(file, layout.data_paragraph, error);
+}
+
+std::vector<std::uint8_t> driver_image(std::span<const std::uint8_t> file,
+                                       std::uint16_t data_paragraph, std::string& error) {
     if (file.size() < 0x20 || file[0] != 'M' || file[1] != 'Z') {
         error = "the sound driver is not a program file";
         return {};
@@ -17,12 +22,12 @@ std::vector<std::uint8_t> driver_data(std::span<const std::uint8_t> file,
     }
     const auto paragraph =
         static_cast<std::uint16_t>(file[header + 0x2A] | file[header + 0x2B] << 8);
-    if (paragraph != layout.data_paragraph) {
+    if (paragraph != data_paragraph) {
         error = "this is not the sound driver the game expects";
         return {};
     }
     std::vector<std::uint8_t> image(0x10000);
-    const std::size_t data = header + static_cast<std::size_t>(layout.data_paragraph) * 16u;
+    const std::size_t data = header + static_cast<std::size_t>(data_paragraph) * 16u;
     if (file.size() > data)
         std::copy(file.begin() + static_cast<std::ptrdiff_t>(data),
                   file.begin() + static_cast<std::ptrdiff_t>(std::min(file.size(), data + 0x10000)),
