@@ -1660,8 +1660,8 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         std::string page;
         for (const auto& line : screen->lines())
             page += line + " ";
-        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
-        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
+        EXPECT_TRUE(starspeed::testing::has_words(page, {27, 0x74A1B9AAAB440E66ull})) << page;
+        EXPECT_TRUE(starspeed::testing::has_words(page, {25, 0xFC03E1018F3E7138ull})) << page;
         EXPECT_NE(page.find("Didinium"), std::string::npos) << page;
     }
     {   // A treaty signed in a race's conversation (the Cicis' graph writes the byte of its record).
@@ -1672,7 +1672,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         std::string page;
         for (const auto& line : screen->lines())
             page += line + " ";
-        EXPECT_NE(page.find("(a line of the game)"), std::string::npos) << page;
+        EXPECT_TRUE(starspeed::testing::has_words(page, {27, 0xCB739AA31A843053ull})) << page;
     }
     const auto where = game.value()->world().get<games::location>(player).system;
     std::ifstream again(dir / "clust1.bin", std::ios::binary);
@@ -2828,7 +2828,7 @@ TEST(lightspeed_slice, the_emergency_spindrive_leaves_a_fight_for_the_chosen_sys
     session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
     session.tap("key:z");
     session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
-    EXPECT_EQ(fight->banner(), "(a line of the game) = 150");
+    EXPECT_TRUE(starspeed::testing::is_words(fight->banner(), {20, 0x65363B9F45229868ull})) << fight->banner();
     // Alt-D steps the graphics detail down, and round again to the most.
     for (const int want : {2, 1, 3}) {
         session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});

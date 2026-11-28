@@ -128,7 +128,7 @@ count = 1
 stride = 6
 
 # The tables of the 3D routines: the sine, arctangent and length tables (a segment of their own,
-# ... bytes in all) and the octant base table of the arctangent.
+# 0x3C00 bytes in all) and the octant base table of the arctangent.
 [[blob_table]]
 id = "math.tables"
 segment = 0x1A7A

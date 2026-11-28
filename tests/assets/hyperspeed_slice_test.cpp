@@ -915,7 +915,7 @@ TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleport
         ASSERT_NE(back, nullptr);
         session.tick();
         if (moved)
-            EXPECT_EQ(back->banner(), "(a line of the game)");
+            EXPECT_TRUE(starspeed::testing::is_words(back->banner(), {23, 0xCAABEBAA4504420Aull})) << back->banner();
         else
             EXPECT_EQ(back->banner(), world.get<games::star_system_info>(theirs).name);
     }
