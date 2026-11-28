@@ -133,17 +133,19 @@ settings file of your own that does not parse is passed over with a warning and 
 
 ### MT-32 sound
 
-The games also came with music and effects for the Roland MT-32. To hear them, put the ROMs of an MT-32 or CM-32L,
-which are not part of this program, in a folder and choose "Device: Roland MT-32" under Settings, Sound (or
-`device = "mt32"` in the file). The program looks, in this order, in:
+The games also came with music and effects for the Roland MT-32. To hear them you need the control ROM and PCM ROM
+of an MT-32 or CM-32L, which are not part of this program; the
+[mt32-pi project's notes](https://github.com/dwhinham/mt32-pi/wiki/MT-32-synthesis) describe them. Put them in a
+folder and choose "Device: Roland MT-32" under Settings, Sound (or `device = "mt32"` in the file). The program
+looks, in this order, in:
 
 1. the folder named by `mt32_roms` (`~/` stands for your home folder);
 2. `mt32-roms` in the program's data folder (`~/.local/share/starspeed/mt32-roms`);
 3. the game's directory.
 
-It looks at the files there and in the folders just inside, and knows the ROMs by their contents, whatever their
-names. It takes one control ROM and its sample (PCM) ROM, whole or in halves, preferring the newest first-generation
-MT-32, then a later MT-32, then a CM-32L. The game's own directory must hold `RSOUND.LT`.
+It looks there and in the folders just inside, and recognises ROMs by their contents, whatever their names; dumps
+split into halves work too. With several sets, it prefers a first-generation MT-32 (version 1.x), then a later one,
+then a CM-32L. The game's own directory must hold `RSOUND.LT`.
 
 Changing the device during play takes effect at once; the new one is silent until the game next starts a tune or a
 sound. When MT-32 sound cannot be had, the settings line says why and AdLib plays instead. The MT-32 is quieter than
