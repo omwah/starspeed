@@ -95,6 +95,8 @@ public:
     const std::vector<int>& status_goals() const { return status_goals_; }
     const std::vector<int>& status_divisors() const { return status_divisors_; }
     const combat::ship_systems& player_ship() const { return player_ship_; }
+    /// The collision boxes of every model (null when the game's files gave none).
+    const combat::hit_boxes* hit_boxes() const { return hit_boxes_.get(); }
     /// A conversation's world change (the action `event:<spec>` of its graph).
     void apply_event(const std::string& spec);
     /// What the original's trading page is drawn from (null when the program has none of it).

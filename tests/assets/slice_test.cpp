@@ -3762,3 +3762,19 @@ TEST(lightspeed_slice, the_speed_slider_reaches_its_top_only_with_the_best_engin
     EXPECT_GT(usual, best) << "below the top";
     EXPECT_LE(usual, 99);
 }
+
+TEST(lightspeed_slice, every_races_ships_can_be_hit) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_hit_boxes_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    const auto* boxes = game.value()->hit_boxes();
+    ASSERT_NE(boxes, nullptr);
+    for (int race = 2; race <= 18; ++race)
+        EXPECT_FALSE(boxes->boxes_for(0x100, race).empty()) << "race " << race;
+}

@@ -251,7 +251,7 @@ stride = 514
 id = "combat.hit_boxes"
 offset = 0xB0E
 count = 1
-stride = 0xBA2
+stride = 0xBA4
 
 [[blob_table]]
 id = "combat.player_weapons"

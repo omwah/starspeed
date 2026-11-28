@@ -958,3 +958,20 @@ TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {
     }
     EXPECT_EQ(everyone.size(), 29u);
 }
+
+TEST(hyperspeed_slice, every_races_ships_can_be_hit) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    const auto* boxes = game.value()->engine()->hit_boxes();
+    ASSERT_NE(boxes, nullptr);
+    // (The Archzeveult is one craft, the fourth model of its file.)
+    for (int race = 2; race <= 30; ++race)
+        EXPECT_FALSE(boxes->boxes_for(race == 30 ? 0x103 : 0x100, race).empty()) << "race " << race;
+}
