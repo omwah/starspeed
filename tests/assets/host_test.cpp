@@ -140,6 +140,22 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(campaign->chance().state(), 1234u);
 }
 
+/// Loads the host with these two modules for the common one and the game's, and returns what it says against them.
+std::string refusal_of(void (*common)(games::hooks::mod_host&), void (*game)(games::hooks::mod_host&)) {
+    const auto dir = starspeed::test::find_game_dir("lightspd.exe");
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    if (!source)
+        return "no game";
+    files.mount("game", std::move(*source));
+    auto host = games::host::game_host::open(files);
+    if (!host)
+        return "no host";
+    const games::builtin_module table[] = {{games::common_module_id, common}, {"starspeed.lightspeed", game}};
+    const auto loaded = (*host)->load_modules(table, {});
+    return loaded ? std::string() : loaded.error().message;
+}
+
 } // namespace
 
 TEST(game_host, gives_the_first_game_its_stream) { holds_the_game("lightspd.exe", false); }
@@ -148,4 +164,23 @@ TEST(game_host, gives_the_second_game_its_stream) { holds_the_game("HYPER.EXE", 
 TEST(game_host, refuses_files_that_hold_no_game) {
     const vfs::vfs nothing;
     EXPECT_FALSE(games::host::game_host::open(nothing));
+}
+
+TEST(game_host, says_which_module_registers_wrongly) {
+    if (starspeed::test::find_game_dir("lightspd.exe").empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with lightspd.exe";
+    const auto wrong = refusal_of([](games::hooks::mod_host&) {}, [](games::hooks::mod_host& host) {
+        host.context().decorate<games::hooks::travel_rules>(
+            [](std::unique_ptr<games::hooks::travel_rules> next) { return next; });
+    });
+    EXPECT_NE(wrong.find("starspeed.lightspeed"), std::string::npos) << wrong;
+}
+
+TEST(game_host, refuses_a_data_file_it_cannot_read) {
+    if (starspeed::test::find_game_dir("lightspd.exe").empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with lightspd.exe";
+    const auto wrong = refusal_of([](games::hooks::mod_host&) {}, [](games::hooks::mod_host& host) {
+        (void)host.add_data("species.json", "{");
+    });
+    EXPECT_NE(wrong.find("species.json"), std::string::npos) << wrong;
 }

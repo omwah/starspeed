@@ -1,5 +1,7 @@
 #include "games/common/campaign/game_data_files.h"
 
+#include "games/common/world/world_fields.h"
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -49,6 +51,8 @@ hooks::species_traits read_species(const json& entry) {
     }
     if (!hooks::is_alien(s.number) || s.name.empty())
         throw std::runtime_error("a species needs a \"number\" from 2 and a \"name\"");
+    if (s.number > last_record_species) // (the world's variables hold no record for it)
+        throw std::runtime_error("no species can have a number past " + std::to_string(last_record_species));
     return s;
 }
 

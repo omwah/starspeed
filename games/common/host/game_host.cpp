@@ -50,16 +50,24 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](ext::context& context) {
             module_host host(context, flight_layers_, species_makers_, data_, data_read_);
-            load(host);
+            try {
+                load(host);
+            } catch (const ext::registry_error& e) { // (named while the loader still knows which module it is)
+                throw ext::registry_error(std::string(context.current_mod()) + ": " + e.what());
+            }
         });
     ext::context context(services_, events_);
     std::vector<ext::mod_manifest> manifests;
     for (const auto& mod : mods.mods)
         manifests.push_back(mod.manifest);
-    if (auto loaded = loader_.load({std::string(common_module_id), detected_.build->module_id}, std::move(manifests),
-                                   context);
-        !loaded)
-        return loaded;
+    try {
+        if (auto loaded = loader_.load({std::string(common_module_id), detected_.build->module_id},
+                                       std::move(manifests), context);
+            !loaded)
+            return loaded;
+    } catch (const ext::registry_error& e) {
+        return core::fail(core::errc::invalid, e.what());
+    }
     // Every module has loaded: the data's names must all be known by now.
     if (!data_read_)
         return data_read_;

@@ -13,7 +13,7 @@
 namespace starspeed::games::hooks {
 
 /// What a module is given while it loads: the one way to register anything. What is registered is put to the
-/// module's name. Do not keep a reference to it; registering draws no random number.
+/// module's name. Do not keep a reference to it or to its context; registering draws no random number.
 class mod_host {
 public:
     virtual ~mod_host() = default;

@@ -9,6 +9,7 @@ namespace starspeed::games::common {
 
 inline constexpr unsigned record_size = 29, row_size = 23;
 inline constexpr unsigned rows_start = 29 * record_size; ///< the position of the first row's first counter
+inline constexpr int last_record_species = 30; ///< the last species with a record (the rows begin where more would)
 
 /// The position of byte `offset` of species `species`'s record, counted from the first record's start.
 inline constexpr unsigned record_position(int species, unsigned offset) {

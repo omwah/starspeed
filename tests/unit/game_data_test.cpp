@@ -42,7 +42,8 @@ TEST(game_data, a_later_file_replaces_the_entries_it_names) {
 TEST(game_data, what_it_cannot_read_is_refused_and_changes_nothing) {
     hooks::game_data data;
     for (const char* bad : {"[]", "{", R"({"species": {}})", R"({"species": [{"name": "x"}]})",
-                            R"({"species": [{"number": 1, "name": "x"}]})", R"({"species": [{"number": 2}]})",
+                            R"({"species": [{"number": 1, "name": "x"}]})",
+                            R"({"species": [{"number": 31, "name": "x"}]})", R"({"species": [{"number": 2}]})",
                             R"({"species": [{"number": 2, "name": "A B"}]})",
                             R"({"species": [{"number": 2, "name": "x", "colour": 1}]})",
                             R"({"species": [{"number": 2, "name": "x"}, {"number": "3", "name": "y"}]})"})

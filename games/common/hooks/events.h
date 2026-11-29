@@ -46,7 +46,8 @@ struct fight_started {
     species_number species = no_species;
     int level = 2; ///< the original's level, 0-3
 };
-/// That cockpit has been won, or left; told once.
+/// That cockpit has been won, or left; told once. One given up another way (the main menu, a saved game loaded over
+/// it) tells of nothing.
 struct fight_ended {
     species_number species = no_species;
     int level = 2;
