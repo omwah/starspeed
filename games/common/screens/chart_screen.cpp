@@ -192,12 +192,8 @@ void starmap_screen::loop() {
         if (flash_)
             blink_ = 12; // (the original counts 10 ticks of its 60 Hz clock; ours is 70 Hz)
         ++loops_;
-        if (panel_) {
+        if (panel_)
             panel_->frame();
-            const auto s = current_state();
-            if (s.systems)
-                panel_->refresh_lights(*s.systems);
-        }
         // A movement of the pointer steps to the body before or after.
         if (const int step = body_step_for_motion(motion_x_); step != 0)
             move_body(step);
@@ -223,12 +219,8 @@ void starmap_screen::loop() {
     turn_view(motion_x_, motion_y_); // (the pointer turns the view too)
     motion_x_ = motion_y_ = 0;
     ++loops_;
-    if (panel_) {
+    if (panel_)
         panel_->frame();
-        const auto s = current_state();
-        if (s.systems)
-            panel_->refresh_lights(*s.systems);
-    }
 }
 
 screen_action starmap_screen::update(screen_context& ctx) {
@@ -514,10 +506,12 @@ void starmap_screen::draw(screen_context& ctx) {
         r.set_palette(0xE0, star);
     }
     panel_->apply_colours(r);
+    if (st.instruments.ship)
+        panel_->refresh_lights(*st.instruments.ship); // (as the ship is from the first picture on)
     r.clear(0, 0);
     content::image picture;
     picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
-    picture.pixels = panel_->compose(st.fuel, st.missiles);
+    picture.pixels = panel_->compose(st.instruments);
     r.draw_sprite({}, 0, 0, picture);
     auto text = [&](int x, int y, const std::string& s, int colour) {
         render::text_style style;
@@ -537,7 +531,7 @@ void starmap_screen::draw(screen_context& ctx) {
     } else {
         draw_view(ctx);
         text(0x26, 0x62, a.fuel_required + std::to_string(cost_of_selected()), 7);
-        text(0xDB, 0x62, a.fuel_onboard + std::to_string(st.fuel), 7);
+        text(0xDB, 0x62, a.fuel_onboard + std::to_string(st.instruments.fuel), 7);
     }
     draw_below(ctx);
     centred_in_bar(status_.empty() ? name_of_selected() : status_, 2);

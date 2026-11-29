@@ -429,7 +429,7 @@ bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
     a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
     a.font = font_;
     a.star_tables = star_tables_;
-    a.ship = &new_ship_;
+    a.instruments.ship = &new_ship_;
     return true;
 }
 

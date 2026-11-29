@@ -172,7 +172,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.gauge_bars = gauge_bars_;
     a.system_names = system_names_;
     for (const auto entity : world_.view<trade::ship_cargo>()) {
-        a.fuel = world_.get<trade::ship_cargo>(entity).fuel;
+        a.fuel = [this, entity] {
+            const auto* cargo = world_.valid(entity) ? world_.try_get<trade::ship_cargo>(entity) : nullptr;
+            return cargo ? cargo->fuel : 0;
+        };
         a.missiles = world_.get<trade::ship_cargo>(entity).missiles;
     }
     a.star_tables = star_tables_;
@@ -329,7 +332,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         race >= 2 && at + a.salvage.size() <= salvage_table_.size())
         std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
                     a.salvage.begin());
-    return std::make_unique<screens::combat_screen>(std::move(a), rng_);
+    auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
+    cockpit_shown_ = cockpit->watch();
+    return cockpit;
 }
 
 // What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel and,
@@ -501,7 +506,7 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     a.palette.colors[0x13] = content::palette::from_vga6(0, 0x3F, 0); // (the menus' green)
     a.font = font_;
     a.star_tables = star_tables_;
-    a.ship = &new_ship_;
+    a.instruments.ship = &new_ship_; // (a menu over a cockpit shows that cockpit's readings instead)
     return true;
 }
 
@@ -579,7 +584,8 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
     a.cockpit = menu.cockpit;
     a.palette = menu.palette;
     a.font = message_font_;
-    a.ship = &player_ship_;
+    // (From the first menu there is no cockpit under the dialog: it shows what that menu does.)
+    a.instruments = cockpit_shown_.expired() ? menu.instruments : instruments();
     const std::string title = dialog_words_[saving ? 4 : 6];
     return std::make_unique<screens::file_dialog_screen>(
         std::move(a), title, dialog_words_[0], saved_names(),

@@ -48,7 +48,7 @@ public:
         std::vector<std::string> words;
         std::array<content::image, 4> icons; ///< the four resources' pictures
     };
-    status_screen(assets a, data d, int fuel, int missiles, const combat::ship_systems* ship);
+    status_screen(assets a, data d, const instrument_readings& instruments);
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -60,7 +60,7 @@ private:
     data data_;
     core::shared_rng chance_;
     std::vector<int> shade_; ///< the numbers the planet was first shaded with
-    int fuel_, missiles_;
+    instrument_readings instruments_;
     std::unique_ptr<cockpit_panel> panel_;
     int ticks_ = 0;
     bool congratulating_ = false; ///< the second page is up

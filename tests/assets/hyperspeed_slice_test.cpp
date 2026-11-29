@@ -1033,3 +1033,76 @@ TEST(hyperspeed_slice, every_races_ships_can_be_hit) {
     for (int race = 2; race <= 30; ++race)
         EXPECT_FALSE(boxes->boxes_for(race == 30 ? 0x103 : 0x100, race).empty()) << "race " << race;
 }
+
+TEST(hyperspeed_slice, the_pages_in_the_cockpits_frame_read_as_the_cockpit_does) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_options_menu());
+    for (int i = 0; i < 3; ++i)
+        session.tick();
+    session.tap("key:return");
+    session.tap("key:return");
+    for (int i = 0; i < 100; ++i)
+        session.tick();
+    auto& world = game.value()->engine()->world();
+    auto made = game.value()->engine()->make_combat(2, 2, false, entt::null, true);
+    auto* cockpit = dynamic_cast<games::screens::combat_screen*>(made.get());
+    ASSERT_NE(cockpit, nullptr);
+    session.screens().push(std::move(made));
+    for (int i = 0; i < 20; ++i)
+        session.tick();
+    session.tap("key:+"); // full throttle
+    for (int i = 0; i < 300; ++i)
+        session.tick();
+    // What changes while the cockpit stands: the tank, the store of missiles and the ship's state.
+    for (const auto p : world.view<games::player_tag>())
+        world.get<games::trade::ship_cargo>(p).fuel = 120;
+    session.tap("key:g");
+    starspeed::core::msc_lcg dice(7);
+    auto& ship = const_cast<games::combat::ship_systems&>(cockpit->ship());
+    for (int i = 0; i < 8; ++i)
+        ship.damage(1, dice);
+    // (A frame of the fight takes several ticks; the lights are repainted with the next picture of the ship.)
+    // (Long enough for the speed to settle at what the damaged ship can still do.)
+    for (int i = 0; i < 900; ++i)
+        session.tick();
+    ASSERT_GT(cockpit->instruments().speed, 0);
+
+    // The panels either side of the view: the lights, the gun's meter, the missiles, the speed and the fuel.
+    const auto sides = [&] {
+        const auto frame = session.draw();
+        std::vector<std::uint8_t> out;
+        for (int y = 0; y < 107; ++y)
+            for (int x = 0; x < frame.width; ++x)
+                if (x < 0x20 || x >= 0x120)
+                    out.push_back(frame.pixels[static_cast<std::size_t>(y * frame.width + x)]);
+        return out;
+    };
+    const auto in_flight = sides();
+    shot(session, "hs_panel_cockpit");
+    for (const char* key : {"key:c", "key:n"}) {
+        session.tap(key);
+        for (int i = 0; i < 5; ++i)
+            session.tick();
+        ASSERT_NE(session.screens().top(), static_cast<games::ui::screen*>(cockpit)) << key;
+        shot(session, std::string("hs_panel_") + (key[4] == 'c' ? "status" : "chart"));
+        const auto page = sides();
+        ASSERT_EQ(page.size(), in_flight.size());
+        std::size_t differing = 0;
+        for (std::size_t i = 0; i < page.size(); ++i)
+            differing += page[i] != in_flight[i];
+        EXPECT_EQ(differing, 0u) << key;
+        session.tap("key:escape");
+        for (int i = 0; i < 5; ++i)
+            session.tick();
+        ASSERT_EQ(session.screens().top(), static_cast<games::ui::screen*>(cockpit)) << key;
+    }
+}

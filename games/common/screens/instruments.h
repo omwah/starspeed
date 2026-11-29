@@ -1,0 +1,17 @@
+#pragma once
+
+#include "games/common/combat/ship_systems.h"
+
+namespace starspeed::games::screens {
+
+/// What the instruments in the cockpit's frame read. The pages shown in the frame (the chart, the status page,
+/// the menus) read what the cockpit under them does.
+struct instrument_readings {
+    const combat::ship_systems* ship = nullptr; ///< what the panels' lights show
+    int fuel = 500;                             ///< 500 is a full tank
+    int missiles = 10;                          ///< in the ship's store
+    int speed = 0;                              ///< as the speed slider shows it
+    int gun_wait = 0;                           ///< what the gun has still to wait (its meter)
+};
+
+} // namespace starspeed::games::screens

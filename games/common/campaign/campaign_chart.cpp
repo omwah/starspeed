@@ -197,6 +197,19 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
     return make_chart(); // (a game without what the cockpit needs)
 }
 
+screens::instrument_readings campaign::instruments() const {
+    screens::instrument_readings now;
+    now.ship = &player_ship_;
+    for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
+        now.fuel = cargo.fuel, now.missiles = cargo.missiles;
+    if (const auto shown = cockpit_shown_.lock()) {
+        const int fuel = now.fuel;
+        now = (*shown)->instruments();
+        now.fuel = fuel;
+    }
+    return now;
+}
+
 std::unique_ptr<ui::screen> campaign::make_chart() {
     auto systems = systems_in_file_order(world_);
     screens::environment env{world_, strings_};
@@ -222,7 +235,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {
-        return spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group());
+        return spindrive_fuel(journey_distance(to), instruments().ship->working_in_fourth_group());
     });
     chart->set_state([this] {
         screens::starmap_screen::state s;
@@ -231,16 +244,13 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
             s.here = world_.get<location>(p).system;
             if (s.here == entt::null)
                 s.here = journey_from_;
-            const auto& cargo = world_.try_get<trade::ship_cargo>(p);
-            if (cargo)
-                s.fuel = cargo->fuel, s.missiles = cargo->missiles;
             const auto* vars = world_.try_get<variables>(p);
             if (vars)
                 s.race_met = [vars](int race) {
                     return vars->get(race_field(race, 10)) != 0;
                 };
         }
-        s.systems = &player_ship_;
+        s.instruments = instruments();
         return s;
     });
     if (!cockpit_)
@@ -429,11 +439,6 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
             d.eliminated.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
     }
     d.time = state.score;
-    int fuel = 0, missiles = 0;
-    for (const auto e : world_.view<trade::ship_cargo>()) {
-        fuel = world_.get<trade::ship_cargo>(e).fuel;
-        missiles = world_.get<trade::ship_cargo>(e).missiles;
-    }
     d.pods = survey::starting_pods; // (until the ship's hold says otherwise)
     for (const auto e : world_.view<survey::mining_hold>())
         d.pods = world_.get<survey::mining_hold>(e).pods;
@@ -443,7 +448,7 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
     congratulate_if_met(d);
-    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &player_ship_);
+    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), instruments());
     page->draw_from(rng_);
     return page;
 }

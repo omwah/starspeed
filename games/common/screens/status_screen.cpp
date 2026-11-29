@@ -60,11 +60,11 @@ void circle(render::renderer& r, int radius, int cx, int cy, int colour) {
 }
 } // namespace
 
-status_screen::status_screen(assets a, data d, int fuel, int missiles, const combat::ship_systems* ship)
-    : assets_(std::move(a)), data_(std::move(d)), fuel_(fuel), missiles_(missiles) {
+status_screen::status_screen(assets a, data d, const instrument_readings& instruments)
+    : assets_(std::move(a)), data_(std::move(d)), instruments_(instruments) {
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
-    if (ship)
-        panel_->refresh_lights(*ship);
+    if (instruments.ship)
+        panel_->refresh_lights(*instruments.ship);
 }
 
 std::string status_screen::word(std::size_t i) const {
@@ -98,7 +98,7 @@ void status_screen::draw(screen_context& ctx) {
     r.clear(0, 0);
     content::image picture;
     picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
-    picture.pixels = panel_->compose(fuel_, missiles_);
+    picture.pixels = panel_->compose(instruments_);
     r.draw_sprite({}, 0, 0, picture);
     r.fill_rect({}, {8, render::color_op::replace}, {panel_x, panel_y, panel_w, panel_h});
 

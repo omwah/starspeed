@@ -63,6 +63,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
+    if (!cockpit_shown_.expired())
+        a.instruments = instruments();
     const auto shared = std::make_shared<std::vector<settings_line>>(std::move(lines));
     const auto kept = preferences_;
     const auto alter = [shared, kept](std::size_t i, int way) {
@@ -96,6 +98,8 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     screens::cockpit_menu_screen::assets a;
     if (!preferences_ || !menu_assets(a))
         return nullptr;
+    if (!cockpit_shown_.expired())
+        a.instruments = instruments();
     std::vector<std::string> actions;
     for (const auto& e : ui::binding_table())
         if (e.action.starts_with(group))

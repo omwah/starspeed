@@ -5,6 +5,7 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/screens/fight_view.h"
+#include "games/common/screens/instruments.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_race.h"
 #include "games/common/combat/ship_systems.h"
@@ -437,8 +438,8 @@ public:
         /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
-        /// How much fuel the ship has (the gauge on the right panel; 500 is a full tank).
-        int fuel = 500;
+        /// How much fuel the ship has now, for the gauge on the right panel (none: a full tank).
+        std::function<int()> fuel;
         int missiles = 10; ///< in the ship's store (one for every kind)
         int damage_unit = 0xC0; ///< damage to a point of the ship (see `combat::player_damage_unit`)
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
@@ -585,6 +586,11 @@ public:
     bool captures_mouse() const override { return true; }
     /// (With Shift Escape is the pod's key: see the session.)
     bool uses_escape() const override { return practice_ || can_pause(); }
+
+    /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
+    instrument_readings instruments() const;
+    /// Lets another see this cockpit for as long as it exists.
+    std::weak_ptr<combat_screen* const> watch() const { return self_; }
 
     const combat::world& world() const { return world_; }
     const flight::starfield& stars() const { return stars_; }
@@ -739,6 +745,8 @@ private:
     std::function<std::unique_ptr<screen>()> after_hits_;
     bool back_from_room_ = false; ///< the engine room was opened over this cockpit
     bool covered_ = false;        ///< a page was opened over this cockpit since it last drew
+    std::shared_ptr<combat_screen* const> self_ = std::make_shared<combat_screen* const>(this);
+    int slider_speed() const; ///< the speed the slider shows
     int missiles_ = 10;
     bool missiles_returned_ = false; ///< the unguided ones still flying at the end went back
     std::unique_ptr<controls::flight_controls> controls_; ///< reads the player's wishes

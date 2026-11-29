@@ -18,8 +18,8 @@ cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vecto
     : assets_(std::move(a)), title_(std::move(title)), items_(std::move(items)),
       on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
-    if (assets_.ship)
-        panel_->refresh_lights(*assets_.ship);
+    if (assets_.instruments.ship)
+        panel_->refresh_lights(*assets_.instruments.ship);
     stars_->scatter(rng_, assets_.star_tables, cockpit_panel::window_w, cockpit_panel::window_h);
 }
 
@@ -134,7 +134,7 @@ void cockpit_menu_screen::draw(screen_context& ctx) {
     r.clear(0, 0);
     content::image picture;
     picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
-    picture.pixels = panel_->compose(assets_.fuel, assets_.missiles);
+    picture.pixels = panel_->compose(assets_.instruments);
     // The stars still in the dark view.
     constexpr int w = cockpit_panel::window_w, h = cockpit_panel::window_h;
     for (int i = 0; i < flight::starfield::count; ++i) {

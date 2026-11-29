@@ -3,6 +3,7 @@
 #include "games/common/flight/projection.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_instruments.h"
+#include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
 
 #include <algorithm>
@@ -44,8 +45,7 @@ constexpr int crosses_x = 0x127, crosses_y = 0x31, crosses_w = 0x14, crosses_h =
 // down as the tank empties), both cut from the cockpit picture.
 constexpr int slider_x = 0x127, slider_top = 0x3D, slider_w = 10, slider_h = 0x27,
               slider_cut_x = 0x23, slider_cut_y = 2, slider_max_y = 99;
-// The speed at the top of the slider's column: the most that any fitting of the engines gives.
-constexpr int slider_range = 64;
+constexpr int slider_range = cockpit_panel::speed_range;
 constexpr int fuel_x = 0x132, fuel_w = 0xB, fuel_h = 0x28, fuel_cut_x = 0x32, fuel_cut_w = 13,
               fuel_line_x = 0x13E, fuel_line_colour = 0x81, fuel_max_y = 100, full_tank = 500;
 constexpr int glow_first = 26; // the palette entries (26..30) of the red glow on the cockpit
@@ -1455,6 +1455,22 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     }
 }
 
+int combat_screen::slider_speed() const {
+    // (While the ship surges out of the bay the original leaves the slider where it was.)
+    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
+                         arrival_updates_ < (58 + 53) * 700000 / 182065;
+    return surging ? 0 : std::clamp<int>(world_.objects[0].speed, 0, slider_range);
+}
+
+instrument_readings combat_screen::instruments() const {
+    instrument_readings now;
+    now.ship = &ship_;
+    now.missiles = missiles_;
+    now.speed = slider_speed();
+    now.gun_wait = fire_clock_;
+    return now;
+}
+
 void combat_screen::draw_ship_gauges() {
     const auto& cockpit = *assets_.cockpit;
     // A piece of the cockpit picture put into `picture_` at (x, y), colour 0 clear, nothing below
@@ -1479,15 +1495,11 @@ void combat_screen::draw_ship_gauges() {
     };
     // The speed: the slider is at the bottom when stopped and at the top at the best engines' speed, where it
     // stays for anything faster (the rush in from the spindrive).
-    // (While the ship surges out of the bay the original leaves the slider where it was.)
-    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
-                         arrival_updates_ < (58 + 53) * 700000 / 182065;
-    const int speed = surging ? 0 : std::clamp<int>(world_.objects[0].speed, 0, slider_range);
-    const int down = (slider_range - speed) * 0x25 / slider_range;
+    const int down = (slider_range - slider_speed()) * 0x25 / slider_range;
     clear(slider_x, slider_top, slider_w, slider_h);
     put(slider_cut_x, slider_cut_y, slider_w, slider_h, slider_x, down + slider_top, slider_max_y);
     // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
-    const int fuel = std::clamp(assets_.fuel, 0, full_tank);
+    const int fuel = std::clamp(assets_.fuel ? assets_.fuel() : full_tank, 0, full_tank);
     clear(fuel_x, slider_top, fuel_w, fuel_h);
     for (int y = slider_top; y <= fuel_max_y; ++y)
         picture_[static_cast<std::size_t>(y) * screen_w + fuel_line_x] = fuel_line_colour;

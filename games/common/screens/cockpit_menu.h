@@ -27,8 +27,7 @@ public:
         content::palette palette;
         content::font font;
         flight::starfield::tables star_tables;
-        const combat::ship_systems* ship = nullptr; ///< what the panels' lights show
-        int fuel = 500, missiles = 10; ///< what the panels' gauges show
+        instrument_readings instruments; ///< what the panels show
         int choose_effect = 0x1A;       ///< the sound a choice makes
     };
     using chosen = std::function<screen_action(std::size_t index)>;

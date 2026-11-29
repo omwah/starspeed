@@ -13,7 +13,7 @@ constexpr int meter_x = 0x12F, meter_y = 0x13, meter_w = 12, meter_h = 0x15;
 constexpr int crosses_x = 0x127, crosses_y = 0x31, crosses_w = 0x14, crosses_h = 10, crosses_end = 0x13B;
 // The speed slider and the fuel gauge, both cut from the cockpit picture.
 constexpr int slider_x = 0x127, slider_top = 0x3D, slider_w = 10, slider_h = 0x27, slider_cut_x = 0x23,
-              slider_cut_y = 2, slider_range = 0x36, slider_max_y = 99;
+              slider_cut_y = 2, slider_range = cockpit_panel::speed_range, slider_max_y = 99;
 constexpr int fuel_x = 0x132, fuel_w = 0xB, fuel_h = 0x28, fuel_cut_x = 0x32, fuel_cut_w = 13,
               fuel_line_x = 0x13E, fuel_line_colour = 0x81, fuel_max_y = 100, full_tank = 500;
 constexpr int hull_bar_y = 0x78, hull_bar_clear_from = 0x57, hull_bar_clear_to = 0xE7;
@@ -76,17 +76,20 @@ void cockpit_panel::refresh_lights(const combat::ship_systems& ship) {
     }
 }
 
-const std::vector<std::uint8_t>& cockpit_panel::compose(int fuel, int missiles) {
+const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_readings& readings) {
     const auto& cockpit = *assets_.picture;
     picture_ = panel_;
     for (int y = window_y; y < window_y + window_h; ++y)
         std::fill_n(picture_.begin() + y * width + window_x, window_w, std::uint8_t{0});
-    // The gun's meter: the block is bright when the gun is ready.
+    // The gun's meter: the block is bright, but dark from the top by what the gun has still to wait.
+    const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, meter_h);
     for (int y = 0; y < meter_h; ++y)
         for (int x = 0; x < meter_w; ++x) {
             auto& pixel = picture_[static_cast<std::size_t>(meter_y + y) * width + static_cast<std::size_t>(meter_x + x)];
             if (pixel == assets_.light_colours[0])
                 pixel = assets_.light_colours[2];
+            if (y < dark_rows && pixel == assets_.light_colours[2])
+                pixel = assets_.light_colours[0];
         }
     // The crosses: all dark, then lit by the missiles left in the store.
     auto swap_colour = [&](int x, int y, int w, int h, std::uint8_t from, std::uint8_t to) {
@@ -99,7 +102,7 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(int fuel, int missiles) 
     };
     const auto lit = assets_.light_colours[2], dark = assets_.light_colours[0];
     swap_colour(crosses_x, crosses_y, crosses_w, crosses_h, lit, dark);
-    if (missiles > 0) {
+    if (const int missiles = readings.missiles; missiles > 0) {
         int w = missiles * 4;
         if (missiles > 5) {
             w -= crosses_w;
@@ -125,13 +128,12 @@ const std::vector<std::uint8_t>& cockpit_panel::compose(int fuel, int missiles) 
         for (int j = 0; j < h; ++j)
             std::fill_n(picture_.begin() + (y + j) * width + x, w, std::uint8_t{0});
     };
-    // The speed (the ship is stopped: the slider is at the bottom) and the fuel (the gauge sinks as
+    // The speed (the slider is at the bottom when the ship is stopped) and the fuel (the gauge sinks as
     // the tank empties; a line runs down the side of it).
-    const int down = static_cast<int>(
-        (static_cast<std::uint32_t>(static_cast<std::int32_t>(slider_range) * 0x25) & 0xFFFFu) / slider_range);
+    const int down = (slider_range - std::clamp(readings.speed, 0, slider_range)) * 0x25 / slider_range;
     clear(slider_x, slider_top, slider_w, slider_h);
     put(slider_cut_x, slider_cut_y, slider_w, slider_h, slider_x, down + slider_top, slider_max_y);
-    const int f = std::clamp(fuel, 0, full_tank);
+    const int f = std::clamp(readings.fuel, 0, full_tank);
     clear(fuel_x, slider_top, fuel_w, fuel_h);
     for (int y = slider_top; y <= fuel_max_y; ++y)
         picture_[static_cast<std::size_t>(y) * width + fuel_line_x] = fuel_line_colour;

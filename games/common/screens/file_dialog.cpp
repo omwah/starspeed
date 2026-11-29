@@ -22,8 +22,8 @@ file_dialog_screen::file_dialog_screen(assets a, std::string title, std::string 
     if (files_.size() > static_cast<std::size_t>(rows * columns))
         files_.resize(static_cast<std::size_t>(rows * columns));
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
-    if (assets_.ship)
-        panel_->refresh_lights(*assets_.ship);
+    if (assets_.instruments.ship)
+        panel_->refresh_lights(*assets_.instruments.ship);
 }
 
 screen_action file_dialog_screen::update(screen_context& ctx) {
@@ -106,7 +106,7 @@ void file_dialog_screen::draw(screen_context& ctx) {
     r.clear(0, 0);
     content::image picture;
     picture.width = cockpit_panel::width, picture.height = cockpit_panel::height;
-    picture.pixels = panel_->compose(assets_.fuel, assets_.missiles);
+    picture.pixels = panel_->compose(assets_.instruments);
     r.draw_sprite({}, 0, 0, picture);
     r.fill_rect({}, {0, render::color_op::replace}, {origin_x, origin_y, window_w, window_h});
     auto text = [&](int x, int y, const std::string& words, int colour) {

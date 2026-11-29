@@ -96,6 +96,9 @@ public:
     int resource_goal();
     const std::vector<int>& status_divisors() const { return status_divisors_; }
     const combat::ship_systems& player_ship() const { return player_ship_; }
+    /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
+    /// at rest.
+    screens::instrument_readings instruments() const;
     /// The collision boxes of every model (null when the game's files gave none).
     const combat::hit_boxes* hit_boxes() const { return hit_boxes_.get(); }
     /// A conversation's world change (the action `event:<spec>` of its graph).
@@ -430,6 +433,7 @@ private:
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
     combat::ship_systems player_ship_; ///< the ship as the last fight left it
+    std::weak_ptr<screens::combat_screen* const> cockpit_shown_; ///< the cockpit there is, while there is one
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien
     std::shared_ptr<const formats::pan_file> backdrop_pan_;

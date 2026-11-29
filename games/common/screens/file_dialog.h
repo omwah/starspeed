@@ -21,8 +21,7 @@ public:
         cockpit_panel::assets cockpit;
         content::palette palette;
         content::font font;
-        const combat::ship_systems* ship = nullptr;
-        int fuel = 500, missiles = 10;
+        instrument_readings instruments; ///< what the panels show
     };
     /// What taking a name came to: an error to say (empty if it worked), and a screen to go on to.
     struct outcome {

@@ -74,7 +74,6 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
             ++systems_left[static_cast<std::size_t>(info.race - 2)];
     }
     screens::status_screen::data d;
-    int fuel = 0, missiles = 0;
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
         vars = &g.world().get<variables>(p);
@@ -82,8 +81,6 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     if (vars)
         e.score = static_cast<std::int32_t>(vars->get("score.total"));
     for (const auto p : g.world().view<trade::ship_cargo>()) {
-        fuel = g.world().get<trade::ship_cargo>(p).fuel;
-        missiles = g.world().get<trade::ship_cargo>(p).missiles;
         for (std::size_t r = 0; r < 4; ++r)
             e.resources[r] = g.world().get<trade::ship_cargo>(p).goods.resources[r];
     }
@@ -123,7 +120,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     const int divisor = cluster < g.status_divisors().size() ? g.status_divisors()[cluster] : 1;
     d.rating = std::max(0, hyperspeed_rating(e) * 100 / (divisor != 0 ? divisor : 1));
     g.congratulate_if_met(d);
-    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), fuel, missiles, &g.player_ship());
+    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), g.instruments());
     page->draw_from(g.chance());
     return page;
 }

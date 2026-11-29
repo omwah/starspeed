@@ -3,6 +3,7 @@
 #include "content/content.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/palette_cycle.h"
+#include "games/common/screens/instruments.h"
 #include "games/common/screens/screens.h"
 
 #include <array>
@@ -21,6 +22,8 @@ public:
     static constexpr int window_x = 0x20, window_y = 1, window_w = 256, window_h = 106;
     /// The bar under the view that lines are put up in.
     static constexpr int message_x = 74, message_y = 109, message_w = 174;
+    /// The speed at the top of the speed slider's column: the most that any fitting of the engines gives.
+    static constexpr int speed_range = 64;
 
     struct assets {
         std::shared_ptr<const content::image> picture;
@@ -38,9 +41,9 @@ public:
     void frame() { glow_.step(); }
     void refresh_lights(const combat::ship_systems& ship);
 
-    /// The picture with the lights, the meter, the missiles and the gauges as they are now, the
-    /// view and the bar under it cleared.
-    const std::vector<std::uint8_t>& compose(int fuel, int missiles);
+    /// The picture with the lights as last refreshed and the meter, the missiles and the gauges as
+    /// `readings` has them, the view and the bar under it cleared.
+    const std::vector<std::uint8_t>& compose(const instrument_readings& readings);
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 

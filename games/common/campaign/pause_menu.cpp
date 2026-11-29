@@ -11,7 +11,7 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
-    a.ship = &player_ship_;
+    a.instruments = instruments();
     using choice = screens::combat_screen::assets::pause_request::choice;
     std::vector<screens::cockpit_menu_screen::item> items;
     std::vector<std::function<ui::screen_action(screens::cockpit_menu_screen&)>> does;
