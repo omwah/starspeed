@@ -6,6 +6,7 @@
 #include "ext/mod_loader.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
 #include "save/save.h"
@@ -52,6 +53,8 @@ public:
     const controls::flight_layer_catalog& flight_layers() const { return flight_layers_; }
     /// What builds each species' rules, as the modules have registered it.
     const combat::species_makers& species_maker_catalog() const { return *species_makers_; }
+    /// The game's data, as the modules have given it.
+    const hooks::game_data& data() const { return data_; }
     /// The game's one stream of random numbers: whoever loads a game gives it this handle.
     core::shared_rng& random() { return random_; }
 
@@ -75,6 +78,8 @@ private:
     controls::flight_layer_catalog flight_layers_;
     std::shared_ptr<combat::species_makers> species_makers_ = std::make_shared<combat::species_makers>();
     std::vector<save::mod_record> records_;
+    hooks::game_data data_;
+    core::result<void> data_read_;
     core::shared_rng random_;
     std::shared_ptr<void> game_; ///< last: what it holds may use everything above
     common::campaign* campaign_ = nullptr;

@@ -64,7 +64,15 @@ target_include_directories(starspeed_game_dialog_data PUBLIC ${PROJECT_SOURCE_DI
 target_link_libraries(starspeed_game_dialog_data PRIVATE starspeed::core)
 
 # The campaign both games run on.
-add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
+set(shipped_game_data_specs "")
+foreach(game IN ITEMS lightspeed hyperspeed)
+  foreach(file IN ITEMS species.json clusters.json)
+    list(APPEND shipped_game_data_specs "starspeed.${game}/${file}=${CMAKE_CURRENT_SOURCE_DIR}/${game}/${file}")
+  endforeach()
+endforeach()
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"
+  starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
+add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)
@@ -72,6 +80,7 @@ add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)
 target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
+target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)
@@ -83,7 +92,7 @@ target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::c
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
 target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::save starspeed::game_hooks)
+target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::save starspeed::game_hooks starspeed::game_campaign)
 
 # Lightspeed (1990): its sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)

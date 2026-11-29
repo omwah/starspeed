@@ -1,4 +1,5 @@
 #pragma once
+#include "core/error.h"
 #include "ext/context.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
@@ -28,6 +29,10 @@ public:
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
     /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
     virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
+
+    /// Adds a data file (`species.json`, `clusters.json`) to the game's data; an entry replaces one of the same
+    /// number. A file that cannot be read stops the loading of the modules.
+    virtual core::result<void> add_data(std::string_view file, std::string_view json_text) = 0;
 
     /// Installs a behaviour's default.
     template <class T> void provide(std::unique_ptr<T> impl) { context().provide<T>(std::move(impl)); }

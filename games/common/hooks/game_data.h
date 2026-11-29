@@ -1,0 +1,33 @@
+#pragma once
+#include "games/common/hooks/ids.h"
+#include "games/common/hooks/traits.h"
+
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::hooks {
+
+/// A game's data, as its module gives it. Not settled; it will hold more than the species and the clusters.
+struct game_data {
+    std::vector<species_traits> species_list; ///< the game's species, by ascending number
+    std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
+
+    /// What is known of a species (null for one the game does not have).
+    const species_traits* traits(species_number number) const {
+        for (const auto& s : species_list)
+            if (s.number == number)
+                return &s;
+        return nullptr;
+    }
+    /// The species of that name, or `no_species`.
+    species_number species_of(std::string_view name) const {
+        for (const auto& s : species_list)
+            if (s.name == name)
+                return s.number;
+        return no_species;
+    }
+    /// The highest number a species has (`no_species` without any).
+    species_number last_species() const { return species_list.empty() ? no_species : species_list.back().number; }
+};
+
+} // namespace starspeed::games::hooks

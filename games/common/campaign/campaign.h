@@ -28,6 +28,7 @@
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/game_data.h"
 #include "ext/event_bus.h"
 #include "import/detect.h"
 #include "save/save.h"
@@ -253,6 +254,9 @@ public:
     void use_services(ext::registry& services) { services_ = &services; }
     /// Where what happens in the game is told of (it must outlive the campaign); without this, nowhere.
     void use_events(ext::event_bus& events) { events_ = &events; }
+    /// The game's data (it must outlive the campaign); without this, what the program ships for the game.
+    void use_game_data(const hooks::game_data& data) { data_ = &data; }
+    const hooks::game_data& data() const { return *data_; }
     /// The layers the settings choose from, which must outlive the campaign (before `set_preferences`; without
     /// this, the program's own).
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
@@ -490,6 +494,8 @@ private:
     std::shared_ptr<ext::registry> own_services_ = default_rules();
     ext::registry* services_ = own_services_.get(); ///< where the rules are asked for
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
+    hooks::game_data own_data_;
+    const hooks::game_data* data_ = &own_data_;
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
     std::string didin_colony_name_; ///< what the Didin call the colony they settle

@@ -346,6 +346,8 @@ int main(int argc, char** argv) {
     if (engine)
         engine->use_events((*host)->events());
     if (engine)
+        engine->use_game_data((*host)->data());
+    if (engine)
         engine->set_player_mods((*host)->player_mod_records());
     if (engine)
         engine->set_flight_layers((*host)->flight_layers());

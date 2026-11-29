@@ -1,6 +1,7 @@
 #include "games/common/preferences.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
@@ -27,6 +28,10 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->build_id_ = detected->build->id;
     g->profile_ = *profile;
     g->hit_box_table_ = profile->hit_box_table;
+    auto shipped = shipped_game_data(detected->build->module_id);
+    if (!shipped)
+        return std::unexpected(shipped.error());
+    g->own_data_ = std::move(*shipped);
 
     // Text and tables from the program file.
     auto manifest = import::shipped_manifest(g->build_id_);

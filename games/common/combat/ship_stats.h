@@ -31,6 +31,8 @@ public:
     /// fields to change (numbers, or strings such as "0x0E03"). A species, role or field the book does not have fails.
     core::result<stats_book> with(std::string_view text) const;
 
+    bool has(std::string_view species) const { return species_list_.find(species) != species_list_.end(); }
+
     /// The stats of a role; one the book does not have is a programming error (throws).
     const ship_stats& at(std::string_view species, std::string_view role) const;
 

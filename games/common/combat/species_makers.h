@@ -48,6 +48,11 @@ public:
     /// by the game that has read them.
     static const species_makers& shipped();
 
+    /// Whether the name is of one of those five.
+    static bool is_built_from_files(std::string_view name) {
+        return name == "brood" || name == "automata" || name == "vitagen" || name == "trajan" || name == "moonchi";
+    }
+
 private:
     std::map<std::string, maker, std::less<>> makers_;
 };
