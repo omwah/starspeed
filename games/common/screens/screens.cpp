@@ -173,18 +173,13 @@ void system_screen::mine_next_deposit() {
     }
     survey::mining_site site{
         true, true, true, slot < deposits.slots.size() ? deposits.slots[slot] : survey::no_deposit};
-    const auto result = survey::mine(hold, site);
-    if (slot < deposits.slots.size())
+    auto* cargo = env_.world.try_get<trade::ship_cargo>(who);
+    auto* const goods = cargo ? &cargo->goods : nullptr;
+    const auto result = miner_ ? miner_(hold, site, goods) : survey::mine_into(hold, site, goods);
+    if (result == survey::mine_result::mined && slot < deposits.slots.size())
         deposits.slots[slot] = site.deposit;
     switch (result) {
-    case survey::mine_result::mined: {
-        // What is mined goes into the hold's resource counts (the fifth kind, a colony site, has
-        // no count of its own: it is the mined deposit).
-        const int type = survey::deposit_type(site.deposit);
-        if (auto* cargo = env_.world.try_get<trade::ship_cargo>(who);
-            cargo && type >= 0 && static_cast<std::size_t>(type) < cargo->goods.resources.size())
-            ++cargo->goods.resources[static_cast<std::size_t>(type)];
-    }
+    case survey::mine_result::mined:
         status_ = "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +
                   std::to_string(hold.pods) + " PODS LEFT";
         break;

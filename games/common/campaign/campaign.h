@@ -278,6 +278,8 @@ private:
     hooks::trade_rules& trade_service() const { return *ext::service_ref<hooks::trade_rules>(*services_); }
     hooks::combat_rules& combat_service() const { return *ext::service_ref<hooks::combat_rules>(*services_); }
     hooks::fight_rules& fight_service() const { return *ext::service_ref<hooks::fight_rules>(*services_); }
+    hooks::mining_rules& mining_service() const { return *ext::service_ref<hooks::mining_rules>(*services_); }
+    hooks::ending_rules& ending_service() const { return *ext::service_ref<hooks::ending_rules>(*services_); }
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);

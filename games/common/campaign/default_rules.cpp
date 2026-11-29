@@ -2,8 +2,12 @@
 
 #include "ext/event_bus.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/world/components.h"
+#include "games/common/campaign/world_vars.h"
 #include "games/common/combat/world.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -57,12 +61,38 @@ private:
     std::shared_ptr<const combat::species_makers> makers_;
 };
 
+class original_mining_rules final : public hooks::mining_rules {
+public:
+    survey::mine_result mine(survey::mining_hold& hold, survey::mining_site& site,
+                             trade::holdings* cargo) const override {
+        return survey::mine_into(hold, site, cargo);
+    }
+};
+
+class original_ending_rules final : public hooks::ending_rules {
+public:
+    // The expedition is over when the page that tells of the goals met has been read (see the status page) and the
+    // ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony
+    // ship meets it there.
+    bool ends_at(const entt::registry& world, entt::entity system) const override {
+        constexpr std::uint8_t mined_colony_site = 0x14;
+        bool read = false;
+        for (const auto p : world.view<variables>())
+            read = read || world.get<variables>(p).get(world_var::congratulated) != 0;
+        const auto* deposits = world.try_get<system_deposits>(system);
+        return read && deposits &&
+               std::find(deposits->slots.begin(), deposits->slots.end(), mined_colony_site) != deposits->slots.end();
+    }
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
+    context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
+    context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
 }
 

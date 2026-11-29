@@ -53,6 +53,8 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->services().chain<games::hooks::combat_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::fight_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->species_maker_catalog().names(), games::combat::species_makers::shipped().names());
+    EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(), std::vector<std::string>{"starspeed.common"});
+    EXPECT_EQ((*host)->services().chain<games::hooks::ending_rules>(), std::vector<std::string>{"starspeed.common"});
     // A decorator over the common rules: what it does not override is the original's answer.
     class counting_drive final : public games::hooks::travel_rules_forward {
     public:

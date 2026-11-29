@@ -19,6 +19,7 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/space3d/object_renderer.h"
+#include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/screen.h"
@@ -114,6 +115,9 @@ public:
     system_screen(environment env, entt::entity system, talk_factory talk,
                   trade_factory trade = nullptr, ship_factory ships = nullptr,
                   ship_factory flight = nullptr, fight_factory fight = nullptr);
+    /// What mines a deposit, in place of `survey::mine_into`.
+    using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
+    void set_miner(miner by) { miner_ = std::move(by); }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -125,6 +129,7 @@ private:
     trade_factory trade_;
     ship_factory ships_, flight_;
     fight_factory fight_;
+    miner miner_;
     bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;

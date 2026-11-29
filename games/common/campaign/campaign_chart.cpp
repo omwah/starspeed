@@ -487,16 +487,11 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     site.minable = info.trailer[2] != 0;
     site.deposit = deposits ? static_cast<std::uint8_t>(screens::starmap_screen::deposit_of(deposits->slots, body))
                             : survey::no_deposit;
-    switch (survey::mine(hold, site)) {
-    case survey::mine_result::mined: {
+    auto* cargo = world_.try_get<trade::ship_cargo>(player);
+    switch (mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr)) {
+    case survey::mine_result::mined:
         deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
-        // What is mined goes into the hold's resource counts.
-        const int type = survey::deposit_type(site.deposit);
-        if (auto* cargo = world_.try_get<trade::ship_cargo>(player);
-            cargo && type >= 0 && static_cast<std::size_t>(type) < cargo->goods.resources.size())
-            ++cargo->goods.resources[static_cast<std::size_t>(type)];
         return {};
-    }
     case survey::mine_result::not_in_view: return word(0);
     case survey::mine_result::not_here: return word(1);
     case survey::mine_result::no_pods: return word(2);
@@ -508,7 +503,7 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
 }
 
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
-    return std::make_unique<screens::system_screen>(
+    auto page = std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
         [this](int species) { return make_conversation(species); },
         [this](int species) { return make_trade(species); }, [this] { return make_ship_view(); },
@@ -518,6 +513,10 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
             return make_combat(species, fleet_level(info), false, at);
         });
+    page->set_miner([this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
+        return mining_service().mine(hold, site, cargo);
+    });
+    return page;
 }
 
 std::unique_ptr<ui::screen> campaign::make_page_here() {

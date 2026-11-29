@@ -62,3 +62,19 @@ TEST(survey, a_planets_deposit_is_the_one_before_its_number) {
     EXPECT_EQ(starmap_screen::deposit_of(slots, 10), 1);
     EXPECT_EQ(starmap_screen::deposit_of(slots, 12), 0xFF);
 }
+
+TEST(survey, what_is_mined_goes_into_the_hold) {
+    using namespace starspeed::games;
+    survey::mining_hold hold;
+    hold.pods = 2;
+    trade::holdings cargo;
+    survey::mining_site site{true, true, true, 0x01};
+    const int type = survey::deposit_type(site.deposit);
+    EXPECT_EQ(survey::mine_into(hold, site, &cargo), survey::mine_result::mined);
+    EXPECT_EQ(cargo.resources[static_cast<std::size_t>(type)], 1);
+    EXPECT_EQ(survey::mine_into(hold, site, &cargo), survey::mine_result::already_mined);
+    EXPECT_EQ(cargo.resources[static_cast<std::size_t>(type)], 1);
+    survey::mining_site other{true, true, true, 0x02};
+    EXPECT_EQ(survey::mine_into(hold, other, nullptr), survey::mine_result::mined);
+    EXPECT_EQ(hold.pods, 0);
+}

@@ -99,7 +99,7 @@ target_link_libraries(starspeed_game_trade PUBLIC starspeed::core starspeed::sav
 add_library(starspeed_game_survey STATIC common/survey/survey.cpp)
 add_library(starspeed::game_survey ALIAS starspeed_game_survey)
 target_include_directories(starspeed_game_survey PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_survey PUBLIC starspeed::core starspeed::save)
+target_link_libraries(starspeed_game_survey PUBLIC starspeed::core starspeed::save starspeed::game_trade)
 
 add_library(starspeed_game_space3d STATIC common/space3d/trig.cpp common/space3d/matrix.cpp common/space3d/object_renderer.cpp)
 add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)

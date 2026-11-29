@@ -475,16 +475,7 @@ std::string campaign::travel_words(std::size_t index) const {
     return index < travel_text_.size() ? travel_text_[index] : std::string();
 }
 
-// The expedition is over when the page that tells of the goals met has been read (see the status page) and the
-// ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony ship
-// meets it there.
-bool campaign::colony_ship_waits(entt::entity system) const {
-    bool read = false;
-    for (const auto p : world_.view<variables>())
-        read = read || world_.get<variables>(p).get(world_var::congratulated) != 0;
-    const auto* deposits = world_.try_get<system_deposits>(system);
-    return read && deposits && std::find(deposits->slots.begin(), deposits->slots.end(), 0x14) != deposits->slots.end();
-}
+bool campaign::colony_ship_waits(entt::entity system) const { return ending_service().ends_at(world_, system); }
 
 } // namespace starspeed::games::common
 

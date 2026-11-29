@@ -29,6 +29,15 @@ mine_result mine(mining_hold& hold, mining_site& site) {
     return mine_result::mined;
 }
 
+mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* cargo) {
+    const auto result = mine(hold, site);
+    if (result == mine_result::mined && cargo)
+        if (const int type = deposit_type(site.deposit);
+            type >= 0 && static_cast<std::size_t>(type) < cargo->resources.size())
+            ++cargo->resources[static_cast<std::size_t>(type)];
+    return result;
+}
+
 void add_mining_serializer(save::component_serializers& serializers) {
     serializers.add<mining_hold>(
         "mining_hold",

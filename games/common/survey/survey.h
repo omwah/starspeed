@@ -1,4 +1,5 @@
 #pragma once
+#include "games/common/trade/trade.h"
 
 #include "save/save.h"
 
@@ -50,6 +51,10 @@ enum class mine_result {
 /// and `site.deposit` gains the mined marker. Deposit types beyond the five stocks are still
 /// consumed (they add to no stock), as in the original.
 mine_result mine(mining_hold& hold, mining_site& site);
+
+/// `mine`, and what is mined goes into the resource counts of `cargo` (null: the ship has none). The fifth kind, a
+/// colony site, has no count of its own: it is the mined deposit.
+mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* cargo);
 
 void add_mining_serializer(save::component_serializers& serializers);
 
