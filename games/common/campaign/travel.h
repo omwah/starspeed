@@ -54,19 +54,12 @@ struct encounter_world {
 /// table of the cluster, or the nearest base's species when the ship is near it.
 encounter roll_encounter(const encounter_world& world);
 
-
-/// Whether a species met attacks, by its rule for the cluster. `standing(species, offset)` reads a byte of the species
+/// Whether a species met attacks (and so pulls the ship out of the drive) or only offers the ship the chance to
+/// attack it, by its rule for the cluster. `standing(species, offset)` reads a byte of the species
 /// records; `random` gives 15-bit numbers.
 bool species_attacks(const attack_rule& rule, int species,
                      const std::function<int(int species, unsigned offset)>& standing,
                      const std::function<int()>& random);
-
-/// For one step: the same with the choices the code had, beside which the rules are checked.
-/// Whether the species attacks when met (and so pulls the ship out of the drive) or only offers the
-/// ship the chance to attack it. `standing(address)` reads a byte of the species records; `random`
-/// gives 15-bit numbers.
-bool species_attacks(int cluster, int species, const std::function<int(int species, unsigned offset)>& standing,
-                  const std::function<int()>& random);
 
 /// Where the ship is after the `leg`-th of `legs` stretches (the journey's position is kept in
 /// sixteenths so the rounding is the original's). `halve` is set when the journey is a single leg.
