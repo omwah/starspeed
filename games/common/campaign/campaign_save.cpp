@@ -62,6 +62,7 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     save::save_header header;
     header.game = build_id_;
     header.tick = ticks_;
+    header.mods = player_mods_;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
     // For tools that read a saved game without the game's files: what the cluster asks for, and the names of the
@@ -471,6 +472,12 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         return std::unexpected(header.error());
     if (header->game != build_id_)
         return fail(errc::invalid, "this save is for " + header->game + ", not " + build_id_);
+    // (A mod that is gone is no reason to refuse a game: what it kept in the world is carried along as it is.)
+    for (const auto& saved : header->mods)
+        if (std::none_of(player_mods_.begin(), player_mods_.end(),
+                         [&](const save::mod_record& m) { return m.id == saved.id; }))
+            std::fprintf(stderr, "warning: this game was saved with the mod '%s', which is not loaded\n",
+                         saved.id.c_str());
     forget_game();
     world_ = std::move(loaded);
     current_cluster_ = doc->value("cluster", 1);

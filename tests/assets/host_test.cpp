@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,26 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     }
     EXPECT_EQ((*host)->campaign(), campaign);
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
+
+    // A saved game lists the player's mods and nothing built in; loading it without one of them says so, and loads.
+    EXPECT_TRUE((*host)->player_mod_records().empty());
+    ASSERT_NE(campaign->start_new_game(1), nullptr);
+    const auto file = saves / "mods.json";
+    const auto listed = [&]() {
+        EXPECT_TRUE(campaign->save_to(file));
+        std::ifstream in(file);
+        return save::json::parse(in)["mods"];
+    };
+    EXPECT_EQ(listed(), save::json::array());
+    campaign->set_player_mods({{"shorter-laser", "1.2.0"}});
+    EXPECT_EQ(listed(), save::json::parse(R"([{"id": "shorter-laser", "version": "1.2.0"}])"));
+    testing::internal::CaptureStderr();
+    EXPECT_TRUE(campaign->load_from(file));
+    EXPECT_EQ(testing::internal::GetCapturedStderr().find("shorter-laser"), std::string::npos);
+    campaign->set_player_mods({});
+    testing::internal::CaptureStderr();
+    EXPECT_TRUE(campaign->load_from(file));
+    EXPECT_NE(testing::internal::GetCapturedStderr().find("shorter-laser"), std::string::npos);
     (*host)->random().seed(1234);
     EXPECT_EQ(campaign->chance().state(), 1234u);
 }

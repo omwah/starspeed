@@ -244,6 +244,8 @@ public:
 
     /// The control layer of the cockpits made from now on (empty: the original's).
     void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
+    /// The player's mods that are loaded: a saved game lists them, and loading one that lists others says so.
+    void set_player_mods(std::vector<save::mod_record> mods) { player_mods_ = std::move(mods); }
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
     /// keys change of them.
     void set_preferences(std::shared_ptr<preferences> kept);
@@ -363,6 +365,7 @@ private:
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
+    std::vector<save::mod_record> player_mods_;
     std::shared_ptr<preferences> preferences_;
     int controls_serial_ = 0; ///< changes with the choice of control layer
     std::shared_ptr<controls::flight_tuning> flight_tuning_ = std::make_shared<controls::flight_tuning>();

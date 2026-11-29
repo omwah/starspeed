@@ -50,6 +50,11 @@ The launcher prints `mod: <id>` for each mod it layers. Every mod found in the d
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
 launcher).
 
+## Saved games
+
+A saved game lists the mods that were loaded when it was made. Loading it without one of them gives a warning and
+goes on.
+
 ## Flight control layers
 
 How the fights read the keys, mouse and gamepad is a replaceable layer, chosen by name with `[controls] flight` or

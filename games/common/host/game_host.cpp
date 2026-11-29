@@ -36,7 +36,15 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     std::vector<ext::mod_manifest> manifests;
     for (const auto& mod : mods.mods)
         manifests.push_back(mod.manifest);
-    return loader_.load({std::string(common_module_id), detected_.build->module_id}, std::move(manifests), context);
+    if (auto loaded = loader_.load({std::string(common_module_id), detected_.build->module_id}, std::move(manifests),
+                                   context);
+        !loaded)
+        return loaded;
+    for (const auto& id : loader_.player_loaded())
+        for (const auto& mod : mods.mods)
+            if (mod.manifest.id == id)
+                records_.push_back({id, ext::to_string(mod.manifest.ver)});
+    return {};
 }
 
 } // namespace starspeed::games::host

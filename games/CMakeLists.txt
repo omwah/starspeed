@@ -83,7 +83,7 @@ target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::c
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
 target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::game_hooks)
+target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::save starspeed::game_hooks)
 
 # Lightspeed (1990): its sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)

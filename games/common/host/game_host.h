@@ -6,6 +6,7 @@
 #include "ext/mod_loader.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
+#include "save/save.h"
 #include "vfs/vfs.h"
 
 #include <memory>
@@ -38,6 +39,8 @@ public:
     /// Runs the common module and then the detected game's, out of `table`, then the player's mods. Draws no random
     /// number.
     core::result<void> load_modules(std::span<const builtin_module> table, const ext::player_mods& mods = {});
+    /// The player's mods that have loaded, as a saved game lists them (never the built-in modules).
+    const std::vector<save::mod_record>& player_mod_records() const { return records_; }
     /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
     const std::vector<std::string>& player_loaded() const { return loader_.player_loaded(); }
     const std::vector<std::string>& skipped() const { return loader_.skipped(); }
@@ -63,6 +66,7 @@ private:
     ext::registry services_;
     ext::event_bus events_;
     ext::module_loader loader_;
+    std::vector<save::mod_record> records_;
     core::shared_rng random_;
     std::shared_ptr<void> game_; ///< last: what it holds may use everything above
     common::campaign* campaign_ = nullptr;

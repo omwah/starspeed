@@ -342,6 +342,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (engine)
+        engine->set_player_mods((*host)->player_mod_records());
+    if (engine)
         engine->set_preferences(preferences);
     if (engine)
         (*host)->random().seed(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
