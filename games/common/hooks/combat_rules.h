@@ -1,0 +1,63 @@
+#pragma once
+#include "core/rng.h"
+#include "games/common/combat/approach.h"
+#include "games/common/combat/ship_systems.h"
+#include "games/common/hooks/ids.h"
+
+#include <cstdint>
+#include <memory>
+#include <utility>
+
+namespace starspeed::games::hooks {
+
+using combat::approach_rules;
+using combat::refusal;
+
+/// The arithmetic of a fight that is not a species' own behaviour: damage, hits on the ship's systems and the answer
+/// to an approach. The campaign asks the service; the common module provides the original's answers. Not settled
+/// yet.
+class combat_rules {
+public:
+    virtual ~combat_rules() = default;
+
+    /// How much damage breaks one point of the player's ship, by the cluster and the expedition's time so far.
+    virtual std::int16_t damage_unit(int cluster, std::int64_t score) const = 0;
+
+    /// How much of a hit of `amount` from a species' shot reaches the ship's systems (the original: all of it). The
+    /// answer is what `systems_hit` is then given. Species 0: no enemy.
+    virtual int hit_amount(species_number species, int amount) const = 0;
+
+    /// Applies a hit to the ship's systems, drawing from `rng`. Returns what found nothing left to break.
+    virtual int systems_hit(combat::ship_systems& ship, species_number species, int amount, core::rng& rng) const = 0;
+
+    /// How a species answers being approached; a fight takes it as it begins. `later_rules` is set in the second
+    /// game's fights.
+    virtual approach_rules approach(species_number species, bool later_rules) const = 0;
+};
+
+/// The base of a decorator: whatever is not overridden is asked of the rules underneath.
+class combat_rules_forward : public combat_rules {
+public:
+    /// `next` must not be null.
+    explicit combat_rules_forward(std::unique_ptr<combat_rules> next) : next_(std::move(next)) {}
+
+    std::int16_t damage_unit(int cluster, std::int64_t score) const override {
+        return next_->damage_unit(cluster, score);
+    }
+    int hit_amount(species_number species, int amount) const override { return next_->hit_amount(species, amount); }
+    int systems_hit(combat::ship_systems& ship, species_number species, int amount, core::rng& rng) const override {
+        return next_->systems_hit(ship, species, amount, rng);
+    }
+    approach_rules approach(species_number species, bool later_rules) const override {
+        return next_->approach(species, later_rules);
+    }
+
+protected:
+    /// The rules underneath.
+    combat_rules& base() const { return *next_; }
+
+private:
+    std::unique_ptr<combat_rules> next_;
+};
+
+} // namespace starspeed::games::hooks

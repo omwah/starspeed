@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/combat/approach.h"
 #include "games/common/combat/combat.h"
 
 #include <algorithm>
@@ -183,17 +184,17 @@ public:
     } approach;
     /// Frames of warning left before the enemy opens fire.
     std::int16_t warning_clock = 0;
-    /// The species that forbids combat altogether (a treaty-like refusal instead of a warning).
-    static constexpr int peaceful_species = 13;
-    /// A second such species (Hyperspeed forbids fighting the Human, species 20; -1: none).
-    int second_peaceful_species = -1;
+    /// How the species answers being approached, in place of the original's answer (`original_approach`).
+    std::optional<approach_rules> approach_by;
+    /// The answer that holds in this fight.
+    approach_rules answer() const { return approach_by ? *approach_by : original_approach(env_.species, env_.hyperspeed); }
     /// One frame of the approach: in phase 0, with a ship picked out and power in the ship, the
-    /// enemy warns the player off (unless a treaty or the peaceful species forbids it) and phase 1
+    /// enemy warns the player off (unless a treaty or the species forbids it) and phase 1
     /// begins; in phase 1 the warning counts down (back to 0 if the power fails), and when it ends
     /// the enemy opens fire (phase 2).
     void approach_step();
     /// The player picks a weapon (0..2 the missiles, 3 the main gun) or fires it. In phase 0 or 1
-    /// that opens hostilities (phase 2), unless a treaty or the peaceful species forbids it.
+    /// that opens hostilities (phase 2), unless a treaty or the species forbids it.
     /// @return false if the weapon may not be used just now.
     bool weapon_chosen(int weapon);
     int retreat_score = 0;

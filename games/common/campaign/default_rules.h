@@ -1,6 +1,7 @@
 #pragma once
 #include "ext/context.h"
 #include "ext/registry.h"
+#include "games/common/hooks/combat_rules.h"
 #include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
 

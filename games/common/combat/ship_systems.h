@@ -119,6 +119,14 @@ public:
     /// each is flipped: one that works is taken out and marked hit, one marked hit is put back. Cleans up after.
     static constexpr int upsetting_species = 21;
     void upset(int count, core::rng& rng);
+    /// A hit of `amount` from a species' shot: the upsetting species turns controls over (`upset`), any other breaks
+    /// them (`damage`). Returns what found nothing left to break.
+    int hit(int species, int amount, core::rng& rng) {
+        if (species != upsetting_species)
+            return damage(amount, rng);
+        upset(amount, rng);
+        return amount;
+    }
 
     /// An item picked up (salvage) joins the spares in the hold: `item` is one of the original's
     /// seventeen (0..16); anything else is ignored.

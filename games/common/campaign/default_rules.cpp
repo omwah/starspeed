@@ -2,6 +2,7 @@
 
 #include "ext/event_bus.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/combat/world.h"
 
 #include <vector>
 
@@ -26,11 +27,27 @@ public:
     bool acceptable(int offered, int requested) const override { return trade::deal_is_fair(offered, requested); }
 };
 
+class original_combat_rules final : public hooks::combat_rules {
+public:
+    std::int16_t damage_unit(int cluster, std::int64_t score) const override {
+        return combat::player_damage_unit(cluster, score);
+    }
+    int hit_amount(hooks::species_number, int amount) const override { return amount; }
+    int systems_hit(combat::ship_systems& ship, hooks::species_number species, int amount,
+                    core::rng& rng) const override {
+        return ship.hit(species, amount, rng);
+    }
+    hooks::approach_rules approach(hooks::species_number species, bool later_rules) const override {
+        return combat::original_approach(species, later_rules);
+    }
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context) {
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
+    context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
 }
 
 std::shared_ptr<ext::registry> default_rules() {

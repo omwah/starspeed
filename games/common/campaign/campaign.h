@@ -276,6 +276,7 @@ private:
     std::string journey_line(entt::entity to) const;
     hooks::travel_rules& travel_service() const { return *ext::service_ref<hooks::travel_rules>(*services_); }
     hooks::trade_rules& trade_service() const { return *ext::service_ref<hooks::trade_rules>(*services_); }
+    hooks::combat_rules& combat_service() const { return *ext::service_ref<hooks::combat_rules>(*services_); }
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);

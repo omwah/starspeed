@@ -206,8 +206,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     };
     a.on_drive_trap = [this](combat::ship_systems& ship) { return spring_drive_trap(ship); };
     a.empty = empty;
+    a.approach_rules_given = combat_service().approach(empty ? 0 : rules->number(), profile_.hyperspeed_combat_rules);
+    a.hit_amount = [this](int by, int amount) { return combat_service().hit_amount(by, amount); };
+    a.systems_hit = [this](combat::ship_systems& ship, int by, int amount, core::rng& rng) {
+        return combat_service().systems_hit(ship, by, amount, rng);
+    };
     for (const auto e : world_.view<variables>())
-        a.damage_unit = combat::player_damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
+        a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
     if (drive_frames_ > 0) {
         a.drive_frames = drive_frames_;
         a.after_drive = [next = std::move(drive_next_)]() mutable { return std::move(*next); };

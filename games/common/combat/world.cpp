@@ -331,11 +331,12 @@ void world::approach_step() {
     if (phase == 0 && !over) {
         if (!approach.power)
             return;
+        const auto refuses = answer().refuses;
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
-        } else if (env_.species == peaceful_species) {
+        } else if (refuses == refusal::forbids) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
-        } else if (second_peaceful_species >= 0 && env_.species == second_peaceful_species) {
+        } else if (refuses == refusal::forbids_second) {
             emit(event::kind::message, static_cast<int>(message::forbidden_second));
         } else {
             emit(event::kind::message, static_cast<int>(message::cease_approach));
@@ -355,21 +356,19 @@ void world::approach_step() {
 }
 
 bool world::weapon_chosen(int weapon) {
-    // (Hyperspeed's 19th species takes a shot as the start of it whether or not one of its ships is picked out.)
-    const bool at_them = approach.target_chosen || (env_.hyperspeed && env_.species == 19);
+    const auto rules = answer();
+    // (A species may take a shot as the start of it whether or not one of its ships is picked out.)
+    const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
     if (env_.species > 1 && at_them && phase < 2 && weapon < 4 && !over) {
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
             return false;
         }
-        if (env_.species == peaceful_species) {
-            emit(event::kind::message, static_cast<int>(message::forbidden));
-            if (!env_.hyperspeed)
-                emit(event::kind::halted); // (Lightspeed's also brings the throttle to nothing)
-            return false;
-        }
-        if (second_peaceful_species >= 0 && env_.species == second_peaceful_species) {
-            emit(event::kind::message, static_cast<int>(message::forbidden_second));
+        if (rules.refuses != refusal::no) {
+            emit(event::kind::message, static_cast<int>(rules.refuses == refusal::forbids ? message::forbidden
+                                                                                          : message::forbidden_second));
+            if (rules.halts_throttle)
+                emit(event::kind::halted);
             return false;
         }
         emit(event::kind::message, static_cast<int>(message::hostilities));

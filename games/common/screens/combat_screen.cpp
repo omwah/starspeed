@@ -98,8 +98,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
-    if (assets_.hyperspeed)
-        world_.second_peaceful_species = 20;
+    world_.approach_by = assets_.approach_rules_given;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
@@ -519,12 +518,13 @@ void combat_screen::frame() {
             }
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
-            hits_ += e.value;
-            if (!assets_.empty && assets_.species->number() == combat::ship_systems::upsetting_species) {
-                ship_.upset(e.value, rng_);
-            } else {
-                const int left = ship_.damage(e.value, rng_);
-                world_.absorbed += e.value - left;
+            {
+                const int by = assets_.empty ? 0 : assets_.species->number();
+                const int amount = assets_.hit_amount ? assets_.hit_amount(by, e.value) : e.value;
+                hits_ += amount;
+                const int left = assets_.systems_hit ? assets_.systems_hit(ship_, by, amount, rng_)
+                                                     : ship_.hit(by, amount, rng_);
+                world_.absorbed += amount - left;
             }
             system_name_clock_ = 3 * timing.rate;
             break;

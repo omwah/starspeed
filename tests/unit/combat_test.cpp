@@ -770,7 +770,7 @@ TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_spec
 
     fixture peaceful;
     auto env = peaceful.env;
-    env.species = world::peaceful_species;
+    env.species = 13;
     world w(env);
     w.phase = 1;
     EXPECT_FALSE(w.weapon_chosen(3));
@@ -781,17 +781,29 @@ TEST(combat, a_second_peaceful_species_is_refused_with_its_own_line) {
     fixture f;
     auto env = f.env;
     env.species = 20;
+    env.hyperspeed = true;
     world w(env);
-    w.second_peaceful_species = 20;
     w.phase = 0;
     EXPECT_FALSE(w.weapon_chosen(3));
     EXPECT_EQ(w.phase, 0);
     ASSERT_FALSE(w.events.empty());
     EXPECT_EQ(w.events.back().value, static_cast<int>(world::message::forbidden_second));
-    world other(env);   // without it the species is fought like any other
+    env.hyperspeed = false;
+    world other(env); // under the first game's rules the species is fought like any other
     other.phase = 0;
     EXPECT_TRUE(other.weapon_chosen(3));
     EXPECT_EQ(other.phase, 2);
+}
+
+TEST(combat, a_fight_can_be_given_another_answer_to_an_approach) {
+    fixture f;
+    f.w.phase = 0;
+    f.w.approach.target_chosen = false;
+    f.w.approach_by = approach_rules{refusal::forbids_second, true, true};
+    EXPECT_FALSE(f.w.weapon_chosen(3));
+    ASSERT_EQ(f.w.events.size(), 2u);
+    EXPECT_EQ(f.w.events[0].value, static_cast<int>(world::message::forbidden_second));
+    EXPECT_EQ(f.w.events[1].what, event::kind::halted);
 }
 
 TEST(combat, the_fight_is_unchanged_once_it_has_begun) {
