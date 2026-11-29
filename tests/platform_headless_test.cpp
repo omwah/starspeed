@@ -21,11 +21,19 @@ public:
     std::atomic<std::size_t> rendered{0};
 };
 
+void set_variable(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
 class platform_headless : public ::testing::Test {
 protected:
     void SetUp() override {
-        setenv("SDL_VIDEODRIVER", "dummy", 1);
-        setenv("SDL_AUDIODRIVER", "dummy", 1);
+        set_variable("SDL_VIDEODRIVER", "dummy");
+        set_variable("SDL_AUDIODRIVER", "dummy");
     }
 };
 

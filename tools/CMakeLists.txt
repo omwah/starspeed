@@ -1,5 +1,6 @@
 add_executable(starspeed-inspect inspect/main.cpp)
 target_link_libraries(starspeed-inspect PRIVATE starspeed::import starspeed::formats starspeed::vfs)
+starspeed_copy_runtime_dlls(starspeed-inspect)
 
 add_library(starspeed_port_files STATIC import/port_files.cpp)
 add_library(starspeed::port_files ALIAS starspeed_port_files)
@@ -10,3 +11,4 @@ target_link_libraries(starspeed_port_files PUBLIC starspeed::import starspeed::v
 
 add_executable(starspeed-import import/main.cpp)
 target_link_libraries(starspeed-import PRIVATE starspeed::port_files)
+starspeed_copy_runtime_dlls(starspeed-import)
