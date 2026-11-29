@@ -1,7 +1,9 @@
 #pragma once
+#include "games/common/campaign/encounters.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/traits.h"
 
+#include <map>
 #include <string_view>
 #include <vector>
 
@@ -11,6 +13,13 @@ namespace starspeed::games::hooks {
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
+    std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
+
+    /// Who is met in a cluster (null: no one).
+    const common::encounter_table* encounters_of(int cluster) const {
+        const auto it = encounters.find(cluster);
+        return it == encounters.end() ? nullptr : &it->second;
+    }
 
     /// What is known of a species (null for one the game does not have).
     const species_traits* traits(species_number number) const {

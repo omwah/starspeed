@@ -66,7 +66,7 @@ target_link_libraries(starspeed_game_dialog_data PRIVATE starspeed::core)
 # The campaign both games run on.
 set(shipped_game_data_specs "")
 foreach(game IN ITEMS lightspeed hyperspeed)
-  foreach(file IN ITEMS species.json clusters.json)
+  foreach(file IN ITEMS species.json clusters.json encounters.json)
     list(APPEND shipped_game_data_specs "starspeed.${game}/${file}=${CMAKE_CURRENT_SOURCE_DIR}/${game}/${file}")
   endforeach()
 endforeach()

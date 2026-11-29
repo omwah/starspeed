@@ -793,6 +793,11 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         encounter_world w;
         w.cluster = current_cluster_;
         w.hyperspeed = profile_.hyperspeed_combat_rules;
+        w.table = data().encounters_of(current_cluster_);
+        w.never_met = [this](int species) {
+            const auto* traits = data().traits(species);
+            return traits != nullptr && traits->never_met_on_journeys;
+        };
         w.random = [this] { return static_cast<int>(rng_.next15()); };
         const auto in_file_order = systems_in_file_order(world_);
         for (const auto e : in_file_order) {

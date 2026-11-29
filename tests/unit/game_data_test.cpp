@@ -63,3 +63,31 @@ TEST(game_data, a_name_nothing_is_registered_under_is_refused) {
         EXPECT_NE(checked.error().message.find("nothing"), std::string::npos);
     }
 }
+
+TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,
+                                  "ranges": [{"low": 0, "high": 10, "species": 4}]})";
+    ASSERT_TRUE(add_game_data(data, "encounters.json", R"({"clusters": {"2": )" + table + "}}"));
+    ASSERT_NE(data.encounters_of(2), nullptr);
+    EXPECT_EQ(data.encounters_of(2)->ranges.size(), 1u);
+    EXPECT_EQ(data.encounters_of(1)->ranges.size(), 6u);
+    EXPECT_EQ(data.encounters_of(3), nullptr);
+    for (const char* bad :
+         {R"({"clusters": []})", R"({})", R"({"clusters": {"01": {}}})", R"({"clusters": {"1": {}}})",
+          R"({"clusters": {"1": {"meet_one_in": 0, "pick_modulus": 1, "near_from": 0, "near_radius": 0, "ranges": []}}})",
+          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 0, "near_from": 0, "near_radius": 0, "ranges": []}}})",
+          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+              "ranges": [{"low": 0, "high": 1, "species": 31}]}}})",
+          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+              "ranges": [], "colour": 1}}})"})
+        EXPECT_FALSE(add_game_data(data, "encounters.json", bad)) << bad;
+    // A species the game does not have is found when everything is loaded.
+    auto other = data;
+    ASSERT_TRUE(add_game_data(other, "encounters.json",
+                              R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 1,
+                                  "near_radius": 0, "ranges": [{"low": 0, "high": 1, "species": 25}]}}})"));
+    const auto checked = check_game_data(other, combat::species_makers::shipped(), combat::stats_book::shipped());
+    ASSERT_FALSE(checked);
+    EXPECT_NE(checked.error().message.find("25"), std::string::npos);
+}

@@ -1,0 +1,65 @@
+{
+  "clusters": {
+    "1": {
+      "meet_one_in": 4, "pick_modulus": 63, "near_from": 32, "near_radius": 60,
+      "ranges": [
+        {"low": 0, "high": 5, "species": 2},
+        {"low": 5, "high": 10, "species": 3},
+        {"low": 10, "high": 16, "species": 4},
+        {"low": 16, "high": 21, "species": 5},
+        {"low": 21, "high": 26, "species": 6},
+        {"low": 26, "high": 32, "species": 7}
+      ]
+    },
+    "2": {
+      "meet_one_in": 4, "pick_modulus": 63, "near_from": 34, "near_radius": 150,
+      "ranges": [
+        {"low": 0, "high": 3, "species": 8},
+        {"low": 3, "high": 7, "species": 9},
+        {"low": 7, "high": 10, "species": 10},
+        {"low": 10, "high": 13, "species": 2},
+        {"low": 13, "high": 16, "species": 3},
+        {"low": 16, "high": 19, "species": 12},
+        {"low": 22, "high": 25, "species": 15},
+        {"low": 25, "high": 28, "species": 17},
+        {"low": 28, "high": 32, "species": 18},
+        {"low": 32, "high": 34, "species": 14}
+      ]
+    },
+    "3": {
+      "meet_one_in": 4, "pick_modulus": 63, "near_from": 34, "near_radius": 150,
+      "ranges": [
+        {"low": 0, "high": 2, "species": 9},
+        {"low": 2, "high": 6, "species": 10},
+        {"low": 6, "high": 11, "species": 19},
+        {"low": 11, "high": 14, "species": 12},
+        {"low": 14, "high": 17, "species": 4},
+        {"low": 17, "high": 19, "species": 15},
+        {"low": 19, "high": 22, "species": 7},
+        {"low": 22, "high": 24, "species": 22},
+        {"low": 24, "high": 25, "species": 21},
+        {"low": 25, "high": 26, "species": 24},
+        {"low": 26, "high": 30, "species": 18},
+        {"low": 30, "high": 32, "species": 25},
+        {"low": 32, "high": 34, "species": 14}
+      ]
+    },
+    "4": {
+      "meet_one_in": 4, "pick_modulus": 63, "near_from": 32, "near_radius": 150,
+      "default_species": {"from": 12, "species": 27},
+      "ranges": [
+        {"low": 0, "high": 2, "species": 8},
+        {"low": 2, "high": 4, "species": 10},
+        {"low": 4, "high": 8, "species": 2},
+        {"low": 8, "high": 9, "species": 5},
+        {"low": 9, "high": 12, "species": 6},
+        {"low": 13, "high": 19, "species": 28},
+        {"low": 19, "high": 21, "species": 22},
+        {"low": 21, "high": 22, "species": 17},
+        {"low": 22, "high": 24, "species": 24},
+        {"low": 24, "high": 27, "species": 25},
+        {"low": 27, "high": 32, "species": 29}
+      ]
+    }
+  }
+}

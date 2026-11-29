@@ -11,7 +11,7 @@
     {"number": 10, "name": "automata", "fight": "automata"},
     {"number": 11, "name": "balath", "fight": "balath", "stats": "balath"},
     {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian"},
-    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee"},
+    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "never_met_on_journeys": true},
     {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot"},
     {"number": 15, "name": "jot", "fight": "jot", "stats": "jot"},
     {"number": 16, "name": "monad", "fight": "monad", "stats": "monad"},
@@ -28,6 +28,6 @@
     {"number": 27, "name": "moonchi", "fight": "moonchi", "stats": "moonchi"},
     {"number": 28, "name": "rill", "fight": "rill", "stats": "rill"},
     {"number": 29, "name": "zeveult", "fight": "zeveult", "stats": "zeveult"},
-    {"number": 30, "name": "archzeveult", "fight": "archzeveult", "stats": "archzeveult"}
+    {"number": 30, "name": "archzeveult", "fight": "archzeveult", "stats": "archzeveult", "never_met_on_journeys": true}
   ]
 }

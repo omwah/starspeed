@@ -4,12 +4,18 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/game_data.h"
 
+#include <array>
 #include <string_view>
 
-/// A game's data files: `species.json` and `clusters.json`.
+/// A game's data files: `species.json`, `clusters.json` and `encounters.json`.
 namespace starspeed::games::common {
 
-/// Adds a data file of this name to `data`; an entry replaces the one with the same number. Fails, changing
+/// The data files each game's module ships.
+inline constexpr std::array<std::string_view, 3> shipped_game_data_files{"species.json", "clusters.json",
+                                                                         "encounters.json"};
+
+/// Adds a data file of this name to `data`; an entry replaces the one with the same number (a cluster's encounters,
+/// the whole of its table). Fails, changing
 /// nothing, on a name that is no data file, text that is not of the file's form, or a field that is not read.
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
 

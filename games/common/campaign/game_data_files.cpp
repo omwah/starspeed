@@ -36,6 +36,8 @@ hooks::species_traits read_species(const json& entry) {
             s.fight = name_of(value, key);
         else if (key == "stats")
             s.stats = name_of(value, key);
+        else if (key == "never_met_on_journeys")
+            s.never_met_on_journeys = value.get<bool>();
         else if (key == "spared_base")
             s.spared_base = name_of(value, key);
         else if (key == "aftermath")
@@ -70,6 +72,59 @@ hooks::cluster_data read_cluster(const json& entry) {
     return c;
 }
 
+int whole(const json& value, const std::string& field, int least, int most) {
+    if (!value.is_number_integer() || value.get<std::int64_t>() < least || value.get<std::int64_t>() > most)
+        throw std::runtime_error("\"" + field + "\" must be a whole number from " + std::to_string(least) + " to " +
+                                 std::to_string(most));
+    return value.get<int>();
+}
+
+/// The object's fields, each of which must be one of `required` or `optional`, with every `required` one there.
+void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
+               std::initializer_list<const char*> optional = {}) {
+    if (!object.is_object())
+        throw std::runtime_error(std::string(what) + " must be an object");
+    for (const char* name : required)
+        if (!object.contains(name))
+            throw std::runtime_error(std::string(what) + " needs \"" + name + "\"");
+    for (const auto& [key, value] : object.items())
+        if (std::find(required.begin(), required.end(), key) == required.end() &&
+            std::find(optional.begin(), optional.end(), key) == optional.end())
+            throw std::runtime_error("the field \"" + key + "\" of " + what + " is not read");
+}
+
+/// A cluster's number as a key of an object.
+int cluster_key(const std::string& key) {
+    if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
+        throw std::runtime_error("\"" + key + "\" is not a cluster's number");
+    return std::stoi(key);
+}
+
+encounter_table read_encounters(const json& entry) {
+    constexpr int most = 0x7fff; // (the numbers drawn are of 15 bits)
+    fields_of(entry, "a cluster's encounters", {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius"},
+              {"default_species"});
+    encounter_table t;
+    t.meet_one_in = whole(entry.at("meet_one_in"), "meet_one_in", 1, most);
+    t.pick_modulus = whole(entry.at("pick_modulus"), "pick_modulus", 1, most);
+    t.near_from = whole(entry.at("near_from"), "near_from", 0, most);
+    t.near_radius = whole(entry.at("near_radius"), "near_radius", 0, most);
+    if (!entry.at("ranges").is_array())
+        throw std::runtime_error("\"ranges\" must be a list");
+    for (const auto& r : entry.at("ranges")) {
+        fields_of(r, "a range", {"low", "high", "species"});
+        t.ranges.push_back({whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
+                            whole(r.at("species"), "species", hooks::player_species + 1, last_record_species)});
+    }
+    if (entry.contains("default_species")) {
+        const auto& d = entry.at("default_species");
+        fields_of(d, "\"default_species\"", {"from", "species"});
+        t.default_species = {whole(d.at("from"), "from", 0, most),
+                             whole(d.at("species"), "species", hooks::player_species + 1, last_record_species)};
+    }
+    return t;
+}
+
 /// Puts each entry of the file's list into `into`, in place of one with its number, and keeps them in order.
 template <class T, class Read>
 void merge(std::vector<T>& into, const json& file, const char* list, Read read) {
@@ -96,7 +151,13 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             merge(changed.species_list, parsed, "species", read_species);
         else if (file == "clusters.json")
             merge(changed.clusters, parsed, "clusters", read_cluster);
-        else
+        else if (file == "encounters.json") {
+            fields_of(parsed, "the file", {"clusters"});
+            if (!parsed.at("clusters").is_object())
+                throw std::runtime_error("\"clusters\" must be an object");
+            for (const auto& [key, value] : parsed.at("clusters").items())
+                changed.encounters[cluster_key(key)] = read_encounters(value);
+        } else
             return core::fail(core::errc::invalid, std::string(file) + " is not a data file");
         data = std::move(changed);
     } catch (const std::exception& e) {
@@ -111,7 +172,7 @@ std::string_view shipped_game_data_file(std::string_view module_id, std::string_
 
 core::result<hooks::game_data> shipped_game_data(std::string_view module_id) {
     hooks::game_data data;
-    for (const std::string_view file : {"species.json", "clusters.json"})
+    for (const std::string_view file : shipped_game_data_files)
         if (auto added = add_game_data(data, file, shipped_game_data_file(module_id, file)); !added)
             return std::unexpected(added.error());
     return data;
@@ -131,6 +192,18 @@ core::result<void> check_game_data(const hooks::game_data& data, const combat::s
         for (const auto* handler : {&s.spared_base, &s.aftermath, &s.talk_insert, &s.contact_count, &s.stock})
             if (!handler->empty())
                 return unknown("handler", *handler);
+    }
+    for (const auto& [cluster, table] : data.encounters) {
+        std::vector<int> met;
+        for (const auto& r : table.ranges)
+            met.push_back(r.species);
+        if (table.default_species)
+            met.push_back(table.default_species->species);
+        for (const int species : met)
+            if (!data.traits(species))
+                return core::fail(core::errc::invalid,
+                                  "the encounters of cluster " + std::to_string(cluster) + " name species " +
+                                      std::to_string(species) + ", which the game does not have");
     }
     return {};
 }

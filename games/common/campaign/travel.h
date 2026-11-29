@@ -1,5 +1,7 @@
 #pragma once
 
+#include "games/common/campaign/encounters.h"
+
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -36,6 +38,8 @@ struct encounter {
 struct encounter_world {
     int cluster = 1;
     bool hyperspeed = false; ///< Hyperspeed's tables (four clusters)
+    const encounter_table* table = nullptr;     ///< who is met in this cluster (none: no one)
+    std::function<bool(int species)> never_met; ///< the species is not met on a journey
     std::function<int()> random; ///< 15-bit random numbers
     std::vector<encounter_site> systems;
     std::array<std::int16_t, 3> position{};      ///< the ship
@@ -49,6 +53,9 @@ struct encounter_world {
 /// Whether a leg of the journey meets anyone (one in four times), and whom: a species picked by a
 /// table of the cluster, or the nearest base's species when the ship is near it.
 encounter roll_encounter(const encounter_world& world);
+
+/// For one step: the same with the tables the code had, beside which `roll_encounter` is checked.
+encounter roll_encounter_by_number(const encounter_world& world);
 
 /// Whether the species attacks when met (and so pulls the ship out of the drive) or only offers the
 /// ship the chance to attack it. `standing(address)` reads a byte of the species records; `random`

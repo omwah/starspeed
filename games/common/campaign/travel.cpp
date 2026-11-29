@@ -69,6 +69,39 @@ int near_species(const encounter_world& w, int radius) {
 
 encounter roll_encounter(const encounter_world& w) {
     encounter out;
+    static const encounter_table none;
+    const auto& table = w.table ? *w.table : none; // (the two numbers are drawn whether or not there is a table)
+    if (w.random() % table.meet_one_in != 0)
+        return out;
+    if (w.forced && *w.forced != 0) {
+        out.species = *w.forced;
+        *w.forced = 0;
+        return out;
+    }
+    const int pick = w.random() % table.pick_modulus;
+    if (!w.table)
+        return out;
+    int species = -1;
+    if (table.default_species && pick >= table.default_species->from)
+        species = table.default_species->species;
+    for (const auto& r : table.ranges)
+        if (pick >= r.low && pick < r.high)
+            species = r.species;
+    if (pick >= table.near_from) {
+        species = near_species(w, table.near_radius);
+        if (species != -1)
+            out.level = 2;
+    }
+    if (species != -1 && (!w.lives(species) || w.signed_treaty(species)))
+        species = -1;
+    if (species != -1 && w.never_met && w.never_met(species))
+        species = -1;
+    out.species = species;
+    return out;
+}
+
+encounter roll_encounter_by_number(const encounter_world& w) {
+    encounter out;
     const bool hyperspeed = w.hyperspeed;
     if (w.random() % 4 != 0)
         return out;
