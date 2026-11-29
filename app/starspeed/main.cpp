@@ -16,6 +16,7 @@
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/host/game_host.h"
 #include "import/detect.h"
 #include "games/lightspeed/lightspeed_sound.h"
 #include "settings/settings.h"
@@ -298,28 +299,33 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "mod %s: only data mods can be loaded so far; skipped\n", id.c_str());
     }
     // Which game it is.
-    const auto detected = import::detect_game(files);
-    const bool hyperspeed = detected && detected->build->game == import::game_id::hyperspeed;
-    std::unique_ptr<games::common::campaign> game;
-    std::unique_ptr<games::hyperspeed::hyperspeed_game> hyper;
-    if (hyperspeed) {
-        auto loaded = games::hyperspeed::hyperspeed_game::load(files, o.save_dir);
+    auto host = games::host::game_host::open(files);
+    if (!host) {
+        std::fprintf(stderr, "%s\n", host.error().message.c_str());
+        return 1;
+    }
+    games::common::campaign* game = nullptr;
+    games::hyperspeed::hyperspeed_game* hyper = nullptr;
+    if ((*host)->detected().build->game == import::game_id::hyperspeed) {
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files, o.save_dir, (*host)->random());
         if (!loaded) {
             std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
             return 1;
         }
-        hyper = std::move(*loaded);
+        auto* const campaign = (*loaded)->engine();
+        hyper = (*host)->keep(std::move(*loaded), campaign);
     } else {
-        auto loaded = games::common::campaign::load(files, o.save_dir);
+        auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random());
         if (!loaded) {
             std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
             return 1;
         }
-        game = std::move(*loaded);
+        auto* const campaign = loaded->get();
+        game = (*host)->keep(std::move(*loaded), campaign);
     }
 
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
-    auto* engine = hyper ? hyper->engine() : game.get();
+    auto* engine = (*host)->campaign();
     if (engine && !engine->has_cockpit()) {
         std::fprintf(stderr, "this copy of the game lacks the files the cockpit is drawn from\n");
         return 1;
@@ -327,7 +333,7 @@ int main(int argc, char** argv) {
     if (engine)
         engine->set_preferences(preferences);
     if (engine)
-        engine->seed_random(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+        (*host)->random().seed(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
     if (!games::controls::find_flight_layer(prefs.controls.flight))
         std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
@@ -452,13 +458,12 @@ int main(int argc, char** argv) {
     // The simulation runs at a fixed rate; the screens advance once per tick.
     sim::world world{core::sim_clock{prefs.simulation.tick_rate}};
     sim::schedule schedule;
-    ext::event_bus events;
     bool running = true;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();
         sound.tick();
     });
-    sim::simulation simulation(world, schedule, events);
+    sim::simulation simulation(world, schedule, (*host)->events());
 
     std::vector<input::input_event> pending;
     auto last = std::chrono::steady_clock::now();

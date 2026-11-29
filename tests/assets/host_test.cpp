@@ -1,0 +1,59 @@
+// The host: one stream of random numbers for it and the game it keeps.
+#include "games/common/campaign/campaign.h"
+#include "games/common/host/game_host.h"
+#include "games/hyperspeed/hyperspeed_game.h"
+#include "vfs/vfs.h"
+
+#include <gtest/gtest.h>
+
+#include <filesystem>
+
+#include "game_data.h"
+
+using namespace starspeed;
+
+namespace {
+
+void holds_the_game(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    EXPECT_EQ(&(*host)->files(), &files);
+    EXPECT_EQ((*host)->detected().build->game == import::game_id::hyperspeed, hyperspeed);
+    EXPECT_EQ((*host)->campaign(), nullptr);
+
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_test";
+    games::common::campaign* campaign = nullptr;
+    if (hyperspeed) {
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        campaign = (*loaded)->engine();
+        ASSERT_NE(campaign, nullptr);
+        EXPECT_NE((*host)->keep(std::move(*loaded), campaign), nullptr);
+    } else {
+        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        campaign = loaded->get();
+        EXPECT_EQ((*host)->keep(std::move(*loaded), campaign), campaign);
+    }
+    EXPECT_EQ((*host)->campaign(), campaign);
+    EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
+    (*host)->random().seed(1234);
+    EXPECT_EQ(campaign->chance().state(), 1234u);
+}
+
+} // namespace
+
+TEST(game_host, gives_the_first_game_its_stream) { holds_the_game("lightspd.exe", false); }
+TEST(game_host, gives_the_second_game_its_stream) { holds_the_game("HYPER.EXE", true); }
+
+TEST(game_host, refuses_files_that_hold_no_game) {
+    const vfs::vfs nothing;
+    EXPECT_FALSE(games::host::game_host::open(nothing));
+}

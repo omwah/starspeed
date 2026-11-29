@@ -71,9 +71,10 @@ public:
     std::unique_ptr<ui::screen> make_view_clusters();
     /// Whether the first menu has the port's own lines and sub-menus (as it does when there are settings to change).
     bool has_port_menus() const { return preferences_ != nullptr; }
-    /// Reads the game's data from `files` (which must hold a supported Lightspeed release).
+    /// Reads the game's data from `files` (which must hold a supported Lightspeed release). `chance` is the stream
+    /// of random numbers the game draws from.
     static core::result<std::unique_ptr<campaign>>
-    load(const vfs::vfs& files, const std::filesystem::path& save_dir);
+    load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance = {});
 
     const content::font& font() const { return font_; }
     /// The small lettering of the cockpit's messages.
@@ -459,7 +460,7 @@ private:
     std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
-    core::shared_rng rng_{1}; ///< the game's one stream of random numbers: every screen is given it
+    core::shared_rng rng_; ///< the game's one stream of random numbers: every screen is given it
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
     std::string didin_colony_name_; ///< what the Didin call the colony they settle

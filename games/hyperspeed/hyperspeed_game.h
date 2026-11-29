@@ -21,8 +21,10 @@ namespace starspeed::games::hyperspeed {
 class hyperspeed_game {
 public:
     /// Reads the game's data from `files` (which must hold a supported Hyperspeed release).
+    /// `chance` is the stream of random numbers the game draws from.
     static core::result<std::unique_ptr<hyperspeed_game>> load(
-        const vfs::vfs& files, const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() / "starspeed-hyperspeed");
+        const vfs::vfs& files, const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() / "starspeed-hyperspeed",
+        core::shared_rng chance = {});
 
     const content::font& font() const { return font_; }
     /// The shared game engine the cluster and the fights run on (null when its data is missing).

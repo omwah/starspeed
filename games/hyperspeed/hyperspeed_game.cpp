@@ -43,7 +43,8 @@ std::string name_of(const core::byte_vector& row) {
 } // namespace
 
 core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::vfs& files,
-                                                                       const std::filesystem::path& save_dir) {
+                                                                       const std::filesystem::path& save_dir,
+                                                                       core::shared_rng chance) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
@@ -193,7 +194,7 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
     // The fights (whatever the engine cannot load leaves the practice choice dimmed).
-    auto fights = common::campaign::load(files, save_dir);
+    auto fights = common::campaign::load(files, save_dir, std::move(chance));
     if (fights) {
         g->campaign_ = std::move(*fights);
         g->campaign_->set_extension(std::make_shared<const hyperspeed_extension>());

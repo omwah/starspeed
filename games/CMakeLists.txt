@@ -73,6 +73,12 @@ target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
 
+# What a run is made of outside the screens.
+add_library(starspeed_game_host STATIC common/host/game_host.cpp)
+add_library(starspeed::game_host ALIAS starspeed_game_host)
+target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs)
+
 # Lightspeed (1990): its sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)
 add_library(starspeed::game_lightspeed ALIAS starspeed_game_lightspeed)

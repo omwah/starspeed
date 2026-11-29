@@ -9,7 +9,7 @@
 namespace starspeed::games::common {
 
 core::result<std::unique_ptr<campaign>>
-campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
+campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
@@ -21,6 +21,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
                                            detected->build->description + " is not written yet");
 
     std::unique_ptr<campaign> g(new campaign);
+    g->rng_ = std::move(chance);
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
