@@ -1,0 +1,59 @@
+#pragma once
+#include "games/common/hooks/ids.h"
+
+#include "content/tables.h"
+#include "core/rng.h"
+#include "games/common/combat/ship_systems.h"
+#include "games/common/trade/trade.h"
+
+#include <entt/entt.hpp>
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::hooks {
+
+struct species_traits;
+struct game_data;
+
+/// The world's named integers (the player entity's variables).
+using variable_map = std::map<std::string, std::int64_t>;
+
+/// A running campaign as rule code sees it. A reference is good for the call it is given to.
+class campaign_view {
+public:
+    virtual ~campaign_view() = default;
+
+    virtual entt::registry& world() = 0;
+    virtual variable_map& vars() = 0;
+    /// The cluster the ship is in, from 1.
+    virtual int cluster() const = 0;
+    /// The cluster's systems in the order of the cluster's file.
+    virtual std::vector<entt::entity> systems() const = 0;
+    /// How many systems of a species are still its own.
+    virtual int live_worlds(species_number species) const = 0;
+    virtual bool treaty_with(species_number species) const = 0;
+    /// The player's ship as the last fight left it.
+    virtual combat::ship_systems& player_ship() = 0;
+    virtual trade::holdings& cargo() = 0;
+
+    /// The game's one stream of random numbers.
+    virtual core::rng& random() = 0;
+    virtual const content::string_table& strings() const = 0;
+    /// Ticks since the game began (saved with it).
+    virtual std::uint64_t ticks() const = 0;
+    /// Shows a line in the message area of the next cockpit.
+    virtual void say(std::string text) = 0;
+    /// How many of each resource the cluster being played asks for.
+    virtual int resource_goal() = 0;
+    /// The species of that name, or `no_species`.
+    virtual species_number species_of(std::string_view name) const = 0;
+    /// What is known of a species (null for one the game does not have).
+    virtual const species_traits* traits(species_number species) const = 0;
+    virtual const game_data& data() const = 0;
+};
+
+} // namespace starspeed::games::hooks

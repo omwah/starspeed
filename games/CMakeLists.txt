@@ -73,6 +73,12 @@ target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio)
 
+# What code outside the campaign sees of it (headers).
+add_library(starspeed_game_hooks INTERFACE)
+add_library(starspeed::game_hooks ALIAS starspeed_game_hooks)
+target_include_directories(starspeed_game_hooks INTERFACE ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::game_screens starspeed::game_combat starspeed::game_trade EnTT::EnTT)
+
 # What a run is made of outside the screens.
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
