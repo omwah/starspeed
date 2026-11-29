@@ -61,7 +61,10 @@ public:
     const content::palette& palette() const { return assets_.palette; }
     animation start() const;
 
-    /// Draws the room for the ship (and steps the animation on, as the original does after each drawing),
+    /// Turns each column of spares whose row shown has nothing in it to its next row that has. A click takes the
+    /// row shown, so this comes before each click and each drawing.
+    void turn_spares(const combat::ship_systems& ship, animation& a) const;
+    /// Draws the room for the ship (and steps the frames and lights on, as the original does after each drawing),
     /// with the pointer where it is (the part of the board it is on is named below, a spare part it is on is
     /// listed).
     void draw(render::renderer& r, const combat::ship_systems& ship, animation& a, int pointer_x = -1,

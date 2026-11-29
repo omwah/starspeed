@@ -548,7 +548,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
         else
             session.tap("key:return");
         for (const auto& o : w.objects)
-            if (o.state() == 0x8000 && o.cooldown == 0)
+            if (o.state() == 0x8000 && o.cooldown <= 1) // (an explosion in its first frame, already shown)
                 ++destroyed;
     }
     shot(session, "7_combat_end");

@@ -1,5 +1,7 @@
 #include "games/common/screens/status_screen.h"
 
+#include "render/indexed_renderer.h"
+
 #include <algorithm>
 
 namespace starspeed::games::screens {
@@ -67,6 +69,18 @@ status_screen::status_screen(assets a, data d, const instrument_readings& instru
         panel_->refresh_lights(*instruments.ship);
 }
 
+void status_screen::draw_from(core::shared_rng chance) {
+    shade_.clear();
+    if (data_.colonies == 0 || !assets_.math)
+        return;
+    // (The original shades the planet once, as it draws the page: a drawing no one sees counts the numbers.)
+    render::indexed_renderer unseen;
+    chart::draw_sphere(unseen, {}, panel_x + 0x7F, panel_y + 0x3C, 0x1D, *assets_.math, 0x4F00, 0x60, [&] {
+        shade_.push_back(chance.next15());
+        return shade_.back();
+    });
+}
+
 std::string status_screen::word(std::size_t i) const {
     return i < assets_.words.size() ? assets_.words[i] : std::string();
 }
@@ -125,13 +139,9 @@ void status_screen::draw(screen_context& ctx) {
         say(0x94, 0x38, word(3));
         say(0x94, 0x3E, word(4));
     } else {
-        // (The original shades the planet once, as it draws the page: the same numbers serve each redraw.)
+        // (The numbers drawn for the page serve each redraw; a page given none is shaded without them.)
         std::size_t at = 0;
-        auto random = [this, &at] {
-            if (at == shade_.size())
-                shade_.push_back(chance_.next15());
-            return shade_[at++];
-        };
+        auto random = [this, &at] { return at < shade_.size() ? shade_[at++] : 0; };
         chart::draw_sphere(r, {}, panel_x + 0x7F, panel_y + 0x3C, 0x1D, *assets_.math, 0x4F00, 0x60, random);
         say(0x90, 0x5D, std::to_string(data_.colonies) + word(0) + (data_.colonies > 1 ? word(1) : std::string()));
     }

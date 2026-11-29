@@ -679,6 +679,9 @@ screen_action combat_screen::update(screen_context& ctx) {
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
         ctx.play(0);
+    // (A screen that stays on top is drawn next: the original draws each frame as it is run.)
+    if (action.what == screen_action::kind::none)
+        settle_view();
     return action;
 }
 
@@ -1082,15 +1085,13 @@ void combat_screen::refresh_lights() {
 void combat_screen::draw_target_model() {
     if (target_ < 0)
         return;
-    if (detail() == 3 || !still_target_) {
-        still_target_ = show_target(world_, target_, target_spin_);
-        if (detail() < 3) {
-            // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
-            still_target_->lit = false;
-            target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
-        }
+    shown_target shown;
+    if (still_target_)
+        shown = *still_target_;
+    else {
+        combat::world copy = world_; // (not settled yet: shown without changing the target)
+        shown = show_target(copy, target_, target_spin_);
     }
-    const auto& shown = *still_target_;
     const formats::model_catalog& catalog =
         (shown.model >> 8) == 1 ? *assets_.enemy : *assets_.player.models;
     const std::size_t object = shown.model & 0x7F;
@@ -1173,31 +1174,79 @@ space3d::mat3 combat_screen::view_of(const space3d::trig& t, const flight::attit
     return space3d::rotation_zyx(t, heading, static_cast<std::uint16_t>(0 - pitch), roll);
 }
 
+bool combat_screen::shows_missile_scene() const {
+    return assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0);
+}
+
+std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
+    if (shows_missile_scene()) {
+        // (While the escape pod makes its way home only the stars are in the view.)
+        if (pod_phase_ >= 0 || world_.viewpoint == 0)
+            return std::nullopt;
+        const int view_h = world_.viewpoint == 1 ? screen_h : missile_view_h;
+        return scene_eye{world_.viewpoint, &missile_attitude_,
+                         {0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2}};
+    }
+    // (In the meeting on a journey only the stars are in the view.)
+    if (passing_ != 0)
+        return std::nullopt;
+    return scene_eye{0, &attitude_,
+                     assets_.cockpit
+                         ? space3d::view_window{window_x, window_y, window_x + window_w - 1, window_y + window_h - 1}
+                         : space3d::view_window{0, 0, view_w - 1, view_h - 1}};
+}
+
+combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const scene_eye& from, bool rays) {
+    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
+    view_of_frame view;
+    view.eye = from.eye;
+    view.seen = look_from(world, from.eye);
+    const auto camera =
+        flight::matrix_from_angles(*assets_.math, from.look->heading, neg(from.look->pitch), neg(from.look->roll));
+    // (The last column and row of the view the shapes go over.)
+    const int max_x = from.window.right - from.window.left, max_y = from.window.bottom - from.window.top;
+    view.beams = beam_shapes(world, camera, from.eye, max_x, max_y);
+    if (world.ray == combat::world::ray_struck)
+        view.glare = true;
+    else if (world.ray && rays)
+        view.ray = ray_shape(world, camera, from.eye, *world.ray, max_x, max_y,
+                             [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; });
+    return view;
+}
+
+void combat_screen::settle_view() {
+    if (const auto from = eye_now(); from && (view_stale_ || view_.eye != from->eye)) {
+        view_ = look_out(world_, *from, true);
+        view_stale_ = false;
+    }
+    if (shows_missile_scene() || !assets_.cockpit || target_ < 0)
+        return;
+    if (detail() == 3 || !still_target_) {
+        still_target_ = show_target(world_, target_, target_spin_);
+        if (detail() < 3) {
+            // (Drawn this once: without the flash of a hit, and its turn goes on by one frame's.)
+            still_target_->lit = false;
+            target_spin_ = static_cast<std::uint16_t>(target_spin_ + 0x80 * ticks_per_frame);
+        }
+    }
+}
+
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     const auto& t = *assets_.player.trig;
-    const auto& me = world_.objects[static_cast<std::size_t>(eye)];
-    const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     renderer_.set_view(view_of(t, look), 0x80, false);
     renderer_.set_plain(detail() < 2);
 
-    if (view_stale_ || view_.eye != eye) {
-        view_ = {};
-        view_.eye = eye;
-        view_.seen = look_from(world_, eye);
-        const auto camera = flight::matrix_from_angles(*assets_.math, look.heading, neg(look.pitch), neg(look.roll));
-        // (The last column and row of the view the shapes go over.)
-        const int max_x = window.right - window.left, max_y = window.bottom - window.top;
-        view_.beams = beam_shapes(world_, camera, eye, max_x, max_y);
-        if (world_.ray == combat::world::ray_struck)
-            view_.glare = true;
-        else if (world_.ray)
-            view_.ray = ray_shape(world_, camera, eye, *world_.ray, max_x, max_y,
-                                  [this](int n) { return int{rng_.below(static_cast<std::int16_t>(n))}; });
-        view_stale_ = false;
+    // (A screen drawn before its frame has been settled is shown from a copy of the world, without a ray.)
+    view_of_frame unsettled;
+    const bool settled = !view_stale_ && view_.eye == eye;
+    if (!settled) {
+        combat::world copy = world_;
+        unsettled = look_out(copy, {eye, &look, window}, false);
     }
+    const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
-    for (auto item : view_.seen) {
+    for (auto item : view.seen) {
         item.y = w16(item.y + back);
         const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
         if (item.how == seen_object::as::explosion)
@@ -1228,11 +1277,11 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     // The beams go over everything in view, and a ray on what is flown over them.
     auto* corner = picture_.data() + window.top * screen_w + window.left;
     const int max_x = window.right - window.left, max_y = window.bottom - window.top;
-    for (const auto& beam : view_.beams)
+    for (const auto& beam : view.beams)
         fill_shape(corner, screen_w, max_x, max_y, beam);
-    if (view_.ray)
-        fill_shape(corner, screen_w, max_x, max_y, *view_.ray);
-    if (view_.glare)
+    if (view.ray)
+        fill_shape(corner, screen_w, max_x, max_y, *view.ray);
+    if (view.glare)
         for (int y = 0; y <= max_y; ++y)
             std::fill_n(corner + y * screen_w, max_x + 1, std::uint8_t{0x10});
 }

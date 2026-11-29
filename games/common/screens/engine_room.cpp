@@ -181,6 +181,18 @@ void engine_room::sprite_b(render::renderer& r, int index, int x, int y) const {
         r.draw_sprite(whole_screen(), x + 1, y + 1, b_[static_cast<std::size_t>(index)]);
 }
 
+void engine_room::turn_spares(const combat::ship_systems& ship, animation& an) const {
+    for (int c = 0; c < spare_columns - 1; ++c) {
+        auto& row = an.row[static_cast<std::size_t>(c)];
+        if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] == 0)
+            for (int t = 0; t < 3; ++t) {
+                row = (row + 1) % spare_rows;
+                if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] != 0)
+                    break;
+            }
+    }
+}
+
 void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, animation& an, int pointer_x,
                        int pointer_y) const {
     const auto v = whole_screen();
@@ -228,16 +240,7 @@ void engine_room::draw(render::renderer& r, const combat::ship_systems& ship, an
     if (++an.lights > 8)
         an.lights = 0;
     an.advance(assets_);
-    // The spares down the right-hand side: each column shows its first row with something in it.
-    for (int c = 0; c < spare_columns - 1; ++c) {
-        auto& row = an.row[static_cast<std::size_t>(c)];
-        if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] == 0)
-            for (int t = 0; t < 3; ++t) {
-                row = (row + 1) % spare_rows;
-                if (ship.spares[static_cast<std::size_t>(row * spare_columns + c)] != 0)
-                    break;
-            }
-    }
+    // The spares down the right-hand side.
     for (int c = 0; c < spare_columns; ++c) {
         const int cell = c + an.row[static_cast<std::size_t>(c)] * spare_columns;
         if (ship.spares[static_cast<std::size_t>(cell)] == 0 || static_cast<std::size_t>(cell) >= assets_.cells.size())
@@ -370,6 +373,7 @@ engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room, 
     : room_(std::move(room)), ship_(&ship), on_leave_(std::move(on_leave)), animation_(room_->start()) {
     for (std::size_t i = 0; i < animation_.flash.size(); ++i)
         animation_.flash[i] = ship.flash[i];
+    room_->turn_spares(ship, animation_);
 }
 
 ui::screen_action engine_room_screen::leave() {
@@ -394,9 +398,11 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         pointer_y_ = std::max(pointer_y_ - step, 0);
     if (ctx.input.pressed("ui.down"))
         pointer_y_ = std::min(pointer_y_ + step, screen_h - 1);
+    room_->turn_spares(*ship_, animation_);
     if (ctx.input.pressed("ui.select"))
         if (const int sound = room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_))
             ctx.play(sound);
+    room_->turn_spares(*ship_, animation_);
     return ui::screen_action::none();
 }
 

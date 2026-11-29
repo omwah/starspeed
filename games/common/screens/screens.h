@@ -653,7 +653,7 @@ private:
     /// The view out of a craft that points as `look` says.
     static space3d::mat3 view_of(const space3d::trig& t, const flight::attitude& look);
     void draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window);
-    /// What this game frame shows from the eye: taken at its first drawing (see `look_from`).
+    /// What this game frame shows from the eye: taken when the frame has run (see `look_from`).
     struct view_of_frame {
         int eye = -1;
         std::vector<seen_object> seen;
@@ -663,6 +663,21 @@ private:
     };
     view_of_frame view_;
     bool view_stale_ = true;
+    /// The view the objects are seen in as the screen now is: from which craft, how it points and over what part of
+    /// the picture. None while no objects are shown.
+    struct scene_eye {
+        int eye = 0;
+        const flight::attitude* look = nullptr;
+        space3d::view_window window;
+    };
+    std::optional<scene_eye> eye_now() const;
+    /// Whether the view comes from the craft that has gone from the ship (or from the ship, as its missile hits).
+    bool shows_missile_scene() const;
+    /// What the view of `eye` holds in this frame. Taking it counts down the flashes of the ships hit and steps the
+    /// explosions on; with `rays`, a ray's shape is drawn from the game's random numbers.
+    view_of_frame look_out(combat::world& world, const scene_eye& eye, bool rays);
+    /// Takes the frame's view and the target's picture once the frame has run, so that drawing changes nothing.
+    void settle_view();
     void draw_missile_gauges();
     void fly_missile(int index);
     void leave_missile(bool heard = true);

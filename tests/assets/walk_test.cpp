@@ -11,6 +11,7 @@
 // as saved at the end.
 // STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/combat.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -24,6 +25,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <random>
 #include <set>
@@ -86,8 +88,11 @@ constexpr int ticks_a_picture = 50;
 /// @param pictures one line for a picture in every `ticks_a_picture` ticks: when, its fingerprint, the screen
 /// @param probe_first whether the walk begins by sending the probe and waiting for what answers
 /// @param ticks how many ticks the walk ran
+/// @param draws how often the picture is drawn after each tick (empty: once)
+/// @param after called after each tick and its drawing
 void walk(games::session& session, std::uint32_t seed, bool probe_first, std::vector<transition>& seen,
-          std::vector<std::string>& pictures, int& ticks) {
+          std::vector<std::string>& pictures, int& ticks, const std::function<int()>& draws = {},
+          const std::function<void(int)>& after = {}) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     std::vector<std::pair<int, std::string>> held;    // (when each is let go)
@@ -172,12 +177,16 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first, std::ve
             it = clicked.erase(it);
         }
         ASSERT_TRUE(session.tick()) << "seed " << seed << ", tick " << t << ": the game ended unasked";
-        const auto& shown = session.draw();
-        if (t % ticks_a_picture == 0) {
+        const content::image* shown = nullptr;
+        for (int n = draws ? draws() : 1; n > 0; --n)
+            shown = &session.draw();
+        if (shown && t % ticks_a_picture == 0) {
             std::ostringstream line;
-            line << t << ' ' << std::hex << fingerprint(shown) << ' ' << session.screens().top()->name();
+            line << t << ' ' << std::hex << fingerprint(*shown) << ' ' << session.screens().top()->name();
             pictures.push_back(line.str());
         }
+        if (after)
+            after(t);
         const auto* now = dynamic_cast<const games::screens::combat_screen*>(session.screens().top());
         if (now && now == cockpit && was_coming_in && !now->coming_in())
             ASSERT_EQ(now->world().objects[0].speed, now->throttle())
@@ -310,7 +319,180 @@ void walks(const char* marker, bool hyperspeed) {
         std::printf("%zu kinds of screen:%s\n", seen.size(), all.c_str());
 }
 
+/// The numbers a fight and the game stand at.
+void note(std::ostringstream& out, int tick, const started& game) {
+    out << tick << " random " << game.engine->chance().state();
+    if (const auto* cockpit = dynamic_cast<const games::screens::combat_screen*>(game.session->screens().top())) {
+        const auto& world = cockpit->world();
+        for (int i = 0; i < world.count; ++i) {
+            const auto& o = world.objects[static_cast<std::size_t>(i)];
+            out << " | " << o.x << ' ' << o.y << ' ' << o.z << ' ' << o.state() << ' ' << o.model << ' ' << o.cooldown
+                << ' ' << int{o.flash} << ' ' << o.hull << ' ' << o.damage_taken;
+        }
+    }
+    out << '\n';
+}
+
+/// Walks twice with the same keys from the first menu, from fights and from the status page with a planet settled,
+/// drawing once after every tick and then none to three times: the screens, the random stream, the fights and the
+/// game as saved must come out the same.
+void drawn_however_often(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_drawn_") + (hyperspeed ? "2" : "1"));
+    const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 2);
+    enum class from { menu, fight, other_fight, status };
+    for (const auto start_at : {from::menu, from::fight, from::other_fight, from::status}) {
+        for (int n = 0; n < count; ++n) {
+            const auto seed = static_cast<std::uint32_t>(first + n);
+            std::array<std::string, 2> went;
+            for (int often = 0; often < 2; ++often) {
+                fs::remove_all(saves);
+                started game;
+                ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, seed));
+                if (start_at == from::fight || start_at == from::other_fight) {
+                    auto fight = start_at == from::fight ? game.engine->make_combat(2, 2)
+                                                         : game.engine->make_combat(5, 3);
+                    ASSERT_TRUE(fight);
+                    game.session->screens().push(std::move(fight));
+                } else if (start_at == from::status) {
+                    game.session->screens().push(game.engine->make_plain_title_screen());
+                    game.session->tap("key:return");
+                    auto& world = game.engine->world();
+                    for (const auto e : world.view<games::system_deposits>()) {
+                        world.get<games::system_deposits>(e).slots[0] = 0x14; // (a planet settled)
+                        break;
+                    }
+                    auto page = game.engine->make_status_page();
+                    ASSERT_TRUE(page);
+                    game.session->screens().push(std::move(page));
+                }
+                std::mt19937 chance(seed + 1000);
+                std::function<int()> draws;
+                // (A page just opened goes undrawn for a while, so that a key can close it before it was ever drawn.)
+                int undrawn = start_at == from::status ? 200 : 0;
+                if (often)
+                    draws = [&chance, &undrawn] { return undrawn-- > 0 ? 0 : static_cast<int>(chance() % 4); };
+                std::vector<transition> transitions;
+                std::vector<std::string> pictures;
+                std::ostringstream out;
+                int ticks = 0;
+                walk(*game.session, seed, false, transitions, pictures, ticks, draws, [&](int t) {
+                    if (t % 10 == 0)
+                        note(out, t, game);
+                });
+                ASSERT_FALSE(::testing::Test::HasFailure()) << "seed " << seed;
+                for (const auto& t : transitions)
+                    out << t.tick << ' ' << t.name << '\n';
+                const auto file = saves / "walked.json";
+                fs::create_directories(saves);
+                if (game.engine->save_to(file)) {
+                    std::ifstream in(file);
+                    out << in.rdbuf();
+                }
+                went[static_cast<std::size_t>(often)] = out.str();
+            }
+            // (The first line that differs says where the two parted.)
+            std::istringstream once(went[0]), often(went[1]);
+            std::string a, b;
+            while (std::getline(once, a) && std::getline(often, b) && a == b) {
+            }
+            ASSERT_TRUE(went[0] == went[1]) << "start " << static_cast<int>(start_at) << ", seed " << seed
+                                            << "\nonce:   " << a << "\nrandom: " << b;
+        }
+    }
+}
+
+/// A fight flown by a pilot that turns to the nearest enemy and fires, drawn once after every tick and then none to
+/// three times, at each graphics detail: the ships, their explosions and flashes and the random stream stay the same.
+void fought_however_often_drawn(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_fought_") + (hyperspeed ? "2" : "1"));
+    int exploded = 0;
+    for (int detail_steps = 0; detail_steps < 3; ++detail_steps) {
+        std::array<std::vector<std::string>, 2> went;
+        for (int often = 0; often < 2; ++often) {
+            fs::remove_all(saves);
+            started game;
+            ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 7));
+            game.session->screens().push(game.engine->make_plain_title_screen());
+            auto pushed = game.engine->make_combat(2, 2);
+            auto* fight = dynamic_cast<games::screens::combat_screen*>(pushed.get());
+            ASSERT_NE(fight, nullptr);
+            game.session->screens().push(std::move(pushed));
+            std::mt19937 chance(1000);
+            const auto step = [&](const std::string& key, bool down) {
+                button(*game.session, key, down);
+                game.session->tick();
+                for (int n = often ? static_cast<int>(chance() % 4) : 1; n > 0; --n)
+                    game.session->draw();
+                std::ostringstream line;
+                note(line, static_cast<int>(went[static_cast<std::size_t>(often)].size()), game);
+                went[static_cast<std::size_t>(often)].push_back(line.str());
+            };
+            for (int n = 0; n < detail_steps; ++n) { // (Alt-D: a step down in detail)
+                button(*game.session, "left_alt", true);
+                step("d", true);
+                step("d", false);
+                button(*game.session, "left_alt", false);
+            }
+            step("keypad_plus", true);
+            step("keypad_plus", false);
+            for (int t = 0; t < 6000 && game.session->screens().top() == fight && !fight->won(); ++t) {
+                const auto& w = fight->world();
+                int best = -1, nearest = 1 << 30;
+                for (int i = 2; i < w.count; ++i) {
+                    const auto& o = w.objects[static_cast<std::size_t>(i)];
+                    if (o.state() == 0 || o.category != 5 || o.owner != 2)
+                        continue;
+                    const int d = std::abs(o.x - w.objects[0].x) + std::abs(o.y - w.objects[0].y) +
+                                  std::abs(o.z - w.objects[0].z);
+                    if (d < nearest)
+                        best = i, nearest = d;
+                }
+                if (best < 0)
+                    break;
+                for (const auto& o : w.objects)
+                    exploded += o.state() == 0x8000;
+                const auto a = games::combat::aim_at(w.objects[0], w.objects[static_cast<std::size_t>(best)]);
+                const int yaw = static_cast<int>(a.yaw_error), pitch = static_cast<int>(a.pitch_error);
+                const std::string key = std::abs(yaw) > 0x0300     ? (yaw > 0 ? "right" : "left")
+                                        : std::abs(pitch) > 0x0300 ? (pitch > 0 ? "up" : "down")
+                                                                   : "return";
+                step(key, true);
+                step(key, false);
+            }
+        }
+        std::size_t at = 0;
+        while (at < went[0].size() && at < went[1].size() && went[0][at] == went[1][at])
+            ++at;
+        ASSERT_TRUE(went[0] == went[1]) << "detail stepped down " << detail_steps << " times\nonce:   "
+                                        << (at < went[0].size() ? went[0][at] : "") << "random: "
+                                        << (at < went[1].size() ? went[1][at] : "");
+    }
+    EXPECT_GT(exploded, 0) << "nothing was destroyed";
+}
+
 } // namespace
 
+TEST(walks, a_fight_of_the_first_game_goes_the_same_however_often_it_is_drawn) {
+    fought_however_often_drawn("lightspd.exe", false);
+}
+TEST(walks, a_fight_of_the_second_game_goes_the_same_however_often_it_is_drawn) {
+    fought_however_often_drawn("HYPER.EXE", true);
+}
+TEST(walks, the_first_game_goes_the_same_however_often_it_is_drawn) { drawn_however_often("lightspd.exe", false); }
+TEST(walks, the_second_game_goes_the_same_however_often_it_is_drawn) { drawn_however_often("HYPER.EXE", true); }
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }

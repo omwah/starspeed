@@ -20,8 +20,8 @@ namespace starspeed::games::screens {
 class status_screen final : public screen {
 public:
     std::string_view name() const override { return "status_page"; }
-    /// The game's random numbers, which the shading of the planet is drawn from (once: the page keeps them).
-    void draw_from(core::shared_rng chance) { chance_ = std::move(chance); }
+    /// The game's random numbers: the shading of the planet is drawn from them at once, and the page keeps it.
+    void draw_from(core::shared_rng chance);
     /// What the page tells, taken from the world when it is opened.
     struct data {
         std::array<int, 4> found{}; ///< radioactives, water, organics and metals mined
@@ -59,8 +59,7 @@ private:
     std::string word(std::size_t i) const;
     assets assets_;
     data data_;
-    core::shared_rng chance_;
-    std::vector<int> shade_; ///< the numbers the planet was first shaded with
+    std::vector<int> shade_; ///< the numbers the planet is shaded with
     instrument_readings instruments_;
     std::unique_ptr<cockpit_panel> panel_;
     int ticks_ = 0;
