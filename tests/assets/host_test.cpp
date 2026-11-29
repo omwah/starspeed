@@ -39,6 +39,10 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->loaded(), (std::vector<std::string>{
                                      "starspeed.common", hyperspeed ? "starspeed.hyperspeed" : "starspeed.lightspeed"}));
     EXPECT_EQ((*host)->random().state(), 99u);
+    const auto layers = (*host)->flight_layers().layers();
+    ASSERT_EQ(layers.size(), 2u);
+    EXPECT_EQ(layers[0].name, "original");
+    EXPECT_EQ(layers[1].name, "quick");
 
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_test";
     games::common::campaign* campaign = nullptr;

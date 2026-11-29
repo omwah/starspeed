@@ -4,6 +4,7 @@
 #include "ext/context.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_loader.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
 #include "save/save.h"
@@ -46,6 +47,8 @@ public:
     const std::vector<std::string>& skipped() const { return loader_.skipped(); }
     /// The ids of what has loaded, in load order.
     const std::vector<std::string>& loaded() const { return loader_.loaded(); }
+    /// The flight control layers the modules have registered.
+    const controls::flight_layer_catalog& flight_layers() const { return flight_layers_; }
     /// The game's one stream of random numbers: whoever loads a game gives it this handle.
     core::shared_rng& random() { return random_; }
 
@@ -66,6 +69,7 @@ private:
     ext::registry services_;
     ext::event_bus events_;
     ext::module_loader loader_;
+    controls::flight_layer_catalog flight_layers_;
     std::vector<save::mod_record> records_;
     core::shared_rng random_;
     std::shared_ptr<void> game_; ///< last: what it holds may use everything above

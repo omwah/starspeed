@@ -771,7 +771,7 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
         // (A name that is no layer's leaves the fights the original's.)
         if (s.controls.flight != layer) {
             layer = s.controls.flight;
-            flight_controls_ = controls::find_flight_layer(layer, flight_tuning_);
+            flight_controls_ = flight_layers_->find(layer, flight_tuning_);
             ++controls_serial_;
         }
     });

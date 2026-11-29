@@ -344,11 +344,13 @@ int main(int argc, char** argv) {
     if (engine)
         engine->set_player_mods((*host)->player_mod_records());
     if (engine)
+        engine->set_flight_layers((*host)->flight_layers());
+    if (engine)
         engine->set_preferences(preferences);
     if (engine)
         (*host)->random().seed(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 
-    if (!games::controls::find_flight_layer(prefs.controls.flight))
+    if (!(*host)->flight_layers().find(prefs.controls.flight))
         std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
                      prefs.controls.flight.c_str());
 

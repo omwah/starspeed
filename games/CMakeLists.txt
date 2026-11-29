@@ -77,7 +77,7 @@ target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey star
 add_library(starspeed_game_hooks INTERFACE)
 add_library(starspeed::game_hooks ALIAS starspeed_game_hooks)
 target_include_directories(starspeed_game_hooks INTERFACE ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::game_screens starspeed::game_combat starspeed::game_trade EnTT::EnTT)
+target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::game_screens starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
 
 # What a run is made of outside the screens.
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)

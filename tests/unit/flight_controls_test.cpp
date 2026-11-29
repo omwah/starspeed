@@ -302,3 +302,17 @@ TEST(rebinding, every_action_has_a_short_name_and_the_usual_keys_clash_nowhere) 
     EXPECT_EQ(ui::code_words("mouse:left"), "Left button");
     EXPECT_EQ(ui::code_words("pad:south"), "Pad south");
 }
+
+TEST(flight_layer_catalog, keeps_the_order_and_replaces_by_name) {
+    namespace controls = starspeed::games::controls;
+    controls::flight_layer_catalog catalog = controls::flight_layer_catalog::shipped();
+    const auto none = [](std::shared_ptr<const controls::flight_tuning>) { return controls::flight_controls_factory{}; };
+    catalog.add({"original", "replaced", none});
+    catalog.add({"mine", "another", none});
+    ASSERT_EQ(catalog.layers().size(), 3u);
+    EXPECT_EQ(catalog.layers()[0].summary, "replaced");
+    EXPECT_EQ(catalog.layers()[2].name, "mine");
+    EXPECT_FALSE(catalog.find("original"));
+    EXPECT_TRUE(catalog.find("quick"));
+    EXPECT_FALSE(catalog.find("none"));
+}

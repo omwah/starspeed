@@ -6,6 +6,7 @@
 #include "content/tables.h"
 #include "core/error.h"
 #include "games/common/combat/species_registry.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/second_species.h"
@@ -244,6 +245,9 @@ public:
 
     /// The control layer of the cockpits made from now on (empty: the original's).
     void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
+    /// The layers the settings choose from, which must outlive the campaign (before `set_preferences`; without
+    /// this, the program's own).
+    void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
     /// The player's mods that are loaded: a saved game lists them, and loading one that lists others says so.
     void set_player_mods(std::vector<save::mod_record> mods) { player_mods_ = std::move(mods); }
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
@@ -365,6 +369,7 @@ private:
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
     controls::flight_controls_factory flight_controls_;
+    const controls::flight_layer_catalog* flight_layers_ = &controls::flight_layer_catalog::shipped();
     std::vector<save::mod_record> player_mods_;
     std::shared_ptr<preferences> preferences_;
     int controls_serial_ = 0; ///< changes with the choice of control layer

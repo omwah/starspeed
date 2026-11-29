@@ -146,7 +146,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
         return settings_line{named(name), {}, [this, name, lines] { return make_settings_page(name, lines()); }};
     };
     std::vector<settings_line> top;
-    top.push_back(page("Controls", [] {
+    top.push_back(page("Controls", [catalog = flight_layers_] {
         return std::vector<settings_line>{
             {[](const settings::settings& s) {
                  std::string name = s.controls.flight;
@@ -154,8 +154,8 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
                      name[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
                  return "Flight controls: " + name;
              },
-             [](settings::settings& s, int way) {
-                 const auto layers = controls::flight_layers();
+             [catalog](settings::settings& s, int way) {
+                 const auto layers = catalog->layers();
                  const int count = static_cast<int>(layers.size());
                  int at = 0;
                  for (int i = 0; i < count; ++i)

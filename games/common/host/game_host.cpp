@@ -9,12 +9,15 @@ namespace {
 /// What a built-in module is given: the context the loader runs it in.
 class module_host final : public hooks::mod_host {
 public:
-    explicit module_host(ext::context& context) : context_(context) {}
+    module_host(ext::context& context, controls::flight_layer_catalog& flight_layers)
+        : context_(context), flight_layers_(flight_layers) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
+    void register_flight_layer(controls::flight_layer_spec layer) override { flight_layers_.add(std::move(layer)); }
 
 private:
     ext::context& context_;
+    controls::flight_layer_catalog& flight_layers_;
 };
 
 } // namespace
@@ -28,8 +31,8 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
 
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
-        loader_.register_builtin(std::string(module.id), [load = module.load](ext::context& context) {
-            module_host host(context);
+        loader_.register_builtin(std::string(module.id), [this, load = module.load](ext::context& context) {
+            module_host host(context, flight_layers_);
             load(host);
         });
     ext::context context(services_, events_);
