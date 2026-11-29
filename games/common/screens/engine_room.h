@@ -94,6 +94,7 @@ private:
 /// The engine room as a screen: shown until back (or the pointer's second button) is pressed.
 class engine_room_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "engine_room"; }
     engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
                        std::function<void()> on_leave = nullptr);
     ui::screen_action update(ui::screen_context& ctx) override;

@@ -16,6 +16,7 @@ namespace starspeed::games::screens {
 /// short.
 class dissolve_into final : public ui::screen {
 public:
+    std::string_view name() const override { return "dissolve"; }
     /// `wait`: updates the old picture stays before the dissolve begins; `hold`: updates the new
     /// picture stays, in its colours, before the new screen takes over.
     dissolve_into(content::image from, std::unique_ptr<ui::screen> next, int wait = 0, int hold = 0)

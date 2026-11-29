@@ -464,6 +464,7 @@ std::shared_ptr<const dialog::conversation> make_conversation() {
 }
 
 struct marker_screen final : ui::screen {
+    std::string_view name() const override { return "marker"; }
     explicit marker_screen(int id) : id(id) {}
     ui::screen_action update(ui::screen_context&) override { return ui::screen_action::none(); }
     void draw(ui::screen_context&) override {}

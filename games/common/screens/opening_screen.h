@@ -29,6 +29,7 @@ namespace starspeed::games::screens {
 /// movie's last stretch and the bay, which a key ends.
 class opening_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return arrival_ ? "docking" : "opening"; }
     struct assets {
         std::shared_ptr<const formats::model_catalog> models; ///< title3d1.zdt
         std::shared_ptr<const space3d::trig> trig;

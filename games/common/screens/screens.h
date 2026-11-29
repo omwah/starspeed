@@ -61,6 +61,10 @@ public:
         std::function<screen_action()> action;
     };
     /// @param scene if given, it is the backdrop instead of `backdrop`, and it is animated
+    /// (Set by whoever builds it: the games' front pages are not one screen.)
+    std::string_view name() const override { return name_; }
+    void set_name(std::string name) { name_ = std::move(name); }
+
     title_screen(std::string heading, std::vector<entry> entries,
                  std::shared_ptr<const content::image> backdrop = nullptr,
                  std::shared_ptr<animated_scene> scene = nullptr);
@@ -69,6 +73,7 @@ public:
     void draw(screen_context& ctx) override;
 
 private:
+    std::string name_ = "title";
     std::string heading_;
     std::vector<entry> entries_;
     ui::menu menu_;
@@ -81,6 +86,7 @@ private:
 /// its callback makes (or just leaves, if it makes none).
 class alert_screen final : public screen {
 public:
+    std::string_view name() const override { return "alert"; }
     using next_fn = std::function<std::unique_ptr<screen>()>;
     alert_screen(std::string text, int ticks, next_fn on_key, next_fn on_timeout);
     screen_action update(screen_context& ctx) override;
@@ -96,6 +102,7 @@ private:
 /// One system: its owner, what is in orbit, and what the player can do there.
 class system_screen final : public screen {
 public:
+    std::string_view name() const override { return "system_page"; }
     /// Makes the conversation screen for a species, or null if that species has nobody to talk to yet.
     using talk_factory = std::function<std::unique_ptr<screen>(int species)>;
     /// Makes the trading screen for a species, or null if that species does not trade.
@@ -131,6 +138,7 @@ private:
 /// and the option labels are read from the file; the graph decides what each option does.
 class conversation_screen final : public screen {
 public:
+    std::string_view name() const override { return "talk"; }
     /// The game's random numbers, which a home world's flickering is drawn from.
     void draw_from(core::shared_rng chance) { chance_ = std::move(chance); }
     /// Called when the conversation runs a named action; it may return a screen to open (the trade
@@ -271,6 +279,7 @@ struct ship_palette {
 /// species the table has is shown and not only the first seven.
 class ship_view_screen final : public screen {
 public:
+    std::string_view name() const override { return "ship_view"; }
     /// The player's ships and what any 3D view of ships needs.
     struct assets {
         std::shared_ptr<const formats::model_catalog> models;
@@ -343,6 +352,7 @@ private:
 /// and the scene are stand-ins until those parts of the original are decoded.
 class flight_screen final : public screen {
 public:
+    std::string_view name() const override { return "flat_flight"; }
     struct assets {
         ship_view_screen::assets view;
         std::shared_ptr<const flight::flight_math> math;
@@ -384,6 +394,7 @@ constexpr std::string_view detail_name(int detail) {
 
 class combat_screen final : public screen {
 public:
+    std::string_view name() const override { return practice_ ? "practice_fight" : "cockpit"; }
     /// Makes this a practice fight (from the menu): Escape leaves it, and the cockpit's chart,
     /// status page and probe are not there.
     void set_practice(bool practice) { practice_ = practice; }
@@ -773,6 +784,7 @@ private:
 /// switches between components and resources, Escape leaves.
 class trade_screen final : public screen {
 public:
+    std::string_view name() const override { return "trade"; }
     /// @param cargo  the player's cargo, updated when a deal is settled
     /// @param on_deal called after each settled deal
     trade_screen(const content::string_table& strings, std::string species,
@@ -803,6 +815,7 @@ private:
 /// Runs a conversation: shows what is said and offers the choices that are available.
 class dialog_screen final : public screen {
 public:
+    std::string_view name() const override { return "dialog"; }
     /// @param variables the values the conversation reads and changes (kept by the caller)
     dialog_screen(std::shared_ptr<const dialog::graph> graph,
                   std::map<std::string, std::int64_t>& variables,

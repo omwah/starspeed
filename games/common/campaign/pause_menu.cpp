@@ -57,8 +57,7 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
         });
     add("Quit game", [](screens::cockpit_menu_screen&) { return ui::ask_to_quit(); });
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), "Pause", std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("pause_menu", std::move(a), "Pause", std::move(items),
         [does = std::move(does), self](std::size_t i) { return does[i](**self); });
     *self = menu.get();
     menu->set_back(ui::screen_action::pop());

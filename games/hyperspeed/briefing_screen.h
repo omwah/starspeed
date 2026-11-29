@@ -51,6 +51,7 @@ struct briefing_assets {
 /// ticks (whole ticks of that clock), the fades and the dissolve one step per display frame.
 class briefing_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "briefing"; }
     explicit briefing_screen(briefing_assets assets);
 
     ui::screen_action update(ui::screen_context& ctx) override;

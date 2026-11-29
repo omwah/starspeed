@@ -13,9 +13,9 @@ constexpr int green = 0x13, white = 0x0F;
 constexpr int rush_updates = 4, rush_speed = 150, rush_full_frames = 38, rush_slowing = 10;
 } // namespace
 
-cockpit_menu_screen::cockpit_menu_screen(assets a, std::string title, std::vector<item> items,
+cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items,
                                          chosen on_choose, core::shared_rng chance)
-    : assets_(std::move(a)), title_(std::move(title)), items_(std::move(items)),
+    : name_(std::move(name)), assets_(std::move(a)), title_(std::move(title)), items_(std::move(items)),
       on_choose_(std::move(on_choose)), rng_(std::move(chance)) {
     panel_ = std::make_unique<cockpit_panel>(assets_.cockpit, assets_.palette);
     if (assets_.instruments.ship)

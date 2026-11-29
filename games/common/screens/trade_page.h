@@ -139,6 +139,7 @@ private:
 /// marked button and the space bar goes back to the lists. Accept, cancel and back are shortcuts for buttons.
 class original_trade_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "trade"; }
     /// A species the ship has traded with, for the values view's "next" and "previous".
     struct known_species {
         int row = 0;

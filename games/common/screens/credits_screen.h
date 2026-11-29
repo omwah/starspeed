@@ -15,6 +15,7 @@ namespace starspeed::games::screens {
 /// the bay's doors open before them, as the next page comes up.
 class credits_screen final : public screen {
 public:
+    std::string_view name() const override { return "credits"; }
     struct page {
         std::string title;
         std::vector<std::string> lines;

@@ -13,6 +13,7 @@ namespace starspeed::games::ui {
 /// below does not see it held.
 class confirm_prompt : public screen {
 public:
+    std::string_view name() const override { return "confirm"; }
     /// `question` (and a line `below` it, if any) is answered by `yes`.
     /// @param captures whether the screen below holds the mouse (it goes on being held).
     confirm_prompt(std::string question, std::string below, std::function<screen_action()> yes, bool captures = false)
@@ -31,6 +32,7 @@ private:
 /// The question asked before the program ends.
 class quit_prompt final : public confirm_prompt {
 public:
+    std::string_view name() const override { return "quit_prompt"; }
     explicit quit_prompt(bool captures = false)
         : confirm_prompt("QUIT THE GAME?  Y/N", {}, [] { return screen_action::quit(); }, captures) {}
 };

@@ -15,6 +15,7 @@ namespace starspeed::games::screens {
 /// Any key cuts the holds short (not the dissolves). When it is over the screen pops itself.
 class intro_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "intro"; }
     /// How many pixels a dissolve puts in with each frame (the display's refresh).
     static constexpr int pixels_per_frame = 0x1C9;
     /// How long a picture is held, in ticks of the game's 60 Hz clock.

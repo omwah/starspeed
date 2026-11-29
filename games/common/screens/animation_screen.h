@@ -16,6 +16,7 @@ namespace starspeed::games::screens {
 /// itself.
 class animation_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "title_animation"; }
     /// How many ticks of the 18.2 Hz clock a step of the animation takes.
     static constexpr int clock_ticks_per_step = 2;
 

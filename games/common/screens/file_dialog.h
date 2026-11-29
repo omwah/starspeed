@@ -17,6 +17,7 @@ namespace starspeed::games::screens {
 /// (in red) and the dialog starts again.
 class file_dialog_screen final : public screen {
 public:
+    std::string_view name() const override { return "file_dialog"; }
     struct assets {
         cockpit_panel::assets cockpit;
         content::palette palette;

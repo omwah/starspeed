@@ -24,6 +24,7 @@ namespace starspeed::games::common {
 /// ends a scene that has words under it.
 class ending_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "ending"; }
     /// One of the colour fades of the outcome: the colours `first..last` become a gradient, and
     /// the last of them goes from `from` to `to` (VGA 6-bit values) over the fade.
     struct fade_group {

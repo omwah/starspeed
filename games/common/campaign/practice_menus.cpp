@@ -35,15 +35,14 @@ std::vector<int> campaign::cluster_species(int cluster) const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_cluster_menu(
-    std::function<std::unique_ptr<ui::screen>(int cluster)> then) {
+    std::string name, std::function<std::unique_ptr<ui::screen>(int cluster)> then) {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
     std::vector<screens::cockpit_menu_screen::item> items;
     for (const auto& choice : cluster_choices_)
         items.push_back({choice.name, !cluster_species(choice.number).empty()});
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), "Select Cluster", std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(std::move(name), std::move(a), "Select Cluster", std::move(items),
         [this, then = std::move(then)](std::size_t i) -> ui::screen_action {
             auto next = then(cluster_choices_[i].number);
             return next ? ui::screen_action::push(std::move(next)) : ui::screen_action::none();
@@ -53,7 +52,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_menu(
 }
 
 std::unique_ptr<ui::screen> campaign::make_practice_clusters() {
-    return make_cluster_menu([this](int cluster) { return make_cluster_aliens(cluster, 0); });
+    return make_cluster_menu("practice_clusters", [this](int cluster) { return make_cluster_aliens(cluster, 0); });
 }
 
 std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size_t page) {
@@ -75,8 +74,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
     if (paged)
         title += "  " + std::to_string(page + 1) + "/" + std::to_string(pages);
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), std::move(title), std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("alien_menu", std::move(a), std::move(title), std::move(items),
         [this, self, species_list, cluster, page, pages, first, shown](std::size_t i) -> ui::screen_action {
             if (i == shown) {
                 auto next = make_cluster_aliens(cluster, (page + 1) % pages);
@@ -96,7 +94,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
 }
 
 std::unique_ptr<ui::screen> campaign::make_view_clusters() {
-    return make_cluster_menu([this](int cluster) { return make_cluster_ship_view(cluster); });
+    return make_cluster_menu("view_clusters", [this](int cluster) { return make_cluster_ship_view(cluster); });
 }
 
 std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {

@@ -22,6 +22,7 @@ namespace starspeed::games::screens {
 /// system's star and planets, and its name in the bar.
 class starmap_screen final : public screen {
 public:
+    std::string_view name() const override { return "chart"; }
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
     starmap_screen(environment env, std::vector<entt::entity> systems, open_system open);
 

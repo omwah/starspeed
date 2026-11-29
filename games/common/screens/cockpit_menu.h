@@ -17,6 +17,7 @@ namespace starspeed::games::screens {
 /// line it is over, and a click on a line takes it.
 class cockpit_menu_screen final : public screen {
 public:
+    std::string_view name() const override { return name_; }
     struct item {
         std::string label;
         bool enabled = true;
@@ -31,7 +32,7 @@ public:
         int choose_effect = 0x1A;       ///< the sound a choice makes
     };
     using chosen = std::function<screen_action(std::size_t index)>;
-    cockpit_menu_screen(assets a, std::string title, std::vector<item> items, chosen on_choose,
+    cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items, chosen on_choose,
                         core::shared_rng chance = {});
 
     /// The line (from 1) under the pointer at (x, y) when `count` lines are shown, 0 for none.
@@ -99,6 +100,7 @@ public:
     void set_back(screen_action action) { back_ = std::move(action); has_back_ = true; }
 
 private:
+    std::string name_;
     assets assets_;
     std::string title_;
     std::vector<item> items_;

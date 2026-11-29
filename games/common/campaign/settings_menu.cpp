@@ -79,8 +79,7 @@ std::unique_ptr<ui::screen> campaign::make_settings_page(const std::string& titl
             out.push_back({l.words(kept->values()), true});
         return out;
     };
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), title, items(), [shared, alter](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("settings", std::move(a), title, items(), [shared, alter](std::size_t i) -> ui::screen_action {
             if (const auto& open = (*shared)[i].open) {
                 auto next = open();
                 return next ? ui::screen_action::push(std::move(next)) : ui::screen_action::none();
@@ -113,8 +112,7 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
         return out;
     };
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), title, items(), [kept, actions, self](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("settings_keys", std::move(a), title, items(), [kept, actions, self](std::size_t i) -> ui::screen_action {
             if (i == actions.size()) {
                 kept->change([&](settings::settings& s) {
                     for (const auto& action : actions)

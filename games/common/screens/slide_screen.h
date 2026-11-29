@@ -15,6 +15,7 @@ namespace starspeed::games::screens {
 /// Any key ends the show; when it is over the screen pops itself.
 class slide_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "intro"; }
     /// How many display frames the first picture is held, and each of the rest. (The first holds
     /// longer: the original is still loading while it is shown.)
     static constexpr int default_first_hold = 131, hold = 121;

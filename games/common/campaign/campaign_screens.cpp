@@ -526,8 +526,7 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     items.push_back({has_port_menus() ? "Practice Combat" : (*words)[4], fights});
     items.push_back({has_port_menus() ? "View Ships" : (*words)[5], ship_assets_.has_value()});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), (*words)[0], std::move(items),
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("main_menu", std::move(a), (*words)[0], std::move(items),
         [this, self](std::size_t i) -> ui::screen_action {
             switch (i) {
             case 0: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 1)));
@@ -639,8 +638,7 @@ std::unique_ptr<ui::screen> campaign::make_alien_menu() {
     std::vector<screens::cockpit_menu_screen::item> items;
     for (std::size_t i = 7; i < 13; ++i)
         items.push_back({(*words)[i], true});
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("alien_menu", std::move(a), (*words)[6], std::move(items), [this](std::size_t i) -> ui::screen_action {
             auto fight = make_practice(static_cast<int>(i) + 2);
             return fight ? ui::screen_action::replace(std::move(fight)) : ui::screen_action::none();
         }, rng_);
@@ -689,6 +687,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     }
     auto menu = std::make_unique<screens::title_screen>("STARSPEED", std::move(entries), backdrop(),
                                                         title_scene());
+    menu->set_name("development_title");
     return menu;
 }
 

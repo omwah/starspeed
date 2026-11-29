@@ -19,7 +19,6 @@
 #include <random>
 #include <set>
 #include <string>
-#include <typeinfo>
 #include <vector>
 
 #include "game_data.h"
@@ -49,7 +48,13 @@ void button(games::session& session, const std::string& code, bool down) {
     session.feed({input::input_event::kind::button, "key:" + code, down, 0, 0});
 }
 
-void walk(games::session& session, std::uint32_t seed, std::set<std::string>& seen) {
+/// A screen coming to the front: when, and which.
+struct transition {
+    int tick;
+    std::string name;
+};
+
+void walk(games::session& session, std::uint32_t seed, std::vector<transition>& seen) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     std::vector<std::pair<int, std::string>> held; // (when each is let go)
@@ -68,13 +73,15 @@ void walk(games::session& session, std::uint32_t seed, std::set<std::string>& se
         }
         auto* top = session.screens().top();
         ASSERT_NE(top, nullptr) << "seed " << seed << ", tick " << t << ": the game ended unasked";
-        if (top->screen_serial() != serial)
+        const bool another = top->screen_serial() != serial;
+        if (another)
             serial = top->screen_serial(), since = t;
-        seen.insert(typeid(*top).name());
+        if (another || seen.empty() || seen.back().name != top->name())
+            seen.push_back({t, std::string(top->name())});
         const int stayed = t - since;
         const bool stuck = stayed >= held_too_long && !dynamic_cast<games::screens::combat_screen*>(top);
         ASSERT_LT(stayed >= held_too_long && stuck ? stayed : 0, 2 * held_too_long)
-            << "seed " << seed << ", tick " << t << ": no key leaves " << typeid(*top).name();
+            << "seed " << seed << ", tick " << t << ": no key leaves " << top->name();
         if (stuck) {
             if (t % 20 == 0) {
                 const auto& key = leaving[static_cast<std::size_t>(t / 20) % leaving.size()];
@@ -119,6 +126,7 @@ void walks(const char* marker, bool hyperspeed) {
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 12);
     std::set<std::string> seen;
     for (int n = 0; n < count && !::testing::Test::HasFailure(); ++n) {
+        std::vector<transition> transitions;
         const auto seed = static_cast<std::uint32_t>(first + n);
         fs::remove_all(saves);
         if (hyperspeed) {
@@ -129,15 +137,17 @@ void walks(const char* marker, bool hyperspeed) {
             session.screens().push((*game)->make_title_screen());
             if (auto menu = (*game)->make_options_menu())
                 session.screens().push(std::move(menu));
-            walk(session, seed, seen);
+            walk(session, seed, transitions);
         } else {
             auto game = games::common::campaign::load(files, saves);
             ASSERT_TRUE(game) << game.error().message;
             (*game)->seed_random(seed);
             games::session session((*game)->font(), games::ui::default_bindings());
             session.screens().push((*game)->make_title_screen());
-            walk(session, seed, seen);
+            walk(session, seed, transitions);
         }
+        for (const auto& t : transitions)
+            seen.insert(t.name);
     }
     std::string all;
     for (const auto& name : seen)

@@ -411,7 +411,8 @@ private:
     std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};
     /// The ship viewer's parade of the original's lists; false if its data is not there.
     bool ship_parade(screens::ship_view_screen::parade& p);
-    std::unique_ptr<ui::screen> make_cluster_menu(std::function<std::unique_ptr<ui::screen>(int cluster)> then);
+    std::unique_ptr<ui::screen> make_cluster_menu(std::string name,
+        std::function<std::unique_ptr<ui::screen>(int cluster)> then);
     std::unique_ptr<ui::screen> make_cluster_aliens(int cluster, std::size_t page);
     std::uint16_t viewer_pitch_ = 0;
     /// A species' ships and colours, as a fight at `level` shows them (species 1: the player's own).

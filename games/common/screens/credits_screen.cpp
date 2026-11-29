@@ -17,7 +17,7 @@ int to_updates(int ticks) { return static_cast<int>(ticks * updates_per_tick + 0
 
 credits_screen::credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, core::shared_rng chance)
     : pages_(std::move(pages)) {
-    view_ = std::make_unique<cockpit_menu_screen>(std::move(a), "", std::vector<cockpit_menu_screen::item>{}, nullptr,
+    view_ = std::make_unique<cockpit_menu_screen>("credits", std::move(a), "", std::vector<cockpit_menu_screen::item>{}, nullptr,
                                                   std::move(chance));
     show();
 }

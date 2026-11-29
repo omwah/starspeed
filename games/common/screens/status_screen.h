@@ -19,6 +19,7 @@ namespace starspeed::games::screens {
 /// with and the species gone, the time the expedition has taken, the cargo and the rating.
 class status_screen final : public screen {
 public:
+    std::string_view name() const override { return "status_page"; }
     /// The game's random numbers, which the shading of the planet is drawn from (once: the page keeps them).
     void draw_from(core::shared_rng chance) { chance_ = std::move(chance); }
     /// What the page tells, taken from the world when it is opened.

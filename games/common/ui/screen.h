@@ -9,6 +9,7 @@
 #include <utility>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace starspeed::games::ui {
@@ -39,6 +40,9 @@ struct screen_context {
 class screen {
 public:
     virtual ~screen() = default;
+    /// Which screen of the game this is: a name that stays the same from run to run. (A screen that only plays
+    /// another in its place answers with that one's.)
+    virtual std::string_view name() const = 0;
     /// A number no other screen has had: of this screen, or of the one it is showing in its place.
     virtual std::uint64_t screen_serial() const { return serial_; }
     virtual screen_action update(screen_context& ctx) = 0;

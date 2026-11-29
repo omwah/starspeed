@@ -123,6 +123,7 @@ TEST(ui_palette, installs_the_theme_colours) {
 namespace {
 
 struct counting_screen final : screen {
+    std::string_view name() const override { return "counting"; }
     explicit counting_screen(int id, screen_action next = screen_action::none())
         : id(id), reply(std::move(next)) {}
     screen_action update(screen_context&) override {
@@ -219,6 +220,7 @@ namespace {
 /// Opens another of itself on Return, and counts what it sees of the fire key.
 class opener final : public starspeed::games::ui::screen {
 public:
+    std::string_view name() const override { return "opener"; }
     explicit opener(int& fired) : fired_(fired) {}
     starspeed::games::ui::screen_action update(starspeed::games::ui::screen_context& ctx) override {
         using starspeed::games::ui::screen_action;

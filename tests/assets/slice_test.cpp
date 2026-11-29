@@ -1854,10 +1854,12 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     ASSERT_TRUE(fel != entt::null);
     // A conversation that ends at once, and a stand-in for the fight it opens.
     struct ends_at_once final : games::ui::screen {
+        std::string_view name() const override { return "ends_at_once"; }
         games::ui::screen_action update(games::ui::screen_context&) override { return games::ui::screen_action::pop(); }
         void draw(games::ui::screen_context&) override {}
     };
     struct a_fight final : games::ui::screen {
+        std::string_view name() const override { return "a_fight"; }
         games::ui::screen_action update(games::ui::screen_context&) override { return games::ui::screen_action::none(); }
         void draw(games::ui::screen_context&) override {}
     };

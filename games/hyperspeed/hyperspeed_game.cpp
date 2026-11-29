@@ -467,8 +467,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("alien_menu", std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             auto fight = campaign_->make_practice(static_cast<int>(i) + 2);
             return fight ? (*self)->leave_for(ui::screen_action::replace(std::move(fight)))
                          : ui::screen_action::none();
@@ -488,8 +487,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("cluster_menu", std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
             auto chart = campaign_->begin_new_game_from(**self, i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
             return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
                          : ui::screen_action::none();
@@ -528,8 +526,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         campaign_->set_cluster_choices(std::move(clusters));
     }
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>(
-        std::move(a), words[0], std::move(items), [this, self, port_menus](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>("main_menu", std::move(a), words[0], std::move(items), [this, self, port_menus](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = port_menus ? campaign_->make_view_clusters() : make_ship_view())
                     return ui::screen_action::push(std::move(view));

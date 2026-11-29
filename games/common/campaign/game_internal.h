@@ -99,6 +99,7 @@ public:
     bool captures_mouse() const override { return inner_->captures_mouse(); }
     bool uses_escape() const override { return inner_->uses_escape(); }
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
+    std::string_view name() const override { return inner_->name(); }
 
 private:
     std::unique_ptr<ui::screen> inner_;
@@ -114,6 +115,7 @@ inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const st
 
 class handoff_screen final : public ui::screen {
 public:
+    std::string_view name() const override { return "handoff"; }
     ui::screen_action update(ui::screen_context&) override { return ui::screen_action::pop(); }
     void draw(ui::screen_context&) override {}
 };
