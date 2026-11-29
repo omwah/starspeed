@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/travel.h"
 
 #include <string>
 
@@ -158,17 +159,79 @@ TEST(game_data, prices_are_read_by_the_species_name) {
             buys += ", " + std::to_string(i);
         return R"({"species": {")" + name + R"(": {"sells": )" + sells + R"(, "buys": )" + buys + "]}}}";
     };
-    std::string sells = "[255";
+    std::string sells = "[127";
     for (int i = 1; i < 23; ++i)
         sells += ", 0";
     ASSERT_TRUE(add_game_data(data, "prices.json", file(sells + "]")));
-    EXPECT_EQ(data.prices.at("didin").sells[0], 255);
+    EXPECT_EQ(data.prices.at("didin").sells[0], 127);
     EXPECT_EQ(data.prices.at("didin").buys[22], 22);
     EXPECT_FALSE(add_game_data(data, "prices.json", file(sells + ", 0]")));
-    EXPECT_FALSE(add_game_data(data, "prices.json", file("[256" + sells.substr(4) + "]")));
+    EXPECT_FALSE(add_game_data(data, "prices.json", file("[128" + sells.substr(4) + "]")));
     EXPECT_FALSE(add_game_data(data, "prices.json", file("[]")));
     ASSERT_TRUE(add_game_data(data, "prices.json", file(sells + "]", "nobody")));
     const auto checked = check_game_data(data, combat::species_makers::shipped(), combat::stats_book::shipped());
     ASSERT_FALSE(checked);
     EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
+}
+
+TEST(game_data, what_a_mods_file_names_must_be_in_the_game) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto refused = [&](const char* file, const std::string& text, const char* said) {
+        const auto added = common::add_mod_data(data, file, text);
+        ASSERT_FALSE(added) << text;
+        EXPECT_NE(added.error().message.find(said), std::string::npos) << added.error().message;
+    };
+    const auto table = [](const std::string& ranges, const std::string& more = "") {
+        return R"({"clusters": {"1": {"meet_one_in": 4, "pick_modulus": 63, "near_from": 32, "near_radius": 60, )" +
+               more + R"("ranges": [)" + ranges + "]}}}";
+    };
+    refused("encounters.json", table(R"({"low": 0, "high": 5, "species": 25})"), "species 25");
+    refused("encounters.json", table("", R"("default_species": {"from": 1, "species": 26}, )"), "species 26");
+    refused("encounters.json", table(R"({"low": 5, "high": 5, "species": 2})"), "high");
+    refused("species.json", R"({"species": [{"number": 5, "attacks": {"9": {"what": "always"}}}]})", "cluster 9");
+    refused("species.json", R"({"species": [{"number": 5, "never_met_on_journeys": 1}]})", "never_met_on_journeys");
+    refused("species.json",
+            R"({"species": [{"number": 5, "attacks": {"1": {"what": "chance",
+                "chance": {"mask": 2, "accept": [1]}}}}]})",
+            "accept");
+}
+
+// The shipped tables and rules, at chosen points.
+TEST(game_data, the_shipped_journeys_meet_and_attack_as_expected) {
+    const auto first = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto second = common::shipped_game_data("starspeed.hyperspeed").value();
+    const auto met = [](const hooks::game_data& data, int cluster, int pick) {
+        common::encounter_world w;
+        w.cluster = cluster;
+        w.table = data.encounters_of(cluster);
+        w.never_met = [&](int species) { return data.traits(species) && data.traits(species)->never_met_on_journeys; };
+        w.lives = [](int) { return true; };
+        w.signed_treaty = [](int) { return false; };
+        int draws = 0;
+        w.random = [&] { return draws++ == 0 ? 0 : pick; };
+        return common::roll_encounter(w).species;
+    };
+    struct point { int cluster, pick, species; };
+    for (const point p : {point{1, 0, 2}, {1, 31, 7}, {2, 0, 8}, {2, 20, -1}, {2, 31, 18}})
+        EXPECT_EQ(met(first, p.cluster, p.pick), p.species) << p.cluster << " " << p.pick;
+    for (const point p : {point{2, 33, 14}, {3, 0, 9}, {3, 33, 14}, {4, 0, 8}, {4, 12, 27}, {4, 31, 29}})
+        EXPECT_EQ(met(second, p.cluster, p.pick), p.species) << p.cluster << " " << p.pick;
+
+    // A species' standing, the number drawn, whether it attacks and how many numbers it took to say.
+    struct attack { int cluster, species, standing, drawn; bool attacks; int draws; };
+    const auto check = [](const hooks::game_data& data, const attack& a) {
+        int draws = 0;
+        const bool says = common::species_attacks(
+            data.attack_rule_of(a.cluster, a.species), a.species, [&](int, unsigned) { return a.standing; },
+            [&] { ++draws; return a.drawn; });
+        EXPECT_EQ(says, a.attacks) << a.cluster << " " << a.species << " " << a.standing << " " << a.drawn;
+        EXPECT_EQ(draws, a.draws) << a.cluster << " " << a.species << " " << a.standing << " " << a.drawn;
+    };
+    for (const attack& a : {attack{1, 2, 12, 1, false, 0}, {1, 2, 13, 1, true, 1}, {1, 2, 13, 0, false, 1},
+                            {1, 3, 19, 0, true, 0}, {1, 5, 25, 0, false, 0}, {1, 4, 0, 0, true, 0},
+                            {2, 4, 0, 0, true, 1}, {2, 4, 0, 1, false, 1}, {2, 11, 0, 0, true, 0}})
+        check(first, a);
+    for (const attack& a : {attack{3, 24, 0, 1, false, 0}, {3, 24, 255, 1, true, 1}, {4, 6, 0, 0, false, 1},
+                            {4, 6, 0, 2, true, 1}, {4, 29, 18, 0, false, 0}, {4, 29, 19, 0, true, 0}})
+        check(second, a);
 }

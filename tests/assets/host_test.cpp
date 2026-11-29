@@ -223,3 +223,37 @@ TEST(game_host, the_example_data_mod_changes_journeys_prices_and_an_attack) {
         EXPECT_NE((*campaign)->price_row_of(4)->sells, program.sells);
     }
 }
+
+// The data files of a mod are read whatever its kind, and a file that cannot be read names the mod.
+TEST(game_host, reads_the_data_files_of_a_mod_of_any_kind) {
+    const auto dir = starspeed::test::find_game_dir("lightspd.exe");
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with lightspd.exe";
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto root = std::filesystem::temp_directory_path() / "starspeed_host_kind_test";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "species.json") << R"({"species": [{"number": 4, "never_met_on_journeys": true}]})";
+    for (const bool good : {true, false}) {
+        if (!good)
+            std::ofstream(root / "clusters.json") << "not json";
+        auto host = games::host::game_host::open(files);
+        ASSERT_TRUE(host) << host.error().message;
+        ext::player_mods mine;
+        mine.mods.push_back({});
+        mine.mods.back().manifest.id = "scripted";
+        mine.mods.back().manifest.kind = ext::mod_kind::lua;
+        mine.mods.back().dir = root;
+        const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);
+        ASSERT_EQ(static_cast<bool>(loaded), good) << (good ? loaded.error().message : "");
+        if (good)
+            EXPECT_TRUE((*host)->data().traits(4)->never_met_on_journeys);
+        else
+            EXPECT_NE(loaded.error().message.find("mod scripted: clusters.json"), std::string::npos)
+                << loaded.error().message;
+    }
+    std::filesystem::remove_all(root);
+}

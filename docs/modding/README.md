@@ -55,7 +55,7 @@ Each line of `sound.json` is one effect or beat callback; an op is `{"op": "..."
 
 ## Game data
 
-A data mod may give these files at its top level. Each is read over the program's, and over the mods loaded before.
+A mod (of any kind) may give these files at its top level. Each is read over the program's, and over the mods loaded before.
 A file that cannot be read, or that names something the game does not have, stops the launcher with the mod and the
 file named. Species and clusters are numbered as in `games/<game>/species.json` and `clusters.json`; mods cannot add
 one yet. Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
@@ -95,8 +95,7 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
     {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
-255 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes,
-and a saved game keeps what has changed.
+127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
 
     {"species": {"didin": {"sells": [0, ...], "buys": [0, ...]}}}
 
@@ -107,8 +106,8 @@ Both examples are for Lightspeed and are left out of a game of Hyperspeed.
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/shipped_data_test.cpp` loads it and checks the change.
 
-`mods/examples/busy-space` is a mod of game data for Lightspeed: journeys meet twice as many ships, one species
-attacks only half the time in the first cluster, and another has prices of its own.
+`mods/examples/busy-space` is a mod of game data for Lightspeed: journeys meet twice as many ships, a species that
+never attacked in the first cluster now attacks half the time, and another has prices of its own.
 
 The launcher prints `mod: <id>` for each mod it layers. Every mod found in the directory is loaded unless the
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
@@ -118,6 +117,10 @@ launcher).
 
 A saved game lists the mods that were loaded when it was made. Loading it without one of them gives a warning and
 goes on.
+
+A saved game keeps only the price rows that have changed since it was begun. The other rows are those of the mods
+loaded now, so taking a price mod away, or adding one, changes them. An imported original save (`.SAV`) holds every
+row, and its rows take the place of a mod's.
 
 ## Flight control layers
 

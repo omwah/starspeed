@@ -71,8 +71,14 @@ attack_rule read_attack_rule(const json& entry) {
         rule.chance.mask = whole(chance.at("mask"), "mask", 0, 0x7fff);
         if (!chance.at("accept").is_array())
             throw std::runtime_error("\"accept\" must be a list");
-        for (const auto& left : chance.at("accept"))
-            rule.chance.accept.push_back(whole(left, "accept", 0, rule.chance.mask));
+        for (const auto& left : chance.at("accept")) {
+            const int accepted = whole(left, "accept", 0, rule.chance.mask);
+            if ((accepted & rule.chance.mask) != accepted)
+                throw std::runtime_error("\"accept\" has " + std::to_string(accepted) +
+                                         ", which no number under the mask " + std::to_string(rule.chance.mask) +
+                                         " makes");
+            rule.chance.accept.push_back(accepted);
+        }
     }
     return rule;
 }
@@ -90,8 +96,11 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.fight = name_of(value, key);
         else if (key == "stats")
             s.stats = name_of(value, key);
-        else if (key == "never_met_on_journeys")
+        else if (key == "never_met_on_journeys") {
+            if (!value.is_boolean())
+                throw std::runtime_error("\"" + key + "\" must be true or false");
             s.never_met_on_journeys = value.get<bool>();
+        }
         else if (key == "attacks") {
             if (!value.is_object())
                 throw std::runtime_error("\"attacks\" must be an object");
@@ -161,7 +170,8 @@ trade::price_row read_price_row(const json& entry) {
             throw std::runtime_error(std::string("\"") + field + "\" must list " + std::to_string(into->size()) +
                                      " prices");
         for (std::size_t i = 0; i < into->size(); ++i)
-            (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 255));
+            // (A deal adds prices as signed bytes, as the original does: past 127 a price would count against itself.)
+            (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 127));
     }
     return row;
 }
@@ -188,6 +198,8 @@ encounter_table read_encounters(const json& entry) {
         fields_of(r, "a range", {"low", "high", "species"});
         t.ranges.push_back({whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
                             whole(r.at("species"), "species", hooks::player_species + 1, last_record_species)});
+        if (t.ranges.back().low >= t.ranges.back().high)
+            throw std::runtime_error("a range's \"high\" must be more than its \"low\"");
     }
     if (entry.contains("default_species")) {
         const auto& d = entry.at("default_species");
@@ -253,11 +265,25 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     const char* list = file == "species.json" ? "species" : "clusters";
     if (!parsed.contains(list))
         return;
+    const auto must_have_cluster = [&](const std::string& key) {
+        if (!has_cluster(cluster_key(key)))
+            throw std::runtime_error("the game has no cluster " + key);
+    };
     if (file == "encounters.json") {
-        if (parsed.at(list).is_object())
-            for (const auto& [key, value] : parsed.at(list).items())
-                if (!has_cluster(cluster_key(key)))
-                    throw std::runtime_error("the game has no cluster " + key);
+        if (!parsed.at(list).is_object())
+            return;
+        for (const auto& [key, value] : parsed.at(list).items()) {
+            must_have_cluster(key);
+            const auto table = read_encounters(value);
+            std::vector<int> met;
+            for (const auto& r : table.ranges)
+                met.push_back(r.species);
+            if (table.default_species)
+                met.push_back(table.default_species->species);
+            for (const int species : met)
+                if (!data.traits(species))
+                    throw std::runtime_error("the game has no species " + std::to_string(species));
+        }
         return;
     }
     if (!parsed.at(list).is_array())
@@ -269,6 +295,9 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
             only(entry, {"never_met_on_journeys", "attacks"});
+            if (entry.contains("attacks") && entry.at("attacks").is_object())
+                for (const auto& [key, rule] : entry.at("attacks").items())
+                    must_have_cluster(key);
         } else {
             if (!has_cluster(number))
                 throw std::runtime_error("the game has no cluster " + std::to_string(number) +

@@ -57,7 +57,7 @@ core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
     for (const std::string_view file : files) {
         const auto path = mod.dir / std::string(file);
         std::error_code error;
-        if (!std::filesystem::exists(path, error))
+        if (!std::filesystem::exists(path, error) && !error)
             continue;
         std::ifstream in(path, std::ios::binary);
         if (!in || !std::filesystem::is_regular_file(path, error))
@@ -92,12 +92,12 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     } catch (const ext::registry_error& e) {
         return core::fail(core::errc::invalid, e.what());
     }
-    // Every module has loaded. The data files of the player's data mods go over the modules', in load order.
+    // Every module has loaded. The data files of the player's mods go over the modules', in load order.
     if (!data_read_)
         return data_read_;
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)
-            if (mod.manifest.id == id && mod.manifest.kind == ext::mod_kind::data && !mod.dir.empty())
+            if (mod.manifest.id == id && !mod.dir.empty())
                 if (auto added = add_data_of(mod); !added)
                     return added;
     // The data's names must all be known by now.
