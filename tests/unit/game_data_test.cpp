@@ -145,5 +145,30 @@ TEST(game_data, a_mods_file_changes_only_what_the_game_reads_from_it) {
                 "ranges": []}}})",
             "3");
     refused("species.json", "not json", "species.json");
+    refused("prices.json", R"({"species": {"nobody": {}}})", "nobody");
     refused("species.json", R"({"species": [4]})", "object");
+}
+
+TEST(game_data, prices_are_read_by_the_species_name) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    EXPECT_TRUE(data.prices.empty()); // (the program ships none)
+    const auto file = [](const std::string& sells, const std::string& name = "didin") {
+        std::string buys = "[0";
+        for (int i = 1; i < 23; ++i)
+            buys += ", " + std::to_string(i);
+        return R"({"species": {")" + name + R"(": {"sells": )" + sells + R"(, "buys": )" + buys + "]}}}";
+    };
+    std::string sells = "[255";
+    for (int i = 1; i < 23; ++i)
+        sells += ", 0";
+    ASSERT_TRUE(add_game_data(data, "prices.json", file(sells + "]")));
+    EXPECT_EQ(data.prices.at("didin").sells[0], 255);
+    EXPECT_EQ(data.prices.at("didin").buys[22], 22);
+    EXPECT_FALSE(add_game_data(data, "prices.json", file(sells + ", 0]")));
+    EXPECT_FALSE(add_game_data(data, "prices.json", file("[256" + sells.substr(4) + "]")));
+    EXPECT_FALSE(add_game_data(data, "prices.json", file("[]")));
+    ASSERT_TRUE(add_game_data(data, "prices.json", file(sells + "]", "nobody")));
+    const auto checked = check_game_data(data, combat::species_makers::shipped(), combat::stats_book::shipped());
+    ASSERT_FALSE(checked);
+    EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
 }

@@ -255,8 +255,15 @@ public:
     /// Where what happens in the game is told of (it must outlive the campaign); without this, nowhere.
     void use_events(ext::event_bus& events) { events_ = &events; }
     /// The game's data (it must outlive the campaign); without this, what the program ships for the game.
-    void use_game_data(const hooks::game_data& data) { data_ = &data; }
+    /// Its price rows take the place of the program's; give the data before a game is started or loaded.
+    void use_game_data(const hooks::game_data& data);
     const hooks::game_data& data() const { return *data_; }
+    /// What a species charges and pays now (null: it has no row).
+    const trade::price_row* price_row_of(int species) const {
+        const int row = species - 2;
+        return row < 0 || static_cast<std::size_t>(row) >= prices_.size() ? nullptr
+                                                                           : &prices_[static_cast<std::size_t>(row)];
+    }
     /// The layers the settings choose from, which must outlive the campaign (before `set_preferences`; without
     /// this, the program's own).
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }

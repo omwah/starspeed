@@ -10,6 +10,10 @@
 /// A game's data files: `species.json`, `clusters.json` and `encounters.json`.
 namespace starspeed::games::common {
 
+/// The data file of price rows, which no module of the program ships: a species without a row in it trades at the
+/// program's prices.
+inline constexpr std::string_view prices_file = "prices.json";
+
 /// The data files each game's module ships.
 inline constexpr std::array<std::string_view, 3> shipped_game_data_files{"species.json", "clusters.json",
                                                                          "encounters.json"};

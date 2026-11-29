@@ -152,6 +152,20 @@ void fields_of(const json& object, const char* what, std::initializer_list<const
             throw std::runtime_error("the field \"" + key + "\" of " + what + " is not read");
 }
 
+trade::price_row read_price_row(const json& entry) {
+    fields_of(entry, "a species' prices", {"sells", "buys"});
+    trade::price_row row;
+    for (const auto& [field, into] : {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
+        const auto& list = entry.at(field);
+        if (!list.is_array() || list.size() != into->size())
+            throw std::runtime_error(std::string("\"") + field + "\" must list " + std::to_string(into->size()) +
+                                     " prices");
+        for (std::size_t i = 0; i < into->size(); ++i)
+            (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 255));
+    }
+    return row;
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -228,6 +242,14 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     };
     if (!parsed.is_object())
         return; // (reading it says what is wrong)
+    if (file == prices_file) {
+        if (parsed.contains("species") && parsed.at("species").is_object())
+            for (const auto& [name, row] : parsed.at("species").items())
+                if (std::none_of(data.species_list.begin(), data.species_list.end(),
+                                 [&](const hooks::species_traits& s) { return s.name == name; }))
+                    throw std::runtime_error("the game has no species '" + name + "'");
+        return;
+    }
     const char* list = file == "species.json" ? "species" : "clusters";
     if (!parsed.contains(list))
         return;
@@ -281,6 +303,12 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 throw std::runtime_error("\"clusters\" must be an object");
             for (const auto& [key, value] : parsed.at("clusters").items())
                 changed.encounters[cluster_key(key)] = read_encounters(value);
+        } else if (file == "prices.json") {
+            fields_of(parsed, "the file", {"species"});
+            if (!parsed.at("species").is_object())
+                throw std::runtime_error("\"species\" must be an object");
+            for (const auto& [name, row] : parsed.at("species").items())
+                changed.prices[name] = read_price_row(row);
         } else
             return core::fail(core::errc::invalid, std::string(file) + " is not a data file");
         data = std::move(changed);
@@ -317,6 +345,11 @@ core::result<void> check_game_data(const hooks::game_data& data, const combat::s
             if (!handler->empty())
                 return unknown("handler", *handler);
     }
+    for (const auto& [name, row] : data.prices)
+        if (std::none_of(data.species_list.begin(), data.species_list.end(),
+                         [&](const hooks::species_traits& s) { return s.name == name; }))
+            return core::fail(core::errc::invalid,
+                              "there are prices for '" + name + "', which is no species of this game");
     for (const auto& [cluster, table] : data.encounters) {
         std::vector<int> met;
         for (const auto& r : table.ranges)

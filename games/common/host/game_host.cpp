@@ -52,7 +52,9 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
 }
 
 core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
-    for (const std::string_view file : common::shipped_game_data_files) {
+    std::vector<std::string_view> files(common::shipped_game_data_files.begin(), common::shipped_game_data_files.end());
+    files.push_back(common::prices_file);
+    for (const std::string_view file : files) {
         const auto path = mod.dir / std::string(file);
         std::error_code error;
         if (!std::filesystem::exists(path, error))

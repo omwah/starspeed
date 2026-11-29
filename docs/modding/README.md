@@ -48,14 +48,67 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
+| `species.json`, `clusters.json`, `encounters.json`, `prices.json` | parts of the game's data: see [Game data](#game-data). These are added to the game's rather than replacing it |
 
 Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
 `audio::script_op` (`voice`, `seq`, `loop`, `a`, `value`, ...). `mt32.json` has the same form.
 
+## Game data
+
+A data mod may give these files at its top level. Each is read over the program's, and over the mods loaded before.
+A file that cannot be read, or that names something the game does not have, stops the launcher with the mod and the
+file named. Species and clusters are numbered as in `games/<game>/species.json` and `clusters.json`; mods cannot add
+one yet. Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
+
+**`encounters.json`**: who is met on a journey. It gives whole tables, one for each cluster it names; start from
+`games/<game>/encounters.json`.
+
+    {"clusters": {"1": {"meet_one_in": 4, "pick_modulus": 63, "near_from": 32, "near_radius": 60,
+                        "ranges": [{"low": 0, "high": 5, "species": 2}]}}}
+
+At the end of each leg of a journey a random number is drawn, and someone is met when it divides by `meet_one_in`.
+Another number from 0 to `pick_modulus` less 1 is the pick. The species is that of the last range holding the pick
+(`low` included, `high` not), or of `default_species` (`{"from": 12, "species": 27}`: picks of 12 or more) where no
+range holds it. A pick of `near_from` or more instead meets the species of the nearest system, if it is within
+`near_radius`. A species with no system left, or with a treaty with the player, is not met.
+
+**`species.json`**: of each species it names, the fields it gives.
+
+    {"species": [{"number": 5, "never_met_on_journeys": false,
+                  "attacks": {"1": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}}]}
+
+`attacks` says, by cluster, whether the species attacks when met (otherwise it passes by, and may be attacked). It is
+replaced as a whole. `what` is one of:
+
+| `what` | Attacks | Other fields |
+|---|---|---|
+| `always` | always | none |
+| `never` | never | none |
+| `chance` | when `chance` passes | `chance` |
+| `standing` | when a byte of the species' record, read from -128 to 127, passes the test, and then `chance` passes | `value`; `test` (`at_least`, the default, `above`, `equals`, `not_equals`); `offset` (the byte, 1 by default: the standing); `chance` |
+
+`chance` is `{"mask": 3, "accept": [0]}`: a random number is drawn, and passes when its bits under `mask` make one of
+the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes.
+
+**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster.
+
+    {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
+
+**`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
+255 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes,
+and a saved game keeps what has changed.
+
+    {"species": {"didin": {"sells": [0, ...], "buys": [0, ...]}}}
+
 ## Example
+
+Both examples are for Lightspeed and are left out of a game of Hyperspeed.
 
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/shipped_data_test.cpp` loads it and checks the change.
+
+`mods/examples/busy-space` is a mod of game data for Lightspeed: journeys meet twice as many ships, one species
+attacks only half the time in the first cluster, and another has prices of its own.
 
 The launcher prints `mod: <id>` for each mod it layers. Every mod found in the directory is loaded unless the
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the

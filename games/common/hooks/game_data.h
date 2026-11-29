@@ -2,9 +2,11 @@
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
 #include "games/common/hooks/ids.h"
+#include "games/common/trade/trade.h"
 #include "games/common/hooks/traits.h"
 
 #include <map>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -15,6 +17,9 @@ struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
+
+    /// The price rows the data gives, by the species' name; a species without one trades at the program's.
+    std::map<std::string, trade::price_row> prices;
 
     /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one.
     const common::attack_rule& attack_rule_of(int cluster, int species) const {

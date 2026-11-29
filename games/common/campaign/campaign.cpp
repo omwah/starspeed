@@ -783,4 +783,14 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
     });
 }
 
+void campaign::use_game_data(const hooks::game_data& data) {
+    data_ = &data;
+    for (const auto& species : data.species_list) {
+        const auto row = data.prices.find(species.name);
+        const auto at = static_cast<std::size_t>(species.number - 2);
+        if (row != data.prices.end() && at < prices_.size())
+            prices_[at] = row->second;
+    }
+}
+
 } // namespace starspeed::games::common

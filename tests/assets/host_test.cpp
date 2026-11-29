@@ -184,3 +184,42 @@ TEST(game_host, refuses_a_data_file_it_cannot_read) {
     });
     EXPECT_NE(wrong.find("species.json"), std::string::npos) << wrong;
 }
+
+// The example mod of data: a game it is for takes its tables and prices; the other leaves it out.
+TEST(game_host, the_example_data_mod_changes_journeys_prices_and_an_attack) {
+    for (const bool hyperspeed : {false, true}) {
+        const auto dir = starspeed::test::find_game_dir(hyperspeed ? "hyper.exe" : "lightspd.exe");
+        if (dir.empty())
+            continue;
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir);
+        ASSERT_TRUE(source);
+        files.mount("game", std::move(*source));
+        auto host = games::host::game_host::open(files);
+        ASSERT_TRUE(host) << host.error().message;
+        const ext::builtin_names names{
+            {"starspeed.common", "starspeed.lightspeed", "starspeed.hyperspeed"},
+            {"starspeed.common", hyperspeed ? "starspeed.hyperspeed" : "starspeed.lightspeed"}};
+        const auto mods = ext::find_player_mods(std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples",
+                                                std::vector<std::string>{"busy-space"}, {}, names);
+        ASSERT_TRUE(mods) << mods.error().message;
+        ASSERT_EQ(mods->mods.size(), hyperspeed ? 0u : 1u);
+        const auto loaded = (*host)->load_modules(games::builtin_modules(), *mods);
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        const auto& data = (*host)->data();
+        EXPECT_EQ(data.encounters_of(1)->meet_one_in, hyperspeed ? 4 : 2);
+        EXPECT_EQ(data.attack_rule_of(1, 5).what, hyperspeed ? games::common::attack_rule::kind::never
+                                                             : games::common::attack_rule::kind::chance);
+        if (hyperspeed)
+            continue;
+        const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_mod_test";
+        auto campaign = games::common::campaign::load(files, saves, (*host)->random());
+        ASSERT_TRUE(campaign) << campaign.error().message;
+        ASSERT_NE((*campaign)->price_row_of(4), nullptr);
+        const auto program = *(*campaign)->price_row_of(4);
+        (*campaign)->use_game_data(data);
+        EXPECT_EQ((*campaign)->price_row_of(4)->sells, data.prices.at("didin").sells);
+        EXPECT_EQ((*campaign)->price_row_of(4)->buys, data.prices.at("didin").buys);
+        EXPECT_NE((*campaign)->price_row_of(4)->sells, program.sells);
+    }
+}

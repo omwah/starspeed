@@ -3,3 +3,4 @@ name = "Short laser"
 version = "1.0.0"
 kind = "data"
 api = 1
+depends = ["starspeed.lightspeed"]
