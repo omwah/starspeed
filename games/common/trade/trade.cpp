@@ -150,9 +150,11 @@ int session::requested_value(category c) const {
     return total;
 }
 
+bool deal_is_fair(int offered, int requested) { return offered != 0 && requested != 0 && offered >= requested; }
+
 bool session::acceptable(category c) const {
     const int offered = offered_value(c), requested = requested_value(c);
-    return offered != 0 && requested != 0 && offered >= requested;
+    return rule_ ? rule_(offered, requested) : deal_is_fair(offered, requested);
 }
 
 deal session::accept(category c) {

@@ -20,10 +20,17 @@ public:
     }
 };
 
+class original_trade_rules final : public hooks::trade_rules {
+public:
+    trade::price_row prices(hooks::species_number, const trade::price_row& standard) const override { return standard; }
+    bool acceptable(int offered, int requested) const override { return trade::deal_is_fair(offered, requested); }
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context) {
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
+    context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
 }
 
 std::shared_ptr<ext::registry> default_rules() {

@@ -5,7 +5,9 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::trade {
@@ -85,12 +87,16 @@ struct deal {
     bool refilled_fuel = false; ///< fuel was among the items received
 };
 
+/// The original's test of a deal: neither side empty, and the offer worth at least what is asked for.
+bool deal_is_fair(int offered, int requested);
+/// A test of a deal by the totals of its two sides.
+using deal_rule = std::function<bool(int offered, int requested)>;
+
 /// One visit to a species' trading table.
 ///
 /// The player puts items on the table one unit at a time: `offer` for their own, `request` for the
 /// species'. Each offered unit adds what the species pays for it, each requested unit what the species
-/// charges. A deal is acceptable when the offer is worth at least what is requested and neither
-/// side is empty. Components and resources are separate deals with separate tables. Nothing
+/// charges. A deal is acceptable by `deal_is_fair` (or the rule the table is given). Components and resources are separate deals with separate tables. Nothing
 /// changes in the player's holdings until a deal is accepted.
 class session {
 public:
@@ -114,6 +120,8 @@ public:
 
     const std::vector<int>& offered(category c) const { return table(c).offered; }
     const std::vector<int>& requested(category c) const { return table(c).requested; }
+    /// What decides whether a deal is acceptable, in place of `deal_is_fair`.
+    void set_rule(deal_rule rule) { rule_ = std::move(rule); }
     int offered_value(category c) const;
     int requested_value(category c) const;
     bool acceptable(category c) const;
@@ -138,6 +146,7 @@ private:
     holdings player_;
     int fuel_;
     side components_, resources_;
+    deal_rule rule_;
 };
 
 } // namespace starspeed::games::trade

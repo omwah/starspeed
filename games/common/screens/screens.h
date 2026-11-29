@@ -795,6 +795,8 @@ public:
     void draw(screen_context& ctx) override;
 
     const trade::session& session() const { return session_; }
+    /// What decides whether a deal is made, in place of the original's test.
+    void set_deal_rule(trade::deal_rule rule) { session_.set_rule(std::move(rule)); }
 
 private:
     std::vector<int> left_items() const;

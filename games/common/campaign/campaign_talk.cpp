@@ -552,7 +552,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
         return nullptr;
-    const auto prices = trade::with_special_prices(prices_[static_cast<std::size_t>(row)], special);
+    const auto prices = trade::with_special_prices(
+        trade_service().prices(species, prices_[static_cast<std::size_t>(row)]), special);
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
@@ -569,6 +570,9 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         ++vars["trade.deals"];
         hold_into_spares();
     };
+    const trade::deal_rule judge = [this](int offered, int requested) {
+        return trade_service().acceptable(offered, requested);
+    };
     // The original's page when the program has it; otherwise the slice's own.
     if (trade_ui_) {
         if (!trade_page_)
@@ -583,7 +587,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
             for (std::size_t i = 0; i < prices_.size(); ++i) {
                 const auto at = vars.find(species_field(static_cast<int>(i) + 2, values_known));
                 if (at != vars.end() && at->second != 0)
-                    out.push_back({static_cast<int>(i), screens::species_name(strings_, static_cast<int>(i) + 2), prices_[i]});
+                    out.push_back({static_cast<int>(i), screens::species_name(strings_, static_cast<int>(i) + 2),
+                                   trade_service().prices(static_cast<int>(i) + 2, prices_[i])});
             }
             return out;
         };
@@ -593,12 +598,16 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
                 hold_into_spares();
                 return make_engine_room(player_ship_, [this] { spares_into_hold(); });
             };
-        return std::make_unique<screens::original_trade_screen>(
+        auto page = std::make_unique<screens::original_trade_screen>(
             trade_page_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal,
             known, row, engine);
+        page->set_deal_rule(judge);
+        return page;
     }
-    return std::make_unique<screens::trade_screen>(
+    auto table = std::make_unique<screens::trade_screen>(
         strings_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal);
+    table->set_deal_rule(judge);
+    return table;
 }
 
 std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& ship,

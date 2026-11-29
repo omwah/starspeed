@@ -199,3 +199,19 @@ TEST(trade_session, a_price_is_a_signed_byte_in_the_totals) {
     EXPECT_EQ(s.offer(1), status::ok);
     EXPECT_EQ(s.offered_value(category::components), -7);
 }
+
+TEST(trade_session, takes_another_test_of_a_deal) {
+    EXPECT_TRUE(deal_is_fair(3, 3));
+    EXPECT_FALSE(deal_is_fair(2, 3));
+    EXPECT_FALSE(deal_is_fair(0, 0));
+    EXPECT_FALSE(deal_is_fair(3, 0));
+    session s(make_row(), make_holdings(), 120);
+    EXPECT_FALSE(s.acceptable(category::components));
+    int asked = 0;
+    s.set_rule([&](int offered, int requested) {
+        ++asked;
+        return offered == 0 && requested == 0;
+    });
+    EXPECT_TRUE(s.acceptable(category::components));
+    EXPECT_EQ(asked, 1);
+}
