@@ -19,6 +19,10 @@ inline constexpr std::array<std::string_view, 3> shipped_game_data_files{"specie
 /// nothing, on a name that is no data file, text that is not of the file's form, or a field that is not read.
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
 
+/// The same for a file out of a player's mod, which may change only what the game reads from it so far, for the
+/// species and clusters the game has.
+core::result<void> add_mod_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
+
 /// The text of a data file the program ships for a game's module (empty: it ships none).
 std::string_view shipped_game_data_file(std::string_view module_id, std::string_view file);
 

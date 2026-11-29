@@ -3,6 +3,11 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <system_error>
+
 namespace starspeed::games::host {
 
 namespace {
@@ -46,6 +51,23 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
     return std::unique_ptr<game_host>(new game_host(files, std::move(*detected)));
 }
 
+core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
+    for (const std::string_view file : common::shipped_game_data_files) {
+        const auto path = mod.dir / std::string(file);
+        std::error_code error;
+        if (!std::filesystem::exists(path, error))
+            continue;
+        std::ifstream in(path, std::ios::binary);
+        if (!in || !std::filesystem::is_regular_file(path, error))
+            return core::fail(core::errc::invalid,
+                              "mod " + mod.manifest.id + ": " + std::string(file) + " cannot be read");
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (auto added = common::add_mod_data(data_, file, text); !added)
+            return core::fail(added.error().code, "mod " + mod.manifest.id + ": " + added.error().message);
+    }
+    return {};
+}
+
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](ext::context& context) {
@@ -68,9 +90,15 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     } catch (const ext::registry_error& e) {
         return core::fail(core::errc::invalid, e.what());
     }
-    // Every module has loaded: the data's names must all be known by now.
+    // Every module has loaded. The data files of the player's data mods go over the modules', in load order.
     if (!data_read_)
         return data_read_;
+    for (const auto& id : loader_.player_loaded())
+        for (const auto& mod : mods.mods)
+            if (mod.manifest.id == id && mod.manifest.kind == ext::mod_kind::data && !mod.dir.empty())
+                if (auto added = add_data_of(mod); !added)
+                    return added;
+    // The data's names must all be known by now.
     if (auto checked = common::check_game_data(data_, *species_makers_, combat::stats_book::shipped()); !checked)
         return checked;
     for (const auto& id : loader_.player_loaded())

@@ -112,3 +112,38 @@ TEST(game_data, attack_rules_are_read_and_checked) {
           R"({"what": "chance", "chance": {"mask": 1}})"})
         EXPECT_FALSE(add_game_data(data, "clusters.json", cluster(bad))) << bad;
 }
+
+TEST(game_data, a_later_entry_changes_only_the_fields_it_gives) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto before = *data.traits(4);
+    ASSERT_TRUE(add_game_data(data, "species.json", R"({"species": [{"number": 4, "never_met_on_journeys": true}]})"));
+    EXPECT_TRUE(data.traits(4)->never_met_on_journeys);
+    EXPECT_EQ(data.traits(4)->name, before.name);
+    EXPECT_EQ(data.traits(4)->fight, before.fight);
+    ASSERT_TRUE(add_game_data(data, "species.json",
+                              R"({"species": [{"number": 2, "attacks": {"2": {"what": "never"}}}]})"));
+    EXPECT_EQ(data.attack_rule_of(2, 2).what, common::attack_rule::kind::never);
+    EXPECT_TRUE(data.traits(2)->attacks.size() == 1u); // (the table of attacks is one field)
+}
+
+TEST(game_data, a_mods_file_changes_only_what_the_game_reads_from_it) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    ASSERT_TRUE(common::add_mod_data(data, "species.json",
+                                     R"({"species": [{"number": 4, "attacks": {"1": {"what": "never"}}}]})"));
+    ASSERT_TRUE(common::add_mod_data(data, "clusters.json",
+                                     R"({"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]})"));
+    const auto refused = [&](const char* file, const char* text, const char* said) {
+        const auto added = common::add_mod_data(data, file, text);
+        ASSERT_FALSE(added) << text;
+        EXPECT_NE(added.error().message.find(said), std::string::npos) << added.error().message;
+    };
+    refused("species.json", R"({"species": [{"number": 4, "fight": "fel"}]})", "fight");
+    refused("species.json", R"({"species": [{"number": 25, "name": "new"}]})", "25");
+    refused("clusters.json", R"({"clusters": [{"number": 3}]})", "3");
+    refused("encounters.json",
+            R"({"clusters": {"3": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+                "ranges": []}}})",
+            "3");
+    refused("species.json", "not json", "species.json");
+    refused("species.json", R"({"species": [4]})", "object");
+}

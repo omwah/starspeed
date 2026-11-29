@@ -50,8 +50,8 @@ struct encounter_world {
     int* forced = nullptr;
 };
 
-/// Whether a leg of the journey meets anyone (one in four times), and whom: a species picked by a
-/// table of the cluster, or the nearest base's species when the ship is near it.
+/// Whether a leg of the journey meets anyone, and whom, by the cluster's table (`world.table`): a species the table
+/// picks, or the nearest base's species when the ship is near it.
 encounter roll_encounter(const encounter_world& world);
 
 /// Whether a species met attacks (and so pulls the ship out of the drive) or only offers the ship the chance to

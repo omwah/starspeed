@@ -69,6 +69,7 @@ public:
 
 private:
     game_host(const vfs::vfs& files, import::detection detected) : files_(files), detected_(std::move(detected)) {}
+    core::result<void> add_data_of(const ext::found_mod& mod);
 
     const vfs::vfs& files_;
     import::detection detected_;

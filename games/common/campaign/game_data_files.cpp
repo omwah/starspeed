@@ -77,11 +77,11 @@ attack_rule read_attack_rule(const json& entry) {
     return rule;
 }
 
-hooks::species_traits read_species(const json& entry) {
-    hooks::species_traits s;
+/// Reads the fields an entry gives into `s`; the others stay as they are.
+void read_species(const json& entry, hooks::species_traits& s) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
-            s.number = value.get<int>();
+            s.number = whole(value, key, 0, 1000000);
         else if (key == "name")
             s.name = name_of(value, key);
         else if (key == "clusters")
@@ -95,6 +95,7 @@ hooks::species_traits read_species(const json& entry) {
         else if (key == "attacks") {
             if (!value.is_object())
                 throw std::runtime_error("\"attacks\" must be an object");
+            s.attacks.clear();
             for (const auto& [cluster, rule] : value.items())
                 s.attacks[cluster_key(cluster)] = read_attack_rule(rule);
         }
@@ -115,15 +116,12 @@ hooks::species_traits read_species(const json& entry) {
         throw std::runtime_error("a species needs a \"number\" from 2 and a \"name\"");
     if (s.number > last_record_species) // (the world's variables hold no record for it)
         throw std::runtime_error("no species can have a number past " + std::to_string(last_record_species));
-    return s;
 }
 
-hooks::cluster_data read_cluster(const json& entry) {
-    hooks::cluster_data c;
-    c.number = 0;
+void read_cluster(const json& entry, hooks::cluster_data& c) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
-            c.number = value.get<int>();
+            c.number = whole(value, key, 0, 1000000);
         else if (key == "unlisted_attacks")
             c.unlisted_attacks = read_attack_rule(value);
         else
@@ -131,7 +129,6 @@ hooks::cluster_data read_cluster(const json& entry) {
     }
     if (c.number < 1)
         throw std::runtime_error("a cluster needs a \"number\" from 1");
-    return c;
 }
 
 int whole(const json& value, const std::string& field, int least, int most) {
@@ -187,23 +184,88 @@ encounter_table read_encounters(const json& entry) {
     return t;
 }
 
-/// Puts each entry of the file's list into `into`, in place of one with its number, and keeps them in order.
+/// The number an entry of a list goes by (0 if it gives none; reading the entry then refuses it).
+int number_of(const json& entry) {
+    if (!entry.is_object())
+        throw std::runtime_error("an entry of a list must be an object");
+    return entry.contains("number") ? whole(entry.at("number"), "number", 0, 1000000) : 0;
+}
+
+/// Reads each entry of the file's list over the one in `into` with its number, if there is one, and keeps them in
+/// order.
 template <class T, class Read>
 void merge(std::vector<T>& into, const json& file, const char* list, Read read) {
     if (!file.is_object() || file.size() != 1 || !file.contains(list) || !file.at(list).is_array())
         throw std::runtime_error(std::string("the file must hold one list, \"") + list + "\"");
     for (const auto& entry : file.at(list)) {
-        T item = read(entry);
-        const auto at = std::lower_bound(into.begin(), into.end(), item.number,
-                                         [](const T& t, int number) { return t.number < number; });
-        if (at != into.end() && at->number == item.number)
+        const int number = number_of(entry);
+        const auto at = std::lower_bound(into.begin(), into.end(), number,
+                                         [](const T& t, int n) { return t.number < n; });
+        const bool there = at != into.end() && at->number == number;
+        T item{};
+        if (there)
+            item = *at;
+        else
+            item.number = 0;
+        read(entry, item);
+        if (there)
             *at = std::move(item);
         else
             into.insert(at, std::move(item));
     }
 }
 
+/// A mod's entry may give only what the game reads from it so far, and only for what the game has.
+void check_mod_entries(const hooks::game_data& data, std::string_view file, const json& parsed) {
+    const auto only = [](const json& entry, std::initializer_list<const char*> fields) {
+        for (const auto& [key, value] : entry.items())
+            if (key != "number" && std::find(fields.begin(), fields.end(), key) == fields.end())
+                throw std::runtime_error("a mod cannot change the field \"" + key + "\" yet");
+    };
+    const auto has_cluster = [&](int number) {
+        return std::any_of(data.clusters.begin(), data.clusters.end(),
+                           [&](const hooks::cluster_data& c) { return c.number == number; });
+    };
+    if (!parsed.is_object())
+        return; // (reading it says what is wrong)
+    const char* list = file == "species.json" ? "species" : "clusters";
+    if (!parsed.contains(list))
+        return;
+    if (file == "encounters.json") {
+        if (parsed.at(list).is_object())
+            for (const auto& [key, value] : parsed.at(list).items())
+                if (!has_cluster(cluster_key(key)))
+                    throw std::runtime_error("the game has no cluster " + key);
+        return;
+    }
+    if (!parsed.at(list).is_array())
+        return;
+    for (const auto& entry : parsed.at(list)) {
+        const int number = number_of(entry);
+        if (file == "species.json") {
+            if (!data.traits(number))
+                throw std::runtime_error("the game has no species " + std::to_string(number) +
+                                         ", and a mod cannot add one yet");
+            only(entry, {"never_met_on_journeys", "attacks"});
+        } else {
+            if (!has_cluster(number))
+                throw std::runtime_error("the game has no cluster " + std::to_string(number) +
+                                         ", and a mod cannot add one yet");
+            only(entry, {"unlisted_attacks"});
+        }
+    }
+}
+
 } // namespace
+
+core::result<void> add_mod_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
+    try {
+        check_mod_entries(data, file, json::parse(json_text));
+    } catch (const std::exception& e) {
+        return core::fail(core::errc::invalid, std::string(file) + ": " + e.what());
+    }
+    return add_game_data(data, file, json_text);
+}
 
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
     try {
