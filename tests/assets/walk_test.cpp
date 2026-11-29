@@ -7,7 +7,8 @@
 // STARSPEED_WALKS sets how many walks each start gets, STARSPEED_WALK_SEED which one comes first.
 // STARSPEED_WALK_SAVES lists saved games to walk from as well (separated as STARSPEED_DATA's directories are);
 // each game takes the ones it can load. STARSPEED_WALK_DUMP names a directory for each walk's record: the screens
-// in order with their ticks, where the random stream ended, and the game as saved at the end.
+// in order with their ticks, fingerprints of the picture now and then, where the random stream ended, and the game
+// as saved at the end.
 // STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
 #include "games/common/campaign/campaign.h"
 #include "games/common/preferences.h"
@@ -26,6 +27,7 @@
 #include <memory>
 #include <random>
 #include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -67,9 +69,25 @@ void pointer(games::session& session, int x, int y) {
     session.feed({input::input_event::kind::pointer, "", false, x, y});
 }
 
+/// What a picture on show looked like: a fingerprint of its pixels and colours.
+std::uint64_t fingerprint(const content::image& shown) {
+    std::uint64_t hash = 0xcbf29ce484222325ull; // (FNV-1a)
+    const auto add = [&hash](std::uint8_t byte) { hash = (hash ^ byte) * 0x100000001b3ull; };
+    for (const auto byte : shown.pixels)
+        add(byte);
+    if (shown.pal)
+        for (const auto& colour : shown.pal->colors)
+            add(colour.r), add(colour.g), add(colour.b);
+    return hash;
+}
+
+constexpr int ticks_a_picture = 50;
+
+/// @param pictures one line for a picture in every `ticks_a_picture` ticks: when, its fingerprint, the screen
 /// @param probe_first whether the walk begins by sending the probe and waiting for what answers
 /// @param ticks how many ticks the walk ran
-void walk(games::session& session, std::uint32_t seed, bool probe_first, std::vector<transition>& seen, int& ticks) {
+void walk(games::session& session, std::uint32_t seed, bool probe_first, std::vector<transition>& seen,
+          std::vector<std::string>& pictures, int& ticks) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     std::vector<std::pair<int, std::string>> held;    // (when each is let go)
@@ -154,7 +172,12 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first, std::ve
             it = clicked.erase(it);
         }
         ASSERT_TRUE(session.tick()) << "seed " << seed << ", tick " << t << ": the game ended unasked";
-        (void)session.draw();
+        const auto& shown = session.draw();
+        if (t % ticks_a_picture == 0) {
+            std::ostringstream line;
+            line << t << ' ' << std::hex << fingerprint(shown) << ' ' << session.screens().top()->name();
+            pictures.push_back(line.str());
+        }
         const auto* now = dynamic_cast<const games::screens::combat_screen*>(session.screens().top());
         if (now && now == cockpit && was_coming_in && !now->coming_in())
             ASSERT_EQ(now->world().objects[0].speed, now->throttle())
@@ -201,11 +224,13 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
 }
 
 void dump(const fs::path& to, const std::string& name, started& game, const std::vector<transition>& transitions,
-          int ticks) {
+          const std::vector<std::string>& pictures, int ticks) {
     fs::create_directories(to);
     std::ofstream out(to / (name + ".txt"));
     for (const auto& t : transitions)
         out << t.tick << ' ' << t.name << '\n';
+    for (const auto& line : pictures)
+        out << "picture " << line << '\n';
     out << "ticks " << ticks + 1 << '\n';
     out << "random " << game.engine->chance().state() << '\n';
     const auto saved = game.engine->save_to(to / (name + ".json"));
@@ -267,12 +292,14 @@ void walks(const char* marker, bool hyperspeed) {
             }
             SCOPED_TRACE(label);
             std::vector<transition> transitions;
+            std::vector<std::string> pictures;
             int ticks = 0;
-            walk(*game.session, seed, from != menu && from != ending && n % 2 == 0, transitions, ticks);
+            walk(*game.session, seed, from != menu && from != ending && n % 2 == 0, transitions,
+                 pictures, ticks);
             for (const auto& t : transitions)
                 seen.insert(t.name);
             if (dump_to && !::testing::Test::HasFailure())
-                dump(dump_to, label + "_" + std::to_string(seed), game, transitions, ticks);
+                dump(dump_to, label + "_" + std::to_string(seed), game, transitions, pictures, ticks);
         }
     }
     std::string all;
