@@ -102,7 +102,7 @@ private:
 /// One system: its owner, what is in orbit, and what the player can do there.
 class system_screen final : public screen {
 public:
-    std::string_view name() const override { return "system_page"; }
+    std::string_view name() const override { return "system_view"; }
     /// Makes the conversation screen for a species, or null if that species has nobody to talk to yet.
     using talk_factory = std::function<std::unique_ptr<screen>(int species)>;
     /// Makes the trading screen for a species, or null if that species does not trade.

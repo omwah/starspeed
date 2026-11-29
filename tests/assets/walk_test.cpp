@@ -1,9 +1,14 @@
-// Random walks through each game: keys at random from the first menu on, and a few things that must hold
-// wherever they lead. They say nothing about what the original does, only that the screens hang together:
+// Random walks through each game: keys, pointer movements and clicks at random from the first menu on (and from
+// saved games, if any are given), and a few things that must hold wherever they lead. They say nothing about what the original does, only that the screens hang together:
 //   - the game does not end unasked (no walk can answer the question that ends it);
 //   - no screen but the cockpit holds a walk for ever: it is left by the keys that leave;
 //   - when the way into a system gives the ship back, its speed is what the throttle is set to.
-// STARSPEED_WALKS sets how many walks each game gets, STARSPEED_WALK_SEED which one comes first.
+// A walk also starts from each game's ending, and every other walk from a save begins by sending the probe.
+// STARSPEED_WALKS sets how many walks each start gets, STARSPEED_WALK_SEED which one comes first.
+// STARSPEED_WALK_SAVES lists saved games to walk from as well (separated as STARSPEED_DATA's directories are);
+// each game takes the ones it can load. STARSPEED_WALK_DUMP names a directory for each walk's record: the screens
+// in order with their ticks, where the random stream ended, and the game as saved at the end.
+// STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
 #include "games/common/campaign/campaign.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
@@ -12,9 +17,11 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <random>
 #include <set>
@@ -38,7 +45,8 @@ int from_env(const char* name, int otherwise) {
 // The keys a walk presses. (No Y: it is what answers the question about ending the game.)
 const std::vector<std::string> keys{
     "return", "return", "return", "escape", "escape", "up",     "down",   "left",   "right",  "space",  "tab",
-    ".",      ",",      "a",      "b",      "c",      "e",      "f",      "m",      "n",      "n",      "p",
+    ".",      ",",      "a",      "b",      "c",      "e",      "f",      "h",      "i",      "m",      "n",
+    "n",      "p",      "p",      "x",      "=",      "_",
     "r",      "s",      "t",      "v",      "z",      "1",      "2",      "3",      "4",      "5",      "backspace",
     "keypad_plus",      "keypad_minus"};
 const std::vector<std::string> with_alt{"s", "g", "l", "v"};
@@ -54,15 +62,33 @@ struct transition {
     std::string name;
 };
 
-void walk(games::session& session, std::uint32_t seed, std::vector<transition>& seen) {
+void pointer(games::session& session, int x, int y) {
+    session.feed({input::input_event::kind::pointer, "", false, x, y});
+}
+
+/// @param probe_first whether the walk begins by sending the probe and waiting for what answers
+/// @param ticks how many ticks the walk ran
+void walk(games::session& session, std::uint32_t seed, bool probe_first, std::vector<transition>& seen, int& ticks) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
-    std::vector<std::pair<int, std::string>> held; // (when each is let go)
+    std::vector<std::pair<int, std::string>> held;    // (when each is let go)
+    std::vector<std::pair<int, std::string>> clicked; // (the mouse's buttons, likewise)
+    int x = 160, y = 100;
+    int quiet_until = 0; // (a walk now and then waits: a probe or a journey takes its time)
+    if (probe_first) {
+        constexpr int cockpit_settles = 200, probe_answers = 1500;
+        for (int t = 0; t < cockpit_settles; ++t)
+            ASSERT_TRUE(session.tick());
+        button(session, "p", true);
+        held.emplace_back(2, "p");
+        quiet_until = probe_answers;
+    }
     std::uint64_t serial = 0;
     int since = 0;
     const games::screens::combat_screen* cockpit = nullptr;
     bool was_coming_in = false;
     for (int t = 0; t < walk_ticks; ++t) {
+        ticks = t;
         for (auto it = held.begin(); it != held.end();) {
             if (it->first > t) {
                 ++it;
@@ -88,6 +114,9 @@ void walk(games::session& session, std::uint32_t seed, std::vector<transition>& 
                 button(session, key, true);
                 held.emplace_back(t + 2, key);
             }
+        } else if (t < quiet_until) {
+        } else if (below(1500) == 0) {
+            quiet_until = t + 300 + static_cast<int>(below(1500));
         } else if (below(12) == 0) {
             // A key, now and then held a while, now and then with a modifier.
             const int length = below(8) == 0 ? 20 + static_cast<int>(below(200)) : 1 + static_cast<int>(below(3));
@@ -102,6 +131,26 @@ void walk(games::session& session, std::uint32_t seed, std::vector<transition>& 
             }
             button(session, key, true);
             held.emplace_back(t + length, key);
+        } else if (below(40) == 0) {
+            // The pointer, moved a little or to anywhere in the picture.
+            if (below(2) == 0)
+                x = static_cast<int>(below(320)), y = static_cast<int>(below(200));
+            else
+                x = std::clamp(x + static_cast<int>(below(65)) - 32, 0, 319),
+                y = std::clamp(y + static_cast<int>(below(65)) - 32, 0, 199);
+            pointer(session, x, y);
+        } else if (below(60) == 0) {
+            const std::string click = below(4) == 0 ? "mouse:right" : "mouse:left";
+            session.feed({input::input_event::kind::button, click, true, 0, 0});
+            clicked.emplace_back(t + 1 + static_cast<int>(below(4)), click);
+        }
+        for (auto it = clicked.begin(); it != clicked.end();) {
+            if (it->first > t) {
+                ++it;
+                continue;
+            }
+            session.feed({input::input_event::kind::button, it->second, false, 0, 0});
+            it = clicked.erase(it);
         }
         ASSERT_TRUE(session.tick()) << "seed " << seed << ", tick " << t << ": the game ended unasked";
         (void)session.draw();
@@ -114,6 +163,49 @@ void walk(games::session& session, std::uint32_t seed, std::vector<transition>& 
     }
 }
 
+/// A game loaded afresh, with the screens it starts with. With a save, the saved cockpit is on top of them.
+struct started {
+    std::unique_ptr<games::hyperspeed::hyperspeed_game> second;
+    std::unique_ptr<games::common::campaign> first;
+    std::unique_ptr<games::session> session;
+    games::common::campaign* engine = nullptr;
+};
+
+void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_dir, std::uint32_t seed) {
+    if (hyperspeed) {
+        auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+        ASSERT_TRUE(game) << game.error().message;
+        out.second = std::move(*game);
+        out.engine = out.second->engine();
+        out.engine->seed_random(seed);
+        out.session = std::make_unique<games::session>(out.second->font(), games::ui::default_bindings());
+        out.session->screens().push(out.second->make_title_screen());
+        if (auto menu = out.second->make_options_menu())
+            out.session->screens().push(std::move(menu));
+    } else {
+        auto game = games::common::campaign::load(files, save_dir);
+        ASSERT_TRUE(game) << game.error().message;
+        out.first = std::move(*game);
+        out.engine = out.first.get();
+        out.engine->seed_random(seed);
+        out.session = std::make_unique<games::session>(out.first->font(), games::ui::default_bindings());
+        out.session->screens().push(out.first->make_title_screen());
+    }
+}
+
+void dump(const fs::path& to, const std::string& name, started& game, const std::vector<transition>& transitions,
+          int ticks) {
+    fs::create_directories(to);
+    std::ofstream out(to / (name + ".txt"));
+    for (const auto& t : transitions)
+        out << t.tick << ' ' << t.name << '\n';
+    out << "ticks " << ticks + 1 << '\n';
+    out << "random " << game.engine->chance().state() << '\n';
+    const auto saved = game.engine->save_to(to / (name + ".json"));
+    out << "save " << (saved ? "written" : saved.error().message) << '\n';
+    EXPECT_TRUE(out) << "cannot write " << (to / name).string() << ".txt";
+}
+
 void walks(const char* marker, bool hyperspeed) {
     const auto dir = starspeed::test::find_game_dir(marker);
     if (dir.empty())
@@ -122,38 +214,65 @@ void walks(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_walk_") + (hyperspeed ? "2" : "1"));
+    const std::string game_name = hyperspeed ? "2" : "1";
+    const auto saves = fs::temp_directory_path() / ("starspeed_walk_" + game_name);
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 12);
-    std::set<std::string> seen;
-    for (int n = 0; n < count && !::testing::Test::HasFailure(); ++n) {
-        std::vector<transition> transitions;
-        const auto seed = static_cast<std::uint32_t>(first + n);
+    const char* list = std::getenv("STARSPEED_WALK_SAVES");
+    const char* dump_to = std::getenv("STARSPEED_WALK_DUMP");
+    const bool log = std::getenv("STARSPEED_WALK_LOG") != nullptr;
+
+    // Where the walks start: the first menu, the ending, and each listed save this game can load.
+    const fs::path menu, ending = "ending";
+    std::vector<fs::path> starts{menu, ending};
+    const auto listed = starspeed::test::split_data_list(list ? list : "");
+    for (const auto& file : listed) {
+        ASSERT_TRUE(fs::is_regular_file(file)) << "no saved game at " << file.string();
         fs::remove_all(saves);
-        if (hyperspeed) {
-            auto game = games::hyperspeed::hyperspeed_game::load(files, saves);
-            ASSERT_TRUE(game) << game.error().message;
-            (*game)->engine()->seed_random(seed);
-            games::session session((*game)->font(), games::ui::default_bindings());
-            session.screens().push((*game)->make_title_screen());
-            if (auto menu = (*game)->make_options_menu())
-                session.screens().push(std::move(menu));
-            walk(session, seed, transitions);
-        } else {
-            auto game = games::common::campaign::load(files, saves);
-            ASSERT_TRUE(game) << game.error().message;
-            (*game)->seed_random(seed);
-            games::session session((*game)->font(), games::ui::default_bindings());
-            session.screens().push((*game)->make_title_screen());
-            walk(session, seed, transitions);
+        started game;
+        ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 1));
+        if (const auto loaded = game.engine->load_from(file))
+            starts.push_back(file);
+        else if (log)
+            std::printf("not for this game: %s (%s)\n", file.string().c_str(), loaded.error().message.c_str());
+    }
+    EXPECT_TRUE(listed.empty() || starts.size() > 2) << "this game could load none of STARSPEED_WALK_SAVES";
+
+    std::set<std::string> seen;
+    for (const auto& from : starts) {
+        for (int n = 0; n < count && !::testing::Test::HasFailure(); ++n) {
+            const auto seed = static_cast<std::uint32_t>(first + n);
+            fs::remove_all(saves);
+            started game;
+            ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, seed));
+            // (A save's file name, with the folder it is in: two folders may use the same names.)
+            std::string label = "game" + game_name;
+            if (from == ending) {
+                auto screen = game.engine->make_ending();
+                ASSERT_TRUE(screen) << "no ending";
+                game.session->screens().push(std::move(screen));
+                label += "_ending";
+            } else if (from != menu) {
+                auto cockpit = game.engine->load_from(from);
+                ASSERT_TRUE(cockpit) << from.string() << ": " << cockpit.error().message;
+                game.session->screens().push(std::move(*cockpit));
+                game.engine->seed_random(seed);
+                label += "_" + from.parent_path().filename().string() + "_" + from.stem().string();
+            }
+            SCOPED_TRACE(label);
+            std::vector<transition> transitions;
+            int ticks = 0;
+            walk(*game.session, seed, from != menu && from != ending && n % 2 == 0, transitions, ticks);
+            for (const auto& t : transitions)
+                seen.insert(t.name);
+            if (dump_to && !::testing::Test::HasFailure())
+                dump(dump_to, label + "_" + std::to_string(seed), game, transitions, ticks);
         }
-        for (const auto& t : transitions)
-            seen.insert(t.name);
     }
     std::string all;
     for (const auto& name : seen)
         all += " " + name;
     ::testing::Test::RecordProperty("screens", all);
-    if (std::getenv("STARSPEED_WALK_LOG"))
+    if (log)
         std::printf("%zu kinds of screen:%s\n", seen.size(), all.c_str());
 }
 
