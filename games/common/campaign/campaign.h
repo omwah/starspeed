@@ -26,6 +26,7 @@
 #include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/campaign/default_rules.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -245,6 +246,9 @@ public:
 
     /// The control layer of the cockpits made from now on (empty: the original's).
     void set_flight_controls(controls::flight_controls_factory make) { flight_controls_ = std::move(make); }
+    /// Where the campaign's rules are asked for (it must outlive the campaign and hold every one of them); without
+    /// this, the program's own.
+    void use_services(ext::registry& services) { services_ = &services; }
     /// The layers the settings choose from, which must outlive the campaign (before `set_preferences`; without
     /// this, the program's own).
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
@@ -270,6 +274,7 @@ private:
     ending_state ending_state_of_world() const;
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
+    hooks::travel_rules& travel_service() const { return *ext::service_ref<hooks::travel_rules>(*services_); }
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
@@ -469,6 +474,8 @@ private:
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
     core::shared_rng rng_; ///< the game's one stream of random numbers: every screen is given it
+    std::shared_ptr<ext::registry> own_services_ = default_rules();
+    ext::registry* services_ = own_services_.get(); ///< where the rules are asked for
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
     founded_system founded_;           ///< what event 5 makes of the first system
     std::string didin_colony_name_; ///< what the Didin call the colony they settle

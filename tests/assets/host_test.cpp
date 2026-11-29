@@ -48,6 +48,31 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->player_mod_records()[0].id, "mine");
     EXPECT_EQ((*host)->player_mod_records()[0].version, "1.2.0");
     EXPECT_EQ((*host)->random().state(), 99u);
+    EXPECT_EQ((*host)->services().chain<games::hooks::travel_rules>(), std::vector<std::string>{"starspeed.common"});
+    // A decorator over the common rules: what it does not override is the original's answer.
+    class counting_drive final : public games::hooks::travel_rules_forward {
+    public:
+        counting_drive(std::unique_ptr<games::hooks::travel_rules> next, int& asked)
+            : travel_rules_forward(std::move(next)), asked_(asked) {}
+        std::vector<int> legs(int distance) const override {
+            ++asked_;
+            return travel_rules_forward::legs(distance);
+        }
+
+    private:
+        int& asked_;
+    };
+    int asked = 0;
+    (*host)->services().decorate<games::hooks::travel_rules>(
+        "test", [&](std::unique_ptr<games::hooks::travel_rules> next) -> std::unique_ptr<games::hooks::travel_rules> {
+            return std::make_unique<counting_drive>(std::move(next), asked);
+        });
+    EXPECT_EQ((*host)->services().chain<games::hooks::travel_rules>(),
+              (std::vector<std::string>{"starspeed.common", "test"}));
+    const games::hooks::travel_rules& rules = *ext::service_ref<games::hooks::travel_rules>((*host)->services());
+    EXPECT_EQ(rules.legs(120), games::common::journey_legs(120));
+    EXPECT_EQ(rules.fuel_for(50, 6), games::common::spindrive_fuel(50, 6));
+    EXPECT_EQ(asked, 1);
     const auto layers = (*host)->flight_layers().layers();
     ASSERT_EQ(layers.size(), 2u);
     EXPECT_EQ(layers[0].name, "original");

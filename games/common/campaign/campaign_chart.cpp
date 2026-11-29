@@ -235,7 +235,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {
-        return spindrive_fuel(journey_distance(to), instruments().ship->working_in_fourth_group());
+        return travel_service().fuel_for(journey_distance(to), instruments().ship->working_in_fourth_group());
     });
     chart->set_state([this] {
         screens::starmap_screen::state s;
@@ -385,7 +385,7 @@ std::string campaign::journey_line(entt::entity to) const {
     for (const auto e : world_.view<trade::ship_cargo>())
         fuel = world_.get<trade::ship_cargo>(e).fuel;
     return "FUEL " + std::to_string(fuel) + "  COST " +
-           std::to_string(spindrive_fuel(journey_distance(to), player_ship_.working_in_fourth_group()));
+           std::to_string(travel_service().fuel_for(journey_distance(to), player_ship_.working_in_fourth_group()));
 }
 
 std::unique_ptr<ui::screen> campaign::make_status_page() {
@@ -570,7 +570,7 @@ void campaign::begin_journey(entt::entity to) {
         if (world_.get<location>(p).system != entt::null)
             journey_from_ = world_.get<location>(p).system;
     journey_.to = to;
-    journey_.legs = journey_legs(journey_distance(to));
+    journey_.legs = travel_service().legs(journey_distance(to));
     const auto from = ship_position();
     for (std::size_t i = 0; i < 3; ++i)
         journey_.at.sixteenths[i] = static_cast<std::int16_t>(from[i] * 16);
@@ -724,7 +724,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             third_cluster_events();
         else if (current_cluster_ == 4 && profile_.later_clusters)
             fourth_cluster_events();
-        const int burn = spindrive_fuel(leg, working);
+        const int burn = travel_service().fuel_for(leg, working);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
             cargo.fuel = 0;
@@ -801,10 +801,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         };
         w.signed_treaty = [this](int species) { return treaty_with(species); };
         w.forced = &forced_meeting_;
-        const auto met = roll_encounter(w);
+        const auto met = travel_service().roll_encounter(w);
         if (met.species == -1)
             continue;
-        const bool attacks = species_attacks(
+        const bool attacks = travel_service().attacks(
             current_cluster_, met.species,
             [&](int of, unsigned offset) {
                 const auto name = species_field(of, offset);

@@ -28,6 +28,7 @@ fi
 hits=$(git grep -nIE '#include *"games/common/hooks/' -- engine games/common/combat games/common/trade \
            games/common/survey games/common/world games/common/audio games/common/space3d games/common/flight \
            games/common/controls games/common/ui games/common/dialog games/common/campaign/ending_report.h \
+           games/common/campaign/travel.h games/common/campaign/travel.cpp \
            games/common/campaign/ending_report.cpp)
 if [ -n "$hits" ]; then
     echo "lint: a building block of the hooks includes them:"
