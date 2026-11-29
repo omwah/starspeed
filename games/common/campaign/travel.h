@@ -37,7 +37,6 @@ struct encounter {
 /// What the world offers an encounter roll.
 struct encounter_world {
     int cluster = 1;
-    bool hyperspeed = false; ///< Hyperspeed's tables (four clusters)
     const encounter_table* table = nullptr;     ///< who is met in this cluster (none: no one)
     std::function<bool(int species)> never_met; ///< the species is not met on a journey
     std::function<int()> random; ///< 15-bit random numbers
@@ -54,8 +53,6 @@ struct encounter_world {
 /// table of the cluster, or the nearest base's species when the ship is near it.
 encounter roll_encounter(const encounter_world& world);
 
-/// For one step: the same with the tables the code had, beside which `roll_encounter` is checked.
-encounter roll_encounter_by_number(const encounter_world& world);
 
 /// Whether the species attacks when met (and so pulls the ship out of the drive) or only offers the
 /// ship the chance to attack it. `standing(address)` reads a byte of the species records; `random`

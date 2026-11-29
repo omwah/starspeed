@@ -792,7 +792,6 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
 
         encounter_world w;
         w.cluster = current_cluster_;
-        w.hyperspeed = profile_.hyperspeed_combat_rules;
         w.table = data().encounters_of(current_cluster_);
         w.never_met = [this](int species) {
             const auto* traits = data().traits(species);
