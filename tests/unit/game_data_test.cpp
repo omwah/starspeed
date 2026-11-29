@@ -91,3 +91,24 @@ TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     ASSERT_FALSE(checked);
     EXPECT_NE(checked.error().message.find("25"), std::string::npos);
 }
+
+TEST(game_data, attack_rules_are_read_and_checked) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    // The cluster's rule is for the species without one of their own.
+    ASSERT_TRUE(add_game_data(data, "clusters.json",
+                              R"({"clusters": [{"number": 1, "unlisted_attacks": {"what": "never"}}]})"));
+    EXPECT_EQ(data.attack_rule_of(1, 4).what, common::attack_rule::kind::never);
+    EXPECT_EQ(data.attack_rule_of(1, 5).what, common::attack_rule::kind::never);
+    EXPECT_EQ(data.attack_rule_of(1, 2).what, common::attack_rule::kind::standing);
+    const auto cluster = [](const std::string& rule) {
+        return R"({"clusters": [{"number": 1, "unlisted_attacks": )" + rule + "}]}";
+    };
+    for (const char* bad :
+         {R"("always")", R"({})", R"({"what": "perhaps"})", R"({"what": "always", "value": 1})",
+          R"({"what": "chance"})", R"({"what": "standing"})", R"({"what": "standing", "value": 128})",
+          R"({"what": "standing", "value": 1, "offset": 29})", R"({"what": "standing", "value": 1, "test": "below"})",
+          R"({"what": "chance", "chance": {"mask": 1, "accept": [2]}})",
+          R"({"what": "chance", "chance": {"mask": 32768, "accept": []}})",
+          R"({"what": "chance", "chance": {"mask": 1}})"})
+        EXPECT_FALSE(add_game_data(data, "clusters.json", cluster(bad))) << bad;
+}

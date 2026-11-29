@@ -820,7 +820,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         if (!publish(hooks::before_encounter{met.species, met.level}))
             continue; // (called off: the leg is quiet)
         const bool attacks = travel_service().attacks(
-            current_cluster_, met.species,
+            current_cluster_, met.species, data().attack_rule_of(current_cluster_, met.species),
             [&](int of, unsigned offset) {
                 const auto name = species_field(of, offset);
                 return static_cast<int>(vars.count(name) ? vars.at(name) : 0);

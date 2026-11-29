@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
 
 #include <array>
@@ -54,6 +55,13 @@ struct encounter_world {
 encounter roll_encounter(const encounter_world& world);
 
 
+/// Whether a species met attacks, by its rule for the cluster. `standing(species, offset)` reads a byte of the species
+/// records; `random` gives 15-bit numbers.
+bool species_attacks(const attack_rule& rule, int species,
+                     const std::function<int(int species, unsigned offset)>& standing,
+                     const std::function<int()>& random);
+
+/// For one step: the same with the choices the code had, beside which the rules are checked.
 /// Whether the species attacks when met (and so pulls the ship out of the drive) or only offers the
 /// ship the chance to attack it. `standing(address)` reads a byte of the species records; `random`
 /// gives 15-bit numbers.

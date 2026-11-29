@@ -100,6 +100,35 @@ encounter roll_encounter(const encounter_world& w) {
     return out;
 }
 
+bool species_attacks(const attack_rule& rule, int species, const std::function<int(int, unsigned)>& standing,
+                     const std::function<int()>& random) {
+    switch (rule.what) {
+    case attack_rule::kind::always:
+        return true;
+    case attack_rule::kind::never:
+        return false;
+    case attack_rule::kind::standing: {
+        const int byte = static_cast<std::int8_t>(standing(species, rule.offset));
+        bool passes = false;
+        switch (rule.test) {
+        case attack_rule::compare::at_least: passes = byte >= rule.value; break;
+        case attack_rule::compare::above: passes = byte > rule.value; break;
+        case attack_rule::compare::equals: passes = byte == rule.value; break;
+        case attack_rule::compare::not_equals: passes = byte != rule.value; break;
+        }
+        if (!passes)
+            return false;
+        break;
+    }
+    case attack_rule::kind::chance:
+        break;
+    }
+    if (rule.chance.mask == 0)
+        return true;
+    const int left = random() & rule.chance.mask;
+    return std::find(rule.chance.accept.begin(), rule.chance.accept.end(), left) != rule.chance.accept.end();
+}
+
 bool species_attacks(int cluster, int species, const std::function<int(int, unsigned)>& standing,
                   const std::function<int()>& random) {
     const int p = species - 2;

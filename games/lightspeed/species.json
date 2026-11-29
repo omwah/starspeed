@@ -1,21 +1,21 @@
 {
   "species": [
-    {"number": 2, "name": "brood", "fight": "brood"},
-    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species"},
+    {"number": 2, "name": "brood", "fight": "brood", "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
+    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}},
     {"number": 4, "name": "didin", "fight": "didin", "stats": "didin"},
-    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel"},
-    {"number": 6, "name": "lutin", "fight": "lutin", "stats": "lutin"},
+    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}}},
+    {"number": 6, "name": "lutin", "fight": "lutin", "stats": "lutin", "attacks": {"1": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}}},
     {"number": 7, "name": "stentor", "fight": "stentor", "stats": "stentor"},
-    {"number": 8, "name": "acari", "fight": "acari", "stats": "acari"},
+    {"number": 8, "name": "acari", "fight": "acari", "stats": "acari", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
     {"number": 9, "name": "athdal", "fight": "athdal", "stats": "athdal"},
     {"number": 10, "name": "automata", "fight": "automata"},
-    {"number": 11, "name": "balath", "fight": "balath", "stats": "balath"},
-    {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian"},
-    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "never_met_on_journeys": true},
-    {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot"},
-    {"number": 15, "name": "jot", "fight": "jot", "stats": "jot"},
+    {"number": 11, "name": "balath", "fight": "balath", "stats": "balath", "attacks": {"2": {"what": "always"}}},
+    {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
+    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "never_met_on_journeys": true, "attacks": {"2": {"what": "standing", "test": "at_least", "value": 19}}},
+    {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
+    {"number": 15, "name": "jot", "fight": "jot", "stats": "jot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 4, "chance": {"mask": 1, "accept": [1]}}}},
     {"number": 16, "name": "monad", "fight": "monad", "stats": "monad"},
-    {"number": 17, "name": "venge", "fight": "venge", "stats": "venge"},
-    {"number": 18, "name": "vort", "fight": "vort", "stats": "vort"}
+    {"number": 17, "name": "venge", "fight": "venge", "stats": "venge", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 2}}},
+    {"number": 18, "name": "vort", "fight": "vort", "stats": "vort", "attacks": {"2": {"what": "always"}}}
   ]
 }

@@ -23,6 +23,60 @@ std::string name_of(const json& value, const std::string& field) {
     return name;
 }
 
+int whole(const json& value, const std::string& field, int least, int most);
+void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
+               std::initializer_list<const char*> optional = {});
+int cluster_key(const std::string& key);
+
+/// The names a field may take, each with what it stands for.
+template <class T, std::size_t N>
+T one_of(const json& value, const std::string& field, const std::pair<const char*, T> (&names)[N]) {
+    std::string all;
+    for (const auto& [name, meant] : names) {
+        if (value.is_string() && value.get<std::string>() == name)
+            return meant;
+        all += (all.empty() ? "" : ", ") + std::string(name);
+    }
+    throw std::runtime_error("\"" + field + "\" must be one of " + all);
+}
+
+attack_rule read_attack_rule(const json& entry) {
+    using kind = attack_rule::kind;
+    using compare = attack_rule::compare;
+    if (!entry.is_object() || !entry.contains("what"))
+        throw std::runtime_error("an attack rule needs \"what\"");
+    static constexpr std::pair<const char*, kind> kinds[] = {
+        {"always", kind::always}, {"never", kind::never}, {"chance", kind::chance}, {"standing", kind::standing}};
+    static constexpr std::pair<const char*, compare> tests[] = {{"at_least", compare::at_least},
+                                                               {"above", compare::above},
+                                                               {"equals", compare::equals},
+                                                               {"not_equals", compare::not_equals}};
+    attack_rule rule;
+    rule.what = one_of(entry.at("what"), "what", kinds);
+    if (rule.what == kind::standing)
+        fields_of(entry, "a rule of standing", {"what", "value"}, {"offset", "test", "chance"});
+    else if (rule.what == kind::chance)
+        fields_of(entry, "a rule of chance", {"what", "chance"});
+    else
+        fields_of(entry, "a rule that is always or never", {"what"});
+    if (entry.contains("offset"))
+        rule.offset = static_cast<unsigned>(whole(entry.at("offset"), "offset", 0, static_cast<int>(record_size) - 1));
+    if (entry.contains("test"))
+        rule.test = one_of(entry.at("test"), "test", tests);
+    if (entry.contains("value"))
+        rule.value = whole(entry.at("value"), "value", -128, 127);
+    if (entry.contains("chance")) {
+        const auto& chance = entry.at("chance");
+        fields_of(chance, "\"chance\"", {"mask", "accept"});
+        rule.chance.mask = whole(chance.at("mask"), "mask", 0, 0x7fff);
+        if (!chance.at("accept").is_array())
+            throw std::runtime_error("\"accept\" must be a list");
+        for (const auto& left : chance.at("accept"))
+            rule.chance.accept.push_back(whole(left, "accept", 0, rule.chance.mask));
+    }
+    return rule;
+}
+
 hooks::species_traits read_species(const json& entry) {
     hooks::species_traits s;
     for (const auto& [key, value] : entry.items()) {
@@ -38,6 +92,12 @@ hooks::species_traits read_species(const json& entry) {
             s.stats = name_of(value, key);
         else if (key == "never_met_on_journeys")
             s.never_met_on_journeys = value.get<bool>();
+        else if (key == "attacks") {
+            if (!value.is_object())
+                throw std::runtime_error("\"attacks\" must be an object");
+            for (const auto& [cluster, rule] : value.items())
+                s.attacks[cluster_key(cluster)] = read_attack_rule(rule);
+        }
         else if (key == "spared_base")
             s.spared_base = name_of(value, key);
         else if (key == "aftermath")
@@ -64,6 +124,8 @@ hooks::cluster_data read_cluster(const json& entry) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
             c.number = value.get<int>();
+        else if (key == "unlisted_attacks")
+            c.unlisted_attacks = read_attack_rule(value);
         else
             throw std::runtime_error("the field \"" + key + "\" of a cluster is not read");
     }
@@ -81,7 +143,7 @@ int whole(const json& value, const std::string& field, int least, int most) {
 
 /// The object's fields, each of which must be one of `required` or `optional`, with every `required` one there.
 void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
-               std::initializer_list<const char*> optional = {}) {
+               std::initializer_list<const char*> optional) {
     if (!object.is_object())
         throw std::runtime_error(std::string(what) + " must be an object");
     for (const char* name : required)

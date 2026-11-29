@@ -1,4 +1,5 @@
 #pragma once
+#include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/traits.h"
@@ -14,6 +15,18 @@ struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
+
+    /// Whether a species attacks in a cluster: its own rule, or else the cluster's for species without one.
+    const common::attack_rule& attack_rule_of(int cluster, int species) const {
+        if (const auto* s = traits(species))
+            if (const auto it = s->attacks.find(cluster); it != s->attacks.end())
+                return it->second;
+        for (const auto& c : clusters)
+            if (c.number == cluster)
+                return c.unlisted_attacks;
+        static const common::attack_rule always;
+        return always;
+    }
 
     /// Who is met in a cluster (null: no one).
     const common::encounter_table* encounters_of(int cluster) const {

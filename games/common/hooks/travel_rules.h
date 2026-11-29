@@ -24,9 +24,10 @@ public:
     /// What the ship meets at the end of a leg (species -1: nothing), drawn from `world.random`.
     virtual common::encounter roll_encounter(const common::encounter_world& world) = 0;
 
-    /// Whether a species met attacks. `standing` reads the species' records; `random` is the game's stream.
-    virtual bool attacks(int cluster, species_number species, const standing_fn& standing,
-                         const random15_fn& random) = 0;
+    /// Whether a species met attacks. `rule` is what the game's data says of it in this cluster; `standing` reads the
+    /// species' records; `random` is the game's stream.
+    virtual bool attacks(int cluster, species_number species, const common::attack_rule& rule,
+                         const standing_fn& standing, const random15_fn& random) = 0;
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -40,9 +41,9 @@ public:
     common::encounter roll_encounter(const common::encounter_world& world) override {
         return next_->roll_encounter(world);
     }
-    bool attacks(int cluster, species_number species, const standing_fn& standing,
+    bool attacks(int cluster, species_number species, const common::attack_rule& rule, const standing_fn& standing,
                  const random15_fn& random) override {
-        return next_->attacks(cluster, species, standing, random);
+        return next_->attacks(cluster, species, rule, standing, random);
     }
 
 protected:

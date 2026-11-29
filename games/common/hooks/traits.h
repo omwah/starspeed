@@ -1,4 +1,5 @@
 #pragma once
+#include "games/common/campaign/attacks.h"
 #include "games/common/combat/approach.h"
 #include "games/common/hooks/ids.h"
 
@@ -12,23 +13,9 @@
 /// settled; the data files give only some of these so far.
 namespace starspeed::games::hooks {
 
-/// A 15-bit number is drawn and passes when `number & mask` is one of `accept`. A mask of 0 draws nothing and
-/// passes.
-struct draw_test {
-    int mask = 0;
-    std::vector<int> accept;
-};
-
-/// Whether a species met on a journey attacks.
-struct attack_rule {
-    enum class kind { always, never, chance, standing };
-    enum class compare { at_least, above, equals, not_equals };
-    kind what = kind::always;
-    unsigned offset = 1; ///< the byte of the species' record compared (as a signed number)
-    compare test = compare::at_least;
-    int value = 0;
-    draw_test chance; ///< drawn after a passing test, or alone
-};
+/// Which random numbers pass, and whether a species met on a journey attacks (the travel rules decide by them).
+using common::attack_rule;
+using common::draw_test;
 
 /// How a species' hits act on the player's ship.
 enum class hit_effect { breaks, upsets };

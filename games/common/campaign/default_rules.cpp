@@ -20,9 +20,9 @@ public:
     int fuel_for(int length, int working_pairs) const override { return spindrive_fuel(length, working_pairs); }
     std::vector<int> legs(int distance) const override { return journey_legs(distance); }
     encounter roll_encounter(const encounter_world& world) override { return common::roll_encounter(world); }
-    bool attacks(int cluster, hooks::species_number species, const hooks::standing_fn& standing,
+    bool attacks(int, hooks::species_number species, const attack_rule& rule, const hooks::standing_fn& standing,
                  const hooks::random15_fn& random) override {
-        return species_attacks(cluster, species, standing, random);
+        return species_attacks(rule, species, standing, random);
     }
 };
 
