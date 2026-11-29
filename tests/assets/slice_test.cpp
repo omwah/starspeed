@@ -27,6 +27,7 @@
 #include "games/lightspeed/lightspeed_sound.h"
 #include "games/common/campaign/races.h"
 #include "import/manifest.h"
+#include "game_data.h"
 #include "menu_helpers.h"
 
 #include <cstdlib>
@@ -42,21 +43,7 @@ namespace fs = std::filesystem;
 
 namespace {
 
-fs::path lightspeed_dir() {
-    if (const char* env = std::getenv("STARSPEED_DATA")) {
-        std::string s(env);
-        for (std::size_t p = 0; p <= s.size();) {
-            const auto q = std::min(s.find(':', p), s.size());
-            if (q > p) {
-                fs::path dir = s.substr(p, q - p);
-                if (fs::exists(dir / "lightspd.exe"))
-                    return dir;
-            }
-            p = q + 1;
-        }
-    }
-    return {};
-}
+fs::path lightspeed_dir() { return starspeed::test::find_game_dir("lightspd.exe"); }
 
 void shot(games::session& s, const std::string& name) {
     const auto& frame = s.draw();

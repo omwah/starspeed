@@ -201,6 +201,8 @@ directories (separated by `:`, or `;` on Windows), and are skipped otherwise:
 
     STARSPEED_DATA=/path/to/your/Lightspeed:/path/to/your/Hyperspeed ctest --preset linux-debug
 
+With `STARSPEED_REQUIRE_DATA=1` as well, a test that finds no game it needs fails instead of being skipped.
+
 The test of the MT-32 synthesiser also needs `STARSPEED_MT32_ROMS` to name a directory with the ROMs of an MT-32 or
 CM-32L, which are not part of this program.
 

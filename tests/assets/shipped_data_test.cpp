@@ -1,6 +1,7 @@
 // The data the build ships: the sound scripts read back as written, and the conversations name the world's bytes as it does.
 #include <gtest/gtest.h>
 
+#include "game_data.h"
 #include "games/common/audio/embedded_sound.h"
 #include "games/common/audio/sound_data.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
@@ -75,19 +76,6 @@ struct byte_sink : audio::midi_sink {
     void write(std::uint8_t byte) override { bytes.push_back(byte); }
 };
 
-std::vector<fs::path> data_directories() {
-    std::vector<fs::path> out;
-    if (const char* env = std::getenv("STARSPEED_DATA")) {
-        const std::string s(env);
-        for (std::size_t p = 0; p <= s.size();) {
-            const auto q = std::min(s.find(':', p), s.size());
-            if (q > p)
-                out.emplace_back(s.substr(p, q - p));
-            p = q + 1;
-        }
-    }
-    return out;
-}
 
 /// The driver of whichever game `files` hold (the file says itself which game's it is).
 std::unique_ptr<audio::mt32_driver> make_driver(const vfs::vfs& files, audio::midi_sink& synth, std::string& error) {
@@ -120,7 +108,7 @@ std::vector<std::vector<std::uint8_t>> system_messages(const std::vector<std::ui
 // The player's own MT-32 driver: what it uploads is a well-formed list of system-exclusive messages.
 TEST(mt32_data, the_games_driver_uploads_checked_messages) {
     int tried = 0;
-    for (const auto& dir : data_directories()) {
+    for (const auto& dir : starspeed::test::data_dirs()) {
         vfs::vfs files;
         auto source = vfs::directory_source::open(dir);
         if (!source)
@@ -171,8 +159,10 @@ TEST(mt32_data, the_games_driver_uploads_checked_messages) {
         driver->play(2);
         EXPECT_TRUE(synth.bytes.empty()) << "music off";
     }
-    if (tried == 0)
+    if (tried == 0) {
+        starspeed::test::missing_data("no game with an MT-32 driver");
         GTEST_SKIP() << "STARSPEED_DATA has no game with an MT-32 driver";
+    }
 }
 
 // The player's driver, played on the synthesiser with the player's ROMs: the sounds arrive in its memory, the first
@@ -187,7 +177,7 @@ TEST(mt32_data, the_synthesiser_takes_the_games_sounds_and_plays_them) {
     ASSERT_TRUE(searched);
     EXPECT_EQ(searched->name, roms->name);
     int tried = 0;
-    for (const auto& dir : data_directories()) {
+    for (const auto& dir : starspeed::test::data_dirs()) {
         vfs::vfs files;
         auto source = vfs::directory_source::open(dir);
         if (!source)
@@ -249,8 +239,10 @@ TEST(mt32_data, the_synthesiser_takes_the_games_sounds_and_plays_them) {
         driver->play(0xD);
         EXPECT_GT(play(70), 500) << dir << ": an effect is heard";
     }
-    if (tried == 0)
+    if (tried == 0) {
+        starspeed::test::missing_data("no game with an MT-32 driver");
         GTEST_SKIP() << "STARSPEED_DATA has no game with an MT-32 driver";
+    }
 }
 
 TEST(sound_data, a_bad_file_is_refused) {

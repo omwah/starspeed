@@ -33,31 +33,14 @@
 
 #include "games/common/world/world_fields.h"
 
+#include "game_data.h"
+
 namespace fs = std::filesystem;
 using namespace starspeed;
 
 namespace {
 
-fs::path hyperspeed_dir() {
-    if (const char* env = std::getenv("STARSPEED_DATA")) {
-        std::string s(env);
-        for (std::size_t p = 0; p <= s.size();) {
-            const auto q = std::min(s.find(':', p), s.size());
-            if (q > p) {
-                fs::path dir = s.substr(p, q - p);
-                for (const auto& e : fs::directory_iterator(dir)) {
-                    std::string name = e.path().filename().string();
-                    for (auto& c : name)
-                        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-                    if (name == "hyper.exe")
-                        return dir;
-                }
-            }
-            p = q + 1;
-        }
-    }
-    return {};
-}
+fs::path hyperspeed_dir() { return starspeed::test::find_game_dir("hyper.exe"); }
 
 void shot(games::session& s, const std::string& name) {
     const auto& frame = s.draw();

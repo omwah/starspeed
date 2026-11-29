@@ -22,30 +22,14 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <map>
-#include <sstream>
+
+#include "game_data.h"
 
 using namespace starspeed;
 namespace fs = std::filesystem;
 
 namespace {
 
-std::vector<fs::path> game_dirs() {
-    std::vector<fs::path> dirs;
-    const char* env = std::getenv("STARSPEED_DATA");
-    if (!env)
-        return dirs;
-#ifdef _WIN32
-    const char sep = ';';
-#else
-    const char sep = ':';
-#endif
-    std::stringstream ss(env);
-    for (std::string item; std::getline(ss, item, sep);) {
-        if (!item.empty())
-            dirs.emplace_back(item);
-    }
-    return dirs;
-}
 
 std::string lower_ext(const std::string& path) {
     const auto dot = path.rfind('.');
@@ -260,7 +244,7 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
         EXPECT_TRUE(files.exists(content->strings.get("cluster.file.0")));
 }
 
-INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),
+INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(starspeed::test::data_dirs()),
                          [](const auto& info) {
                              std::string n = info.param.filename().string();
                              for (auto& c : n) {
@@ -272,6 +256,8 @@ INSTANTIATE_TEST_SUITE_P(game_copies, assets, ::testing::ValuesIn(game_dirs()),
 
 // With no game directories the suite above has no instances; say so once.
 TEST(assets_gate, explains_when_nothing_ran) {
-    if (game_dirs().empty())
+    if (starspeed::test::data_dirs().empty()) {
+        starspeed::test::missing_data("no directory");
         GTEST_SKIP() << "STARSPEED_DATA is not set";
+    }
 }

@@ -20,6 +20,8 @@
 #include <memory>
 #include <string>
 
+#include "game_data.h"
+
 namespace fs = std::filesystem;
 namespace games = starspeed::games;
 namespace controls = starspeed::games::controls;
@@ -53,18 +55,7 @@ private:
     std::shared_ptr<script> script_;
 };
 
-fs::path lightspeed_dir() {
-    const char* all = std::getenv("STARSPEED_DATA");
-    const std::string s = all ? all : "";
-    for (std::size_t at = 0; at <= s.size();) {
-        const auto end = std::min(s.find(':', at), s.size());
-        const fs::path dir = s.substr(at, end - at);
-        if (end > at && fs::exists(dir / "lightspd.exe"))
-            return dir;
-        at = end + 1;
-    }
-    return {};
-}
+fs::path lightspeed_dir() { return starspeed::test::find_game_dir("lightspd.exe"); }
 
 } // namespace
 

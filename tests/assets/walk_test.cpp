@@ -22,27 +22,14 @@
 #include <typeinfo>
 #include <vector>
 
+#include "game_data.h"
+
 using namespace starspeed;
 namespace fs = std::filesystem;
 
 namespace {
 
 constexpr int walk_ticks = 5000, held_too_long = 3000;
-
-fs::path game_dir(const char* marker) {
-    const char* env = std::getenv("STARSPEED_DATA");
-    if (!env)
-        return {};
-    const std::string all = env;
-    for (std::size_t at = 0; at <= all.size();) {
-        const auto end = std::min(all.find(':', at), all.size());
-        const fs::path dir = all.substr(at, end - at);
-        if (end > at && fs::exists(dir / marker))
-            return dir;
-        at = end + 1;
-    }
-    return {};
-}
 
 int from_env(const char* name, int otherwise) {
     const char* value = std::getenv(name);
@@ -121,7 +108,7 @@ void walk(games::session& session, std::uint32_t seed, std::set<std::string>& se
 }
 
 void walks(const char* marker, bool hyperspeed) {
-    const auto dir = game_dir(marker);
+    const auto dir = starspeed::test::find_game_dir(marker);
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
     vfs::vfs files;
