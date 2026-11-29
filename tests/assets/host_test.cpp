@@ -34,10 +34,19 @@ void holds_the_game(const char* marker, bool hyperspeed) {
 
     // The common module, then the game's own; loading them draws nothing from the stream.
     (*host)->random().seed(99);
-    const auto modules = (*host)->load_modules(games::builtin_modules());
+    ext::player_mods mine;
+    mine.mods.push_back({});
+    mine.mods.back().manifest.id = "mine";
+    mine.mods.back().manifest.ver = {1, 2, 0};
+    const auto modules = (*host)->load_modules(games::builtin_modules(), mine);
     ASSERT_TRUE(modules) << modules.error().message;
-    EXPECT_EQ((*host)->loaded(), (std::vector<std::string>{
-                                     "starspeed.common", hyperspeed ? "starspeed.hyperspeed" : "starspeed.lightspeed"}));
+    const std::string game_module = hyperspeed ? "starspeed.hyperspeed" : "starspeed.lightspeed";
+    EXPECT_EQ((*host)->loaded(), (std::vector<std::string>{"starspeed.common", game_module, "mine"}));
+    // (What a saved game lists is the player's mods alone.)
+    EXPECT_EQ((*host)->player_loaded(), std::vector<std::string>{"mine"});
+    ASSERT_EQ((*host)->player_mod_records().size(), 1u);
+    EXPECT_EQ((*host)->player_mod_records()[0].id, "mine");
+    EXPECT_EQ((*host)->player_mod_records()[0].version, "1.2.0");
     EXPECT_EQ((*host)->random().state(), 99u);
     const auto layers = (*host)->flight_layers().layers();
     ASSERT_EQ(layers.size(), 2u);
@@ -62,7 +71,6 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
 
     // A saved game lists the player's mods and nothing built in; loading it without one of them says so, and loads.
-    EXPECT_TRUE((*host)->player_mod_records().empty());
     ASSERT_NE(campaign->start_new_game(1), nullptr);
     const auto file = saves / "mods.json";
     const auto listed = [&]() {

@@ -92,7 +92,7 @@ viewer, Settings and Quit game.
 | `--settings FILE` | the settings file (default `starspeed/settings.toml` under `$XDG_CONFIG_HOME`, else `~/.config`, else `%APPDATA%`) |
 | `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
-| `--mods DIR` | the directory of data mods (default `./mods`, if there is one) |
+| `--mods DIR` | the directory of mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
@@ -143,7 +143,7 @@ written by hand:
     airplane = false       # up and down steering turned round (Alt-A in a fight)
 
     [mods]
-    enabled = ["my-mod"]   # only these data mods (without the line: every one found)
+    enabled = ["my-mod"]   # only these mods (without the line: every one found)
 
     [bindings]             # overrides; unlisted actions keep their defaults
     "flight.fire" = ["key:f", "pad:south"]

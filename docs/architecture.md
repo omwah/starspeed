@@ -11,8 +11,8 @@ A layer uses only the layers above it in this list.
 
 1. `engine/core`: errors (`result<T>`), a byte reader, fixed-point, angle and wrapping types, the random number
    generator (one stream per game, as the original has), `sim_clock`, SHA-256.
-2. `engine/ext`: a service registry with decorator chains, an event bus, mod manifests and load order, and the
-   layering of data mods on the file system.
+2. `engine/ext`: a service registry with decorator chains, an event bus, the discovery of mods and their layering on
+   the file system, and the loader of modules and mods in order.
 3. `engine/vfs`, `engine/content`: a layered, case-insensitive file system, and the neutral content model (image,
    palette, font, string table, data tables, clusters).
 4. `engine/formats`: decoders for the original formats (`original/`: pictures, animations, fonts, packed files, 3D
@@ -35,10 +35,17 @@ Both games run on one campaign (`games/common/campaign`): the world and its rule
 saved games and the ending. What differs between the two is a profile (`games/common/game_profile.h`) and, for
 Hyperspeed, an extension (`games/hyperspeed`): its opening and briefing, menus, events, rating and ending.
 
+The launcher makes a host (`games/common/host`), which holds what a run is made of: the player's files and what was
+found in them, the registry, the event bus, the loader, the stream of random numbers and the loaded game. It loads
+three built-in modules through the same loader as mods (`games/builtin_modules.cpp`): the common one, then the
+game's own, before any mod. So far only the common module registers anything (the flight control layers); the rules
+are not yet behind it. The headers a module sees are in `games/common/hooks`, and are not settled.
+
 | Directory | Contents |
 |---|---|
 | `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
 | `games/common/combat` | the fight: the object table, the player's ship and weapons, one file per enemy species |
+| `games/common/host`, `hooks`, `module` | the host of a run; what modules are given to see; the common module |
 | `games/common/controls` | flight control layers: from input to what the pilot asks for |
 | `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic and renderer |
 | `games/common/dialog` | the conversation runner |
@@ -80,8 +87,8 @@ Behaviour is changed by substitution, not by editing the core. Two things can be
 - files, by a data mod layered over the game's ([modding](modding/README.md));
 - the flight control layer ([flight](subsystems/flight.md#control-layers)).
 
-A mod manifest can also name the kinds `lua`, `plugin` and `static`. The program does not load these: a mod of one
-of those kinds is skipped with a message.
+A mod manifest can also name the kinds `lua`, `plugin` and `static`. The files of such a mod are layered like a
+data mod's; the program does not run its code yet, and says so.
 
 ## Tools and tests
 

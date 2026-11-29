@@ -57,6 +57,8 @@ What the player wants and what the fight allows are kept apart (`games/common/co
 - The limit is what the thing flown could turn in the original unless a layer says
   otherwise: it may let it turn faster or slower, up to half a turn a second. A layer that counts by the frame says so
   (`basis`): what it gives is then the frame's turn, held only to an eighth of a full turn (`frame_turn`).
+- A layer is chosen by name from a catalogue that the built-in modules fill (`register_flight_layer`); one
+  registered under a name already there replaces it.
 - `original_flight_controls` is the games' own: the Shift and Alt combinations, one steering or repeating throttle key
   a frame, the mouse summed between frames, the joystick, airplane control.
 
