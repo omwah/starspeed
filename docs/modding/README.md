@@ -1,8 +1,8 @@
 # Modding
 
-starspeed layers **data mods** over a game's files: a mod replaces a file by giving one of the same name. The
-manifest also knows the kinds `lua`, `plugin` and `static`, but the program does not load them: a mod of one of
-those kinds is skipped with a message.
+starspeed layers mods over a game's files: a mod replaces a file by giving one of the same name. That is what a
+**data mod** is. The manifest also knows the kinds `lua`, `plugin` and `static`: the files of such a mod are layered
+in the same way, but the program does not run its code yet, and says so.
 
 ## A data mod
 
@@ -20,6 +20,7 @@ Without `--mods`, the program looks for `mods/` in the directory it is started f
     name = "Short laser"            # optional
     version = "1.0.0"               # required
     kind = "data"                   # required
+    api = 1                         # will be required: without it the mod loads with a warning
     depends = ["other-mod >= 1.0"]  # optional: must be present and loads first
     load_after = ["other-mod"]      # optional: loads after it if it is present
     conflicts = ["old-mod"]         # optional: must not be present together
@@ -45,7 +46,7 @@ Each line of `sound.json` is one effect or beat callback; an op is `{"op": "..."
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/shipped_data_test.cpp` loads it and checks the change.
 
-The launcher prints `mod: <id>` for each mod it layers. Every data mod found in the directory is loaded unless the
+The launcher prints `mod: <id>` for each mod it layers. Every mod found in the directory is loaded unless the
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
 launcher).
 

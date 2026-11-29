@@ -24,7 +24,7 @@
 #include "settings/settings_file.h"
 #include "games/common/preferences.h"
 #include "sim/simulation.h"
-#include "ext/data_mods.h"
+#include "ext/mod_discovery.h"
 #include "games/common/old_names.h"
 #include "vfs/vfs.h"
 
@@ -286,18 +286,22 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
-    // Data mods: their files shadow the game's (see docs/modding).
-    {
-        const fs::path mods = o.mods_dir.empty() ? fs::path("mods") : o.mods_dir;
-        auto layered = ext::mount_data_mods(files, mods, prefs.enabled_mods, games::old_names::files);
-        if (!layered) {
-            std::fprintf(stderr, "mods: %s\n", layered.error().message.c_str());
-            return 1;
-        }
-        for (const auto& id : layered->mounted)
-            std::fprintf(stderr, "mod: %s\n", id.c_str());
-        for (const auto& id : layered->skipped)
-            std::fprintf(stderr, "mod %s: only data mods can be loaded so far; skipped\n", id.c_str());
+    // The player's mods: their files shadow the game's (see docs/modding).
+    const auto mods = ext::find_player_mods(o.mods_dir.empty() ? fs::path("mods") : o.mods_dir, prefs.enabled_mods,
+                                            games::old_names::files);
+    if (!mods) {
+        std::fprintf(stderr, "mods: %s\n", mods.error().message.c_str());
+        return 1;
+    }
+    if (const auto mounted = ext::mount_player_mods(files, *mods); !mounted) {
+        std::fprintf(stderr, "mods: %s\n", mounted.error().message.c_str());
+        return 1;
+    }
+    for (const auto& mod : mods->mods) {
+        std::fprintf(stderr, "mod: %s\n", mod.manifest.id.c_str());
+        if (mod.manifest.api != 1)
+            std::fprintf(stderr, "warning: mod %s: its mod.toml should say 'api = 1', which will be required\n",
+                         mod.manifest.id.c_str());
     }
     // Which game it is.
     auto host = games::host::game_host::open(files);
@@ -305,10 +309,12 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", host.error().message.c_str());
         return 1;
     }
-    if (auto loaded = (*host)->load_modules(games::builtin_modules()); !loaded) {
+    if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
     }
+    for (const auto& id : (*host)->skipped())
+        std::fprintf(stderr, "mod %s: only data mods can be loaded so far; its code is skipped\n", id.c_str());
     games::common::campaign* game = nullptr;
     games::hyperspeed::hyperspeed_game* hyper = nullptr;
     if ((*host)->detected().build->game == import::game_id::hyperspeed) {

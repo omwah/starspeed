@@ -2,6 +2,7 @@
 #include "core/error.h"
 #include "core/rng.h"
 #include "ext/context.h"
+#include "ext/mod_discovery.h"
 #include "ext/mod_loader.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
@@ -34,8 +35,12 @@ public:
     const import::detection& detected() const { return detected_; }
     ext::registry& services() { return services_; }
     ext::event_bus& events() { return events_; }
-    /// Runs the common module and then the detected game's, out of `table`. Draws no random number.
-    core::result<void> load_modules(std::span<const builtin_module> table);
+    /// Runs the common module and then the detected game's, out of `table`, then the player's mods. Draws no random
+    /// number.
+    core::result<void> load_modules(std::span<const builtin_module> table, const ext::player_mods& mods = {});
+    /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
+    const std::vector<std::string>& player_loaded() const { return loader_.player_loaded(); }
+    const std::vector<std::string>& skipped() const { return loader_.skipped(); }
     /// The ids of what has loaded, in load order.
     const std::vector<std::string>& loaded() const { return loader_.loaded(); }
     /// The game's one stream of random numbers: whoever loads a game gives it this handle.

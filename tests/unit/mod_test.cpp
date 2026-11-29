@@ -157,46 +157,71 @@ TEST(context, attributes_registrations_to_the_loading_mod) {
     EXPECT_EQ(ctx.current_mod(), "");
 }
 
-#include "ext/data_mods.h"
+#include "ext/mod_discovery.h"
 
 #include <filesystem>
 #include <fstream>
 
-TEST(data_mods, layers_data_mods_in_load_order_and_skips_other_kinds) {
+TEST(player_mods, are_found_ordered_and_layered_whatever_their_kind) {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "starspeed_data_mods_test";
+    namespace ext = starspeed::ext;
+    const fs::path dir = fs::temp_directory_path() / "starspeed_player_mods_test";
     fs::remove_all(dir);
     auto write = [&](const std::string& rel, const std::string& text) {
         fs::create_directories((dir / rel).parent_path());
         std::ofstream(dir / rel) << text;
     };
-    write("a/mod.toml", "id = \"a\"\nversion = \"1\"\nkind = \"data\"\nload_after = [\"b\"]\n");
+    write("a/mod.toml", "id = \"a\"\nversion = \"1\"\nkind = \"data\"\nload_after = [\"b\"]\napi = 1\n");
     write("a/file.txt", "from a");
     write("b/mod.toml", "id = \"b\"\nversion = \"1\"\nkind = \"data\"\n");
     write("b/file.txt", "from b");
     write("b/only_b.txt", "b");
-    write("scripted/mod.toml", "id = \"scripted\"\nversion = \"1\"\nkind = \"lua\"\n");
+    // (The folder's name has no say in the order: this one sorts by its id, between the other two.)
+    write("0/mod.toml", "id = \"aa\"\nversion = \"1\"\nkind = \"lua\"\nexperimental = true\n");
+    write("0/scripted.txt", "s");
 
+    auto found = ext::find_player_mods(dir);
+    ASSERT_TRUE(found) << found.error().message;
+    const auto ids = [](const ext::player_mods& mods) {
+        std::vector<std::string> out;
+        for (const auto& m : mods.mods)
+            out.push_back(m.manifest.id);
+        return out;
+    };
+    EXPECT_EQ(ids(*found), (std::vector<std::string>{"aa", "b", "a"}));
+    EXPECT_TRUE(found->not_enabled.empty());
+    EXPECT_TRUE(found->mods[0].manifest.experimental);
+    EXPECT_EQ(found->mods[0].manifest.api, 0);
+    EXPECT_EQ(found->mods[2].manifest.api, 1);
     starspeed::vfs::vfs files;
-    auto layered = starspeed::ext::mount_data_mods(files, dir);
-    ASSERT_TRUE(layered) << layered.error().message;
-    EXPECT_EQ(layered->mounted, (std::vector<std::string>{"b", "a"}));
-    EXPECT_EQ(layered->skipped, (std::vector<std::string>{"scripted"}));
-    EXPECT_EQ(files.origin("file.txt"), "mod:a");     // the later mod wins
+    ASSERT_TRUE(ext::mount_player_mods(files, *found));
+    EXPECT_EQ(files.origin("file.txt"), "mod:a"); // the later mod wins
     EXPECT_EQ(files.origin("only_b.txt"), "mod:b");
+    EXPECT_EQ(files.origin("scripted.txt"), "mod:aa");
 
     // The settings' list picks what is loaded: only the mods named, none for an empty list; an absent name fails.
-    starspeed::vfs::vfs picked;
-    auto one = starspeed::ext::mount_data_mods(picked, dir, std::vector<std::string>{"b"});
+    auto one = ext::find_player_mods(dir, std::vector<std::string>{"b"});
     ASSERT_TRUE(one) << one.error().message;
-    EXPECT_EQ(one->mounted, (std::vector<std::string>{"b"}));
-    EXPECT_TRUE(one->skipped.empty());
-    EXPECT_EQ(picked.origin("file.txt"), "mod:b");
-    starspeed::vfs::vfs nothing;
-    auto none = starspeed::ext::mount_data_mods(nothing, dir, std::vector<std::string>{});
+    EXPECT_EQ(ids(*one), (std::vector<std::string>{"b"}));
+    EXPECT_EQ(one->not_enabled, (std::vector<std::string>{"a", "aa"}));
+    auto none = ext::find_player_mods(dir, std::vector<std::string>{});
     ASSERT_TRUE(none);
-    EXPECT_TRUE(none->mounted.empty());
-    EXPECT_FALSE(starspeed::ext::mount_data_mods(nothing, dir, std::vector<std::string>{"absent"}));
-    EXPECT_FALSE(starspeed::ext::mount_data_mods(nothing, dir / "nowhere", std::vector<std::string>{"b"}));
+    EXPECT_TRUE(none->mods.empty());
+    EXPECT_FALSE(ext::find_player_mods(dir, std::vector<std::string>{"absent"}));
+    EXPECT_FALSE(ext::find_player_mods(dir / "nowhere", std::vector<std::string>{"b"}));
+    const auto nowhere = ext::find_player_mods(dir / "nowhere");
+    ASSERT_TRUE(nowhere);
+    EXPECT_TRUE(nowhere->mods.empty());
+
+    write("bad/mod.toml", "id = ");
+    const auto bad = ext::find_player_mods(dir);
+    ASSERT_FALSE(bad);
+    EXPECT_NE(bad.error().message.find("mod.toml"), std::string::npos);
     fs::remove_all(dir);
+}
+
+TEST(mod_manifest, refuses_an_api_or_experimental_of_the_wrong_kind) {
+    const std::string start = "id = \"a\"\nversion = \"1\"\nkind = \"data\"\n";
+    for (const char* line : {"api = \"1\"", "api = -1", "api = 1.5", "experimental = 1"})
+        EXPECT_FALSE(starspeed::ext::parse_manifest(start + line)) << line;
 }

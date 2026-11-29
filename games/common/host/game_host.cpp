@@ -26,14 +26,17 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
     return std::unique_ptr<game_host>(new game_host(files, std::move(*detected)));
 }
 
-core::result<void> game_host::load_modules(std::span<const builtin_module> table) {
+core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [load = module.load](ext::context& context) {
             module_host host(context);
             load(host);
         });
     ext::context context(services_, events_);
-    return loader_.load({std::string(common_module_id), detected_.build->module_id}, {}, context);
+    std::vector<ext::mod_manifest> manifests;
+    for (const auto& mod : mods.mods)
+        manifests.push_back(mod.manifest);
+    return loader_.load({std::string(common_module_id), detected_.build->module_id}, std::move(manifests), context);
 }
 
 } // namespace starspeed::games::host

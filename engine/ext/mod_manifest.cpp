@@ -113,6 +113,19 @@ core::result<mod_manifest> parse_manifest(std::string_view toml_text) {
     else
         return fail(errc::bad_format, "mod.toml: unknown kind '" + *kind + "'");
 
+    if (const toml::node* node = t.get("api")) {
+        const auto api = node->value_exact<std::int64_t>();
+        if (!api || *api < 0 || *api > 1'000'000)
+            return fail(errc::bad_format, "mod.toml: 'api' must be a whole number, e.g. 1");
+        m.api = static_cast<int>(*api);
+    }
+    if (const toml::node* node = t.get("experimental")) {
+        const auto experimental = node->value_exact<bool>();
+        if (!experimental)
+            return fail(errc::bad_format, "mod.toml: 'experimental' must be true or false");
+        m.experimental = *experimental;
+    }
+
     auto deps = string_list(t, "depends");
     if (!deps)
         return std::unexpected(deps.error());

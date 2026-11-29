@@ -44,6 +44,8 @@ struct mod_dependency {
 ///     depends = ["core-fixes >= 1.0"]   # must be present, and load first
 ///     load_after = ["other-mod"]        # soft: load after it if it is present
 ///     conflicts = ["old-trade"]         # must not be present together
+///     api = 1                           # will be required; a mod without it is loaded with a warning
+///     experimental = true               # optional
 struct mod_manifest {
     std::string id;
     std::string name;
@@ -53,6 +55,8 @@ struct mod_manifest {
     std::vector<mod_dependency> depends;
     std::vector<std::string> load_after;
     std::vector<std::string> conflicts;
+    int api = 0;               ///< `api`: the version of the program's mod interface written for; 0 when not said
+    bool experimental = false; ///< `experimental`: the mod uses parts that may still change
 };
 
 core::result<mod_manifest> parse_manifest(std::string_view toml_text);

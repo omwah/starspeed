@@ -1,6 +1,6 @@
 #include "games/common/old_names.h"
 
-#include "ext/data_mods.h"
+#include "ext/mod_discovery.h"
 #include "games/common/combat/ship_stats.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/world/components.h"
@@ -74,8 +74,7 @@ TEST(old_names, a_mod_holding_a_renamed_file_is_refused) {
     fs::create_directories(dir / "old" / "dialog");
     std::ofstream(dir / "old" / "mod.toml") << "id = \"old\"\nversion = \"1\"\nkind = \"data\"\n";
     std::ofstream(dir / "old" / "dialog" / "races.json") << "[]";
-    vfs::vfs files;
-    const auto mounted = ext::mount_data_mods(files, dir, std::nullopt, old_names::files);
+    const auto mounted = ext::find_player_mods(dir, std::nullopt, old_names::files);
     ASSERT_FALSE(mounted);
     for (const char* part : {"'old'", "dialog/races.json", "dialog/species.json"})
         EXPECT_NE(mounted.error().message.find(part), std::string::npos) << mounted.error().message;

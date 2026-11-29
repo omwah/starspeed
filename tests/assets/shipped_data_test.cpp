@@ -252,7 +252,7 @@ TEST(sound_data, a_bad_file_is_refused) {
 
 #include <filesystem>
 
-#include "ext/data_mods.h"
+#include "ext/mod_discovery.h"
 
 TEST(data_mods, the_example_mod_changes_a_sound_effect) {
     using namespace starspeed;
@@ -263,10 +263,11 @@ TEST(data_mods, the_example_mod_changes_a_sound_effect) {
     ASSERT_EQ(shipped->scripts.effects[7].size(), 1u);
     EXPECT_EQ(shipped->scripts.effects[7][0].a, 0x2E);
 
-    const auto layered = ext::mount_data_mods(files, std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples");
-    ASSERT_TRUE(layered) << layered.error().message;
-    ASSERT_EQ(layered->mounted.size(), 1u);
-    EXPECT_EQ(layered->mounted[0], "short-laser");
+    const auto found = ext::find_player_mods(std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples");
+    ASSERT_TRUE(found) << found.error().message;
+    ASSERT_EQ(found->mods.size(), 1u);
+    EXPECT_EQ(found->mods[0].manifest.id, "short-laser");
+    ASSERT_TRUE(ext::mount_player_mods(files, *found));
     const auto changed = games::sound_data::for_game(files, "lightspeed");
     ASSERT_TRUE(changed) << changed.error().message;
     EXPECT_EQ(changed->scripts.effects[7][0].a, 0x2F);
@@ -274,10 +275,9 @@ TEST(data_mods, the_example_mod_changes_a_sound_effect) {
 }
 
 TEST(data_mods, no_mods_directory_is_no_mods) {
-    starspeed::vfs::vfs files;
-    const auto none = starspeed::ext::mount_data_mods(files, "/nonexistent/mods");
+    const auto none = starspeed::ext::find_player_mods("/nonexistent/mods");
     ASSERT_TRUE(none);
-    EXPECT_TRUE(none->mounted.empty());
+    EXPECT_TRUE(none->mods.empty());
 }
 
 // A byte of the world has one name: a conversation that wrote it under another would not be read.

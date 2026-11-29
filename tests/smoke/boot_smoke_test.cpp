@@ -47,22 +47,22 @@ void install_stub_game(ext::context& ctx, sim::schedule& sched) {
     });
 }
 
-vfs::vfs make_files(bool with_boost_mod) {
-    vfs::vfs files;
-    auto mem = std::make_unique<vfs::memory_source>();
-    mem->add("mods/base/mod.toml", "id='base'\nversion='1.0'\nkind='static'\n");
-    if (with_boost_mod) {
-        mem->add("mods/boost/mod.toml",
-                 "id='boost'\nversion='1.0'\nkind='static'\ndepends=['base']\n");
+std::vector<ext::mod_manifest> make_mods(bool with_boost_mod) {
+    std::vector<std::string> texts{"id='base'\nversion='1.0'\nkind='static'\n"};
+    if (with_boost_mod)
+        texts.push_back("id='boost'\nversion='1.0'\nkind='static'\ndepends=['base']\n");
+    std::vector<ext::mod_manifest> mods;
+    for (const auto& text : texts) {
+        auto manifest = ext::parse_manifest(text);
+        EXPECT_TRUE(manifest);
+        if (manifest)
+            mods.push_back(*manifest);
     }
-    files.mount("test", std::move(mem));
-    return files;
+    return mods;
 }
 
 int run_for_one_second(bool with_boost_mod, int& moves_seen) {
-    auto files = make_files(with_boost_mod);
-    auto mods = ext::discover_mods(files);
-    EXPECT_TRUE(mods);
+    auto mods = make_mods(with_boost_mod);
 
     ext::registry services;
     ext::event_bus events;
@@ -74,7 +74,7 @@ int run_for_one_second(bool with_boost_mod, int& moves_seen) {
         c.decorate<speed_policy>(
             [](auto base) { return std::make_unique<boosted>(std::move(base)); });
     });
-    auto loaded = loader.load(*mods, ctx);
+    auto loaded = loader.load(mods, ctx);
     EXPECT_TRUE(loaded) << (loaded ? "" : loaded.error().message);
 
     events.subscribe<ship_moved>([&](ship_moved&) { ++moves_seen; });
@@ -117,6 +117,8 @@ TEST(mod_loader, loads_the_builtins_first_in_the_order_named) {
     const std::vector<std::string> order{"starspeed.first", "starspeed.second", "mine"};
     EXPECT_EQ(ran, order);
     EXPECT_EQ(loader.loaded(), order);
+    EXPECT_EQ(loader.player_loaded(), std::vector<std::string>{"mine"});
+    EXPECT_TRUE(loader.skipped().empty());
     EXPECT_EQ(loader.load({"starspeed.absent"}, {}, ctx).error().code, core::errc::not_found);
 }
 
@@ -126,20 +128,19 @@ TEST(mod_loader, reports_problems) {
     ext::context ctx(services, events);
     ext::module_loader loader;
 
+    // What cannot be run yet is loaded for its files, and noted.
     ext::mod_manifest m;
     m.id = "x";
-    m.kind = ext::mod_kind::static_module;
-    EXPECT_EQ(loader.load({m}, ctx).error().code, core::errc::not_found); // not compiled in
+    m.kind = ext::mod_kind::static_module; // (not compiled in)
+    ext::mod_manifest scripted;
+    scripted.id = "y";
+    scripted.kind = ext::mod_kind::lua;
+    ASSERT_TRUE(loader.load({m, scripted}, ctx));
+    EXPECT_EQ(loader.skipped(), (std::vector<std::string>{"x", "y"}));
+    EXPECT_EQ(loader.player_loaded(), (std::vector<std::string>{"x", "y"}));
 
-    m.kind = ext::mod_kind::lua;
-    EXPECT_EQ(loader.load({m}, ctx).error().code, core::errc::unsupported);
-
-    vfs::vfs files;
-    auto mem = std::make_unique<vfs::memory_source>();
-    mem->add("mods/bad/mod.toml", "id = ");
-    mem->add("mods/bad/deeper/mod.toml", "ignored");
-    files.mount("t", std::move(mem));
-    auto found = ext::discover_mods(files);
-    ASSERT_FALSE(found);
-    EXPECT_NE(found.error().message.find("mods/bad/mod.toml"), std::string::npos);
+    ext::mod_manifest needy;
+    needy.id = "z";
+    needy.depends.push_back({"absent", {}});
+    EXPECT_FALSE(loader.load({needy}, ctx));
 }
