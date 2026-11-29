@@ -5,7 +5,8 @@
 #include <vector>
 
 /// What happens in the game, published on the event bus for whoever listens. An event changes nothing by itself;
-/// publishing draws no random number. None is published yet.
+/// publishing draws no random number. The campaign publishes each where it happens (`screen_opened` is not published
+/// yet).
 namespace starspeed::games::hooks {
 
 struct game_started {
@@ -35,13 +36,17 @@ struct talk_action {
     std::string name; ///< the action's name, before any ':'
     std::string arg;  ///< what follows the ':'
 };
+/// A conversation has been talked to its end and left. One given up another way (a saved game loaded over it) tells
+/// of nothing.
 struct talk_closed {
     species_number species = no_species;
 };
+/// A cockpit with another species' ships has begun to move.
 struct fight_started {
     species_number species = no_species;
     int level = 2; ///< the original's level, 0-3
 };
+/// That cockpit has been won, or left; told once.
 struct fight_ended {
     species_number species = no_species;
     int level = 2;

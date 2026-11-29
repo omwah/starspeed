@@ -158,6 +158,7 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
         const auto& home = world_.get<star_system_info>(systems.front());
         space_position_ = {static_cast<std::int16_t>(home.x + 10), static_cast<std::int16_t>(home.y + 10), home.z};
     }
+    publish(hooks::game_started{cluster_index});
     return make_chart();
 }
 
@@ -491,6 +492,7 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     switch (mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr)) {
     case survey::mine_result::mined:
         deposits->slots[static_cast<std::size_t>(body - 1)] = site.deposit; // (mined: so the body has a slot)
+        tell_mined(system, survey::deposit_type(site.deposit));
         return {};
     case survey::mine_result::not_in_view: return word(0);
     case survey::mine_result::not_here: return word(1);
@@ -500,6 +502,10 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     case survey::mine_result::already_mined: return word(5);
     }
     return {};
+}
+
+void campaign::tell_mined(entt::entity system, int type) const {
+    publish(hooks::deposit_mined{{world_.get<star_system_info>(system).index}, type});
 }
 
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
@@ -516,6 +522,7 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     page->set_miner([this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
         return mining_service().mine(hold, site, cargo);
     });
+    page->set_mined([this, system](int type) { tell_mined(system, type); });
     return page;
 }
 
@@ -723,6 +730,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             third_cluster_events();
         else if (current_cluster_ == 4 && profile_.later_clusters)
             fourth_cluster_events();
+        publish(hooks::leg_flown{leg});
         const int burn = travel_service().fuel_for(leg, working);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
@@ -750,6 +758,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 remarked_on_arrival(there.trailer[3] != 0, profile_.conquest_exceptions) &&
                 there.species < species_symbols_.size())
                 there.header_fields[2] = species_symbols_[there.species];
+            publish(hooks::system_reached{{target.index}});
             if (target.species == 1)
                 visit_home();
             if (colony_ship_waits(journey_.to))
@@ -803,6 +812,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const auto met = travel_service().roll_encounter(w);
         if (met.species == -1)
             continue;
+        if (!publish(hooks::before_encounter{met.species, met.level}))
+            continue; // (called off: the leg is quiet)
         const bool attacks = travel_service().attacks(
             current_cluster_, met.species,
             [&](int of, unsigned offset) {

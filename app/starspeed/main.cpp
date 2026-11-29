@@ -344,6 +344,8 @@ int main(int argc, char** argv) {
     if (engine)
         engine->use_services((*host)->services());
     if (engine)
+        engine->use_events((*host)->events());
+    if (engine)
         engine->set_player_mods((*host)->player_mod_records());
     if (engine)
         engine->set_flight_layers((*host)->flight_layers());

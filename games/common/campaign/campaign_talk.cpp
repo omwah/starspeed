@@ -254,10 +254,22 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             mirror->load(values, stores);
     };
     sync(false);
+    publish(hooks::talk_opened{species, current_cluster_});
+    // (Each of the talk's actions is told of when it has run; some run as the screen is made.)
+    const auto told = [this](screens::conversation_screen::action_handler run) {
+        return screens::conversation_screen::action_handler(
+            [this, run = std::move(run)](const std::string& action, std::map<std::string, std::int64_t>& vars) {
+                auto next = run(action, vars);
+                const auto colon = action.find(':');
+                publish(hooks::talk_action{action.substr(0, colon),
+                                           colon == std::string::npos ? std::string() : action.substr(colon + 1)});
+                return next;
+            });
+    };
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
         screens::species_name(strings_, species),
-        [this, species, sync](const std::string& action,
+        told([this, species, sync](const std::string& action,
                      std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
             // The species take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
@@ -423,7 +435,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             if (action.starts_with("trade"))
                 return make_trade(species);
             return nullptr;
-        });
+        }));
     talk->draw_from(rng_);
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
@@ -434,6 +446,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         species_bytes after(values);
         clamp_standings(after, profile_.standings_cap);
         values[species_field(species, 10)] = 1;
+        publish(hooks::talk_closed{species});
     });
     if (current_cluster_ == 2) {
         // What the "%s" of a second-cluster conversation stands for: the words the original sets
@@ -564,6 +577,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         world_.emplace<trade::ship_cargo>(player,
                                           trade::ship_cargo{starting_goods_, trade::full_fuel});
     const auto on_deal = [this, row](const trade::deal& deal) {
+        publish(hooks::trade_completed{row + 2, deal.given, deal.received});
         if (trade::allows_another_reshuffle(row, deal.received))
             prices_reshuffled_ = false;
         auto& vars = world_.get<variables>(ensure_player(world_)).values;

@@ -178,6 +178,8 @@ void system_screen::mine_next_deposit() {
     const auto result = miner_ ? miner_(hold, site, goods) : survey::mine_into(hold, site, goods);
     if (result == survey::mine_result::mined && slot < deposits.slots.size())
         deposits.slots[slot] = site.deposit;
+    if (result == survey::mine_result::mined && mined_)
+        mined_(survey::deposit_type(site.deposit));
     switch (result) {
     case survey::mine_result::mined:
         status_ = "MINED TYPE " + std::to_string(survey::deposit_type(site.deposit)) + ", " +

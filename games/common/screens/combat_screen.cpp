@@ -652,6 +652,8 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
+    if (assets_.on_first_tick)
+        std::exchange(assets_.on_first_tick, {})();
     take_stars();
     if (back_from_room_) {
         back_from_room_ = false;

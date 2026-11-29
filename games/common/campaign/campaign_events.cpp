@@ -468,6 +468,7 @@ bool campaign::bring_pod_home() {
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;
     spares_into_hold();
+    publish(hooks::system_reached{{world_.get<star_system_info>(home).index}});
     return true;
 }
 

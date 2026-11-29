@@ -59,6 +59,7 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
+    publish(hooks::before_save{});
     save::save_header header;
     header.game = build_id_;
     header.tick = ticks_;
@@ -449,6 +450,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     }
     current_cluster_ = cluster_index;
     ticks_ = 0;
+    publish(hooks::game_loaded{});
     return make_loaded_cockpit();
 }
 
@@ -512,6 +514,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             if (auto parsed = trade::price_row::from_bytes(bytes))
                 prices_[row] = *parsed;
         }
+    publish(hooks::game_loaded{});
     return make_loaded_cockpit();
 }
 

@@ -101,8 +101,20 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->campaign(), campaign);
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
 
+    // What happens is told of on the host's events.
+    std::vector<std::string> told;
+    campaign->use_events((*host)->events());
+    (void)(*host)->events().subscribe<games::hooks::game_started>(
+        [&](games::hooks::game_started& e) { told.push_back("started " + std::to_string(e.cluster)); });
+    (void)(*host)->events().subscribe<games::hooks::before_save>(
+        [&](games::hooks::before_save&) { told.push_back("saving"); });
+    (void)(*host)->events().subscribe<games::hooks::game_loaded>(
+        [&](games::hooks::game_loaded&) { told.push_back("loaded"); });
+
     // A saved game lists the player's mods and nothing built in; loading it without one of them says so, and loads.
     ASSERT_NE(campaign->start_new_game(1), nullptr);
+    EXPECT_EQ(told, std::vector<std::string>{"started 1"});
+    told.clear();
     const auto file = saves / "mods.json";
     const auto listed = [&]() {
         EXPECT_TRUE(campaign->save_to(file));
@@ -110,14 +122,17 @@ void holds_the_game(const char* marker, bool hyperspeed) {
         return save::json::parse(in)["mods"];
     };
     EXPECT_EQ(listed(), save::json::array());
+    EXPECT_EQ(told, std::vector<std::string>{"saving"});
     campaign->set_player_mods({{"shorter-laser", "1.2.0"}});
     EXPECT_EQ(listed(), save::json::parse(R"([{"id": "shorter-laser", "version": "1.2.0"}])"));
     testing::internal::CaptureStderr();
     EXPECT_TRUE(campaign->load_from(file));
     EXPECT_EQ(testing::internal::GetCapturedStderr().find("shorter-laser"), std::string::npos);
     campaign->set_player_mods({});
+    told.clear();
     testing::internal::CaptureStderr();
     EXPECT_TRUE(campaign->load_from(file));
+    EXPECT_EQ(told, std::vector<std::string>{"loaded"});
     EXPECT_NE(testing::internal::GetCapturedStderr().find("shorter-laser"), std::string::npos);
     (*host)->random().seed(1234);
     EXPECT_EQ(campaign->chance().state(), 1234u);

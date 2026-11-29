@@ -118,6 +118,8 @@ public:
     /// What mines a deposit, in place of `survey::mine_into`.
     using miner = std::function<survey::mine_result(survey::mining_hold&, survey::mining_site&, trade::holdings*)>;
     void set_miner(miner by) { miner_ = std::move(by); }
+    /// Called when a deposit of this type has been mined here.
+    void set_mined(std::function<void(int type)> mined) { mined_ = std::move(mined); }
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
@@ -130,6 +132,7 @@ private:
     ship_factory ships_, flight_;
     fight_factory fight_;
     miner miner_;
+    std::function<void(int type)> mined_;
     bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;
     bool can_talk_ = false, can_trade_ = false, can_mine_ = false;
@@ -495,6 +498,8 @@ public:
         /// Called when the player leaves the fight, with the ship as the fight left it, the
         /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
+        /// Called once, as the cockpit first moves.
+        std::function<void()> on_first_tick;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
         /// What follows the pod's end instead of going back where the fight began (the ship's

@@ -333,6 +333,25 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (won)
             win_fight(system, species, level, opening);
     };
+    // A fight is told of as its cockpit first moves, and its end once: as it is won, or left.
+    auto fighting = std::make_shared<bool>(false);
+    if (!empty)
+        a.on_first_tick = [this, species, level, fighting] {
+            *fighting = true;
+            publish(hooks::fight_started{species, level});
+        };
+    const auto over = [this, species, level, fighting](bool won) {
+        if (std::exchange(*fighting, false))
+            publish(hooks::fight_ended{species, level, won});
+    };
+    a.on_end = [then = std::move(a.on_end), over](const combat::ship_systems& ship, int missiles, bool won) {
+        then(ship, missiles, won);
+        over(won);
+    };
+    a.on_pod = [then = std::move(a.on_pod), over] {
+        then();
+        over(false);
+    };
     if (const auto at = static_cast<std::size_t>(species - 2) * a.salvage.size();
         species >= 2 && at + a.salvage.size() <= salvage_table_.size())
         std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
