@@ -3,11 +3,15 @@
 #include "core/rng.h"
 #include "ext/context.h"
 #include "ext/mod_loader.h"
+#include "games/common/module/builtin_module.h"
 #include "import/detect.h"
 #include "vfs/vfs.h"
 
 #include <memory>
+#include <span>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::common {
 class campaign;
@@ -30,7 +34,10 @@ public:
     const import::detection& detected() const { return detected_; }
     ext::registry& services() { return services_; }
     ext::event_bus& events() { return events_; }
-    ext::mod_loader& loader() { return loader_; }
+    /// Runs the common module and then the detected game's, out of `table`. Draws no random number.
+    core::result<void> load_modules(std::span<const builtin_module> table);
+    /// The ids of what has loaded, in load order.
+    const std::vector<std::string>& loaded() const { return loader_.loaded(); }
     /// The game's one stream of random numbers: whoever loads a game gives it this handle.
     core::shared_rng& random() { return random_; }
 
@@ -50,7 +57,7 @@ private:
     import::detection detected_;
     ext::registry services_;
     ext::event_bus events_;
-    ext::mod_loader loader_;
+    ext::module_loader loader_;
     core::shared_rng random_;
     std::shared_ptr<void> game_; ///< last: what it holds may use everything above
     common::campaign* campaign_ = nullptr;

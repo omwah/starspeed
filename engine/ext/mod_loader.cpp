@@ -30,14 +30,26 @@ core::result<std::vector<mod_manifest>> discover_mods(const vfs::vfs& files) {
     return found;
 }
 
-void mod_loader::register_static(std::string id, module_fn fn) {
+void module_loader::register_builtin(std::string id, module_fn fn) {
+    builtins_[std::move(id)] = std::move(fn);
+}
+
+void module_loader::register_static(std::string id, module_fn fn) {
     static_modules_[std::move(id)] = std::move(fn);
 }
 
-core::result<void> mod_loader::load(std::vector<mod_manifest> mods, context& ctx) {
+core::result<void> module_loader::load(const std::vector<std::string>& builtins, std::vector<mod_manifest> mods,
+                                       context& ctx) {
     auto ordered = resolve_load_order(std::move(mods));
     if (!ordered)
         return std::unexpected(ordered.error());
+    for (const auto& id : builtins) {
+        const auto it = builtins_.find(id);
+        if (it == builtins_.end())
+            return fail(errc::not_found, "no built-in module named '" + id + "'");
+        ctx.as_mod(id, it->second);
+        loaded_.push_back(id);
+    }
 
     for (const auto& m : *ordered) {
         if (m.kind != mod_kind::static_module) {

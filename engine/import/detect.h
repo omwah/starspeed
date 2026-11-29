@@ -23,6 +23,7 @@ struct known_build {
     std::string exe_sha256;
     std::string ovl_name; ///< overlay file (lower case)
     std::string ovl_sha256;
+    std::string module_id{}; ///< the id of the game's built-in module
 };
 
 /// The builds this engine supports.

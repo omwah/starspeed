@@ -19,7 +19,8 @@ const std::vector<known_build>& known_builds() {
          {"lightspd.exe"},
          "5de6e9434fd68b3b3884314181d5e80c6f32c896b5ef3180f5a1c37dafd88f03",
          "lightspd.ovl",
-         "04bd7945532dc0cc34703f01c848bb63193ae00cc402f4abc957ecfc792b592f"},
+         "04bd7945532dc0cc34703f01c848bb63193ae00cc402f4abc957ecfc792b592f",
+         "starspeed.lightspeed"},
         // Two copies of Hyperspeed share a program file, which one of them names HYPER.EXE and the other
         // HYPERSPD.EXE; their overlay files differ, so the pair identifies the build.
         {game_id::hyperspeed,
@@ -28,14 +29,16 @@ const std::vector<known_build>& known_builds() {
          {"hyper.exe", "hyperspd.exe"},
          "658a366af21b6b6e19ffe44055f90511483319a5af974ba2b19bc621d4634d95",
          "hyperspd.ovl",
-         "7a4fcc2f16f5fb6fc3d124f8609ac990f481e98e93d05c5183741afe941690bf"},
+         "7a4fcc2f16f5fb6fc3d124f8609ac990f481e98e93d05c5183741afe941690bf",
+         "starspeed.hyperspeed"},
         {game_id::hyperspeed,
          "hyperspeed-gog",
          "Hyperspeed",
          {"hyperspd.exe", "hyper.exe"},
          "658a366af21b6b6e19ffe44055f90511483319a5af974ba2b19bc621d4634d95",
          "hyperspd.ovl",
-         "f63f84f84bd8e150c4aa921cc8dbb7c5349acb0071611acb03c7896754331559"},
+         "f63f84f84bd8e150c4aa921cc8dbb7c5349acb0071611acb03c7896754331559",
+         "starspeed.hyperspeed"},
     };
     return builds;
 }

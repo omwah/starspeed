@@ -83,7 +83,7 @@ target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::c
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
 target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs)
+target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::game_hooks)
 
 # Lightspeed (1990): its sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)
@@ -133,3 +133,10 @@ add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_sound_data)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
+
+# The built-in modules: the common one and each game's.
+add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/common_module.cpp
+  lightspeed/lightspeed_module.cpp hyperspeed/hyperspeed_module.cpp)
+add_library(starspeed::game_modules ALIAS starspeed_game_modules)
+target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_hooks)

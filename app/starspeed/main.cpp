@@ -15,6 +15,7 @@
 #include "audio/sound_switch.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "import/detect.h"
@@ -302,6 +303,10 @@ int main(int argc, char** argv) {
     auto host = games::host::game_host::open(files);
     if (!host) {
         std::fprintf(stderr, "%s\n", host.error().message.c_str());
+        return 1;
+    }
+    if (auto loaded = (*host)->load_modules(games::builtin_modules()); !loaded) {
+        std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
     }
     games::common::campaign* game = nullptr;

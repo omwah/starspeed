@@ -1,4 +1,5 @@
 // The host: one stream of random numbers for it and the game it keeps.
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/host/game_host.h"
 #include "games/hyperspeed/hyperspeed_game.h"
@@ -7,6 +8,8 @@
 #include <gtest/gtest.h>
 
 #include <filesystem>
+#include <string>
+#include <vector>
 
 #include "game_data.h"
 
@@ -27,6 +30,14 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(&(*host)->files(), &files);
     EXPECT_EQ((*host)->detected().build->game == import::game_id::hyperspeed, hyperspeed);
     EXPECT_EQ((*host)->campaign(), nullptr);
+
+    // The common module, then the game's own; loading them draws nothing from the stream.
+    (*host)->random().seed(99);
+    const auto modules = (*host)->load_modules(games::builtin_modules());
+    ASSERT_TRUE(modules) << modules.error().message;
+    EXPECT_EQ((*host)->loaded(), (std::vector<std::string>{
+                                     "starspeed.common", hyperspeed ? "starspeed.hyperspeed" : "starspeed.lightspeed"}));
+    EXPECT_EQ((*host)->random().state(), 99u);
 
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_test";
     games::common::campaign* campaign = nullptr;

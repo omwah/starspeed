@@ -52,6 +52,7 @@ TEST(detect, refuses_an_unknown_build_and_says_what_it_found) {
 
 TEST(known_builds, are_well_formed) {
     for (const auto& b : import::known_builds()) {
+        EXPECT_TRUE(b.module_id.starts_with("starspeed.")) << b.id;
         EXPECT_EQ(b.exe_sha256.size(), 64u) << b.id;
         EXPECT_EQ(b.ovl_sha256.size(), 64u) << b.id;
         ASSERT_FALSE(b.exe_names.empty()) << b.id;

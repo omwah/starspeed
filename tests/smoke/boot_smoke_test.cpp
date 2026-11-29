@@ -68,7 +68,7 @@ int run_for_one_second(bool with_boost_mod, int& moves_seen) {
     ext::event_bus events;
     ext::context ctx(services, events);
     sim::schedule sched;
-    ext::mod_loader loader;
+    ext::module_loader loader;
     loader.register_static("base", [&](ext::context& c) { install_stub_game(c, sched); });
     loader.register_static("boost", [](ext::context& c) {
         c.decorate<speed_policy>(
@@ -100,11 +100,31 @@ TEST(boot_smoke, a_mod_changes_behaviour_without_touching_the_game) {
     EXPECT_EQ(run_for_one_second(true, moves), 210); // 70 ticks at speed 1 * 3
 }
 
+TEST(mod_loader, loads_the_builtins_first_in_the_order_named) {
+    ext::registry services;
+    ext::event_bus events;
+    ext::context ctx(services, events);
+    ext::module_loader loader;
+    std::vector<std::string> ran;
+    const auto note = [&](ext::context& c) { ran.emplace_back(c.current_mod()); };
+    loader.register_builtin("starspeed.second", note);
+    loader.register_builtin("starspeed.first", note);
+    loader.register_static("mine", note);
+    ext::mod_manifest mine;
+    mine.id = "mine";
+    mine.kind = ext::mod_kind::static_module;
+    ASSERT_TRUE(loader.load({"starspeed.first", "starspeed.second"}, {mine}, ctx));
+    const std::vector<std::string> order{"starspeed.first", "starspeed.second", "mine"};
+    EXPECT_EQ(ran, order);
+    EXPECT_EQ(loader.loaded(), order);
+    EXPECT_EQ(loader.load({"starspeed.absent"}, {}, ctx).error().code, core::errc::not_found);
+}
+
 TEST(mod_loader, reports_problems) {
     ext::registry services;
     ext::event_bus events;
     ext::context ctx(services, events);
-    ext::mod_loader loader;
+    ext::module_loader loader;
 
     ext::mod_manifest m;
     m.id = "x";

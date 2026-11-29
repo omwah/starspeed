@@ -1,6 +1,4 @@
 #pragma once
-#include "games/common/hooks/host_view.h"
-
 #include "ext/context.h"
 
 #include <functional>
@@ -18,7 +16,6 @@ public:
 
     /// The module now loading.
     virtual std::string_view id() const = 0;
-    virtual host_view& host() = 0;
     virtual ext::context& context() = 0;
 
     /// Installs a behaviour's default.

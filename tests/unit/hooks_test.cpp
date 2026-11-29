@@ -1,5 +1,6 @@
 // The hooks compile, and a listener can call off what may be called off.
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/host_view.h"
 #include "games/common/hooks/mod_host.h"
 
 #include <gtest/gtest.h>

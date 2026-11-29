@@ -1,12 +1,39 @@
 #include "games/common/host/game_host.h"
 
+#include "games/common/hooks/mod_host.h"
+
 namespace starspeed::games::host {
+
+namespace {
+
+/// What a built-in module is given: the context the loader runs it in.
+class module_host final : public hooks::mod_host {
+public:
+    explicit module_host(ext::context& context) : context_(context) {}
+    std::string_view id() const override { return context_.current_mod(); }
+    ext::context& context() override { return context_; }
+
+private:
+    ext::context& context_;
+};
+
+} // namespace
 
 core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
     return std::unique_ptr<game_host>(new game_host(files, std::move(*detected)));
+}
+
+core::result<void> game_host::load_modules(std::span<const builtin_module> table) {
+    for (const auto& module : table)
+        loader_.register_builtin(std::string(module.id), [load = module.load](ext::context& context) {
+            module_host host(context);
+            load(host);
+        });
+    ext::context context(services_, events_);
+    return loader_.load({std::string(common_module_id), detected_.build->module_id}, {}, context);
 }
 
 } // namespace starspeed::games::host
