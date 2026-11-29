@@ -72,3 +72,24 @@ TEST_F(platform_headless, pulls_audio_from_the_source) {
     (*p)->set_audio_source(nullptr);
     EXPECT_GT(src.rendered.load(), 0u);
 }
+
+TEST_F(platform_headless, plays_in_silence_without_an_audio_device) {
+    platform::platform_config config;
+    config.sound = false;
+    auto without = platform::sdl_platform::create(config);
+    ASSERT_TRUE(without) << without.error().message;
+    silence src;
+    (*without)->set_audio_source(&src);
+    (*without)->set_volume(0.5);
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    (*without)->set_audio_source(nullptr);
+    EXPECT_EQ(src.rendered.load(), 0u);
+    without->reset();
+
+    // A device that cannot be had does not stop the program.
+    set_variable("SDL_AUDIODRIVER", "no-such-driver");
+    auto none = platform::sdl_platform::create({});
+    ASSERT_TRUE(none) << none.error().message;
+    (*none)->set_audio_source(&src);
+    (*none)->set_audio_source(nullptr);
+}

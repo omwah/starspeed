@@ -15,6 +15,7 @@ With the settings left alone the controls behave as the original's do.
 | **Other keys and buttons.** Every action can be bound to other keys, mouse buttons or gamepad buttons. | the original's keys, and gamepad buttons beside them | Settings, Keys; `[bindings]` in the settings file |
 | **Window size and full screen.** | three times 320x200, in a window | Settings, Display; `[video]` |
 | **Volume**, and music and effects turned off separately (beside Alt-V, which turns all sound off and on). | all on, volume 0.8 | Settings, Sound; `[audio]` |
+| **Playing in silence**: no sound device is opened. A device that cannot be opened is also done without. | off | `--no-sound` |
 | **Sound card**: AdLib or Roland MT-32 (below). | AdLib | Settings, Sound; `[audio] device`, `mt32_roms` |
 | **Data mods**: files layered over the game's (see [modding](modding/README.md)). | those found in a `mods` directory where the program is started, if there is one | `--mods DIR`; `[mods] enabled` |
 | **A saved game in the program's own format** beside the original's (see below). | its own format, unless the name is typed with `.SAV` | the name typed in the save dialog |

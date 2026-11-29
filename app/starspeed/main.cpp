@@ -62,6 +62,7 @@ struct options {
     bool approach = false;               // --approach: nobody has fired yet
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
+    bool no_sound = false;               // --no-sound: no sound device is opened
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -94,6 +95,7 @@ int usage() {
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
         "                 [--ending]               (show the end of the game)\n"
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
+        "                 [--no-sound]             (open no sound device)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -204,6 +206,8 @@ bool parse_args(int argc, char** argv, options& o) {
             o.intro = false;
         else if (a == "--intro")
             o.intro_asked = true;
+        else if (a == "--no-sound")
+            o.no_sound = true;
         else if (a == "--flight-controls" && (v = value()))
             o.flight_controls = v;
         else if (a == "--scale" && (v = value()))
@@ -402,7 +406,10 @@ int main(int argc, char** argv) {
     audio::sound_switch sound;
     sound.set_enabled(prefs.audio.music, prefs.audio.effects);
     preferences->set_mt32_missing(devices.mt32_missing(prefs.audio.mt32_roms));
+    pc.sound = !o.no_sound;
     const auto choose_device = [&](const settings::settings& s) {
+        if (o.no_sound)
+            return; // (the switch stays empty: nothing is synthesised)
         // (One that has everything it needs and still does not start is not offered again.)
         if (!devices.choose(s, pc.sample_rate, sound) && preferences->mt32_missing().empty())
             preferences->set_mt32_missing("MT-32 failed");

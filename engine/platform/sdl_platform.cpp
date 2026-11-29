@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <vector>
 
@@ -78,7 +79,7 @@ sdl_platform::~sdl_platform() {
 }
 
 core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_config& c) {
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         return fail(errc::io, std::string("SDL_Init: ") + SDL_GetError());
     }
     std::unique_ptr<sdl_platform> p(new sdl_platform);
@@ -99,12 +100,16 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-    SDL_AudioSpec spec{SDL_AUDIO_S16, 2, c.sample_rate};
-    i.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_callback,
-                                        p->impl_.get());
-    if (!i.audio)
-        return fail(errc::io, std::string("SDL_OpenAudioDeviceStream: ") + SDL_GetError());
-    SDL_ResumeAudioStreamDevice(i.audio);
+    if (c.sound) {
+        SDL_AudioSpec spec{SDL_AUDIO_S16, 2, c.sample_rate};
+        if (SDL_InitSubSystem(SDL_INIT_AUDIO))
+            i.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_callback,
+                                                p->impl_.get());
+        if (i.audio)
+            SDL_ResumeAudioStreamDevice(i.audio);
+        else
+            std::fprintf(stderr, "warning: no sound (%s)\n", SDL_GetError());
+    }
     return p;
 }
 
@@ -235,6 +240,8 @@ void sdl_platform::place_pointer(int x, int y) {
 
 void sdl_platform::set_audio_source(audio::audio_source* source) {
     impl_->source.store(source);
+    if (!impl_->audio)
+        return;
     // The callback may be mid-render; locking the stream waits for it to finish.
     SDL_LockAudioStream(impl_->audio);
     SDL_UnlockAudioStream(impl_->audio);

@@ -19,6 +19,7 @@ struct platform_config {
     int scale = 3; ///< initial window size as a multiple of the logical size
     bool fullscreen = false;
     int sample_rate = 44100;
+    bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -29,7 +30,8 @@ struct platform_config {
 /// nearest-neighbour sampling, so the 320x200 look stays crisp.
 class sdl_platform {
 public:
-    /// Initialises SDL and opens the window and audio device.
+    /// Initialises SDL and opens the window and, if asked for, the audio device. An audio device that cannot
+    /// be opened is warned about and done without.
     /// Set SDL_VIDEODRIVER=dummy / SDL_AUDIODRIVER=dummy for headless runs.
     static core::result<std::unique_ptr<sdl_platform>> create(const platform_config& config);
     ~sdl_platform();

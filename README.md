@@ -89,6 +89,7 @@ viewer, Settings and Quit game.
 | `--scale N` | the window's size as a multiple of 320x200 (overrides the settings) |
 | `--flight-controls NAME` | the control layer of the fights, `original` or `quick` (overrides the settings) |
 | `--mods DIR` | the directory of data mods (default `./mods`, if there is one) |
+| `--no-sound` | play in silence: no sound device is opened |
 | `--no-intro` | leave out the logos and the opening |
 | `--fight RACE[:LEVEL]` | start in a fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
