@@ -15,8 +15,8 @@
 namespace starspeed::games::screens {
 
 /// The cluster's status page (the C key of the cockpit): over the cockpit's view, how many of each
-/// resource the ship has found of the goal and the planets settled, the races the player has treaties
-/// with and the races gone, the time the expedition has taken, the cargo and the rating.
+/// resource the ship has found of the goal and the planets settled, the species the player has treaties
+/// with and the species gone, the time the expedition has taken, the cargo and the rating.
 class status_screen final : public screen {
 public:
     /// The game's random numbers, which the shading of the planet is drawn from (once: the page keeps them).
@@ -26,11 +26,11 @@ public:
         std::array<int, 4> found{}; ///< radioactives, water, organics and metals mined
         int goal = 0;               ///< what the cluster asks of each
         int colonies = 0;           ///< planets settled
-        std::vector<std::string> treaties, eliminated; ///< race names
+        std::vector<std::string> treaties, eliminated; ///< species names
         int time = 0;               ///< the score, in the unit the page counts months from
         int pods = 0;               ///< mining pods left
         std::vector<std::string> carried; ///< what else is carried (a line each, under the pods)
-        /// With nine or more races gone the names are cut to five letters and set in two columns.
+        /// With nine or more species gone the names are cut to five letters and set in two columns.
         bool two_columns = false;
         int rating = 0;             ///< the performance, in hundredths
         /// When the goals are met, a page of these lines follows the first key.
@@ -44,7 +44,7 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         content::font font;
         /// The page's words, in the program's order (the planet counts' words, the four resources' labels,
-        /// the treaties and the races eliminated, the time, the cargo and the rating).
+        /// the treaties and the species eliminated, the time, the cargo and the rating).
         std::vector<std::string> words;
         std::array<content::image, 4> icons; ///< the four resources' pictures
     };

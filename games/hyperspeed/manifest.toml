@@ -151,7 +151,7 @@ offset = 0xAF6
 count = 1
 stride = 0xA
 
-# The ship viewer: each race's list of (model, distance) pairs ended by -1, the table of where
+# The ship viewer: each species' list of (model, distance) pairs ended by -1, the table of where
 # the 18 lists start, and the angle the eye looks down at.
 [[blob_table]]
 id = "viewer.ships"
@@ -215,7 +215,7 @@ stride = 0xB0
 # The rest of what a fight needs. These are the same tables as Lightspeed's, at other places (the
 # program was rebuilt): the missile panel's picture name, the radar and gauge tables, the sine
 # table, the collision boxes (whose table of box lists is elsewhere in the block here), the player's weapons, the
-# first two enemy races' statistics and the lines the fights put up.
+# first two enemy species' statistics and the lines the fights put up.
 [[blob_table]]
 id = "cockpit.bracket_picture"
 offset = 0xAD2
@@ -266,7 +266,7 @@ count = 1
 stride = 0xC0
 
 [[blob_table]]
-id = "combat.drone_race_stats"
+id = "combat.drone_species_stats"
 offset = 0x9292
 count = 1
 stride = 0x3C
@@ -326,7 +326,7 @@ stride = 0xE8
 
 # The fourth cluster's worlds that matter once a fight there is won (NUL-ended names, one after the other).
 [[blob_table]]
-id = "races.fourth_names"
+id = "species.fourth_names"
 offset = 0x8EDA
 count = 1
 stride = 0x106
@@ -367,15 +367,15 @@ offset = 0x827D
 count = 1
 stride = 0x9
 
-# The races' names (29 of them: the table's pointers run on past the last) and the short names the
+# The species' names (29 of them: the table's pointers run on past the last) and the short names the
 # model files are named after.
 [[string_array]]
-id = "race.name"
+id = "species.name"
 offset = 0x336
 count = 29
 
 [[string_array]]
-id = "race.short_name"
+id = "species.short_name"
 offset = 0x7F9E
 count = 29
 
@@ -588,31 +588,31 @@ count = 13
 stride = 0x1C
 
 [[blob_table]]
-id = "races.brood_colony"
+id = "species.brood_colony"
 offset = 0x54FA
 count = 1
 stride = 0x18
 
 [[blob_table]]
-id = "races.talk_words"
+id = "species.talk_words"
 offset = 0x88C8
 count = 1
 stride = 0xB
 
 [[blob_table]]
-id = "races.cicis_words"
+id = "species.cicis_words"
 offset = 0x8907
 count = 1
 stride = 0xE
 
 [[blob_table]]
-id = "races.dignee_titles"
+id = "species.dignee_titles"
 offset = 0x8988
 count = 1
 stride = 0x2B
 
 [[blob_table]]
-id = "races.dignee_world"
+id = "species.dignee_world"
 offset = 0x89BC
 count = 1
 stride = 0x14
@@ -836,7 +836,7 @@ stride = 0x18
 
 # The cluster status page: its words (the trade permit and the trajans come before the rating), what each
 # cluster asks of each resource, what its best rating is (words, by cluster 1 to 4; the first is for none), and
-# which races live in which cluster (five bytes a race).
+# which species live in which cluster (five bytes a species).
 # The page that follows the status page when the cluster's goals are met (five lines).
 [[blob_table]]
 id = "status.congratulation"
@@ -869,23 +869,23 @@ count = 1
 stride = 0x91
 
 # The words and tables of a journey's events in Hyperspeed's clusters: the names the second and third
-# cluster's races give worlds (NUL-ended, one after the other; the first of the second cluster's
-# list is the uninhabited world), the prefix of a taken world's name and the byte each race's
+# cluster's species give worlds (NUL-ended, one after the other; the first of the second cluster's
+# list is the uninhabited world), the prefix of a taken world's name and the byte each species'
 # systems carry in their headers.
 [[blob_table]]
-id = "races.uninhabited"
+id = "species.uninhabited"
 offset = 0x482
 count = 1
 stride = 0x12
 
 [[blob_table]]
-id = "races.second_names"
+id = "species.second_names"
 offset = 0x553A
 count = 1
 stride = 0x84
 
 [[blob_table]]
-id = "races.third_names"
+id = "species.third_names"
 offset = 0x55BE
 count = 1
 stride = 0x45
@@ -897,7 +897,7 @@ count = 1
 stride = 8
 
 [[blob_table]]
-id = "races.symbols"
+id = "species.symbols"
 offset = 0x7F7A
 count = 1
 stride = 0x20
@@ -905,7 +905,7 @@ stride = 0x20
 # The names a Trajan delivery gives a world (NUL-ended, one after the other): the fourth cluster's
 # world it is made at, the third cluster's colony and the homeworld of the others.
 [[blob_table]]
-id = "races.trajan_names"
+id = "species.trajan_names"
 offset = 0x8002
 count = 1
 stride = 0x3C
@@ -930,7 +930,7 @@ offset = 0x4FE4
 count = 1
 stride = 0xD
 
-# The translator display of the races' conversations (the shared dialog panel): the table of its eleven places
+# The translator display of the species' conversations (the shared dialog panel): the table of its eleven places
 # (seven words each: left, right, top and bottom of the place, the corner of its button, and its number), the
 # corners of the ten buttons, the table that says which layout a count of choices has and the table of where each
 # key takes the pointer from each place (four bytes for a place, ten places for a layout).
@@ -958,7 +958,7 @@ offset = 0x7A7C
 count = 1
 stride = 0x348
 
-# What a conversation leaves of a system whose race gives it up: its name (NUL-ended) and the byte it marks it with.
+# What a conversation leaves of a system whose species gives it up: its name (NUL-ended) and the byte it marks it with.
 [[blob_table]]
 id = "world.emptied_name"
 offset = 0x0482
@@ -979,7 +979,7 @@ offset = 0x90F8
 count = 1
 stride = 0x20
 
-# What some talks trade at, and how one of them draws a race's prices afresh.
+# What some talks trade at, and how one of them draws a species' prices afresh.
 [[blob_table]]
 id = "trade.special.athdal"
 offset = 0x884A
@@ -1016,7 +1016,7 @@ offset = 0x7F7A
 count = 1
 stride = 1
 
-# The first system as a conversation makes it a colony of the seventeenth race: its name (NUL-ended) and its mark.
+# The first system as a conversation makes it a colony of the seventeenth species: its name (NUL-ended) and its mark.
 [[blob_table]]
 id = "world.didin_colony_name"
 offset = 0x8776

@@ -6,8 +6,8 @@
 
 namespace starspeed::games::common {
 
-/// What the original's ending looks at: how the expedition went. Each race is one of the 17 aliens
-/// (race numbers 2..18 are indexes 0..16 here).
+/// What the original's ending looks at: how the expedition went. Each species is one of the 17 aliens
+/// (species numbers 2..18 are indexes 0..16 here).
 struct ending_state {
     int cluster = 1; ///< 1 or 2
     /// What the hold has of each resource (the original's order: radioactives, water, organics,
@@ -16,11 +16,11 @@ struct ending_state {
     int colony = 0; ///< the size of the colony the player's people started (the original's count)
     /// The score (what has been added in, and what is still waiting to be).
     std::int32_t score = 0;
-    /// A race whose systems have all been taken (none of its systems has a clear contact flag).
+    /// A species whose systems have all been taken (none of its systems has a clear contact flag).
     std::array<bool, 17> destroyed{};
-    /// A race the player signed a treaty with.
+    /// A species the player signed a treaty with.
     std::array<bool, 17> signed_treaty{};
-    /// A race that lives in this cluster.
+    /// A species that lives in this cluster.
     std::array<bool, 17> in_cluster{};
 };
 

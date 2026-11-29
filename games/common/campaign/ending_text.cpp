@@ -57,7 +57,7 @@ ending_page make_ending_page(const ending_state& st, const ending_words& w, int 
                                                  p[month], p[months_s], p[month_comma], p[month_space],
                                                  p[day], p[days_s], p[day_space]};
     auto here = [&](std::size_t i) { return st.in_cluster[i]; };
-    // A list of race names: "A, B and C. ".
+    // A list of species names: "A, B and C. ".
     auto names = [&](auto wanted) {
         std::vector<std::size_t> which;
         for (std::size_t i = 0; i < 17; ++i)
@@ -91,13 +91,13 @@ ending_page make_ending_page(const ending_state& st, const ending_words& w, int 
         f[water] + std::to_string(st.resources[3]) + f[metal] + f[thus] +
         f[verdicts_first + static_cast<std::size_t>(resource_verdict(st))]);
 
-    const auto lost_races = names([&](std::size_t i) { return st.destroyed[i] && here(i); });
+    const auto lost_species = names([&](std::size_t i) { return st.destroyed[i] && here(i); });
     const auto friends = names([&](std::size_t i) { return st.signed_treaty[i] && here(i); });
-    std::string second = f[expedition] + std::to_string(lost_races.size()) + f[hostile_species];
-    if (lost_races.empty())
+    std::string second = f[expedition] + std::to_string(lost_species.size()) + f[hostile_species];
+    if (lost_species.empty())
         second += p[full_stop];
     else
-        second += f[comprising] + list(lost_races, p[comma], p[and_], p[list_end]);
+        second += f[comprising] + list(lost_species, p[comma], p[and_], p[list_end]);
     second += f[signed_] + std::to_string(friends.size()) + f[treaties] +
               (friends.size() == 1 ? p[plural_y] : p[plural_ies]) + f[friendly_aliens];
     if (friends.empty())

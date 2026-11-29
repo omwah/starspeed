@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "brood1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "!=",
      "value": 0
     }
@@ -18,7 +18,7 @@
   {
    "when": [
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": "<",
      "value": 7
     }
@@ -28,12 +28,12 @@
   {
    "when": [
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": ">=",
      "value": 7
     },
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": "<",
      "value": 12
     }
@@ -43,7 +43,7 @@
   {
    "when": [
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": "==",
      "value": 12
     }
@@ -53,12 +53,12 @@
   {
    "when": [
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": "<",
      "value": 19
     }
@@ -68,7 +68,7 @@
   {
    "when": [
     {
-     "var": "race.2.standing",
+     "var": "species.2.standing",
      "op": ">=",
      "value": 19
     }
@@ -435,12 +435,12 @@
     {
      "when": [
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": ">=",
        "value": 7
       },
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": "<=",
        "value": 7
       }
@@ -450,7 +450,7 @@
     {
      "when": [
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": "<=",
        "value": 6
       }
@@ -618,7 +618,7 @@
      "set": 2
     },
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "set": 1
     }
    ],
@@ -1241,7 +1241,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.2.contacts",
+     "var": "species.2.contacts",
      "add": 1
     }
    ]

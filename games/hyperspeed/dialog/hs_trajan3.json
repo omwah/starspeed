@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "trajan3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -13,7 +13,7 @@
      "value": 1
     },
     {
-     "var": "race.23.standing",
+     "var": "species.23.standing",
      "op": "<",
      "value": 13
     }
@@ -28,7 +28,7 @@
      "value": 1
     },
     {
-     "var": "race.23.standing",
+     "var": "species.23.standing",
      "op": ">=",
      "value": 128
     }
@@ -48,7 +48,7 @@
   {
    "when": [
     {
-     "var": "race.23.standing",
+     "var": "species.23.standing",
      "op": "<",
      "value": 13
     }
@@ -58,7 +58,7 @@
   {
    "when": [
     {
-     "var": "race.23.standing",
+     "var": "species.23.standing",
      "op": ">=",
      "value": 128
     }
@@ -545,7 +545,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.23.contacts",
+     "var": "species.23.contacts",
      "add": 1
     }
    ]

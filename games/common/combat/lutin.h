@@ -1,26 +1,26 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 6 (the Lutin): a carrier that fires heavy shots from far away, fast
+/// Enemy species 6 (the Lutin): a carrier that fires heavy shots from far away, fast
 /// fighters that dive and break away to one side (the larger of them with a stronger weapon and
 /// able to dodge), and an escort that keeps beside its carrier and hunts the player's missiles.
-class lutin final : public enemy_race {
+class lutin final : public enemy_species {
 public:
-    static constexpr int race = 6;
+    static constexpr int species = 6;
     enum role { escort, small_fighter, large_fighter, carrier, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("lutin", "escort"), book.at("lutin", "small_fighter"), book.at("lutin", "large_fighter"), book.at("lutin", "carrier")}};
     }
     explicit lutin(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

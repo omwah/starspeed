@@ -1,5 +1,5 @@
 #include "games/common/combat/zor.h"
-#include "games/common/combat/race_kit.h"
+#include "games/common/combat/species_kit.h"
 
 namespace starspeed::games::combat {
 

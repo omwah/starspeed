@@ -12,8 +12,8 @@ struct star_system {
     std::string name;
     /// Position in the cluster, in the original's units (x and y across the chart, z depth).
     std::int16_t x = 0, y = 0, z = 0;
-    /// The race that owns the system (the game's race numbers; 0 = none, 1 = the player's base).
-    std::uint8_t race = 0;
+    /// The species that owns the system (the game's species numbers; 0 = none, 1 = the player's base).
+    std::uint8_t species = 0;
     /// Header and trailer bytes whose meaning is not decoded yet, kept so a system can be written
     /// back unchanged.
     std::array<std::uint8_t, 4> header_reserved{}; ///< header bytes 6..9

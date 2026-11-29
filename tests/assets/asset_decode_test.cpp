@@ -224,7 +224,7 @@ TEST_P(assets, shipped_manifest_extracts_cleanly) {
         for (std::uint32_t i = 0; i < a.count; ++i) {
             const auto* s = content->strings.find(a.id + "." + std::to_string(i));
             ASSERT_NE(s, nullptr);
-            // (The trade page's button words have a sixth, empty one in the set for races without resources.)
+            // (The trade page's button words have a sixth, empty one in the set for species without resources.)
             // (Hyperspeed's picture table has four empty slots, for kinds of ground the original has no picture of.)
             if (a.id != "trade.ui.label" && a.id != "terrain.picture")
                 EXPECT_FALSE(s->empty()) << a.id << "." << i;

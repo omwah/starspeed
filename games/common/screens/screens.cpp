@@ -17,11 +17,11 @@ namespace {
 // ticks a second that is 3.85 ticks: counted here in hundredths.
 constexpr int scene_step_hundredths = 385;
 
-/// A palette index for a race's marker, from the toolkit's range.
-render::color_index race_color(int race) {
+/// A palette index for a species' marker, from the toolkit's range.
+render::color_index species_color(int species) {
     static const render::color_index colors[] = {247, 252, 253, 254, 255, 249,
                                                  248, 251, 245, 244, 243, 242};
-    return colors[static_cast<std::size_t>(race) % std::size(colors)];
+    return colors[static_cast<std::size_t>(species) % std::size(colors)];
 }
 
 void draw_text(screen_context& ctx, int x, int y, std::string_view text,
@@ -49,14 +49,14 @@ const char* kind_label(std::uint8_t kind) {
 
 } // namespace
 
-std::string race_name(const content::string_table& strings, int race) {
-    if (race == 0)
+std::string species_name(const content::string_table& strings, int species) {
+    if (species == 0)
         return "NONE";
-    if (race == 1)
+    if (species == 1)
         return "HUMAN";
-    if (const auto* s = strings.find("race.name." + std::to_string(race - 2)))
+    if (const auto* s = strings.find("species.name." + std::to_string(species - 2)))
         return *s;
-    return "RACE " + std::to_string(race);
+    return "SPECIES " + std::to_string(species);
 }
 
 // ------------------------------------------------------------------- title
@@ -138,12 +138,12 @@ system_screen::system_screen(environment env, entt::entity system, talk_factory 
       ships_(std::move(ships)), flight_(std::move(flight)), fight_(std::move(fight)) {
     const auto& s = env_.world.get<star_system_info>(system_);
     // (A system whose base was destroyed is abandoned: nobody is there to talk to.)
-    owner_ = s.trailer[3] != 0 ? 0 : s.race;
+    owner_ = s.trailer[3] != 0 ? 0 : s.species;
     can_talk_ = owner_ >= 2 && talk_ && talk_(owner_) != nullptr;
     can_trade_ = owner_ >= 2 && trade_ && trade_(owner_) != nullptr;
     can_mine_ = player() != entt::null && env_.world.get<location>(player()).system == system_;
-    menu_.set_items({{"TALK TO " + race_name(env_.strings, owner_), can_talk_},
-                     {"TRADE WITH " + race_name(env_.strings, owner_), can_trade_},
+    menu_.set_items({{"TALK TO " + species_name(env_.strings, owner_), can_talk_},
+                     {"TRADE WITH " + species_name(env_.strings, owner_), can_trade_},
                      {"MINE A DEPOSIT", can_mine_},
                      {"FLY", flight_ != nullptr},
                      {"VIEW SHIP", ships_ != nullptr},
@@ -257,7 +257,7 @@ void system_screen::draw(screen_context& ctx) {
     r.clear(0, ctx.colors.background);
     draw_centered(ctx, 8, s.name, ctx.colors.highlight);
     ui::draw_frame(r, {}, {12, 20, 296, 120}, ctx.colors.frame);
-    draw_text(ctx, 20, 28, "OWNER: " + race_name(env_.strings, s.race), ctx.colors.text);
+    draw_text(ctx, 20, 28, "OWNER: " + species_name(env_.strings, s.species), ctx.colors.text);
     draw_text(ctx, 20, 38, std::string("STATUS: ") + kind_label(s.kind), ctx.colors.text);
     draw_text(ctx, 20, 48,
               "POSITION: " + std::to_string(s.x) + ", " + std::to_string(s.y) + ", " +
@@ -363,10 +363,10 @@ const char* status_message(trade::status st) {
 
 } // namespace
 
-trade_screen::trade_screen(const content::string_table& strings, std::string race,
+trade_screen::trade_screen(const content::string_table& strings, std::string species,
                            const trade::price_row& prices, trade::ship_cargo& cargo,
                            std::function<void(const trade::deal&)> on_deal)
-    : strings_(strings), race_(std::move(race)), cargo_(&cargo),
+    : strings_(strings), species_(std::move(species)), cargo_(&cargo),
       session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)) {}
 
 std::string trade_screen::item_name(int item) const {
@@ -379,7 +379,7 @@ std::vector<int> trade_screen::left_items() const {
     const int last =
         category_ == trade::category::components ? trade::component_count : trade::item_count;
     for (int i = first; i < last; ++i) {
-        if (session_.race_buys(i) && session_.committed().count(i) > 0)
+        if (session_.species_buys(i) && session_.committed().count(i) > 0)
             out.push_back(i);
     }
     return out;
@@ -450,7 +450,7 @@ void trade_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     r.clear(0, ctx.colors.background);
     const bool comps = category_ == trade::category::components;
-    draw_centered(ctx, 4, "TRADE WITH " + race_ + (comps ? " - COMPONENTS" : " - RESOURCES"),
+    draw_centered(ctx, 4, "TRADE WITH " + species_ + (comps ? " - COMPONENTS" : " - RESOURCES"),
                   ctx.colors.highlight);
     ui::draw_frame(r, {}, {6, 14, 150, 110}, on_right_ ? ctx.colors.frame : ctx.colors.highlight);
     ui::draw_frame(r, {}, {164, 14, 150, 110}, on_right_ ? ctx.colors.highlight : ctx.colors.frame);
@@ -472,7 +472,7 @@ void trade_screen::draw(screen_context& ctx) {
             const std::string tail = selling ? " " + std::to_string(price)
                                              : " x" + std::to_string(session_.available(item)) +
                                                    " " + std::to_string(price);
-            const bool usable = selling ? session_.race_sells(item) : session_.available(item) > 0;
+            const bool usable = selling ? session_.species_sells(item) : session_.available(item) > 0;
             const bool here = active && i == cursor;
             if (here)
                 r.fill_rect({}, {ctx.colors.highlight, render::color_op::replace},
@@ -861,15 +861,15 @@ ship_view_screen::ship_view_screen(parade p, core::shared_rng chance)
 }
 
 bool ship_view_screen::muster() {
-    for (; race_ < count_; ++race_) {
-        if (parade_.races[race_].empty())
+    for (; species_ < count_; ++species_) {
+        if (parade_.species_list[species_].empty())
             continue;
-        if (!parade_.only.empty() && std::ranges::find(parade_.only, race_) == parade_.only.end())
+        if (!parade_.only.empty() && std::ranges::find(parade_.only, species_) == parade_.only.end())
             continue;
-        if (auto loaded = parade_.load(race_)) {
+        if (auto loaded = parade_.load(species_)) {
             fleet_ = std::move(*loaded);
             shot_ = 0;
-            new_colours_ = first_of_race_ = true;
+            new_colours_ = first_of_species_ = true;
             stars_.scatter(rng_, parade_.star_tables, view_width, view_height);
             return true;
         }
@@ -880,9 +880,9 @@ bool ship_view_screen::muster() {
 void ship_view_screen::frame() {
     shown_distance_ = distance_;
     shown_spin_ = spin_;
-    // (The original counts a race's first frame at four frames a second: the ship comes a longer step closer in it.)
-    const int per_second = first_of_race_ ? 4 : frame_rate;
-    first_of_race_ = false;
+    // (The original counts a species' first frame at four frames a second: the ship comes a longer step closer in it.)
+    const int per_second = first_of_species_ ? 4 : frame_rate;
+    first_of_species_ = false;
     distance_ += static_cast<std::int16_t>(showing().distance * 2 - distance_) / per_second;
     spin_ = static_cast<std::uint16_t>(spin_ + ticks_per_frame * 0x80);
     flight::starfield::motion m;
@@ -903,8 +903,8 @@ screen_action ship_view_screen::update(screen_context& ctx) {
     if (!begun_) {
         begun_ = true;
         count_ = ctx.input.down("flight.stick_roll") || !parade_.only.empty()
-                     ? parade_.races.size()
-                                                     : std::min<std::size_t>(usual_races, parade_.races.size());
+                     ? parade_.species_list.size()
+                                                     : std::min<std::size_t>(usual_species, parade_.species_list.size());
         ctx.play(2);
         if (!muster())
             return leave();
@@ -920,8 +920,8 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         ctx.play(0x1a);
         if (back)
             return leave();
-        if (++shot_ >= parade_.races[race_].size()) {
-            ++race_;
+        if (++shot_ >= parade_.species_list[species_].size()) {
+            ++species_;
             if (!muster())
                 return leave();
         }
@@ -942,22 +942,22 @@ ship_view_screen::pose ship_view_screen::posed() const {
     pose p;
     p.model = showing().model;
     p.heading = shown_spin_;
-    p.pitch = race_ == 10 ? 0x2000 : 0; // (one race's ships are tipped up)
+    p.pitch = species_ == 10 ? 0x2000 : 0; // (one species' ships are tipped up)
     const auto away = [&](int angle) {
         return static_cast<std::int16_t>(-flight::flight_math::mul(
             static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
     };
     p.y = away(parade_.pitch);
     p.z = away(0x4000 - parade_.pitch);
-    // Which of a ship's lit parts show is fixed for each of the first races.
-    const int lit = race_ == 1 ? (p.model == 3 ? 0x3F : 3) : race_ == 3 ? 1 : race_ == 5 ? 0 : 0xFF;
+    // Which of a ship's lit parts show is fixed for each of the first species.
+    const int lit = species_ == 1 ? (p.model == 3 ? 0x3F : 3) : species_ == 3 ? 1 : species_ == 5 ? 0 : 0xFF;
     for (int bit = 0; bit < 8; ++bit)
         p.animation[static_cast<std::size_t>(1 + bit)] = static_cast<std::int16_t>((lit >> bit) & 1);
     return p;
 }
 
 void ship_view_screen::draw(screen_context& ctx) {
-    if (race_ >= count_)
+    if (species_ >= count_)
         return;
     auto& r = ctx.renderer;
     palette_.apply(r, fleet_.palette, ctx.colors);

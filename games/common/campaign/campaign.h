@@ -5,10 +5,10 @@
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
-#include "games/common/combat/race_registry.h"
+#include "games/common/combat/species_registry.h"
 #include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
-#include "games/common/combat/second_race.h"
+#include "games/common/combat/second_species.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
@@ -44,7 +44,7 @@ struct settings;
 
 namespace starspeed::games::common {
 
-/// Whether a world reached is given its race's mark again: always, but in a game whose taken worlds keep the
+/// Whether a world reached is given its species' mark again: always, but in a game whose taken worlds keep the
 /// mark of their taking.
 inline bool remarked_on_arrival(bool taken, bool taken_keep_their_mark) { return !taken || !taken_keep_their_mark; }
 
@@ -55,7 +55,7 @@ class campaign {
 public:
     /// The title menu's viewer of the ships; null if its data is not there.
     std::unique_ptr<ui::screen> make_ship_view();
-    /// As `make_ship_view`, with the player's ships and then those of the races that live in `cluster`.
+    /// As `make_ship_view`, with the player's ships and then those of the species that live in `cluster`.
     std::unique_ptr<ui::screen> make_cluster_ship_view(int cluster);
     /// A cluster the first menu's sub-menus offer.
     struct cluster_choice {
@@ -63,9 +63,9 @@ public:
         int number = 1;
     };
     void set_cluster_choices(std::vector<cluster_choice> choices) { cluster_choices_ = std::move(choices); }
-    /// The races that live in `cluster`, by the program's table.
-    std::vector<int> cluster_races(int cluster) const;
-    /// "Practice Combat": the cluster, then which of its races to fight.
+    /// The species that live in `cluster`, by the program's table.
+    std::vector<int> cluster_species(int cluster) const;
+    /// "Practice Combat": the cluster, then which of its species to fight.
     std::unique_ptr<ui::screen> make_practice_clusters();
     /// "View Ships": the cluster whose ships to see.
     std::unique_ptr<ui::screen> make_view_clusters();
@@ -117,20 +117,20 @@ public:
     /// Where a saved game goes on: the cockpit, where the ship was saved (near its system, with the ships in sight
     /// there, or in open space).
     std::unique_ptr<ui::screen> make_loaded_cockpit();
-    /// The ship's translator with the race (null if the race has no talk in this cluster); `kind` is
+    /// The ship's translator with the species (null if the species has no talk in this cluster); `kind` is
     /// the system's record byte that picks the scene (1 a colony, 2 a home world).
     /// Speaks the dialogue of another cluster in the world already made (for tests that compare with the original's probe).
     void speak_as_cluster(int cluster) { current_cluster_ = cluster; }
-    std::unique_ptr<ui::screen> meet(int race, int kind) { return make_conversation(race, kind); }
+    std::unique_ptr<ui::screen> meet(int species, int kind) { return make_conversation(species, kind); }
     std::unique_ptr<ui::screen> make_title_screen();
     /// What the game goes back to after its ending, for a host with a title of its own.
     void set_title(std::function<std::unique_ptr<ui::screen>()> title) { title_ = std::move(title); }
-    /// A development menu: the title backdrop with the practice fights (fleets and each race's
+    /// A development menu: the title backdrop with the practice fights (fleets and each species'
     /// single fight) listed, which the original's menu does not have.
     std::unique_ptr<ui::screen> make_plain_title_screen();
-    /// A practice fight against `race` in a new ship (Escape leaves it). Null if the fight's data
+    /// A practice fight against `species` in a new ship (Escape leaves it). Null if the fight's data
     /// is not there.
-    std::unique_ptr<ui::screen> make_practice(int race);
+    std::unique_ptr<ui::screen> make_practice(int species);
     /// The first screens of the game (the logos), to go over the title screen: nullptr if the
     /// pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
@@ -148,7 +148,7 @@ public:
     /// Gives the status page its second page when every resource is at its goal and a colony is settled.
     void congratulate_if_met(screens::status_screen::data& page);
     /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
-    /// expedition went is read from the world (the resources in the hold, the score, the races
+    /// expedition went is read from the world (the resources in the hold, the score, the species
     /// whose systems are gone, the treaty with the Fel). Null if the game's files lack what it needs.
     std::unique_ptr<ui::screen> make_ending();
     /// The same for a given account of the expedition.
@@ -156,30 +156,30 @@ public:
 
     /// What a won fight against a system's base does to the system: it is taken (its flag set,
     /// no longer a home or colony), its name is marked as a former one, and the ship's tanks are filled.
-    void take_system(entt::entity system, int race);
-    /// What a fight won at `system` (or in open space) against `race` at `level` leaves behind.
-    void win_fight(entt::entity system, int race, int level, bool opening = false);
-    /// What a fight won against `race` at `level` does to the races: it is counted, and the cluster's races take
+    void take_system(entt::entity system, int species);
+    /// What a fight won at `system` (or in open space) against `species` at `level` leaves behind.
+    void win_fight(entt::entity system, int species, int level, bool opening = false);
+    /// What a fight won against `species` at `level` does to the species: it is counted, and the cluster's species take
     /// stock of it.
-    void take_stock_after_fight(int race, int level);
-    /// How many of the race's worlds have not been taken.
-    int live_worlds(int race) const;
+    void take_stock_after_fight(int species, int level);
+    /// How many of the species' worlds have not been taken.
+    int live_worlds(int species) const;
 
-    /// What the second cluster's races do as time passes (called on each stretch of a journey).
+    /// What the second cluster's species do as time passes (called on each stretch of a journey).
     void second_cluster_events();
     void first_cluster_events(int time);
-    /// The race that is about to find the ship (0 when none).
+    /// The species that is about to find the ship (0 when none).
     [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
     void third_cluster_events();
     void arrival_events(entt::entity system);
     void land_trajans(entt::entity system);
-    /// What opening a talk with `race` at `system` costs, where race 22 had named it.
-    void seek_out(int race, entt::entity system);
+    /// What opening a talk with `species` at `system` costs, where species 22 had named it.
+    void seek_out(int species, entt::entity system);
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
-    /// A practice fight against enemy race `race` (2 to 18; in Hyperspeed to 30) at `level` (0 to 3, the original's four
-    /// difficulty levels: 0 and 1 bring a carrier where the race has one). Null if the game's files
+    /// A practice fight against enemy species `species` (2 to 18; in Hyperspeed to 30) at `level` (0 to 3, the original's four
+    /// difficulty levels: 0 and 1 bring a carrier where the species has one). Null if the game's files
     /// lack what the fight needs.
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
     /// The lines the approach to a fight puts up (see `combat::world::message`).
@@ -187,7 +187,7 @@ public:
     /// The spindrive's rush (the cockpit with the stars streaming past) for `frames` game frames,
     /// then `next`. (With the cockpit's assets missing, `next` itself.)
     std::unique_ptr<ui::screen> drive_view(std::unique_ptr<ui::screen> next, int frames);
-    std::unique_ptr<ui::screen> make_combat(int race = 2, int level = 2, bool approach = false,
+    std::unique_ptr<ui::screen> make_combat(int species = 2, int level = 2, bool approach = false,
                                             entt::entity system = entt::null, bool empty = false,
                                             bool opening = false);
 
@@ -219,7 +219,7 @@ public:
                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
-    /// hold, fuel, missiles and score, the races' records and the prices. Returns the chart screen,
+    /// hold, fuel, missiles and score, the species' records and the prices. Returns the chart screen,
     /// as loading does.
     /// Writes the game as a saved game of the original (version 1 for Lightspeed, 3 for Hyperspeed). What an imported
     /// one held that this game does not use is written out again.
@@ -264,7 +264,7 @@ private:
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
     std::array<std::int16_t, 3> ship_position() const;
-    bool treaty_with(int race) const;
+    bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::shared_ptr<const game_extension> ext_;
     std::optional<content::palette> load_named_palette(const std::string& member);
@@ -299,19 +299,19 @@ private:
     void visit_home();
     /// One of the three parts of the Stentors' gift (1: the home visit's refit, 2: the gifted ship with an empty hold, 3: the flight state, not modelled).
     void give_gift(int part);
-    /// `count` components of those `race`'s wrecks leave, each chosen by chance, join the hold.
-    void give_components(int race, int count);
+    /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
+    void give_components(int species, int count);
     /// The first system that has been taken, if any, becomes a colony of the Didin under a new name.
     void found_didin_colony();
-    void pick_named_race(std::map<std::string, std::int64_t>& vars);
-    int forced_meeting_ = 0; ///< a race that is about to find the ship (see `encounter_world::forced`)
-    std::vector<std::string> second_names_; ///< what the second cluster's races call worlds they leave and take
+    void pick_named_species(std::map<std::string, std::int64_t>& vars);
+    int forced_meeting_ = 0; ///< a species that is about to find the ship (see `encounter_world::forced`)
+    std::vector<std::string> second_names_; ///< what the second cluster's species call worlds they leave and take
     std::vector<std::string> talk_words_, cicis_words_, dignee_titles_, dignee_world_;
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
     std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
-    std::vector<std::uint8_t> race_symbols_; ///< the header byte of each race's systems
+    std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
@@ -322,12 +322,12 @@ private:
     combat::ship_systems new_ship_; ///< a new Trailblazer, as the escape pod brings
     std::string travel_words(std::size_t index) const;
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home world).
-    std::unique_ptr<ui::screen> make_conversation(int race, int kind = 1);
+    std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1);
     std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
     void load_ship_assets(const content::game_content& content);
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
-    std::unique_ptr<ui::screen> make_trade(int race, std::span<const std::uint8_t> special = {});
+    std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
     std::unique_ptr<ui::screen> make_flight();
 
     const vfs::vfs* files_ = nullptr;
@@ -340,16 +340,16 @@ private:
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
-    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by race number
+    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by species number
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
-    std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each race's words are set in the font of its number less two
+    std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each species' words are set in the font of its number less two
     core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;
-    std::map<int, int> talk_font_; ///< which font of ALIENS.FNT sets the race's words (the original names it per conversation)
-    std::map<int, std::string> talk_scenes_;                                  ///< the race's animation file
+    std::map<int, int> talk_font_; ///< which font of ALIENS.FNT sets the species' words (the original names it per conversation)
+    std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
-        dialog_files_; // the race's dialogue file
+        dialog_files_; // the species' dialogue file
     std::vector<trade::price_row>
-        prices_;                     ///< one per race, from the program file (race number - 2)
+        prices_;                     ///< one per species, from the program file (species number - 2)
     trade::holdings starting_goods_; ///< what a new game's ship carries
     /// Where each of the 18 components is among the ship's three rows of eleven spares.
     std::array<std::size_t, trade::component_count> spare_cell_{};
@@ -393,11 +393,11 @@ private:
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const formats::model_catalog> shield_box_;
     std::shared_ptr<const combat::brood> brood_;
-    std::shared_ptr<const combat::automata> drone_race_;
+    std::shared_ptr<const combat::automata> drone_species_;
     combat::stats_book ship_stats_ = combat::stats_book::shipped();
-    combat::race_registry races_ = combat::race_registry::standard();   ///< the rules of each enemy race by number
+    combat::species_registry species_registry_ = combat::species_registry::standard();   ///< the rules of each enemy species by number
     std::array<std::string, 12> combat_messages_;
-    std::vector<std::uint8_t> salvage_table_;       ///< eight items for each race, from race 2
+    std::vector<std::uint8_t> salvage_table_;       ///< eight items for each species, from species 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
     std::string cockpit_name_, bracket_picture_name_;
     std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)
@@ -406,16 +406,16 @@ private:
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
     flight::starfield::tables star_tables_;
     flight::radar::tables radar_tables_;
-    /// The ship viewer's list: each race's ships with the distance each comes to, and the eye's slant.
-    std::vector<std::vector<screens::ship_view_screen::shot>> viewer_races_;
+    /// The ship viewer's list: each species' ships with the distance each comes to, and the eye's slant.
+    std::vector<std::vector<screens::ship_view_screen::shot>> viewer_species_;
     std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};
     /// The ship viewer's parade of the original's lists; false if its data is not there.
     bool ship_parade(screens::ship_view_screen::parade& p);
     std::unique_ptr<ui::screen> make_cluster_menu(std::function<std::unique_ptr<ui::screen>(int cluster)> then);
     std::unique_ptr<ui::screen> make_cluster_aliens(int cluster, std::size_t page);
     std::uint16_t viewer_pitch_ = 0;
-    /// A race's ships and colours, as a fight at `level` shows them (race 1: the player's own).
-    std::optional<screens::ship_view_screen::fleet> load_fleet(int race, int level) const;
+    /// A species' ships and colours, as a fight at `level` shows them (species 1: the player's own).
+    std::optional<screens::ship_view_screen::fleet> load_fleet(int species, int level) const;
     /// The colours of the fleet whose files' name is `stem`.
     std::optional<content::palette> fleet_palette(std::string_view stem) const;
     flight::palette_blink::tables blink_tables_;
@@ -440,7 +440,7 @@ private:
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
-    std::vector<std::uint8_t> ending_presence_; ///< which races live in which cluster (3 bytes a race)
+    std::vector<std::uint8_t> ending_presence_; ///< which species live in which cluster (3 bytes a species)
     std::vector<std::string> travel_text_; ///< the words of a journey
     struct {
         bool active = false;
@@ -453,7 +453,7 @@ private:
     screens::starmap_screen::assets::information load_chart_information();
     std::map<std::string, core::byte_vector> chart_information_data_;
     bool ship_adrift_ = false; ///< the ship is a little way off its system (as a new game starts it)
-    bool spares_beaten_base(entt::entity system, int race);
+    bool spares_beaten_base(entt::entity system, int species);
     bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
     std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
@@ -465,8 +465,8 @@ private:
     founded_system gift_base_;         ///< what the Stentors' gift makes of it
     std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
     bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
-    emptied_system emptied_;           ///< what a system a race gives up is left as
-    std::map<std::string, std::string> abandoned_names_; ///< by race: the name a talk gives the system it empties
+    emptied_system emptied_;           ///< what a system a species gives up is left as
+    std::map<std::string, std::string> abandoned_names_; ///< by species: the name a talk gives the system it empties
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
     std::function<std::unique_ptr<ui::screen>()> title_;
@@ -476,19 +476,19 @@ private:
     std::vector<std::string> ending_program_words_;
     std::array<ending_screen::fade_group, 13> ending_groups_{};
     int current_cluster_ = 1;
-    /// The race a ship arriving at `system` finds there: none where the system is taken, or where its people
+    /// The species a ship arriving at `system` finds there: none where the system is taken, or where its people
     /// have yet to be met (they stay out of sight until the probe finds them).
-    int race_in_sight(entt::entity system) const;
-    /// The name a race's files are known by (its colours), for a fight of `level`; empty for no such race.
-    std::string fleet_stem(int race, int level) const;
+    int species_in_sight(entt::entity system) const;
+    /// The name a species' files are known by (its colours), for a fight of `level`; empty for no such species.
+    std::string fleet_stem(int species, int level) const;
     /// The name of the file its ships' models are in.
-    std::string models_stem(int race, int level) const;
-    /// Which of a race's fleets a system brings: 0 at its home, 1 at a colony.
+    std::string models_stem(int species, int level) const;
+    /// Which of a species' fleets a system brings: 0 at its home, 1 at a colony.
     static int fleet_level(const star_system_info& info) { return info.trailer[5] == 2 ? 0 : 1; }
     /// What the cockpit says as the ship arrives at `system`.
     std::string arrival_words(entt::entity system) const;
-    /// What is said as `race` falls on the ship in the drive.
-    std::string attack_words(int race) const;
+    /// What is said as `species` falls on the ship in the drive.
+    std::string attack_words(int species) const;
     std::string greeting_; ///< said by the next cockpit made
     int drive_frames_ = 0; ///< asked of the next cockpit made (see `drive_view`)
     std::shared_ptr<std::unique_ptr<ui::screen>> drive_next_;

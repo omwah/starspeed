@@ -13,8 +13,8 @@ int sum_of(const hyperspeed_ending_state& s) {
         sum = static_cast<std::int16_t>(sum + r);
     return sum;
 }
-bool gone(const hyperspeed_ending_state& s, int race) {
-    return s.expedition.destroyed[static_cast<std::size_t>(race - 2)];
+bool gone(const hyperspeed_ending_state& s, int species) {
+    return s.expedition.destroyed[static_cast<std::size_t>(species - 2)];
 }
 int n(bool b) { return b ? 1 : 0; }
 
@@ -134,13 +134,13 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
         std::to_string(r[3]) + f[f_metal] + f[f_thus] +
         f[f_resource_verdicts + static_cast<std::size_t>(hyperspeed_resource_verdict(st))]);
 
-    // The races lost: the program counts the last two of the list's races together (the twenty-ninth
+    // The species lost: the program counts the last two of the list's species together (the twenty-ninth
     // and thirtieth), and names the twenty-ninth alone.
-    std::vector<std::size_t> lost_races, named_lost;
+    std::vector<std::size_t> lost_species, named_lost;
     for (std::size_t i = 0; i < 28; ++i) {
         const bool down = i == 27 ? e.destroyed[27] && e.destroyed[28] : e.destroyed[i];
         if (down && here(i))
-            lost_races.push_back(i);
+            lost_species.push_back(i);
         if (e.destroyed[i] && here(i))
             named_lost.push_back(i);
     }
@@ -148,8 +148,8 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
     for (std::size_t i = 0; i < 29; ++i)
         if (e.treaty[i] && here(i))
             friends.push_back(i);
-    std::string second = f[f_destroyed] + std::to_string(lost_races.size()) + f[f_species];
-    if (lost_races.empty())
+    std::string second = f[f_destroyed] + std::to_string(lost_species.size()) + f[f_species];
+    if (lost_species.empty())
         second += p[p_none_destroyed];
     else
         second += f[f_comprising] + list(named_lost, p[p_destroyed_comma], p[p_destroyed_and], p[p_destroyed_end]);

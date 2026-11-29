@@ -3,7 +3,7 @@
 namespace starspeed::games::common {
 
 namespace {
-bool destroyed(const ending_state& s, int race) { return s.destroyed[static_cast<std::size_t>(race - 2)]; }
+bool destroyed(const ending_state& s, int species) { return s.destroyed[static_cast<std::size_t>(species - 2)]; }
 int count(bool b) { return b ? 1 : 0; }
 
 // A resource's worth: each unit gives `first` points, and the next one a point less, down to one.

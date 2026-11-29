@@ -25,7 +25,7 @@ toml::table cluster_toml(const content::cluster& c) {
         t.insert("x", s.x);
         t.insert("y", s.y);
         t.insert("z", s.z);
-        t.insert("race", s.race);
+        t.insert("species", s.species);
         t.insert("header_reserved", numbers(s.header_reserved));
         t.insert("header_fields", numbers(s.header_fields));
         t.insert("trailer", numbers(s.trailer));

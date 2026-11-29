@@ -60,7 +60,7 @@ struct environment {
     const space3d::trig* trig = nullptr;
     const hit_boxes* boxes = nullptr;
     core::rng* rng = nullptr;
-    int race = 2;        ///< the enemy race (numbered from 2; the player's people are 1)
+    int species = 2;        ///< the enemy species (numbered from 2; the player's people are 1)
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
     const weapon_stats* weapons = nullptr;
@@ -71,11 +71,11 @@ struct environment {
 
 /// The thing the target key moves on to from `current` (-1: nothing chosen): the next one, wrapping
 /// round the first `count`, that is a ship or a part of one drawn on its own, and not the player's.
-/// -1 if there is none. In the later game's nineteenth race, and against a ship that fades from
+/// -1 if there is none. In the later game's nineteenth species, and against a ship that fades from
 /// sight (the third thing of the fight being one), the choice stays where it is.
-int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race);
-/// Whether the choice of target stays as it is (in the later game: race 19, and a ship fading from sight).
-bool target_held(std::span<const object> objects, bool hyperspeed, int race);
+int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int species);
+/// Whether the choice of target stays as it is (in the later game: species 19, and a ship fading from sight).
+bool target_held(std::span<const object> objects, bool hyperspeed, int species);
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.
 class world {
@@ -93,10 +93,10 @@ public:
     /// of ship damage.
     int shield_front = 0, shield_back = 0, damage_unit = 0x40;
     /// What the ship has fitted in the third place of its fifth group (see ship_systems): with the item of grade 2
-    /// there, Hyperspeed's race 30 cannot bring its weapons to bear.
+    /// there, Hyperspeed's species 30 cannot bring its weapons to bear.
     std::uint8_t fifth_group_third = 0;
     /// Ships that fade from sight do it with their colours: the enemy's colours (from entry 192) are shown in
-    /// stretches of `fade_stretch` entries (0: none of the race's ships fade), each at a level out of 256 of what the
+    /// stretches of `fade_stretch` entries (0: none of the species' ships fade), each at a level out of 256 of what the
     /// first stretch's colours were at the start. A level of -1: the stretch has not been touched yet.
     int fade_stretch = 0;
     std::array<std::int16_t, 2> fade_level{-1, -1};
@@ -106,7 +106,7 @@ public:
         if (level != 0x100)
             fade_level[static_cast<std::size_t>(which & 1)] = level;
     }
-    /// The number of the system the fight is at, among its cluster's (one race's set-up is picked by it).
+    /// The number of the system the fight is at, among its cluster's (one species' set-up is picked by it).
     int system_number = 0;
 
     environment& env() { return env_; }
@@ -166,34 +166,34 @@ public:
     enum class message {
         cease_approach,   ///< the warning that starts the countdown
         hostilities,      ///< the countdown ran out, or the player fired first
-        treaty,           ///< a treaty with the race forbids fighting
-        forbidden,        ///< the race will not allow combat (the race that never fights)
+        treaty,           ///< a treaty with the species forbids fighting
+        forbidden,        ///< the species will not allow combat (the species that never fights)
         jettison_refused, ///< the player tried to jettison components but nothing is demanded
         // 5..7 are the pieces of the demand lines (see `combat_screen::assets::messages`).
         scavenge_surrender = 8, ///< the leader is destroyed: the aliens surrender
         scavenge_gone = 9,      ///< the enemy ran and none is left
         scavenge_destroyed = 10, ///< the last enemy ship is destroyed
-        forbidden_second = 11    ///< the second race that will not allow combat (Hyperspeed's Human)
+        forbidden_second = 11    ///< the second species that will not allow combat (Hyperspeed's Human)
     };
     /// What the approach depends on that the fight itself does not decide.
     struct approach_facts {
         bool target_chosen = true; ///< the player has a ship picked out
         bool power = true;         ///< the ship's power gauge is not empty
-        bool treaty = false;       ///< the race has a treaty with the player
+        bool treaty = false;       ///< the species has a treaty with the player
     } approach;
     /// Frames of warning left before the enemy opens fire.
     std::int16_t warning_clock = 0;
-    /// The race that forbids combat altogether (a treaty-like refusal instead of a warning).
-    static constexpr int peaceful_race = 13;
-    /// A second such race (Hyperspeed forbids fighting the Human, race 20; -1: none).
-    int second_peaceful_race = -1;
+    /// The species that forbids combat altogether (a treaty-like refusal instead of a warning).
+    static constexpr int peaceful_species = 13;
+    /// A second such species (Hyperspeed forbids fighting the Human, species 20; -1: none).
+    int second_peaceful_species = -1;
     /// One frame of the approach: in phase 0, with a ship picked out and power in the ship, the
-    /// enemy warns the player off (unless a treaty or the peaceful race forbids it) and phase 1
+    /// enemy warns the player off (unless a treaty or the peaceful species forbids it) and phase 1
     /// begins; in phase 1 the warning counts down (back to 0 if the power fails), and when it ends
     /// the enemy opens fire (phase 2).
     void approach_step();
     /// The player picks a weapon (0..2 the missiles, 3 the main gun) or fires it. In phase 0 or 1
-    /// that opens hostilities (phase 2), unless a treaty or the peaceful race forbids it.
+    /// that opens hostilities (phase 2), unless a treaty or the peaceful species forbids it.
     /// @return false if the weapon may not be used just now.
     bool weapon_chosen(int weapon);
     int retreat_score = 0;
@@ -202,7 +202,7 @@ public:
     int absorbed = 0;
     /// A probe is on its way (Hyperspeed launches no other until it reports).
     bool probe_out = false;
-    /// The seven items (or 0xFF for none) this race's wreckage can give, one picked at random for
+    /// The seven items (or 0xFF for none) this species' wreckage can give, one picked at random for
     /// each piece of salvage.
     std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     /// The end of the fight: announces it (once), salvages the wreckage (how much depends on the
@@ -327,23 +327,23 @@ public:
     /// Is any object still on the given side?
     bool side_alive(int owner) const;
 
-    /// Called with an enemy ship's index to let its race's AI decide.
+    /// Called with an enemy ship's index to let its species' AI decide.
     std::function<void(world&, int)> enemy_ai;
-    /// Called at the start of removing an object, while it still stands, so that a race can keep
+    /// Called at the start of removing an object, while it still stands, so that a species can keep
     /// its own records of its ships.
     std::function<void(world&, int)> on_remove;
 
-    /// Records the second-to-last race of ships keeps: two chains of a leader and up to four
+    /// Records the second-to-last species of ships keeps: two chains of a leader and up to four
     /// followers each, as object indices (0: none), and a guard against the chain collapsing twice.
     std::array<std::uint8_t, 10> chain{};
     std::uint8_t chain_guard = 0;
 
-    /// Records of the race that launches drones: how many drones are out, and, for each of its two
+    /// Records of the species that launches drones: how many drones are out, and, for each of its two
     /// kinds of launcher, which side the next missile leaves from (they alternate, and the original
     /// keeps them from one fight to the next).
     std::int16_t drones = 0;
     std::array<std::uint8_t, 2> launch_side{};
-    /// The carrier the escorts of the race that keeps one follow (the last one set up), or -1.
+    /// The carrier the escorts of the species that keeps one follow (the last one set up), or -1.
     std::int16_t leader = -1;
 
     /// The player's ship is hit by `damage` from the direction `from` (relative to its heading).
@@ -361,7 +361,7 @@ public:
     static constexpr int ray_struck = -1;
     std::optional<int> ray;
 
-    /// The countdown of a race that makes demands: from level 2 the ship at index 2 counts a
+    /// The countdown of a species that makes demands: from level 2 the ship at index 2 counts a
     /// number of frames down, and each time it runs out asks for one component more than before.
     std::int16_t demand_count = -1, demand_clock = 0; ///< a count of -1 means nothing is demanded
     /// The player answers a demand by giving up that many components. That ends the fight: the

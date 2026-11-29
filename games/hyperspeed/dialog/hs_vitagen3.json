@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "vitagen3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -13,7 +13,7 @@
      "value": 0
     },
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": "<",
      "value": 1
     }
@@ -28,7 +28,7 @@
      "value": 0
     },
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": ">=",
      "value": 1
     }
@@ -38,12 +38,12 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.21.standing",
+     "var": "species.21.standing",
      "op": "<",
      "value": 13
     }
@@ -53,12 +53,12 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.21.standing",
+     "var": "species.21.standing",
      "op": ">=",
      "value": 128
     }
@@ -68,7 +68,7 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": "<",
      "value": 1
     }
@@ -78,12 +78,12 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.21.standing",
+     "var": "species.21.standing",
      "op": "<",
      "value": 13
     }
@@ -93,12 +93,12 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.21.standing",
+     "var": "species.21.standing",
      "op": ">=",
      "value": 128
     }
@@ -108,7 +108,7 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": ">=",
      "value": 1
     }
@@ -3225,14 +3225,14 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": "<",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "set": 1
     },
     {
@@ -3244,14 +3244,14 @@
   {
    "when": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "op": ">=",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.21.f0d",
+     "var": "species.21.f0d",
      "set": 0
     }
    ]

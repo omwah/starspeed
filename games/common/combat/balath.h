@@ -1,19 +1,19 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 namespace starspeed::games::combat {
 
-/// Enemy race 11 (the Balath): ships that ram. They fly flat out at the player and, when
+/// Enemy species 11 (the Balath): ships that ram. They fly flat out at the player and, when
 /// they touch it, shake it, damage something in its cockpit and are gone.
-class balath final : public enemy_race {
+class balath final : public enemy_species {
 public:
-    static constexpr int race = 11;
-    /// The stats the race's ship is built with: those `book` names for it.
+    static constexpr int species = 11;
+    /// The stats the species' ship is built with: those `book` names for it.
     static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("balath", "ship"); }
     explicit balath(const ship_stats& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

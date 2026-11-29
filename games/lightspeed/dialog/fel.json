@@ -17,12 +17,12 @@
   {
    "when": [
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 7
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 12
     }
@@ -32,12 +32,12 @@
   {
    "when": [
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 18
     }
@@ -47,12 +47,12 @@
   {
    "when": [
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 19
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 24
     }
@@ -202,7 +202,7 @@
        "set": 2
       },
       {
-       "var": "race.5.treaty",
+       "var": "species.5.treaty",
        "set": 1
       }
      ]
@@ -279,12 +279,12 @@
    "remember": true,
    "on_enter": [
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "add": 6
     }
    ],
    "actions": [
-    "race_events"
+    "species_events"
    ],
    "continue": "$end"
   },

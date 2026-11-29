@@ -21,12 +21,12 @@ is read from the user's own files at run time.
 build = "lightspeed-1990"
 
 [[string_array]]          # an array of near pointers to NUL-terminated strings
-id = "race.name"          # entry i becomes the string  race.name.<i>
+id = "species.name"          # entry i becomes the string  species.name.<i>
 offset = 0x2EA            # where it is among the program's tables
 count = 17
 
 [[table]]                 # an array of fixed-size records
-id = "race.record"
+id = "species.record"
 offset = 0x1234
 count = 17
 stride = 12
@@ -66,7 +66,7 @@ listed in the output, each with the reason.
 | `palettes/*.toml` | `.CAT` | the colours of each catalog member |
 | `palettes/*.cat`, `*.bin` | `.CAT` | the catalog and its members, unchanged |
 | `text/strings.toml`, `tables/*.toml` | program file | text and tables, found by the manifest |
-| `text/dialogue/<name>.toml` | `.BIN` | a race's dialogue (below) |
+| `text/dialogue/<name>.toml` | `.BIN` | a species' dialogue (below) |
 | `text/<name>.toml` | `.BIN` | numbered lists of texts (the ending's words, a briefing) |
 | `clusters/<name>.toml` | `.BIN` | a cluster's star systems; per-system state and deposits as raw bytes |
 | `sound/adlib/` | `ASOUND.LT` | the AdLib driver's tables as text, its effects as WAV and its tunes as MIDI (below) |
@@ -190,7 +190,7 @@ A conversation is in two halves, and the pack holds both:
 * `dialog/<graph>.json` is the engine's: which node is shown when, and where each option leads. It holds
   no text. Its `bin` names the dialogue file, a state's `node` is a node's `number`, a choice's place in
   `choices` is the option's number, and the `text` of a line in a state's `list` is a text's number.
-  `dialog/races.json` (`hs_races.json` for Hyperspeed) says which graph and file each race uses.
+  `dialog/species.json` (`hs_species.json` for Hyperspeed) says which graph and file each species uses.
 
 A data mod can replace the graphs: copy `dialog/` into the mod (see [modding](modding/README.md)). The
 TOML text is for reading and editing; the engine does not load it, and reads the texts from the `.BIN`

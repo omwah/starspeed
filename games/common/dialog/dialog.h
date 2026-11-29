@@ -43,45 +43,45 @@ inline std::vector<colour_run> standing_colours(std::uint8_t standing) {
     }
 }
 
-/// A system of the cluster as a conversation sees it when it picks a race for the ship to seek out.
+/// A system of the cluster as a conversation sees it when it picks a species for the ship to seek out.
 struct seen_system {
-    int race = 0;
-    bool free = false;     ///< not yet taken from its race
+    int species = 0;
+    bool free = false;     ///< not yet taken from its species
     std::uint8_t mark = 0; ///< the header byte after the visit mark
 };
 
-/// A race the Zor of Hyperspeed speak of: systems are drawn, at most `tries` of them, until one is free and of a race
+/// A species the Zor of Hyperspeed speak of: systems are drawn, at most `tries` of them, until one is free and of a species
 /// not in `unnamed`. -1 if none was drawn.
-inline int draw_other_race(const std::vector<seen_system>& systems, const std::vector<int>& unnamed, int tries,
+inline int draw_other_species(const std::vector<seen_system>& systems, const std::vector<int>& unnamed, int tries,
                            const std::function<unsigned()>& next) {
     for (int i = 0; i < tries && !systems.empty(); ++i) {
         const auto& s = systems[next() % systems.size()];
-        if (s.free && std::find(unnamed.begin(), unnamed.end(), s.race) == unnamed.end())
-            return s.race;
+        if (s.free && std::find(unnamed.begin(), unnamed.end(), s.species) == unnamed.end())
+            return s.species;
     }
     return -1;
 }
 
 /// The system the Thoth of Hyperspeed's fourth cluster send the ship to: the first after the system numbered `last`
-/// (going round the cluster) that is free and of one of the races in `wanted`. -1 if the cluster has none such.
+/// (going round the cluster) that is free and of one of the species in `wanted`. -1 if the cluster has none such.
 inline int next_target_system(const std::vector<seen_system>& systems, int last, const std::vector<int>& wanted) {
     const int count = static_cast<int>(systems.size());
     int k = last;
     for (int i = 0; i < count; ++i) {
         k = k + 1 >= count || k + 1 < 0 ? 0 : k + 1;
         const auto& s = systems[static_cast<std::size_t>(k)];
-        if (s.free && std::find(wanted.begin(), wanted.end(), s.race) != wanted.end())
+        if (s.free && std::find(wanted.begin(), wanted.end(), s.species) != wanted.end())
             return k;
     }
     return -1;
 }
 
-/// The race the Thoth of the third cluster send the ship after: systems are drawn until one is
-/// free, marked 2, and of a race they will name. -1 if the cluster has none such.
+/// The species the Thoth of the third cluster send the ship after: systems are drawn until one is
+/// free, marked 2, and of a species they will name. -1 if the cluster has none such.
 inline int draw_scout_target(const std::vector<seen_system>& systems, const std::function<unsigned()>& next) {
     const auto fits = [](const seen_system& s) {
-        for (const int race : {22, 11, 19, 16, 20, 1, 0})
-            if (s.race == race)
+        for (const int species : {22, 11, 19, 16, 20, 1, 0})
+            if (s.species == species)
                 return false;
         return s.free && s.mark == 2;
     };
@@ -91,7 +91,7 @@ inline int draw_scout_target(const std::vector<seen_system>& systems, const std:
     while (any) {
         const auto& s = systems[next() % systems.size()];
         if (fits(s))
-            return s.race;
+            return s.species;
     }
     return -1;
 }
@@ -181,7 +181,7 @@ private:
 // Scripted conversations
 //
 // The original's conversations are small state machines. Each state shows one numbered node of the
-// race's dialogue file (what the alien says, and a fixed list of options) and maps the option the
+// species' dialogue file (what the alien says, and a fixed list of options) and maps the option the
 // player picks to the next state, possibly changing some variables on the way. This model keeps
 // that shape and holds no text: the node's prose and option labels come from the dialogue file.
 // ---------------------------------------------------------------------------------------------
@@ -269,9 +269,9 @@ struct conversation {
     /// Variables the game must fill in before the conversation starts (counts taken over the
     /// world, such as `systems.free.2+3`).
     std::vector<std::string> world_inputs;
-    /// Nodes whose `%s` is the name of a race: the node number, and the variable holding the race's place in the
+    /// Nodes whose `%s` is the name of a species: the node number, and the variable holding the species' place in the
     /// list of names (its number less 2).
-    std::map<int, std::string> insert_race;
+    std::map<int, std::string> insert_species;
     std::map<std::string, derived_var> derived;
     std::string bin; ///< the dialogue file the nodes come from
     std::vector<std::string> on_start_actions;

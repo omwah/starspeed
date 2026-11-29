@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "fel4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.5.treaty",
+     "var": "species.5.treaty",
      "op": "!=",
      "value": 0
     }
@@ -18,17 +18,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 12
     }
@@ -38,22 +38,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 18
     }
@@ -63,22 +63,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 19
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 24
     }
@@ -88,17 +88,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 252
     }
@@ -108,17 +108,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 12
     }
@@ -128,22 +128,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 18
     }
@@ -153,22 +153,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 19
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 24
     }
@@ -178,17 +178,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 252
     }
@@ -198,17 +198,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 13
     }
@@ -218,22 +218,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 14
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 19
     }
@@ -243,22 +243,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 20
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 25
     }
@@ -268,17 +268,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 253
     }
@@ -288,17 +288,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 13
     }
@@ -308,22 +308,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 14
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 19
     }
@@ -333,22 +333,22 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 20
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 25
     }
@@ -358,17 +358,17 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 253
     }
@@ -6718,7 +6718,7 @@
        "value": 0
       },
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "<=",
        "value": 0
       }
@@ -6733,7 +6733,7 @@
        "value": 0
       },
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "<=",
        "value": 0
       }
@@ -6748,7 +6748,7 @@
        "value": 0
       },
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": ">=",
        "value": 1
       }
@@ -6788,8 +6788,8 @@
   }
  },
  "derived": {
-  "race.5.standing.band6m1": {
-   "of": "race.5.standing",
+  "species.5.standing.band6m1": {
+   "of": "species.5.standing",
    "add": -1,
    "div": 6
   }
@@ -6798,18 +6798,18 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "!=",
      "value": 0
     }
    ],
    "effects": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "add": 1
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "add": -1
     }
    ]
@@ -6817,14 +6817,14 @@
   {
    "when": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "op": "==",
      "value": 0
     }
    ],
    "effects": [
     {
-     "var": "race.5.contacts",
+     "var": "species.5.contacts",
      "add": 1
     }
    ]

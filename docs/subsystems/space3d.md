@@ -42,13 +42,13 @@ Differences from the original:
 
 The first menu's "View Ships" opens `ship_view_screen`, the original's parade: each ship comes closer out of the
 distance, turning, with the stars streaming past. Any key or button brings the next, and Escape leaves. Which ships
-a race has, how close each comes and the slant they are seen at come from the program file through the manifest
+a species has, how close each comes and the slant they are seen at come from the program file through the manifest
 (`viewer.ships`).
 
-The menu asks for a cluster first, and the parade goes through the player's ships and then those of the races
+The menu asks for a cluster first, and the parade goes through the player's ships and then those of the species
 living in that cluster (the original's viewer shows the first cluster's only; see
-[differences](../differences.md)). For the races the original's lists leave out (Hyperspeed's own), the program has
-its own choice of each race's models, each as far off as its own size, drawn in the colours a fight uses.
+[differences](../differences.md)). For the species the original's lists leave out (Hyperspeed's own), the program has
+its own choice of each species' models, each as far off as its own size, drawn in the colours a fight uses.
 
 In the 256-colour mode a model's colour numbers are palette numbers as they are (the game's own
 tables that remap them are for its CGA and EGA modes, and are not used). A face's colour is shaded
@@ -56,5 +56,5 @@ from its 32-colour ramp by how it faces the light. The ship screens take over al
 so their text is drawn in the palette's nearest colours to the toolkit's, and the toolkit's palette
 comes back on exit.
 
-The enemy race's own colours are the top 64 palette entries (192 to 255): each race has a palette
+The enemy species' own colours are the top 64 palette entries (192 to 255): each species has a palette
 file of just those, loaded over the player's for a fight.

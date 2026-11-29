@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "brood1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "!=",
      "value": 0
     }
@@ -18,22 +18,22 @@
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 2
     }
@@ -43,22 +43,22 @@
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -68,17 +68,17 @@
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -88,12 +88,12 @@
   {
    "when": [
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.2.standing.band6m1",
+     "var": "species.2.standing.band6m1",
      "op": "==",
      "value": 0
     }
@@ -470,12 +470,12 @@
     {
      "when": [
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": ">=",
        "value": 7
       },
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": "<=",
        "value": 7
       }
@@ -485,7 +485,7 @@
     {
      "when": [
       {
-       "var": "race.2.standing",
+       "var": "species.2.standing",
        "op": "<=",
        "value": 6
       }
@@ -653,7 +653,7 @@
      "set": 2
     },
     {
-     "var": "race.2.treaty",
+     "var": "species.2.treaty",
      "set": 1
     }
    ],
@@ -1269,8 +1269,8 @@
   }
  },
  "derived": {
-  "race.2.standing.band6m1": {
-   "of": "race.2.standing",
+  "species.2.standing.band6m1": {
+   "of": "species.2.standing",
    "add": -1,
    "div": 6
   }
@@ -1279,7 +1279,7 @@
   {
    "effects": [
     {
-     "var": "race.2.contacts",
+     "var": "species.2.contacts",
      "add": 1
     }
    ]

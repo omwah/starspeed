@@ -9,7 +9,7 @@
 
 namespace starspeed::games::common {
 
-/// The words the ending is made of: the 52 strings of its data file (`ending.bin`: the 17 races'
+/// The words the ending is made of: the 52 strings of its data file (`ending.bin`: the 17 species'
 /// names, the phrases and the two clusters' names), and the short pieces the program itself holds
 /// (the words of the time taken and the lines that close the page, in the program's order).
 struct ending_words {

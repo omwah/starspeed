@@ -86,7 +86,7 @@ struct save_header {
     std::vector<mod_record> mods;
 };
 
-constexpr int save_format_version = 1;
+constexpr int save_format_version = 2;
 
 /// Writes the world as a JSON document: every entity with the components that have a registered
 /// serializer, plus the contents of `unknown_components` written back as they were read.

@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "balath4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -630,7 +630,7 @@
   },
   "s16": {
    "node": 15,
-   "node_var": "race.11.f0f",
+   "node_var": "species.11.f0f",
    "entry": 1,
    "music": 0,
    "music_var": "tune.hs_shared",
@@ -722,7 +722,7 @@
      "set": 0
     },
     {
-     "var": "race.11.contacts",
+     "var": "species.11.contacts",
      "add": 1
     }
    ]

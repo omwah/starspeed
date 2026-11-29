@@ -64,7 +64,7 @@ target_include_directories(starspeed_game_dialog_data PUBLIC ${PROJECT_SOURCE_DI
 target_link_libraries(starspeed_game_dialog_data PRIVATE starspeed::core)
 
 # The campaign both games run on.
-add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/races.cpp common/campaign/ending_text.cpp
+add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)
@@ -102,8 +102,8 @@ target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/shipped_ship_stats.cpp "games/common/combat/ship_stats.h"
   starspeed::games::combat::shipped_ship_stats ship_stats=${CMAKE_CURRENT_SOURCE_DIR}/common/combat/ship_stats.json)
 add_library(starspeed_game_combat STATIC ${CMAKE_CURRENT_BINARY_DIR}/shipped_ship_stats.cpp common/combat/ship_stats.cpp common/combat/combat.cpp common/combat/world.cpp common/combat/brood.cpp common/combat/turret.cpp
-                                          common/combat/second_race.cpp
-                                          common/combat/didin.cpp common/combat/fel.cpp common/combat/lutin.cpp common/combat/stentor.cpp common/combat/acari.cpp common/combat/athdal.cpp common/combat/balath.cpp common/combat/monad.cpp common/combat/dignee.cpp common/combat/halicot.cpp common/combat/dacian.cpp common/combat/ship_systems.cpp common/combat/venge.cpp common/combat/jot.cpp common/combat/vort.cpp common/combat/automata.cpp common/combat/human.cpp common/combat/rill.cpp common/combat/moonchi.cpp common/combat/vitagen.cpp common/combat/collector.cpp common/combat/zor.cpp common/combat/trajan.cpp common/combat/thoth.cpp common/combat/blephar.cpp common/combat/vorc.cpp common/combat/archzeveult.cpp common/combat/zeveult.cpp common/combat/race_registry.cpp)
+                                          common/combat/second_species.cpp
+                                          common/combat/didin.cpp common/combat/fel.cpp common/combat/lutin.cpp common/combat/stentor.cpp common/combat/acari.cpp common/combat/athdal.cpp common/combat/balath.cpp common/combat/monad.cpp common/combat/dignee.cpp common/combat/halicot.cpp common/combat/dacian.cpp common/combat/ship_systems.cpp common/combat/venge.cpp common/combat/jot.cpp common/combat/vort.cpp common/combat/automata.cpp common/combat/human.cpp common/combat/rill.cpp common/combat/moonchi.cpp common/combat/vitagen.cpp common/combat/collector.cpp common/combat/zor.cpp common/combat/trajan.cpp common/combat/thoth.cpp common/combat/blephar.cpp common/combat/vorc.cpp common/combat/archzeveult.cpp common/combat/zeveult.cpp common/combat/species_registry.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d)

@@ -30,7 +30,7 @@ public:
         std::array<std::int16_t, 3> ship{};      ///< where the ship is (a system, or on the way)
         entt::entity here = entt::null;          ///< the system the journey began at (boxed)
         instrument_readings instruments{.fuel = 0, .missiles = 0}; ///< what the panels show
-        std::function<bool(int race)> race_met;  ///< the race has been talked to
+        std::function<bool(int species)> species_met;  ///< the species has been talked to
     };
     /// What is needed to show the chart as the ship does (without it the chart is a plain list).
     struct assets {

@@ -10,7 +10,7 @@ present rights holders; the games and their names belong to their owners.
 ## Status
 
 Both games can be played from the opening to the ending: the menus, the star chart, journeys, the fights against
-every race, conversations, trading, the engine room, mining, the status page, saved games and the ending.
+every species, conversations, trading, the engine room, mining, the status page, saved games and the ending.
 
 The rules, pictures and sounds are the original's. What the program adds (a settings menu with key rebinding, a
 pause menu, a faster optional control layer, a free mouse pointer in the menus and so on) leaves them as they are;
@@ -91,7 +91,7 @@ viewer, Settings and Quit game.
 | `--mods DIR` | the directory of data mods (default `./mods`, if there is one) |
 | `--no-sound` | play in silence: no sound device is opened |
 | `--no-intro` | leave out the logos and the opening |
-| `--fight RACE[:LEVEL]` | start in a fight against race 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
+| `--fight SPECIES[:LEVEL]` | start in a fight against species 2 to 18 (2 to 30 in Hyperspeed) at level 0 to 3 (2 unless given) |
 | `--approach` | with `--fight`: start before anyone has fired |
 | `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
 | `--ending` | show the ending of a new game |
@@ -173,6 +173,9 @@ the AdLib, as emulated here.
 
 Games are saved and loaded with the original's dialog: Alt-G and Alt-L in the cockpit (not during a battle), the
 Pause menu, and the first menu's load line. A loaded game goes on in the cockpit, where it was saved.
+
+A game saved by an earlier version of this program is converted as it is loaded; once saved again, that earlier
+version can no longer read it.
 
 Saved games are kept in the save directory. A name is saved in the program's own format (`<name>.json`) unless it
 is typed with `.SAV`: then the file is written in the original's format, which the original can load. To go on with

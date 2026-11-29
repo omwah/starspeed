@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "vort2.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -3762,7 +3762,7 @@
   {
    "effects": [
     {
-     "var": "race.18.contacts",
+     "var": "species.18.contacts",
      "add": 1
     }
    ]

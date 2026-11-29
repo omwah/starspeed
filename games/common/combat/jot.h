@@ -1,28 +1,28 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 15 (the Jot): small fighters that dart in, jink and fire
+/// Enemy species 15 (the Jot): small fighters that dart in, jink and fire
 /// missiles; escorts that follow their carrier until it picks a target, then make attack runs on
 /// that target; a slow gunship with two parts that stands off and lobs missiles; and (at levels 0
 /// and 1) a spinning carrier with three parts that picks the nearest of the player's craft and
 /// fires at it. Parts that are turrets shoot down the player's missiles.
-class jot final : public enemy_race {
+class jot final : public enemy_species {
 public:
-    static constexpr int race = 15;
+    static constexpr int species = 15;
     enum role { fighter, escort, gunship, carrier, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("jot", "fighter"), book.at("jot", "escort"), book.at("jot", "gunship"), book.at("jot", "carrier")}};
     }
     explicit jot(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

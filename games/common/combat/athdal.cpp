@@ -1,4 +1,4 @@
-#include "games/common/combat/race_kit.h"
+#include "games/common/combat/species_kit.h"
 #include "games/common/combat/athdal.h"
 
 namespace starspeed::games::combat {

@@ -1,4 +1,5 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/old_names.h"
 
 namespace starspeed::games::common {
 
@@ -64,7 +65,7 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
     // For tools that read a saved game without the game's files: what the cluster asks for, and the names of the
-    // items (by item number) and of the races (from race 2). The program does not read these back.
+    // items (by item number) and of the species (from species 2). The program does not read these back.
     {
         auto& about = doc["about"];
         about["resource_goal"] = resource_goal();
@@ -78,7 +79,7 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
             }
         };
         about["item_names"] = names("item.name.");
-        about["race_names"] = names("race.name.");
+        about["species_names"] = names("species.name.");
     }
     // The ship: its fittings and damage, where it is between systems, and the system it left.
     {
@@ -151,13 +152,13 @@ constexpr const char* new_game_slots[5] = {
 
 std::uint8_t hex_nibble(char c) { return static_cast<std::uint8_t>(c <= '9' ? c - '0' : c - 'a' + 10); }
 
-/// The saved game's loose numbers the races' conversations read, each under its variable's name (a word as its
+/// The saved game's loose numbers the species' conversations read, each under its variable's name (a word as its
 /// low byte and its high byte).
 struct loose_field {
     formats::original_save::field field;
     std::array<const char*, 2> names; ///< the second only for a word
 };
-/// The scores a saved game keeps from the last talk with a race that goes by how far the score has moved since: the
+/// The scores a saved game keeps from the last talk with a species that goes by how far the score has moved since: the
 /// Fel's, the Jot's and the Monad's.
 constexpr std::pair<formats::original_save::field, const char*> score_marks[] = {
     {formats::original_save::long_h, "fel.last_contact"},
@@ -175,7 +176,7 @@ constexpr loose_field loose_fields[] = {
     {formats::original_save::stage, {"saved.stage.low", "saved.stage.high"}},
     {formats::original_save::unknown_e, {"saved.word_e.low", "saved.word_e.high"}},
     {formats::original_save::unknown_f, {"saved.word_f.low", "saved.word_f.high"}},
-    {formats::original_save::word_c, {world_var::named_race}}, ///< the race last spoken of
+    {formats::original_save::word_c, {world_var::named_species}}, ///< the species last spoken of
     {formats::original_save::byte_j, {"saved.byte_j"}},
 };
 
@@ -238,19 +239,19 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         formats::set_sav_word(saved, F::spares, k, static_cast<std::uint16_t>(player_ship_.spares[k]));
     for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
         saved.blocks[F::kind_counts].bytes[k] = static_cast<std::uint8_t>(player_ship_.kind_counts[k]);
-    race_bytes record_bytes(vars, hs);
-    const std::size_t race_count = hs ? 29 : 17;
-    for (std::size_t r = 0; r < race_count; ++r)
+    species_bytes record_bytes(vars, hs);
+    const std::size_t species_count = hs ? 29 : 17;
+    for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
-            saved.blocks[F::race_records].bytes[r * 29 + i] =
-                static_cast<std::uint8_t>(record_bytes.get(race_record(static_cast<int>(r) + 2, i)));
-    for (std::size_t r = 0; r < race_count; ++r)   // (what the ship has done to each race since the counters were settled)
+            saved.blocks[F::species_records].bytes[r * 29 + i] =
+                static_cast<std::uint8_t>(record_bytes.get(species_record(static_cast<int>(r) + 2, i)));
+    for (std::size_t r = 0; r < species_count; ++r)   // (what the ship has done to each species since the counters were settled)
         for (unsigned i = 0; i < 23; ++i)
-            saved.blocks[F::race_records_b].bytes[r * 23 + i] =
+            saved.blocks[F::species_records_b].bytes[r * 23 + i] =
                 static_cast<std::uint8_t>(record_bytes.get(record_bytes.counter(static_cast<int>(r) + 2, i)));
     for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
         formats::set_sav_word(saved, F::eight_words, k, static_cast<std::uint16_t>(player_ship_.flash[k]));
-    for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
+    for (std::size_t row = 0; row < prices_.size() && row < species_count; ++row) {
         auto& b = saved.blocks[F::prices].bytes;
         std::copy(prices_[row].sells.begin(), prices_[row].sells.end(), b.begin() + row * 46);
         std::copy(prices_[row].buys.begin(), prices_[row].buys.end(), b.begin() + row * 46 + 23);
@@ -280,7 +281,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         put(F::first_unknown, {static_cast<std::uint16_t>(space_position_[0])});
         put(F::second_unknown, {static_cast<std::uint16_t>(space_position_[1])});
         put(F::third_unknown, {static_cast<std::uint16_t>(space_position_[2])});
-        for (const auto& l : loose_fields)   // (what the races' conversations have kept replaces the new game's)
+        for (const auto& l : loose_fields)   // (what the species' conversations have kept replaces the new game's)
             if (record_bytes.has(l.names[0]))
                 for (unsigned i = 0; i < l.names.size() && l.names[i]; ++i)
                     saved.blocks[l.field].bytes[i] = static_cast<std::uint8_t>(record_bytes.get(l.names[i]));
@@ -392,26 +393,26 @@ campaign::import_original_save(const std::filesystem::path& file) {
         for (std::size_t i = 0; i < saved->blocks[b].bytes.size(); ++i)
             vars[kept_byte(b, i)] = saved->blocks[b].bytes[i];
     vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;
-    // The races' records: 29 bytes for each of races 2 to 18, which the races' conversations read
+    // The species' records: 29 bytes for each of species 2 to 18, which the species' conversations read
     // (the treaty is the eighth).
-    race_bytes record_bytes(vars, profile_.v3_save_layout);
-    start_races(record_bytes, saved->version == 3);
-    const std::size_t race_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more races)
-    for (std::size_t r = 0; r < race_count; ++r)
+    species_bytes record_bytes(vars, profile_.v3_save_layout);
+    start_species(record_bytes, saved->version == 3);
+    const std::size_t species_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more species)
+    for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
-            record_bytes.set(race_record(static_cast<int>(r) + 2, i),
-                             saved->byte(F::race_records, r * 29 + i));
-    for (std::size_t r = 0; r < race_count; ++r) {
-        const bool signed_ = saved->byte(F::race_records, r * 29 + 8) != 0;
+            record_bytes.set(species_record(static_cast<int>(r) + 2, i),
+                             saved->byte(F::species_records, r * 29 + i));
+    for (std::size_t r = 0; r < species_count; ++r) {
+        const bool signed_ = saved->byte(F::species_records, r * 29 + 8) != 0;
         vars["treaty." + std::to_string(r + 2)] = signed_ ? 1 : 0;
-        vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the races' conversations read it so)
-        // (Whether the race has been met is the byte two on, which a hostile ship's name needs.)
-        vars[race_field(static_cast<int>(r) + 2, 10)] = saved->byte(F::race_records, r * 29 + 10) != 0 ? 1 : 0;
+        vars[treaty_variable(r)] = signed_ ? 1 : 0; // (the species' conversations read it so)
+        // (Whether the species has been met is the byte two on, which a hostile ship's name needs.)
+        vars[species_field(static_cast<int>(r) + 2, 10)] = saved->byte(F::species_records, r * 29 + 10) != 0 ? 1 : 0;
     }
 
-    for (std::size_t r = 0; r < race_count; ++r)
+    for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 23; ++i)
-            record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i), saved->byte(F::race_records_b, r * 23 + i));
+            record_bytes.set(record_bytes.counter(static_cast<int>(r) + 2, i), saved->byte(F::species_records_b, r * 23 + i));
     for (const auto& l : loose_fields)
         for (unsigned i = 0; i < l.names.size() && l.names[i]; ++i)
             record_bytes.set(l.names[i], saved->byte(l.field, i));
@@ -430,8 +431,8 @@ campaign::import_original_save(const std::filesystem::path& file) {
         player_ship_.kind_counts[k] = saved->byte(F::kind_counts, k);
     for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
         player_ship_.spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
-    // What each race charges and pays.
-    for (std::size_t row = 0; row < prices_.size() && row < race_count; ++row) {
+    // What each species charges and pays.
+    for (std::size_t row = 0; row < prices_.size() && row < species_count; ++row) {
         const auto& b = saved->blocks[F::prices].bytes;
         if (auto parsed = trade::price_row::from_bytes(
                 std::span<const std::uint8_t>(b).subspan(row * 46, 46)))
@@ -462,6 +463,8 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     auto doc = save::parse_text(text);
     if (!doc)
         return std::unexpected(doc.error());
+    if (doc->is_object() && doc->value("version", 0) == 1)
+        old_names::convert_version_1_save(*doc);
     entt::registry loaded;
     auto header = save::read_save(*doc, serializers_, loaded);
     if (!header)

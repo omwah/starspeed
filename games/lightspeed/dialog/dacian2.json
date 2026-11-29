@@ -2,33 +2,33 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "dacian2.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -38,7 +38,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -48,27 +48,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -78,12 +78,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     }
@@ -93,27 +93,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -123,12 +123,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     }
@@ -138,37 +138,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -183,37 +183,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -223,7 +223,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -233,37 +233,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -273,7 +273,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -283,37 +283,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -328,37 +328,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -368,7 +368,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -378,37 +378,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -418,7 +418,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -428,37 +428,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -473,37 +473,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -513,7 +513,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -523,37 +523,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -563,7 +563,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -573,37 +573,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -618,37 +618,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -658,7 +658,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -668,37 +668,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -708,7 +708,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -718,27 +718,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -753,27 +753,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -783,7 +783,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -793,27 +793,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -823,12 +823,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     }
@@ -838,27 +838,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -868,12 +868,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     }
@@ -883,37 +883,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -928,37 +928,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -968,7 +968,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -978,37 +978,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1018,7 +1018,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1028,37 +1028,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1073,37 +1073,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1113,7 +1113,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1123,37 +1123,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1163,7 +1163,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1173,37 +1173,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1218,37 +1218,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1258,7 +1258,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1268,37 +1268,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1308,7 +1308,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1318,37 +1318,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1363,37 +1363,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1403,7 +1403,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1413,37 +1413,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1453,7 +1453,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1463,22 +1463,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -1493,22 +1493,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -1518,7 +1518,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1528,22 +1528,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -1553,12 +1553,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     }
@@ -1568,22 +1568,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -1593,12 +1593,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     }
@@ -1608,32 +1608,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1648,32 +1648,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1683,7 +1683,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1693,32 +1693,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1728,7 +1728,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1738,32 +1738,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1778,32 +1778,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1813,7 +1813,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1823,32 +1823,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -1858,7 +1858,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1868,32 +1868,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1908,32 +1908,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1943,7 +1943,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1953,32 +1953,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -1988,7 +1988,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -1998,32 +1998,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2038,32 +2038,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2073,7 +2073,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2083,32 +2083,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2118,7 +2118,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2128,17 +2128,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2153,17 +2153,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2173,7 +2173,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2183,17 +2183,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2203,12 +2203,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     }
@@ -2218,17 +2218,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2238,12 +2238,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     }
@@ -2253,27 +2253,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2288,27 +2288,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2318,7 +2318,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2328,27 +2328,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2358,7 +2358,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2368,27 +2368,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2403,27 +2403,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2433,7 +2433,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2443,27 +2443,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2473,7 +2473,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2483,27 +2483,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2518,27 +2518,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2548,7 +2548,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2558,27 +2558,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2588,7 +2588,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2598,27 +2598,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2633,27 +2633,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2663,7 +2663,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2673,27 +2673,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2703,7 +2703,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2713,12 +2713,12 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2733,12 +2733,12 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2748,7 +2748,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2758,12 +2758,12 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2773,12 +2773,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     }
@@ -2788,12 +2788,12 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -2803,12 +2803,12 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     }
@@ -2818,22 +2818,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2848,22 +2848,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2873,7 +2873,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2883,22 +2883,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -2908,7 +2908,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -2918,22 +2918,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2948,22 +2948,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -2973,7 +2973,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -2983,22 +2983,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -3008,7 +3008,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -3018,22 +3018,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -3048,22 +3048,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -3073,7 +3073,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -3083,22 +3083,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -3108,7 +3108,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -3118,22 +3118,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -3148,22 +3148,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -3173,7 +3173,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -3183,22 +3183,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -3208,7 +3208,7 @@
      "other": "systems.free.12"
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     }
@@ -3879,7 +3879,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "set": 1
     },
     {
@@ -3981,7 +3981,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 1
     },
     {
@@ -4087,7 +4087,7 @@
      "set": 1
     },
     {
-     "var": "race.12.treaty",
+     "var": "species.12.treaty",
      "set": 1
     }
    ]
@@ -4191,7 +4191,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "add": 3
     },
     {
@@ -6052,8 +6052,8 @@
   }
  },
  "derived": {
-  "race.12.standing.band6m1": {
-   "of": "race.12.standing",
+  "species.12.standing.band6m1": {
+   "of": "species.12.standing",
    "add": -1,
    "div": 6
   }
@@ -6062,7 +6062,7 @@
   {
    "effects": [
     {
-     "var": "race.12.contacts",
+     "var": "species.12.contacts",
      "add": 1
     }
    ]
@@ -6070,27 +6070,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -6102,7 +6102,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6110,37 +6110,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6152,7 +6152,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6160,37 +6160,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6202,7 +6202,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6210,37 +6210,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6252,7 +6252,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6260,37 +6260,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6302,7 +6302,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6310,27 +6310,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -6342,7 +6342,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6350,37 +6350,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6392,7 +6392,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6400,37 +6400,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6442,7 +6442,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6450,37 +6450,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6492,7 +6492,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6500,37 +6500,37 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 3
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6542,7 +6542,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6550,22 +6550,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -6577,7 +6577,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6585,32 +6585,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6622,7 +6622,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6630,32 +6630,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6667,7 +6667,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6675,32 +6675,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6712,7 +6712,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6720,32 +6720,32 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 2
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6757,7 +6757,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6765,17 +6765,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -6787,7 +6787,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6795,27 +6795,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6827,7 +6827,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6835,27 +6835,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6867,7 +6867,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6875,27 +6875,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -6907,7 +6907,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6915,27 +6915,27 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 1
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -6947,7 +6947,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6955,12 +6955,12 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "==",
      "value": 0
     },
@@ -6972,7 +6972,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -6980,22 +6980,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -7007,7 +7007,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -7015,22 +7015,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -7042,7 +7042,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -7050,22 +7050,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">=",
      "value": 7
     },
@@ -7077,7 +7077,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]
@@ -7085,22 +7085,22 @@
   {
    "when": [
     {
-     "var": "race.12.standing.band6m1",
+     "var": "species.12.standing.band6m1",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 7
     },
@@ -7112,7 +7112,7 @@
    ],
    "effects": [
     {
-     "var": "race.12.boast_heard",
+     "var": "species.12.boast_heard",
      "set": 0
     }
    ]

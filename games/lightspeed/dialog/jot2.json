@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "jot2.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 1
     }
@@ -18,7 +18,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 2
     },
@@ -33,7 +33,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 3
     },
@@ -48,7 +48,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 4
     },
@@ -63,7 +63,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 5
     },
@@ -78,7 +78,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 6
     },
@@ -93,7 +93,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 2
     },
@@ -108,7 +108,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 2
     },
@@ -123,7 +123,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 2
     }
@@ -133,7 +133,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 3
     },
@@ -148,7 +148,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 3
     },
@@ -163,7 +163,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 3
     }
@@ -173,7 +173,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 4
     },
@@ -188,7 +188,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 4
     },
@@ -203,7 +203,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 4
     },
@@ -218,7 +218,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 4
     }
@@ -228,7 +228,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 5
     },
@@ -243,7 +243,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 5
     },
@@ -258,7 +258,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 5
     }
@@ -268,7 +268,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 6
     },
@@ -283,7 +283,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 6
     },
@@ -298,7 +298,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 6
     },
@@ -313,7 +313,7 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "==",
      "value": 6
     }
@@ -337,7 +337,7 @@
      "target": "s4",
      "effects": [
       {
-       "var": "race.15.standing",
+       "var": "species.15.standing",
        "add": 2
       }
      ]
@@ -346,7 +346,7 @@
      "target": "s4",
      "effects": [
       {
-       "var": "race.15.standing",
+       "var": "species.15.standing",
        "add": 2
       }
      ]
@@ -654,7 +654,7 @@
      "target": "s9",
      "effects": [
       {
-       "var": "race.15.standing",
+       "var": "species.15.standing",
        "add": 250
       },
       {
@@ -737,7 +737,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.15.treaty",
+     "var": "species.15.treaty",
      "set": 1
     },
     {
@@ -801,11 +801,11 @@
      "target": "s11_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.12.met",
+       "var": "species.12.met",
        "set": 1
       }
      ]
@@ -814,15 +814,15 @@
      "target": "s11_1",
      "effects": [
       {
-       "var": "race.10.met",
+       "var": "species.10.met",
        "set": 1
       },
       {
-       "var": "race.15.met",
+       "var": "species.15.met",
        "set": 1
       },
       {
-       "var": "race.17.met",
+       "var": "species.17.met",
        "set": 1
       }
      ]
@@ -831,15 +831,15 @@
      "target": "s11_1",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
-       "var": "race.8.met",
+       "var": "species.8.met",
        "set": 1
       },
       {
-       "var": "race.13.met",
+       "var": "species.13.met",
        "set": 1
       }
      ]
@@ -981,7 +981,7 @@
   {
    "effects": [
     {
-     "var": "race.15.contacts",
+     "var": "species.15.contacts",
      "add": 1
     }
    ]
@@ -989,12 +989,12 @@
   {
    "when": [
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": ">=",
      "value": 2
     },
     {
-     "var": "race.15.standing",
+     "var": "species.15.standing",
      "op": "<=",
      "value": 6
     }

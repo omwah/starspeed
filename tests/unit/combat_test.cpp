@@ -11,7 +11,7 @@
 #include "games/common/combat/jot.h"
 #include "games/common/combat/lutin.h"
 #include "games/common/combat/monad.h"
-#include "games/common/combat/second_race.h"
+#include "games/common/combat/second_species.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
@@ -23,7 +23,7 @@
 
 #include "games/common/combat/didin.h"
 #include "games/common/combat/lutin.h"
-#include "games/common/combat/race_registry.h"
+#include "games/common/combat/species_registry.h"
 #include <numbers>
 #include <vector>
 
@@ -58,7 +58,7 @@ std::vector<std::uint8_t> trig_tables() {
 }
 
 // A collision table where every model is one 100-unit box around its centre, for the player's file
-// and for the enemy race 2.
+// and for the enemy species 2.
 constexpr std::uint16_t box_base = 0x100, box_pointers = box_base + 0x888; ///< (any place will do)
 
 std::vector<std::uint8_t> box_table() {
@@ -68,7 +68,7 @@ std::vector<std::uint8_t> box_table() {
         d[at] = static_cast<std::uint8_t>(v);
         d[at + 1] = static_cast<std::uint8_t>(v >> 8);
     };
-    const std::uint16_t box = box_base, pointers = box_base + 0x98, race_pointers = box_base + 0x144;
+    const std::uint16_t box = box_base, pointers = box_base + 0x98, species_pointers = box_base + 0x144;
     const int values[6] = {-50, -50, -50, 100, 100, 100};
     for (int i = 0; i < 6; ++i)
         put(static_cast<std::uint16_t>(box + 2 * i), values[i]);
@@ -78,9 +78,9 @@ std::vector<std::uint8_t> box_table() {
             put(static_cast<std::uint16_t>(pointers + 2 * m), box);
     }
     for (int m = 0; m < 16; ++m)
-        put(static_cast<std::uint16_t>(race_pointers + 2 * m), box);
+        put(static_cast<std::uint16_t>(species_pointers + 2 * m), box);
     put(box_pointers, pointers);
-    put(box_pointers + 4 + 2 * 2, race_pointers);
+    put(box_pointers + 4 + 2 * 2, species_pointers);
     return d;
 }
 
@@ -570,10 +570,10 @@ TEST(combat, the_carrier_fires_four_shots_when_the_player_is_close) {
     EXPECT_GT(f.w.objects[static_cast<std::size_t>(c)].cooldown, 0);
 }
 
-TEST(combat, the_second_races_levels_set_up_their_ships) {
+TEST(combat, the_second_species_levels_set_up_their_ships) {
     fixture f;
-    const second_race race;
-    race.spawn_encounter(f.w, 0);
+    const second_species species;
+    species.spawn_encounter(f.w, 0);
     EXPECT_EQ(f.w.objects[2].state(), 0x306) << "level 0 starts with the mothership";
     int ships = 0, fighters = 0, turrets = 0;
     for (int i = 2; i < f.w.count; ++i) {
@@ -585,18 +585,18 @@ TEST(combat, the_second_races_levels_set_up_their_ships) {
     EXPECT_EQ(fighters, 3);
     EXPECT_EQ(turrets, 2 + 2 * 2);
     fixture g;
-    race.spawn_encounter(g.w, 2);
+    species.spawn_encounter(g.w, 2);
     EXPECT_EQ(g.w.objects[2].category, 4);
     EXPECT_EQ(g.w.objects[2].hull, 200);
 }
 
 TEST(combat, a_fighter_on_the_player_fires_a_bolt_and_waits) {
     fixture f;
-    const second_race race;
-    const int n = race.spawn_fighter(f.w, 0, 300, 0);
+    const second_species species;
+    const int n = species.spawn_fighter(f.w, 0, 300, 0);
     auto& fighter = f.w.objects[static_cast<std::size_t>(n)];
     fighter.heading = 0x8000; // pointing back at the player at the origin
-    race.think(f.w, n, senses{});
+    species.think(f.w, n, senses{});
     ASSERT_EQ(f.w.count, 4);
     EXPECT_EQ(f.w.objects[3].state(), 0x301);
     EXPECT_EQ(f.w.objects[3].model, 0x11);
@@ -606,33 +606,33 @@ TEST(combat, a_fighter_on_the_player_fires_a_bolt_and_waits) {
 
 TEST(combat, a_ship_hurt_past_its_hull_runs_and_the_fight_turns_to_a_retreat) {
     fixture f;
-    const second_race race;
+    const second_species species;
     f.w.level = 2;
-    const int n = race.spawn_ship(f.w, 0, 1000, 0);
+    const int n = species.spawn_ship(f.w, 0, 1000, 0);
     auto& ship = f.w.objects[static_cast<std::size_t>(n)];
     ship.damage_taken = 250; // over the hull of 200, short of twice
     f.w.score = 77;
-    race.think(f.w, n, senses{});
+    species.think(f.w, n, senses{});
     EXPECT_EQ(f.w.phase, 3);
     EXPECT_EQ(f.w.retreat_score, 77);
     EXPECT_NE(ship.state(), 0) << "not gone until it is far away";
     ship.y = 5000;
-    race.think(f.w, n, senses{});
+    species.think(f.w, n, senses{});
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].state(), 0)
         << "out of the fight beyond 4000";
 }
 
 TEST(combat, on_the_first_two_levels_a_hurt_ship_stands_and_fights) {
     fixture f;
-    const second_race race;
+    const second_species species;
     f.w.level = 1;
-    const int n = race.spawn_ship(f.w, 0, 1000, 0);
+    const int n = species.spawn_ship(f.w, 0, 1000, 0);
     f.w.objects[static_cast<std::size_t>(n)].damage_taken = 250;
-    race.think(f.w, n, senses{});
+    species.think(f.w, n, senses{});
     EXPECT_EQ(f.w.phase, 2);
 }
 
-TEST(combat, every_races_levels_set_up_ships_of_that_race) {
+TEST(combat, every_species_levels_set_up_ships_of_that_species) {
     const didin d;
     const fel f;
     const lutin l;
@@ -647,21 +647,21 @@ TEST(combat, every_races_levels_set_up_ships_of_that_race) {
     const monad m;
     const venge v;
     const vort vo;
-    for (const enemy_race* race : std::vector<const enemy_race*>{&d, &f, &l, &st, &a, &at, &b, &da,
+    for (const enemy_species* species : std::vector<const enemy_species*>{&d, &f, &l, &st, &a, &at, &b, &da,
                                                                  &dg, &h, &j, &m, &v, &vo}) {
         for (int level = 0; level < 4; ++level) {
             fixture fx;
             fx.w.level = level;
             fx.w.phase = 2;
-            race->spawn_encounter(fx.w, level);
+            species->spawn_encounter(fx.w, level);
             int ships = 0;
             for (int i = 2; i < fx.w.count; ++i) {
                 const auto& o = fx.w.objects[static_cast<std::size_t>(i)];
-                EXPECT_EQ(o.owner, race->number())
-                    << "race " << race->number() << " level " << level;
+                EXPECT_EQ(o.owner, species->number())
+                    << "species " << species->number() << " level " << level;
                 ships += o.category >= 3 && o.category != 7;
             }
-            EXPECT_GE(ships, 1) << "race " << race->number() << " level " << level;
+            EXPECT_GE(ships, 1) << "species " << species->number() << " level " << level;
             EXPECT_LT(fx.w.count, world::capacity);
         }
     }
@@ -669,9 +669,9 @@ TEST(combat, every_races_levels_set_up_ships_of_that_race) {
 
 TEST(combat, a_dacian_ship_bursts_into_five_fighters_ringed_round_it) {
     fixture f;
-    const dacian race;
-    f.w.on_remove = [&](world& w, int index) { race.before_remove(w, index); };
-    const int n = race.spawn_ship(f.w, 100, 200, 300);
+    const dacian species;
+    f.w.on_remove = [&](world& w, int index) { species.before_remove(w, index); };
+    const int n = species.spawn_ship(f.w, 100, 200, 300);
     f.w.remove(n);
     int fighters = 0;
     for (int i = 2; i < f.w.count; ++i) {
@@ -687,9 +687,9 @@ TEST(combat, a_dacian_ship_bursts_into_five_fighters_ringed_round_it) {
 
 TEST(combat, the_venge_ship_and_carrier_carry_turrets_and_armour_plates) {
     fixture f;
-    const venge race;
-    const int ship = race.spawn_ship(f.w, 0, 2000, 0);
-    const int carrier = race.spawn_carrier(f.w, 0, 6000, 0);
+    const venge species;
+    const int ship = species.spawn_ship(f.w, 0, 2000, 0);
+    const int carrier = species.spawn_carrier(f.w, 0, 6000, 0);
     auto turrets = [&](int first, int parts) {
         int t = 0, plates = 0;
         for (int i = first + 1; i <= first + parts; ++i) {
@@ -706,10 +706,10 @@ TEST(combat, the_venge_ship_and_carrier_carry_turrets_and_armour_plates) {
 
 TEST(combat, the_jots_escorts_follow_their_carrier_and_take_its_target) {
     fixture f;
-    const jot race;
+    const jot species;
     f.w.level = 1;
     f.w.phase = 2;
-    race.spawn_encounter(f.w, 1);
+    species.spawn_encounter(f.w, 1);
     ASSERT_GE(f.w.leader, 2);
     int escort = -1;
     for (int i = 2; i < f.w.count; ++i)
@@ -718,7 +718,7 @@ TEST(combat, the_jots_escorts_follow_their_carrier_and_take_its_target) {
     ASSERT_GE(escort, 2);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].target, f.w.leader);
     f.w.objects[static_cast<std::size_t>(f.w.leader)].target = 0;
-    race.think(f.w, escort, senses{});
+    species.think(f.w, escort, senses{});
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].target, 0)
         << "once the carrier has the player in its sights, so do its escorts";
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(escort)].flag_36, 2);
@@ -754,7 +754,7 @@ TEST(combat, the_countdown_stops_when_the_ship_has_no_power) {
     EXPECT_EQ(f.w.phase, 0);
 }
 
-TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_race_forbids_it) {
+TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_species_forbids_it) {
     fixture f;
     f.w.phase = 0;
     EXPECT_TRUE(f.w.weapon_chosen(3));
@@ -770,25 +770,25 @@ TEST(combat, firing_first_opens_hostilities_unless_a_treaty_or_the_peaceful_race
 
     fixture peaceful;
     auto env = peaceful.env;
-    env.race = world::peaceful_race;
+    env.species = world::peaceful_species;
     world w(env);
     w.phase = 1;
     EXPECT_FALSE(w.weapon_chosen(3));
     EXPECT_EQ(w.phase, 1);
 }
 
-TEST(combat, a_second_peaceful_race_is_refused_with_its_own_line) {
+TEST(combat, a_second_peaceful_species_is_refused_with_its_own_line) {
     fixture f;
     auto env = f.env;
-    env.race = 20;
+    env.species = 20;
     world w(env);
-    w.second_peaceful_race = 20;
+    w.second_peaceful_species = 20;
     w.phase = 0;
     EXPECT_FALSE(w.weapon_chosen(3));
     EXPECT_EQ(w.phase, 0);
     ASSERT_FALSE(w.events.empty());
     EXPECT_EQ(w.events.back().value, static_cast<int>(world::message::forbidden_second));
-    world other(env);   // without it the race is fought like any other
+    world other(env);   // without it the species is fought like any other
     other.phase = 0;
     EXPECT_TRUE(other.weapon_chosen(3));
     EXPECT_EQ(other.phase, 2);
@@ -951,15 +951,15 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
         EXPECT_EQ(ship.at(152), 0);
 }
 
-TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
+TEST(species_registry, a_species_registered_with_other_stats_spawns_ships_with_them) {
     auto stats = didin::standard_stats();
     stats.hull = 999;
     stats.top_speed = 7;
-    race_registry races;
-    races.add(4, [stats] { return std::make_shared<const didin>(stats); });
+    species_registry species_list;
+    species_list.add(4, [stats] { return std::make_shared<const didin>(stats); });
     fixture f;
     auto& w = f.w;
-    const int n = static_cast<const didin&>(*races.make(4)).spawn_ship(w, 0, 0, 0);
+    const int n = static_cast<const didin&>(*species_list.make(4)).spawn_ship(w, 0, 0, 0);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].hull, 999);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].top_speed, 7);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].radius, 300);   // what the stats left alone
@@ -968,7 +968,7 @@ TEST(race_registry, a_race_registered_with_other_stats_spawns_ships_with_them) {
     EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].light, 1);
 }
 
-TEST(race_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
+TEST(species_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
     const auto changed = stats_book::shipped().with(R"({"lutin": {"carrier": {"radius": 1234, "turn_rate": "0x0100"}},
                                                        "thoth": {"fighter": {"hull": 7}}})");
     ASSERT_TRUE(changed) << changed.error().message;
@@ -978,10 +978,10 @@ TEST(race_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else)
     EXPECT_EQ(changed->at("thoth", "fighter").hull, 7);
     EXPECT_EQ(stats_book::shipped().at("thoth", "fighter").hull, 50);
 
-    // The registry's races are built with the book's numbers.
-    const auto races = race_registry::standard(*changed);
+    // The registry's species are built with the book's numbers.
+    const auto species_list = species_registry::standard(*changed);
     fixture f;
-    const int n = static_cast<const lutin&>(*races.make(6)).spawn_carrier(f.w, 0, 0, 0);
+    const int n = static_cast<const lutin&>(*species_list.make(6)).spawn_carrier(f.w, 0, 0, 0);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].radius, 1234);
 
     for (const char* bad : {"[]", R"({"nobody": {}})", R"({"lutin": {"barge": {}}})",
@@ -990,16 +990,16 @@ TEST(race_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else)
         EXPECT_FALSE(stats_book::shipped().with(bad)) << bad;
 }
 
-// Every registered race finds its roles in the shipped file.
-TEST(race_registry, a_race_with_several_kinds_of_ship_takes_each_kinds_stats) {
+// Every registered species finds its roles in the shipped file.
+TEST(species_registry, a_species_with_several_kinds_of_ship_takes_each_kinds_stats) {
     auto stats = lutin::standard_stats();
     stats[lutin::small_fighter].hull = 77;
     stats[lutin::carrier].radius = 1234;
     fixture f;
-    const lutin race(stats);
-    const int small = race.spawn_ship(f.w, 4, 0, 0, 0);
-    const int large = race.spawn_ship(f.w, 5, 0, 0, 0);
-    const int carrier = race.spawn_carrier(f.w, 0, 0, 0);
+    const lutin species(stats);
+    const int small = species.spawn_ship(f.w, 4, 0, 0, 0);
+    const int large = species.spawn_ship(f.w, 5, 0, 0, 0);
+    const int carrier = species.spawn_carrier(f.w, 0, 0, 0);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(small)].hull, 77);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(large)].hull, 0x4B);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(carrier)].radius, 1234);

@@ -25,7 +25,7 @@
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/campaign.h"
 #include "games/lightspeed/lightspeed_sound.h"
-#include "games/common/campaign/races.h"
+#include "games/common/campaign/species.h"
 #include "import/manifest.h"
 #include "game_data.h"
 #include "menu_helpers.h"
@@ -204,7 +204,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     if (ships) {
         session.tick();
         // The player's own ships first, each coming closer out of the distance and turning.
-        EXPECT_EQ(ships->race(), 0u);
+        EXPECT_EQ(ships->species(), 0u);
         const auto first = ships->showing().model;
         const int far = ships->distance();
         for (int i = 0; i < 80; ++i)
@@ -214,10 +214,10 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
         shot(session, "6_ship");
         session.tap("key:return"); // the next
         EXPECT_NE(ships->showing().model, first);
-        // Through the first seven races, after the last of which it ends by itself.
+        // Through the first seven species, after the last of which it ends by itself.
         std::set<std::size_t> shown;
         for (int i = 0; i < 40 && dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()); ++i) {
-            shown.insert(ships->race());
+            shown.insert(ships->species());
             session.tap("key:return");
         }
         EXPECT_EQ(shown, (std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6}));
@@ -242,7 +242,7 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
     ASSERT_EQ(session2.screens().size(), 2u);
     EXPECT_EQ(game2.value()->world().view<games::star_system_info>().size(), 19u);
     const auto p2 = *game2.value()->world().view<games::player_tag>().begin();
-    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("race.5.standing"), 12);
+    EXPECT_EQ(game2.value()->world().get<games::variables>(p2).get("species.5.standing"), 12);
     shot(session2, "8_loaded");
 
     // The loaded game goes on in the cockpit. Backing out of the title asks whether to end the game.
@@ -370,10 +370,10 @@ TEST(lightspeed_conversations, every_node_and_option_the_graphs_use_exists_in_th
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
-    const auto races = nlohmann::json::parse(games::dialogs::shipped("races"));
-    for (const auto& race : races) {
-        const std::string name = race.at("graph");
-        if (!(*src)->exists(race.at("bin").get<std::string>()))
+    const auto species_list = nlohmann::json::parse(games::dialogs::shipped("species"));
+    for (const auto& species : species_list) {
+        const std::string name = species.at("graph");
+        if (!(*src)->exists(species.at("bin").get<std::string>()))
             continue;
         auto conv = games::dialog::parse_conversation(
             nlohmann::json::parse(games::dialogs::shipped(name)));
@@ -450,7 +450,7 @@ TEST(lightspeed_slice, a_won_journey_fight_stays_in_the_cockpit) {
             session.tap("key:return");
     }
     ASSERT_TRUE(fight->won()) << "the scripted pilot should win";
-    // The races take stock at once, not when the line of the win goes: a probe sent meanwhile sees it.
+    // The species take stock at once, not when the line of the win goes: a probe sent meanwhile sees it.
     EXPECT_NE(kept(), before);
     for (int i = 0; i < 1500; ++i) // (well past the time the line of the win is up)
         session.tap("key:f24");
@@ -512,7 +512,7 @@ TEST(lightspeed_slice, a_scripted_pilot_wins_the_practice_fight) {
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 5; ++i)
-        session.tap("key:up"); // counting back from the end: the second race's fleet and fight,
+        session.tap("key:up"); // counting back from the end: the second species' fleet and fight,
                                // FLEET FIGHT, VIEW STARSHIPS, PRACTICE COMBAT
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
@@ -1023,7 +1023,7 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     session.screens().push(game.value()->make_plain_title_screen());
     for (int i = 0; i < 3; ++i)
         session.tap(
-            "key:up"); // counting back from the end: the second race's fleet and fight, FLEET FIGHT
+            "key:up"); // counting back from the end: the second species' fleet and fight, FLEET FIGHT
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
@@ -1059,12 +1059,12 @@ TEST(lightspeed_slice, the_fleet_fight_has_a_carrier_with_turrets_that_shoot_mis
     EXPECT_GT(brought_down, 0) << "the turrets bring down some of the missiles";
 }
 
-// The second race's fights: a fleet with a mothership, and the fighters that dive at the player.
-TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighters) {
+// The second species' fights: a fleet with a mothership, and the fighters that dive at the player.
+TEST(lightspeed_slice, the_second_species_fleet_has_a_mothership_ships_and_fighters) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_race3_slice_test";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_species3_slice_test";
     fs::remove_all(save_dir);
     vfs::vfs files;
     auto src = vfs::directory_source::open(dir);
@@ -1074,7 +1074,7 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_plain_title_screen());
-    session.tap("key:up"); // the last entry: the second race's fleet
+    session.tap("key:up"); // the last entry: the second species' fleet
     session.tap("key:return");
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
@@ -1100,13 +1100,13 @@ TEST(lightspeed_slice, the_second_races_fleet_has_a_mothership_ships_and_fighter
     EXPECT_GT(bolts, 0) << "the fighters fire at the player";
 }
 
-// Every enemy race's practice fight can be built from the game's own files and runs for a while
+// Every enemy species' practice fight can be built from the game's own files and runs for a while
 // without anything falling over.
-TEST(lightspeed_slice, every_races_practice_fight_starts_and_runs) {
+TEST(lightspeed_slice, every_species_practice_fight_starts_and_runs) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_allraces_slice_test";
+    const fs::path save_dir = fs::temp_directory_path() / "starspeed_allspecies_slice_test";
     fs::remove_all(save_dir);
     vfs::vfs files;
     auto src = vfs::directory_source::open(dir);
@@ -1114,15 +1114,15 @@ TEST(lightspeed_slice, every_races_practice_fight_starts_and_runs) {
     files.mount("game", std::move(*src));
     auto game = games::common::campaign::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
-    for (int race = 2; race <= 18; ++race) {
+    for (int species = 2; species <= 18; ++species) {
         for (int level = 0; level < 4; ++level) {
-            auto screen = game.value()->make_combat(race, level);
-            ASSERT_NE(screen, nullptr) << "race " << race << " level " << level;
+            auto screen = game.value()->make_combat(species, level);
+            ASSERT_NE(screen, nullptr) << "species " << species << " level " << level;
             games::session session(game.value()->font(), games::ui::default_bindings());
             session.screens().push(std::move(screen));
             auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
             ASSERT_NE(fight, nullptr);
-            EXPECT_GE(fight->world().count, 3) << "race " << race << " level " << level;
+            EXPECT_GE(fight->world().count, 3) << "species " << species << " level " << level;
             for (int ticks = 0; ticks < 200; ++ticks)
                 session.tap("key:down");
             session.draw();
@@ -1168,7 +1168,7 @@ TEST(lightspeed_slice, an_approach_fight_waits_for_the_warning_or_a_first_shot) 
     }
 }
 
-// A race that makes demands (the last one): jettisoning what it asks for ends the fight and costs
+// A species that makes demands (the last one): jettisoning what it asks for ends the fight and costs
 // the ship that many things.
 TEST(lightspeed_slice, jettisoning_meets_a_demand_and_costs_the_ship_components) {
     const auto dir = lightspeed_dir();
@@ -1591,12 +1591,12 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
             file[file.size() - put] = 7;              // mining pods
         if (f == F::current_system)
             file[file.size() - put] = 2;
-        if (f == F::race_records)
-            file[file.size() - put + 2 * 29 + 8] = 1; // a treaty with race 4
+        if (f == F::species_records)
+            file[file.size() - put + 2 * 29 + 8] = 1; // a treaty with species 4
         if (f == F::resource_counts)
             file[file.size() - put] = 7;
-        if (f == F::race_records_b)
-            file[file.size() - put + 23 * 3 + 5] = 9; // what the ship has done to race 5
+        if (f == F::species_records_b)
+            file[file.size() - put + 23 * 3 + 5] = 9; // what the ship has done to species 5
         if (f == F::byte_e)
             file[file.size() - put] = 4;              // a standing the conversations read
         if (f == F::stage)
@@ -1651,8 +1651,8 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_TRUE(starspeed::testing::has_words(page, {25, 0xFC03E1018F3E7138ull})) << page;
         EXPECT_NE(page.find("Didinium"), std::string::npos) << page;
     }
-    {   // A treaty signed in a race's conversation (the Cicis' graph writes the byte of its record).
-        game.value()->world().get<games::variables>(player).values["race.3.treaty"] = 1;
+    {   // A treaty signed in a species' conversation (the Cicis' graph writes the byte of its record).
+        game.value()->world().get<games::variables>(player).values["species.3.treaty"] = 1;
         auto ending = game.value()->make_ending();
         const auto* screen = dynamic_cast<games::common::ending_screen*>(ending.get());
         ASSERT_NE(screen, nullptr);
@@ -1694,10 +1694,10 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_EQ(c2.missiles, 4);
         EXPECT_EQ(game.value()->world().get<games::variables>(p2).values["treaty.4"], 1);
     }
-    {   // What the races keep, the lit places and the engine room's fittings are read, and written back.
+    {   // What the species keep, the lit places and the engine room's fittings are read, and written back.
         const auto now = *game.value()->world().view<games::player_tag>().begin();
         const auto& values = game.value()->world().get<games::variables>(now).values;
-        EXPECT_EQ(values.at("tally.5.5"), 9);   // (the counters are 23 to a race: race 5, the sixth byte)
+        EXPECT_EQ(values.at("tally.5.5"), 9);   // (the counters are 23 to a species: species 5, the sixth byte)
         EXPECT_EQ(values.at("cicis_stage"), 4);
         EXPECT_EQ(values.at("saved.stage.low"), 21);
         const fs::path out = save_dir / "OUT2.SAV";
@@ -1707,7 +1707,7 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
         auto parsed = formats::parse_sav(bytes);
         ASSERT_TRUE(parsed);
-        EXPECT_EQ(parsed->byte(F::race_records_b, 23 * 3 + 5), 9);
+        EXPECT_EQ(parsed->byte(F::species_records_b, 23 * 3 + 5), 9);
         EXPECT_EQ(parsed->byte(F::byte_e), 4);
         EXPECT_EQ(parsed->word(F::stage), 21);
         EXPECT_EQ(parsed->word(F::eight_words, 3), 2);
@@ -1843,12 +1843,12 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     starspeed::testing::leave_menu(session);
     ASSERT_EQ(session.screens().size(), 2u);
     auto& world = game.value()->world();
-    // The Fel's home: find the first system of race 5.
+    // The Fel's home: find the first system of species 5.
     entt::entity fel = entt::null;
     std::size_t index = 0, found = 0;
     for (const auto e : world.view<games::star_system_info>()) {
         (void)index;
-        if (world.get<games::star_system_info>(e).race == 5)
+        if (world.get<games::star_system_info>(e).species == 5)
             fel = e, ++found;
     }
     ASSERT_TRUE(fel != entt::null);
@@ -1866,9 +1866,9 @@ TEST(lightspeed_slice, a_conversation_that_ends_in_hostilities_opens_the_fight_a
     session.screens().push(std::make_unique<games::screens::system_screen>(
         games::screens::environment{world, game.value()->strings()}, fel,
         [](int) -> std::unique_ptr<games::ui::screen> { return std::make_unique<ends_at_once>(); }, nullptr, nullptr,
-        nullptr, [&](int race, entt::entity) -> std::unique_ptr<games::ui::screen> {
+        nullptr, [&](int species, entt::entity) -> std::unique_ptr<games::ui::screen> {
             ++fights;
-            EXPECT_EQ(race, 5);
+            EXPECT_EQ(species, 5);
             return std::make_unique<a_fight>();
         }));
     ASSERT_EQ(session.screens().size(), 3u);
@@ -1903,10 +1903,10 @@ TEST(lightspeed_slice, the_cicisbeo_s_time_runs_while_their_standing_is_high) {
     auto& world = game.value()->world();
     auto& vars = world.get<games::variables>(*world.view<games::player_tag>().begin()).values;
     vars["time.cicis"] = 0;
-    vars["race.3.standing"] = 10;
+    vars["species.3.standing"] = 10;
     game.value()->first_cluster_events(7);
     EXPECT_EQ(vars["time.cicis"], 0);
-    vars["race.3.standing"] = 20;
+    vars["species.3.standing"] = 20;
     game.value()->first_cluster_events(7);
     EXPECT_EQ(vars["time.cicis"], 7);
 }
@@ -1928,7 +1928,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     auto& world = game.value()->world();
     entt::entity fel = entt::null;
     for (const auto e : world.view<games::star_system_info>())
-        if (world.get<games::star_system_info>(e).race == 5)
+        if (world.get<games::star_system_info>(e).species == 5)
             fel = e;
     ASSERT_TRUE(fel != entt::null);
     const auto player = *world.view<games::player_tag>().begin();
@@ -1942,7 +1942,7 @@ TEST(lightspeed_slice, the_fel_count_a_contact_when_the_score_has_moved_on_since
     session.screens().push(game.value()->make_page_here()); // the system
     session.tap("key:return"); // TALK
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
-    EXPECT_EQ(vars["race.5.contacts"], 1) << "the score has moved on by more than fifty";
+    EXPECT_EQ(vars["species.5.contacts"], 1) << "the score has moved on by more than fifty";
     EXPECT_EQ(vars["fel.last_contact"], 60);
 }
 
@@ -2035,7 +2035,7 @@ TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_ori
     ASSERT_NE(state, nullptr);
     bool signs = false;
     for (const auto& e : state->on_enter)
-        signs = signs || (e.variable == "race.12.treaty" && e.value == 1);
+        signs = signs || (e.variable == "species.12.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
 }
 
@@ -2051,7 +2051,7 @@ TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_s
     EXPECT_EQ(offer->node, 8);
     bool signs = false;
     for (const auto& e : offer->choices[0].effects)
-        signs = signs || (e.variable == "race.13.treaty" && e.value == 1);
+        signs = signs || (e.variable == "species.13.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
     EXPECT_EQ(c->world_inputs, std::vector<std::string>{"system.row"});
 }
@@ -2247,10 +2247,10 @@ TEST(lightspeed_slice, the_probe_key_in_a_fight_launches_a_probe_and_the_fight_g
     EXPECT_EQ(session.screens().size(), size) << "the probe is no way out of a fight";
 }
 
-// The probe at a system with a race opens the conversation (the original's probe handler asks for
-// the race's dialog while no enemy is out), not a fight; leaving it brings the ship back to its
+// The probe at a system with a species opens the conversation (the original's probe handler asks for
+// the species' dialog while no enemy is out), not a fight; leaving it brings the ship back to its
 // cockpit.
-TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_and_leaving_it_returns_to_the_cockpit) {
+TEST(lightspeed_slice, the_probe_at_a_system_with_a_species_opens_its_conversation_and_leaving_it_returns_to_the_cockpit) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2269,7 +2269,7 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
     entt::entity site = entt::null;
     for (const auto e : world.view<games::star_system_info>()) {
         const auto& info = world.get<games::star_system_info>(e);
-        if (info.race == 2 && info.trailer[3] == 0)
+        if (info.species == 2 && info.trailer[3] == 0)
             site = e;
     }
     ASSERT_TRUE(site != entt::null);
@@ -2299,8 +2299,8 @@ TEST(lightspeed_slice, the_probe_at_a_system_with_a_race_opens_its_conversation_
         << "leaving the conversation returns to the cockpit";
 }
 
-// A race with no talk answers the probe with nothing: the cockpit stays (no engine-made page).
-TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
+// A species with no talk answers the probe with nothing: the cockpit stays (no engine-made page).
+TEST(lightspeed_slice, the_probe_at_a_species_with_no_talk_gets_no_reply) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2321,7 +2321,7 @@ TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
         if (world.get<games::star_system_info>(e).trailer[3] == 0)
             site = e;
     ASSERT_TRUE(site != entt::null);
-    world.get<games::star_system_info>(site).race = 60; // (a race nobody talks to)
+    world.get<games::star_system_info>(site).species = 60; // (a species nobody talks to)
     ASSERT_EQ(game.value()->meet(60, 1), nullptr);
     world.get<games::location>(player).system = site;
     session.screens().push(game.value()->make_combat(2, 2, false, site, true));
@@ -2335,7 +2335,7 @@ TEST(lightspeed_slice, the_probe_at_a_race_with_no_talk_gets_no_reply) {
 
 // Lightspeed's conversations are drawn as the original's translator display too, and their choices
 // are reached with its keys.
-TEST(lightspeed_slice, the_races_conversations_are_the_translator_display) {
+TEST(lightspeed_slice, the_species_conversations_are_the_translator_display) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -2349,13 +2349,13 @@ TEST(lightspeed_slice, the_races_conversations_are_the_translator_display) {
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return");
     int shown = 0;
-    for (int race = 2; race <= 20; ++race) {
-        auto talk = game.value()->meet(race, 1);
+    for (int species = 2; species <= 20; ++species) {
+        auto talk = game.value()->meet(species, 1);
         if (!talk)
             continue;
         auto* convo = dynamic_cast<games::screens::conversation_screen*>(talk.get());
         ASSERT_NE(convo, nullptr);
-        EXPECT_TRUE(convo->has_translator()) << "race " << race;
+        EXPECT_TRUE(convo->has_translator()) << "species " << species;
         session.screens().push(std::move(talk));
         for (int i = 0; i < 30; ++i)
             session.tick();
@@ -2366,7 +2366,7 @@ TEST(lightspeed_slice, the_races_conversations_are_the_translator_display) {
             for (int x = 0x3f; x < 0x3f + 0xf8; ++x)
                 if (frame.pixels[static_cast<std::size_t>(y * 320 + x)] == 10)
                     words = true;
-        EXPECT_TRUE(words) << "race " << race;
+        EXPECT_TRUE(words) << "species " << species;
         session.tap("key:escape");
         session.screens().pop();
         ++shown;
@@ -2394,7 +2394,7 @@ TEST(lightspeed_slice, the_probe_at_an_empty_system_shows_its_information_where_
     entt::entity site = entt::null;
     std::size_t planet = 0;
     for (const auto e : world.view<games::star_system_info, games::system_deposits>()) {
-        if (world.get<games::star_system_info>(e).race != 0)
+        if (world.get<games::star_system_info>(e).species != 0)
             continue;
         const auto& slots = world.get<games::system_deposits>(e).slots;
         for (std::size_t i = 0; i < slots.size() && site == entt::null; ++i)
@@ -2491,7 +2491,7 @@ TEST(lightspeed_slice, the_information_page_shows_the_star_then_the_planets) {
     const auto in_file_order = games::systems_in_file_order(world);
     const auto first = in_file_order.front();
     auto& info = world.get<games::star_system_info>(first);
-    info.race = 0;
+    info.species = 0;
     // (The planets come from the per-system state the class names: the second system's.)
     world.get<games::system_state>(first) = world.get<games::system_state>(in_file_order[1]);
     info.trailer[1] = info.trailer[2] = 1;
@@ -2578,7 +2578,7 @@ TEST(lightspeed_slice, the_menu_is_the_cockpit_and_practice_combat_asks_which_al
     ASSERT_EQ(session.screens().size(), 2u);
     session.tick();
     shot(session, "menu_alien");
-    session.tap("key:down");   // the second race
+    session.tap("key:down");   // the second species
     session.tap("key:return");
     ASSERT_EQ(session.screens().size(), 2u) << "the picker gives way to the fight";
     ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
@@ -2989,7 +2989,7 @@ TEST(lightspeed_slice, the_ship_slows_to_a_stand_out_of_the_drive_and_out_of_the
     (void)game.value()->start_new_game(1);
     entt::entity home = entt::null;
     for (const auto e : game.value()->world().view<games::star_system_info>())
-        if (game.value()->world().get<games::star_system_info>(e).race == 1)
+        if (game.value()->world().get<games::star_system_info>(e).species == 1)
             home = e;
     ASSERT_TRUE(home != entt::null);
     session.screens().push(game.value()->make_arrival(home));
@@ -3110,17 +3110,17 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
     into_chart(session, *game.value());
     auto& world = game.value()->world();
     const auto player = *world.view<games::player_tag>().begin();
-    // A system of another race is taken (a fight won), then the ship flies for a long time.
+    // A system of another species is taken (a fight won), then the ship flies for a long time.
     entt::entity taken = entt::null;
     for (const auto e : world.view<games::star_system_info>())
-        if (world.get<games::star_system_info>(e).race == 5)
+        if (world.get<games::star_system_info>(e).species == 5)
             taken = e;
     ASSERT_TRUE(taken != entt::null);
     game.value()->take_system(taken, 5);
     ASSERT_EQ(world.get<games::star_system_info>(taken).trailer[3], 1);
     game.value()->seed_random(7);
     const auto home = world.get<games::location>(player).system;
-    for (int trip = 0; trip < 40 && world.get<games::star_system_info>(taken).race != 2; ++trip) {
+    for (int trip = 0; trip < 40 && world.get<games::star_system_info>(taken).species != 2; ++trip) {
         world.get<games::trade::ship_cargo>(player).fuel = games::trade::full_fuel;
         auto* chart = dynamic_cast<games::screens::starmap_screen*>(session.screens().top());
         if (!chart) { session.tap("key:escape"); continue; }
@@ -3156,37 +3156,37 @@ TEST(lightspeed_slice, the_broodmasters_settle_a_taken_system_again_after_the_ti
         }
     }
     const auto& after = world.get<games::star_system_info>(taken);
-    EXPECT_EQ(after.race, 2);
+    EXPECT_EQ(after.species, 2);
     EXPECT_EQ(after.trailer[3], 0);
     EXPECT_EQ(after.trailer[5], 1);
     EXPECT_EQ(after.name.find("BROOD") != std::string::npos, true) << after.name;
 }
 
-TEST(second_cluster_races, a_won_fight_changes_the_standings_of_the_races_involved) {
+TEST(second_cluster_species, a_won_fight_changes_the_standings_of_the_species_involved) {
     std::map<std::string, std::int64_t> vars;
-    games::common::race_bytes bytes(vars);
-    // Beating a base of the race numbered 8 (race 10) at a home world: its own standing rises...
+    games::common::species_bytes bytes(vars);
+    // Beating a base of the species numbered 8 (species 10) at a home world: its own standing rises...
     EXPECT_FALSE(games::common::second_cluster_fight(bytes, 10, 0, true, 1));
     EXPECT_EQ(bytes.get("tally.12.9"), 1);   // (one more fight with it)
-    EXPECT_EQ(bytes.get("race.15.standing"), 2);   // (the race it is bound to)
-    EXPECT_EQ(bytes.get("race.12.standing"), 1);   // (standings are kept between 1 and 24)
-    EXPECT_EQ(bytes.get("race.2.standing"), 1);
+    EXPECT_EQ(bytes.get("species.15.standing"), 2);   // (the species it is bound to)
+    EXPECT_EQ(bytes.get("species.12.standing"), 1);   // (standings are kept between 1 and 24)
+    EXPECT_EQ(bytes.get("species.2.standing"), 1);
     EXPECT_EQ(bytes.get("tally.17.12"), 1);   // (and a message to tell)
-    EXPECT_EQ(bytes.get("race.9.stage"), 3);   // (the Athdalde's talk has moved on)
+    EXPECT_EQ(bytes.get("species.9.stage"), 3);   // (the Athdalde's talk has moved on)
     // ...and the next time a message is already waiting.
     games::common::second_cluster_fight(bytes, 10, 2, true, 1);
     EXPECT_EQ(bytes.get("tally.16.8"), 1);
-    // A race of a number with no worlds left is noted (the Monad's remains are cleared for 13).
+    // A species of a number with no worlds left is noted (the Monad's remains are cleared for 13).
     EXPECT_TRUE(games::common::second_cluster_fight(bytes, 13, 2, false, 0));
     EXPECT_EQ(bytes.get("tally.16.7"), 1);
-    // Race 16 is never counted at all.
+    // Species 16 is never counted at all.
     std::map<std::string, std::int64_t> none;
-    games::common::race_bytes quiet(none);
+    games::common::species_bytes quiet(none);
     EXPECT_FALSE(games::common::second_cluster_fight(quiet, 16, 0, true, 0));
     EXPECT_TRUE(none.empty());
 }
 
-TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_settled_again) {
+TEST(second_cluster_species, the_athdalde_homeworld_moves_and_a_taken_system_is_settled_again) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -3201,10 +3201,10 @@ TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_se
     const auto player = *world.view<games::player_tag>().begin();
     auto& vars = world.get<games::variables>(player).values;
     game.value()->seed_random(5);
-    auto home_of = [&](int race) {
+    auto home_of = [&](int species) {
         entt::entity found = entt::null;
         for (const auto e : world.view<games::star_system_info>())
-            if (const auto& s = world.get<games::star_system_info>(e); s.race == race && s.trailer[3] == 0)
+            if (const auto& s = world.get<games::star_system_info>(e); s.species == species && s.trailer[3] == 0)
                 found = e;
         return found;
     };
@@ -3213,15 +3213,15 @@ TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_se
     // A taken system for the Broodmasters or the Dacians to settle again.
     entt::entity taken = entt::null;
     for (const auto e : world.view<games::star_system_info>())
-        if (const auto& s = world.get<games::star_system_info>(e); s.race > 2 && s.race != 9 && s.race != 12 && s.trailer[3] == 0)
+        if (const auto& s = world.get<games::star_system_info>(e); s.species > 2 && s.species != 9 && s.species != 12 && s.trailer[3] == 0)
             taken = e;
     ASSERT_TRUE(taken != entt::null);
     game.value()->take_system(taken, 4);
     vars["score.total"] = 2001;
     game.value()->second_cluster_events();
-    // The Athdalde's homeworld has moved on: the old one is a husk of no race, and another is theirs.
+    // The Athdalde's homeworld has moved on: the old one is a husk of no species, and another is theirs.
     const auto& old = world.get<games::star_system_info>(athdalde);
-    EXPECT_EQ(old.race, 0);
+    EXPECT_EQ(old.species, 0);
     EXPECT_EQ(old.trailer[3], 2);
     EXPECT_EQ(old.trailer[5], 0xFF);
     const auto moved = home_of(9);
@@ -3239,7 +3239,7 @@ TEST(second_cluster_races, the_athdalde_homeworld_moves_and_a_taken_system_is_se
     }
     const auto& again = world.get<games::star_system_info>(taken);
     EXPECT_EQ(again.trailer[3], 0);
-    EXPECT_TRUE(again.race == 2 || again.race == 12) << int(again.race);
+    EXPECT_TRUE(again.species == 2 || again.species == 12) << int(again.species);
     EXPECT_NE(again.name.find("NEW "), std::string::npos) << again.name;
 }
 
@@ -3584,7 +3584,7 @@ TEST(lightspeed_slice, the_pause_refuses_saving_in_battle_and_goes_to_the_main_m
 }
 
 // With the program's own menus the first menu ends with Quit game, and practice combat and the ship viewer ask
-// for a cluster first: every race of every cluster can be fought and looked at.
+// for a cluster first: every species of every cluster can be fought and looked at.
 TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and_can_quit) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
@@ -3595,8 +3595,8 @@ TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and
     files.mount("game", std::move(*src));
     auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_cluster_menus_test");
     ASSERT_TRUE(game) << game.error().message;
-    EXPECT_EQ(game.value()->cluster_races(1), (std::vector<int>{2, 3, 4, 5, 6, 7}));
-    EXPECT_EQ(game.value()->cluster_races(2),
+    EXPECT_EQ(game.value()->cluster_species(1), (std::vector<int>{2, 3, 4, 5, 6, 7}));
+    EXPECT_EQ(game.value()->cluster_species(2),
               (std::vector<int>{2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18}));
     game.value()->set_preferences(std::make_shared<games::preferences>(starspeed::settings::settings{}, fs::path{}));
     games::session session(game.value()->font(), games::ui::default_bindings(), game.value()->cockpit_font());
@@ -3651,7 +3651,7 @@ TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and
     ASSERT_NE(viewer, nullptr);
     std::set<std::size_t> seen;
     for (int i = 0; i < 100 && dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()); ++i) {
-        seen.insert(viewer->race());
+        seen.insert(viewer->species());
         session.tap("key:space");
         session.tick();
     }
@@ -3750,7 +3750,7 @@ TEST(lightspeed_slice, the_speed_slider_reaches_its_top_only_with_the_best_engin
     EXPECT_LE(usual, 99);
 }
 
-TEST(lightspeed_slice, every_races_ships_can_be_hit) {
+TEST(lightspeed_slice, every_species_ships_can_be_hit) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
@@ -3762,6 +3762,6 @@ TEST(lightspeed_slice, every_races_ships_can_be_hit) {
     ASSERT_TRUE(game) << game.error().message;
     const auto* boxes = game.value()->hit_boxes();
     ASSERT_NE(boxes, nullptr);
-    for (int race = 2; race <= 18; ++race)
-        EXPECT_FALSE(boxes->boxes_for(0x100, race).empty()) << "race " << race;
+    for (int species = 2; species <= 18; ++species)
+        EXPECT_FALSE(boxes->boxes_for(0x100, species).empty()) << "species " << species;
 }

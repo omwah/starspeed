@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "archzev4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -68,7 +68,7 @@
   {
    "when": [
     {
-     "var": "race.30.standing",
+     "var": "species.30.standing",
      "op": ">=",
      "value": 13
     }
@@ -93,7 +93,7 @@
      "value": 2
     },
     {
-     "var": "race.30.f0d",
+     "var": "species.30.f0d",
      "op": "<=",
      "value": 0
     }
@@ -1703,12 +1703,12 @@
      "value": 2
     },
     {
-     "var": "race.30.standing",
+     "var": "species.30.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.30.f0d",
+     "var": "species.30.f0d",
      "op": "<=",
      "value": 0
     },
@@ -1720,7 +1720,7 @@
    ],
    "effects": [
     {
-     "var": "race.30.f0d",
+     "var": "species.30.f0d",
      "set": 1
     }
    ]
@@ -1733,12 +1733,12 @@
      "value": 2
     },
     {
-     "var": "race.30.standing",
+     "var": "species.30.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.30.f0d",
+     "var": "species.30.f0d",
      "op": "<=",
      "value": 0
     },
@@ -1755,7 +1755,7 @@
    ],
    "effects": [
     {
-     "var": "race.30.f0d",
+     "var": "species.30.f0d",
      "set": 1
     }
    ]

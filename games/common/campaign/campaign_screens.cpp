@@ -4,7 +4,7 @@
 
 namespace starspeed::games::common {
 
-/// A practice fight against the first enemy race (the Brood), whose ships, palette and rules are
+/// A practice fight against the first enemy species (the Brood), whose ships, palette and rules are
 /// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
 /// fights against one or two single ships.
 std::shared_ptr<const content::image> campaign::load_cockpit() {
@@ -43,12 +43,12 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     return std::make_shared<const content::image>(std::move(piece));
 }
 
-// The first enemy race has two sets of files: the fleet fights (levels 0 and 1) use the first, the single-ship
-// fights (levels 2 and 3) the second. The others have one, named after the race's short name.
-std::string campaign::fleet_stem(int race, int level) const {
-    if (race == 2)
+// The first enemy species has two sets of files: the fleet fights (levels 0 and 1) use the first, the single-ship
+// fights (levels 2 and 3) the second. The others have one, named after the species' short name.
+std::string campaign::fleet_stem(int species, int level) const {
+    if (species == 2)
         return "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
-    const auto* short_name = strings_.find("race.short_name." + std::to_string(race - 2));
+    const auto* short_name = strings_.find("species.short_name." + std::to_string(species - 2));
     if (!short_name)
         return {};
     std::string stem = *short_name;
@@ -57,10 +57,10 @@ std::string campaign::fleet_stem(int race, int level) const {
     return stem + "3d";
 }
 
-// (Race 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
-std::string campaign::models_stem(int race, int level) const {
-    const auto stem = fleet_stem(race, level);
-    return race == 30 && !stem.empty() ? stem.substr(1) : stem;
+// (Species 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
+std::string campaign::models_stem(int species, int level) const {
+    const auto stem = fleet_stem(species, level);
+    return species == 30 && !stem.empty() ? stem.substr(1) : stem;
 }
 
 std::optional<content::palette> campaign::fleet_palette(std::string_view stem) const {
@@ -87,36 +87,36 @@ std::optional<content::palette> campaign::fleet_palette(std::string_view stem) c
     return std::nullopt;
 }
 
-std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int race, int level) const {
-    if (race == 1) {
+std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species, int level) const {
+    if (species == 1) {
         if (!ship_assets_)
             return std::nullopt;
         return screens::ship_view_screen::fleet{ship_assets_->models, ship_assets_->palette};
     }
-    if (fleet_stem(race, level).empty())
+    if (fleet_stem(species, level).empty())
         return std::nullopt;
-    auto models_file = files_->read(models_stem(race, level) + ".zdt");
+    auto models_file = files_->read(models_stem(species, level) + ".zdt");
     if (!models_file)
         return std::nullopt;
     auto unpacked = formats::unpack_data_file(*models_file);
     if (!unpacked)
         return std::nullopt;
     auto catalog = formats::parse_model_catalog(*unpacked);
-    auto palette = fleet_palette(fleet_stem(race, level));
+    auto palette = fleet_palette(fleet_stem(species, level));
     if (!catalog || !palette)
         return std::nullopt;
     return screens::ship_view_screen::fleet{std::make_shared<const formats::model_catalog>(std::move(*catalog)),
                                             *palette};
 }
 
-std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool approach,
+std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
                                                          entt::entity system, bool empty, bool opening) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
-    const auto rules = races_.make(race);
+    const auto rules = species_registry_.make(species);
     if (!rules)
         return nullptr;
-    auto fleet = load_fleet(race, level);
+    auto fleet = load_fleet(species, level);
     if (!fleet)
         return nullptr;
     screens::combat_screen::assets a;
@@ -125,24 +125,24 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.ship_hum = profile_.ship_hum, a.craft_hum = profile_.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
-    if (race == 29) // (its fading fleet has colours of its own)
+    if (species == 29) // (its fading fleet has colours of its own)
         a.cloak_palette = fleet_palette("zevclk");
     a.math = flight_math_;
     a.boxes = hit_boxes_;
     a.shield_box = shield_box_;
-    a.race = rules;
+    a.species = rules;
     a.weapons = weapon_stats_;
     a.hyperspeed = profile_.hyperspeed_combat_rules;
-    a.enemy_name = screens::race_name(strings_, race);
+    a.enemy_name = screens::species_name(strings_, species);
     a.level = level;
     if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system))
         a.system_number = world_.get<star_system_info>(system).index;
     a.approach = approach;
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
-        if (race >= 2 && race < 31) // (Lightspeed has races up to 18)
-            a.treaty = vars.get("treaty." + std::to_string(race)) != 0 ||
-                       vars.get(treaty_variable(static_cast<std::size_t>(race - 2))) != 0;
+        if (species >= 2 && species < 31) // (Lightspeed has species up to 18)
+            a.treaty = vars.get("treaty." + std::to_string(species)) != 0 ||
+                       vars.get(treaty_variable(static_cast<std::size_t>(species - 2))) != 0;
     }
     a.messages = combat_messages_;
     a.message_font = message_font_;
@@ -192,7 +192,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     };
     a.pod_refusal = [this] {
         for (const auto e : world_.view<star_system_info>())
-            if (world_.get<star_system_info>(e).race == 1)
+            if (world_.get<star_system_info>(e).species == 1)
                 return std::string();
         return pod_home_text_;
     };
@@ -245,13 +245,13 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
     a.probe_launched = probe_launched_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
-    // In a system's reach the probe reads it (one with a race is met only while nothing is hostile).
+    // In a system's reach the probe reads it (one with a species is met only while nothing is hostile).
     if (system != entt::null) {
-        // A system with no race (or one that is taken) is read: its star and planets show on
-        // the chart's information page. One with a race is met (its page).
+        // A system with no species (or one that is taken) is read: its star and planets show on
+        // the chart's information page. One with a species is met (its page).
         a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
             auto& info = world_.get<star_system_info>(system);
-            if (info.race == 1 || (info.race != 0 && info.trailer[3] == 0))
+            if (info.species == 1 || (info.species != 0 && info.trailer[3] == 0))
                 return nullptr; // (nothing answers at the ship's own home)
             info.trailer[2] = 1; // (surveyed)
             auto chart = make_chart();
@@ -259,15 +259,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                 map->show_information(system);
             return chart;
         };
-        // One with a race is met: the probe goes down and the ship's translator opens the
-        // conversation (the original's probe handler sets the race and asks for the dialog
+        // One with a species is met: the probe goes down and the ship's translator opens the
+        // conversation (the original's probe handler sets the species and asks for the dialog
         // while no enemy is out). Leaving it brings the ship back to its cockpit; "Fight" opens
         // hostilities with the system's defenders.
         a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
             auto& info = world_.get<star_system_info>(system);
-            if (info.race < 2)
+            if (info.species < 2)
                 return nullptr;
-            const int race = info.race, level = fleet_level(info); // (as on arrival, before the contact is noted)
+            const int species = info.species, level = fleet_level(info); // (as on arrival, before the contact is noted)
             // The contact is noted on the system.
             if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
                 state->bytes[34] = 0xFF;
@@ -276,11 +276,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
             }
 
             teleported_ = false;
-            auto contact = make_conversation(race, info.kind);
+            auto contact = make_conversation(species, info.kind);
             if (!contact)
                 return nullptr; // (no one answers the probe)
             return std::make_unique<then_screen>(
-                std::move(contact), [this, system, race, level]() -> std::unique_ptr<ui::screen> {
+                std::move(contact), [this, system, species, level]() -> std::unique_ptr<ui::screen> {
                     // The cockpit names the system the talk was at.
                     if (const auto* here = world_.try_get<star_system_info>(system))
                         greeting_ = here->name;
@@ -301,11 +301,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
                             fight = true, v["hostile"] = 0;
                     }
                     if (fight)
-                        if (auto battle = make_combat(race, level, false, system))
+                        if (auto battle = make_combat(species, level, false, system))
                             return stays_after_win(std::move(battle));
-                    // Leaving the talk brings the ship back to where it was: the race's base and ships
+                    // Leaving the talk brings the ship back to where it was: the species' base and ships
                     // are still there.
-                    if (auto again = make_combat(race, level, true, system))
+                    if (auto again = make_combat(species, level, true, system))
                         return stays_after_win(std::move(again));
                     return make_combat(2, 2, false, system, true);
                 });
@@ -318,7 +318,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         return plain_spindrive(ship, missiles);
     };
     a.spindrive_in_fight = travel_words(14);
-    a.on_end = [this, system, race, level, opening](const combat::ship_systems& ship, int missiles,
+    a.on_end = [this, system, species, level, opening](const combat::ship_systems& ship, int missiles,
                                            bool won) {
         player_ship_ = ship;
         spares_into_hold(); // (what was picked up and lost)
@@ -326,10 +326,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).missiles = missiles;
         if (won)
-            win_fight(system, race, level, opening);
+            win_fight(system, species, level, opening);
     };
-    if (const auto at = static_cast<std::size_t>(race - 2) * a.salvage.size();
-        race >= 2 && at + a.salvage.size() <= salvage_table_.size())
+    if (const auto at = static_cast<std::size_t>(species - 2) * a.salvage.size();
+        species >= 2 && at + a.salvage.size() <= salvage_table_.size())
         std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
                     a.salvage.begin());
     auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
@@ -338,64 +338,64 @@ std::unique_ptr<ui::screen> campaign::make_combat(int race, int level, bool appr
 }
 
 // What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel and,
-// except for the Balathide's, takes the system; then the races take stock, and in a game with arrival
+// except for the Balathide's, takes the system; then the species take stock, and in a game with arrival
 // events the system sees them again.
-void campaign::win_fight(entt::entity system, int race, int level, bool opening) {
+void campaign::win_fight(entt::entity system, int species, int level, bool opening) {
     const bool base = level < 2;
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
-    if (system != entt::null && fight_takes_system(level, race) && !spares_beaten_base(system, race))
-        take_system(system, race);
-    if (race > 1 && !opening)
-        take_stock_after_fight(race, level);
+    if (system != entt::null && fight_takes_system(level, species) && !spares_beaten_base(system, species))
+        take_system(system, species);
+    if (species > 1 && !opening)
+        take_stock_after_fight(species, level);
     if (base && system != entt::null && profile_.arrival_events)
         land_trajans(system);
 }
 
-// Hyperspeed's two bases that are beaten without their system being taken: race 29's while the tenth
-// race has a world and has chosen no circuit (it is noted instead), and outside the fourth cluster
-// those of race 24 whose system is not so marked.
-bool campaign::spares_beaten_base(entt::entity system, int race) {
+// Hyperspeed's two bases that are beaten without their system being taken: species 29's while the tenth
+// species has a world and has chosen no circuit (it is noted instead), and outside the fourth cluster
+// those of species 24 whose system is not so marked.
+bool campaign::spares_beaten_base(entt::entity system, int species) {
     if (!profile_.conquest_exceptions || !world_.valid(system) || !world_.all_of<star_system_info>(system))
         return false;
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    if (race == 29 && vars["race.10.circuit_chosen"] == 0 && live_worlds(10) > 0) {
-        vars["race.29.f1a"] = 1;
+    if (species == 29 && vars["species.10.circuit_chosen"] == 0 && live_worlds(10) > 0) {
+        vars["species.29.f1a"] = 1;
         return true;
     }
-    return race == 24 && current_cluster_ != 4 && world_.get<star_system_info>(system).trailer[4] == 0;
+    return species == 24 && current_cluster_ != 4 && world_.get<star_system_info>(system).trailer[4] == 0;
 }
 
-void campaign::take_stock_after_fight(int race, int level) {
+void campaign::take_stock_after_fight(int species, int level) {
     bool mend = false;
     for (const auto entity : world_.view<variables>()) {
         auto& vars = world_.get<variables>(entity).values;
-        race_bytes bytes(vars, profile_.event_driven_races);
-        const bool counts = race != 11; // (the Balathide's fight is no base's, and nothing but its count follows it)
-        count_fight(bytes, race, level, counts);
-        if (current_cluster_ == 1) { // (the first cluster's races take stock)
-            if (!profile_.event_driven_races)
+        species_bytes bytes(vars, profile_.event_driven_species);
+        const bool counts = species != 11; // (the Balathide's fight is no base's, and nothing but its count follows it)
+        count_fight(bytes, species, level, counts);
+        if (current_cluster_ == 1) { // (the first cluster's species take stock)
+            if (!profile_.event_driven_species)
                 settle_first_cluster(bytes);
             else if (ext_)
-                ext_->race_events(vars);
-        } else if (counts && !(ext_ && ext_->fight_won(*this, vars, race, level, mend)) && current_cluster_ == 2) {
-            const bool talked = bytes.get(world_var::named_race) == race - 2; // (the race the Athdalde last spoke of)
-            mend = second_cluster_fight(bytes, race, level, talked, live_worlds(race - 2)) || mend;
+                ext_->species_events(vars);
+        } else if (counts && !(ext_ && ext_->fight_won(*this, vars, species, level, mend)) && current_cluster_ == 2) {
+            const bool talked = bytes.get(world_var::named_species) == species - 2; // (the species the Athdalde last spoke of)
+            mend = second_cluster_fight(bytes, species, level, talked, live_worlds(species - 2)) || mend;
         }
     }
     if (mend)
         apply_event("1");
 }
 
-void campaign::take_system(entt::entity system, int race) {
-    (void)race;
+void campaign::take_system(entt::entity system, int species) {
+    (void)species;
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
         return;
     auto& info = world_.get<star_system_info>(system);
     mark_taken(info, world_.try_get<system_state>(system), former_text_, new_text_);
-    if (profile_.conquest_exceptions && !race_symbols_.empty())
-        info.header_fields[2] = race_symbols_[0]; // (the mark of a world with no race)
+    if (profile_.conquest_exceptions && !species_symbols_.empty())
+        info.header_fields[2] = species_symbols_[0]; // (the mark of a world with no species)
 }
 
 std::unique_ptr<ui::screen> campaign::make_flight() {
@@ -418,12 +418,12 @@ std::unique_ptr<ui::screen> campaign::make_ship_view() {
 }
 
 bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
-    if (!ship_assets_ || !flight_math_ || viewer_races_.empty())
+    if (!ship_assets_ || !flight_math_ || viewer_species_.empty())
         return false;
     p.trig = ship_assets_->trig;
     p.math = flight_math_;
     p.star_tables = star_tables_;
-    p.races = viewer_races_;
+    p.species_list = viewer_species_;
     p.pitch = viewer_pitch_;
     p.closing_sound = !profile_.silent_viewer_end;
     p.load = [this](std::size_t at) {
@@ -573,7 +573,7 @@ void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
     menu.set_departure({profile_.menu_departure_cue, profile_.menu_star_rush, flight_math_.get()});
 }
 
-// Practice combat's second menu: which alien to fight (the first cluster's six races).
+// Practice combat's second menu: which alien to fight (the first cluster's six species).
 // The original's save and load dialog, in the cockpit's dark view.
 std::unique_ptr<ui::screen> campaign::make_file_dialog(
     bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
@@ -619,10 +619,10 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
         std::move(sink));
 }
 
-std::unique_ptr<ui::screen> campaign::make_practice(int race) {
-    // (A new ship, as the original's practice gives, and the hardest of the race's fights.)
+std::unique_ptr<ui::screen> campaign::make_practice(int species) {
+    // (A new ship, as the original's practice gives, and the hardest of the species' fights.)
     player_ship_ = new_ship_;
-    auto fight = make_combat(race, 3);
+    auto fight = make_combat(species, 3);
     if (!fight)
         return nullptr;
     if (auto* screen = dynamic_cast<screens::combat_screen*>(fight.get()))
@@ -679,7 +679,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                                         : ui::screen_action::none();
                        }});
     for (const int level : {2, 0}) {
-        entries.push_back({screens::race_name(strings_, 3) + (level == 2 ? " FIGHT" : " FLEET"),
+        entries.push_back({screens::species_name(strings_, 3) + (level == 2 ? " FIGHT" : " FLEET"),
                            hit_boxes_ && ship_assets_ && flight_math_ && weapon_stats_,
                            [this, level]() -> ui::screen_action {
                                auto fight = make_combat(3, level);

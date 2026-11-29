@@ -1,28 +1,28 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 12 (the Dacian): small fighters that dash at the player, break away and
+/// Enemy species 12 (the Dacian): small fighters that dash at the player, break away and
 /// fire homing missiles when close; a ship that bursts into five fighters when it is destroyed and
 /// that fires bigger missiles; and (at levels 0 and 1) a spinning carrier with a part riding on it,
 /// which picks the nearest of the player's craft and launches fighters at it, ten at a time at
 /// most.
-class dacian final : public enemy_race {
+class dacian final : public enemy_species {
 public:
-    static constexpr int race = 12;
+    static constexpr int species = 12;
     enum role { ship, fighter, carrier, carrier_part, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("dacian", "ship"), book.at("dacian", "fighter"), book.at("dacian", "carrier"), book.at("dacian", "carrier_part")}};
     }
     explicit dacian(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
     void before_remove(world& w, int index) const override;

@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "vorc4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -13,7 +13,7 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": "<",
      "value": 1
     }
@@ -28,12 +28,12 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": "<",
      "value": 13
     }
@@ -48,12 +48,12 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": ">=",
      "value": 13
     }
@@ -68,7 +68,7 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": "<",
      "value": 1
     }
@@ -83,12 +83,12 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": "<",
      "value": 13
     }
@@ -103,12 +103,12 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": ">=",
      "value": 13
     }
@@ -2011,14 +2011,14 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": "<",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {
@@ -2035,19 +2035,19 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": "<",
      "value": 13
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {
@@ -2064,19 +2064,19 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": ">=",
      "value": 13
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {
@@ -2093,14 +2093,14 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": "<",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {
@@ -2117,19 +2117,19 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": "<",
      "value": 13
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {
@@ -2146,19 +2146,19 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.standing",
+     "var": "species.29.standing",
      "op": ">=",
      "value": 13
     }
    ],
    "effects": [
     {
-     "var": "race.24.contacts",
+     "var": "species.24.contacts",
      "set": 1
     },
     {

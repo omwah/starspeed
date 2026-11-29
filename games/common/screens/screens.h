@@ -7,7 +7,7 @@
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/combat/brood.h"
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
 #include "games/common/controls/flight_controls.h"
@@ -48,9 +48,9 @@ struct environment {
     const content::string_table& strings;
 };
 
-/// The name of a race by its number (0 none, 1 the player's people, 2.. the aliens), from the
-/// string table's `race.name` entries; a placeholder if unknown.
-std::string race_name(const content::string_table& strings, int race);
+/// The name of a species by its number (0 none, 1 the player's people, 2.. the aliens), from the
+/// string table's `species.name` entries; a placeholder if unknown.
+std::string species_name(const content::string_table& strings, int species);
 
 /// A title screen: an optional backdrop, a heading, and a list of entries.
 class title_screen final : public screen {
@@ -96,14 +96,14 @@ private:
 /// One system: its owner, what is in orbit, and what the player can do there.
 class system_screen final : public screen {
 public:
-    /// Makes the conversation screen for a race, or null if that race has nobody to talk to yet.
-    using talk_factory = std::function<std::unique_ptr<screen>(int race)>;
-    /// Makes the trading screen for a race, or null if that race does not trade.
-    using trade_factory = std::function<std::unique_ptr<screen>(int race)>;
+    /// Makes the conversation screen for a species, or null if that species has nobody to talk to yet.
+    using talk_factory = std::function<std::unique_ptr<screen>(int species)>;
+    /// Makes the trading screen for a species, or null if that species does not trade.
+    using trade_factory = std::function<std::unique_ptr<screen>(int species)>;
     /// Makes the ship viewer, or null if there are no models.
     using ship_factory = std::function<std::unique_ptr<screen>()>;
-    /// Makes the fight with `race` at this system (opened by its conversation), or null.
-    using fight_factory = std::function<std::unique_ptr<screen>(int race, entt::entity system)>;
+    /// Makes the fight with `species` at this system (opened by its conversation), or null.
+    using fight_factory = std::function<std::unique_ptr<screen>(int species, entt::entity system)>;
     system_screen(environment env, entt::entity system, talk_factory talk,
                   trade_factory trade = nullptr, ship_factory ships = nullptr,
                   ship_factory flight = nullptr, fight_factory fight = nullptr);
@@ -127,7 +127,7 @@ private:
     void mine_next_deposit();
 };
 
-/// A conversation run from a scripted state machine over a race's dialogue file: the alien's words
+/// A conversation run from a scripted state machine over a species' dialogue file: the alien's words
 /// and the option labels are read from the file; the graph decides what each option does.
 class conversation_screen final : public screen {
 public:
@@ -149,7 +149,7 @@ public:
     const dialog::conversation_runner& runner() const { return runner_; }
     /// Chooses option `n` as if it were picked (for scripts and tests; it takes effect as a choice does).
     void pick(std::size_t n) { picked_ = static_cast<int>(n); }
-    /// Sets a variable of the race's animation script (for tests).
+    /// Sets a variable of the species' animation script (for tests).
     void set_pan_variable(int i, int v);
     /// Goes to a state of the conversation (for scripts and tests).
     void jump(const std::string& id);
@@ -167,7 +167,7 @@ public:
     void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
 
     /// What the original's translator display is drawn from: the scene (a terrain picture with the
-    /// race's animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
+    /// species' animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
     struct translator {
         std::shared_ptr<const content::image> backdrop, buttons;
         std::shared_ptr<const formats::pan_file> pan;
@@ -175,11 +175,11 @@ public:
         /// The original's tables of the panel: its places, their corners, the layout of each count of
         /// choices and where each key leads from a place.
         std::vector<std::uint8_t> regions, places, classes, navigation;
-        /// The variable of the race's record that, when set, takes the FIGHT button away.
+        /// The variable of the species' record that, when set, takes the FIGHT button away.
         std::string fight_flag;
-        /// The words are set in the middle of the window (the original does it for two of the races).
+        /// The words are set in the middle of the window (the original does it for two of the species).
         bool centred = false;
-        /// Runs of the picture's own colours shown in other places (one race colours its picture so).
+        /// Runs of the picture's own colours shown in other places (one species colours its picture so).
         std::vector<dialog::colour_run> recolour;
     };
     /// `terrain` is the system's record byte that chose the picture.
@@ -223,7 +223,7 @@ private:
     /// The choice a place stands for, -1 for none.
     int choice_of(int place) const;
     int lines_of_text() const;
-    /// The right-hand buttons a node shows (FIGHT goes when the race's flag is set).
+    /// The right-hand buttons a node shows (FIGHT goes when the species' flag is set).
     int right_count_of(const formats::dialog_node& n) const;
     void begin_scroll(int button);
     void restart_flash(int first);
@@ -265,10 +265,10 @@ struct ship_palette {
     void restore(render::renderer& r);
 };
 
-/// The ships on show: the title menu's viewer. Race after race (the player's people first), each ship of a race in
+/// The ships on show: the title menu's viewer. Species after species (the player's people first), each ship of a species in
 /// turn comes closer out of the distance, turning, with the stars streaming past; a key or a button brings the next,
 /// Escape leaves, and after the last it ends by itself. With the second fire button of a stick held as it opens, every
-/// race the table has is shown and not only the first seven.
+/// species the table has is shown and not only the first seven.
 class ship_view_screen final : public screen {
 public:
     /// The player's ships and what any 3D view of ships needs.
@@ -282,7 +282,7 @@ public:
     struct shot {
         int model = 0, distance = 0;
     };
-    /// One race's ships and colours.
+    /// One species' ships and colours.
     struct fleet {
         std::shared_ptr<const formats::model_catalog> models;
         content::palette palette;
@@ -292,12 +292,12 @@ public:
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
-        std::vector<std::vector<shot>> races; ///< by race, the player's people first
-        std::vector<std::size_t> only;        ///< the places of `races` to show (empty: as the original chooses)
+        std::vector<std::vector<shot>> species_list; ///< by species, the player's people first
+        std::vector<std::size_t> only;        ///< the places of `species` to show (empty: as the original chooses)
         std::uint16_t pitch = 0;              ///< how far the eye looks down on them
         bool closing_sound = true;            ///< whether a sound ends it
-        /// The ships of the race at this place of `races`; nothing if its files are not there.
-        std::function<std::optional<fleet>(std::size_t race)> load;
+        /// The ships of the species at this place of `species`; nothing if its files are not there.
+        std::function<std::optional<fleet>(std::size_t species)> load;
     };
     ship_view_screen(parade p, core::shared_rng chance);
 
@@ -312,25 +312,25 @@ public:
         std::array<std::int16_t, 32> animation{};
     };
     pose posed() const;
-    std::size_t race() const { return race_; }
-    const shot& showing() const { return parade_.races[race_][shot_]; }
+    std::size_t species() const { return species_; }
+    const shot& showing() const { return parade_.species_list[species_][shot_]; }
     int distance() const { return shown_distance_; }
     std::uint16_t spin() const { return shown_spin_; }
 
 private:
-    static constexpr int usual_races = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4, frame_rate = 15;
-    /// Takes up the first race from `race_` on that has ships to show.
+    static constexpr int usual_species = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4, frame_rate = 15;
+    /// Takes up the first species from `species_` on that has ships to show.
     bool muster();
     void frame();
 
     parade parade_;
     core::shared_rng rng_;
     fleet fleet_;
-    std::size_t race_ = 0, shot_ = 0, count_ = 0;
+    std::size_t species_ = 0, shot_ = 0, count_ = 0;
     int distance_ = first_distance, shown_distance_ = first_distance;
     std::uint16_t spin_ = 0x8000, shown_spin_ = 0x8000; // (the turn starts half way round)
     int clock_ = 0, clock_skip_ = 0;
-    bool begun_ = false, new_colours_ = false, first_of_race_ = true;
+    bool begun_ = false, new_colours_ = false, first_of_species_ = true;
     flight::starfield stars_;
     ship_palette palette_;
     space3d::object_renderer renderer_;
@@ -374,9 +374,9 @@ private:
     std::vector<std::uint8_t> picture_;
 };
 
-/// A practice fight against an enemy race: fly the player's ship, shoot with Space, and the
+/// A practice fight against an enemy species: fly the player's ship, shoot with Space, and the
 /// enemy ships hunt you by the original's rules (see games/common/combat). Ship colours come from
-/// each side's palette: the player's, with the enemy race's own colours over its top 64 entries.
+/// each side's palette: the player's, with the enemy species' own colours over its top 64 entries.
 /// What the graphics detail (3, the most, down to 1) is called.
 constexpr std::string_view detail_name(int detail) {
     return detail >= 3 ? "Full" : detail == 2 ? "Still Target" : "Simple Ships";
@@ -406,15 +406,15 @@ public:
         /// (none: it scatters its own).
         std::shared_ptr<const flight::starfield> stars;
         ship_view_screen::assets player; ///< the player's models, palette and the 3D maths
-        std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy race's models
+        std::shared_ptr<const formats::model_catalog> enemy; ///< the enemy species' models
         content::palette enemy_palette;                      ///< only entries 192..255 are used
-        /// The colours a fleet that fades from sight in one piece wears instead (Hyperspeed's race 29).
+        /// The colours a fleet that fades from sight in one piece wears instead (Hyperspeed's species 29).
         std::optional<content::palette> cloak_palette;
         std::shared_ptr<const flight::flight_math> math;
         std::shared_ptr<const combat::hit_boxes> boxes;
         /// The solid box a struck shield shows in place of a ship, as many as its shape has.
         std::shared_ptr<const formats::model_catalog> shield_box;
-        std::shared_ptr<const combat::enemy_race> race; ///< its rules and set-ups
+        std::shared_ptr<const combat::enemy_species> species; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
         /// Hyperspeed's rules where they differ from Lightspeed's.
         bool hyperspeed = false;
@@ -424,14 +424,14 @@ public:
         int system_number = 0;
         /// Start in the approach (nobody has fired yet) instead of in the fight itself.
         bool approach = false;
-        /// The race has a treaty with the player (the approach does not warn the ship off).
+        /// The species has a treaty with the player (the approach does not warn the ship off).
         bool treaty = false;
         /// The lines: one for each `combat::world::message`, in that order, then what comes
         /// before and after the number in a demand and after it when it is met (empty: none shown).
         std::array<std::string, 12> messages;
         /// The small font the lines in the bar under the view are set in (empty: the body font).
         content::font message_font;
-        /// What the enemy race's wreckage can give (an item of the ship's spares each, 0xFF: none).
+        /// What the enemy species' wreckage can give (an item of the ship's spares each, 0xFF: none).
         std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
         /// The player's ship as it goes into the fight.
         combat::ship_systems ship;
@@ -766,7 +766,7 @@ private:
     std::vector<flight::turn_rates> pending_;
 };
 
-/// The trading table with one race: the player's items on the left, the race's on the right.
+/// The trading table with one species: the player's items on the left, the species' on the right.
 ///
 /// Keys: Up/Down move in a list, Left/Right switch lists, Enter puts one unit on the table (an
 /// offer from the left list, a request from the right), A settles the deal, C clears the table, Tab
@@ -775,7 +775,7 @@ class trade_screen final : public screen {
 public:
     /// @param cargo  the player's cargo, updated when a deal is settled
     /// @param on_deal called after each settled deal
-    trade_screen(const content::string_table& strings, std::string race,
+    trade_screen(const content::string_table& strings, std::string species,
                  const trade::price_row& prices, trade::ship_cargo& cargo,
                  std::function<void(const trade::deal&)> on_deal = nullptr);
 
@@ -790,7 +790,7 @@ private:
     std::string item_name(int item) const;
 
     const content::string_table& strings_;
-    std::string race_;
+    std::string species_;
     trade::ship_cargo* cargo_;
     trade::session session_;
     std::function<void(const trade::deal&)> on_deal_;

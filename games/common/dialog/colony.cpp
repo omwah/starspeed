@@ -34,8 +34,8 @@ const std::array<std::vector<need>, 5>& installations() {
 }
 
 // The variables of the Humans' record that say an installation is finished.
-constexpr std::array<const char*, 5> finished{"race.20.f0d", "race.20.f0e", "race.20.f0f", "race.20.f10",
-                                              "race.20.task_0"};
+constexpr std::array<const char*, 5> finished{"species.20.f0d", "species.20.f0e", "species.20.f0f", "species.20.f10",
+                                              "species.20.task_0"};
 
 std::string given_name(int installation, std::size_t slot) {
     return "colony." + std::to_string(installation) + ".given." + std::to_string(slot);
@@ -75,11 +75,11 @@ void give(variables& v, int p, bool parts) {
 
 // A talk begins: the call is counted, and the finished installations do what they do for the ship.
 void visit(variables& v) {
-    ++v["race.20.contacts"];
+    ++v["species.20.contacts"];
     bool all = true;
     for (const auto* name : finished)
         all = all && read(v, name) != 0;
-    if (!all && read(v, "race.20.task_1") == 0)
+    if (!all && read(v, "species.20.task_1") == 0)
         return; // (the first call: the talk starts the count of finished installations afresh)
     if (read(v, finished[0]) != 0) { // the refuelling dock: a full tank (kept as two bytes)
         v["hs_fuel"] = 500 & 0xff;

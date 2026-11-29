@@ -123,7 +123,7 @@ The detail, airplane control (Alt-A) and sound on or off (Alt-V) are remembered 
 | `flight.match_speed` | `key:m` | Fight: a craft flown goes as fast as what is in its sights |
 | `flight.target_next` | `key:t` | Fight: choose the next enemy ship as the target |
 | `flight.load` | `key:l` | Fight: with Alt held, the load dialog (not in battle) |
-| `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, races gone, time and rating) |
+| `flight.status` | `key:c` | Fight: the cluster's status page (what has been found, treaties, species gone, time and rating) |
 | `flight.probe` | `key:p` | Fight: launch the probe (it looks for a system to answer) |
 | `flight.pause` | `key:escape`, `pad:start` | Fight: the Pause menu |
 | `flight.escape_pod` | `key:escape` | Fight: abandon the ship in the escape pod, with Shift held (it takes you home to a new one) |
@@ -132,7 +132,7 @@ The detail, airplane control (Alt-A) and sound on or off (Alt-V) are remembered 
 | `flight.mouse_roll` | `mouse:right` | Fight: hold to roll with the mouse's sideways motion instead of turning |
 | `flight.airplane` | `key:a` | Fight: with Alt held, turn the up and down steering round (airplane control) |
 | `flight.detail` | `key:d` | Fight: with Alt held, the next lower graphics detail (after the least, the most) |
-| `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every race) |
+| `flight.stick_roll` | `pad:left_shoulder` | Fight: hold to roll with the joystick's sideways motion instead of turning (held as the ship viewer opens: every species) |
 | `flight.origin` | `key:home` | Fight: put what is flown back at the middle of space, level and standing |
 | `flight.jettison` | `key:j` | Fight: give up the components an enemy demands |
 | `flight.throttle_full` | `key:+` | Fight: full throttle (also Shift with throttle up) |

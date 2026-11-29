@@ -1,28 +1,28 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// The second enemy race. Three kinds of ship: a small fast fighter that dives at the player and
+/// The second enemy species. Three kinds of ship: a small fast fighter that dives at the player and
 /// fires a bolt when lined up, a larger ship with two turrets that fires homing shots and circles,
 /// and a mothership with two turrets that never moves. A ship hurt past its hull runs from the
 /// fight (from level 2); when one runs, the fighters form up behind it. Their numbers are in the
 /// original's code, not its data tables.
-class second_race final : public enemy_race {
+class second_species final : public enemy_species {
 public:
-    static constexpr int race = 3;
+    static constexpr int species = 3;
     enum role { mothership, ship, fighter, mothership_turret, ship_turret, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
-        return {{book.at("second_race", "mothership"), book.at("second_race", "ship"), book.at("second_race", "fighter"), book.at("second_race", "mothership_turret"), book.at("second_race", "ship_turret")}};
+        return {{book.at("second_species", "mothership"), book.at("second_species", "ship"), book.at("second_species", "fighter"), book.at("second_species", "mothership_turret"), book.at("second_species", "ship_turret")}};
     }
-    explicit second_race(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    explicit second_species(const stats_set& stats = standard_stats()) : stats_(stats) {}
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

@@ -85,7 +85,7 @@ public:
     /// @return how many of the count could not be found.
     int jettison(int count, core::rng& rng);
 
-    /// The ship picked nearly clean (a Hyperspeed race, met in its own cluster): `stripping_budget` items are
+    /// The ship picked nearly clean (a Hyperspeed species, met in its own cluster): `stripping_budget` items are
     /// taken as `jettison` takes them, but from every group in turn, four times round, and one spare of
     /// `parting_spare`'s kind is left behind (the hold's count of it becomes 1).
     static constexpr int stripping_budget = 200, parting_spare = 9;
@@ -114,10 +114,10 @@ public:
     /// How many the ramming has broken (the original's count, kept apart from the places).
     int panels_broken = 0;
 
-    /// The hit of the one race (`upsetting_race`, Hyperspeed's 21st) that does not break things but turns them over:
+    /// The hit of the one species (`upsetting_species`, Hyperspeed's 21st) that does not break things but turns them over:
     /// `count` controls of one group (picked as a hit picks its group) are chosen at random, no two the same, and
     /// each is flipped: one that works is taken out and marked hit, one marked hit is put back. Cleans up after.
-    static constexpr int upsetting_race = 21;
+    static constexpr int upsetting_species = 21;
     void upset(int count, core::rng& rng);
 
     /// An item picked up (salvage) joins the spares in the hold: `item` is one of the original's

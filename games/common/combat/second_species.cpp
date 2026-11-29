@@ -1,5 +1,5 @@
-#include "games/common/combat/race_kit.h"
-#include "games/common/combat/second_race.h"
+#include "games/common/combat/species_kit.h"
+#include "games/common/combat/second_species.h"
 
 namespace starspeed::games::combat {
 
@@ -26,7 +26,7 @@ int add_turret(world& w, int parent, const ship_stats& stats, std::array<std::in
 }
 } // namespace
 
-int second_race::spawn_mothership(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
+int second_species::spawn_mothership(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& m = w.objects[static_cast<std::size_t>(n)];
     apply(m, stats_[mothership]);
@@ -40,7 +40,7 @@ int second_race::spawn_mothership(world& w, std::int16_t x, std::int16_t y, std:
     return n;
 }
 
-int second_race::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
+int second_species::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& s = w.objects[static_cast<std::size_t>(n)];
     apply(s, stats_[ship]);
@@ -54,7 +54,7 @@ int second_race::spawn_ship(world& w, std::int16_t x, std::int16_t y, std::int16
     return n;
 }
 
-int second_race::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
+int second_species::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::int16_t z) const {
     const int n = w.allocate();
     auto& f = w.objects[static_cast<std::size_t>(n)];
     apply(f, stats_[fighter]);
@@ -67,7 +67,7 @@ int second_race::spawn_fighter(world& w, std::int16_t x, std::int16_t y, std::in
     return n;
 }
 
-void second_race::spawn_encounter(world& w, int level, int) const {
+void second_species::spawn_encounter(world& w, int level, int) const {
     if (level < 2) {
         spawn_mothership(w, 0, 6000, 0);
         spawn_ship(w, w16(-6000), 0, 0);
@@ -83,7 +83,7 @@ void second_race::spawn_encounter(world& w, int level, int) const {
     }
 }
 
-void second_race::think(world& w, int index, const senses& s) const {
+void second_species::think(world& w, int index, const senses& s) const {
     switch (w.objects[static_cast<std::size_t>(index)].category) {
     case 3:
         think_fighter(w, index);
@@ -102,7 +102,7 @@ void second_race::think(world& w, int index, const senses& s) const {
     }
 }
 
-void second_race::think_mothership(world& w, int index) const {
+void second_species::think_mothership(world& w, int index) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
     const auto first = w.objects[static_cast<std::size_t>(index + 1)].state();
     const auto second = w.objects[static_cast<std::size_t>(index + 2)].state();
@@ -114,7 +114,7 @@ void second_race::think_mothership(world& w, int index) const {
     self.weapons = second == 0x307 ? 1 : 0;
 }
 
-void second_race::think_ship(world& w, int index, const senses& s) const {
+void second_species::think_ship(world& w, int index, const senses& s) const {
     auto& rng = *w.env().rng;
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
@@ -169,7 +169,7 @@ void second_race::think_ship(world& w, int index, const senses& s) const {
     }
 }
 
-void second_race::think_fighter(world& w, int index) const {
+void second_species::think_fighter(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     const auto& player = w.objects[0];

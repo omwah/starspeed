@@ -12,7 +12,7 @@ std::vector<entt::entity> spawn_cluster(entt::registry& registry, const content:
         star_system_info info;
         info.name = s.name;
         info.x = s.x, info.y = s.y, info.z = s.z;
-        info.race = s.race;
+        info.species = s.species;
         info.kind = s.kind();
         info.header_reserved = s.header_reserved;
         info.header_fields = s.header_fields;

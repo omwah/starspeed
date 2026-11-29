@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "didin3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -480,7 +480,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.4.contacts",
+     "var": "species.4.contacts",
      "add": 1
     }
    ]

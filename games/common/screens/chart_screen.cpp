@@ -310,15 +310,15 @@ std::string starmap_screen::name_of_selected() const {
     if (systems_.empty())
         return {};
     const auto& s = env_.world.get<star_system_info>(systems_[selected_]);
-    // A system is named once it has been visited and probed, and (for a race's own) the race has
+    // A system is named once it has been visited and probed, and (for a species' own) the species has
     // been met or the system found out.
     const bool visited = s.trailer[1] != 0, found = s.trailer[2] != 0;
     bool met = false;
-    if (state_ && s.race >= 2) {
+    if (state_ && s.species >= 2) {
         const auto st = state_();
-        met = st.race_met && st.race_met(s.race);
+        met = st.species_met && st.species_met(s.species);
     }
-    const bool unknown = s.race < 2 ? (!visited || !found) : (!visited || (!met && !found));
+    const bool unknown = s.species < 2 ? (!visited || !found) : (!visited || (!met && !found));
     return unknown && assets_ ? assets_->unknown_system : s.name;
 }
 
@@ -459,7 +459,7 @@ void starmap_screen::draw_information(screen_context& ctx) {
     if (body_ == 0 || !row) {
         picture(2);
         say(0x78, 0x32, word(9));
-        say(200, 0x32, s.race == 1 ? s.name : name(s.trailer[0]));
+        say(200, 0x32, s.species == 1 ? s.name : name(s.trailer[0]));
         const bool no_base = (s.trailer[5] == 0xFF || s.trailer[1] == 0) && (!row || (*row)[34] == 0xFF);
         say(0x78, 0x3C, word(no_base ? 11 : 10));
         return;

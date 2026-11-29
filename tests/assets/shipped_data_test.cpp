@@ -289,9 +289,9 @@ TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
     std::set<std::string> records;
     for (unsigned at = 0; at < games::common::rows_start + 31 * games::common::row_size; ++at)
         records.insert(games::common::state_field(at));
-    for (int race = 2; race <= 18; ++race)
+    for (int species = 2; species <= 18; ++species)
         for (unsigned i = 0; i < games::common::row_size; ++i)
-            records.insert(games::common::tally_field(race, i));
+            records.insert(games::common::tally_field(species, i));
     int checked = 0;
     for (const auto& entry : graphs) {
         if (entry.path().extension() != ".json")
@@ -303,8 +303,8 @@ TEST(world_names, every_conversation_variable_is_named_as_the_world_names_it) {
             open.pop_back();
             if (node.is_string()) {
                 const auto name = node.get<std::string>();
-                // A variable that holds part of the races' records is one the program names so.
-                if ((name.starts_with("race.") || name.starts_with("row.") || name.starts_with("tally.")) &&
+                // A variable that holds part of the species' records is one the program names so.
+                if ((name.starts_with("species.") || name.starts_with("row.") || name.starts_with("tally.")) &&
                     std::count(name.begin(), name.end(), '.') == 2) { // (a longer name is derived from one)
                     EXPECT_TRUE(records.contains(name)) << entry.path().filename() << ' ' << name;
                     ++checked;

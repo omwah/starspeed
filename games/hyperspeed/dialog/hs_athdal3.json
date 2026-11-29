@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "athdal3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "<",
      "value": 1
     }
@@ -18,7 +18,7 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "==",
      "value": 1
     }
@@ -28,7 +28,7 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "==",
      "value": 2
     }
@@ -38,7 +38,7 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": ">=",
      "value": 3
     }
@@ -259,7 +259,7 @@
      "set": 2
     },
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 1
     }
    ],
@@ -307,7 +307,7 @@
      "set": 1
     },
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 1
     }
    ],
@@ -531,7 +531,7 @@
      "set": 2
     },
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 0
     }
    ],
@@ -623,7 +623,7 @@
      "set": 2
     },
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 0
     }
    ],
@@ -2434,14 +2434,14 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "<",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.9.contacts",
+     "var": "species.9.contacts",
      "set": 1
     },
     {
@@ -2453,14 +2453,14 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "==",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.9.contacts",
+     "var": "species.9.contacts",
      "set": 1
     }
    ]
@@ -2468,18 +2468,18 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": "==",
      "value": 2
     }
    ],
    "effects": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 0
     },
     {
-     "var": "race.9.contacts",
+     "var": "species.9.contacts",
      "set": 1
     },
     {
@@ -2491,18 +2491,18 @@
   {
    "when": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "op": ">=",
      "value": 3
     }
    ],
    "effects": [
     {
-     "var": "race.9.stage",
+     "var": "species.9.stage",
      "set": 0
     },
     {
-     "var": "race.9.contacts",
+     "var": "species.9.contacts",
      "set": 1
     },
     {

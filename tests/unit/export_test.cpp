@@ -183,7 +183,7 @@ bytes make_clusters() {
     c.systems.resize(2);
     c.systems[1].name = "Second";
     c.systems[1].x = -5;
-    c.systems[1].race = 4;
+    c.systems[1].species = 4;
     return formats::write_cluster(c);
 }
 
@@ -423,7 +423,7 @@ TEST(export_pack, tells_text_lists_and_clusters_apart_by_their_layout) {
     const auto stars = toml::parse(text_of(out.files["clusters/stars.toml"]));
     EXPECT_EQ(stars["system"][1]["name"].value<std::string>(), "Second");
     EXPECT_EQ(stars["system"][1]["x"].value<int>(), -5);
-    EXPECT_EQ(stars["system"][1]["race"].value<int>(), 4);
+    EXPECT_EQ(stars["system"][1]["species"].value<int>(), 4);
 }
 
 TEST(export_pack, writes_models_as_obj_with_their_colours) {
@@ -717,7 +717,7 @@ TEST(port_files, holds_the_graphs_of_the_dialogue_files_present) {
     for (const auto& f : options.files)
         paths.push_back(f.path);
     EXPECT_EQ(paths,
-              (std::vector<std::string>{"sound.json", "dialog/races.json", "dialog/fel.json"}));
+              (std::vector<std::string>{"sound.json", "dialog/species.json", "dialog/fel.json"}));
 }
 
 TEST(export_pack, writes_to_a_directory) {

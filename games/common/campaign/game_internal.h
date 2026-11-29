@@ -4,7 +4,7 @@
 #include "games/common/campaign/conquest.h"
 #include "games/common/game_profile.h"
 #include "games/common/screens/chart_screen.h"
-#include "games/common/campaign/races.h"
+#include "games/common/campaign/species.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
 #include <cstdio>
@@ -52,10 +52,10 @@ using core::errc;
 using core::fail;
 
 namespace detail {
-/// The variable a race's conversation keeps its treaty in: the byte of the race's record (the
-/// eighth of 29, the records starting at the first alien race) that the races' graphs write.
-inline std::string treaty_variable(std::size_t race_index) {
-    return race_field(static_cast<int>(race_index) + 2, 8);
+/// The variable a species' conversation keeps its treaty in: the byte of the species' record (the
+/// eighth of 29, the records starting at the first alien species) that the species' graphs write.
+inline std::string treaty_variable(std::size_t species_index) {
+    return species_field(static_cast<int>(species_index) + 2, 8);
 }
 
 /// The text of a conversation graph (or the list of them): a mod's `dialog/<key>.json` in the layered files, else
@@ -105,8 +105,8 @@ private:
     std::function<std::unique_ptr<ui::screen>()> next_;
 };
 
-/// Race numbers of the species that have a sample conversation.
-constexpr int race_fel = 5;
+/// Species numbers of the species that have a sample conversation.
+constexpr int species_fel = 5;
 
 inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
     return files.read(name);

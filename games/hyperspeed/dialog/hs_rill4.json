@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "rill4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -534,7 +534,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.28.contacts",
+     "var": "species.28.contacts",
      "add": 1
     }
    ]

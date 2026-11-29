@@ -14,7 +14,7 @@ namespace starspeed::content {
 using cell = std::variant<std::int64_t, std::string>;
 
 /// Rows of named columns: the neutral form of the original's record arrays
-/// (race records, price tables, ...). Mods can replace a table by name.
+/// (species records, price tables, ...). Mods can replace a table by name.
 struct data_table {
     std::vector<std::string> columns;
     std::vector<std::vector<cell>> rows;

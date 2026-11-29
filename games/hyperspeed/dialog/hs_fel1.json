@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "fel1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -23,7 +23,7 @@
      "value": 2
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": ">=",
      "value": 128
     }
@@ -38,7 +38,7 @@
      "value": 2
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 6
     }
@@ -53,7 +53,7 @@
      "value": 2
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 12
     }
@@ -68,7 +68,7 @@
      "value": 2
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 18
     }
@@ -83,7 +83,7 @@
      "value": 2
     },
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "op": "<=",
      "value": 24
     }
@@ -392,7 +392,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.5.standing",
+     "var": "species.5.standing",
      "add": 6
     }
    ],
@@ -998,7 +998,7 @@
        "set": 2
       },
       {
-       "var": "race.5.treaty",
+       "var": "species.5.treaty",
        "set": 1
       }
      ]
@@ -1035,8 +1035,8 @@
   }
  },
  "derived": {
-  "race.5.standing.band6m1": {
-   "of": "race.5.standing",
+  "species.5.standing.band6m1": {
+   "of": "species.5.standing",
    "add": -1,
    "div": 6
   }

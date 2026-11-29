@@ -2,33 +2,33 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "acari2.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -38,27 +38,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -68,27 +68,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -98,27 +98,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -128,27 +128,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -158,27 +158,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -188,27 +188,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -218,27 +218,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -248,27 +248,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -278,27 +278,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -308,27 +308,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -338,27 +338,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -368,27 +368,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -398,27 +398,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -428,27 +428,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -458,27 +458,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -488,27 +488,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -518,27 +518,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -548,27 +548,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -578,27 +578,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -608,27 +608,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -638,27 +638,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -668,27 +668,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -698,27 +698,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">=",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -728,27 +728,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -758,27 +758,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -788,27 +788,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -818,27 +818,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": "<=",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -848,27 +848,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -878,27 +878,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<=",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -908,27 +908,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "==",
      "value": 0
     }
@@ -938,27 +938,27 @@
   {
    "when": [
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 6
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": "<",
      "value": 4
     },
     {
-     "var": "race.3.standing",
+     "var": "species.3.standing",
      "op": ">",
      "value": 18
     },
     {
-     "var": "race.8.standing",
+     "var": "species.8.standing",
      "op": ">",
      "value": 6
     },
     {
-     "var": "race.8.treaty",
+     "var": "species.8.treaty",
      "op": "!=",
      "value": 0
     }
@@ -1129,7 +1129,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1144,7 +1144,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1159,7 +1159,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -1289,7 +1289,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1304,7 +1304,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1319,7 +1319,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -1561,7 +1561,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1576,7 +1576,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1591,7 +1591,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -1813,7 +1813,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "==",
        "value": 0
       },
@@ -1823,7 +1823,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1833,7 +1833,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "!=",
        "value": 0
       },
@@ -1843,7 +1843,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1853,7 +1853,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "==",
        "value": 0
       },
@@ -1863,7 +1863,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1873,7 +1873,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "!=",
        "value": 0
       },
@@ -1883,7 +1883,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -1893,7 +1893,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "==",
        "value": 0
       },
@@ -1903,7 +1903,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -1913,7 +1913,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "!=",
        "value": 0
       },
@@ -1923,7 +1923,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -1933,7 +1933,7 @@
     {
      "when": [
       {
-       "var": "race.8.standing",
+       "var": "species.8.standing",
        "op": "==",
        "value": 0
       },
@@ -1943,7 +1943,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -2097,7 +2097,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -2112,7 +2112,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": "<=",
        "value": 0
       }
@@ -2127,7 +2127,7 @@
        "value": 0
       },
       {
-       "var": "race.8.treaty",
+       "var": "species.8.treaty",
        "op": ">=",
        "value": 1
       }
@@ -5407,7 +5407,7 @@
   {
    "effects": [
     {
-     "var": "race.8.contacts",
+     "var": "species.8.contacts",
      "add": 1
     }
    ]

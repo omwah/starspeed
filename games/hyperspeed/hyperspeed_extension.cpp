@@ -9,7 +9,7 @@ namespace starspeed::games::hyperspeed {
 
 using namespace common;
 
-void hyperspeed_extension::race_events(std::map<std::string, std::int64_t>& vars) const { hyperspeed_race_events(vars); }
+void hyperspeed_extension::species_events(std::map<std::string, std::int64_t>& vars) const { hyperspeed_species_events(vars); }
 
 hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campaign& g) {
     hyperspeed_ending_state out;
@@ -18,8 +18,8 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campai
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
-        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
-            ++systems_left[static_cast<std::size_t>(info.race - 2)];
+        if (info.species >= 2 && info.species < 31 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     const variables* vars = nullptr;
     for (const auto p : g.world().view<variables>())
@@ -63,15 +63,15 @@ std::unique_ptr<ui::screen> hyperspeed_extension::ending_for(campaign& g, const 
 
 
 std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, screens::status_screen::assets a) const {
-    // Hyperspeed's page: 29 races (those that live in the cluster), the trade permit and the trajans
+    // Hyperspeed's page: 29 species (those that live in the cluster), the trade permit and the trajans
     // among what is carried, and the performance set against the cluster's own best.
     hyperspeed_expedition e;
     e.cluster = g.current_cluster();
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
-        if (info.race >= 2 && info.race < 31 && info.trailer[3] == 0)
-            ++systems_left[static_cast<std::size_t>(info.race - 2)];
+        if (info.species >= 2 && info.species < 31 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     screens::status_screen::data d;
     const variables* vars = nullptr;
@@ -91,14 +91,14 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     for (std::size_t r = 0; r < 29; ++r) {
         e.destroyed[r] = systems_left[r] == 0;
         e.treaty[r] = record_byte(static_cast<unsigned>(r * 29 + 8));
-        // (Which races live in the cluster is a table of the program: a byte for each of the clusters.)
+        // (Which species live in the cluster is a table of the program: a byte for each of the clusters.)
         const std::size_t at = r * 5 + static_cast<std::size_t>(g.current_cluster());
         if (g.ending_presence().size() > at && g.ending_presence()[at] == 0)
             continue;
         if (e.treaty[r])
-            d.treaties.push_back(screens::race_name(g.strings(), static_cast<int>(r) + 2));
+            d.treaties.push_back(screens::species_name(g.strings(), static_cast<int>(r) + 2));
         if (e.destroyed[r])
-            d.eliminated.push_back(screens::race_name(g.strings(), static_cast<int>(r) + 2));
+            d.eliminated.push_back(screens::species_name(g.strings(), static_cast<int>(r) + 2));
     }
     for (std::size_t k = 0; k < 5; ++k)
         e.prizes[k] = record_byte(0x217 + static_cast<unsigned>(k));

@@ -23,6 +23,7 @@
 #include "games/common/preferences.h"
 #include "sim/simulation.h"
 #include "ext/data_mods.h"
+#include "games/common/old_names.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -56,7 +57,7 @@ struct options {
     std::vector<std::string> keys;
     int scale = 0;                       // 0: from settings
     std::string flight_controls;         // --flight-controls NAME: empty, from settings
-    int fight_race = 0, fight_level = 2; // --fight RACE[:LEVEL]: start in a practice fight
+    int fight_species = 0, fight_level = 2; // --fight SPECIES[:LEVEL]: start in a practice fight
     fs::path import_sav;                 // --import-sav FILE: start from a saved game of the original
     bool ending = false;                 // --ending: show the end of the game
     bool approach = false;               // --approach: nobody has fired yet
@@ -89,7 +90,7 @@ int usage() {
     std::fprintf(
         stderr,
         "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]\n"
-        "                 [--fight RACE[:LEVEL]]   (a practice fight against race 2..18, or 2..30 in Hyperspeed)\n"
+        "                 [--fight SPECIES[:LEVEL]]   (a practice fight against species 2..18, or 2..30 in Hyperspeed)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
@@ -193,7 +194,7 @@ bool parse_args(int argc, char** argv, options& o) {
         else if (a == "--keys" && (v = value()))
             o.keys = split(v, ',');
         else if (a == "--fight" && (v = value())) {
-            o.fight_race = std::atoi(v);
+            o.fight_species = std::atoi(v);
             if (const char* colon = std::strchr(v, ':'))
                 o.fight_level = std::atoi(colon + 1);
         } else if (a == "--import-sav" && (v = value()))
@@ -286,7 +287,7 @@ int main(int argc, char** argv) {
     // Data mods: their files shadow the game's (see docs/modding).
     {
         const fs::path mods = o.mods_dir.empty() ? fs::path("mods") : o.mods_dir;
-        auto layered = ext::mount_data_mods(files, mods, prefs.enabled_mods);
+        auto layered = ext::mount_data_mods(files, mods, prefs.enabled_mods, games::old_names::files);
         if (!layered) {
             std::fprintf(stderr, "mods: %s\n", layered.error().message.c_str());
             return 1;
@@ -347,10 +348,10 @@ int main(int argc, char** argv) {
                            hyper ? hyper->engine()->cockpit_font() : game->cockpit_font());
     session.set_preferences(preferences);
     session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
-    if (hyper && o.fight_race == 0 && o.import_sav.empty() && !o.ending)
+    if (hyper && o.fight_species == 0 && o.import_sav.empty() && !o.ending)
         if (auto menu = hyper->make_options_menu()) // (the menu the credits lead to, also with no intro)
             session.screens().push(std::move(menu));
-    if (o.intro && o.fight_race == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
+    if (o.intro && o.fight_species == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
         // (The screens stack: the logos play first, then the movie, then the title.)
         if (hyper) {
             if (auto opening = hyper->make_opening())
@@ -362,7 +363,7 @@ int main(int argc, char** argv) {
                 session.screens().push(std::move(intro));
         }
     }
-    if ((!o.import_sav.empty() || o.ending || o.fight_race != 0) && !engine) {
+    if ((!o.import_sav.empty() || o.ending || o.fight_species != 0) && !engine) {
         std::fprintf(stderr, "this copy of the game lacks what that needs\n");
         return 1;
     }
@@ -384,10 +385,10 @@ int main(int argc, char** argv) {
         }
         session.screens().push(std::move(ending));
     }
-    if (o.fight_race != 0) {
-        auto fight = engine->make_combat(o.fight_race, o.fight_level, o.approach);
+    if (o.fight_species != 0) {
+        auto fight = engine->make_combat(o.fight_species, o.fight_level, o.approach);
         if (!fight) {
-            std::fprintf(stderr, "no practice fight against race %d here\n", o.fight_race);
+            std::fprintf(stderr, "no practice fight against species %d here\n", o.fight_species);
             return 1;
         }
         session.screens().push(std::move(fight));

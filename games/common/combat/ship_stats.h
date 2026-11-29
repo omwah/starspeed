@@ -1,5 +1,5 @@
 #pragma once
-// What the races' ships are made of, as data (`ship_stats.json`, which a mod can override): a race takes its stats
+// What the species' ships are made of, as data (`ship_stats.json`, which a mod can override): a species takes its stats
 // when it is made, so other numbers need no change of code.
 #include "core/error.h"
 #include "games/common/combat/combat.h"
@@ -21,21 +21,21 @@ struct ship_stats {
     std::uint8_t light = 0;
 };
 
-/// The ships' stats by the race's name and the role's.
+/// The ships' stats by the species' name and the role's.
 class stats_book {
 public:
     /// The ones the build ships.
     static const stats_book& shipped();
 
-    /// This book with the changes of `text`, JSON of the shipped file's form: races hold roles, roles hold the
-    /// fields to change (numbers, or strings such as "0x0E03"). A race, role or field the book does not have fails.
+    /// This book with the changes of `text`, JSON of the shipped file's form: species hold roles, roles hold the
+    /// fields to change (numbers, or strings such as "0x0E03"). A species, role or field the book does not have fails.
     core::result<stats_book> with(std::string_view text) const;
 
     /// The stats of a role; one the book does not have is a programming error (throws).
-    const ship_stats& at(std::string_view race, std::string_view role) const;
+    const ship_stats& at(std::string_view species, std::string_view role) const;
 
 private:
-    std::map<std::string, std::map<std::string, ship_stats, std::less<>>, std::less<>> races_;
+    std::map<std::string, std::map<std::string, ship_stats, std::less<>>, std::less<>> species_list_;
 };
 
 /// The text of the shipped `ship_stats.json` (`key` is "ship_stats").

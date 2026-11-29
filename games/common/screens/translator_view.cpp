@@ -1,4 +1,4 @@
-// The original's translator display: the scene of the race (a terrain picture with the race's
+// The original's translator display: the scene of the species (a terrain picture with the species'
 // animation, which draws the panel too), the lines the alien says in the window, and the choices
 // on buttons under it. Positions and colours are the original's own (read from its code and checked
 // against its frames).

@@ -45,7 +45,7 @@ std::vector<int> journey_legs(int distance) {
 }
 
 namespace {
-int near_race(const encounter_world& w, int radius) {
+int near_species(const encounter_world& w, int radius) {
     int best = 0x7fff, found = 0;
     // (Only the first nineteen systems of the file are looked at, as the original does.)
     int looked = 0;
@@ -58,9 +58,9 @@ int near_race(const encounter_world& w, int radius) {
         const std::uint16_t yz = fm::distance(dy, dz);
         const auto d = static_cast<std::int16_t>(
             fm::distance(static_cast<std::int16_t>(s.x - w.position[0]), static_cast<std::int16_t>(yz)));
-        if (d <= best && s.race > 1) {
+        if (d <= best && s.species > 1) {
             best = d;
-            found = s.race;
+            found = s.species;
         }
     }
     return found != 0 && best <= radius ? found : -1;
@@ -73,72 +73,72 @@ encounter roll_encounter(const encounter_world& w) {
     if (w.random() % 4 != 0)
         return out;
     if (w.forced && *w.forced != 0) {
-        out.race = *w.forced;
+        out.species = *w.forced;
         *w.forced = 0;
         return out;
     }
     const int pick = w.random() % 0x3f;
-    int race = -1;
+    int species = -1;
     bool near = false;
     if (w.cluster == 1) {
-        if (pick < 5) race = 2;
-        else if (pick < 10) race = 3;
-        if (pick >= 10 && pick < 16) race = 4;
-        if (pick >= 16 && pick < 21) race = 5;
-        if (pick >= 21 && pick < 26) race = 6;
-        if (pick >= 26 && pick < 32) race = 7;
+        if (pick < 5) species = 2;
+        else if (pick < 10) species = 3;
+        if (pick >= 10 && pick < 16) species = 4;
+        if (pick >= 16 && pick < 21) species = 5;
+        if (pick >= 21 && pick < 26) species = 6;
+        if (pick >= 26 && pick < 32) species = 7;
         near = pick >= 32;
     } else if (w.cluster == 2) {
-        if (pick < 3) race = 8;
-        if (pick >= 3 && pick < 7) race = 9;
-        if (pick >= 7 && pick < 10) race = 10;
-        if (pick >= 10 && pick < 13) race = 2;
-        if (pick >= 13 && pick < 16) race = 3;
-        if (pick >= 16 && pick < 19) race = 12;
-        if (pick >= 22 && pick < 25) race = 15;
-        if (pick >= 25 && pick < 28) race = 17;
-        if (pick >= 28 && pick < 32) race = 18;
-        if (hyperspeed && pick >= 32 && pick < 34) race = 14;
+        if (pick < 3) species = 8;
+        if (pick >= 3 && pick < 7) species = 9;
+        if (pick >= 7 && pick < 10) species = 10;
+        if (pick >= 10 && pick < 13) species = 2;
+        if (pick >= 13 && pick < 16) species = 3;
+        if (pick >= 16 && pick < 19) species = 12;
+        if (pick >= 22 && pick < 25) species = 15;
+        if (pick >= 25 && pick < 28) species = 17;
+        if (pick >= 28 && pick < 32) species = 18;
+        if (hyperspeed && pick >= 32 && pick < 34) species = 14;
         near = pick >= (hyperspeed ? 34 : 32);
     } else if (w.cluster == 3 && hyperspeed) {
         // (Hyperspeed's third cluster: ranges of the pick, later ranges over earlier ones.)
-        struct range { int low, high, race; };
+        struct range { int low, high, species; };
         for (const range& r : {range{0, 2, 9}, {2, 6, 10}, {6, 11, 0x13}, {11, 14, 0xc}, {14, 17, 4},
                                {17, 19, 0xf}, {19, 22, 7}, {22, 24, 0x16}, {24, 25, 0x15}, {25, 26, 0x18},
                                {26, 30, 0x12}, {30, 32, 0x19}, {32, 34, 0xe}})
             if (pick >= r.low && pick < r.high)
-                race = r.race;
+                species = r.species;
         near = pick >= 34;
     } else if (w.cluster == 4 && hyperspeed) {
-        struct range { int low, high, race; };
+        struct range { int low, high, species; };
         if (pick >= 12)
-            race = 0x1b;
+            species = 0x1b;
         for (const range& r : {range{0, 2, 8}, {2, 4, 10}, {4, 8, 2}, {8, 9, 5}, {9, 12, 6}, {13, 19, 0x1c},
                                {19, 21, 0x16}, {21, 22, 0x11}, {22, 24, 0x18}, {24, 27, 0x19}, {27, 32, 0x1d}})
             if (pick >= r.low && pick < r.high)
-                race = r.race;
+                species = r.species;
         near = pick >= 32;
     } else {
         return out;
     }
     if (near) {
-        race = near_race(w, w.cluster == 1 ? 0x3c : 0x96);
-        if (race != -1)
+        species = near_species(w, w.cluster == 1 ? 0x3c : 0x96);
+        if (species != -1)
             out.level = 2;
     }
-    if (race != -1 && (!w.lives(race) || w.signed_treaty(race)))
-        race = -1;
-    if (race == 13)
-        race = -1;
-    if (hyperspeed && race == 0x1e)
-        race = -1;
-    out.race = race;
+    if (species != -1 && (!w.lives(species) || w.signed_treaty(species)))
+        species = -1;
+    if (species == 13)
+        species = -1;
+    if (hyperspeed && species == 0x1e)
+        species = -1;
+    out.species = species;
     return out;
 }
 
-bool race_attacks(int cluster, int race, const std::function<int(int, unsigned)>& standing,
+bool species_attacks(int cluster, int species, const std::function<int(int, unsigned)>& standing,
                   const std::function<int()>& random) {
-    const int p = race - 2;
+    const int p = species - 2;
     const auto signed8 = [&](int of, unsigned offset) { return static_cast<std::int8_t>(standing(of, offset)); };
     if (cluster == 1) {
         switch (p) {

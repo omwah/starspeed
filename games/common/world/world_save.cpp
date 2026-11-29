@@ -35,7 +35,7 @@ save::component_serializers world_serializers() {
                         {"x", v.x},
                         {"y", v.y},
                         {"z", v.z},
-                        {"race", v.race},
+                        {"species", v.species},
                         {"kind", v.kind},
                         {"header_reserved", bytes_to_json(v.header_reserved)},
                         {"header_fields", bytes_to_json(v.header_fields)},
@@ -47,7 +47,7 @@ save::component_serializers world_serializers() {
             v.name = j.at("name").get<std::string>();
             v.x = j.at("x").get<std::int16_t>(), v.y = j.at("y").get<std::int16_t>(),
             v.z = j.at("z").get<std::int16_t>();
-            v.race = j.at("race").get<std::uint8_t>(), v.kind = j.at("kind").get<std::uint8_t>();
+            v.species = j.at("species").get<std::uint8_t>(), v.kind = j.at("kind").get<std::uint8_t>();
             v.header_reserved = bytes_from_json<4>(j.at("header_reserved"));
             v.header_fields = bytes_from_json<3>(j.at("header_fields"));
             v.trailer = bytes_from_json<6>(j.at("trailer"));

@@ -1,8 +1,8 @@
 # Combat
 
-How ships fight: what is in space, what a shot does, how the enemy races decide what to do, what the cockpit
-shows. The rules below are the original's, for every race of both games. The first two races are described in
-full; the others in a line each, with the details in each race's class header (`games/common/combat`).
+How ships fight: what is in space, what a shot does, how the enemy species decide what to do, what the cockpit
+shows. The rules below are the original's, for every species of both games. The first two species are described in
+full; the others in a line each, with the details in each species' class header (`games/common/combat`).
 
 ## What is in space
 
@@ -12,7 +12,7 @@ sparks and explosions. An object is free when its state is zero.
 
 An object's state is two bytes. The low byte is its kind: 1 a shot from the player's cannon, 2 a shot,
 3 a missile, 5 a ship, 7 a part that rides on a ship. The high byte is whose it is: 1 for the player,
-2 and up for the enemy race (the race's number); the top bit means it is being destroyed. A ship's
+2 and up for the enemy species (the species' number); the top bit means it is being destroyed. A ship's
 part keeps the ship's angles and sits at a fixed offset from it, turned with it.
 
 Each object has a position (and where it was a frame ago), three angles, a speed, how much more
@@ -23,7 +23,7 @@ damage it has taken, what it does when it hits, and its hull.
 
 1. Everything moves along its heading by `speed x frame length / 32` (see flight). Parts follow
    their ship.
-2. Each object decides: a shot looks for what it hit; an enemy ship runs its race's rules; an object
+2. Each object decides: a shot looks for what it hit; an enemy ship runs its species' rules; an object
    that is being destroyed counts down its explosion.
 3. Each object then turns toward what it was asked, by at most its turn rate, divided over the
    frame.
@@ -128,10 +128,10 @@ decides which), 1 the carrier and a kind 2 ship at (2000, -4000, 0).
 When all thirty slots are in use, a new object is given the last slot again, uncleared, so it overwrites
 what was there field by field. The rules keep this (a fight with a carrier fills the table).
 
-## The Cicisbeo (the second race)
+## The Cicisbeo (the second species)
 
 Three kinds of ship and a mothership, with no data tables: the numbers are in the original's code.
-Every enemy race is the same shape: `enemy_race` has a set-up per level and a decision per object; the
+Every enemy species is the same shape: `enemy_species` has a set-up per level and a decision per object; the
 turrets are shared (see the Broodmasters').
 
 | Kind | What | Hull | Speed | Turn rate | Radius |
@@ -163,7 +163,7 @@ original's fight state), the score at that moment is kept (the reward is worked 
 runner is more than 4000 units away it is taken out of the fight. While the enemy is retreating the
 fighters stop hunting: each keeps off the player and falls in behind the first ship, a little further
 back for each place in the object table, slowing to that ship's speed once close. The fight ends as
-usual when none of the race is left, and the screen says the enemy has retreated. Before the
+usual when none of the species is left, and the screen says the enemy has retreated. Before the
 fight proper (phases 0 and 1, below) enemy ships do not act.
 
 ## The approach (phases 0 and 1)
@@ -174,12 +174,12 @@ its warning and phase 1 begins, with five seconds of frames to count down; when 
 runs out the enemy says so and the fight (phase 2) begins. If the power fails during
 the countdown, the phase falls back to 0. Picking or firing any weapon in phase 0 or 1
 (`world::weapon_chosen`) opens hostilities at once. Two things forbid fighting instead: a treaty with the
-race, and the race the original calls the Dignee (race 13), which never fights; the player is told so
+species, and the species the original calls the Dignee (species 13), which never fights; the player is told so
 and the weapon is not used. The lines come from the game's own data (the manifest's `combat.messages`).
 
 The practice fights (the first menu's practice combat, `--fight`) start in phase 2, as the original's own
-practice fights do; `--approach` starts one in phase 0 instead. In a game, arriving at a system with a race in
-sight starts the approach, and the treaty is the one in the race's record.
+practice fights do; `--approach` starts one in phase 0 instead. In a game, arriving at a system with a species in
+sight starts the approach, and the treaty is the one in the species' record.
 
 ## The player's ship and what hits do to it
 
@@ -205,12 +205,12 @@ item of the fourth group) and `power_capacity` (the power gauge; with nothing to
 power and cannot even be warned off, see the approach). The ship's top speed in a fight is what its engines
 give (`power_capacity`).
 
-When an enemy has made a demand (the races that ask for components: the original
+When an enemy has made a demand (the species that ask for components: the original
 counts it up), the player can answer with `J` (jettison): `world::surrender` ends the fight (the enemy
 leave, phase 4) and `ship_systems::jettison` gives up that many things, spares first and then fitted
 items, with a different spread over the groups. With nothing demanded the key does nothing but say so.
 
-Two races hit the ship's systems directly. The Didin beam, while it rests on the player, does one point
+Two species hit the ship's systems directly. The Didin beam, while it rests on the player, does one point
 of damage every few frames (`systems_hit`: the same routine as a hit, and it counts towards the
 salvage). A Balath ship rams: it is destroyed and breaks one place on the ship's panels
 (`ship_systems::break_panel`): one of eight places, picked at random with a few tries that skip the ones
@@ -226,14 +226,14 @@ phase turns to 3, as in the original). The fight's phase then
 goes back to 0. Then the wreckage is salvaged: the score (what the destroyed ships were worth, or the
 score at the moment the enemy began to run, in phase 3) divided by 100 is the most pieces there can be; a
 random number below that, plus half of the damage the player's ship's systems took (`world::absorbed`),
-makes the number of pieces, and each piece is one of the race's eight possible items (a table in the
-program, eight bytes a race; 0xFF is nothing) picked at random. Each lands in the ship's spares
+makes the number of pieces, and each piece is one of the species' eight possible items (a table in the
+program, eight bytes a species; 0xFF is nothing) picked at random. Each lands in the ship's spares
 (`ship_systems::add_spare`; seventeen items, each with its own place among the spares), and what is picked
 up or lost in a fight reaches the hold. The ship is kept from one fight to the next.
 
 A won fight is also recorded as the original records it (`campaign::win_fight`): beating a base fills
-the spindrive's fuel and takes the system, then the race's counters of fights go up and each cluster's
-races take stock of it. Hyperspeed keeps two kinds of base from being taken
+the spindrive's fuel and takes the system, then the species' counters of fights go up and each cluster's
+species take stock of it. Hyperspeed keeps two kinds of base from being taken
 (`campaign::spares_beaten_base`), changes the mark of a system it does take, and may land the Trajans
 there once the fight is over.
 
@@ -336,7 +336,7 @@ that does damage, a ram, a bump and a craft's strike are heard with their shake;
 it is ready again, the end of a fight has its own cue, and opening the engine room has one. Leaving the
 cockpit silences it. Most enemy shots are heard only when aimed at what the player looks from: shots at the
 ship are heard from the cockpit and the turret but not from a craft, and shots at the craft being flown are
-heard from it (`world::shot_heard`). A few races' missiles are heard wherever the player looks from.
+heard from it (`world::shot_heard`). A few species' missiles are heard wherever the player looks from.
 
 **The bay's doors.** On arriving at the home base the bay is heard as its animation plays
 (`opening_screen`), the doors as they open over the cockpit's view and again once they are open, with the
@@ -426,15 +426,15 @@ original's it starts straight ahead each time it is looked from (see [flight](fl
 
 Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`); which cue goes with what is the original's own numbering.
 
-## The other fifteen races
+## The other fifteen species
 
-Races 4 to 18 follow the same shape as the second race (an `enemy_race` with a set-up per level and a
+Species 4 to 18 follow the same shape as the second species (an `enemy_species` with a set-up per level and a
 decision per object; parts that are turrets use the shared turret rule). The original
 keeps their numbers in its code (here the ships' are in `games/common/combat/ship_stats.json`, which a mod can
-change), except the Automata's, which come from a table in the game's data (`combat.drone_race_stats` in the
+change), except the Automata's, which come from a table in the game's data (`combat.drone_species_stats` in the
 manifest). What each does, in one line (the class header has the details):
 
-| Race | Species | Ships |
+| No. | Species | Ships |
 |---|---|---|
 | 4 | Didinium | beam ship: holds a beam on its target (stops the player's ship, hurts its systems, drags and destroys anything else); from level 2 the first ship demands components be jettisoned |
 | 5 | Fel | fighter, ship and carrier with spinning parts; keep their distance, lay mines, fire homing missiles |
@@ -458,12 +458,12 @@ than the nearest when something is in reach (a quirk the original has and the ru
 past its hull runs from level 2 on (the retreat above); destroying the leader (a kind 6 object) clears
 the fight.
 
-## Hyperspeed's races
+## Hyperspeed's species
 
-Hyperspeed fights the same races 2 to 18 (with its own small differences, kept per game) and twelve more, 19 to 30,
+Hyperspeed fights the same species 2 to 18 (with its own small differences, kept per game) and twelve more, 19 to 30,
 each with its own rules in the same shape:
 
-| Race | Species | Ships |
+| No. | Species | Ships |
 |---|---|---|
 | 19 | Blephar | ships that fade out of sight, come back to fire once as they line up, and fade again |
 | 20 | Human | a station that sits still and one ship that circles it |
@@ -478,14 +478,14 @@ each with its own rules in the same shape:
 | 29 | Zeveult | a fleet of one of three kinds, led by a mothership |
 | 30 | Archzeveult | a single huge craft that sends back the damage it has taken as one homing shot |
 
-Races 19 and 29 fade, as the original draws them in its VGA mode.
+Species 19 and 29 fade, as the original draws them in its VGA mode.
 
 ## Practice fights
 
-The first menu's "Practice Combat" asks for a cluster and then for one of the races living there, and fights the
-hardest of that race's fights (level 3) with a new ship, as the original's practice does for the first cluster's
-races. A practice fight has no star chart, status page, engine room or probe. Escape opens the Pause menu, whose "Leave
-practice" goes back to the list of races.
+The first menu's "Practice Combat" asks for a cluster and then for one of the species living there, and fights the
+hardest of that species' fights (level 3) with a new ship, as the original's practice does for the first cluster's
+species. A practice fight has no star chart, status page, engine room or probe. Escape opens the Pause menu, whose "Leave
+practice" goes back to the list of species.
 
-`starspeed --data DIR --fight RACE[:LEVEL]` starts in a fight against any race (2 to 18 in Lightspeed, 2 to 30 in
+`starspeed --data DIR --fight SPECIES[:LEVEL]` starts in a fight against any species (2 to 18 in Lightspeed, 2 to 30 in
 Hyperspeed) at any level (0 to 3; 2 unless given).

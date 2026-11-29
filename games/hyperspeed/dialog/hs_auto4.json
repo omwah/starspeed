@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "auto4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -13,7 +13,7 @@
      "value": 0
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "==",
      "value": 0
     }
@@ -28,7 +28,7 @@
      "value": 0
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "!=",
      "value": 0
     }
@@ -43,7 +43,7 @@
      "value": 0
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "==",
      "value": 0
     }
@@ -58,7 +58,7 @@
      "value": 0
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "!=",
      "value": 0
     }
@@ -128,7 +128,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -180,7 +180,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -228,7 +228,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -276,7 +276,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -2484,7 +2484,7 @@
        "value": 0
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": "<=",
        "value": 0
       }
@@ -2504,7 +2504,7 @@
        "value": 0
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": "<=",
        "value": 0
       }
@@ -2524,7 +2524,7 @@
        "value": 1
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": "<=",
        "value": 0
       }
@@ -2544,7 +2544,7 @@
        "value": 1
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": "<=",
        "value": 0
       }
@@ -2564,7 +2564,7 @@
        "value": 0
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": ">=",
        "value": 1
       }
@@ -2584,7 +2584,7 @@
        "value": 0
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": ">=",
        "value": 1
       }
@@ -2604,7 +2604,7 @@
        "value": 1
       },
       {
-       "var": "race.10.f11",
+       "var": "species.10.f11",
        "op": ">=",
        "value": 1
       }
@@ -2647,7 +2647,7 @@
   {
    "effects": [
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "add": 1
     }
    ]
@@ -2657,26 +2657,26 @@
   {
    "when": [
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "!=",
      "value": 0
     }
    ],
    "effects": [
     {
-     "var": "race.5.f0d",
+     "var": "species.5.f0d",
      "set": 1
     },
     {
-     "var": "race.8.f0d",
+     "var": "species.8.f0d",
      "set": 1
     },
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "set": 1
     },
     {
-     "var": "race.10.f11",
+     "var": "species.10.f11",
      "set": 1
     }
    ]

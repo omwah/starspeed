@@ -54,7 +54,7 @@ struct blob_table_spec {
 ///     build = "lightspeed-1990"
 ///
 ///     [[string_array]]
-///     id = "race.name"        # strings race.name.0, race.name.1, ...
+///     id = "species.name"        # strings species.name.0, species.name.1, ...
 ///     offset = 0x2EA          # data-segment offset of the pointer array
 ///     count = 17
 ///
@@ -62,7 +62,7 @@ struct blob_table_spec {
 ///     image start, for far data) id = "trade.price" offset = 0x6950 count = 17 stride = 46
 ///
 ///     [[table]]
-///     id = "race.record"
+///     id = "species.record"
 ///     offset = 0x1234
 ///     count = 17
 ///     stride = 12

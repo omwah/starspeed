@@ -1,27 +1,27 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 8 (the Acari): a small ship that fires homing missiles from beneath, a
+/// Enemy species 8 (the Acari): a small ship that fires homing missiles from beneath, a
 /// fighter with a turret that makes passes at the player (swerving off at random and coming back)
 /// and shoots homing missiles, and a carrier with two spinning parts that takes the parts'
 /// damage and fires homing missiles. Turrets shoot the player's missiles down as usual.
-class acari final : public enemy_race {
+class acari final : public enemy_species {
 public:
-    static constexpr int race = 8;
+    static constexpr int species = 8;
     enum role { fighter, ship, carrier, fighter_part, carrier_part_a, carrier_part_b, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("acari", "fighter"), book.at("acari", "ship"), book.at("acari", "carrier"), book.at("acari", "fighter_part"), book.at("acari", "carrier_part_a"), book.at("acari", "carrier_part_b")}};
     }
     explicit acari(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

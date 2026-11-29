@@ -38,7 +38,7 @@ Hyperspeed, an extension (`games/hyperspeed`): its opening and briefing, menus, 
 | Directory | Contents |
 |---|---|
 | `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
-| `games/common/combat` | the fight: the object table, the player's ship and weapons, one file per enemy race |
+| `games/common/combat` | the fight: the object table, the player's ship and weapons, one file per enemy species |
 | `games/common/controls` | flight control layers: from input to what the pilot asks for |
 | `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic and renderer |
 | `games/common/dialog` | the conversation runner |

@@ -1,4 +1,4 @@
-#include "games/common/combat/race_kit.h"
+#include "games/common/combat/species_kit.h"
 #include "games/common/combat/balath.h"
 
 namespace starspeed::games::combat {
@@ -44,7 +44,7 @@ void balath::think(world& w, int index, const senses&) const {
     self.want_yaw = a.yaw_error;
     if (a.gap >= 0x32 || !paths_cross(self, player))
         return;
-    const auto boxes = w.env().boxes->boxes_for(player.model, w.env().race);
+    const auto boxes = w.env().boxes->boxes_for(player.model, w.env().species);
     if (!touches(*w.env().math, *w.env().trig, self, player, boxes, w.env().hyperspeed))
         return;
     // Rammed: the player is shaken, something in its cockpit is damaged, and the ship is gone.

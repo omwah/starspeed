@@ -1,4 +1,4 @@
-#include "games/common/combat/race_registry.h"
+#include "games/common/combat/species_registry.h"
 
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
@@ -16,7 +16,7 @@
 #include "games/common/combat/lutin.h"
 #include "games/common/combat/monad.h"
 #include "games/common/combat/rill.h"
-#include "games/common/combat/second_race.h"
+#include "games/common/combat/second_species.h"
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/thoth.h"
 #include "games/common/combat/venge.h"
@@ -28,15 +28,15 @@
 namespace starspeed::games::combat {
 
 namespace {
-template <class race>
-race_registry::maker made(const stats_book& book) {
-    return [stats = race::standard_stats(book)] { return std::make_shared<const race>(stats); };
+template <class species>
+species_registry::maker made(const stats_book& book) {
+    return [stats = species::standard_stats(book)] { return std::make_shared<const species>(stats); };
 }
 } // namespace
 
-race_registry race_registry::standard(const stats_book& book) {
-    race_registry r;
-    r.add(3, made<second_race>(book));
+species_registry species_registry::standard(const stats_book& book) {
+    species_registry r;
+    r.add(3, made<second_species>(book));
     r.add(4, made<didin>(book));
     r.add(5, made<fel>(book));
     r.add(6, made<lutin>(book));

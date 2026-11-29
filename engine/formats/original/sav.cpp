@@ -22,7 +22,7 @@ constexpr std::array<shape, original_save::field_count> shapes = {{
 }};
 static_assert(shapes.size() == original_save::field_count);
 
-/// Hyperspeed's save (version 3) has the same blocks in the same order, but for 29 races where
+/// Hyperspeed's save (version 3) has the same blocks in the same order, but for 29 species where
 /// Lightspeed has 17, the engine room's slots only by their first word, and ten more blocks at the
 /// end (the extra ones are what Hyperspeed adds to the ship's state).
 constexpr std::array<shape, original_save::field_count + original_save::extra_blocks> hyperspeed_shapes = [] {
@@ -30,8 +30,8 @@ constexpr std::array<shape, original_save::field_count + original_save::extra_bl
     for (std::size_t i = 0; i < shapes.size(); ++i)
         out[i] = shapes[i];
     out[original_save::prices] = {46, 29};
-    out[original_save::race_records] = {29, 29};
-    out[original_save::race_records_b] = {23, 29};
+    out[original_save::species_records] = {29, 29};
+    out[original_save::species_records_b] = {23, 29};
     out[original_save::hold_a] = {2, 12};
     out[original_save::hold_b] = {2, 13};
     out[original_save::hold_c] = {2, 13};

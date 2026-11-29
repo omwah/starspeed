@@ -1,27 +1,27 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 17 (the Venge): a ship that closes on the player, stops, and sends
+/// Enemy species 17 (the Venge): a ship that closes on the player, stops, and sends
 /// three homing missiles at once, and (at levels 0 and 1) a slowly spinning carrier with five
 /// parts that fires single missiles with a scatter. Two of the ship's parts and four of the
 /// carrier's are turrets that shoot down the player's missiles; the rest are armour.
-class venge final : public enemy_race {
+class venge final : public enemy_species {
 public:
-    static constexpr int race = 17;
+    static constexpr int species = 17;
     enum role { ship, carrier, ship_part, carrier_armour, carrier_turret, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("venge", "ship"), book.at("venge", "carrier"), book.at("venge", "ship_part"), book.at("venge", "carrier_armour"), book.at("venge", "carrier_turret")}};
     }
     explicit venge(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

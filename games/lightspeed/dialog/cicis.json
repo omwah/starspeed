@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "cicis1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -18,22 +18,22 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 3
     }
@@ -53,17 +53,17 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -83,12 +83,12 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -108,7 +108,7 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 0
     }
@@ -143,22 +143,22 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 2
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 3
     }
@@ -178,17 +178,17 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 1
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -208,12 +208,12 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 1
     }
@@ -233,7 +233,7 @@
      "value": 5
     },
     {
-     "var": "race.3.standing.band6m1",
+     "var": "species.3.standing.band6m1",
      "op": "==",
      "value": 0
     }
@@ -338,7 +338,7 @@
     {
      "when": [
       {
-       "var": "race.3.treaty",
+       "var": "species.3.treaty",
        "op": "<=",
        "value": 0
       }
@@ -502,7 +502,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.3.treaty",
+     "var": "species.3.treaty",
      "set": 1
     }
    ],
@@ -803,7 +803,7 @@
     {
      "when": [
       {
-       "var": "race.5.told_cicisbeo_of_fel",
+       "var": "species.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }
@@ -985,7 +985,7 @@
      "target": "s9",
      "effects": [
       {
-       "var": "race.5.told_cicisbeo_of_fel",
+       "var": "species.5.told_cicisbeo_of_fel",
        "set": 1
       },
       {
@@ -1546,7 +1546,7 @@
     {
      "when": [
       {
-       "var": "race.5.told_cicisbeo_of_fel",
+       "var": "species.5.told_cicisbeo_of_fel",
        "op": "<=",
        "value": 0
       }
@@ -1586,8 +1586,8 @@
   }
  },
  "derived": {
-  "race.3.standing.band6m1": {
-   "of": "race.3.standing",
+  "species.3.standing.band6m1": {
+   "of": "species.3.standing",
    "add": -1,
    "div": 6
   }
@@ -1596,7 +1596,7 @@
   {
    "effects": [
     {
-     "var": "race.3.contacts",
+     "var": "species.3.contacts",
      "add": 1
     }
    ]

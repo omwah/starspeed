@@ -74,7 +74,7 @@
   "rill": {
     "ship": {"state": "0x1C04", "hull": 250, "top_speed": 160, "turn_rate": "0x1E00", "radius": 200}
   },
-  "second_race": {
+  "second_species": {
     "mothership": {"state": "0x0306", "model": "0x0102", "hull": 750, "radius": 768, "light": 7},
     "ship": {"state": "0x0304", "model": "0x0101", "hull": 200, "top_speed": 40, "starts_at_top_speed": true, "turn_rate": "0x0C00", "radius": 168, "light": 3},
     "fighter": {"state": "0x0303", "model": "0x0100", "hull": 50, "top_speed": 90, "starts_at_top_speed": true, "turn_rate": "0x2000", "radius": 52},

@@ -533,7 +533,7 @@ content::cluster sample_cluster() {
         s.name = i == 0 ? "HOME BASE" : "SYSTEM " + std::to_string(i);
         s.x = static_cast<std::int16_t>(-20 * i), s.y = static_cast<std::int16_t>(15 * i),
         s.z = static_cast<std::int16_t>(100 + i);
-        s.race = static_cast<std::uint8_t>(i + 1);
+        s.species = static_cast<std::uint8_t>(i + 1);
         s.header_fields = {static_cast<std::uint8_t>(i), 0x0F, 7};
         s.trailer = {3, 0, 0, 0, 0, static_cast<std::uint8_t>(i == 2 ? 0xFF : 2)};
         for (std::size_t k = 0; k < s.state.size(); ++k)
@@ -557,7 +557,7 @@ TEST(cluster, round_trips) {
     EXPECT_EQ(parsed->systems[1].x, -20);
     EXPECT_EQ(parsed->systems[1].y, 15);
     EXPECT_EQ(parsed->systems[2].z, 102);
-    EXPECT_EQ(parsed->systems[1].race, 2);
+    EXPECT_EQ(parsed->systems[1].species, 2);
     EXPECT_EQ(parsed->systems[0].kind(), 2);
     EXPECT_EQ(parsed->systems[2].kind(), 0xFF);
     EXPECT_EQ(parsed->systems[1].deposits[0], 0xFF);
@@ -743,7 +743,7 @@ bytes sample_sav() {
 }
 } // namespace
 
-TEST(sav, a_hyperspeed_save_has_29_races_and_ten_blocks_more) {
+TEST(sav, a_hyperspeed_save_has_29_species_and_ten_blocks_more) {
     bytes file{3, 0};
     const auto cluster = formats::write_cluster(sample_cluster());
     file.insert(file.end(), cluster.begin(), cluster.end());
@@ -758,8 +758,8 @@ TEST(sav, a_hyperspeed_save_has_29_races_and_ten_blocks_more) {
     EXPECT_EQ(save->version, 3);
     EXPECT_EQ(save->word(F::fuel), 500);
     EXPECT_EQ(save->blocks[F::prices].bytes.size(), 46u * 29);
-    EXPECT_EQ(save->blocks[F::race_records].bytes.size(), 29u * 29);
-    EXPECT_EQ(save->blocks[F::race_records_b].bytes.size(), 23u * 29);
+    EXPECT_EQ(save->blocks[F::species_records].bytes.size(), 29u * 29);
+    EXPECT_EQ(save->blocks[F::species_records_b].bytes.size(), 23u * 29);
     EXPECT_EQ(save->blocks.size(), std::size_t{F::field_count + F::extra_blocks});
     file.push_back(0);
     EXPECT_FALSE(formats::parse_sav(file));

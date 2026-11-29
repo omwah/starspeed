@@ -334,17 +334,17 @@ TEST(conversation_runner, clamp_effects_keep_a_variable_in_range) {
     EXPECT_EQ(v["standing"], 24);
 }
 
-TEST(dialog_conversation, insert_race_names_the_variable_that_holds_the_race_for_each_node) {
+TEST(dialog_conversation, insert_species_names_the_variable_that_holds_the_species_for_each_node) {
     const auto c = parse_conversation(json::parse(R"({
       "bin": "x.bin",
-      "insert_race": { "13": "race.29.order_target", "7": "race.29.f16" },
+      "insert_species": { "13": "species.29.order_target", "7": "species.29.f16" },
       "start": [ { "state": "a" } ],
       "states": { "a": { "end": true } }
     })"));
     ASSERT_TRUE(c) << (c ? "" : c.error().message);
-    EXPECT_EQ(c->insert_race.at(13), "race.29.order_target");
-    EXPECT_EQ(c->insert_race.at(7), "race.29.f16");
-    EXPECT_FALSE(parse_conversation(json::parse(R"({"bin":"x.bin","insert_race":{"1":3},"start":[{"state":"a"}],"states":{"a":{"end":true}}})")));
+    EXPECT_EQ(c->insert_species.at(13), "species.29.order_target");
+    EXPECT_EQ(c->insert_species.at(7), "species.29.f16");
+    EXPECT_FALSE(parse_conversation(json::parse(R"({"bin":"x.bin","insert_species":{"1":3},"start":[{"state":"a"}],"states":{"a":{"end":true}}})")));
 }
 
 TEST(dialog_conversation, builds_a_list_from_the_lines_that_hold) {
@@ -389,7 +389,7 @@ TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
     EXPECT_EQ(v["colony.figure.0"], 1);
     EXPECT_EQ(v["colony.figure.1"], 0);
     EXPECT_EQ(v["colony.figure.3"], 4);
-    EXPECT_EQ(v["race.20.f0d"], 0);
+    EXPECT_EQ(v["species.20.f0d"], 0);
     v["hs_metal"] = 9;
     v["hs_radioactives"] = 9;
     v["hs_spare.4.2"] = 6;
@@ -397,22 +397,22 @@ TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
     colony_action("parts:0", v);
     EXPECT_EQ(v["hs_metal"], 8);
     EXPECT_EQ(v["hs_spare.4.2"], 2);
-    EXPECT_EQ(v["race.20.f0d"], 1);
+    EXPECT_EQ(v["species.20.f0d"], 1);
     colony_action("recover:metal", v);
     EXPECT_EQ(v["hs_metal"], 10);
-    EXPECT_EQ(v["race.20.f0d"], 0);
+    EXPECT_EQ(v["species.20.f0d"], 0);
     EXPECT_FALSE(colony_action("offer:7", v));
     EXPECT_FALSE(colony_action("nothing", v));
 }
 
 TEST(colony, finished_installations_serve_the_ship_after_the_first_call) {
-    std::map<std::string, std::int64_t> first{{"race.20.f0d", 1}};
+    std::map<std::string, std::int64_t> first{{"species.20.f0d", 1}};
     colony_action("visit", first);
-    EXPECT_EQ(first["race.20.contacts"], 1);
+    EXPECT_EQ(first["species.20.contacts"], 1);
     EXPECT_EQ(first.count("hs_fuel"), 0u);
 
-    std::map<std::string, std::int64_t> later{{"race.20.task_1", 1}, {"race.20.f0d", 1}, {"race.20.f0f", 1},
-                                              {"race.20.task_0", 1}, {"time.since_home", 1000}};
+    std::map<std::string, std::int64_t> later{{"species.20.task_1", 1}, {"species.20.f0d", 1}, {"species.20.f0f", 1},
+                                              {"species.20.task_0", 1}, {"time.since_home", 1000}};
     colony_action("visit", later);
     EXPECT_EQ(later["hs_fuel"] + 256 * later["hs_fuel_high"], 500);
     EXPECT_EQ(later["hs_missile_chassis"], 10);

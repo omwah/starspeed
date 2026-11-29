@@ -2,18 +2,18 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "auto3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -23,7 +23,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -33,12 +33,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -48,12 +48,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -63,12 +63,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -78,12 +78,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -93,12 +93,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -108,7 +108,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -118,12 +118,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -133,12 +133,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -148,12 +148,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -163,12 +163,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -178,12 +178,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -193,7 +193,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -203,12 +203,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -218,12 +218,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -233,12 +233,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -248,12 +248,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -263,12 +263,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -278,7 +278,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -288,12 +288,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -303,12 +303,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -318,12 +318,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -333,12 +333,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -348,12 +348,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -363,7 +363,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -373,12 +373,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -388,12 +388,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -403,12 +403,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -418,12 +418,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -433,12 +433,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -448,7 +448,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -458,12 +458,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -473,12 +473,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -488,12 +488,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -503,12 +503,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -518,12 +518,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -533,7 +533,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -543,12 +543,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -558,12 +558,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -573,12 +573,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -588,12 +588,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -603,12 +603,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -618,7 +618,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -628,12 +628,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -643,12 +643,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -658,12 +658,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -673,12 +673,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -751,7 +751,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -803,7 +803,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -851,7 +851,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -899,7 +899,7 @@
      "target": "s3",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1081,7 +1081,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1133,7 +1133,7 @@
        "set": 1
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1181,7 +1181,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1229,7 +1229,7 @@
      "target": "s6",
      "effects": [
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "set": 1
       },
       {
@@ -1437,7 +1437,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 1
       }
      ]
@@ -1450,7 +1450,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 2
       }
      ]
@@ -1463,7 +1463,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 3
       }
      ]
@@ -1476,7 +1476,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 4
       }
      ]
@@ -1489,7 +1489,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 5
       }
      ]
@@ -1502,7 +1502,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 6
       }
      ]
@@ -1515,7 +1515,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 7
       }
      ]
@@ -1528,7 +1528,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 8
       }
      ]
@@ -1541,7 +1541,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 9
       }
      ]
@@ -1554,7 +1554,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 10
       }
      ]
@@ -1574,7 +1574,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 1
       }
      ]
@@ -1587,7 +1587,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 2
       }
      ]
@@ -1600,7 +1600,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 3
       }
      ]
@@ -1613,7 +1613,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 4
       }
      ]
@@ -1626,7 +1626,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 5
       }
      ]
@@ -1639,7 +1639,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 6
       }
      ]
@@ -1652,7 +1652,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 7
       }
      ]
@@ -1665,7 +1665,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 8
       }
      ]
@@ -1678,7 +1678,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 9
       }
      ]
@@ -1691,7 +1691,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 10
       }
      ]
@@ -1711,7 +1711,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 1
       }
      ]
@@ -1724,7 +1724,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 2
       }
      ]
@@ -1737,7 +1737,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 3
       }
      ]
@@ -1750,7 +1750,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 4
       }
      ]
@@ -1763,7 +1763,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 5
       }
      ]
@@ -1776,7 +1776,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 6
       }
      ]
@@ -1789,7 +1789,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 7
       }
      ]
@@ -1802,7 +1802,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 8
       }
      ]
@@ -1815,7 +1815,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 9
       }
      ]
@@ -1828,7 +1828,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 10
       }
      ]
@@ -1848,7 +1848,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 1
       }
      ]
@@ -1861,7 +1861,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 2
       }
      ]
@@ -1874,7 +1874,7 @@
        "set": 19
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 3
       }
      ]
@@ -1887,7 +1887,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 4
       }
      ]
@@ -1900,7 +1900,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 5
       }
      ]
@@ -1913,7 +1913,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 6
       }
      ]
@@ -1926,7 +1926,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 7
       }
      ]
@@ -1939,7 +1939,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 8
       }
      ]
@@ -1952,7 +1952,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 9
       }
      ]
@@ -1965,7 +1965,7 @@
        "set": 31
       },
       {
-       "var": "race.10.order_choice",
+       "var": "species.10.order_choice",
        "set": 10
       }
      ]
@@ -1982,7 +1982,7 @@
        "value": 0
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "op": "<=",
        "value": 0
       }
@@ -1997,7 +1997,7 @@
        "value": 0
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "op": "<=",
        "value": 0
       }
@@ -2012,7 +2012,7 @@
        "value": 0
       },
       {
-       "var": "race.10.circuit_chosen",
+       "var": "species.10.circuit_chosen",
        "op": ">=",
        "value": 1
       }
@@ -2104,7 +2104,7 @@
   },
   "s95": {
    "node": 10,
-   "node_var": "race.10.order_choice",
+   "node_var": "species.10.order_choice",
    "entry": 1,
    "music": 0,
    "music_var": "tune.hs_auto3",
@@ -2590,12 +2590,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2605,7 +2605,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -2616,7 +2616,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2624,12 +2624,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2639,12 +2639,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -2655,7 +2655,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2663,12 +2663,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2678,12 +2678,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -2694,7 +2694,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2702,12 +2702,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2717,7 +2717,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -2728,7 +2728,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2736,12 +2736,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2751,12 +2751,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -2767,7 +2767,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2775,12 +2775,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -2790,12 +2790,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -2806,7 +2806,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2814,12 +2814,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -2829,7 +2829,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -2840,7 +2840,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2848,12 +2848,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -2863,12 +2863,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -2879,7 +2879,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2887,12 +2887,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -2902,12 +2902,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -2918,7 +2918,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2926,12 +2926,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -2941,7 +2941,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -2952,7 +2952,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2960,12 +2960,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -2975,12 +2975,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -2991,7 +2991,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -2999,12 +2999,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3014,12 +3014,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3030,7 +3030,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3038,12 +3038,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3053,7 +3053,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3064,7 +3064,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3072,12 +3072,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3087,12 +3087,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3103,7 +3103,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3111,12 +3111,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3126,12 +3126,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3142,7 +3142,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3150,12 +3150,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3165,7 +3165,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3176,7 +3176,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3184,12 +3184,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3199,12 +3199,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3215,7 +3215,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3223,12 +3223,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3238,12 +3238,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3254,7 +3254,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3262,12 +3262,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3277,7 +3277,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3288,7 +3288,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3296,12 +3296,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3311,12 +3311,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3327,7 +3327,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3335,12 +3335,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3350,12 +3350,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3366,7 +3366,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3374,12 +3374,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3389,46 +3389,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_spare.1.9",
-     "set": 15
-    },
-    {
-     "var": "race.10.contacts",
-     "set": 1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.10.f0f",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "carries_item",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.f12",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3439,7 +3400,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3447,12 +3408,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3462,12 +3423,51 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "set": 15
+    },
+    {
+     "var": "species.10.contacts",
+     "set": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "species.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3478,7 +3478,7 @@
      "set": 15
     },
     {
-     "var": "race.10.contacts",
+     "var": "species.10.contacts",
      "set": 1
     }
    ]
@@ -3488,12 +3488,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3503,7 +3503,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3518,12 +3518,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3533,12 +3533,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3553,12 +3553,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3568,12 +3568,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3588,12 +3588,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3603,7 +3603,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3618,12 +3618,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3633,12 +3633,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3653,12 +3653,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3668,12 +3668,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3688,12 +3688,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3703,7 +3703,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3718,12 +3718,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3733,12 +3733,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3753,12 +3753,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3768,12 +3768,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3788,12 +3788,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3803,7 +3803,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3818,12 +3818,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3833,12 +3833,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3853,12 +3853,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": "<",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -3868,12 +3868,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3888,12 +3888,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3903,7 +3903,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -3918,12 +3918,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3933,12 +3933,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -3953,12 +3953,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -3968,12 +3968,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -3988,12 +3988,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -4003,7 +4003,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -4018,12 +4018,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -4033,12 +4033,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -4053,12 +4053,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": "<",
      "value": 1
     },
@@ -4068,12 +4068,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }
@@ -4088,12 +4088,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -4103,7 +4103,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -4118,47 +4118,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "carries_item",
-     "op": "<",
-     "value": 1
-    },
-    {
-     "var": "race.10.order_choice",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.f12",
-     "op": "<",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_spare.1.9",
-     "add": -15
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.10.f0f",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -4168,42 +4133,12 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
-     "op": ">=",
-     "value": 1
-    }
-   ],
-   "effects": [
-    {
-     "var": "hs_spare.1.9",
-     "add": -15
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "race.10.f0f",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.circuit_chosen",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "carries_item",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.order_choice",
+     "var": "species.10.f12",
      "op": "<",
      "value": 1
     }
@@ -4218,12 +4153,47 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": "<",
+     "value": 1
+    },
+    {
+     "var": "species.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.f12",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "species.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -4233,12 +4203,7 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
-     "op": ">=",
-     "value": 1
-    },
-    {
-     "var": "race.10.f12",
+     "var": "species.10.order_choice",
      "op": "<",
      "value": 1
     }
@@ -4253,12 +4218,12 @@
   {
    "when": [
     {
-     "var": "race.10.f0f",
+     "var": "species.10.f0f",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.circuit_chosen",
+     "var": "species.10.circuit_chosen",
      "op": ">=",
      "value": 1
     },
@@ -4268,12 +4233,47 @@
      "value": 1
     },
     {
-     "var": "race.10.order_choice",
+     "var": "species.10.order_choice",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.10.f12",
+     "var": "species.10.f12",
+     "op": "<",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "hs_spare.1.9",
+     "add": -15
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "species.10.f0f",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.circuit_chosen",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "carries_item",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.order_choice",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.10.f12",
      "op": ">=",
      "value": 1
     }

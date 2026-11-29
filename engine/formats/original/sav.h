@@ -43,14 +43,14 @@ struct original_save {
         unknown_f,       ///< 2
         unknown_g,        ///< 2
         triple,           ///< 3 words
-        prices,           ///< 17 rows of 46 bytes: what each race sells and buys (see trade::price_row)
+        prices,           ///< 17 rows of 46 bytes: what each species sells and buys (see trade::price_row)
         words_14,         ///< 14 words
         resource_counts,  ///< 4 words: what the hold has of each resource
         kind_group,       ///< 11 bytes
         kind_counts,      ///< 11 bytes: how many items of each kind the ship carries
         spares,           ///< 33 words: three rows of eleven spares (and the armour reserve)
-        race_records,     ///< 17 records of 29 bytes
-        race_records_b,   ///< 17 records of 23 bytes
+        species_records,     ///< 17 records of 29 bytes
+        species_records_b,   ///< 17 records of 23 bytes
         byte_a, byte_b, byte_c, byte_d, byte_e, byte_f,
         ship_group_0,     ///< the five groups of the ship (30, 36, 39, 39 and 21 bytes)
         ship_group_1,

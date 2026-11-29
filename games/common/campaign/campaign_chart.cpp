@@ -7,20 +7,20 @@ constexpr int trap_harm = 10;           // what a tampered drive does to the shi
 constexpr std::size_t trap_words = 9;   // and which of a journey's lines says so
 constexpr std::size_t entering_words = 5, entering_unknown_words = 6; // the lines of an arrival
 constexpr std::size_t attacking_words = 3, unknown_attacking_words = 4; // and of an attack
-constexpr int met_field = 10;           // the byte of a race's record that says it has been met
+constexpr int met_field = 10;           // the byte of a species' record that says it has been met
 } // namespace
 
 ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
     state.cluster = current_cluster_;
-    // A race is gone when none of its systems is still standing (the original's flag for a
+    // A species is gone when none of its systems is still standing (the original's flag for a
     // system taken is the trailer's fourth byte).
     std::array<int, 17> systems_left{};
     for (const auto e : world_.view<star_system_info>()) {
         const auto& info = world_.get<star_system_info>(e);
-        if (info.race >= 2 && info.race < 19 && info.trailer[3] == 0)
-            ++systems_left[static_cast<std::size_t>(info.race - 2)];
+        if (info.species >= 2 && info.species < 19 && info.trailer[3] == 0)
+            ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     std::array<bool, 17> treaty{};
     for (const auto e : world_.view<variables>()) {
@@ -34,7 +34,7 @@ ending_state campaign::ending_state_of_world() const {
         for (std::size_t r = 0; r < 4; ++r)
             state.resources[r] = world_.get<trade::ship_cargo>(e).goods.resources[r];
     for (std::size_t r = 0; r < 17; ++r) {
-        // (Which races live in the cluster is a table of the program: a byte for each cluster.)
+        // (Which species live in the cluster is a table of the program: a byte for each cluster.)
         const std::size_t at = r * 3 + static_cast<std::size_t>(current_cluster_);
         state.in_cluster[r] = ending_presence_.size() <= at || ending_presence_[at] != 0;
         state.destroyed[r] = systems_left[r] == 0;
@@ -146,8 +146,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     // contacts.
     auto& vars = world_.get<variables>(player).values;
     {
-        race_bytes bytes(vars);
-        start_races(bytes, profile_.extra_races);
+        species_bytes bytes(vars);
+        start_species(bytes, profile_.extra_species);
     }
     vars["fel.last_contact"] = -100; // (so the first talk with the Fel counts as a contact)
     current_cluster_ = cluster_index;
@@ -187,7 +187,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
         for (const auto p : world_.view<player_tag, location>())
             here = world_.get<location>(p).system;
     if (here != entt::null && world_.valid(here)) {
-        const int seen = race_in_sight(here);
+        const int seen = species_in_sight(here);
         if (seen >= 2)
             if (auto near = make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
                 return stays_after_win(std::move(near));
@@ -246,8 +246,8 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
                 s.here = journey_from_;
             const auto* vars = world_.try_get<variables>(p);
             if (vars)
-                s.race_met = [vars](int race) {
-                    return vars->get(race_field(race, 10)) != 0;
+                s.species_met = [vars](int species) {
+                    return vars->get(species_field(species, 10)) != 0;
                 };
         }
         s.instruments = instruments();
@@ -434,9 +434,9 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
         if (!state.in_cluster[r])
             continue;
         if (state.signed_treaty[r])
-            d.treaties.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+            d.treaties.push_back(screens::species_name(strings_, static_cast<int>(r) + 2));
         if (state.destroyed[r])
-            d.eliminated.push_back(screens::race_name(strings_, static_cast<int>(r) + 2));
+            d.eliminated.push_back(screens::species_name(strings_, static_cast<int>(r) + 2));
     }
     d.time = state.score;
     d.pods = survey::starting_pods; // (until the ship's hold says otherwise)
@@ -510,13 +510,13 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
 std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
     return std::make_unique<screens::system_screen>(
         screens::environment{world_, strings_}, system,
-        [this](int race) { return make_conversation(race); },
-        [this](int race) { return make_trade(race); }, [this] { return make_ship_view(); },
+        [this](int species) { return make_conversation(species); },
+        [this](int species) { return make_trade(species); }, [this] { return make_ship_view(); },
         [this] { return make_flight(); },
-        [this](int race, entt::entity at) {
+        [this](int species, entt::entity at) {
             const auto& info = world_.get<star_system_info>(at);
             // A home world's base brings the fleet of the first kind of fight, a colony's the second.
-            return make_combat(race, fleet_level(info), false, at);
+            return make_combat(species, fleet_level(info), false, at);
         });
 }
 
@@ -529,11 +529,11 @@ std::unique_ptr<ui::screen> campaign::make_page_here() {
     return nullptr;
 }
 
-bool campaign::treaty_with(int race) const {
+bool campaign::treaty_with(int species) const {
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
-        const auto index = static_cast<std::size_t>(race - 2);
-        if (vars.get("treaty." + std::to_string(race)) != 0 || vars.get(treaty_variable(index)) != 0)
+        const auto index = static_cast<std::size_t>(species - 2);
+        if (vars.get("treaty." + std::to_string(species)) != 0 || vars.get(treaty_variable(index)) != 0)
             return true;
     }
     return false;
@@ -607,27 +607,27 @@ std::string campaign::emergency_refusal(const combat::ship_systems& ship) const 
     return {};
 }
 
-int campaign::race_in_sight(entt::entity system) const {
+int campaign::species_in_sight(entt::entity system) const {
     const auto& info = world_.get<star_system_info>(system);
     const auto* state = world_.try_get<system_state>(system);
     if (info.trailer[3] != 0 || (state && state->bytes[34] != 0xFF))
         return 0;
-    return info.race;
+    return info.species;
 }
 
 std::string campaign::arrival_words(entt::entity system) const {
     const auto& info = world_.get<star_system_info>(system);
-    const int race = race_in_sight(system);
-    bool known = race == 1 || (race == 0 && info.trailer[2] != 0); // (an empty system once surveyed)
+    const int species = species_in_sight(system);
+    bool known = species == 1 || (species == 0 && info.trailer[2] != 0); // (an empty system once surveyed)
     for (const auto p : world_.view<variables>())
-        known = known || (race >= 2 && world_.get<variables>(p).get(race_field(race, met_field)) != 0);
+        known = known || (species >= 2 && world_.get<variables>(p).get(species_field(species, met_field)) != 0);
     return known ? travel_words(entering_words) + info.name : travel_words(entering_unknown_words);
 }
 
-std::string campaign::attack_words(int race) const {
+std::string campaign::attack_words(int species) const {
     for (const auto p : world_.view<variables>())
-        if (world_.get<variables>(p).get(race_field(race, met_field)) != 0)
-            return screens::race_name(strings_, race) + travel_words(attacking_words);
+        if (world_.get<variables>(p).get(species_field(species, met_field)) != 0)
+            return screens::species_name(strings_, species) + travel_words(attacking_words);
     return travel_words(unknown_attacking_words);
 }
 
@@ -744,34 +744,34 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             world_.get<location>(player).system = journey_.to;
             if (profile_.arrival_events) {
                 arrival_events(journey_.to);
-                world_.get<variables>(player).values["race.30.f0d"] = 0;
+                world_.get<variables>(player).values["species.30.f0d"] = 0;
             }
-            // The world is marked as its race's again (Hyperspeed leaves a taken one its new mark).
+            // The world is marked as its species' again (Hyperspeed leaves a taken one its new mark).
             if (auto& there = world_.get<star_system_info>(journey_.to);
                 remarked_on_arrival(there.trailer[3] != 0, profile_.conquest_exceptions) &&
-                there.race < race_symbols_.size())
-                there.header_fields[2] = race_symbols_[there.race];
-            if (target.race == 1)
+                there.species < species_symbols_.size())
+                there.header_fields[2] = species_symbols_[there.species];
+            if (target.species == 1)
                 visit_home();
             if (colony_ship_waits(journey_.to))
                 if (auto last = make_ending())
                     return last;
-            if (target.race != 1)
+            if (target.species != 1)
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.
-            if (target.race == 1)
+            if (target.species == 1)
                 if (auto arrival = make_arrival(journey_.to))
                     return arrival;
-            // A system with a race in sight shows its base and ships (the approach: the enemy warns the ship
+            // A system with a species in sight shows its base and ships (the approach: the enemy warns the ship
             // off unless there is a treaty; the original shows them on arrival).
-            const int seen = race_in_sight(journey_.to);
+            const int seen = species_in_sight(journey_.to);
             if (seen != 1)
                 greeting_ = arrival_words(journey_.to);
             if (seen >= 2)
                 if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
                     return out_of_drive(stays_after_win(std::move(near)));
-            if (target.race != 1)
+            if (target.species != 1)
                 if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
                     return out_of_drive(std::move(cockpit));
             greeting_.clear();
@@ -788,43 +788,43 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const auto in_file_order = systems_in_file_order(world_);
         for (const auto e : in_file_order) {
             const auto& s = world_.get<star_system_info>(e);
-            w.systems.push_back({s.x, s.y, s.z, s.race});
+            w.systems.push_back({s.x, s.y, s.z, s.species});
         }
         w.position = space_position_;
-        w.lives = [this](int race) {
+        w.lives = [this](int species) {
             for (const auto e : world_.view<star_system_info>()) {
                 const auto& s = world_.get<star_system_info>(e);
-                if (s.race == race && s.trailer[3] == 0)
+                if (s.species == species && s.trailer[3] == 0)
                     return true;
             }
             return false;
         };
-        w.signed_treaty = [this](int race) { return treaty_with(race); };
+        w.signed_treaty = [this](int species) { return treaty_with(species); };
         w.forced = &forced_meeting_;
         const auto met = roll_encounter(w);
-        if (met.race == -1)
+        if (met.species == -1)
             continue;
-        const bool attacks = race_attacks(
-            current_cluster_, met.race,
+        const bool attacks = species_attacks(
+            current_cluster_, met.species,
             [&](int of, unsigned offset) {
-                const auto name = race_field(of, offset);
+                const auto name = species_field(of, offset);
                 return static_cast<int>(vars.count(name) ? vars.at(name) : 0);
             },
             [this] { return static_cast<int>(rng_.next15()); });
-        const int race = met.race, level = met.level;
-        auto announce = [this, race, level]() -> std::unique_ptr<ui::screen> {
+        const int species = met.species, level = met.level;
+        auto announce = [this, species, level]() -> std::unique_ptr<ui::screen> {
             // The ship is pulled out of the drive, the journey ending where it is, and the cockpit says
             // who is attacking.
             journey_.active = false;
-            auto fight = out_of_drive(stays_after_win(make_combat(race, level, false)));
+            auto fight = out_of_drive(stays_after_win(make_combat(species, level, false)));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(fight.get()))
-                cockpit->say(attack_words(race));
+                cockpit->say(attack_words(species));
             return fight;
         };
         if (!attacks) {
-            // A race that does not attack offers the ship the chance to attack it; if the
+            // A species that does not attack offers the ship the chance to attack it; if the
             // moment passes, the journey goes on.
-            auto near = stays_after_win(make_combat(race, level, false));
+            auto near = stays_after_win(make_combat(species, level, false));
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(near.get())) {
                 cockpit->pass_by(travel_words(1), announce, [this] { return fly_on(); });
                 return near;
@@ -834,7 +834,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         }
         if (stages == 1 || k != stages - 1)
             return announce();
-        // (A race that attacks on the last of several legs lets the ship through.)
+        // (A species that attacks on the last of several legs lets the ship through.)
     }
     return nullptr;
 }

@@ -1,4 +1,5 @@
 #include "games/common/combat/ship_stats.h"
+#include "games/common/old_names.h"
 
 #include <charconv>
 #include <nlohmann/json.hpp>
@@ -62,17 +63,20 @@ core::result<stats_book> stats_book::with(std::string_view text) const {
     if (!doc.is_object())
         return refuse("not a JSON object");
     stats_book out = *this;
-    for (const auto& [race, roles] : doc.items()) {
-        const auto r = out.races_.find(race);
-        if (r == out.races_.end() || !roles.is_object())
-            return refuse("no race '" + race + "' with roles");
+    for (const auto& [species, roles] : doc.items()) {
+        const auto r = out.species_list_.find(species);
+        if (r == out.species_list_.end() || !roles.is_object())
+            return refuse("no species '" + species + "' with roles" +
+                          (old_names::renamed(species) != species
+                               ? ": it is now '" + old_names::renamed(species) + "'"
+                               : std::string()));
         for (const auto& [role, fields] : roles.items()) {
             const auto s = r->second.find(role);
             if (s == r->second.end() || !fields.is_object())
-                return refuse("no role '" + role + "' of '" + race + "' with fields");
+                return refuse("no role '" + role + "' of '" + species + "' with fields");
             for (const auto& [name, value] : fields.items())
                 if (!change(s->second, name, value))
-                    return refuse("bad field '" + name + "' of " + race + "." + role);
+                    return refuse("bad field '" + name + "' of " + species + "." + role);
         }
     }
     return out;
@@ -80,12 +84,12 @@ core::result<stats_book> stats_book::with(std::string_view text) const {
 
 const stats_book& stats_book::shipped() {
     static const stats_book book = [] {
-        // The shipped file names every race and role: they are made empty first, then filled as a change is.
+        // The shipped file names every species and role: they are made empty first, then filled as a change is.
         stats_book empty;
         const auto doc = json::parse(shipped_ship_stats("ship_stats"));
-        for (const auto& [race, roles] : doc.items())
+        for (const auto& [species, roles] : doc.items())
             for (const auto& [role, fields] : roles.items())
-                empty.races_[race][role];
+                empty.species_list_[species][role];
         auto filled = empty.with(shipped_ship_stats("ship_stats"));
         if (!filled)
             throw std::logic_error(filled.error().message);
@@ -94,11 +98,11 @@ const stats_book& stats_book::shipped() {
     return book;
 }
 
-const ship_stats& stats_book::at(std::string_view race, std::string_view role) const {
-    if (const auto r = races_.find(race); r != races_.end())
+const ship_stats& stats_book::at(std::string_view species, std::string_view role) const {
+    if (const auto r = species_list_.find(species); r != species_list_.end())
         if (const auto s = r->second.find(role); s != r->second.end())
             return s->second;
-    throw std::logic_error("no ship stats for " + std::string(race) + "." + std::string(role));
+    throw std::logic_error("no ship stats for " + std::string(species) + "." + std::string(role));
 }
 
 } // namespace starspeed::games::combat

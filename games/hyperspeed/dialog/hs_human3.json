@@ -3,33 +3,33 @@
  "bin": "human3.bin",
  "on_start": [
   "colony:visit",
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.20.f0d",
+     "var": "species.20.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.20.f0e",
+     "var": "species.20.f0e",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.20.f0f",
+     "var": "species.20.f0f",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.20.f10",
+     "var": "species.20.f10",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.20.task_0",
+     "var": "species.20.task_0",
      "op": "!=",
      "value": 0
     }
@@ -39,7 +39,7 @@
   {
    "when": [
     {
-     "var": "race.20.task_1",
+     "var": "species.20.task_1",
      "op": "==",
      "value": 0
     }
@@ -52,12 +52,12 @@
  ],
  "derived": {
   "tune": {
-   "of": "race.20.f0d",
+   "of": "species.20.f0d",
    "plus": [
-    "race.20.f0e",
-    "race.20.f0f",
-    "race.20.f10",
-    "race.20.task_0"
+    "species.20.f0e",
+    "species.20.f0f",
+    "species.20.f10",
+    "species.20.task_0"
    ],
    "table": [
     0,
@@ -90,27 +90,27 @@
      "set": 1
     },
     {
-     "var": "race.20.task_1",
+     "var": "species.20.task_1",
      "set": 1
     },
     {
-     "var": "race.20.f0d",
+     "var": "species.20.f0d",
      "set": 0
     },
     {
-     "var": "race.20.f0e",
+     "var": "species.20.f0e",
      "set": 0
     },
     {
-     "var": "race.20.f0f",
+     "var": "species.20.f0f",
      "set": 0
     },
     {
-     "var": "race.20.f10",
+     "var": "species.20.f10",
      "set": 0
     },
     {
-     "var": "race.20.task_0",
+     "var": "species.20.task_0",
      "set": 0
     }
    ]
@@ -133,7 +133,7 @@
      "text": 2,
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "==",
        "value": 0
       }
@@ -144,7 +144,7 @@
      "text": 3,
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "==",
        "value": 0
       }
@@ -155,7 +155,7 @@
      "text": 4,
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "==",
        "value": 0
       }
@@ -166,7 +166,7 @@
      "text": 5,
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "==",
        "value": 0
       }
@@ -177,7 +177,7 @@
      "text": 6,
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "==",
        "value": 0
       }
@@ -269,7 +269,7 @@
      "text": 3,
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "==",
        "value": 0
       }
@@ -280,7 +280,7 @@
      "text": 4,
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "==",
        "value": 0
       }
@@ -291,7 +291,7 @@
      "text": 5,
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "==",
        "value": 0
       }
@@ -302,7 +302,7 @@
      "text": 6,
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "==",
        "value": 0
       }
@@ -316,27 +316,27 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }
@@ -346,7 +346,7 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       }
@@ -399,7 +399,7 @@
      "text": 2,
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "==",
        "value": 0
       }
@@ -410,7 +410,7 @@
      "text": 4,
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "==",
        "value": 0
       }
@@ -421,7 +421,7 @@
      "text": 5,
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "==",
        "value": 0
       }
@@ -432,7 +432,7 @@
      "text": 6,
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "==",
        "value": 0
       }
@@ -446,27 +446,27 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }
@@ -476,7 +476,7 @@
     {
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       }
@@ -544,7 +544,7 @@
      "text": 2,
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "==",
        "value": 0
       }
@@ -555,7 +555,7 @@
      "text": 3,
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "==",
        "value": 0
       }
@@ -566,7 +566,7 @@
      "text": 5,
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "==",
        "value": 0
       }
@@ -577,7 +577,7 @@
      "text": 6,
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "==",
        "value": 0
       }
@@ -591,27 +591,27 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }
@@ -621,7 +621,7 @@
     {
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       }
@@ -688,7 +688,7 @@
      "text": 2,
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "==",
        "value": 0
       }
@@ -699,7 +699,7 @@
      "text": 3,
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "==",
        "value": 0
       }
@@ -710,7 +710,7 @@
      "text": 4,
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "==",
        "value": 0
       }
@@ -721,7 +721,7 @@
      "text": 6,
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "==",
        "value": 0
       }
@@ -735,27 +735,27 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }
@@ -765,7 +765,7 @@
     {
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       }
@@ -819,7 +819,7 @@
      "text": 2,
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "==",
        "value": 0
       }
@@ -830,7 +830,7 @@
      "text": 3,
      "when": [
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "==",
        "value": 0
       }
@@ -841,7 +841,7 @@
      "text": 4,
      "when": [
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "==",
        "value": 0
       }
@@ -852,7 +852,7 @@
      "text": 5,
      "when": [
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "==",
        "value": 0
       }
@@ -866,27 +866,27 @@
     {
      "when": [
       {
-       "var": "race.20.f0d",
+       "var": "species.20.f0d",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0e",
+       "var": "species.20.f0e",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f0f",
+       "var": "species.20.f0f",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.f10",
+       "var": "species.20.f10",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }
@@ -896,7 +896,7 @@
     {
      "when": [
       {
-       "var": "race.20.task_0",
+       "var": "species.20.task_0",
        "op": "!=",
        "value": 0
       }

@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "zor3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.25.standing",
+     "var": "species.25.standing",
      "op": ">=",
      "value": 13
     }
@@ -18,17 +18,17 @@
   {
    "when": [
     {
-     "var": "race.25.standing",
+     "var": "species.25.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "species.25.sacrificed",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.25.f0e",
+     "var": "species.25.f0e",
      "op": "==",
      "value": 0
     }
@@ -38,17 +38,17 @@
   {
    "when": [
     {
-     "var": "race.25.standing",
+     "var": "species.25.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "species.25.sacrificed",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.25.f0e",
+     "var": "species.25.f0e",
      "op": "!=",
      "value": 0
     }
@@ -58,17 +58,17 @@
   {
    "when": [
     {
-     "var": "race.25.standing",
+     "var": "species.25.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "species.25.sacrificed",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.25.f0e",
+     "var": "species.25.f0e",
      "op": "==",
      "value": 0
     }
@@ -78,17 +78,17 @@
   {
    "when": [
     {
-     "var": "race.25.standing",
+     "var": "species.25.standing",
      "op": "<",
      "value": 13
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "species.25.sacrificed",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.25.f0e",
+     "var": "species.25.f0e",
      "op": "!=",
      "value": 0
     }
@@ -380,11 +380,11 @@
      "set": 1
     },
     {
-     "var": "race.25.treaty",
+     "var": "species.25.treaty",
      "set": 1
     },
     {
-     "var": "race.25.sacrificed",
+     "var": "species.25.sacrificed",
      "set": 1
     }
    ],
@@ -513,7 +513,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "species.25.sacrificed",
        "op": "<=",
        "value": 0
       }
@@ -528,7 +528,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "species.25.sacrificed",
        "op": "<=",
        "value": 0
       }
@@ -543,7 +543,7 @@
        "value": 0
       },
       {
-       "var": "race.25.sacrificed",
+       "var": "species.25.sacrificed",
        "op": ">=",
        "value": 1
       }
@@ -688,7 +688,7 @@
     {
      "when": [
       {
-       "var": "race.25.sacrificed",
+       "var": "species.25.sacrificed",
        "op": "<=",
        "value": 0
       }
@@ -793,7 +793,7 @@
     {
      "when": [
       {
-       "var": "zor_talk.named_race",
+       "var": "zor_talk.named_species",
        "op": ">=",
        "value": 0
       }
@@ -805,7 +805,7 @@
     }
    ],
    "actions": [
-    "pick_other_race:0+1+10+20+22+24+25"
+    "pick_other_species:0+1+10+20+22+24+25"
    ]
   },
   "s16_say": {
@@ -1052,14 +1052,14 @@
      "set": 0
     },
     {
-     "var": "race.25.contacts",
+     "var": "species.25.contacts",
      "add": 1
     }
    ]
   }
  ],
- "insert_race": {
-  "15": "zor_talk.named_race"
+ "insert_species": {
+  "15": "zor_talk.named_species"
  },
  "on_end": [
   {

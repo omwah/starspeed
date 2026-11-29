@@ -93,13 +93,13 @@ void combat_screen::fade_enemy_colours() {
 combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.empty ? 0 : assets_.race->number(), timing.rate, timing.ticks, assets_.weapons.get(),
+              assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks, assets_.weapons.get(),
               assets_.hyperspeed}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
     if (assets_.hyperspeed)
-        world_.second_peaceful_race = 20;
+        world_.second_peaceful_species = 20;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;
@@ -165,7 +165,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     if (assets_.approach || assets_.empty)
         world_.phase = 0; // (an empty cockpit has nothing hostile: the drive works in it)
     if (!assets_.empty)
-        assets_.race->spawn_encounter(world_, assets_.level);
+        assets_.species->spawn_encounter(world_, assets_.level);
     if (world_.fade_stretch == 64 && assets_.cloak_palette) {
         assets_.enemy_palette = *assets_.cloak_palette;
         for (int i = 192; i < 256; ++i)
@@ -325,7 +325,7 @@ bool combat_screen::can_pause() const {
            flash_clock_ == 0 && pod_phase_ < 0 && !over_;
 }
 
-// The probe's time is up: a system in reach opens, one with a race answers unless fighting has begun, and
+// The probe's time is up: a system in reach opens, one with a species answers unless fighting has begun, and
 // otherwise what it found is said.
 void combat_screen::probe_arrives() {
     settle_win(); // (a probe that lands as the fight ends finds the world as the win leaves it)
@@ -467,7 +467,7 @@ void combat_screen::frame() {
     senses.player_firing = world_.alarm_frames != 0;
     senses.may_dodge = world_.fired_now;
     world_.enemy_ai = [this, senses](combat::world& w, int i) {
-        assets_.race->think(w, i, senses);
+        assets_.species->think(w, i, senses);
     };
     world_.think_all();
     world_.end_frame();
@@ -520,7 +520,7 @@ void combat_screen::frame() {
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
             hits_ += e.value;
-            if (!assets_.empty && assets_.race->number() == combat::ship_systems::upsetting_race) {
+            if (!assets_.empty && assets_.species->number() == combat::ship_systems::upsetting_species) {
                 ship_.upset(e.value, rng_);
             } else {
                 const int left = ship_.damage(e.value, rng_);
@@ -597,8 +597,8 @@ void combat_screen::move_stars() {
 }
 
 bool combat_screen::is_enemy_ship(const combat::object& o) const {
-    // Ships, fighters and carriers of the enemy race (kinds 3 to 6), not the parts riding on them.
-    return o.category >= 3 && o.category <= 6 && (o.owner & 0x7F) == assets_.race->number();
+    // Ships, fighters and carriers of the enemy species (kinds 3 to 6), not the parts riding on them.
+    return o.category >= 3 && o.category <= 6 && (o.owner & 0x7F) == assets_.species->number();
 }
 
 std::string combat_screen::target_text() const {
@@ -625,10 +625,10 @@ std::string combat_screen::target_text() const {
 
 void combat_screen::choose_next_target() {
     still_target_.reset();
-    const int race = assets_.race ? assets_.race->number() : 0;
-    const bool held = combat::target_held(world_.objects, assets_.hyperspeed, race);
+    const int species = assets_.species ? assets_.species->number() : 0;
+    const bool held = combat::target_held(world_.objects, assets_.hyperspeed, species);
     target_ = combat::next_target(world_.objects, world_.count, target_, assets_.hyperspeed,
-                                  race);
+                                  species);
     if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
@@ -957,7 +957,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             world_.fire_main_gun(ship_.main_gun_damage());
         fire_clock_ = ship_.main_gun_delay();
     }
-    // (Whatever is flown, a shot is a shot at them: a race that will not be fought is asked first.)
+    // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
     if (firing && flown != 0 && world_.weapon_chosen(3) && blaster_clock_ == 0) {
         blaster_clock_ = blaster_delay;
         if (flown == 1) {
@@ -1030,8 +1030,8 @@ void combat_screen::pod_frame() {
 }
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
-    const int race = assets_.empty ? 0 : assets_.race->number();
-    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, assets_.hyperspeed, race), frames_);
+    const int species = assets_.empty ? 0 : assets_.species->number();
+    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, assets_.hyperspeed, species), frames_);
 }
 
 void combat_screen::refresh_lights() {
@@ -1205,7 +1205,7 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
         if (item.how == seen_object::as::shield) {
             if (!assets_.shield_box || !assets_.boxes)
                 continue;
-            for (const auto& box : assets_.boxes->boxes_for(o.model, assets_.race ? assets_.race->number() : 0))
+            for (const auto& box : assets_.boxes->boxes_for(o.model, assets_.species ? assets_.species->number() : 0))
                 renderer_.draw({picture_.data(), screen_w}, box_shape(assets_.shield_box->objects[0], box), item.x,
                                item.z, w16(-item.y), orientation, {});
             continue;

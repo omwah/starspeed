@@ -23,7 +23,7 @@ offset = 0xAB2
 count = 1
 stride = 0xB
 
-# The ship viewer: each race's list of (model, distance) pairs ended by -1, the table of where
+# The ship viewer: each species' list of (model, distance) pairs ended by -1, the table of where
 # the 18 lists start, and the angle the eye looks down at.
 [[blob_table]]
 id = "viewer.ships"
@@ -86,16 +86,16 @@ offset = 0x634
 count = 1
 stride = 0x1B8
 
-# The 17 species, upper-case display names, in the game's race order.
+# The 17 species, upper-case display names, in the game's species order.
 [[string_array]]
-id = "race.name"
+id = "species.name"
 offset = 0x2EA
 count = 17
 
-# Abbreviated species names (five letters at most), in the same race order.
+# Abbreviated species names (five letters at most), in the same species order.
 # The entry in the 15th position reads "First" in the data.
 [[string_array]]
-id = "race.short_name"
+id = "species.short_name"
 offset = 0x794A
 count = 17
 
@@ -165,15 +165,15 @@ count = 1
 stride = 0x6E
 
 # The menus drawn in the cockpit's view: the options menu's title and its five choices, then the
-# practice combat's title and the six races it offers.
+# practice combat's title and the six species it offers.
 [[blob_table]]
 id = "menu.cockpit"
 offset = 0x4962
 count = 1
 stride = 0xB9
 
-# Trade: one 46-byte price row per trading race (race number - 2). Bytes 0..22 are what the
-# race sells each item for (0 = not for sale), bytes 23..45 what it pays for the player's
+# Trade: one 46-byte price row per trading species (species number - 2). Bytes 0..22 are what the
+# species sells each item for (0 = not for sale), bytes 23..45 what it pays for the player's
 # items (0 = not bought). Items: 0..17 ship components, 18 fuel, 19..22 resources.
 [[blob_table]]
 id = "trade.price"
@@ -223,14 +223,14 @@ count = 1
 stride = 514
 
 # The collision boxes of every model (box lists,
-# then a table of pointers to them per model, then one such table per race).
+# then a table of pointers to them per model, then one such table per species).
 [[blob_table]]
 id = "combat.hit_boxes"
 offset = 0x0AEE
 count = 1
 stride = 0x8B2
 
-# The first enemy race's ship statistics and weapon layout (tables, one entry per ship kind).
+# The first enemy species' ship statistics and weapon layout (tables, one entry per ship kind).
 [[blob_table]]
 id = "combat.brood_stats"
 offset = 0x8300
@@ -246,7 +246,7 @@ count = 1
 stride = 0x12
 
 # The lines the approach to a fight puts up (NUL-separated text): the treaty
-# refusal, the refusal of the race that never fights, the warning and the opening of hostilities.
+# refusal, the refusal of the species that never fights, the warning and the opening of hostilities.
 [[blob_table]]
 id = "combat.messages"
 offset = 0x892
@@ -289,18 +289,18 @@ offset = 0x580
 count = 1
 stride = 0x28
 
-# What each enemy race's wreckage can give: eight items (0xFF for none) for each race from the
-# first (race 2), 17 races.
+# What each enemy species' wreckage can give: eight items (0xFF for none) for each species from the
+# first (species 2), 17 species.
 [[blob_table]]
 id = "combat.salvage"
 offset = 0x98A
 count = 1
 stride = 0x88
 
-# The fifth enemy race's ship kinds: for each of five kinds, the category, model, part model, top
+# The fifth enemy species' ship kinds: for each of five kinds, the category, model, part model, top
 # speed, turn rate (high byte), and hull (all words).
 [[blob_table]]
-id = "combat.drone_race_stats"
+id = "combat.drone_species_stats"
 offset = 0x83BE
 count = 1
 stride = 0x3C
@@ -335,7 +335,7 @@ offset = 0x7D36
 count = 13
 stride = 0x1C
 
-# Which races live in which cluster: three bytes for each of the races 2 to 18, indexed by cluster.
+# Which species live in which cluster: three bytes for each of the species 2 to 18, indexed by cluster.
 [[blob_table]]
 id = "ending.presence"
 offset = 0x7C8A
@@ -356,16 +356,16 @@ offset = 0x79D6
 count = 1
 stride = 0x17F
 
-# What a system the Broodmasters settle again is called (NUL-ended), and the byte each race's
-# systems carry in their headers (indexed by race).
+# What a system the Broodmasters settle again is called (NUL-ended), and the byte each species'
+# systems carry in their headers (indexed by species).
 [[blob_table]]
-id = "races.brood_colony"
+id = "species.brood_colony"
 offset = 0x50D2
 count = 1
 stride = 0x18
 
 [[blob_table]]
-id = "races.symbols"
+id = "species.symbols"
 offset = 0x7932
 count = 1
 stride = 8
@@ -423,10 +423,10 @@ offset = 0x63C8
 count = 1
 stride = 0xA
 
-# The names the second cluster's races give the worlds they leave and take (NUL-ended, one after
+# The names the second cluster's species give the worlds they leave and take (NUL-ended, one after
 # the other): an empty world, the Athdalde's husk and homeworld, and the new colonies.
 [[blob_table]]
-id = "races.second_names"
+id = "species.second_names"
 offset = 0x5112
 count = 1
 stride = 0x96
@@ -435,25 +435,25 @@ stride = 0x96
 # Broodmasters' end of the alliance is called, the world the Cicisbeo name, the titles the Dignee
 # take, and the world they name.
 [[blob_table]]
-id = "races.talk_words"
+id = "species.talk_words"
 offset = 0x8126
 count = 1
 stride = 0xB
 
 [[blob_table]]
-id = "races.cicis_words"
+id = "species.cicis_words"
 offset = 0x8165
 count = 1
 stride = 0xE
 
 [[blob_table]]
-id = "races.dignee_titles"
+id = "species.dignee_titles"
 offset = 0x81E6
 count = 1
 stride = 0x2B
 
 [[blob_table]]
-id = "races.dignee_world"
+id = "species.dignee_world"
 offset = 0x821A
 count = 1
 stride = 0x14
@@ -831,7 +831,7 @@ offset = 0x4B5B
 count = 1
 stride = 0x18
 
-# The translator display of the races' conversations (the shared dialog panel): the table of its eleven places
+# The translator display of the species' conversations (the shared dialog panel): the table of its eleven places
 # (seven words each: left, right, top and bottom of the place, the corner of its button, and its number), the
 # corners of the ten buttons, the table that says which layout a count of choices has and the table of where each
 # key takes the pointer from each place (four bytes for a place, ten places for a layout).
@@ -859,7 +859,7 @@ offset = 0x7474
 count = 1
 stride = 0x348
 
-# What a conversation leaves of a system whose race gives it up: its name (NUL-ended) and the byte it marks it with.
+# What a conversation leaves of a system whose species gives it up: its name (NUL-ended) and the byte it marks it with.
 [[blob_table]]
 id = "world.emptied_name"
 offset = 0x5112
@@ -873,7 +873,7 @@ offset = 0x8070
 count = 1
 stride = 0x20
 
-# What some talks trade at, and how one of them draws a race's prices afresh.
+# What some talks trade at, and how one of them draws a species' prices afresh.
 [[blob_table]]
 id = "trade.special.athdal"
 offset = 0x80A8
@@ -904,7 +904,7 @@ offset = 0x7932
 count = 1
 stride = 1
 
-# The first system as a conversation makes it a colony of the seventeenth race: its name (NUL-ended) and its mark.
+# The first system as a conversation makes it a colony of the seventeenth species: its name (NUL-ended) and its mark.
 [[blob_table]]
 id = "world.founded_name"
 offset = 0x5124

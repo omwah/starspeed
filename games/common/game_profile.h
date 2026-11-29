@@ -9,28 +9,28 @@
 namespace starspeed::games {
 
 struct game_profile {
-    const char* dialog_set = "races";   ///< which race-dialog table the game uses
+    const char* dialog_set = "species";   ///< which species-dialog table the game uses
     const char* sound_description = "lightspeed"; ///< which shipped AdLib driver description it uses
     std::uint16_t hit_box_table = 0x888; ///< where the collision boxes' table of box lists is in its block
-    int standings_cap = 18;             ///< how many races a conversation's screen clamps standings for
+    int standings_cap = 18;             ///< how many species a conversation's screen clamps standings for
     bool hyperspeed_combat_rules = false; ///< the fight rules and approach lines of the later game
     bool rotated_status_words = false;  ///< the status page's words are reordered
     bool reads_new_text = true;         ///< the ending's text has a second (new) part
     bool warning_first_refusals = false; ///< the approach's stretch begins at the warning, with a second refusal
     bool own_ending = false;            ///< the ending and status page are the game's own screens
-    bool extra_races = false;           ///< the second set of races is started with the world
+    bool extra_species = false;           ///< the second set of species is started with the world
     bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool arrival_events = false;        ///< arriving at a system can raise events
-    bool contact_makes_colony = true;   ///< a first contact marks the system as holding a colony of its race
+    bool contact_makes_colony = true;   ///< a first contact marks the system as holding a colony of its species
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
-    bool event_driven_races = false;    ///< races act through the events table, not the first cluster's settling
+    bool event_driven_species = false;    ///< species act through the events table, not the first cluster's settling
     const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
     bool signed_colour_steps = false;   ///< the ending's gradients round a falling step toward nothing
     bool flagless_talks = false;        ///< some talks do not set the fight flag
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
     bool own_door_colours = false;      ///< the doors of the bay bring their own colours
     bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
-    bool later_tune_order = false;      ///< races 21 to 26 have their conversation tunes in another order
+    bool later_tune_order = false;      ///< species 21 to 26 have their conversation tunes in another order
     /// The ending's first sound: the four of the scene, the three of the outcomes and the page's follow it.
     int ending_cue = 0x2F;
     /// The cues the ending's tune moves on by, counted from `ending_cue`: at four steps of its scene,
@@ -42,11 +42,11 @@ struct game_profile {
     /// What is heard as a game is started from the first menu, and whether the stars rush past first.
     int menu_departure_cue = 5;
     bool menu_star_rush = true;
-    /// A race's conversation tune.
-    int talk_tune(int race) const {
-        if (later_tune_order && race >= 21 && race <= 26)
-            return race == 26 ? 49 : 29 + race;
-        return 28 + race;
+    /// A species' conversation tune.
+    int talk_tune(int species) const {
+        if (later_tune_order && species >= 21 && species <= 26)
+            return species == 26 ? 49 : 29 + species;
+        return 28 + species;
     }
     int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, heard from the ship and from a craft
     /// The sounds of the arrival at the home base: the bay's, its other turn, the bay's doors as they begin to
@@ -60,12 +60,12 @@ struct game_profile {
             return p;
         if (!id.starts_with("hyperspeed"))
             return std::nullopt;
-        p.dialog_set = "hs_races";
+        p.dialog_set = "hs_species";
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
         p.standings_cap = 30;
         p.hyperspeed_combat_rules = p.rotated_status_words = p.warning_first_refusals = p.own_ending = true;
-        p.extra_races = p.later_clusters = p.arrival_events = p.event_driven_races = p.flagless_talks = true;
+        p.extra_species = p.later_clusters = p.arrival_events = p.event_driven_species = p.flagless_talks = true;
         p.signed_colour_steps = true;
         p.panels_mended_var = "row.9.8";
         p.v3_save_layout = true;

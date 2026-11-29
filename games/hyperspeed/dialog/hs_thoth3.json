@@ -2,18 +2,18 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "thoth3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.22.scout_asked",
+     "var": "species.22.scout_asked",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.22.f0f",
+     "var": "species.22.f0f",
      "op": "!=",
      "value": 0
     }
@@ -23,7 +23,7 @@
   {
    "when": [
     {
-     "var": "race.22.scout_asked",
+     "var": "species.22.scout_asked",
      "op": "!=",
      "value": 0
     }
@@ -116,7 +116,7 @@
     {
      "when": [
       {
-       "var": "race.22.treaty",
+       "var": "species.22.treaty",
        "op": "<=",
        "value": 0
       }
@@ -355,7 +355,7 @@
     {
      "when": [
       {
-       "var": "race.22.treaty",
+       "var": "species.22.treaty",
        "op": "<=",
        "value": 0
       }
@@ -493,7 +493,7 @@
      "target": "s1",
      "effects": [
       {
-       "var": "race.22.treaty",
+       "var": "species.22.treaty",
        "set": 1
       }
      ]
@@ -566,7 +566,7 @@
    "remember": true,
    "on_enter": [
     {
-     "var": "race.22.scout_asked",
+     "var": "species.22.scout_asked",
      "set": 1
     }
    ]
@@ -764,12 +764,12 @@
     {
      "when": [
       {
-       "var": "race.22.standing",
+       "var": "species.22.standing",
        "op": ">=",
        "value": 7
       },
       {
-       "var": "race.22.standing",
+       "var": "species.22.standing",
        "op": "<",
        "value": 128
       }
@@ -797,7 +797,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.22.contacts",
+     "var": "species.22.contacts",
      "add": 1
     }
    ]
@@ -805,23 +805,23 @@
   {
    "when": [
     {
-     "var": "race.22.scout_asked",
+     "var": "species.22.scout_asked",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.22.f0f",
+     "var": "species.22.f0f",
      "op": "!=",
      "value": 0
     }
    ],
    "effects": [
     {
-     "var": "race.22.scout_asked",
+     "var": "species.22.scout_asked",
      "set": 0
     },
     {
-     "var": "race.22.f0f",
+     "var": "species.22.f0f",
      "set": 0
     }
    ]

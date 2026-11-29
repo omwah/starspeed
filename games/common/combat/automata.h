@@ -1,21 +1,21 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 
 namespace starspeed::games::combat {
 
-/// Enemy race 10 (the Automata): five kinds of machine. The smallest is a drone that dives
+/// Enemy species 10 (the Automata): five kinds of machine. The smallest is a drone that dives
 /// and fires bolts; the larger kinds (two of them lumbering gunboats, a heavy ship and a carrier)
 /// carry parts that cannot be hurt but spin, and fire guided missiles alternately from either
 /// side. The carrier launches drones, no more than two at once. Their numbers are in a table of
 /// the game's data, one entry for each kind.
-class automata final : public enemy_race {
+class automata final : public enemy_species {
 public:
-    static constexpr int race = 10;
+    static constexpr int species = 10;
     static constexpr int kinds = 5;
-    int number() const override { return race; }
+    int number() const override { return species; }
 
-    /// `stats` is the race's block of tables, as the manifest locates it in the program.
+    /// `stats` is the species' block of tables, as the manifest locates it in the program.
     explicit automata(core::byte_view stats);
 
     void spawn_encounter(world& w, int level, int stage = 0) const override;

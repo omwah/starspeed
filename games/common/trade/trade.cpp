@@ -85,12 +85,12 @@ int session::available(int item) const {
     return std::max(0, player_.count(item) - offered_units(item));
 }
 
-bool session::race_buys(int item) const {
+bool session::species_buys(int item) const {
     return item >= 0 && item < item_count && item != fuel_item &&
            prices_.buys[static_cast<std::size_t>(item)] != 0;
 }
 
-bool session::race_sells(int item) const {
+bool session::species_sells(int item) const {
     if (item < 0 || item >= item_count || prices_.sells[static_cast<std::size_t>(item)] == 0)
         return false;
     if (item == fuel_item) {
@@ -103,7 +103,7 @@ bool session::race_sells(int item) const {
 status session::offer(int item) {
     if (item < 0 || item >= item_count || item == fuel_item)
         return status::invalid_item;
-    if (!race_buys(item))
+    if (!species_buys(item))
         return status::not_traded;
     if (available(item) <= 0)
         return status::none_left;
@@ -122,9 +122,9 @@ status session::request(int item) {
     if (item == fuel_item) {
         if (prices_.sells[static_cast<std::size_t>(item)] == 0)
             return status::not_traded;
-        if (!race_sells(item))
+        if (!species_sells(item))
             return status::fuel_unavailable;
-    } else if (!race_sells(item)) {
+    } else if (!species_sells(item)) {
         return status::not_traded;
     }
     const category c = category_of(item);

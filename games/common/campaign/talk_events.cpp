@@ -4,7 +4,7 @@
 namespace starspeed::games::common {
 
 void found_system(star_system_info& first, const founded_system& what) {
-    first.race = 0x11;
+    first.species = 0x11;
     first.name = what.name;
     first.header_fields[2] = what.header_byte;
     first.trailer[5] = 1; // a colony
@@ -13,7 +13,7 @@ void found_system(star_system_info& first, const founded_system& what) {
 }
 
 void found_base(star_system_info& first, const founded_system& what) {
-    first.race = 7;
+    first.species = 7;
     first.name = what.name;
     first.header_fields[2] = what.header_byte;
     first.trailer[5] = 2; // a base
@@ -21,8 +21,8 @@ void found_base(star_system_info& first, const founded_system& what) {
     first.trailer[3] = 0;
 }
 
-void settle_colony(star_system_info& system, int race, const founded_system& what) {
-    system.race = static_cast<std::uint8_t>(race);
+void settle_colony(star_system_info& system, int species, const founded_system& what) {
+    system.species = static_cast<std::uint8_t>(species);
     system.name = what.name;
     system.header_fields[2] = what.header_byte;
     system.trailer[5] = 1; // a colony
@@ -30,17 +30,17 @@ void settle_colony(star_system_info& system, int race, const founded_system& wha
     system.trailer[3] = 0;
 }
 
-void give_up_systems(entt::registry& world, int race, const emptied_system& left) {
+void give_up_systems(entt::registry& world, int species, const emptied_system& left) {
     for (const auto e : world.view<star_system_info>()) {
         auto& info = world.get<star_system_info>(e);
-        if (info.race != race)
+        if (info.species != species)
             continue;
         abandon_system(info, left);
     }
 }
 
 void abandon_system(star_system_info& system, const emptied_system& left) {
-    system.race = 0;
+    system.species = 0;
     system.trailer[5] = 0xFF; // no longer a home or a colony
     system.kind = 0xFF;
     system.trailer[3] = 1;    // taken

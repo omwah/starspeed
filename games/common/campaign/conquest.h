@@ -7,8 +7,8 @@
 namespace starspeed::games::common {
 
 /// Whether winning a fight of this kind (0 and 1 are the fights against a base, the others a
-/// fleet in space) with this race takes the system: the Balathide's is no base.
-constexpr bool fight_takes_system(int level, int race) { return level < 2 && race != 11; }
+/// fleet in space) with this species takes the system: the Balathide's is no base.
+constexpr bool fight_takes_system(int level, int species) { return level < 2 && species != 11; }
 
 /// What it does to the system record: the flag set, no longer a home or colony, the state byte
 /// cleared, and the name becomes `former` and the old name (without a leading `neu`).

@@ -88,14 +88,14 @@ bytes before the C runtime's copyright banner.
 ## Clusters (`CLUST1.BIN`, ..., `engine/formats/original/cluster.h`)
 
 `count:u16`, then three tables of `count` records each: the systems (50
-bytes: `x y z` as `i16`, the race, the name, six trailer bytes), the
+bytes: `x y z` as `i16`, the species, the name, six trailer bytes), the
 per-system game state (36 bytes, kept in saved games) and the eleven resource
 deposits (`0xFF` none; low nibble the type, `+0x10` once mined). The file is
 exactly `2 + count * 97` bytes. Lightspeed has two clusters, Hyperspeed four.
 
 ## Dialogue (`.BIN`, `engine/formats/original/dialog_bin.h`)
 
-A race's dialogue file (`FEL1.BIN`, ...): `count:u16`, `count` nodes of
+A species' dialogue file (`FEL1.BIN`, ...): `count:u16`, `count` nodes of
 eleven words (six option texts on the left, two buttons on the right, the
 prose, and how many of each are used), then `pool_size:u16` and the pool of
 NUL-terminated texts the nodes point into. Line breaks are carriage returns

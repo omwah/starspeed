@@ -13,8 +13,8 @@
 namespace starspeed::games::screens {
 
 /// Whether the sight shows its box: what lies in it is nearer than the guns reach. (Before the later game's
-/// race 19 the box never shows.)
-bool sight_shows_box(int gap, int range, bool hyperspeed, int race);
+/// species 19 the box never shows.)
+bool sight_shows_box(int gap, int range, bool hyperspeed, int species);
 
 /// The sight about (mx, my): four ticks, or with the box shown, the box on every other frame.
 void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box, int frames);

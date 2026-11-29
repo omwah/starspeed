@@ -1,20 +1,20 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 namespace starspeed::games::combat {
 
-/// Enemy race 9 (the Athdal): one kind of ship that sweeps at the player, circling off to
+/// Enemy species 9 (the Athdal): one kind of ship that sweeps at the player, circling off to
 /// one side when close, and fires a fan of three homing missiles at the player or, if something of
 /// another side is nearer, at that. A ship hurt past its hull runs from the fight (from level 2).
-class athdal final : public enemy_race {
+class athdal final : public enemy_species {
 public:
-    static constexpr int race = 9;
-    /// The stats the race's ship is built with: those `book` names for it.
+    static constexpr int species = 9;
+    /// The stats the species' ship is built with: those `book` names for it.
     static ship_stats standard_stats(const stats_book& book = stats_book::shipped()) { return book.at("athdal", "ship"); }
     explicit athdal(const ship_stats& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

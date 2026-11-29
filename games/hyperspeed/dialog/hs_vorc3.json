@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "vorc3.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -73,7 +73,7 @@
   {
    "when": [
     {
-     "var": "race.12.opposed",
+     "var": "species.12.opposed",
      "op": ">=",
      "value": 1
     }
@@ -83,17 +83,17 @@
   {
    "when": [
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": ">",
      "value": 17
     },
     {
-     "var": "race.12.standing",
+     "var": "species.12.standing",
      "op": "<",
      "value": 128
     },
     {
-     "var": "race.24.f0d",
+     "var": "species.24.f0d",
      "op": "!=",
      "value": 0
     }
@@ -103,7 +103,7 @@
   {
    "when": [
     {
-     "var": "race.12.treaty",
+     "var": "species.12.treaty",
      "op": "!=",
      "value": 0
     }
@@ -113,7 +113,7 @@
   {
    "when": [
     {
-     "var": "race.12.f0d",
+     "var": "species.12.f0d",
      "op": "!=",
      "value": 0
     }
@@ -1846,7 +1846,7 @@
   {
    "when": [
     {
-     "var": "race.24.f0d",
+     "var": "species.24.f0d",
      "op": "!=",
      "value": 0
     }

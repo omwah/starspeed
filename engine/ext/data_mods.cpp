@@ -10,7 +10,8 @@
 namespace starspeed::ext {
 
 core::result<data_mods> mount_data_mods(vfs::vfs& files, const std::filesystem::path& mods_dir,
-                                        const std::optional<std::vector<std::string>>& enabled) {
+                                        const std::optional<std::vector<std::string>>& enabled,
+                                        std::span<const std::pair<std::string_view, std::string_view>> renamed) {
     namespace fs = std::filesystem;
     data_mods out;
     std::error_code ec;
@@ -58,6 +59,10 @@ core::result<data_mods> mount_data_mods(vfs::vfs& files, const std::filesystem::
             auto source = vfs::directory_source::open(where[i]);
             if (!source)
                 return std::unexpected(source.error());
+            for (const auto& [old, now] : renamed)
+                if ((*source)->exists(std::string(old)))
+                    return core::fail(core::errc::bad_format, "mod '" + m.id + "': " + std::string(old) +
+                                                                  " has been renamed to " + std::string(now));
             files.mount("mod:" + m.id, std::move(*source));
             out.mounted.push_back(m.id);
         }

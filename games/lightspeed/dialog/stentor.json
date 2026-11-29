@@ -1,8 +1,8 @@
 {
- "_comment": "The Stentor conversation, transcribed from the original's race overlay. Structure only: nodes are numbers in STENTOR1.BIN, whose texts come from the player's own copy. The 'gift' actions stand for effects not decoded yet.",
+ "_comment": "The Stentor conversation, transcribed from the original's species overlay. Structure only: nodes are numbers in STENTOR1.BIN, whose texts come from the player's own copy. The 'gift' actions stand for effects not decoded yet.",
  "bin": "stentor1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -257,7 +257,7 @@
      "set": 1
     },
     {
-     "var": "race.23.standing",
+     "var": "species.23.standing",
      "set": 1
     }
    ],
@@ -307,39 +307,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -348,7 +348,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -356,7 +356,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -365,7 +365,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -390,7 +390,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -443,39 +443,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -484,7 +484,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -492,7 +492,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -501,7 +501,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -526,7 +526,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -579,39 +579,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -620,7 +620,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -628,7 +628,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -637,7 +637,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -662,7 +662,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -715,39 +715,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -756,7 +756,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -764,7 +764,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -773,7 +773,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -798,7 +798,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -851,39 +851,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -892,7 +892,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -900,7 +900,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -909,7 +909,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -934,7 +934,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -987,39 +987,39 @@
      "target": "hub1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
-       "var": "race.24.f14",
+       "var": "species.24.f14",
        "set": 1
       },
       {
-       "var": "race.26.f0c",
+       "var": "species.26.f0c",
        "set": 1
       },
       {
-       "var": "race.28.fights_2",
+       "var": "species.28.fights_2",
        "set": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "set": 1
       },
       {
-       "var": "race.23.f11",
+       "var": "species.23.f11",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.25.f09",
+       "var": "species.25.f09",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.27.standing",
+       "var": "species.27.standing",
        "copy": "emptied_mark.2"
       },
       {
-       "var": "race.28.f16",
+       "var": "species.28.f16",
        "copy": "emptied_mark.2"
       }
      ]
@@ -1028,7 +1028,7 @@
      "target": "hub2",
      "effects": [
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       },
       {
@@ -1036,7 +1036,7 @@
        "set": 1
       },
       {
-       "var": "race.30.f0e",
+       "var": "species.30.f0e",
        "copy": "emptied_mark.3"
       }
      ]
@@ -1045,7 +1045,7 @@
      "target": "hub3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1070,7 +1070,7 @@
      "target": "hub4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1120,7 +1120,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.7.contacts",
+     "var": "species.7.contacts",
      "add": 1
     }
    ]

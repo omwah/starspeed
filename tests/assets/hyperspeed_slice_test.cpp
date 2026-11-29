@@ -306,16 +306,16 @@ TEST(hyperspeed_slice, every_alien_can_be_fought_at_every_level) {
     files.mount("game", std::move(*src));
     auto game = games::hyperspeed::hyperspeed_game::load(files);
     ASSERT_TRUE(game);
-    for (int race = 2; race <= 30; ++race)
+    for (int species = 2; species <= 30; ++species)
         for (int level = 0; level < 4; ++level) {
             games::session session(game.value()->font(), games::ui::default_bindings());
-            auto fight = game.value()->engine()->make_combat(race, level);
-            ASSERT_NE(fight, nullptr) << "race " << race << " level " << level;
+            auto fight = game.value()->engine()->make_combat(species, level);
+            ASSERT_NE(fight, nullptr) << "species " << species << " level " << level;
             session.screens().push(std::move(fight));
             for (int i = 0; i < 300; ++i)
                 session.tick();
             if (level == 1)
-                shot(session, ("hs_fight_" + std::to_string(race)).c_str());
+                shot(session, ("hs_fight_" + std::to_string(species)).c_str());
         }
 }
 
@@ -478,7 +478,7 @@ TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
     for (int i = 0; i < 100; ++i)
         session.tick();
     auto& world = game.value()->engine()->world();
-    // Every race gone, treaties with five, two colonies, some of each resource, a circuit, a trade
+    // Every species gone, treaties with five, two colonies, some of each resource, a circuit, a trade
     // permit and the trajans, one mining pod and a score of 5,000.
     for (const auto e : world.view<games::star_system_info>())
         world.get<games::star_system_info>(e).trailer[3] = 1;
@@ -675,7 +675,7 @@ TEST(hyperspeed_slice, a_saved_game_tells_its_goal_and_names) {
         const auto about = nlohmann::json::parse(in).at("about");
         EXPECT_EQ(about.at("resource_goal"), goals[cluster - 1]) << "cluster " << cluster;
         EXPECT_EQ(about.at("item_names").size(), 23u);
-        EXPECT_EQ(about.at("race_names").size(), 29u);
+        EXPECT_EQ(about.at("species_names").size(), 29u);
     }
 }
 
@@ -715,7 +715,7 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     EXPECT_TRUE(starspeed::testing::is_words(page.prompt, {28, 0xF539791C0E639927ull})) << page.prompt;
 }
 
-TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems_page) {
+TEST(hyperspeed_slice, a_species_of_the_first_cluster_is_talked_to_from_its_systems_page) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
@@ -733,7 +733,7 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     ASSERT_NE(chart, nullptr);
     entt::entity cicis = entt::null;
     for (const auto e : engine.world().view<games::star_system_info>())
-        if (engine.world().get<games::star_system_info>(e).race == 3)
+        if (engine.world().get<games::star_system_info>(e).species == 3)
             cicis = e;
     ASSERT_TRUE(cicis != entt::null);
     ASSERT_TRUE(chart->select(cicis));
@@ -747,7 +747,7 @@ TEST(hyperspeed_slice, a_race_of_the_first_cluster_is_talked_to_from_its_systems
     EXPECT_NE(dynamic_cast<games::screens::conversation_screen*>(session.screens().top()), nullptr);
 }
 
-// The races that can be talked to in each cluster, as in the original; the fourth cluster's Lutin say what the
+// The species that can be talked to in each cluster, as in the original; the fourth cluster's Lutin say what the
 // first's do, from the same file.
 TEST(hyperspeed_slice, every_cluster_has_the_talks_of_the_original) {
     const auto dir = hyperspeed_dir();
@@ -762,15 +762,15 @@ TEST(hyperspeed_slice, every_cluster_has_the_talks_of_the_original) {
         {2, {2, 3, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18}},
         {3, {4, 7, 9, 10, 11, 12, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25}},
         {4, {2, 5, 6, 8, 10, 11, 14, 17, 22, 23, 24, 25, 26, 27, 28, 29, 30}}};
-    for (const auto& [cluster, races] : talkers) {
+    for (const auto& [cluster, species_list] : talkers) {
         auto game = games::hyperspeed::hyperspeed_game::load(files);
         ASSERT_TRUE(game) << game.error().message;
         auto* engine = game.value()->engine();
         ASSERT_NE(engine, nullptr);
         (void)engine->begin_new_game(cluster);
-        for (int race = 2; race <= 30; ++race) {
-            const bool talks = std::find(races.begin(), races.end(), race) != races.end();
-            EXPECT_EQ(engine->meet(race, 1) != nullptr, talks) << "cluster " << cluster << " race " << race;
+        for (int species = 2; species <= 30; ++species) {
+            const bool talks = std::find(species_list.begin(), species_list.end(), species) != species_list.end();
+            EXPECT_EQ(engine->meet(species, 1) != nullptr, talks) << "cluster " << cluster << " species " << species;
         }
     }
 }
@@ -821,32 +821,32 @@ std::string record_name(unsigned offset) {
 }
 } // namespace
 
-TEST(hyperspeed_slice, the_races_take_stock_of_the_expedition_when_a_conversation_opens) {
-    using games::hyperspeed::hyperspeed_race_events;
+TEST(hyperspeed_slice, the_species_take_stock_of_the_expedition_when_a_conversation_opens) {
+    using games::hyperspeed::hyperspeed_species_events;
     std::map<std::string, std::int64_t> v;
-    hyperspeed_race_events(v);
+    hyperspeed_species_events(v);
     EXPECT_EQ(v["expedition_stage"], 0);
     EXPECT_EQ(v[record_name(0x1)], 1); // a standing is kept between 1 and 24
-    // A race already allied is the first stage; talking to the second and third races, the fifth.
+    // A species already allied is the first stage; talking to the second and third species, the fifth.
     v[record_name(0x25)] = 1;
-    hyperspeed_race_events(v);
+    hyperspeed_species_events(v);
     EXPECT_EQ(v["conversation_stage"], 1);
     v[record_name(0x25)] = 0;
     v[record_name(0x5c)] = 1;
-    hyperspeed_race_events(v);
+    hyperspeed_species_events(v);
     EXPECT_EQ(v["conversation_stage"], 5);
     EXPECT_EQ(v["fel_contact_stage"], 0);
     // The one-time events in the table are used up: they raise a standing once and are cleared.
     v[record_name(0x349)] = 1;
-    hyperspeed_race_events(v);
+    hyperspeed_species_events(v);
     EXPECT_EQ(v[record_name(0x1)], 7);
     EXPECT_EQ(v[record_name(0x349)], 0);
-    hyperspeed_race_events(v);
+    hyperspeed_species_events(v);
     EXPECT_EQ(v[record_name(0x1)], 7);
 }
 
 // The terrain kinds the original has no picture for (17 and 18 name empty slots of its table, 20 to
-// 22 point past it at the races' names) abort the original's talk; the port draws a plain
+// 22 point past it at the species' names) abort the original's talk; the port draws a plain
 // conversation instead, and the kinds with a picture (1 to 16 and 19) draw the translator.
 TEST(hyperspeed_slice, a_talk_on_ground_with_no_picture_is_plain_and_one_with_a_picture_is_the_translator) {
     const auto dir = hyperspeed_dir();
@@ -944,7 +944,7 @@ TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleport
         auto& world = engine->world();
         entt::entity theirs = entt::null;
         for (const auto e : world.view<games::star_system_info>())
-            if (world.get<games::star_system_info>(e).race >= 2 && world.get<games::star_system_info>(e).trailer[3] == 0)
+            if (world.get<games::star_system_info>(e).species >= 2 && world.get<games::star_system_info>(e).trailer[3] == 0)
                 theirs = e;
         ASSERT_TRUE(theirs != entt::null);
         games::session session(game.value()->font(), games::ui::default_bindings());
@@ -994,9 +994,9 @@ TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {
     session.screens().push((*game)->make_options_menu());
     std::set<int> everyone;
     for (int cluster = 1; cluster <= 4; ++cluster) {
-        const auto races = engine.cluster_races(cluster);
-        ASSERT_FALSE(races.empty()) << cluster;
-        everyone.insert(races.begin(), races.end());
+        const auto species_list = engine.cluster_species(cluster);
+        ASSERT_FALSE(species_list.empty()) << cluster;
+        everyone.insert(species_list.begin(), species_list.end());
         auto made = engine.make_cluster_ship_view(cluster);
         ASSERT_NE(made, nullptr);
         auto* view = dynamic_cast<games::screens::ship_view_screen*>(made.get());
@@ -1004,20 +1004,20 @@ TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {
         std::set<int> seen;
         for (int i = 0; i < 200 && session.screens().size() == 2; ++i) {
             session.tick();
-            seen.insert(static_cast<int>(view->race()) + 1);
+            seen.insert(static_cast<int>(view->species()) + 1);
             for (int k = 0; k < 400; ++k)
                 session.tick();
-            shot(session, "view_" + std::to_string(view->race() + 1) + "_" + std::to_string(view->showing().model));
+            shot(session, "view_" + std::to_string(view->species() + 1) + "_" + std::to_string(view->showing().model));
             session.tap("key:space");
         }
-        std::set<int> wanted(races.begin(), races.end());
+        std::set<int> wanted(species_list.begin(), species_list.end());
         wanted.insert(1);
         EXPECT_EQ(seen, wanted) << cluster;
     }
     EXPECT_EQ(everyone.size(), 29u);
 }
 
-TEST(hyperspeed_slice, every_races_ships_can_be_hit) {
+TEST(hyperspeed_slice, every_species_ships_can_be_hit) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
@@ -1030,8 +1030,8 @@ TEST(hyperspeed_slice, every_races_ships_can_be_hit) {
     const auto* boxes = game.value()->engine()->hit_boxes();
     ASSERT_NE(boxes, nullptr);
     // (The Archzeveult is one craft, the fourth model of its file.)
-    for (int race = 2; race <= 30; ++race)
-        EXPECT_FALSE(boxes->boxes_for(race == 30 ? 0x103 : 0x100, race).empty()) << "race " << race;
+    for (int species = 2; species <= 30; ++species)
+        EXPECT_FALSE(boxes->boxes_for(species == 30 ? 0x103 : 0x100, species).empty()) << "species " << species;
 }
 
 TEST(hyperspeed_slice, the_pages_in_the_cockpits_frame_read_as_the_cockpit_does) {

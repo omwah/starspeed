@@ -1,26 +1,26 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 18 (the Vort): small fighters that dive at the player, break away to
+/// Enemy species 18 (the Vort): small fighters that dive at the player, break away to
 /// one side and shoot bolts at anything of another side that comes close, and slow gunships that
 /// stop in front of the player and fire heavy unguided missiles.
-class vort final : public enemy_race {
+class vort final : public enemy_species {
 public:
-    static constexpr int race = 18;
+    static constexpr int species = 18;
     enum role { fighter, gunship, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("vort", "fighter"), book.at("vort", "gunship")}};
     }
     explicit vort(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

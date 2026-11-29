@@ -33,8 +33,8 @@ mod's and the game's. A file is replaced by giving the same path.
 |---|---|
 | `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
 | `mt32.json` | the same for the MT-32 driver. It must match the player's `RSOUND.LT`. Start from `games/<game>/mt32.json`. |
-| `ship_stats.json` | the races' ships: for each race and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three races (the first, the drones and the Trajan) take theirs from the player's data files |
-| `dialog/<name>.json` | a race's conversation graph (`dialog/races.json` lists Lightspeed's, `dialog/hs_races.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
+| `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
+| `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 
 Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
@@ -54,7 +54,14 @@ launcher).
 How the fights read the keys, mouse and gamepad is a replaceable layer, chosen by name with `[controls] flight` or
 `--flight-controls`. A new layer is code: see [flight](../subsystems/flight.md#control-layers).
 
+## Old names
+
+The word for the games' peoples is "species". A mod written with the earlier names is not loaded: the program names
+the mod's file or graph, the old name and the new one. Rename `dialog/races.json` and `dialog/hs_races.json` to
+`species.json` and `hs_species.json`, the world variables `race.<n>.<field>` to `species.<n>.<field>` (and the other
+names holding the word, such as `insert_race`), and `second_race` in `ship_stats.json` to `second_species`.
+
 ## What a mod cannot change
 
-The rules themselves (what a race does in a fight, what an event does to the world) are code. The import manifests
+The rules themselves (what a species does in a fight, what an event does to the world) are code. The import manifests
 and the names of the world's variables are compiled into the program and are not read from a mod.

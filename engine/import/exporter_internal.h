@@ -55,7 +55,7 @@ struct exporter {
     void put_toml(const std::string& path, const toml::table& t, std::string_view comment = {});
     void skip(const std::string& file, const std::string& why);
 
-    /// A `.BIN` file: a cluster, a list of texts or a race's dialogue, told apart by its layout.
+    /// A `.BIN` file: a cluster, a list of texts or a species' dialogue, told apart by its layout.
     void data_file(const std::string& file, core::byte_view data);
     /// Reads `palettes` from the game's catalogs, for the models' colours.
     void load_palettes();

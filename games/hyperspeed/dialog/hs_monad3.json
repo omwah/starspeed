@@ -2,14 +2,14 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "monad3.bin",
  "on_start": [
-  "race_events",
+  "species_events",
   "mark_score"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -34,7 +34,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -59,7 +59,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -79,7 +79,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -94,7 +94,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": ">=",
      "value": 1
     }
@@ -653,7 +653,7 @@
      "target": "s7",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -662,7 +662,7 @@
      "target": "$end",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -671,7 +671,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -680,7 +680,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -689,7 +689,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -698,7 +698,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -707,7 +707,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -716,7 +716,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -725,7 +725,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -734,7 +734,7 @@
      "target": "s5",
      "effects": [
       {
-       "var": "race.16.blessed",
+       "var": "species.16.blessed",
        "set": 1
       }
      ]
@@ -7161,7 +7161,7 @@
        "value": 0
       },
       {
-       "var": "race.24.f0d",
+       "var": "species.24.f0d",
        "op": "<=",
        "value": 0
       }
@@ -7176,7 +7176,7 @@
        "value": 0
       },
       {
-       "var": "race.24.f0d",
+       "var": "species.24.f0d",
        "op": "<=",
        "value": 0
       }
@@ -7191,7 +7191,7 @@
        "value": 0
       },
       {
-       "var": "race.24.f0d",
+       "var": "species.24.f0d",
        "op": ">=",
        "value": 1
       }
@@ -7219,7 +7219,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -7253,7 +7253,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -7287,7 +7287,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -7312,7 +7312,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": "<",
      "value": 1
     },
@@ -7332,7 +7332,7 @@
   {
    "when": [
     {
-     "var": "race.16.blessed",
+     "var": "species.16.blessed",
      "op": ">=",
      "value": 1
     }
@@ -7348,7 +7348,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.16.contacts",
+     "var": "species.16.contacts",
      "add": 1
     }
    ]

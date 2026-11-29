@@ -1,26 +1,26 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 
 #include <array>
 
 namespace starspeed::games::combat {
 
-/// Enemy race 22 (Hyperspeed's Thoth): a turning carrier and a slow cruiser, each with a part that
+/// Enemy species 22 (Hyperspeed's Thoth): a turning carrier and a slow cruiser, each with a part that
 /// keeps one of its lights going; the cruiser sends out up to four fighters, which fight with a
 /// bolt gun and, once the fight is running, make for the cruiser again.
-class thoth final : public enemy_race {
+class thoth final : public enemy_species {
 public:
-    static constexpr int race = 22;
+    static constexpr int species = 22;
     enum role { carrier_ship, cruiser_ship, fighter_ship, roles };
     using stats_set = std::array<ship_stats, roles>;
-    /// The stats the race is built with: those `book` names for its roles.
+    /// The stats the species is built with: those `book` names for its roles.
     static stats_set standard_stats(const stats_book& book = stats_book::shipped()) {
         return {{book.at("thoth", "carrier"), book.at("thoth", "cruiser"), book.at("thoth", "fighter")}};
     }
     explicit thoth(const stats_set& stats = standard_stats()) : stats_(stats) {}
-    int number() const override { return race; }
+    int number() const override { return species; }
     void spawn_encounter(world& w, int level, int stage = 0) const override;
     void think(world& w, int index, const senses& s) const override;
 

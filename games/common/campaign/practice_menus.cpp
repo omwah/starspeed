@@ -10,9 +10,9 @@ namespace {
 
 constexpr std::size_t aliens_a_page = 6; ///< and below them the line that turns to the next page
 
-/// The ships of the races the viewer's data has no list for: which of each race's models are its ships.
+/// The ships of the species the viewer's data has no list for: which of each species' models are its ships.
 struct more_ships {
-    int race;
+    int species;
     std::array<int, 4> models; ///< -1 ends them
 };
 constexpr more_ships unlisted[] = {
@@ -23,15 +23,15 @@ constexpr more_ships unlisted[] = {
 
 } // namespace
 
-std::vector<int> campaign::cluster_races(int cluster) const {
-    std::vector<int> races;
-    // (A row for each race from the second on: a byte for no cluster, then one for each cluster.)
+std::vector<int> campaign::cluster_species(int cluster) const {
+    std::vector<int> species_list;
+    // (A row for each species from the second on: a byte for no cluster, then one for each cluster.)
     const std::size_t row = profile_.later_clusters ? 5 : 3;
     const auto at = static_cast<std::size_t>(cluster);
     for (std::size_t r = 0; cluster > 0 && at < row && r * row + at < ending_presence_.size(); ++r)
         if (ending_presence_[r * row + at] != 0)
-            races.push_back(static_cast<int>(r) + 2);
-    return races;
+            species_list.push_back(static_cast<int>(r) + 2);
+    return species_list;
 }
 
 std::unique_ptr<ui::screen> campaign::make_cluster_menu(
@@ -41,7 +41,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_menu(
         return nullptr;
     std::vector<screens::cockpit_menu_screen::item> items;
     for (const auto& choice : cluster_choices_)
-        items.push_back({choice.name, !cluster_races(choice.number).empty()});
+        items.push_back({choice.name, !cluster_species(choice.number).empty()});
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), "Select Cluster", std::move(items),
         [this, then = std::move(then)](std::size_t i) -> ui::screen_action {
@@ -58,17 +58,17 @@ std::unique_ptr<ui::screen> campaign::make_practice_clusters() {
 
 std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size_t page) {
     screens::cockpit_menu_screen::assets a;
-    const auto races = cluster_races(cluster);
-    if (!menu_assets(a) || races.empty())
+    const auto species_list = cluster_species(cluster);
+    if (!menu_assets(a) || species_list.empty())
         return nullptr;
     // Seven fit; more than that are shown six at a time.
-    const bool paged = races.size() > aliens_a_page + 1;
-    const std::size_t pages = paged ? (races.size() + aliens_a_page - 1) / aliens_a_page : 1;
+    const bool paged = species_list.size() > aliens_a_page + 1;
+    const std::size_t pages = paged ? (species_list.size() + aliens_a_page - 1) / aliens_a_page : 1;
     const std::size_t first = paged ? page * aliens_a_page : 0;
-    const std::size_t shown = paged ? std::min(aliens_a_page, races.size() - first) : races.size();
+    const std::size_t shown = paged ? std::min(aliens_a_page, species_list.size() - first) : species_list.size();
     std::vector<screens::cockpit_menu_screen::item> items;
     for (std::size_t i = first; i < first + shown; ++i)
-        items.push_back({screens::race_name(strings_, races[i]), true});
+        items.push_back({screens::species_name(strings_, species_list[i]), true});
     if (paged)
         items.push_back({"More aliens", true});
     std::string title = "Select Alien";
@@ -77,13 +77,13 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
     auto menu = std::make_unique<screens::cockpit_menu_screen>(
         std::move(a), std::move(title), std::move(items),
-        [this, self, races, cluster, page, pages, first, shown](std::size_t i) -> ui::screen_action {
+        [this, self, species_list, cluster, page, pages, first, shown](std::size_t i) -> ui::screen_action {
             if (i == shown) {
                 auto next = make_cluster_aliens(cluster, (page + 1) % pages);
                 return next ? ui::screen_action::replace(std::move(next)) : ui::screen_action::none();
             }
             // (Left, the fight comes back to this list.)
-            auto fight = make_practice(races[first + i]);
+            auto fight = make_practice(species_list[first + i]);
             return fight ? (*self)->leave_for(ui::screen_action::push(std::move(fight)))
                          : ui::screen_action::none();
         }, rng_);
@@ -103,12 +103,12 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
     screens::ship_view_screen::parade p;
     if (!ship_parade(p))
         return nullptr;
-    // The ships of the races the original's lists leave out are shown in the colours a fight draws them in: below
+    // The ships of the species the original's lists leave out are shown in the colours a fight draws them in: below
     // the fleet's own, the cockpit's.
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (cockpit_ && cockpit_->pal)
-        p.load = [listed = viewer_races_.size(), load = p.load, cockpit = cockpit_,
+        p.load = [listed = viewer_species_.size(), load = p.load, cockpit = cockpit_,
                   blink = blink_tables_](std::size_t at) {
             auto fleet = load(at);
             if (fleet && at >= listed) {
@@ -119,13 +119,13 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
             return fleet;
         };
     p.only.push_back(0); // (the player's own ships come first, as in the original's viewer)
-    for (const int race : cluster_races(cluster)) {
-        const auto place = static_cast<std::size_t>(race - 1);
-        if (p.races.size() <= place)
-            p.races.resize(place + 1);
-        if (p.races[place].empty())
-            if (const auto* list = std::ranges::find(unlisted, race, &more_ships::race); list != std::end(unlisted))
-                if (const auto fleet = load_fleet(race, 0))
+    for (const int species : cluster_species(cluster)) {
+        const auto place = static_cast<std::size_t>(species - 1);
+        if (p.species_list.size() <= place)
+            p.species_list.resize(place + 1);
+        if (p.species_list[place].empty())
+            if (const auto* list = std::ranges::find(unlisted, species, &more_ships::species); list != std::end(unlisted))
+                if (const auto fleet = load_fleet(species, 0))
                     for (const int model : list->models) {
                         const auto& objects = fleet->models->objects;
                         if (model < 0)
@@ -134,7 +134,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
                         if (static_cast<std::size_t>(model) < objects.size() &&
                             !objects[static_cast<std::size_t>(model)].detail.empty())
                             if (const int size = objects[static_cast<std::size_t>(model)].detail[0].body.radius; size > 0)
-                                p.races[place].push_back({model, size});
+                                p.species_list[place].push_back({model, size});
                     }
         p.only.push_back(place);
     }

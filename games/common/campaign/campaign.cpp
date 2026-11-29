@@ -4,6 +4,7 @@
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
+#include "games/common/old_names.h"
 
 namespace starspeed::games::common {
 
@@ -41,7 +42,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
         return std::unexpected(content.error());
     g->strings_ = std::move(content->strings);
 
-    // Trade: each race's price row, and the ship's starting cargo from the program's initial grid.
+    // Trade: each species' price row, and the ship's starting cargo from the program's initial grid.
     if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
         for (const auto& row : it->second) {
             auto parsed = trade::price_row::from_bytes(row);
@@ -78,18 +79,21 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
     g->font_ = (*fonts)[1];
     g->message_font_ = (*fonts)[0];
 
-    // The races that can be talked to: each has a dialogue file and a state machine transcribed
-    // from the original; `races.json` lists them.
+    // The species that can be talked to: each has a dialogue file and a state machine transcribed
+    // from the original; `species.json` lists them.
     const auto index = nlohmann::json::parse(dialog_text(files, profile->dialog_set), nullptr, false);
     if (!index.is_array())
-        return fail(errc::bad_format, "dialog/races.json is not a list");
+        return fail(errc::bad_format, "dialog/species.json is not a list");
+    if (const auto old = old_names::used_in(index); !old.empty())
+        return fail(errc::bad_format, std::string("dialog/") + profile->dialog_set + ".json: '" + old + "' is now '" +
+                                          old_names::renamed(old) + "'");
     for (const auto& entry : index) {
-        const int race = entry.value("cluster", 1) * 100 + entry.value("race", 0);
+        const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
         auto bin = files.read(file);
         if (!bin)
-            continue; // this copy of the game does not have the race's dialogue file
+            continue; // this copy of the game does not have the species' dialogue file
         auto parsed = formats::parse_dialog_bin(*bin);
         if (!parsed)
             return fail(parsed.error().code, file + ": " + parsed.error().message);
@@ -98,10 +102,10 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir) {
         if (!conversation)
             return fail(conversation.error().code,
                         graph + " conversation: " + conversation.error().message);
-        g->dialog_files_[race] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
-        g->talk_scenes_[race] = entry.value("pan", "");
-        g->talk_font_[race] = entry.value("font", race % 100 - 2);
-        g->conversations_[race] =
+        g->dialog_files_[species] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        g->talk_scenes_[species] = entry.value("pan", "");
+        g->talk_font_[species] = entry.value("font", species % 100 - 2);
+        g->conversations_[species] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     // The ships' stats: a mod's `ship_stats.json` changes what it names.
@@ -363,24 +367,24 @@ void campaign::load_ship_assets(const content::game_content& content) {
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
-    races_ = combat::race_registry::standard(ship_stats_);
+    species_registry_ = combat::species_registry::standard(ship_stats_);
     if (brood_)
-        races_.add(2, [fleet = brood_] { return fleet; });
-    if (const auto* drones = blob("combat.drone_race_stats"); drones && !drones->empty())
-        drone_race_ = std::make_shared<const combat::automata>((*drones)[0]);
-    if (drone_race_)
-        races_.add(10, [drones = drone_race_] { return drones; });
+        species_registry_.add(2, [fleet = brood_] { return fleet; });
+    if (const auto* drones = blob("combat.drone_species_stats"); drones && !drones->empty())
+        drone_species_ = std::make_shared<const combat::automata>((*drones)[0]);
+    if (drone_species_)
+        species_registry_.add(10, [drones = drone_species_] { return drones; });
     if (const auto* stats = blob("combat.trajan_stats"); stats && !stats->empty()) {
         const auto rules = std::make_shared<const combat::trajan>((*stats)[0]);
-        races_.add(combat::trajan::race, [rules] { return rules; });
+        species_registry_.add(combat::trajan::species, [rules] { return rules; });
     }
     if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty()) {
         const auto rules = std::make_shared<const combat::vitagen>((*lights)[0], combat::vitagen::standard_stats(ship_stats_));
-        races_.add(combat::vitagen::race, [rules] { return rules; });
+        species_registry_.add(combat::vitagen::species, [rules] { return rules; });
     }
     if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty()) {
         const auto rules = std::make_shared<const combat::moonchi>((*counts)[0], combat::moonchi::standard_stats(ship_stats_));
-        races_.add(combat::moonchi::race, [rules] { return rules; });
+        species_registry_.add(combat::moonchi::species, [rules] { return rules; });
     }
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
         for (const auto c :
@@ -400,24 +404,24 @@ void campaign::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
-    if (const auto* words = blob("races.brood_colony"); words && !words->empty()) {
+    if (const auto* words = blob("species.brood_colony"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
             brood_colony_name_ = parts[0];
     }
-    if (const auto* words = blob("races.second_names"); words && !words->empty())
+    if (const auto* words = blob("species.second_names"); words && !words->empty())
         second_names_ = split_strings((*words)[0]);
     // (Hyperspeed keeps the uninhabited world's name elsewhere: it leads the list.)
-    if (const auto* words = blob("races.uninhabited"); words && !words->empty()) {
+    if (const auto* words = blob("species.uninhabited"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
             second_names_.insert(second_names_.begin(), parts[0]);
     }
-    if (const auto* words = blob("races.third_names"); words && !words->empty())
+    if (const auto* words = blob("species.third_names"); words && !words->empty())
         third_names_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.fourth_names"); words && !words->empty())
+    if (const auto* words = blob("species.fourth_names"); words && !words->empty())
         fourth_names_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.trajan_names"); words && !words->empty())
+    if (const auto* words = blob("species.trajan_names"); words && !words->empty())
         trajan_names_ = split_strings((*words)[0]);
     if (const auto* words = blob("combat.pod_needs_home"); words && !words->empty()) {
         const auto parts = split_strings((*words)[0]);
@@ -475,18 +479,18 @@ void campaign::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("chart.mine_words"); words && !words->empty())
         mine_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.talk_words"); words && !words->empty())
+    if (const auto* words = blob("species.talk_words"); words && !words->empty())
         talk_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.cicis_words"); words && !words->empty())
+    if (const auto* words = blob("species.cicis_words"); words && !words->empty())
         cicis_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.dignee_titles"); words && !words->empty())
+    if (const auto* words = blob("species.dignee_titles"); words && !words->empty())
         dignee_titles_ = split_strings((*words)[0]);
-    if (const auto* words = blob("races.dignee_world"); words && !words->empty())
+    if (const auto* words = blob("species.dignee_world"); words && !words->empty())
         dignee_world_ = split_strings((*words)[0]);
-    if (const auto* symbols = blob("races.symbols"); symbols && !symbols->empty()) {
-        race_symbols_.assign((*symbols)[0].begin(), (*symbols)[0].end());
+    if (const auto* symbols = blob("species.symbols"); symbols && !symbols->empty()) {
+        species_symbols_.assign((*symbols)[0].begin(), (*symbols)[0].end());
         if ((*symbols)[0].size() > 2)
-            brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are race 2)
+            brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are species 2)
     }
     for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
                            "chart.info_planet_pictures"})
@@ -516,11 +520,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
     for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
         if (const auto* table = blob(("trade." + name).c_str()); table && !table->empty())
             trade_tables_[name].assign((*table)[0].begin(), (*table)[0].end());
-    for (const std::string race : {"acari", "zeveult"})
-        if (const auto* name = blob(("world.abandoned_name." + race).c_str()); name && !name->empty()) {
+    for (const std::string species : {"acari", "zeveult"})
+        if (const auto* name = blob(("world.abandoned_name." + species).c_str()); name && !name->empty()) {
             const auto parts = split_strings((*name)[0]);
             if (!parts.empty())
-                abandoned_names_[race] = parts[0];
+                abandoned_names_[species] = parts[0];
         }
     if (const auto* name = blob("world.founded_name"); name && !name->empty()) {
         const auto parts = split_strings((*name)[0]);
@@ -572,9 +576,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
         }
     if (const auto* list = blob("viewer.ships"); list && !list->empty()) {
         // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say where each
-        // race's list starts (counted from where the lowest is), then the angle.
+        // species' list starts (counted from where the lowest is), then the angle.
         const auto& bytes = (*list)[0];
-        constexpr std::size_t races = 18, table = 2 * races + 2;
+        constexpr std::size_t species_count = 18, table = 2 * species_count + 2;
         const auto word = [&](std::size_t at) {
             return at + 1 < bytes.size() ? static_cast<std::uint16_t>(bytes[at] | bytes[at + 1] << 8)
                                          : std::uint16_t{0xFFFF};
@@ -582,12 +586,12 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (bytes.size() >= table) {
             const std::size_t starts = bytes.size() - table;
             std::uint16_t base = 0xFFFF;
-            for (std::size_t r = 0; r < races; ++r)
+            for (std::size_t r = 0; r < species_count; ++r)
                 base = std::min(base, word(starts + 2 * r));
-            viewer_races_.assign(races, {});
-            for (std::size_t r = 0; r < races; ++r)
+            viewer_species_.assign(species_count, {});
+            for (std::size_t r = 0; r < species_count; ++r)
                 for (std::size_t at = word(starts + 2 * r) - base; at + 3 < starts && word(at) != 0xFFFF; at += 4)
-                    viewer_races_[r].push_back({word(at), word(at + 2)});
+                    viewer_species_[r].push_back({word(at), word(at + 2)});
             viewer_pitch_ = word(bytes.size() - 2);
         }
     }
@@ -667,7 +671,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
         // The four lines sit at fixed places in the stretch; they are kept in the order of
         // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
-        // refusal of the race that never fights).
+        // refusal of the species that never fights).
         const auto& bytes = (*lines)[0];
         // (Hyperspeed's stretch begins at the warning, and has a second refusal, for the Human.)
         const bool hs = profile_.warning_first_refusals;

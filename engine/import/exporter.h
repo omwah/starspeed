@@ -88,7 +88,7 @@ struct export_options {
 ///     models/<name>.zdt, <name>.bin     the model catalog, unchanged and unpacked
 ///     palettes/<member>.toml, .bin      palette catalog members (.CAT): colours, and unchanged
 ///     text/strings.toml, tables/*.toml  text and tables read from the program file
-///     text/dialogue/<name>.toml         a race's dialogue (.BIN): nodes, their words and options
+///     text/dialogue/<name>.toml         a species' dialogue (.BIN): nodes, their words and options
 ///     text/<name>.toml                  numbered lists of texts (.BIN)
 ///     clusters/<name>.toml              the star systems of a cluster (.BIN)
 ///     sound/adlib/                      the AdLib driver: tables as text, effects as WAV, tunes as MIDI

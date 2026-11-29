@@ -11,7 +11,7 @@
 namespace starspeed::games::trade {
 
 /// Items are numbered as the original does: 0..17 ship components, 18 fuel, 19..22 resources.
-/// Item 17 is bought by every race and is in effect the currency.
+/// Item 17 is bought by every species and is in effect the currency.
 constexpr int component_count = 18;
 constexpr int fuel_item = 18;
 constexpr int first_resource = 19;
@@ -23,7 +23,7 @@ constexpr int currency_item = 17;
 constexpr int max_component_slots = 12;
 constexpr int max_resource_slots = 8;
 
-/// A full fuel tank. A race offers fuel only while the tank is below this.
+/// A full fuel tank. A species offers fuel only while the tank is below this.
 constexpr int full_fuel = 500;
 /// The missiles a new ship carries; one store serves every kind.
 constexpr int full_missiles = 10;
@@ -34,27 +34,27 @@ constexpr category category_of(int item) {
     return item >= first_resource ? category::resources : category::components;
 }
 
-/// What one race sells and buys. Both are per-item prices; zero means "not traded".
+/// What one species sells and buys. Both are per-item prices; zero means "not traded".
 struct price_row {
-    std::array<std::uint8_t, item_count> sells{}; ///< what the race charges for its own item
-    std::array<std::uint8_t, item_count> buys{};  ///< what the race pays for the player's item
+    std::array<std::uint8_t, item_count> sells{}; ///< what the species charges for its own item
+    std::array<std::uint8_t, item_count> buys{};  ///< what the species pays for the player's item
 
     /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices.
     static core::result<price_row> from_bytes(std::span<const std::uint8_t> row);
 };
 
-/// A talk's special offer: the race's row with its first bytes (the sell prices, or the whole row) replaced.
+/// A talk's special offer: the species' row with its first bytes (the sell prices, or the whole row) replaced.
 price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes);
 
-/// A race's prices drawn afresh, as one of its talks does: of the ten items of `items` one is bought dearly and the
-/// others plainly; the race sells fuel's neighbour (`reshuffle_standing_item`) and one other of the ten at a
+/// A species' prices drawn afresh, as one of its talks does: of the ten items of `items` one is bought dearly and the
+/// others plainly; the species sells fuel's neighbour (`reshuffle_standing_item`) and one other of the ten at a
 /// price drawn from `prices` (eight of them).
 inline constexpr int reshuffle_standing_item = 18, reshuffle_dear = 4;
 void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
                       core::rng& rng);
 
-/// Whether a deal at the race of price row `row` lets a talk reshuffle that race's prices once more: one that
-/// brings the ship a component from the race whose prices are reshuffled.
+/// Whether a deal at the species of price row `row` lets a talk reshuffle that species' prices once more: one that
+/// brings the ship a component from the species whose prices are reshuffled.
 inline constexpr int reshuffled_row = 13;
 bool allows_another_reshuffle(int row, std::span<const int> received);
 
@@ -70,7 +70,7 @@ struct holdings {
 enum class status {
     ok,
     invalid_item,    ///< no such item, or it cannot be traded this way (fuel cannot be offered)
-    not_traded,      ///< the race does not buy it (offer) or does not sell it (request)
+    not_traded,      ///< the species does not buy it (offer) or does not sell it (request)
     none_left,       ///< the player has no more of it to offer
     table_full,      ///< all slots of that side and category are in use
     fuel_unavailable ///< the tank is full, or fuel is already on the table
@@ -85,10 +85,10 @@ struct deal {
     bool refilled_fuel = false; ///< fuel was among the items received
 };
 
-/// One visit to a race's trading table.
+/// One visit to a species' trading table.
 ///
 /// The player puts items on the table one unit at a time: `offer` for their own, `request` for the
-/// race's. Each offered unit adds what the race pays for it, each requested unit what the race
+/// species'. Each offered unit adds what the species pays for it, each requested unit what the species
 /// charges. A deal is acceptable when the offer is worth at least what is requested and neither
 /// side is empty. Components and resources are separate deals with separate tables. Nothing
 /// changes in the player's holdings until a deal is accepted.
@@ -106,8 +106,8 @@ public:
 
     /// Units of `item` the player could still put on the table.
     int available(int item) const;
-    bool race_sells(int item) const;
-    bool race_buys(int item) const;
+    bool species_sells(int item) const;
+    bool species_buys(int item) const;
 
     status offer(int item);
     status request(int item);

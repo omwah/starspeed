@@ -17,7 +17,7 @@ int resource_points(int units, int first) {
 } // namespace
 
 int hyperspeed_rating(const hyperspeed_expedition& e) {
-    auto gone = [&](int race) { return e.destroyed[static_cast<std::size_t>(race - 2)] ? 1 : 0; };
+    auto gone = [&](int species) { return e.destroyed[static_cast<std::size_t>(species - 2)] ? 1 : 0; };
     auto signed_ = [&](int index) { return e.treaty[static_cast<std::size_t>(index)] ? 1 : 0; };
     int rating = 0;
     int divisor = 250;

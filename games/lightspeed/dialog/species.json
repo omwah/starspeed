@@ -1,0 +1,21 @@
+[
+ {"cluster": 1, "species": 2, "graph": "brood", "bin": "brood1.bin", "pan": "brooc.pan"},
+ {"cluster": 1, "species": 3, "graph": "cicis", "bin": "cicis1.bin", "pan": "cicisc.pan"},
+ {"cluster": 1, "species": 4, "graph": "didin", "bin": "didin1.bin", "pan": "didc.pan"},
+ {"cluster": 1, "species": 5, "graph": "fel", "bin": "fel1.bin", "pan": "felc.pan"},
+ {"cluster": 1, "species": 6, "graph": "lutin", "bin": "lutin1.bin", "pan": "lutinc.pan"},
+ {"cluster": 1, "species": 7, "graph": "stentor", "bin": "stentor1.bin", "pan": "stentorc.pan"},
+ {"cluster": 2, "species": 2, "graph": "brood2", "bin": "brood2.bin", "pan": "brooc.pan"},
+ {"cluster": 2, "species": 3, "graph": "cicis2", "bin": "cicis2.bin", "pan": "cicisc.pan"},
+ {"cluster": 2, "species": 8, "graph": "acari2", "bin": "acari2.bin", "pan": "acaric.pan"},
+ {"cluster": 2, "species": 9, "graph": "athdal2", "bin": "athdal2.bin", "pan": "athdaldc.pan"},
+ {"cluster": 2, "species": 10, "graph": "auto2", "bin": "auto2.bin", "pan": "autoc.pan"},
+ {"cluster": 2, "species": 11, "graph": "balath2", "bin": "balath2.bin", "pan": "bathc.pan"},
+ {"cluster": 2, "species": 12, "graph": "dacian2", "bin": "dacian2.bin", "pan": "daciansc.pan"},
+ {"cluster": 2, "species": 13, "graph": "dignee2", "bin": "dignee2.bin", "pan": "digneec.pan"},
+ {"cluster": 2, "species": 14, "graph": "halicot2", "bin": "halicot2.bin", "pan": "halicotc.pan"},
+ {"cluster": 2, "species": 15, "graph": "jot2", "bin": "jot2.bin", "pan": "jotc.pan"},
+ {"cluster": 2, "species": 16, "graph": "monad2", "bin": "monad2.bin", "pan": "monadc.pan"},
+ {"cluster": 2, "species": 17, "graph": "venge2", "bin": "venge2.bin", "pan": "vengec.pan"},
+ {"cluster": 2, "species": 18, "graph": "vort2", "bin": "vort2.bin", "pan": "vortc.pan"}
+]

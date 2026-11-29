@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "lutin1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -335,7 +335,7 @@
    "when": [],
    "effects": [
     {
-     "var": "race.6.contacts",
+     "var": "species.6.contacts",
      "add": 1
     }
    ]

@@ -1,17 +1,17 @@
 #pragma once
 
-#include "games/common/combat/enemy_race.h"
+#include "games/common/combat/enemy_species.h"
 
 namespace starspeed::games::combat {
 
-/// The first enemy race's ships. There are four kinds, from a small fast fighter to a slow heavy
-/// one with six guns; each is a ship with a part riding on its nose. This is the race's ship
+/// The first enemy species' ships. There are four kinds, from a small fast fighter to a slow heavy
+/// one with six guns; each is a ship with a part riding on its nose. This is the species' ship
 /// statistics and gun layout as the game ships them, and its fighting rules.
-class brood final : public enemy_race {
+class brood final : public enemy_species {
 public:
     static constexpr int kinds = 4;
-    static constexpr int race = 2;
-    int number() const override { return race; }
+    static constexpr int species = 2;
+    int number() const override { return species; }
 
     /// `stats` is the fleet's block of tables, as the manifest locates it in the program.
     explicit brood(core::byte_view stats);

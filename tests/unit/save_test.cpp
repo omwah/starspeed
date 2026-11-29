@@ -13,7 +13,7 @@ content::cluster sample_cluster() {
         content::star_system s;
         s.name = "SYSTEM " + std::to_string(i);
         s.x = static_cast<std::int16_t>(10 * i), s.y = -5, s.z = 40;
-        s.race = static_cast<std::uint8_t>(i);
+        s.species = static_cast<std::uint8_t>(i);
         s.trailer = {1, 0, 0, 0, 0, 2};
         s.deposits[3] = 4;
         s.state[0] = static_cast<std::uint8_t>(i);

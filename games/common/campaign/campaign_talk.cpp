@@ -6,7 +6,7 @@
 namespace starspeed::games::common {
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
-/// systems owned by race A or B whose contact flag is still clear.
+/// systems owned by species A or B whose contact flag is still clear.
 void campaign::fill_world_inputs(const dialog::conversation& conversation,
                                         std::map<std::string, std::int64_t>& vars) {
     constexpr std::string_view prefix = "systems.free.";
@@ -137,22 +137,22 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
         }
         if (!name.starts_with(prefix))
             continue;
-        std::vector<int> races;
+        std::vector<int> species_list;
         std::stringstream parts(name.substr(prefix.size()));
         for (std::string part; std::getline(parts, part, '+');)
-            races.push_back(std::stoi(part));
+            species_list.push_back(std::stoi(part));
         std::int64_t count = 0;
         for (auto e : world_.view<star_system_info>()) {
             const auto& s = world_.get<star_system_info>(e);
-            if (s.trailer[3] == 0 && std::find(races.begin(), races.end(), s.race) != races.end())
+            if (s.trailer[3] == 0 && std::find(species_list.begin(), species_list.end(), s.species) != species_list.end())
                 ++count;
         }
         vars[name] = count;
     }
 }
 
-// The original's translator display for a race: the terrain picture its system's record names, the
-// race's animation over it, the buttons' sprites and the two fonts.
+// The original's translator display for a species: the terrain picture its system's record names, the
+// species' animation over it, the buttons' sprites and the two fonts.
 std::optional<screens::conversation_screen::translator> campaign::make_translator(int key, int kind) {
     const auto scene = talk_scenes_.find(key);
     if (scene == talk_scenes_.end() || scene->second.empty())
@@ -198,42 +198,42 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     return t;
 }
 
-// Hyperspeed's third and fourth clusters: a race may have been named as one to keep away from, by itself
-// (the third cluster) or by its world (the fourth). A talk with it costs two points of race 22's standing,
+// Hyperspeed's third and fourth clusters: a species may have been named as one to keep away from, by itself
+// (the third cluster) or by its world (the fourth). A talk with it costs two points of species 22's standing,
 // once.
-void campaign::seek_out(int race, entt::entity system) {
-    if (!profile_.event_driven_races || (current_cluster_ != 3 && current_cluster_ != 4) || !world_.valid(system))
+void campaign::seek_out(int species, entt::entity system) {
+    if (!profile_.event_driven_species || (current_cluster_ != 3 && current_cluster_ != 4) || !world_.valid(system))
         return;
-    race_bytes bytes(world_.get<variables>(ensure_player(world_)).values);
-    const int named = bytes.get("race.22.f0d") & 0xFF;
-    const int here = current_cluster_ == 3 ? race : world_.get<star_system_info>(system).header_fields[1];
+    species_bytes bytes(world_.get<variables>(ensure_player(world_)).values);
+    const int named = bytes.get("species.22.f0d") & 0xFF;
+    const int here = current_cluster_ == 3 ? species : world_.get<star_system_info>(system).header_fields[1];
     if (named != here)
         return;
-    bytes.set("race.22.f0d", 0xFF);
-    bytes.add("race.22.standing", -2);
+    bytes.set("species.22.f0d", 0xFF);
+    bytes.add("species.22.standing", -2);
 }
 
-std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
-    const int key = current_cluster_ * 100 + race;
+std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
+    const int key = current_cluster_ * 100 + species;
     auto it = conversations_.find(key);
     auto bin = dialog_files_.find(key);
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
-    if (race == 5) {
+    if (species == 5) {
         // The Fel count a contact when the score has moved on by more than 50 since the last
         // time they were talked to (the score of that time is kept).
         auto& v = world_.get<variables>(player).values;
         if (v["score.total"] - v["fel.last_contact"] > 0x32) {
-            race_bytes(v).add(race_record(5, 6), 1);
+            species_bytes(v).add(species_record(5, 6), 1);
             v["fel.last_contact"] = v["score.total"];
         }
     }
     if (const auto* at = world_.try_get<location>(player);
         at && at->system != entt::null && world_.all_of<star_system_info>(at->system))
-        seek_out(race, at->system);
-    race_bytes standings(world_.get<variables>(player).values);
-    // (The original does it as a conversation's screen opens, for each of its races: Hyperspeed's are 29.)
+        seek_out(species, at->system);
+    species_bytes standings(world_.get<variables>(player).values);
+    // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's are 29.)
     clamp_standings(standings, profile_.standings_cap);
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
@@ -241,7 +241,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto sync = [this, mirror, player](bool after) {
-        if (!profile_.event_driven_races)
+        if (!profile_.event_driven_species)
             return;
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player,
                                                                trade::ship_cargo{starting_goods_, trade::full_fuel});
@@ -256,20 +256,20 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
     sync(false);
     auto talk = std::make_unique<screens::conversation_screen>(
         it->second, bin->second, world_.get<variables>(player).values,
-        screens::race_name(strings_, race),
-        [this, race, sync](const std::string& action,
+        screens::species_name(strings_, species),
+        [this, species, sync](const std::string& action,
                      std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
-            // The races take stock of what the ship has done to them (the first cluster's: their
+            // The species take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
             // contacts to be ready to sign).
-            if (action == "race_events" && profile_.event_driven_races) {
+            if (action == "species_events" && profile_.event_driven_species) {
                 if (ext_)
-                    ext_->race_events(vars);
+                    ext_->species_events(vars);
                 return nullptr;
             }
-            if (action == "update_treaty:fel" || action == "race_events") {
+            if (action == "update_treaty:fel" || action == "species_events") {
                 if (current_cluster_ == 1) {
-                    race_bytes bytes(vars);
+                    species_bytes bytes(vars);
                     settle_first_cluster(bytes);
                 }
                 return nullptr;
@@ -279,7 +279,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 if (ext_) {
                     ext_->settle_tally(vars, row);
                 } else {
-                    race_bytes bytes(vars);
+                    species_bytes bytes(vars);
                     settle_talk_tally(bytes, row);
                 }
                 return nullptr;
@@ -325,41 +325,41 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 std::vector<dialog::seen_system> seen;
                 for (const auto e : systems_in_file_order(world_)) {
                     const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
                 }
                 const int found = dialog::draw_scout_target(seen, [this] { return static_cast<unsigned>(rng_.next15()); });
                 if (found >= 0)
-                    vars["race.22.f0e"] = found;
+                    vars["species.22.f0e"] = found;
                 return nullptr;
             }
-            if (action.starts_with("pick_next_system:")) { // (the races it may be of are joined by '+')
+            if (action.starts_with("pick_next_system:")) { // (the species it may be of are joined by '+')
                 std::vector<int> wanted;
                 for (std::size_t at = 17; at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
                     wanted.push_back(std::atoi(action.c_str() + at));
                 std::vector<dialog::seen_system> seen;
                 for (const auto e : systems_in_file_order(world_)) {
                     const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
                 }
-                const int found = dialog::next_target_system(seen, static_cast<int>(vars["race.22.f11"]), wanted);
+                const int found = dialog::next_target_system(seen, static_cast<int>(vars["species.22.f11"]), wanted);
                 if (found >= 0)
-                    vars["race.22.f11"] = vars["race.22.f0e"] = found;
+                    vars["species.22.f11"] = vars["species.22.f0e"] = found;
                 return nullptr;
             }
-            if (action.starts_with("pick_other_race:")) { // (drawn once in a talk; the races' places are joined by '+')
+            if (action.starts_with("pick_other_species:")) { // (drawn once in a talk; the species' places are joined by '+')
                 if (vars["zor_talk.found"] != 0)
                     return nullptr;
                 std::vector<int> unnamed;
-                for (std::size_t at = 16; at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
+                for (std::size_t at = std::string_view("pick_other_species:").size(); at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
                     unnamed.push_back(std::atoi(action.c_str() + at));
                 std::vector<dialog::seen_system> seen;
                 for (const auto e : systems_in_file_order(world_)) {
                     const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.race, s.trailer[3] == 0, s.trailer[5]});
+                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
                 }
-                const int found = dialog::draw_other_race(seen, unnamed, 501,
+                const int found = dialog::draw_other_species(seen, unnamed, 501,
                                                           [this] { return static_cast<unsigned>(rng_.next15()); });
-                vars["zor_talk.named_race"] = found < 0 ? -1 : found - 2; // (its place in the list of names)
+                vars["zor_talk.named_species"] = found < 0 ? -1 : found - 2; // (its place in the list of names)
                 vars["zor_talk.found"] = found < 0 ? 0 : 1;
                 return nullptr;
             }
@@ -381,8 +381,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 give_gift(std::atoi(action.c_str() + 5));
                 return nullptr;
             }
-            if (action == "pick_named_race") {
-                pick_named_race(vars);
+            if (action == "pick_named_species") {
+                pick_named_species(vars);
                 return nullptr;
             }
             if (action == "mark_score" || action == "mark_score:jot") {
@@ -393,9 +393,9 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 found_didin_colony();
                 return nullptr;
             }
-            if (action.starts_with("gift_components:")) { // (so many of what the race's wrecks leave, by chance)
+            if (action.starts_with("gift_components:")) { // (so many of what the species' wrecks leave, by chance)
                 sync(true);
-                give_components(race, std::atoi(action.c_str() + 16));
+                give_components(species, std::atoi(action.c_str() + 16));
                 sync(false);
                 return nullptr;
             }
@@ -419,21 +419,21 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
                 return nullptr;
             }
             if (action.starts_with("trade_special:"))
-                return make_trade(race, trade_tables_["special." + action.substr(14)]);
+                return make_trade(species, trade_tables_["special." + action.substr(14)]);
             if (action.starts_with("trade"))
-                return make_trade(race);
+                return make_trade(species);
             return nullptr;
         });
     talk->draw_from(rng_);
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
-    // After it the race is one the ship has met (the chart and the lines of an approach name only those), and the
+    // After it the species is one the ship has met (the chart and the lines of an approach name only those), and the
     // standings are held within their bounds again.
-    talk->set_ended([this, race, player] {
+    talk->set_ended([this, species, player] {
         auto& values = world_.get<variables>(player).values;
-        race_bytes after(values);
+        species_bytes after(values);
         clamp_standings(after, profile_.standings_cap);
-        values[race_field(race, 10)] = 1;
+        values[species_field(species, 10)] = 1;
     });
     if (current_cluster_ == 2) {
         // What the "%s" of a second-cluster conversation stands for: the words the original sets
@@ -441,40 +441,40 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
         const auto word = [](const std::vector<std::string>& words, std::size_t i) {
             return i < words.size() ? words[i] : std::string();
         };
-        if (race == 9) {
-            // (The nodes that speak of the race the Athdalde named.)
+        if (species == 9) {
+            // (The nodes that speak of the species the Athdalde named.)
             talk->set_insert([this, player](int node) {
                 if (node != 1 && node != 9)
                     return std::string();
                 const auto& v = world_.get<variables>(player).values;
-                const auto at = v.find(world_var::named_race);
-                return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+                const auto at = v.find(world_var::named_species);
+                return screens::species_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
             });
-        } else if (race == 2) {
+        } else if (species == 2) {
             // The Broodmasters' end of an alliance: the word set by their standing with the ship.
             talk->set_insert([this, player, word](int node) {
                 if (node != 9)
                     return std::string();
-                race_bytes bytes(world_.get<variables>(player).values);
-                const int kind = bytes.get(race_record(2, 0));
+                species_bytes bytes(world_.get<variables>(player).values);
+                const int kind = bytes.get(species_record(2, 0));
                 return kind == 1 ? word(talk_words_, 0) : kind == 2 ? word(talk_words_, 1) : std::string();
             });
-        } else if (race == 3) {
-            // The Cicisbeo's word of the race the ship has been in touch with (the Halicot, else the Monad).
+        } else if (species == 3) {
+            // The Cicisbeo's word of the species the ship has been in touch with (the Halicot, else the Monad).
             talk->set_insert([this, player, word](int node) {
                 if (node != 15)
                     return std::string();
-                race_bytes bytes(world_.get<variables>(player).values);
-                return bytes.get(race_record(3, 13)) != 0   ? word(cicis_words_, 1)
-                       : bytes.get(race_record(3, 16)) != 0 ? word(cicis_words_, 0)
+                species_bytes bytes(world_.get<variables>(player).values);
+                return bytes.get(species_record(3, 13)) != 0   ? word(cicis_words_, 1)
+                       : bytes.get(species_record(3, 16)) != 0 ? word(cicis_words_, 0)
                                                            : std::string();
             });
-        } else if (race == 12) {
+        } else if (species == 12) {
             // The number of worlds the Broodmasters hold above the Dacians.
             talk->set_insert([this](int node) {
                 return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12)) : std::string();
             });
-        } else if (race == 13) {
+        } else if (species == 13) {
             // The Dignee take a title as the talk begins (the homeworld's ruler is always the
             // Potentate Supreme), and name a world.
             int row = 0; // the header byte of the system the ship is at
@@ -493,43 +493,43 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
             });
         }
     }
-    if (current_cluster_ == 3 && race == 22) {
-        // The Thoth name the race they send the ship after.
+    if (current_cluster_ == 3 && species == 22) {
+        // The Thoth name the species they send the ship after.
         talk->set_insert([this, player](int node) {
             if (node != 13)
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("race.22.f0e");
-            return at == v.end() ? std::string() : screens::race_name(strings_, static_cast<int>(at->second));
+            const auto at = v.find("species.22.f0e");
+            return at == v.end() ? std::string() : screens::species_name(strings_, static_cast<int>(at->second));
         });
     }
-    if (current_cluster_ == 4 && race == 22) {
+    if (current_cluster_ == 4 && species == 22) {
         // Here it is a system they send the ship to, and they name it.
         talk->set_insert([this, player](int node) {
             if (node != 3 && node != 13 && node != 15)
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("race.22.f0e");
+            const auto at = v.find("species.22.f0e");
             const auto systems = systems_in_file_order(world_);
             if (at == v.end() || at->second < 0 || static_cast<std::size_t>(at->second) >= systems.size())
                 return std::string();
             return world_.get<star_system_info>(systems[static_cast<std::size_t>(at->second)]).name;
         });
     }
-    if (!it->second->insert_race.empty()) {
-        // The nodes that name a race the talk has chosen (the graph says which, and where its place is kept).
+    if (!it->second->insert_species.empty()) {
+        // The nodes that name a species the talk has chosen (the graph says which, and where its place is kept).
         talk->set_insert([this, player, graph = it->second](int node) {
-            const auto found = graph->insert_race.find(node);
-            if (found == graph->insert_race.end())
+            const auto found = graph->insert_species.find(node);
+            if (found == graph->insert_species.end())
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
             const auto at = v.find(found->second);
-            return screens::race_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+            return screens::species_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
         });
     }
-    // Each race has its own tune, and the first effect stops it when the conversation is left.
+    // Each species has its own tune, and the first effect stops it when the conversation is left.
     constexpr int stop_tune = 1;
-    talk->set_tunes(profile_.talk_tune(race), stop_tune);
+    talk->set_tunes(profile_.talk_tune(species), stop_tune);
     if (auto translator = make_translator(key, kind)) {
         // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
         // offer FIGHT.)
@@ -537,19 +537,19 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int race, int kind) {
         const bool flagless = profile_.flagless_talks &&
                               std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
         if (!flagless)
-            translator->fight_flag = treaty_variable(static_cast<std::size_t>(race - 2));
-        translator->centred = race == 13 || race == 28;
-        if ((current_cluster_ == 1 || current_cluster_ == 2) && race == 3) // as the standing is when the talk opens
+            translator->fight_flag = treaty_variable(static_cast<std::size_t>(species - 2));
+        translator->centred = species == 13 || species == 28;
+        if ((current_cluster_ == 1 || current_cluster_ == 2) && species == 3) // as the standing is when the talk opens
             translator->recolour = dialog::standing_colours(
-                static_cast<std::uint8_t>(race_bytes(world_.get<variables>(player).values).get(race_record(3, 1))));
+                static_cast<std::uint8_t>(species_bytes(world_.get<variables>(player).values).get(species_record(3, 1))));
         talk->set_translator(std::move(*translator), kind);
     }
     return talk;
 }
 
-std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::uint8_t> special) {
-    // A race's price row is indexed by its number less 2 (the first alien race is number 2).
-    const int row = race - 2;
+std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special) {
+    // A species' price row is indexed by its number less 2 (the first alien species is number 2).
+    const int row = species - 2;
     if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
         return nullptr;
     const auto prices = trade::with_special_prices(prices_[static_cast<std::size_t>(row)], special);
@@ -573,17 +573,17 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
     if (trade_ui_) {
         if (!trade_page_)
             trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
-        // The races whose values the ship knows: those it has traded with (the original marks a race's record as
+        // The species whose values the ship knows: those it has traded with (the original marks a species' record as
         // the page opens), and those a conversation has told it of.
-        constexpr unsigned values_known = 12; // the byte of a race's record that says so
-        world_.get<variables>(player).values[race_field(race, values_known)] = 1;
+        constexpr unsigned values_known = 12; // the byte of a species' record that says so
+        world_.get<variables>(player).values[species_field(species, values_known)] = 1;
         auto known = [this, player]() {
-            std::vector<screens::original_trade_screen::known_race> out;
+            std::vector<screens::original_trade_screen::known_species> out;
             const auto& vars = world_.get<variables>(player).values;
             for (std::size_t i = 0; i < prices_.size(); ++i) {
-                const auto at = vars.find(race_field(static_cast<int>(i) + 2, values_known));
+                const auto at = vars.find(species_field(static_cast<int>(i) + 2, values_known));
                 if (at != vars.end() && at->second != 0)
-                    out.push_back({static_cast<int>(i), screens::race_name(strings_, static_cast<int>(i) + 2), prices_[i]});
+                    out.push_back({static_cast<int>(i), screens::species_name(strings_, static_cast<int>(i) + 2), prices_[i]});
             }
             return out;
         };
@@ -594,11 +594,11 @@ std::unique_ptr<ui::screen> campaign::make_trade(int race, std::span<const std::
                 return make_engine_room(player_ship_, [this] { spares_into_hold(); });
             };
         return std::make_unique<screens::original_trade_screen>(
-            trade_page_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal,
+            trade_page_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal,
             known, row, engine);
     }
     return std::make_unique<screens::trade_screen>(
-        strings_, screens::race_name(strings_, race), prices, world_.get<trade::ship_cargo>(player), on_deal);
+        strings_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal);
 }
 
 std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& ship,
@@ -616,16 +616,16 @@ void campaign::found_didin_colony() {
         auto& info = world_.get<star_system_info>(e);
         if (info.trailer[3] == 0)
             continue;
-        const auto mark = static_cast<std::size_t>(didin) < race_symbols_.size() ? race_symbols_[didin] : info.header_fields[2];
+        const auto mark = static_cast<std::size_t>(didin) < species_symbols_.size() ? species_symbols_[didin] : info.header_fields[2];
         settle_colony(info, didin, {didin_colony_name_, mark});
         return;
     }
 }
 
-void campaign::give_components(int race, int count) {
-    constexpr std::size_t kinds = 8; // a race's row of the salvage table
-    const auto at = static_cast<std::size_t>(race - 2) * kinds;
-    if (race < 2 || at + kinds > salvage_table_.size())
+void campaign::give_components(int species, int count) {
+    constexpr std::size_t kinds = 8; // a species' row of the salvage table
+    const auto at = static_cast<std::size_t>(species - 2) * kinds;
+    if (species < 2 || at + kinds > salvage_table_.size())
         return;
     hold_into_spares();
     for (int i = 0; i < count; ++i)

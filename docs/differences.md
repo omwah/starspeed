@@ -1,6 +1,6 @@
 # Differences from the original games
 
-The rules, pictures and sounds are the original's: what the races do in a fight, what a conversation leads to, what
+The rules, pictures and sounds are the original's: what the species do in a fight, what a conversation leads to, what
 a trade costs, what the cockpit shows. Nothing in this list changes them. What is added is there to make the games
 easier to live with on a modern machine, and each entry says whether it is always on or a choice, and what it is set
 to in a new installation.
@@ -49,9 +49,9 @@ kept from one run to the next. The original forgets them when it ends.
 cockpit's message and in Settings, instead of 3, 2 and 1. What each level draws is unchanged.
 
 **Practice combat and the ship viewer for every cluster.** The first menu's "Practice Combat" and "View Ships" ask
-for a cluster first (two in Lightspeed, four in Hyperspeed), then offer the races living there, or show their ships
-after the player's own. The original's offer the first cluster's races only. A practice fight that is left comes
-back to the list of races, not to the first menu. Hyperspeed's own races have no ships in the original's viewer;
+for a cluster first (two in Lightspeed, four in Hyperspeed), then offer the species living there, or show their ships
+after the player's own. The original's offer the first cluster's species only. A practice fight that is left comes
+back to the list of species, not to the first menu. Hyperspeed's own species have no ships in the original's viewer;
 here each is shown with its models from the fights, in the fight's colours.
 
 **A held key does not carry over.** A key or button that is held while the screen changes does nothing on the new
@@ -97,7 +97,7 @@ A few things the original does are mistakes with no use in the game, and are lef
 
 ## Launcher options
 
-The launcher has options the original has no counterpart for: a practice fight against any race at any level
+The launcher has options the original has no counterpart for: a practice fight against any species at any level
 (`--fight`), the ending by itself (`--ending`), starting from a saved game of the original (`--import-sav`), and
 drawing one screen to a picture file without a window (`--keys`, `--shot`). They are listed in the
 [README](../README.md).

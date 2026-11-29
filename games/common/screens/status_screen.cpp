@@ -150,7 +150,7 @@ void status_screen::draw(screen_context& ctx) {
             word(5 + i) + std::to_string(count) + word(19) + std::to_string(data_.goal));
     }
 
-    // The races the player has treaties with, and the races gone.
+    // The species the player has treaties with, and the species gone.
     if (!data_.treaties.empty()) {
         say(0x2A, 9, word(9));
         underline(0x2A, 0x46, 0xF);

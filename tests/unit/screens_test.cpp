@@ -32,11 +32,11 @@ content::font make_font() {
 
 content::cluster make_cluster() {
     content::cluster c;
-    auto add = [&](const char* name, int x, int y, int race, int kind) {
+    auto add = [&](const char* name, int x, int y, int species, int kind) {
         content::star_system s;
         s.name = name;
         s.x = static_cast<std::int16_t>(x), s.y = static_cast<std::int16_t>(y), s.z = 10;
-        s.race = static_cast<std::uint8_t>(race);
+        s.species = static_cast<std::uint8_t>(species);
         s.trailer = {0, 0, 0, 0, 0, static_cast<std::uint8_t>(kind)};
         s.deposits.fill(0xFF);
         c.systems.push_back(s);
@@ -50,10 +50,10 @@ content::cluster make_cluster() {
 
 content::string_table make_strings() {
     content::string_table t;
-    t.set("race.name.0", "BROODMASTER");
-    t.set("race.name.1", "CICISBEO");
-    t.set("race.name.2", "DIDINIUM");
-    t.set("race.name.3", "FEL");
+    t.set("species.name.0", "BROODMASTER");
+    t.set("species.name.1", "CICISBEO");
+    t.set("species.name.2", "DIDINIUM");
+    t.set("species.name.3", "FEL");
     t.set("hello", "Greetings, traveller. This is a rather long sentence meant to wrap onto "
                    "several lines of the window.");
     t.set("opt.peace", "WE BRING NEWS");
@@ -96,8 +96,8 @@ struct fixture {
             env(), systems,
             [this, with_talk](entt::entity e) {
                 return std::make_unique<screens::system_screen>(
-                    env(), e, [this, with_talk](int race) -> std::unique_ptr<ui::screen> {
-                        if (!with_talk || race != 5)
+                    env(), e, [this, with_talk](int species) -> std::unique_ptr<ui::screen> {
+                        if (!with_talk || species != 5)
                             return nullptr;
                         const auto player = *world.view<player_tag>().begin();
                         return std::make_unique<screens::dialog_screen>(
@@ -109,13 +109,13 @@ struct fixture {
 
 } // namespace
 
-TEST(race_names, come_from_the_string_table) {
+TEST(species_names, come_from_the_string_table) {
     const auto t = make_strings();
-    EXPECT_EQ(screens::race_name(t, 0), "NONE");
-    EXPECT_EQ(screens::race_name(t, 1), "HUMAN");
-    EXPECT_EQ(screens::race_name(t, 2), "BROODMASTER");
-    EXPECT_EQ(screens::race_name(t, 5), "FEL");
-    EXPECT_EQ(screens::race_name(t, 17), "RACE 17");
+    EXPECT_EQ(screens::species_name(t, 0), "NONE");
+    EXPECT_EQ(screens::species_name(t, 1), "HUMAN");
+    EXPECT_EQ(screens::species_name(t, 2), "BROODMASTER");
+    EXPECT_EQ(screens::species_name(t, 5), "FEL");
+    EXPECT_EQ(screens::species_name(t, 17), "SPECIES 17");
 }
 
 TEST(title_screen, runs_the_chosen_entry_and_skips_disabled_ones) {
@@ -204,11 +204,11 @@ TEST(starmap, draws_every_system) {
     EXPECT_GT(markers, 20);
 }
 
-TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
+TEST(system_screen, offers_a_conversation_only_with_a_species_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart());
-        pick(f.s.screens().top(), f.systems[1]); // EAST: owned by race 5, who can talk
+        pick(f.s.screens().top(), f.systems[1]); // EAST: owned by species 5, who can talk
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
         f.s.tap("key:return"); // TALK
@@ -217,7 +217,7 @@ TEST(system_screen, offers_a_conversation_only_with_a_race_that_has_one) {
     {
         fixture f;
         f.s.screens().push(f.chart());
-        pick(f.s.screens().top(), f.systems[3]); // FAR NORTHEAST: race 3, nobody to talk to yet
+        pick(f.s.screens().top(), f.systems[3]); // FAR NORTHEAST: species 3, nobody to talk to yet
         f.s.tap("key:return");
         ASSERT_EQ(f.s.screens().size(), 2u);
         f.s.tap("key:return"); // the cursor is on LEAVE
@@ -309,7 +309,7 @@ struct trade_fixture {
 
 TEST(trade_screen, lists_what_can_be_traded_and_puts_items_on_the_table) {
     trade_fixture f;
-    f.s.tap("key:return"); // left list, first item the race buys and the player has: item 1
+    f.s.tap("key:return"); // left list, first item the species buys and the player has: item 1
     EXPECT_EQ(f.screen().session().offered(trade::category::components), (std::vector<int>{1}));
     f.s.tap("key:down");
     f.s.tap("key:return"); // item 17
@@ -389,13 +389,13 @@ TEST(trade_screen, draws_without_trouble) {
     EXPECT_TRUE(frame.valid());
 }
 
-TEST(system_screen, offers_trade_with_a_race_that_trades) {
+TEST(system_screen, offers_trade_with_a_species_that_trades) {
     fixture f;
     f.s.screens().push(
         std::make_unique<screens::starmap_screen>(f.env(), f.systems, [&f](entt::entity e) {
             return std::make_unique<screens::system_screen>(
-                f.env(), e, nullptr, [](int race) -> std::unique_ptr<ui::screen> {
-                    if (race != 5)
+                f.env(), e, nullptr, [](int species) -> std::unique_ptr<ui::screen> {
+                    if (species != 5)
                         return nullptr;
                     static content::string_table strings;
                     static trade::ship_cargo cargo;
@@ -403,7 +403,7 @@ TEST(system_screen, offers_trade_with_a_race_that_trades) {
                                                                    cargo);
                 });
         }));
-    pick(f.s.screens().top(), f.systems[1]); // EAST: race 5
+    pick(f.s.screens().top(), f.systems[1]); // EAST: species 5
     f.s.tap("key:return");
     ASSERT_EQ(f.s.screens().size(), 2u);
     f.s.tap("key:return"); // the cursor starts on TRADE

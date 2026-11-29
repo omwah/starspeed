@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "zeveult4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.29.f1a",
+     "var": "species.29.f1a",
      "op": ">=",
      "value": 1
     }
@@ -28,12 +28,12 @@
   {
    "when": [
     {
-     "var": "race.29.f0e",
+     "var": "species.29.f0e",
      "op": ">=",
      "value": 1
     },
     {
-     "var": "race.29.f0f",
+     "var": "species.29.f0f",
      "op": "<",
      "value": 2
     }
@@ -43,7 +43,7 @@
   {
    "when": [
     {
-     "var": "race.29.f0e",
+     "var": "species.29.f0e",
      "op": ">=",
      "value": 1
     }
@@ -53,7 +53,7 @@
   {
    "when": [
     {
-     "var": "race.29.f10",
+     "var": "species.29.f10",
      "op": ">=",
      "value": 1
     }
@@ -73,7 +73,7 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": "<=",
      "value": 0
     }
@@ -736,7 +736,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -756,12 +756,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -771,7 +771,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -791,12 +791,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -806,7 +806,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -826,12 +826,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -841,7 +841,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -861,12 +861,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -876,7 +876,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -896,12 +896,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -911,7 +911,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -931,12 +931,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -946,7 +946,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -966,12 +966,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -981,7 +981,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1001,12 +1001,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1016,7 +1016,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1036,12 +1036,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1051,7 +1051,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1071,12 +1071,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1086,7 +1086,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1106,12 +1106,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1121,7 +1121,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1141,12 +1141,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1156,7 +1156,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1176,12 +1176,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1191,7 +1191,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1211,12 +1211,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1226,7 +1226,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1246,12 +1246,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1261,7 +1261,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1281,12 +1281,12 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       }
@@ -1296,7 +1296,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1316,7 +1316,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1326,7 +1326,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1346,7 +1346,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1356,7 +1356,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1376,7 +1376,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1386,7 +1386,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1406,7 +1406,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1416,7 +1416,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1436,7 +1436,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1446,7 +1446,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1466,7 +1466,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1476,7 +1476,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1496,7 +1496,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1506,7 +1506,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1526,7 +1526,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1536,7 +1536,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1556,7 +1556,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1566,7 +1566,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1586,7 +1586,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1596,7 +1596,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1616,7 +1616,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1626,7 +1626,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1646,7 +1646,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1656,7 +1656,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1676,7 +1676,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1686,7 +1686,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1706,7 +1706,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1716,7 +1716,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1736,7 +1736,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1746,7 +1746,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1766,7 +1766,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       }
@@ -1776,7 +1776,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1796,7 +1796,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1806,7 +1806,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1826,7 +1826,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1836,7 +1836,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1856,7 +1856,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1866,7 +1866,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1886,7 +1886,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1896,7 +1896,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1916,7 +1916,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1926,7 +1926,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -1946,7 +1946,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1956,7 +1956,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -1976,7 +1976,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -1986,7 +1986,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2006,7 +2006,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2016,7 +2016,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2036,7 +2036,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2046,7 +2046,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2066,7 +2066,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2076,7 +2076,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2096,7 +2096,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2106,7 +2106,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2126,7 +2126,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2136,7 +2136,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2156,7 +2156,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2166,7 +2166,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2186,7 +2186,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2196,7 +2196,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2216,7 +2216,7 @@
        "value": 1
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       }
@@ -2433,7 +2433,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2448,12 +2448,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2468,7 +2468,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2483,12 +2483,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2503,7 +2503,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2518,12 +2518,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2538,7 +2538,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2553,12 +2553,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2573,7 +2573,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2588,12 +2588,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2608,7 +2608,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2623,12 +2623,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2643,7 +2643,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2658,12 +2658,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2678,7 +2678,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -2693,12 +2693,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2713,7 +2713,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -2728,47 +2728,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
-       "op": "<=",
-       "value": 3
-      },
-      {
-       "var": "row.27.17",
-       "op": ">=",
-       "value": 1
-      }
-     ],
-     "target": "s12_c8"
-    },
-    {
-     "when": [
-      {
-       "var": "race.29.order_target",
-       "op": "!=",
-       "value": 0
-      },
-      {
-       "var": "row.27.14",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "row.27.15",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "race.29.order_result",
-       "op": ">=",
-       "value": 3
-      },
-      {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2783,13 +2748,13 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "==",
+       "var": "species.29.order_target",
+       "op": "!=",
        "value": 0
       },
       {
        "var": "row.27.14",
-       "op": "!=",
+       "op": "==",
        "value": 0
       },
       {
@@ -2798,12 +2763,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2818,8 +2783,8 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "!=",
+       "var": "species.29.order_target",
+       "op": "==",
        "value": 0
       },
       {
@@ -2833,12 +2798,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2853,27 +2818,27 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "row.27.14",
-       "op": "==",
-       "value": 0
-      },
-      {
-       "var": "row.27.15",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "==",
+       "value": 0
+      },
+      {
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2888,8 +2853,8 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "!=",
+       "var": "species.29.order_target",
+       "op": "==",
        "value": 0
       },
       {
@@ -2903,12 +2868,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2923,13 +2888,13 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "==",
+       "var": "species.29.order_target",
+       "op": "!=",
        "value": 0
       },
       {
        "var": "row.27.14",
-       "op": "!=",
+       "op": "==",
        "value": 0
       },
       {
@@ -2938,12 +2903,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2958,8 +2923,8 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
-       "op": "!=",
+       "var": "species.29.order_target",
+       "op": "==",
        "value": 0
       },
       {
@@ -2973,12 +2938,12 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 3
       },
@@ -2993,7 +2958,42 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.14",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "row.27.15",
+       "op": "!=",
+       "value": 0
+      },
+      {
+       "var": "species.29.order_result",
+       "op": ">=",
+       "value": 3
+      },
+      {
+       "var": "species.29.order_result",
+       "op": "<=",
+       "value": 3
+      },
+      {
+       "var": "row.27.17",
+       "op": ">=",
+       "value": 1
+      }
+     ],
+     "target": "s12_c8"
+    },
+    {
+     "when": [
+      {
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3008,7 +3008,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3023,7 +3023,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3038,7 +3038,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3053,7 +3053,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3068,7 +3068,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3083,7 +3083,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3098,7 +3098,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3113,7 +3113,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3128,7 +3128,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3143,7 +3143,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3158,7 +3158,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3173,7 +3173,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3188,7 +3188,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3203,7 +3203,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3218,7 +3218,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3233,7 +3233,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3248,7 +3248,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3263,7 +3263,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3278,7 +3278,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3293,7 +3293,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3308,7 +3308,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3323,7 +3323,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3338,7 +3338,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3353,7 +3353,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3368,7 +3368,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3383,7 +3383,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3398,7 +3398,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3413,7 +3413,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3428,7 +3428,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3443,7 +3443,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3458,7 +3458,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3473,7 +3473,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3488,7 +3488,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3503,7 +3503,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3518,7 +3518,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3533,7 +3533,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3548,7 +3548,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3563,7 +3563,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3578,7 +3578,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3593,7 +3593,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3608,7 +3608,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3623,7 +3623,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3638,7 +3638,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3653,7 +3653,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3668,7 +3668,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3683,7 +3683,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3698,7 +3698,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 2
       },
@@ -3713,7 +3713,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3728,7 +3728,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3743,7 +3743,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3758,7 +3758,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3773,7 +3773,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3788,7 +3788,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3803,7 +3803,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3818,7 +3818,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3833,7 +3833,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3848,7 +3848,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3863,7 +3863,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "!=",
        "value": 0
       },
@@ -3878,7 +3878,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -3893,7 +3893,7 @@
     {
      "when": [
       {
-       "var": "race.29.order_target",
+       "var": "species.29.order_target",
        "op": "==",
        "value": 0
       },
@@ -3908,7 +3908,7 @@
        "value": 0
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
@@ -4128,7 +4128,7 @@
     {
      "when": [
       {
-       "var": "race.8.f0d",
+       "var": "species.8.f0d",
        "op": "==",
        "value": 1
       },
@@ -4177,15 +4177,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 6
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4195,7 +4195,7 @@
     {
      "when": [
       {
-       "var": "race.2.f0d",
+       "var": "species.2.f0d",
        "op": "==",
        "value": 1
       },
@@ -4244,15 +4244,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 0
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4262,7 +4262,7 @@
     {
      "when": [
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "==",
        "value": 1
       },
@@ -4311,15 +4311,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 3
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4329,7 +4329,7 @@
     {
      "when": [
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "==",
        "value": 1
       },
@@ -4378,15 +4378,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 12
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4396,7 +4396,7 @@
     {
      "when": [
       {
-       "var": "race.27.f0e",
+       "var": "species.27.f0e",
        "op": "==",
        "value": 1
       },
@@ -4445,15 +4445,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 25
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4463,7 +4463,7 @@
     {
      "when": [
       {
-       "var": "race.22.f0d",
+       "var": "species.22.f0d",
        "op": "==",
        "value": 1
       },
@@ -4512,15 +4512,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 20
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4530,7 +4530,7 @@
     {
      "when": [
       {
-       "var": "race.23.f0e",
+       "var": "species.23.f0e",
        "op": "==",
        "value": 1
       },
@@ -4579,15 +4579,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 21
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -4597,7 +4597,7 @@
     {
      "when": [
       {
-       "var": "race.17.f12",
+       "var": "species.17.f12",
        "op": "==",
        "value": 1
       },
@@ -4646,15 +4646,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 15
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 6
     }
    ]
@@ -5130,7 +5130,7 @@
     {
      "when": [
       {
-       "var": "race.8.f0d",
+       "var": "species.8.f0d",
        "op": "==",
        "value": 1
       }
@@ -5140,7 +5140,7 @@
     {
      "when": [
       {
-       "var": "race.2.f0d",
+       "var": "species.2.f0d",
        "op": "==",
        "value": 1
       }
@@ -5150,7 +5150,7 @@
     {
      "when": [
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "==",
        "value": 1
       }
@@ -5160,7 +5160,7 @@
     {
      "when": [
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "==",
        "value": 1
       }
@@ -5170,7 +5170,7 @@
     {
      "when": [
       {
-       "var": "race.27.f0e",
+       "var": "species.27.f0e",
        "op": "==",
        "value": 1
       }
@@ -5180,7 +5180,7 @@
     {
      "when": [
       {
-       "var": "race.22.f0d",
+       "var": "species.22.f0d",
        "op": "==",
        "value": 1
       }
@@ -5190,7 +5190,7 @@
     {
      "when": [
       {
-       "var": "race.23.f0e",
+       "var": "species.23.f0e",
        "op": "==",
        "value": 1
       }
@@ -5200,7 +5200,7 @@
     {
      "when": [
       {
-       "var": "race.17.f12",
+       "var": "species.17.f12",
        "op": "==",
        "value": 1
       }
@@ -5213,7 +5213,7 @@
    ],
    "on_enter": [
     {
-     "var": "race.29.f0d",
+     "var": "species.29.f0d",
      "set": 1
     }
    ]
@@ -5223,7 +5223,7 @@
     {
      "when": [
       {
-       "var": "race.8.f0d",
+       "var": "species.8.f0d",
        "op": "==",
        "value": 0
       }
@@ -5233,7 +5233,7 @@
     {
      "when": [
       {
-       "var": "race.2.f0d",
+       "var": "species.2.f0d",
        "op": "==",
        "value": 0
       }
@@ -5243,7 +5243,7 @@
     {
      "when": [
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "==",
        "value": 0
       }
@@ -5253,7 +5253,7 @@
     {
      "when": [
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "==",
        "value": 0
       }
@@ -5263,7 +5263,7 @@
     {
      "when": [
       {
-       "var": "race.27.f0e",
+       "var": "species.27.f0e",
        "op": "==",
        "value": 0
       }
@@ -5273,7 +5273,7 @@
     {
      "when": [
       {
-       "var": "race.22.f0d",
+       "var": "species.22.f0d",
        "op": "==",
        "value": 0
       }
@@ -5283,7 +5283,7 @@
     {
      "when": [
       {
-       "var": "race.23.f0e",
+       "var": "species.23.f0e",
        "op": "==",
        "value": 0
       }
@@ -5293,7 +5293,7 @@
     {
      "when": [
       {
-       "var": "race.17.f12",
+       "var": "species.17.f12",
        "op": "==",
        "value": 0
       }
@@ -5346,7 +5346,7 @@
     {
      "when": [
       {
-       "var": "race.8.f0d",
+       "var": "species.8.f0d",
        "op": "==",
        "value": 0
       },
@@ -5395,15 +5395,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 6
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5413,7 +5413,7 @@
     {
      "when": [
       {
-       "var": "race.2.f0d",
+       "var": "species.2.f0d",
        "op": "==",
        "value": 0
       },
@@ -5462,15 +5462,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 0
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5480,7 +5480,7 @@
     {
      "when": [
       {
-       "var": "race.5.f0d",
+       "var": "species.5.f0d",
        "op": "==",
        "value": 0
       },
@@ -5529,15 +5529,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 3
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5547,7 +5547,7 @@
     {
      "when": [
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "==",
        "value": 0
       },
@@ -5596,15 +5596,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 12
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5614,7 +5614,7 @@
     {
      "when": [
       {
-       "var": "race.27.f0e",
+       "var": "species.27.f0e",
        "op": "==",
        "value": 0
       },
@@ -5663,15 +5663,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 25
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5681,7 +5681,7 @@
     {
      "when": [
       {
-       "var": "race.22.f0d",
+       "var": "species.22.f0d",
        "op": "==",
        "value": 0
       },
@@ -5730,15 +5730,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 20
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5748,7 +5748,7 @@
     {
      "when": [
       {
-       "var": "race.23.f0e",
+       "var": "species.23.f0e",
        "op": "==",
        "value": 0
       },
@@ -5797,15 +5797,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 21
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5815,7 +5815,7 @@
     {
      "when": [
       {
-       "var": "race.17.f12",
+       "var": "species.17.f12",
        "op": "==",
        "value": 0
       },
@@ -5864,15 +5864,15 @@
      "set": 0
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 1
     },
     {
-     "var": "race.29.order_target",
+     "var": "species.29.order_target",
      "set": 15
     },
     {
-     "var": "race.29.f13",
+     "var": "species.29.f13",
      "set": 0
     }
    ]
@@ -5970,12 +5970,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<",
        "value": 128
       }
@@ -5992,12 +5992,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<",
        "value": 128
       }
@@ -6012,7 +6012,7 @@
   "s11_to18_clamp": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "set": 3
     }
    ],
@@ -6042,7 +6042,7 @@
   "s11_to18_count": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "add": 1
     }
    ],
@@ -6050,12 +6050,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 4
       }
@@ -6082,12 +6082,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 4
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<",
        "value": 128
       }
@@ -6102,7 +6102,7 @@
   "s11_to25_clamp": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "set": 3
     }
    ],
@@ -6132,7 +6132,7 @@
   "s11_to25_count": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "add": 1
     }
    ],
@@ -6140,12 +6140,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 4
       }
@@ -6170,7 +6170,7 @@
   "s12_d_clamp": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "set": 3
     }
    ],
@@ -6200,7 +6200,7 @@
   "s12_d_count": {
    "on_enter": [
     {
-     "var": "race.29.order_result",
+     "var": "species.29.order_result",
      "add": 1
     }
    ],
@@ -6208,12 +6208,12 @@
     {
      "when": [
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": ">=",
        "value": 3
       },
       {
-       "var": "race.29.order_result",
+       "var": "species.29.order_result",
        "op": "<=",
        "value": 4
       }
@@ -6240,7 +6240,7 @@
   {
    "when": [
     {
-     "var": "race.29.f1a",
+     "var": "species.29.f1a",
      "op": "<",
      "value": 1
     }
@@ -6255,14 +6255,14 @@
   {
    "when": [
     {
-     "var": "race.29.f1a",
+     "var": "species.29.f1a",
      "op": ">=",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.29.f1a",
+     "var": "species.29.f1a",
      "set": 0
     },
     {
@@ -6274,14 +6274,14 @@
   {
    "when": [
     {
-     "var": "race.29.f10",
+     "var": "species.29.f10",
      "op": ">=",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.29.f10",
+     "var": "species.29.f10",
      "set": 0
     }
    ]
@@ -6299,14 +6299,14 @@
      "value": 1
     },
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "op": ">=",
      "value": 1
     }
    ],
    "effects": [
     {
-     "var": "race.29.order_given",
+     "var": "species.29.order_given",
      "set": 0
     }
    ]
@@ -6314,7 +6314,7 @@
  ],
  "derived": {
   "zeveult.stage": {
-   "of": "race.29.standing",
+   "of": "species.29.standing",
    "add": -1,
    "div": 6
   }
@@ -6331,14 +6331,14 @@
   "systems.free.17",
   "row.27.18"
  ],
- "insert_race": {
-  "7": "race.29.f16",
-  "10": "race.29.order_target",
-  "11": "race.29.order_target",
-  "13": "race.29.order_target",
-  "14": "race.29.order_target",
-  "17": "race.29.order_target",
-  "18": "race.29.order_target"
+ "insert_species": {
+  "7": "species.29.f16",
+  "10": "species.29.order_target",
+  "11": "species.29.order_target",
+  "13": "species.29.order_target",
+  "14": "species.29.order_target",
+  "17": "species.29.order_target",
+  "18": "species.29.order_target"
  },
  "on_end": [
   {

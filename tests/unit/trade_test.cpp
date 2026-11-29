@@ -8,7 +8,7 @@ using namespace starspeed::games::trade;
 
 namespace {
 
-/// A race that sells items 0 (price 3) and 5 (price 2) and fuel (1), and buys items 1 (2), 2 (1),
+/// A species that sells items 0 (price 3) and 5 (price 2) and fuel (1), and buys items 1 (2), 2 (1),
 /// 17 (1) and the resource 19 (3).
 price_row make_row() {
     price_row r;
@@ -39,7 +39,7 @@ TEST(trade_price_row, reads_the_originals_46_byte_rows) {
     EXPECT_FALSE(price_row::from_bytes(std::vector<std::uint8_t>(45)));
 }
 
-TEST(trade_reshuffle, a_component_from_the_reshuffled_race_allows_another) {
+TEST(trade_reshuffle, a_component_from_the_reshuffled_species_allows_another) {
     const std::vector<int> component{3}, others{fuel_item, first_resource}, none;
     EXPECT_TRUE(allows_another_reshuffle(reshuffled_row, component));
     EXPECT_FALSE(allows_another_reshuffle(reshuffled_row, others));
@@ -99,7 +99,7 @@ TEST(trade_session, offers_are_limited_by_what_the_player_has) {
     EXPECT_EQ(s.offer(2), status::ok);
     EXPECT_EQ(s.available(2), 0);
     EXPECT_EQ(s.offer(2), status::none_left);
-    EXPECT_EQ(s.offer(0), status::not_traded); // the race does not buy item 0
+    EXPECT_EQ(s.offer(0), status::not_traded); // the species does not buy item 0
     EXPECT_EQ(s.offer(fuel_item), status::invalid_item);
     EXPECT_EQ(s.offer(-1), status::invalid_item);
     EXPECT_EQ(s.offer(40), status::invalid_item);
@@ -150,13 +150,13 @@ TEST(trade_session, components_and_resources_are_separate_deals) {
 TEST(trade_session, fuel_is_offered_only_below_a_full_tank_and_only_once) {
     {
         session full(make_row(), make_holdings(), full_fuel);
-        EXPECT_FALSE(full.race_sells(fuel_item));
+        EXPECT_FALSE(full.species_sells(fuel_item));
         EXPECT_EQ(full.request(fuel_item), status::fuel_unavailable);
     }
     session s(make_row(), make_holdings(), 120);
-    EXPECT_TRUE(s.race_sells(fuel_item));
+    EXPECT_TRUE(s.species_sells(fuel_item));
     EXPECT_EQ(s.request(fuel_item), status::ok); // costs 1
-    EXPECT_FALSE(s.race_sells(fuel_item));       // already on the table
+    EXPECT_FALSE(s.species_sells(fuel_item));       // already on the table
     EXPECT_EQ(s.request(fuel_item), status::fuel_unavailable);
     EXPECT_EQ(s.requested_value(category::components), 1);
     s.offer(17); // pays 1
@@ -165,10 +165,10 @@ TEST(trade_session, fuel_is_offered_only_below_a_full_tank_and_only_once) {
     EXPECT_TRUE(d.refilled_fuel);
     EXPECT_EQ(s.fuel_level(), full_fuel);
     EXPECT_EQ(s.committed().count(17), 14);
-    EXPECT_FALSE(s.race_sells(fuel_item)); // the tank is full now
+    EXPECT_FALSE(s.species_sells(fuel_item)); // the tank is full now
 
     session none(price_row{}, make_holdings(), 120);
-    EXPECT_EQ(none.request(fuel_item), status::not_traded); // this race sells none
+    EXPECT_EQ(none.request(fuel_item), status::not_traded); // this species sells none
 }
 
 TEST(trade_session, cancelling_returns_everything_and_changes_nothing) {
@@ -179,7 +179,7 @@ TEST(trade_session, cancelling_returns_everything_and_changes_nothing) {
     EXPECT_TRUE(s.requested(category::components).empty());
     EXPECT_EQ(s.available(17), 15);
     EXPECT_EQ(s.fuel_level(), 120);
-    EXPECT_TRUE(s.race_sells(fuel_item)); // fuel can be asked for again
+    EXPECT_TRUE(s.species_sells(fuel_item)); // fuel can be asked for again
 }
 
 TEST(trade_session, a_refused_deal_leaves_the_table_as_it_was) {

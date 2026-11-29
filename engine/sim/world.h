@@ -9,7 +9,7 @@ namespace starspeed::sim {
 
 /// All mutable game state: the ECS registry plus the simulation time.
 ///
-/// Entities (ships, planets, races, ...) are ids in `ecs`; their data lives
+/// Entities (ships, planets, species, ...) are ids in `ecs`; their data lives
 /// in components, and extensions may add their own component types freely.
 class world {
 public:

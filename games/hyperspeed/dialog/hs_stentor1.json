@@ -2,7 +2,7 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "stentor1.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
@@ -324,7 +324,7 @@
      "target": "s9_c0_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -353,7 +353,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -370,7 +370,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -379,7 +379,7 @@
      "target": "s9_c0_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -432,7 +432,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -449,7 +449,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -458,7 +458,7 @@
      "target": "s9_c0_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -504,7 +504,7 @@
      "target": "s9_c0_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -540,7 +540,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -549,7 +549,7 @@
      "target": "s9_c0_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -595,7 +595,7 @@
      "target": "s9_c0_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -624,7 +624,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -636,7 +636,7 @@
      "target": "s9_c0_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -682,7 +682,7 @@
      "target": "s9_c0_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -711,7 +711,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -728,7 +728,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -765,7 +765,7 @@
      "target": "s9_c0_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -794,7 +794,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -811,7 +811,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -820,7 +820,7 @@
      "target": "s9_c0_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -866,7 +866,7 @@
      "target": "s9_c2_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -899,7 +899,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -916,7 +916,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -925,7 +925,7 @@
      "target": "s9_c2_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -982,7 +982,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -999,7 +999,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -1008,7 +1008,7 @@
      "target": "s9_c2_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1054,7 +1054,7 @@
      "target": "s9_c2_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1090,7 +1090,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -1099,7 +1099,7 @@
      "target": "s9_c2_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1145,7 +1145,7 @@
      "target": "s9_c2_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1178,7 +1178,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1190,7 +1190,7 @@
      "target": "s9_c2_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1236,7 +1236,7 @@
      "target": "s9_c2_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1269,7 +1269,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1286,7 +1286,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -1323,7 +1323,7 @@
      "target": "s9_c2_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1356,7 +1356,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1373,7 +1373,7 @@
        "set": 1
       },
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       }
      ]
@@ -1382,7 +1382,7 @@
      "target": "s9_c2_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1428,7 +1428,7 @@
      "target": "s9_c4_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1457,7 +1457,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1466,7 +1466,7 @@
      "target": "s9_c4_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1483,7 +1483,7 @@
      "target": "s9_c4_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1536,7 +1536,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1545,7 +1545,7 @@
      "target": "s9_c4_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1562,7 +1562,7 @@
      "target": "s9_c4_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1608,7 +1608,7 @@
      "target": "s9_c4_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1636,7 +1636,7 @@
      "target": "s9_c4_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1653,7 +1653,7 @@
      "target": "s9_c4_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1699,7 +1699,7 @@
      "target": "s9_c4_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1728,7 +1728,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1740,7 +1740,7 @@
      "target": "s9_c4_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1786,7 +1786,7 @@
      "target": "s9_c4_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1815,7 +1815,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1824,7 +1824,7 @@
      "target": "s9_c4_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1869,7 +1869,7 @@
      "target": "s9_c4_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -1898,7 +1898,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -1907,7 +1907,7 @@
      "target": "s9_c4_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -1924,7 +1924,7 @@
      "target": "s9_c4_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -1970,7 +1970,7 @@
      "target": "s9_c6_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -2003,7 +2003,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -2012,7 +2012,7 @@
      "target": "s9_c6_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -2029,7 +2029,7 @@
      "target": "s9_c6_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -2086,7 +2086,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -2095,7 +2095,7 @@
      "target": "s9_c6_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -2112,7 +2112,7 @@
      "target": "s9_c6_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -2158,7 +2158,7 @@
      "target": "s9_c6_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -2186,7 +2186,7 @@
      "target": "s9_c6_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -2203,7 +2203,7 @@
      "target": "s9_c6_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -2249,7 +2249,7 @@
      "target": "s9_c6_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -2282,7 +2282,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -2294,7 +2294,7 @@
      "target": "s9_c6_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -2340,7 +2340,7 @@
      "target": "s9_c6_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -2373,7 +2373,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -2382,7 +2382,7 @@
      "target": "s9_c6_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -2427,7 +2427,7 @@
      "target": "s9_c6_1",
      "effects": [
       {
-       "var": "race.2.met",
+       "var": "species.2.met",
        "set": 1
       },
       {
@@ -2460,7 +2460,7 @@
        "set": 1
       },
       {
-       "var": "race.3.met",
+       "var": "species.3.met",
        "set": 1
       }
      ]
@@ -2469,7 +2469,7 @@
      "target": "s9_c6_3",
      "effects": [
       {
-       "var": "race.5.met",
+       "var": "species.5.met",
        "set": 1
       },
       {
@@ -2486,7 +2486,7 @@
      "target": "s9_c6_4",
      "effects": [
       {
-       "var": "race.6.met",
+       "var": "species.6.met",
        "set": 1
       },
       {
@@ -2716,7 +2716,7 @@
      "set": 10
     },
     {
-     "var": "race.7.contacts",
+     "var": "species.7.contacts",
      "set": 1
     }
    ]

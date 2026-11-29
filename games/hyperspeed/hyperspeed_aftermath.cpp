@@ -1,6 +1,6 @@
-// What a fight won in Hyperspeed's second, third and fourth clusters does to the races.
+// What a fight won in Hyperspeed's second, third and fourth clusters does to the species.
 #include "games/common/campaign/campaign.h"
-#include "games/common/campaign/races.h"
+#include "games/common/campaign/species.h"
 #include "games/common/world/components.h"
 #include "games/hyperspeed/hyperspeed_extension.h"
 #include "games/hyperspeed/hyperspeed_records.h"
@@ -13,13 +13,13 @@ namespace {
 bool at_base(int level) { return level == 0 || level == 1; }
 bool in_space(int level) { return level == 2 || level == 3; }
 
-constexpr int last_race = 30;
+constexpr int last_species = 30;
 constexpr const char* met_before = "fight_counted";   // (a fight has been counted before)
-constexpr const char* spoken_of = "named_race";       // (the race last spoken of, less two)
+constexpr const char* spoken_of = "named_species";       // (the species last spoken of, less two)
 constexpr const char* orders_won = "orders_won";
 
-/// What ends the second and third clusters' sheets, whatever the race: the fight is counted, a race with no world
-/// left is noted (one race's end mends the ship), and the standings are kept in range.
+/// What ends the second and third clusters' sheets, whatever the species: the fight is counted, a species with no world
+/// left is noted (one species' end mends the ship), and the standings are kept in range.
 void count_and_close(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, bool& mend) {
     records r(vars);
     auto& met = vars[met_before];
@@ -32,11 +32,11 @@ void count_and_close(common::campaign& g, std::map<std::string, std::int64_t>& v
         if (which == 9)
             mend = true;
     }
-    common::race_bytes bytes(vars);
-    common::clamp_standings(bytes, last_race);
+    common::species_bytes bytes(vars);
+    common::clamp_standings(bytes, last_species);
 }
 
-/// The second cluster. `which` is the race's number less two.
+/// The second cluster. `which` is the species' number less two.
 void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level, bool& mend) {
     if (which == 0xe)
         return;
@@ -44,7 +44,7 @@ void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     auto add = [&](unsigned at, int d) { r.add(at, d); };
     auto flag = [&](unsigned at) { r.set(at, 1); };
     auto& met = vars[met_before];
-    // The conversation's stage with the race that was fought.
+    // The conversation's stage with the species that was fought.
     auto stage = [&] { r.set(0xcbu, vars[spoken_of] == which && r.get(0xcbu) == 1 ? 2 : 3); };
     const bool base = at_base(level), space = in_space(level);
     switch (which) {
@@ -161,7 +161,7 @@ void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     count_and_close(g, vars, which, mend);
 }
 
-/// The third cluster. `which` is the race's number less two.
+/// The third cluster. `which` is the species' number less two.
 void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level, bool& mend) {
     if (which == 0xe)
         return;
@@ -290,7 +290,7 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
                 int marked = 0;
                 for (const auto e : world.view<star_system_info>()) {
                     const auto& s = world.get<star_system_info>(e);
-                    marked += s.race == 0x18 && s.trailer[4] != 0;
+                    marked += s.species == 0x18 && s.trailer[4] != 0;
                 }
                 if (marked > 1) {
                     flag(0x28b);
@@ -316,13 +316,13 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
     default:
         break;
     }
-    // Whatever the race, the fight is counted.
+    // Whatever the species, the fight is counted.
     if (base)
         r.set(0xcbu, vars[spoken_of] == which && r.get(0xcbu) == 1 ? 2 : 3);
     count_and_close(g, vars, which, mend);
 }
 
-/// The fourth cluster, first: the worlds and races that have gone, and whether the fight was the one ordered.
+/// The fourth cluster, first: the worlds and species that have gone, and whether the fight was the one ordered.
 void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level) {
     records r(vars);
     auto flags = [&](std::initializer_list<unsigned> at) {
@@ -374,7 +374,7 @@ void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64
         int taken = 0;
         for (const auto e : world.view<star_system_info>()) {
             const auto& s = world.get<star_system_info>(e);
-            taken += s.race == 0x18 && (s.name == names[10] || s.name == names[11]) && s.trailer[3] == 1;
+            taken += s.species == 0x18 && (s.name == names[10] || s.name == names[11]) && s.trailer[3] == 1;
         }
         if (taken > 1)
             flags({0x2e3});
@@ -386,7 +386,7 @@ void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64
         flags({ordered && r.get(0x322u) == 0 ? 0x5c7u : 0x5c4u});
 }
 
-/// The fourth cluster: each race's own sheet of changes.
+/// The fourth cluster: each species' own sheet of changes.
 void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level) {
     fourth_cluster_orders(g, vars, which, level);
     records r(vars);
@@ -398,7 +398,7 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
                 add(at, d);
         vars[met_before] = 1;
     };
-    // A race's base won: the first time it is told of, after that it costs.
+    // A species' base won: the first time it is told of, after that it costs.
     auto first_or_costly = [&](unsigned told, int number) {
         if (r.get(told) == 0)
             set(0x31f, 1), set(0x325, number);
@@ -534,15 +534,15 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     default:
         break;
     }
-    common::race_bytes bytes(vars);
-    common::clamp_standings(bytes, last_race);
+    common::species_bytes bytes(vars);
+    common::clamp_standings(bytes, last_species);
 }
 
 } // namespace
 
-bool hyperspeed_extension::fight_won(common::campaign& g, std::map<std::string, std::int64_t>& vars, int race, int level,
+bool hyperspeed_extension::fight_won(common::campaign& g, std::map<std::string, std::int64_t>& vars, int species, int level,
                                      bool& mend) const {
-    const int which = race - 2;
+    const int which = species - 2;
     switch (g.current_cluster()) {
     case 2: second_cluster_fight(g, vars, which, level, mend); break;
     case 3: third_cluster_fight(g, vars, which, level, mend); break;

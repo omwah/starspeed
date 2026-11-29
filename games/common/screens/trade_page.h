@@ -16,7 +16,7 @@
 
 namespace starspeed::games::screens {
 
-/// The trading page of the original: a full screen with the player's items on the left, the race's on
+/// The trading page of the original: a full screen with the player's items on the left, the species' on
 /// the right, the table between them with the value bar under it, and the buttons below. This draws it
 /// from the trade model; where each piece goes is the original's own (read from its tables).
 class trade_page {
@@ -50,14 +50,14 @@ public:
             return from;
         return moves[at] - 1;
     }
-    /// Whether the race buys or sells any resource (the page then has its resources view).
+    /// Whether the species buys or sells any resource (the page then has its resources view).
     static bool trades_resources(const trade::price_row& prices) {
         for (int i = trade::first_resource; i < trade::item_count; ++i)
             if (prices.sells[static_cast<std::size_t>(i)] != 0 || prices.buys[static_cast<std::size_t>(i)] != 0)
                 return true;
         return false;
     }
-    /// The resources the race sells (`selling`) or the player has to give, in item order: the rows of the resources view's lists.
+    /// The resources the species sells (`selling`) or the player has to give, in item order: the rows of the resources view's lists.
     static std::vector<int> resource_items(const trade::session& session, bool selling) {
         std::vector<int> out;
         for (int i = trade::first_resource; i < trade::item_count; ++i)
@@ -90,17 +90,17 @@ public:
         std::string title, resource_title, count_format, price_format, resource_count_format;
         std::vector<std::string> item_names; ///< what is said of each item below the table
     };
-    /// What a race pays and asks for, for the values view.
+    /// What a species pays and asks for, for the values view.
     struct values_view {
-        std::string race_name;
+        std::string species_name;
         const trade::price_row* prices = nullptr;
         bool of_resources = false; ///< the resources' values, not the components'
     };
     struct state {
         std::optional<values_view> values; ///< the values view is up over the page
         const trade::session* session = nullptr;
-        std::string race_name;
-        bool deals_in_resources = false; ///< the race has resources too (the page has another button)
+        std::string species_name;
+        bool deals_in_resources = false; ///< the species has resources too (the page has another button)
         int left_offset = 0, right_offset = 0; ///< how far each list is scrolled
         int hovered_left = -1, hovered_right = -1; ///< the row the pointer is on, if any
         bool resources = false;                    ///< the resources page is up (the components page under it)
@@ -139,16 +139,16 @@ private:
 /// marked button and the space bar goes back to the lists. Accept, cancel and back are shortcuts for buttons.
 class original_trade_screen final : public ui::screen {
 public:
-    /// A race the ship has traded with, for the values view's "next" and "previous".
-    struct known_race {
+    /// A species the ship has traded with, for the values view's "next" and "previous".
+    struct known_species {
         int row = 0;
         std::string name;
         trade::price_row prices;
     };
-    original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
+    original_trade_screen(std::shared_ptr<const trade_page> page, std::string species,
                           const trade::price_row& prices, trade::ship_cargo& cargo,
                           std::function<void(const trade::deal&)> on_deal = nullptr,
-                          std::function<std::vector<known_race>()> known = nullptr, int row = 0,
+                          std::function<std::vector<known_species>()> known = nullptr, int row = 0,
                           std::function<std::unique_ptr<ui::screen>()> engine = nullptr);
 
     ui::screen_action update(ui::screen_context& ctx) override;
@@ -168,16 +168,16 @@ private:
     ui::screen_action at_buttons(ui::screen_context& ctx);
 
     std::shared_ptr<const trade_page> page_;
-    std::string race_;
+    std::string species_;
     trade::ship_cargo* cargo_;
     trade::session session_;
     std::function<void(const trade::deal&)> on_deal_;
-    std::function<std::vector<known_race>()> known_;
+    std::function<std::vector<known_species>()> known_;
     std::function<std::unique_ptr<ui::screen>()> engine_;
     bool engine_open_ = false;
     int row_ = 0;
     std::optional<std::size_t> viewing_;   ///< the values view is up: which of `shown_` it shows
-    std::vector<known_race> shown_;
+    std::vector<known_species> shown_;
     bool values_of_resources_ = false;
     void open_values(bool of_resources);
     void step_values(int by);

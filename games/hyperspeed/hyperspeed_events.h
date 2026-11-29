@@ -7,15 +7,15 @@
 namespace starspeed::games::hyperspeed {
 
 
-/// What Hyperspeed's races take stock of whenever a conversation opens: from the bytes of the
-/// races' records (the standings, who has been met, the one-time events the conversations
+/// What Hyperspeed's species take stock of whenever a conversation opens: from the bytes of the
+/// species' records (the standings, who has been met, the one-time events the conversations
 /// leave behind) the stage of the expedition (`conversation_stage`, `expedition_stage`, `fel_contact_stage`) and the
-/// races' standings are worked out, and the one-time events are cleared.
+/// species' standings are worked out, and the one-time events are cleared.
 /// The bytes are named as the conversations name them (see `world_fields.json`).
-void hyperspeed_race_events(std::map<std::string, std::int64_t>& vars);
+void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars);
 
-/// The end of a talk with a race: its first three tally bytes are cleared and the other sixteen are added into its
+/// The end of a talk with a species: its first three tally bytes are cleared and the other sixteen are added into its
 /// record's counters (and cleared).
-void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int race);
+void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int species);
 
 } // namespace starspeed::games::hyperspeed

@@ -1,4 +1,5 @@
 #include "games/common/dialog/dialog.h"
+#include "games/common/old_names.h"
 
 #include <algorithm>
 #include <set>
@@ -283,6 +284,8 @@ core::result<conversation> parse_conversation(const json& doc) {
     conversation c;
     if (!doc.is_object() || !doc.contains("states") || !doc["states"].is_object())
         return fail(errc::bad_format, "dialog: a conversation needs a 'states' object");
+    if (const auto old = old_names::used_in(doc); !old.empty())
+        return fail(errc::bad_format, "dialog: '" + old + "' is now '" + old_names::renamed(old) + "'");
     if (!doc.contains("bin") || !doc["bin"].is_string())
         return fail(errc::bad_format, "dialog: a conversation needs a 'bin' file name");
     c.bin = doc["bin"].get<std::string>();
@@ -334,13 +337,13 @@ core::result<conversation> parse_conversation(const json& doc) {
             c.init.push_back(std::move(r));
         }
     }
-    if (doc.contains("insert_race")) {
-        if (!doc["insert_race"].is_object())
-            return fail(errc::bad_format, "dialog: 'insert_race' must be an object of node numbers to variables");
-        for (const auto& [node, var] : doc["insert_race"].items()) {
+    if (doc.contains("insert_species")) {
+        if (!doc["insert_species"].is_object())
+            return fail(errc::bad_format, "dialog: 'insert_species' must be an object of node numbers to variables");
+        for (const auto& [node, var] : doc["insert_species"].items()) {
             if (!var.is_string())
-                return fail(errc::bad_format, "dialog: 'insert_race' variables must be strings");
-            c.insert_race[std::atoi(node.c_str())] = var.get<std::string>();
+                return fail(errc::bad_format, "dialog: 'insert_species' variables must be strings");
+            c.insert_species[std::atoi(node.c_str())] = var.get<std::string>();
         }
     }
     if (doc.contains("world_inputs")) {

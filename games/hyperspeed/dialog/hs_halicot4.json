@@ -2,13 +2,13 @@
  "_comment": "Structure only; texts come from the player's own dialogue file.",
  "bin": "halicot4.bin",
  "on_start": [
-  "race_events"
+  "species_events"
  ],
  "start": [
   {
    "when": [
     {
-     "var": "race.14.treaty",
+     "var": "species.14.treaty",
      "op": "!=",
      "value": 0
     }
@@ -18,12 +18,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": "<",
      "value": 2
     }
@@ -33,12 +33,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -48,12 +48,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "==",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": ">=",
      "value": 3
     }
@@ -63,12 +63,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": "<",
      "value": 2
     }
@@ -78,12 +78,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": "==",
      "value": 2
     }
@@ -93,12 +93,12 @@
   {
    "when": [
     {
-     "var": "race.14.f0d",
+     "var": "species.14.f0d",
      "op": "!=",
      "value": 0
     },
     {
-     "var": "race.14.standing.band6m1",
+     "var": "species.14.standing.band6m1",
      "op": ">=",
      "value": 3
     }
@@ -545,12 +545,12 @@
        "value": 0
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": ">=",
        "value": 13
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": "<=",
        "value": 13
       }
@@ -565,12 +565,12 @@
        "value": 0
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": ">=",
        "value": 13
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": "<=",
        "value": 13
       }
@@ -585,7 +585,7 @@
        "value": 0
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": "<=",
        "value": 12
       }
@@ -600,7 +600,7 @@
        "value": 0
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": "<=",
        "value": 12
       }
@@ -615,7 +615,7 @@
        "value": 0
       },
       {
-       "var": "race.14.standing",
+       "var": "species.14.standing",
        "op": ">=",
        "value": 14
       }
@@ -6559,7 +6559,7 @@
        "value": 0
       },
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "<=",
        "value": 0
       }
@@ -6574,7 +6574,7 @@
        "value": 0
       },
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": "<=",
        "value": 0
       }
@@ -6589,7 +6589,7 @@
        "value": 0
       },
       {
-       "var": "race.14.f0d",
+       "var": "species.14.f0d",
        "op": ">=",
        "value": 1
       }
@@ -6629,8 +6629,8 @@
   }
  },
  "derived": {
-  "race.14.standing.band6m1": {
-   "of": "race.14.standing",
+  "species.14.standing.band6m1": {
+   "of": "species.14.standing",
    "add": -1,
    "div": 6
   }
@@ -6639,7 +6639,7 @@
   {
    "effects": [
     {
-     "var": "race.14.contacts",
+     "var": "species.14.contacts",
      "add": 1
     }
    ]

@@ -72,10 +72,10 @@ void world::remove(int index) {
             std::erase(unguided, index);
     }
     const bool counts = old_category > 2 && !(env_.hyperspeed && old_category == 7);
-    if (counts && old_owner == env_.race)
+    if (counts && old_owner == env_.species)
         score += hull * 2;
     // Homing weapons of the player's that were after this ship are lost with it.
-    if (counts && old_owner == env_.race) {
+    if (counts && old_owner == env_.species) {
         for (int j = 0; j < count; ++j) {
             auto& other = objects[static_cast<std::size_t>(j)];
             if (other.state() != 0 && other.category == 2 && other.owner == 1 && other.kind != 0 &&
@@ -83,7 +83,7 @@ void world::remove(int index) {
                 remove(j);
         }
     }
-    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.race)) {
+    if (old_category != 6 && old_owner != 1 && old_owner != 0 && !side_alive(env_.species)) {
         emit(event::kind::cleared);
         finish(phase == 3 ? message::scavenge_gone : message::scavenge_destroyed);
     }
@@ -127,12 +127,12 @@ void world::finish(message text) {
     phase = 0;
 }
 
-bool target_held(std::span<const object> objects, bool hyperspeed, int race) {
-    return hyperspeed && (race == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05));
+bool target_held(std::span<const object> objects, bool hyperspeed, int species) {
+    return hyperspeed && (species == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05));
 }
 
-int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int race) {
-    if (target_held(objects, hyperspeed, race))
+int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int species) {
+    if (target_held(objects, hyperspeed, species))
         return current;
     int at = current < 0 ? 0 : current;
     for (int step = 0; step < count; ++step) {
@@ -246,7 +246,7 @@ void world::collide(int index) {
             continue;
         if (!paths_cross(self, other))
             continue;
-        if (!touches(*env_.math, *env_.trig, self, other, env_.boxes->boxes_for(other.model, env_.race),
+        if (!touches(*env_.math, *env_.trig, self, other, env_.boxes->boxes_for(other.model, env_.species),
                      env_.hyperspeed))
             continue;
         self.x = self.previous_x, self.y = self.previous_y, self.z = self.previous_z;
@@ -326,16 +326,16 @@ void world::retarget_nearest(int index, std::int16_t gap) {
 }
 
 void world::approach_step() {
-    if (env_.race <= 1 || !approach.target_chosen)
+    if (env_.species <= 1 || !approach.target_chosen)
         return;
     if (phase == 0 && !over) {
         if (!approach.power)
             return;
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
-        } else if (env_.race == peaceful_race) {
+        } else if (env_.species == peaceful_species) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
-        } else if (second_peaceful_race >= 0 && env_.race == second_peaceful_race) {
+        } else if (second_peaceful_species >= 0 && env_.species == second_peaceful_species) {
             emit(event::kind::message, static_cast<int>(message::forbidden_second));
         } else {
             emit(event::kind::message, static_cast<int>(message::cease_approach));
@@ -355,20 +355,20 @@ void world::approach_step() {
 }
 
 bool world::weapon_chosen(int weapon) {
-    // (Hyperspeed's 19th race takes a shot as the start of it whether or not one of its ships is picked out.)
-    const bool at_them = approach.target_chosen || (env_.hyperspeed && env_.race == 19);
-    if (env_.race > 1 && at_them && phase < 2 && weapon < 4 && !over) {
+    // (Hyperspeed's 19th species takes a shot as the start of it whether or not one of its ships is picked out.)
+    const bool at_them = approach.target_chosen || (env_.hyperspeed && env_.species == 19);
+    if (env_.species > 1 && at_them && phase < 2 && weapon < 4 && !over) {
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
             return false;
         }
-        if (env_.race == peaceful_race) {
+        if (env_.species == peaceful_species) {
             emit(event::kind::message, static_cast<int>(message::forbidden));
             if (!env_.hyperspeed)
                 emit(event::kind::halted); // (Lightspeed's also brings the throttle to nothing)
             return false;
         }
-        if (second_peaceful_race >= 0 && env_.race == second_peaceful_race) {
+        if (second_peaceful_species >= 0 && env_.species == second_peaceful_species) {
             emit(event::kind::message, static_cast<int>(message::forbidden_second));
             return false;
         }
@@ -697,7 +697,7 @@ void world::shot_step(int index) {
             continue;
         if (!paths_cross(self, other))
             continue;
-        const auto boxes = env_.boxes->boxes_for(other.model, env_.race);
+        const auto boxes = env_.boxes->boxes_for(other.model, env_.species);
         if (!touches(*env_.math, *env_.trig, self, other, boxes, env_.hyperspeed))
             continue;
         self.timer = 1;

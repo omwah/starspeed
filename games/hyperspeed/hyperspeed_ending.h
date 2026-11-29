@@ -11,7 +11,7 @@ namespace starspeed::games::hyperspeed {
 using namespace common;
 
 /// How Hyperspeed's ending reads the expedition: the performance of the status page, and which of
-/// the 29 races live in the cluster.
+/// the 29 species live in the cluster.
 struct hyperspeed_ending_state {
     hyperspeed_expedition expedition;
     std::array<bool, 29> in_cluster{};

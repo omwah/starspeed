@@ -12,17 +12,17 @@ Twenty-three items, numbered as the original numbers them:
 | 18 | fuel |
 | 19 – 22 | resources (radioactives, water, organics, metal) |
 
-Item 17, **data casings**, is bought by every race. It works as the currency: a new game starts with
+Item 17, **data casings**, is bought by every species. It works as the currency: a new game starts with
 15 of them, and nothing else.
 
 ## Prices
 
-Each of the 17 alien races (29 in Hyperspeed) has a **price row** of 46 bytes in the program file: 23 *sell* prices
-(what the race charges for its own item; 0 means it does not sell it), then 23 *buy* prices (what it
-pays for the player's item; 0 means it does not buy it). A race's row is indexed by its race number
+Each of the 17 alien species (29 in Hyperspeed) has a **price row** of 46 bytes in the program file: 23 *sell* prices
+(what the species charges for its own item; 0 means it does not sell it), then 23 *buy* prices (what it
+pays for the player's item; 0 means it does not buy it). A species' row is indexed by its species number
 less 2. Fuel is always 1 where it is sold.
 
-Every race trades something; the Balathide, Jot and Monad sell only fuel. Specialities show in the
+Every species trades something; the Balathide, Jot and Monad sell only fuel. Specialities show in the
 rows: the Dignee charge 24 for a Magellan navigator, the Vorticella 15 for a Fel-built item, the
 Lutin 10 for a targeter.
 
@@ -31,9 +31,9 @@ Lutin 10 for a targeter.
 The player puts items on the table one unit at a time. Components and resources are **separate
 deals** with separate tables.
 
-* **Offer** an item: the player must have one left, and the race must buy it. It adds the race's
+* **Offer** an item: the player must have one left, and the species must buy it. It adds the species'
   *buy* price to the offer's value.
-* **Request** an item: the race must sell it. It adds the race's *sell* price to the request's value.
+* **Request** an item: the species must sell it. It adds the species' *sell* price to the request's value.
 * At most **12** units per side for components, **8** for resources.
 * **Fuel** can be requested only while the tank is below 500 (full), and once per table. It cannot be
   offered, and the player does not hold it as an item.
@@ -50,22 +50,22 @@ player's side.
 
 ## The page
 
-Trading is reached from a conversation, when the race offers it. The page is the original's: the player's
-items and the race's in two lists, the table between them with the value bar, and the buttons (accept,
+Trading is reached from a conversation, when the species offers it. The page is the original's: the player's
+items and the species' in two lists, the table between them with the value bar, and the buttons (accept,
 cancel, the engine room, the values view, exit), played with the pointer as in the original, with a caption
 for what the pointer is over. With the keys it also works as in the original: the arrows walk the lists and
 select puts the entry on the table; the space bar moves the keys to the buttons, where the arrows move the
 mark and select presses the marked button, and the space bar goes back to the lists. In the values view the
 keys are always at its buttons. The [controls](../controls.md) add shortcuts: `A` settles the deal, `C`
 clears the table and Escape leaves. Some talks trade at special prices or draw the
-race's prices afresh.
+species' prices afresh.
 
 The engine room can be visited from the page. If what the ship holds has changed on coming back, offers of items it
 no longer has are taken off the table (the original leaves them; see [differences](../differences.md)).
 
 ## What trading leaves behind
 
-A race is traded with from a talk, so the conversation decides who will deal. Opening the trade page marks
-the race's record, and the page's values view steps through the races so marked (and those a conversation
+A species is traded with from a talk, so the conversation decides who will deal. Opening the trade page marks
+the species' record, and the page's values view steps through the species so marked (and those a conversation
 has told of). A visit to the home base also adds a data casing for every fifty days away, at most fifteen
 (`home_refit`).

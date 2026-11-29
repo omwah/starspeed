@@ -31,7 +31,7 @@ core::result<content::cluster> parse_cluster(core::byte_view file) {
         s.z = static_cast<std::int16_t>(h.u16());
         for (auto& b : s.header_reserved)
             b = h.u8();
-        s.race = h.u8();
+        s.species = h.u8();
         for (auto& b : s.header_fields)
             b = h.u8();
         // The name field is NUL-terminated text followed by padding.
@@ -68,7 +68,7 @@ core::byte_vector write_cluster(const content::cluster& c) {
         put16(static_cast<std::uint16_t>(s.x)), put16(static_cast<std::uint16_t>(s.y)),
             put16(static_cast<std::uint16_t>(s.z));
         out.insert(out.end(), s.header_reserved.begin(), s.header_reserved.end());
-        out.push_back(s.race);
+        out.push_back(s.species);
         out.insert(out.end(), s.header_fields.begin(), s.header_fields.end());
         std::string field = s.name.substr(0, name_size - 1);
         field += '\0';

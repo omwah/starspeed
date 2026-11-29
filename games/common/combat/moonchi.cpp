@@ -1,5 +1,5 @@
 #include "games/common/combat/moonchi.h"
-#include "games/common/combat/race_kit.h"
+#include "games/common/combat/species_kit.h"
 
 namespace starspeed::games::combat {
 
@@ -85,7 +85,7 @@ void moonchi::think(world& w, int index, const senses&) const {
     if (self.category != 3)
         return;
     const auto& ahead = w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))];
-    if (ahead.owner != race) {
+    if (ahead.owner != species) {
         // The ship ahead is gone: this one leads.
         self.category = 5;
         self.mode = 0;

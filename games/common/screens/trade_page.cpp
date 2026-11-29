@@ -83,7 +83,7 @@ trade_page::trade_page(assets a) : assets_(std::move(a)) {
 std::vector<int> trade_page::left_items(const trade::session& s) {
     std::vector<int> out;
     for (int i = 0; i < trade::fuel_item; ++i)
-        if (s.race_buys(i) && s.available(i) != 0)
+        if (s.species_buys(i) && s.available(i) != 0)
             out.push_back(i);
     return out;
 }
@@ -91,7 +91,7 @@ std::vector<int> trade_page::left_items(const trade::session& s) {
 std::vector<int> trade_page::right_items(const trade::session& s) {
     std::vector<int> out;
     for (int i = 0; i <= trade::fuel_item; ++i)
-        if (s.race_sells(i))
+        if (s.species_sells(i))
             out.push_back(i);
     return out;
 }
@@ -211,7 +211,7 @@ void trade_page::draw_resources(render::renderer& r, const state& s) const {
     render::text_style ts;
     ts.fg = text_colour;
     r.draw_text(v, assets_.label_font, ts, 2, 2, assets_.resource_title);
-    r.draw_text(v, assets_.label_font, ts, 0xfa, 2, s.race_name);
+    r.draw_text(v, assets_.label_font, ts, 0xfa, 2, s.species_name);
     r.line(v, line, 2, 9, 0x3c, 9);
     r.line(v, line, 0xfa, 9, 0x130, 9);
     r.line(v, line, 0x3c, 0xb, 0x3c, 0x72);
@@ -294,7 +294,7 @@ void trade_page::draw_values(render::renderer& r, const state& s) const {
     const auto centred = [&](int x, int y, int width, const std::string& text) {
         r.draw_text(v, assets_.label_font, t, x + (width - r.text_width(assets_.label_font, text)) / 2, y, text);
     };
-    centred(0x42, 0xf, 0xb2, s.values->race_name + (resources ? assets_.value_resource_words : assets_.value_trade_words));
+    centred(0x42, 0xf, 0xb2, s.values->species_name + (resources ? assets_.value_resource_words : assets_.value_trade_words));
     if (!resources)
         centred(0x41, 0x6b, 0xb4, assets_.value_other);
     centred(0x41, 0x1a, 0x5c, assets_.value_valued);
@@ -357,7 +357,7 @@ void trade_page::draw(render::renderer& r, const state& s) const {
     render::text_style st;
     st.fg = text_colour;
     r.draw_text(v, assets_.label_font, st, 2, 2, assets_.title);
-    r.draw_text(v, assets_.label_font, st, 0xfa, 2, s.race_name);
+    r.draw_text(v, assets_.label_font, st, 0xfa, 2, s.species_name);
     const render::pen line{text_colour, render::color_op::replace};
     r.line(v, line, 2, 9, 0x3c, 9);
     r.line(v, line, 0xfa, 9, 0x130, 9);
@@ -376,12 +376,12 @@ void trade_page::draw(render::renderer& r, const state& s) const {
 
 namespace starspeed::games::screens {
 
-original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string race,
+original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string species,
                                              const trade::price_row& prices, trade::ship_cargo& cargo,
                                              std::function<void(const trade::deal&)> on_deal,
-                                             std::function<std::vector<known_race>()> known, int row,
+                                             std::function<std::vector<known_species>()> known, int row,
                                              std::function<std::unique_ptr<ui::screen>()> engine)
-    : page_(std::move(page)), race_(std::move(race)), cargo_(&cargo),
+    : page_(std::move(page)), species_(std::move(species)), cargo_(&cargo),
       session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)), known_(std::move(known)), row_(row),
       engine_(std::move(engine)) {}
 
@@ -429,15 +429,15 @@ ui::screen_action original_trade_screen::at_buttons(ui::screen_context& ctx) {
 void original_trade_screen::open_values(bool of_resources) {
     before_view_ = std::max(marked_, 0);
     marked_ = mark_by_keys_ ? 0 : -1; // (the view comes up with its first button marked)
-    shown_ = known_ ? known_() : std::vector<known_race>{};
-    std::erase_if(shown_, [&](const known_race& k) { return of_resources && !deals_in_resources(k.prices); });
-    std::ranges::sort(shown_, {}, &known_race::row);
+    shown_ = known_ ? known_() : std::vector<known_species>{};
+    std::erase_if(shown_, [&](const known_species& k) { return of_resources && !deals_in_resources(k.prices); });
+    std::ranges::sort(shown_, {}, &known_species::row);
     std::size_t at = 0;
     for (std::size_t i = 0; i < shown_.size(); ++i)
         if (shown_[i].row == row_)
             at = i;
     if (shown_.empty())
-        shown_.push_back({row_, race_, session_.prices()}), at = 0;
+        shown_.push_back({row_, species_, session_.prices()}), at = 0;
     viewing_ = at;
     values_of_resources_ = of_resources;
 }
@@ -721,7 +721,7 @@ void original_trade_screen::draw(ui::screen_context& ctx) {
     st.resources = resources_;
     st.box_alternate = box_alternate_;
     st.selected_button = marked_;
-    st.race_name = race_;
+    st.species_name = species_;
     const auto& prices = session_.prices();
     for (int i = trade::first_resource; i < trade::item_count; ++i)
         st.deals_in_resources = st.deals_in_resources || prices.sells[static_cast<std::size_t>(i)] != 0 ||

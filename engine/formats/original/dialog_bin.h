@@ -11,7 +11,7 @@ namespace starspeed::formats {
 
 constexpr std::uint16_t no_text = 0xFFFF;
 
-/// One dialogue screen of a race: what the alien says and what the player can answer.
+/// One dialogue screen of a species: what the alien says and what the player can answer.
 struct dialog_node {
     /// Text offsets of the options in the left list (up to six); `no_text` marks an unused slot.
     std::array<std::uint16_t, 6> left{};
@@ -23,7 +23,7 @@ struct dialog_node {
     std::uint16_t right_count = 0;
 };
 
-/// A race's dialogue file (`FEL1.BIN`, ...).
+/// A species' dialogue file (`FEL1.BIN`, ...).
 ///
 /// Layout (little-endian):
 ///   count:u16

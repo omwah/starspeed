@@ -25,11 +25,11 @@ std::int16_t hit_boxes::word(std::uint16_t address) const {
     return static_cast<std::int16_t>(data_[at] | data_[at + 1] << 8);
 }
 
-std::vector<hit_box> hit_boxes::boxes_for(std::uint16_t model, int race) const {
+std::vector<hit_box> hit_boxes::boxes_for(std::uint16_t model, int species) const {
     const unsigned file = static_cast<std::int16_t>(model) >> 8;
     const std::uint16_t table =
         file == 0 ? static_cast<std::uint16_t>(word(pointers_))
-                  : static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(pointers_ + 4 + 2 * race)));
+                  : static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(pointers_ + 4 + 2 * species)));
     std::uint16_t at =
         static_cast<std::uint16_t>(word(static_cast<std::uint16_t>(table + (model & 0x7F) * 2)));
     std::vector<hit_box> out;

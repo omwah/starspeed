@@ -14,7 +14,7 @@ namespace starspeed::games {
 struct star_system_info {
     std::string name;
     std::int16_t x = 0, y = 0, z = 0;
-    std::uint8_t race = 0;    ///< owning race (0 none, 1 the player's base)
+    std::uint8_t species = 0;    ///< owning species (0 none, 1 the player's base)
     std::uint8_t kind = 0xFF; ///< 2 home, 1 colony, 0xFF empty
     /// The rest of the original's per-system header and trailer, carried along unchanged.
     std::array<std::uint8_t, 4> header_reserved{};
@@ -40,7 +40,7 @@ struct location {
 };
 
 /// Named integer values the game and mods keep about the world: standing with each
-/// race, flags, counters. Attached to the player entity.
+/// species, flags, counters. Attached to the player entity.
 struct variables {
     std::map<std::string, std::int64_t> values;
     std::int64_t get(const std::string& name, std::int64_t fallback = 0) const {

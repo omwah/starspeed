@@ -1,5 +1,5 @@
 #pragma once
-// The bytes of Hyperspeed's races' records among the world's variables.
+// The bytes of Hyperspeed's species' records among the world's variables.
 #include "games/common/world/world_fields.h"
 
 #include <algorithm>
@@ -11,7 +11,7 @@
 
 namespace starspeed::games::hyperspeed {
 
-/// A byte of the races' records, read the way the original reads it (as a signed byte).
+/// A byte of the species' records, read the way the original reads it (as a signed byte).
 class records {
 public:
     explicit records(std::map<std::string, std::int64_t>& vars) : vars_(vars) {}
