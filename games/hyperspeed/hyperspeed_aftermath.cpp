@@ -13,7 +13,6 @@ namespace {
 bool at_base(int level) { return level == 0 || level == 1; }
 bool in_space(int level) { return level == 2 || level == 3; }
 
-constexpr int last_species = 30;
 constexpr const char* met_before = "fight_counted";   // (a fight has been counted before)
 constexpr const char* spoken_of = "named_species";       // (the species last spoken of, less two)
 constexpr const char* orders_won = "orders_won";
@@ -33,7 +32,7 @@ void count_and_close(common::campaign& g, std::map<std::string, std::int64_t>& v
             mend = true;
     }
     common::species_bytes bytes(vars);
-    common::clamp_standings(bytes, last_species);
+    common::clamp_standings(bytes, g.data().last_species());
 }
 
 /// The second cluster. `which` is the species' number less two.
@@ -535,7 +534,7 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
         break;
     }
     common::species_bytes bytes(vars);
-    common::clamp_standings(bytes, last_species);
+    common::clamp_standings(bytes, g.data().last_species());
 }
 
 } // namespace

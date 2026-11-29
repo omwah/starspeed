@@ -234,7 +234,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         seek_out(species, at->system);
     species_bytes standings(world_.get<variables>(player).values);
     // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's are 29.)
-    clamp_standings(standings, profile_.standings_cap);
+    clamp_standings(standings, data().last_species());
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] = player_ship_.panels_broken;
@@ -282,7 +282,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             if (action == "update_treaty:fel" || action == "species_events") {
                 if (current_cluster_ == 1) {
                     species_bytes bytes(vars);
-                    settle_first_cluster(bytes);
+                    settle_first_cluster(bytes, data().last_species());
                 }
                 return nullptr;
             }
@@ -444,7 +444,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     talk->set_ended([this, species, player] {
         auto& values = world_.get<variables>(player).values;
         species_bytes after(values);
-        clamp_standings(after, profile_.standings_cap);
+        clamp_standings(after, data().last_species());
         values[species_field(species, 10)] = 1;
         publish(hooks::talk_closed{species});
     });

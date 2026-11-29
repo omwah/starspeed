@@ -51,7 +51,7 @@ void campaign::first_cluster_events(int time) {
         }
     }
     if (!profile_.event_driven_species)
-        settle_first_cluster(bytes);
+        settle_first_cluster(bytes, data().last_species());
     else if (ext_)
         ext_->species_events(vars);
 }

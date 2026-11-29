@@ -18,7 +18,8 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campai
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
-        if (info.species >= 2 && info.species < 31 && info.trailer[3] == 0)
+        if (g.data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
+            info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     const variables* vars = nullptr;
@@ -70,7 +71,8 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
-        if (info.species >= 2 && info.species < 31 && info.trailer[3] == 0)
+        if (g.data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
+            info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     screens::status_screen::data d;

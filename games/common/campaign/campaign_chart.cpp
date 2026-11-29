@@ -19,7 +19,8 @@ ending_state campaign::ending_state_of_world() const {
     std::array<int, 17> systems_left{};
     for (const auto e : world_.view<star_system_info>()) {
         const auto& info = world_.get<star_system_info>(e);
-        if (info.species >= 2 && info.species < 19 && info.trailer[3] == 0)
+        if (data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
+            info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
     std::array<bool, 17> treaty{};

@@ -49,7 +49,7 @@ void count_fight(species_bytes& bytes, int species, int level, bool counts_kill 
 
 /// The first cluster's species take stock (what the ship has done to them since last time sets their
 /// standing and the stage their conversations are at), and the counters start again.
-void settle_first_cluster(species_bytes& bytes);
+void settle_first_cluster(species_bytes& bytes, int last_species = 18);
 
 // What a talk of the second cluster leaves in its species' tally goes into the species' record when the talk is over:
 // the last sixteen counts are added to the record's last sixteen fields, and the tally (those and the first

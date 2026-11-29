@@ -155,7 +155,7 @@ void settle_talk_tally(species_bytes& b, int species) {
     }
 }
 
-void settle_first_cluster(species_bytes& b) {
+void settle_first_cluster(species_bytes& b, int last_species) {
     brood_stage(b);
     brood_standing(b);
     cicis_stage(b);
@@ -163,7 +163,7 @@ void settle_first_cluster(species_bytes& b) {
     fel_stage(b);
     fel_standing(b);
     // The counters start again.
-    for (int species = 2; species <= 18; ++species)
+    for (int species = 2; species <= last_species; ++species)
         for (unsigned i = 0; i < 23; ++i)
             b.set(tally_field(species, i), 0);
 }

@@ -140,7 +140,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.approach = approach;
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
-        if (species >= 2 && species < 31) // (Lightspeed has species up to 18)
+        if (data().traits(species))
             a.treaty = vars.get("treaty." + std::to_string(species)) != 0 ||
                        vars.get(treaty_variable(static_cast<std::size_t>(species - 2))) != 0;
     }
@@ -400,7 +400,7 @@ void campaign::take_stock_after_fight(int species, int level) {
         count_fight(bytes, species, level, counts);
         if (current_cluster_ == 1) { // (the first cluster's species take stock)
             if (!profile_.event_driven_species)
-                settle_first_cluster(bytes);
+                settle_first_cluster(bytes, data().last_species());
             else if (ext_)
                 ext_->species_events(vars);
         } else if (counts && !(ext_ && ext_->fight_won(*this, vars, species, level, mend)) && current_cluster_ == 2) {
