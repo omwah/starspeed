@@ -10,6 +10,7 @@
 // in order with their ticks, where the random stream ended, and the game as saved at the end.
 // STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
 #include "games/common/campaign/campaign.h"
+#include "games/common/preferences.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "games/hyperspeed/hyperspeed_game.h"
@@ -172,13 +173,17 @@ struct started {
 };
 
 void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_dir, std::uint32_t seed) {
+    // As the program starts it: with settings, so the menus it adds are there. (No file: nothing is written.)
+    const auto kept = std::make_shared<games::preferences>(settings::settings{});
     if (hyperspeed) {
         auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
         ASSERT_TRUE(game) << game.error().message;
         out.second = std::move(*game);
         out.engine = out.second->engine();
         out.engine->seed_random(seed);
+        out.engine->set_preferences(kept);
         out.session = std::make_unique<games::session>(out.second->font(), games::ui::default_bindings());
+        out.session->set_preferences(kept);
         out.session->screens().push(out.second->make_title_screen());
         if (auto menu = out.second->make_options_menu())
             out.session->screens().push(std::move(menu));
@@ -188,7 +193,9 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.first = std::move(*game);
         out.engine = out.first.get();
         out.engine->seed_random(seed);
+        out.engine->set_preferences(kept);
         out.session = std::make_unique<games::session>(out.first->font(), games::ui::default_bindings());
+        out.session->set_preferences(kept);
         out.session->screens().push(out.first->make_title_screen());
     }
 }
