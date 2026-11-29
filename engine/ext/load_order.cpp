@@ -27,6 +27,8 @@ core::result<std::vector<mod_manifest>> resolve_load_order(std::vector<mod_manif
             }
         }
         for (const auto& d : m.depends) {
+            if (names_builtin(d.id))
+                continue;
             auto it = index.find(d.id);
             if (it == index.end()) {
                 return fail(errc::not_found, "mod '" + m.id + "' needs mod '" + d.id + "'");

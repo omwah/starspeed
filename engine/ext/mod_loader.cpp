@@ -2,6 +2,8 @@
 
 #include "ext/load_order.h"
 
+#include <algorithm>
+
 namespace starspeed::ext {
 
 using core::errc;
@@ -20,6 +22,17 @@ core::result<void> module_loader::load(const std::vector<std::string>& builtins,
     auto ordered = resolve_load_order(std::move(mods));
     if (!ordered)
         return std::unexpected(ordered.error());
+    const auto running = [&](const std::string& id) {
+        return std::find(builtins.begin(), builtins.end(), id) != builtins.end();
+    };
+    for (const auto& m : *ordered) {
+        for (const auto& d : m.depends)
+            if (names_builtin(d.id) && !running(d.id))
+                return fail(errc::not_found, "mod '" + m.id + "' needs '" + d.id + "', which is not loaded");
+        for (const auto& c : m.conflicts)
+            if (names_builtin(c) && running(c))
+                return fail(errc::invalid, "mod '" + m.id + "' conflicts with '" + c + "'");
+    }
     for (const auto& id : builtins) {
         const auto it = builtins_.find(id);
         if (it == builtins_.end())

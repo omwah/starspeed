@@ -139,8 +139,11 @@ core::result<mod_manifest> parse_manifest(std::string_view toml_text) {
             dep.minimum = *v;
             spec = trim(spec.substr(0, ge));
         }
-        if (!valid_id(spec))
+        const bool builtin = names_builtin(spec);
+        if (!valid_id(builtin ? spec.substr(spec.find('.') + 1) : spec))
             return fail(errc::bad_format, "mod.toml: bad dependency '" + d + "'");
+        if (builtin && trim(d).find(">=") != std::string_view::npos)
+            return fail(errc::bad_format, "mod.toml: a built-in module has no version: '" + d + "'");
         dep.id = std::string(spec);
         m.depends.push_back(std::move(dep));
     }

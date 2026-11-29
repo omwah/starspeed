@@ -286,9 +286,17 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
-    // The player's mods: their files shadow the game's (see docs/modding).
+    // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides which of them
+    // load, so it is asked of the game's own files first (files that hold no game are reported below).
+    ext::builtin_names builtins;
+    for (const auto& module : games::builtin_modules())
+        builtins.known.emplace_back(module.id);
+    if (const auto game = import::detect_game(files))
+        builtins.running = {std::string(games::common_module_id), game->build->module_id};
+    else
+        builtins.running = builtins.known;
     const auto mods = ext::find_player_mods(o.mods_dir.empty() ? fs::path("mods") : o.mods_dir, prefs.enabled_mods,
-                                            games::old_names::files);
+                                            games::old_names::files, builtins);
     if (!mods) {
         std::fprintf(stderr, "mods: %s\n", mods.error().message.c_str());
         return 1;
@@ -297,6 +305,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "mods: %s\n", mounted.error().message.c_str());
         return 1;
     }
+    for (const auto& mod : mods->left_out)
+        std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
     for (const auto& mod : mods->mods) {
         std::fprintf(stderr, "mod: %s\n", mod.manifest.id.c_str());
         if (mod.manifest.api != 1)

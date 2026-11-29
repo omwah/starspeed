@@ -13,6 +13,8 @@ namespace starspeed::ext {
 /// Rules:
 ///  - every `depends` entry must be present (at its minimum version) and
 ///    loads before the mod that names it;
+///  - a `depends` entry naming a built-in module is passed over here (the loader, which knows the built-ins, checks
+///    it);
 ///  - a `load_after` entry loads first if present, and is ignored if not;
 ///  - two mods that conflict cannot both be present;
 ///  - otherwise mods keep the order they were given in (the caller passes

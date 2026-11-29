@@ -10,7 +10,8 @@ namespace starspeed::ext {
 
 core::result<player_mods> find_player_mods(const std::filesystem::path& mods_dir,
                                            const std::optional<std::vector<std::string>>& enabled,
-                                           std::span<const std::pair<std::string_view, std::string_view>> renamed) {
+                                           std::span<const std::pair<std::string_view, std::string_view>> renamed,
+                                           const builtin_names& builtins) {
     namespace fs = std::filesystem;
     player_mods out;
     std::error_code ec;
@@ -52,6 +53,52 @@ core::result<player_mods> find_player_mods(const std::filesystem::path& mods_dir
         }
         wanted.push_back(mod.manifest);
     }
+    // Those not for this game: first by the built-in modules they name, then whatever depends on one of those.
+    const auto in = [](const std::vector<std::string>& list, const std::string& name) {
+        return std::find(list.begin(), list.end(), name) != list.end();
+    };
+    std::vector<std::string> gone;
+    const auto leave_out = [&](const mod_manifest& m, std::string reason) {
+        gone.push_back(m.id);
+        out.left_out.push_back({m.id, std::move(reason)});
+    };
+    for (const auto& m : wanted) {
+        std::string reason;
+        for (const auto& d : m.depends) {
+            if (!names_builtin(d.id))
+                continue;
+            if (!in(builtins.known, d.id))
+                return core::fail(core::errc::not_found, "mod '" + m.id + "' needs '" + d.id +
+                                                             "', which is no module of this program");
+            if (!in(builtins.running, d.id) && reason.empty())
+                reason = "needs " + d.id;
+        }
+        for (const auto& c : m.conflicts) {
+            if (!names_builtin(c))
+                continue;
+            if (!in(builtins.known, c))
+                return core::fail(core::errc::not_found, "mod '" + m.id + "' names '" + c +
+                                                             "', which is no module of this program");
+            if (in(builtins.running, c) && reason.empty())
+                reason = "conflicts with " + c;
+        }
+        if (!reason.empty())
+            leave_out(m, std::move(reason));
+    }
+    for (bool more = true; more;) {
+        more = false;
+        for (const auto& m : wanted) {
+            if (in(gone, m.id))
+                continue;
+            const auto needs = std::find_if(m.depends.begin(), m.depends.end(),
+                                            [&](const mod_dependency& d) { return in(gone, d.id); });
+            if (needs != m.depends.end()) {
+                leave_out(m, "needs " + needs->id);
+                more = true;
+            }
+        }
+    }
+    std::erase_if(wanted, [&](const mod_manifest& m) { return in(gone, m.id); });
     auto ordered = resolve_load_order(std::move(wanted));
     if (!ordered)
         return std::unexpected(ordered.error());

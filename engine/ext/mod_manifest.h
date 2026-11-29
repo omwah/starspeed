@@ -34,6 +34,10 @@ struct mod_dependency {
     version minimum; ///< 0.0.0 means any version
 };
 
+/// Whether a name in `depends`, `load_after` or `conflicts` is one of the program's own modules. A mod's id cannot
+/// hold a '.', so the two never meet.
+inline bool names_builtin(std::string_view id) { return id.starts_with("starspeed."); }
+
 /// The contents of a mod's `mod.toml`:
 ///
 ///     id = "better-trade"            # required; lower-case letters, digits, '-' and '_'
@@ -44,6 +48,9 @@ struct mod_dependency {
 ///     depends = ["core-fixes >= 1.0"]   # must be present, and load first
 ///     load_after = ["other-mod"]        # soft: load after it if it is present
 ///     conflicts = ["old-trade"]         # must not be present together
+///
+/// `depends` and `conflicts` may name a built-in module (`starspeed.hyperspeed`, without a version): such a mod is
+/// for the games that run, or do not run, that module.
 ///     api = 1                           # will be required; a mod without it is loaded with a warning
 ///     experimental = true               # optional
 struct mod_manifest {

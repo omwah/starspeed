@@ -28,6 +28,17 @@ Without `--mods`, the program looks for `mods/` in the directory it is started f
 The mods are layered in load order (dependencies first, otherwise by id), and a later mod's file shadows an earlier
 mod's and the game's. A file is replaced by giving the same path.
 
+### A mod for one game
+
+All games share the mods directory. `depends` and `conflicts` may also name one of the program's own modules,
+without a version: `starspeed.lightspeed`, `starspeed.hyperspeed`, or `starspeed.common`, which every game runs.
+
+    depends = ["starspeed.hyperspeed"]    # for Hyperspeed alone
+
+When the game being started does not run a module a mod depends on (or runs one it conflicts with), the mod is left
+out and the launcher prints `mod left out: <id> <why>`. So is every mod that depends on a mod left out. A name
+`starspeed.<something>` that is no module of the program stops the launcher.
+
 ## What a mod can replace
 
 | Path in the mod | What it replaces |

@@ -158,9 +158,11 @@ TEST(context, attributes_registrations_to_the_loading_mod) {
 }
 
 #include "ext/mod_discovery.h"
+#include "ext/mod_loader.h"
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 TEST(player_mods, are_found_ordered_and_layered_whatever_their_kind) {
     namespace fs = std::filesystem;
@@ -224,4 +226,79 @@ TEST(mod_manifest, refuses_an_api_or_experimental_of_the_wrong_kind) {
     const std::string start = "id = \"a\"\nversion = \"1\"\nkind = \"data\"\n";
     for (const char* line : {"api = \"1\"", "api = -1", "api = 1.5", "experimental = 1"})
         EXPECT_FALSE(starspeed::ext::parse_manifest(start + line)) << line;
+}
+
+TEST(built_in_names, are_read_where_a_mod_names_what_it_needs) {
+    const std::string start = "id = \"a\"\nversion = \"1\"\nkind = \"data\"\n";
+    const auto m = parse_manifest(start + "depends = [\"starspeed.hyperspeed\"]");
+    ASSERT_TRUE(m) << m.error().message;
+    EXPECT_EQ(m->depends.front().id, "starspeed.hyperspeed");
+    for (const char* bad : {"depends = [\"starspeed.hyperspeed >= 1\"]", "depends = [\"other.thing\"]",
+                            "depends = [\"starspeed.\"]", "depends = [\"starspeed.a.b\"]"})
+        EXPECT_FALSE(parse_manifest(start + bad)) << bad;
+    EXPECT_FALSE(parse_manifest("id = \"starspeed.a\"\nversion = \"1\"\nkind = \"data\""));
+}
+
+TEST(built_in_names, leave_out_the_mods_that_are_for_another_game) {
+    namespace fs = std::filesystem;
+    namespace ext = starspeed::ext;
+    const auto dir = fs::temp_directory_path() / "starspeed_builtin_names_test";
+    fs::remove_all(dir);
+    const auto write = [&](const std::string& id, const std::string& lines) {
+        fs::create_directories(dir / id);
+        std::ofstream(dir / id / "mod.toml") << "id = \"" << id << "\"\nversion = \"1\"\nkind = \"data\"\n" << lines;
+    };
+    write("both", "depends = [\"starspeed.common\"]\nload_after = [\"starspeed.hyperspeed\"]\n");
+    write("second", "depends = [\"starspeed.hyperspeed\"]\n");
+    write("not-first", "conflicts = [\"starspeed.lightspeed\"]\n");
+    // (What needs a mod left out is left out too, however far; its other needs are not asked about.)
+    write("on-second", "depends = [\"second\"]\n");
+    write("a-on-that", "depends = [\"on-second\"]\n");
+    // (A mod left out conflicts with nothing.)
+    write("rival", "depends = [\"starspeed.hyperspeed\"]\nconflicts = [\"both\"]\n");
+    const ext::builtin_names first{{"starspeed.common", "starspeed.lightspeed", "starspeed.hyperspeed"},
+                                   {"starspeed.common", "starspeed.lightspeed"}};
+    const auto found = ext::find_player_mods(dir, std::nullopt, {}, first);
+    ASSERT_TRUE(found) << found.error().message;
+    ASSERT_EQ(found->mods.size(), 1u);
+    EXPECT_EQ(found->mods.front().manifest.id, "both");
+    std::map<std::string, std::string> why;
+    for (const auto& m : found->left_out)
+        why[m.id] = m.reason;
+    EXPECT_EQ(why, (std::map<std::string, std::string>{{"second", "needs starspeed.hyperspeed"},
+                                                       {"not-first", "conflicts with starspeed.lightspeed"},
+                                                       {"on-second", "needs second"},
+                                                       {"a-on-that", "needs on-second"},
+                                                       {"rival", "needs starspeed.hyperspeed"}}));
+    // For the other game they all want to load, and then the conflict between two of them stops it.
+    const ext::builtin_names second{first.known, {"starspeed.common", "starspeed.hyperspeed"}};
+    EXPECT_FALSE(ext::find_player_mods(dir, std::nullopt, {}, second));
+    fs::remove_all(dir / "rival");
+    const auto there = ext::find_player_mods(dir, std::nullopt, {}, second);
+    ASSERT_TRUE(there) << there.error().message;
+    EXPECT_EQ(there->mods.size(), 5u);
+    EXPECT_TRUE(there->left_out.empty());
+    // A name that is no module of the program is an error.
+    write("typo", "depends = [\"starspeed.hyperspede\"]\n");
+    const auto typo = ext::find_player_mods(dir, std::nullopt, {}, second);
+    ASSERT_FALSE(typo);
+    EXPECT_NE(typo.error().message.find("starspeed.hyperspede"), std::string::npos);
+    fs::remove_all(dir);
+}
+
+TEST(built_in_names, are_checked_by_the_loader) {
+    namespace ext = starspeed::ext;
+    ext::registry services;
+    ext::event_bus events;
+    ext::context context(services, events);
+    ext::module_loader loader;
+    loader.register_builtin("starspeed.common", [](ext::context&) {});
+    auto wants = mod("a");
+    wants.depends = {{"starspeed.common", {}}};
+    ASSERT_TRUE(loader.load({"starspeed.common"}, {wants}, context));
+    wants.depends = {{"starspeed.hyperspeed", {}}};
+    EXPECT_FALSE(loader.load({"starspeed.common"}, {wants}, context));
+    auto against = mod("b");
+    against.conflicts = {"starspeed.common"};
+    EXPECT_FALSE(loader.load({"starspeed.common"}, {against}, context));
 }
