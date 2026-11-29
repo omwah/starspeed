@@ -49,7 +49,7 @@ void count_fight(species_bytes& bytes, int species, int level, bool counts_kill 
 
 /// The first cluster's species take stock (what the ship has done to them since last time sets their
 /// standing and the stage their conversations are at), and the counters start again.
-void settle_first_cluster(species_bytes& bytes, int last_species = 18);
+void settle_first_cluster(species_bytes& bytes, int last_species);
 
 // What a talk of the second cluster leaves in its species' tally goes into the species' record when the talk is over:
 // the last sixteen counts are added to the record's last sixteen fields, and the tally (those and the first
@@ -57,13 +57,14 @@ void settle_first_cluster(species_bytes& bytes, int last_species = 18);
 void settle_talk_tally(species_bytes& bytes, int species);
 
 /// Every species' standing is kept between 1 and 24.
-void clamp_standings(species_bytes& bytes, int last_species = 18);
+void clamp_standings(species_bytes& bytes, int last_species);
 
 /// What a won fight in the second cluster does to the species' standings (each species' own sheet of
 /// changes): `species` was fought at `level` (see `count_fight`); `talked_to` is that the last
 /// conversation was with it; `live_of_index` is how many worlds the original counts for the number
 /// `species - 2` (it asks about that number, not the species'). @return true if the Monad's remains
 /// are to be cleared.
-bool second_cluster_fight(species_bytes& bytes, int species, int level, bool talked_to, int live_of_index);
+bool second_cluster_fight(species_bytes& bytes, int species, int level, bool talked_to, int live_of_index,
+                          int last_species);
 
 } // namespace starspeed::games::common

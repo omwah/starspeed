@@ -174,7 +174,7 @@ void clamp_standings(species_bytes& b, int last_species) {
     }
 }
 
-bool second_cluster_fight(species_bytes& b, int species, int level, bool talked_to, int live_of_index) {
+bool second_cluster_fight(species_bytes& b, int species, int level, bool talked_to, int live_of_index, int last_species) {
     const int p = species - 2;
     if (p == 0xe)
         return false;
@@ -319,7 +319,7 @@ bool second_cluster_fight(species_bytes& b, int species, int level, bool talked_
     if (b.get("fight_counted") != 0)
         b.set("tally.16.8", 1);
     b.set("fight_counted", 1);
-    clamp_standings(b);
+    clamp_standings(b, last_species);
     if (live_of_index == 0) {
         b.set("tally.16.7", 1);
         if (p == 0xb)

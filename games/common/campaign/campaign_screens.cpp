@@ -405,7 +405,9 @@ void campaign::take_stock_after_fight(int species, int level) {
                 ext_->species_events(vars);
         } else if (counts && !(ext_ && ext_->fight_won(*this, vars, species, level, mend)) && current_cluster_ == 2) {
             const bool talked = bytes.get(world_var::named_species) == species - 2; // (the species the Athdalde last spoke of)
-            mend = second_cluster_fight(bytes, species, level, talked, live_worlds(species - 2)) || mend;
+            mend = second_cluster_fight(bytes, species, level, talked, live_worlds(species - 2),
+                                       data().last_species()) ||
+                   mend;
         }
     }
     if (mend)

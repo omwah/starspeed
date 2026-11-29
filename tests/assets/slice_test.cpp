@@ -3168,7 +3168,7 @@ TEST(second_cluster_species, a_won_fight_changes_the_standings_of_the_species_in
     std::map<std::string, std::int64_t> vars;
     games::common::species_bytes bytes(vars);
     // Beating a base of the species numbered 8 (species 10) at a home world: its own standing rises...
-    EXPECT_FALSE(games::common::second_cluster_fight(bytes, 10, 0, true, 1));
+    EXPECT_FALSE(games::common::second_cluster_fight(bytes, 10, 0, true, 1, 18));
     EXPECT_EQ(bytes.get("tally.12.9"), 1);   // (one more fight with it)
     EXPECT_EQ(bytes.get("species.15.standing"), 2);   // (the species it is bound to)
     EXPECT_EQ(bytes.get("species.12.standing"), 1);   // (standings are kept between 1 and 24)
@@ -3176,15 +3176,15 @@ TEST(second_cluster_species, a_won_fight_changes_the_standings_of_the_species_in
     EXPECT_EQ(bytes.get("tally.17.12"), 1);   // (and a message to tell)
     EXPECT_EQ(bytes.get("species.9.stage"), 3);   // (the Athdalde's talk has moved on)
     // ...and the next time a message is already waiting.
-    games::common::second_cluster_fight(bytes, 10, 2, true, 1);
+    games::common::second_cluster_fight(bytes, 10, 2, true, 1, 18);
     EXPECT_EQ(bytes.get("tally.16.8"), 1);
     // A species of a number with no worlds left is noted (the Monad's remains are cleared for 13).
-    EXPECT_TRUE(games::common::second_cluster_fight(bytes, 13, 2, false, 0));
+    EXPECT_TRUE(games::common::second_cluster_fight(bytes, 13, 2, false, 0, 18));
     EXPECT_EQ(bytes.get("tally.16.7"), 1);
     // Species 16 is never counted at all.
     std::map<std::string, std::int64_t> none;
     games::common::species_bytes quiet(none);
-    EXPECT_FALSE(games::common::second_cluster_fight(quiet, 16, 0, true, 0));
+    EXPECT_FALSE(games::common::second_cluster_fight(quiet, 16, 0, true, 0, 18));
     EXPECT_TRUE(none.empty());
 }
 
