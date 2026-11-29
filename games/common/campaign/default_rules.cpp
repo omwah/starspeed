@@ -4,6 +4,7 @@
 #include "games/common/campaign/travel.h"
 #include "games/common/combat/world.h"
 
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::common {
@@ -42,19 +43,36 @@ public:
     }
 };
 
+class original_fight_rules final : public hooks::fight_rules {
+public:
+    explicit original_fight_rules(std::shared_ptr<const combat::species_makers> makers) : makers_(std::move(makers)) {}
+    std::shared_ptr<const combat::enemy_species> species(hooks::species_number number,
+                                                         const hooks::fight_data& data) const override {
+        const auto name = combat::original_fight(number);
+        // (A registered maker comes before the one the game built from its files.)
+        return makers_->has(name) ? makers_->make(name, data.stats) : data.from_game.make(name, data.stats);
+    }
+
+private:
+    std::shared_ptr<const combat::species_makers> makers_;
+};
+
 } // namespace
 
-void provide_default_rules(ext::context& context) {
+void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
+    context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
 }
 
 std::shared_ptr<ext::registry> default_rules() {
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);
-    context.as_mod("starspeed.common", [](ext::context& c) { provide_default_rules(c); });
+    context.as_mod("starspeed.common", [](ext::context& c) {
+        provide_default_rules(c, std::make_shared<const combat::species_makers>(combat::species_makers::shipped()));
+    });
     return rules;
 }
 

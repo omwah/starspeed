@@ -5,7 +5,7 @@
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
-#include "games/common/combat/species_registry.h"
+#include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
@@ -277,6 +277,7 @@ private:
     hooks::travel_rules& travel_service() const { return *ext::service_ref<hooks::travel_rules>(*services_); }
     hooks::trade_rules& trade_service() const { return *ext::service_ref<hooks::trade_rules>(*services_); }
     hooks::combat_rules& combat_service() const { return *ext::service_ref<hooks::combat_rules>(*services_); }
+    hooks::fight_rules& fight_service() const { return *ext::service_ref<hooks::fight_rules>(*services_); }
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
@@ -411,7 +412,7 @@ private:
     std::shared_ptr<const combat::brood> brood_;
     std::shared_ptr<const combat::automata> drone_species_;
     combat::stats_book ship_stats_ = combat::stats_book::shipped();
-    combat::species_registry species_registry_ = combat::species_registry::standard();   ///< the rules of each enemy species by number
+    combat::species_makers game_species_; ///< the species built from the player's data files, by name
     std::array<std::string, 12> combat_messages_;
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each species, from species 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture

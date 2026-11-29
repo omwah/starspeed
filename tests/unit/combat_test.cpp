@@ -23,7 +23,7 @@
 
 #include "games/common/combat/didin.h"
 #include "games/common/combat/lutin.h"
-#include "games/common/combat/species_registry.h"
+#include "games/common/combat/species_makers.h"
 #include <numbers>
 #include <vector>
 
@@ -963,15 +963,15 @@ TEST(ship_systems, a_ram_breaks_each_place_on_the_panels_once) {
         EXPECT_EQ(ship.at(152), 0);
 }
 
-TEST(species_registry, a_species_registered_with_other_stats_spawns_ships_with_them) {
+TEST(species_makers, a_species_registered_with_other_stats_spawns_ships_with_them) {
     auto stats = didin::standard_stats();
     stats.hull = 999;
     stats.top_speed = 7;
-    species_registry species_list;
-    species_list.add(4, [stats] { return std::make_shared<const didin>(stats); });
+    species_makers makers;
+    makers.add("didin", [stats](const stats_book&) { return std::make_shared<const didin>(stats); });
     fixture f;
     auto& w = f.w;
-    const int n = static_cast<const didin&>(*species_list.make(4)).spawn_ship(w, 0, 0, 0);
+    const int n = static_cast<const didin&>(*makers.make("didin")).spawn_ship(w, 0, 0, 0);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].hull, 999);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].top_speed, 7);
     EXPECT_EQ(w.objects[static_cast<std::size_t>(n)].radius, 300);   // what the stats left alone
@@ -980,7 +980,7 @@ TEST(species_registry, a_species_registered_with_other_stats_spawns_ships_with_t
     EXPECT_EQ(w.objects[static_cast<std::size_t>(plain)].light, 1);
 }
 
-TEST(species_registry, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
+TEST(species_makers, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
     const auto changed = stats_book::shipped().with(R"({"lutin": {"carrier": {"radius": 1234, "turn_rate": "0x0100"}},
                                                        "thoth": {"fighter": {"hull": 7}}})");
     ASSERT_TRUE(changed) << changed.error().message;
@@ -990,10 +990,10 @@ TEST(species_registry, a_changed_stats_file_changes_what_it_names_and_nothing_el
     EXPECT_EQ(changed->at("thoth", "fighter").hull, 7);
     EXPECT_EQ(stats_book::shipped().at("thoth", "fighter").hull, 50);
 
-    // The registry's species are built with the book's numbers.
-    const auto species_list = species_registry::standard(*changed);
+    // A maker builds its species with the book's numbers.
+    const auto rules = species_makers::shipped().make("lutin", *changed);
     fixture f;
-    const int n = static_cast<const lutin&>(*species_list.make(6)).spawn_carrier(f.w, 0, 0, 0);
+    const int n = static_cast<const lutin&>(*rules).spawn_carrier(f.w, 0, 0, 0);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].radius, 1234);
 
     for (const char* bad : {"[]", R"({"nobody": {}})", R"({"lutin": {"barge": {}}})",
@@ -1003,7 +1003,7 @@ TEST(species_registry, a_changed_stats_file_changes_what_it_names_and_nothing_el
 }
 
 // Every registered species finds its roles in the shipped file.
-TEST(species_registry, a_species_with_several_kinds_of_ship_takes_each_kinds_stats) {
+TEST(species_makers, a_species_with_several_kinds_of_ship_takes_each_kinds_stats) {
     auto stats = lutin::standard_stats();
     stats[lutin::small_fighter].hull = 77;
     stats[lutin::carrier].radius = 1234;

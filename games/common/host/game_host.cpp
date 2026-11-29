@@ -9,15 +9,21 @@ namespace {
 /// What a built-in module is given: the context the loader runs it in.
 class module_host final : public hooks::mod_host {
 public:
-    module_host(ext::context& context, controls::flight_layer_catalog& flight_layers)
-        : context_(context), flight_layers_(flight_layers) {}
+    module_host(ext::context& context, controls::flight_layer_catalog& flight_layers,
+                std::shared_ptr<combat::species_makers> species_makers)
+        : context_(context), flight_layers_(flight_layers), species_makers_(std::move(species_makers)) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
     void register_flight_layer(controls::flight_layer_spec layer) override { flight_layers_.add(std::move(layer)); }
+    void register_species_maker(std::string name, combat::species_makers::maker make) override {
+        species_makers_->add(std::move(name), std::move(make));
+    }
+    std::shared_ptr<const combat::species_makers> species_maker_catalog() const override { return species_makers_; }
 
 private:
     ext::context& context_;
     controls::flight_layer_catalog& flight_layers_;
+    std::shared_ptr<combat::species_makers> species_makers_;
 };
 
 } // namespace
@@ -32,7 +38,7 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](ext::context& context) {
-            module_host host(context, flight_layers_);
+            module_host host(context, flight_layers_, species_makers_);
             load(host);
         });
     ext::context context(services_, events_);

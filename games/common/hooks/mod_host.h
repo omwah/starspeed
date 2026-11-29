@@ -1,9 +1,11 @@
 #pragma once
 #include "ext/context.h"
+#include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 
 #include <functional>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -21,6 +23,11 @@ public:
 
     /// Adds a flight control layer; one of the same name replaces what was there.
     virtual void register_flight_layer(controls::flight_layer_spec layer) = 0;
+
+    /// Registers what builds a species' rules, by name; one of the same name replaces what was there.
+    virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
+    /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
+    virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
 
     /// Installs a behaviour's default.
     template <class T> void provide(std::unique_ptr<T> impl) { context().provide<T>(std::move(impl)); }

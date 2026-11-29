@@ -113,7 +113,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                                          entt::entity system, bool empty, bool opening) {
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
-    const auto rules = species_registry_.make(species);
+    const auto rules = fight_service().species(species, {ship_stats_, game_species_});
     if (!rules)
         return nullptr;
     auto fleet = load_fleet(species, level);

@@ -368,25 +368,26 @@ void campaign::load_ship_assets(const content::game_content& content) {
         weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
     if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
-    species_registry_ = combat::species_registry::standard(ship_stats_);
+    // The species built from the player's data files, by name.
+    game_species_ = {};
+    const auto from_game = [this](int species, std::shared_ptr<const combat::enemy_species> rules) {
+        game_species_.add(std::string(combat::original_fight(species)),
+                          [rules = std::move(rules)](const combat::stats_book&) { return rules; });
+    };
     if (brood_)
-        species_registry_.add(2, [fleet = brood_] { return fleet; });
+        from_game(combat::brood::species, brood_);
     if (const auto* drones = blob("combat.drone_species_stats"); drones && !drones->empty())
         drone_species_ = std::make_shared<const combat::automata>((*drones)[0]);
     if (drone_species_)
-        species_registry_.add(10, [drones = drone_species_] { return drones; });
-    if (const auto* stats = blob("combat.trajan_stats"); stats && !stats->empty()) {
-        const auto rules = std::make_shared<const combat::trajan>((*stats)[0]);
-        species_registry_.add(combat::trajan::species, [rules] { return rules; });
-    }
-    if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty()) {
-        const auto rules = std::make_shared<const combat::vitagen>((*lights)[0], combat::vitagen::standard_stats(ship_stats_));
-        species_registry_.add(combat::vitagen::species, [rules] { return rules; });
-    }
-    if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty()) {
-        const auto rules = std::make_shared<const combat::moonchi>((*counts)[0], combat::moonchi::standard_stats(ship_stats_));
-        species_registry_.add(combat::moonchi::species, [rules] { return rules; });
-    }
+        from_game(combat::automata::species, drone_species_);
+    if (const auto* stats = blob("combat.trajan_stats"); stats && !stats->empty())
+        from_game(combat::trajan::species, std::make_shared<const combat::trajan>((*stats)[0]));
+    if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty())
+        from_game(combat::vitagen::species,
+                  std::make_shared<const combat::vitagen>((*lights)[0], combat::vitagen::standard_stats(ship_stats_)));
+    if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty())
+        from_game(combat::moonchi::species,
+                  std::make_shared<const combat::moonchi>((*counts)[0], combat::moonchi::standard_stats(ship_stats_)));
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
         for (const auto c :
              (*anim)[0]) { // the file's name: a NUL-ended string in the program's data
