@@ -138,7 +138,6 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.shield_box = shield_box_;
     a.species = rules;
     a.weapons = weapon_stats_;
-    a.hyperspeed = profile_.hyperspeed_combat_rules;
     a.options = data().rules.fight;
     if (const auto* traits = data().traits(species))
         a.traits = *traits;

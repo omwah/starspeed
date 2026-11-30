@@ -31,8 +31,8 @@ int automata::spawn(world& w, int kind, std::int16_t x, std::int16_t y, std::int
         s.radius = s.hull = table(size_table, kind);
         if (kind > 2)
             s.radius = w16(s.radius + 200);
-        if (kind == 1 && w.env().hyperspeed)
-            s.radius = 0x7D;   // (Hyperspeed's second kind is a little larger)
+        if (kind == 1 && w.env().revised_ai)
+            s.radius = 0x7D; // (The revised second kind is a little larger)
         s.target = 0;
         s.heading = 0;
         s.roll = s.pitch = 0;
@@ -85,7 +85,9 @@ void automata::spawn_encounter(world& w, int level, int) const {
         z = 0;
     } else if (level == 3) {
         const auto r = w.env().rng->next15();
-        kind = (w.env().hyperspeed ? (r & 7) < 2 : (r & 1) == 0) ? 2 : 1;   // (Hyperspeed sends the larger one less often)
+        kind = (w.env().revised_ai ? (r & 7) < 2 : (r & 1) == 0)
+                   ? 2
+                   : 1; // (The revised rules send the larger one less often)
         z = 0x2EE;
     } else {
         return;
@@ -224,8 +226,9 @@ void automata::think_gunboat(world& w, int index) const {
     if (a.gap < 2000 && abs16(a.yaw_error) < 0xAAB && abs16(a.pitch_error) < 0xAAB &&
         self.cooldown == 0) {
         self.cooldown = w16(frame << 1);
-        // (Hyperspeed picks the shot by the ship's model, not its category: only the plain model fires the small one.)
-        if (w.env().hyperspeed && self.model != 0x100)
+        // (The revised rules pick the shot by the ship's model, not its category: only the plain
+        // model fires the small one.)
+        if (w.env().revised_ai && self.model != 0x100)
             fire_missile(w, index, a, 0, w16(frame * 10), 0x107, 0x18, 0x30);
         else
             fire_missile(w, index, a, 0, w16(frame * 10), 0x106, 0xC, 0x18);
@@ -275,8 +278,9 @@ void automata::think_carrier(world& w, int index) const {
             if (w.drones < 2) {
                 spawn(w, 0, self.x, self.y, self.z);
                 // (The original's closing countdown then falls on the new drone, whose own
-                // countdown is not running, rather than on the carrier. Hyperspeed's restores the carrier first.)
-                if (!w.env().hyperspeed)
+                // countdown is not running, rather than on the carrier. The revised rules restore
+                // the carrier first.)
+                if (!w.env().revised_ai)
                     return;
             }
         } else {

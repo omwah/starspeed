@@ -124,6 +124,8 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.stats = name_of(value, key);
         else if (key == "presentation")
             read_presentation(value, s.presentation);
+        else if (key == "revised_ai")
+            s.revised_ai = true_or_false(value, key);
         else if (key == "never_met_on_journeys")
             s.never_met_on_journeys = true_or_false(value, key);
         else if (key == "refuses_combat") {
@@ -359,7 +361,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
             only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
-                         "fought_unseen", "fading_ships_hold_target", "hits", "presentation"});
+                         "fought_unseen", "fading_ships_hold_target", "hits", "presentation",
+                         "revised_ai"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);

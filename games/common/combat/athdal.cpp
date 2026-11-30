@@ -42,7 +42,7 @@ void athdal::think(world& w, int index, const senses& s) const {
         self.want_pitch = (w.env().rng->next15() & 1) == 0 ? w16(0xD000) : w16(0x3000);
     if (!s.player_firing)
         self.want_pitch = a.pitch_error;
-    const bool hs = w.env().hyperspeed;
+    const bool revised = w.env().revised_ai;
     if (self.hull < self.damage_taken && w.level > 1) {
         self.want_yaw = w16(a.yaw_error + 0x8000);
         w.flee(index, a.gap);
@@ -88,7 +88,7 @@ void athdal::think(world& w, int index, const senses& s) const {
             missile.kind = 1;
             missile.target = static_cast<std::int16_t>(victim);
             if (victim == 0) {
-                missile.timer = w16(frame * (hs ? 15 : 14));
+                missile.timer = w16(frame * (revised ? 15 : 14));
                 missile.turn_rate = 0xA00;
                 missile.speed = 0x78;
                 missile.radius = 0x60;

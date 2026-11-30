@@ -26,7 +26,8 @@ void fire_missile(world& w, int index, i16 life, i16 damage) {
     auto& missile = w.objects[static_cast<std::size_t>(n)];
     const auto& ship = w.objects[static_cast<std::size_t>(index)];
     missile.set_state(static_cast<u16>(ship.owner << 8 | 1));
-    missile.model = w.env().hyperspeed ? 0x11 : 0x111;   // (Hyperspeed draws it from the player's models)
+    missile.model =
+        w.env().revised_ai ? 0x11 : 0x111; // (The revised rules draw it from the player's models)
     const auto m =
         flight::matrix_from_angles(*w.env().math, ship.heading, static_cast<u16>(0 - ship.pitch),
                                    static_cast<u16>(0 - ship.roll));

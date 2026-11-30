@@ -334,7 +334,7 @@ void world::approach_step() {
     if (phase == 0 && !over) {
         if (!approach.power)
             return;
-        const auto refuses = answer().refuses;
+        const auto refuses = approach_answer.refuses;
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
         } else if (refuses == refusal::forbids) {
@@ -359,7 +359,7 @@ void world::approach_step() {
 }
 
 bool world::weapon_chosen(int weapon) {
-    const auto rules = answer();
+    const auto rules = approach_answer;
     // (A species may take a shot as the start of it whether or not one of its ships is picked out.)
     const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
     if (env_.species > 1 && at_them && phase < 2 && weapon < 4 && !over) {

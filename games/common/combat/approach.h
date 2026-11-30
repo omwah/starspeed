@@ -16,7 +16,4 @@ struct approach_rules {
     bool shot_counts_unseen = false; ///< choosing a weapon starts hostilities with no ship picked out
 };
 
-/// The original's answers for a species; `later_rules` asks for the second game's where it parts from the first.
-approach_rules original_approach(int species, bool later_rules);
-
 } // namespace starspeed::games::combat

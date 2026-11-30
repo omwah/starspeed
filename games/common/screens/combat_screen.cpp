@@ -93,12 +93,13 @@ void combat_screen::fade_enemy_colours() {
 combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
-              assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks, assets_.weapons.get(),
-              assets_.hyperspeed, assets_.options}),
+              assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks,
+              assets_.weapons.get(), assets_.traits.revised_ai, assets_.options}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
-    world_.approach_by = assets_.approach_rules_given;
+    if (assets_.approach_rules_given)
+        world_.approach_answer = *assets_.approach_rules_given;
     ship_ = assets_.ship;
     missiles_ = assets_.missiles;
     palette_colours_ = assets_.player.palette;

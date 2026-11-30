@@ -16,6 +16,8 @@ struct fight_traits {
     bool fading_ships_hold_target =
         false; ///< the choice of target stays while the third object is one of its ships
     hit_effect hits = hit_effect::breaks;
+    bool revised_ai =
+        false; ///< its ships fly and fire by the revised form of its rules, where there are two
 };
 
 /// How a species with these traits answers being approached.

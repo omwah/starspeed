@@ -436,8 +436,6 @@ public:
         std::shared_ptr<const formats::model_catalog> shield_box;
         std::shared_ptr<const combat::enemy_species> species; ///< its rules and set-ups
         std::shared_ptr<const combat::weapon_stats> weapons;
-        /// Hyperspeed's rules where they differ from Lightspeed's.
-        bool hyperspeed = false;
         combat::fight_options options; ///< the rules turned on or off
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet

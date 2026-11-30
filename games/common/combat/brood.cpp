@@ -169,7 +169,8 @@ void brood::think(world& w, int index, const senses& s) const {
     if (a.gap < 2000 && abs16(a.yaw_error) < 0xAAB && abs16(a.pitch_error) < 0xAAB) {
         // Lined up and close: stop and shoot.
         self.speed = 0;
-        self.light = static_cast<std::uint8_t>((self.light & (w.env().hyperspeed ? 0xFD : 0xF9)) | 4);
+        self.light =
+            static_cast<std::uint8_t>((self.light & (w.env().revised_ai ? 0xFD : 0xF9)) | 4);
         if (self.cooldown == 0) {
             self.cooldown = w16(frame * 10);
             const int kind = self.kind;
@@ -210,7 +211,8 @@ void brood::think(world& w, int index, const senses& s) const {
     } else {
         // Out of range or not lined up: close in at full speed, now and then swerving.
         self.speed = self.top_speed;
-        self.light = static_cast<std::uint8_t>((self.light & (w.env().hyperspeed ? 0xFB : 0xF9)) | 2);
+        self.light =
+            static_cast<std::uint8_t>((self.light & (w.env().revised_ai ? 0xFB : 0xF9)) | 2);
         if (s.may_dodge && a.gap < 2000) {
             const auto r = w.env().rng->next15();
             self.want_pitch = (r & 1) == 0 ? w16(0xD000) : w16(0x3000);

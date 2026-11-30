@@ -67,8 +67,8 @@ struct environment {
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
     const weapon_stats* weapons = nullptr;
-    /// Hyperspeed's rules where they part from Lightspeed's and no option below names them.
-    bool hyperspeed = false;
+    /// The species' rules are the revised ones, where there are two (the species' own trait).
+    bool revised_ai = false;
     fight_options options; ///< the rules turned on or off
 };
 
@@ -187,10 +187,8 @@ public:
     } approach;
     /// Frames of warning left before the enemy opens fire.
     std::int16_t warning_clock = 0;
-    /// How the species answers being approached, in place of the original's answer (`original_approach`).
-    std::optional<approach_rules> approach_by;
-    /// The answer that holds in this fight.
-    approach_rules answer() const { return approach_by ? *approach_by : original_approach(env_.species, env_.hyperspeed); }
+    /// How the species answers being approached (the fight is given it as it begins).
+    approach_rules approach_answer;
     /// One frame of the approach: in phase 0, with a ship picked out and power in the ship, the
     /// enemy warns the player off (unless a treaty or the species forbids it) and phase 1
     /// begins; in phase 1 the warning counts down (back to 0 if the power fails), and when it ends

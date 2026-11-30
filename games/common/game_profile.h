@@ -11,8 +11,8 @@ namespace starspeed::games {
 struct game_profile {
     const char* dialog_set = "species";   ///< which species-dialog table the game uses
     const char* sound_description = "lightspeed"; ///< which shipped AdLib driver description it uses
-    std::uint16_t hit_box_table = 0x888; ///< where the collision boxes' table of box lists is in its block
-    bool hyperspeed_combat_rules = false; ///< the fight rules and approach lines of the later game
+    std::uint16_t hit_box_table =
+        0x888; ///< where the collision boxes' table of box lists is in its block
     bool rotated_status_words = false;  ///< the status page's words are reordered
     bool reads_new_text = true;         ///< the ending's text has a second (new) part
     bool own_ending = false;            ///< the ending and status page are the game's own screens
@@ -59,7 +59,7 @@ struct game_profile {
         p.dialog_set = "hs_species";
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
-        p.hyperspeed_combat_rules = p.rotated_status_words = p.own_ending = true;
+        p.rotated_status_words = p.own_ending = true;
         p.later_clusters = p.arrival_events = p.event_driven_species = p.flagless_talks = true;
         p.signed_colour_steps = true;
         p.panels_mended_var = "row.9.8";
