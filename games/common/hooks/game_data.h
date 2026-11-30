@@ -1,6 +1,7 @@
 #pragma once
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
+#include "games/common/combat/fight_options.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/trade/trade.h"
 #include "games/common/hooks/traits.h"
@@ -12,11 +13,18 @@
 
 namespace starspeed::games::hooks {
 
-/// A game's data, as its module gives it. Not settled; it will hold more than the species and the clusters.
+/// The rules a game turns on or off, by name (`game.json`). All off is the first game's. Not settled; there will be
+/// more.
+struct rule_options {
+    combat::fight_options fight;
+};
+
+/// A game's data, as its module gives it. Not settled; it will hold more.
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
+    rule_options rules;                                ///< the rules turned on or off
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

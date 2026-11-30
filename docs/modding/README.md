@@ -48,7 +48,7 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
-| `species.json`, `clusters.json`, `encounters.json`, `prices.json` | parts of the game's data: see [Game data](#game-data). These are added to the game's rather than replacing it |
+| `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json` | parts of the game's data: see [Game data](#game-data). These are added to the game's rather than replacing it |
 
 Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
 `audio::script_op` (`voice`, `seq`, `loop`, `a`, `value`, ...). `mt32.json` has the same form.
@@ -93,6 +93,10 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
 **`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster.
 
     {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
+
+**`game.json`**: rules turned on or off, each `true` or `false`; the ones it names change. `parts_score_nothing`,
+`one_probe_at_a_time`, `turned_cannon_bolts` and `heavy_cannon_from_fitting` are on in Hyperspeed and off in
+Lightspeed.
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.

@@ -30,7 +30,7 @@ public:
     /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
     virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
 
-    /// Adds a data file (`species.json`, `clusters.json`, `encounters.json`, `prices.json`) to the game's data: a
+    /// Adds a data file (`species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json`) to the game's data: a
     /// species or cluster entry changes the fields it gives, a table of encounters or prices replaces the one before.
     /// A file that cannot be read stops the loading of the modules.
     virtual core::result<void> add_data(std::string_view file, std::string_view json_text) = 0;

@@ -94,7 +94,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     : assets_(std::move(a)), rng_(std::move(chance)),
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks, assets_.weapons.get(),
-              assets_.hyperspeed}),
+              assets_.hyperspeed, assets_.options}),
       renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
@@ -1377,8 +1377,8 @@ void combat_screen::fire_turret() {
         // A radiator keeps the barrel cool.
         if (ship_.at(static_cast<std::uint16_t>(74 + k)) == 0)
             --turret_heat_[static_cast<std::size_t>(k)];
-        // (Hyperspeed's barrels of the second grade and up fire a heavier bolt.)
-        const bool heavy = assets_.hyperspeed && ship_.at(static_cast<std::uint16_t>(66 + k)) >= 2;
+        // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
+        const bool heavy = assets_.options.heavy_cannon_from_fitting && ship_.at(static_cast<std::uint16_t>(66 + k)) >= 2;
         world_.fire_cannon(1, slot, std::min<int>(world_.in_sight(1).reach, 800), heavy);
     };
     if (mode == 1) {

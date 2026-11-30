@@ -133,6 +133,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.species = rules;
     a.weapons = weapon_stats_;
     a.hyperspeed = profile_.hyperspeed_combat_rules;
+    a.options = data().rules.fight;
     a.enemy_name = screens::species_name(strings_, species);
     a.level = level;
     if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system))

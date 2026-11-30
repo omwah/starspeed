@@ -71,7 +71,7 @@ void world::remove(int index) {
         if (old_guidance == 0)
             std::erase(unguided, index);
     }
-    const bool counts = old_category > 2 && !(env_.hyperspeed && old_category == 7);
+    const bool counts = old_category > 2 && !(env_.options.parts_score_nothing && old_category == 7);
     if (counts && old_owner == env_.species)
         score += hull * 2;
     // Homing weapons of the player's that were after this ship are lost with it.
@@ -524,10 +524,10 @@ int world::launch_probe() {
     const int n = allocate();
     if (n < 0)
         return -1;
-    // (Hyperspeed has one probe out at a time; as with a refused missile, its place stays counted.)
-    if (env_.hyperspeed && probe_out)
+    // (Where one probe is out at a time, a refused one's place stays counted, as with a refused missile.)
+    if (env_.options.one_probe_at_a_time && probe_out)
         return -1;
-    probe_out = env_.hyperspeed;
+    probe_out = env_.options.one_probe_at_a_time;
     auto& m = objects[static_cast<std::size_t>(n)];
     const auto& p = objects[0];
     m.want_yaw = m.want_pitch = 0;
@@ -578,10 +578,10 @@ int world::fire_main_gun(int damage) {
 
 void world::fire_cannon(int index, int side, int range, bool heavy) {
     const int n = fire_bolt(index, side, range, w(heavy ? 0x50 : 0x14), w(env_.frame_ticks + 1));
-    if (n < 0 || !env_.hyperspeed)
+    if (n < 0 || !env_.options.turned_cannon_bolts)
         return;
-    // Hyperspeed turns the lower pair's bolts a quarter over, and its heavy barrels make a bolt of their own,
-    // turned a quarter again.
+    // The lower pair's bolts are turned a quarter over, and the heavy barrels make a bolt of their own, turned a
+    // quarter again.
     auto& s = objects[static_cast<std::size_t>(n)];
     if (heavy) {
         s.model = 0x11;

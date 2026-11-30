@@ -235,3 +235,25 @@ TEST(game_data, the_shipped_journeys_meet_and_attack_as_expected) {
                             {4, 6, 0, 2, true, 1}, {4, 29, 18, 0, false, 0}, {4, 29, 19, 0, true, 0}})
         check(second, a);
 }
+
+TEST(game_data, the_shipped_rules_are_on_in_the_second_game_alone) {
+    for (const auto& [module, on] : {std::pair{"starspeed.lightspeed", false}, std::pair{"starspeed.hyperspeed", true}}) {
+        const auto fight = common::shipped_game_data(module).value().rules.fight;
+        EXPECT_EQ(fight.parts_score_nothing, on) << module;
+        EXPECT_EQ(fight.one_probe_at_a_time, on) << module;
+        EXPECT_EQ(fight.turned_cannon_bolts, on) << module;
+        EXPECT_EQ(fight.heavy_cannon_from_fitting, on) << module;
+    }
+}
+
+TEST(game_data, a_later_game_file_changes_only_the_rules_it_names) {
+    auto data = common::shipped_game_data("starspeed.hyperspeed").value();
+    ASSERT_TRUE(common::add_mod_data(data, "game.json", R"({"rules": {"one_probe_at_a_time": false}})"));
+    EXPECT_FALSE(data.rules.fight.one_probe_at_a_time);
+    EXPECT_TRUE(data.rules.fight.turned_cannon_bolts);
+    for (const char* bad : {"{}", R"({"rules": []})", R"({"rules": {"no_such_rule": true}})",
+                            R"({"rules": {"one_probe_at_a_time": 1}})", R"({"rules": {}, "other": 1})"})
+        EXPECT_FALSE(common::add_mod_data(data, "game.json", bad)) << bad;
+    EXPECT_FALSE(data.rules.fight.one_probe_at_a_time);
+}
+

@@ -7,7 +7,7 @@
 #include <array>
 #include <string_view>
 
-/// A game's data files: `species.json`, `clusters.json` and `encounters.json`.
+/// A game's data files: `species.json`, `clusters.json`, `encounters.json` and `game.json`.
 namespace starspeed::games::common {
 
 /// The data file of price rows, which no module of the program ships: a species without a row in it trades at the
@@ -15,11 +15,11 @@ namespace starspeed::games::common {
 inline constexpr std::string_view prices_file = "prices.json";
 
 /// The data files each game's module ships.
-inline constexpr std::array<std::string_view, 3> shipped_game_data_files{"species.json", "clusters.json",
-                                                                         "encounters.json"};
+inline constexpr std::array<std::string_view, 4> shipped_game_data_files{"species.json", "clusters.json",
+                                                                         "encounters.json", "game.json"};
 
 /// Adds a data file of this name to `data`. A species or cluster entry changes the fields it gives of the one with its
-/// number; a cluster's encounters and a species' prices are replaced whole. Fails, changing
+/// number; a cluster's encounters and a species' prices are replaced whole; `game.json` changes the rules it names. Fails, changing
 /// nothing, on a name that is no data file, text that is not of the file's form, or a field that is not read.
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
 

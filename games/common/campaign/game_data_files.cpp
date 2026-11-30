@@ -176,6 +176,26 @@ trade::price_row read_price_row(const json& entry) {
     return row;
 }
 
+/// Sets the rules the object names; the others stay as they are.
+void read_rules(const json& entry, hooks::rule_options& rules) {
+    if (!entry.is_object())
+        throw std::runtime_error("\"rules\" must be an object");
+    const std::pair<const char*, bool*> named[] = {
+        {"parts_score_nothing", &rules.fight.parts_score_nothing},
+        {"one_probe_at_a_time", &rules.fight.one_probe_at_a_time},
+        {"turned_cannon_bolts", &rules.fight.turned_cannon_bolts},
+        {"heavy_cannon_from_fitting", &rules.fight.heavy_cannon_from_fitting}};
+    for (const auto& [key, value] : entry.items()) {
+        const auto at = std::find_if(std::begin(named), std::end(named),
+                                     [&key = key](const auto& n) { return key == n.first; });
+        if (at == std::end(named))
+            throw std::runtime_error("there is no rule \"" + key + "\"");
+        if (!value.is_boolean())
+            throw std::runtime_error("\"" + key + "\" must be true or false");
+        *at->second = value.get<bool>();
+    }
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -252,8 +272,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         return std::any_of(data.clusters.begin(), data.clusters.end(),
                            [&](const hooks::cluster_data& c) { return c.number == number; });
     };
-    if (!parsed.is_object())
-        return; // (reading it says what is wrong)
+    if (!parsed.is_object() || file == "game.json")
+        return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
         if (parsed.contains("species") && parsed.at("species").is_object())
             for (const auto& [name, row] : parsed.at("species").items())
@@ -338,6 +358,9 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
+        } else if (file == "game.json") {
+            fields_of(parsed, "the file", {"rules"});
+            read_rules(parsed.at("rules"), changed.rules);
         } else
             return core::fail(core::errc::invalid, std::string(file) + " is not a data file");
         data = std::move(changed);

@@ -438,6 +438,7 @@ public:
         std::shared_ptr<const combat::weapon_stats> weapons;
         /// Hyperspeed's rules where they differ from Lightspeed's.
         bool hyperspeed = false;
+        combat::fight_options options; ///< the rules turned on or off
         std::string enemy_name;
         int level = 2; ///< which set-up of the enemy fleet
         /// The number of the fight's system among its cluster's.

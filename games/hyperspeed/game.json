@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "parts_score_nothing": true,
+    "one_probe_at_a_time": true,
+    "turned_cannon_bolts": true,
+    "heavy_cannon_from_fitting": true
+  }
+}

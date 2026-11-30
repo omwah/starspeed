@@ -2,6 +2,7 @@
 
 #include "games/common/combat/approach.h"
 #include "games/common/combat/combat.h"
+#include "games/common/combat/fight_options.h"
 
 #include <algorithm>
 #include <array>
@@ -65,9 +66,9 @@ struct environment {
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
     const weapon_stats* weapons = nullptr;
-    /// Hyperspeed's rules where they part from Lightspeed's (a part, category 7, taken out is worth
-    /// nothing to the score, and its homing pursuers are not lost).
+    /// Hyperspeed's rules where they part from Lightspeed's and no option below names them.
     bool hyperspeed = false;
+    fight_options options; ///< the rules turned on or off
 };
 
 /// The thing the target key moves on to from `current` (-1: nothing chosen): the next one, wrapping
