@@ -417,7 +417,8 @@ std::vector<std::string> campaign::status_words() const {
 
 std::unique_ptr<ui::screen> campaign::title_page() {
     auto seen = view();
-    return port_pages_service().title(seen);
+    auto page = port_pages_service().title(seen);
+    return page ? std::move(page) : original_title(); // (there must be somewhere to go back to)
 }
 
 std::unique_ptr<ui::screen> campaign::pause_page(hooks::port_pages::pause_answer answer,

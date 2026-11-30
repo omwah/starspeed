@@ -12,6 +12,7 @@
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/common/session.h"
+#include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
@@ -239,6 +240,15 @@ private:
     std::vector<std::string>& asked_;
 };
 
+/// Pages whose title gives nothing.
+class no_title final : public games::hooks::port_pages_forward {
+public:
+    using port_pages_forward::port_pages_forward;
+    std::unique_ptr<games::ui::screen> title(games::hooks::campaign_view&) override {
+        return nullptr;
+    }
+};
+
 /// A line of a mod's below the pause menu's own.
 class noted_line final : public games::hooks::menu_lines_forward {
 public:
@@ -389,6 +399,57 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     args.texts["table"] = "no_such_table";
     args.numbers["species"] = 2;
     EXPECT_FALSE(catalog.make(**host, "trade", args));
+
+    // A system that is no longer in the world is none.
+    const auto gone = game->world().create();
+    game->world().destroy(gone);
+    args = {};
+    args.system = gone;
+    for (const char* name : {"system_page", "cockpit", "docking"})
+        EXPECT_FALSE(catalog.make(**host, name, args)) << name;
+
+    // The engine room by name opens on what the hold has.
+    entt::entity player = entt::null;
+    for (const auto e : game->world().view<games::player_tag>())
+        player = e;
+    ASSERT_NE(player, static_cast<entt::entity>(entt::null));
+    auto& parts = game->world().get_or_emplace<games::trade::ship_cargo>(player).goods.components;
+    for (auto& held : parts)
+        held = 3;
+    {
+        const auto room = catalog.make(**host, "engine_room", {});
+        ASSERT_TRUE(room);
+        std::size_t fitted = 0;
+        for (const auto spare : game->player_ship().spares)
+            fitted += spare == 3 ? 1 : 0;
+        EXPECT_GE(fitted, parts.size());
+    }
+
+    // Left for the main menu, a journey comes to a title even if a mod's pages give none.
+    (*host)->services().decorate<games::hooks::port_pages>(
+        "test.title",
+        [](std::unique_ptr<games::hooks::port_pages> next)
+            -> std::unique_ptr<games::hooks::port_pages> {
+            return std::make_unique<no_title>(std::move(next));
+        });
+    games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
+    session.screens().push(game->make_combat(games::no_species, 2, false, home));
+    for (int i = 0; i < 10; ++i)
+        ASSERT_TRUE(session.tick());
+    session.tap("key:escape");
+    session.tick();
+    ASSERT_EQ(session.screens().top()->name(), "pause_menu");
+    for (int i = 0; i < 3; ++i) { // (resume, save, load, then the main menu)
+        session.tap("key:down");
+        session.tick();
+    }
+    session.tap("key:return");
+    session.tick();
+    session.tap("key:y");
+    for (int i = 0; i < 4; ++i)
+        ASSERT_TRUE(session.tick());
+    ASSERT_TRUE(session.screens().top());
+    EXPECT_EQ(session.screens().top()->name(), "main_menu");
 }
 
 TEST(game_host, makes_every_screen_of_the_first_game_by_name) {
@@ -396,6 +457,37 @@ TEST(game_host, makes_every_screen_of_the_first_game_by_name) {
 }
 TEST(game_host, makes_every_screen_of_the_second_game_by_name) {
     makes_every_screen_by_name("HYPER.EXE", true);
+}
+
+// A copy of the second game without what its fights are made from still shows its menus.
+TEST(game_host, the_second_games_menu_comes_up_without_a_campaign) {
+    const auto dir = starspeed::test::find_game_dir("HYPER.EXE");
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with HYPER.EXE";
+    const auto copy = std::filesystem::temp_directory_path() / "starspeed_no_campaign_test";
+    std::filesystem::remove_all(copy);
+    std::filesystem::create_directories(copy);
+    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        if (entry.is_regular_file())
+            std::filesystem::copy_file(entry.path(), copy / entry.path().filename());
+    }
+    std::ofstream(copy / "ship_stats.json") << "not ship stats"; // (the campaign refuses it)
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(copy);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    auto game = games::hyperspeed::hyperspeed_game::load(files, copy / "saves");
+    ASSERT_TRUE(game) << game.error().message;
+    ASSERT_EQ((*game)->engine(), nullptr);
+    const auto menu = (*game)->make_options_menu();
+    ASSERT_TRUE(menu);
+    EXPECT_EQ(menu->name(), "main_menu");
+    EXPECT_TRUE((*game)->make_intro());
+    (void)(*game)->make_credits(); // (shown or not, as the copy allows: neither needs the campaign)
+    EXPECT_FALSE((*game)->make_alien_menu());
+    EXPECT_FALSE((*game)->make_cluster_menu());
+    EXPECT_FALSE((*game)->make_ship_view());
+    std::filesystem::remove_all(copy); // (no copy of the game is left behind)
 }
 
 std::string refusal_of(void (*common)(games::hooks::mod_host&), void (*game)(games::hooks::mod_host&)) {

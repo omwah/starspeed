@@ -27,8 +27,11 @@ struct screen_args {
     }
 };
 
-/// The game's screens by the names they report (`ui::screen::name`). Making one starts nothing:
-/// those of an expedition show whatever the world holds. Not settled yet.
+/// The game's screens by the names they report (`ui::screen::name`). A screen made by name does
+/// what it does when the game opens it, and starts no expedition: those of an expedition work on
+/// whatever the world holds. Making one may change the game (a talk begins as it is made, a trade
+/// page tells the ship the species' values, a practice fight takes a new ship) and draws from the
+/// random stream, so a caller picks what is fit to open where it is. Not settled yet.
 class screen_catalog {
 public:
     virtual ~screen_catalog() = default;

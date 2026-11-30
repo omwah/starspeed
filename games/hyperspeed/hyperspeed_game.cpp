@@ -451,7 +451,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
         page.lines.assign(words.begin() + 2, words.end());
         pages.push_back(std::move(page));
     }
-    return std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), campaign_->chance());
+    return std::make_unique<screens::credits_screen>(
+        std::move(a), std::move(pages), campaign_ ? campaign_->chance() : core::shared_rng{});
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
@@ -459,6 +460,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
+    if (!campaign_)
+        return nullptr; // (every choice leads into the campaign)
     screens::cockpit_menu_screen::assets a;
     if (!campaign_ || pages_.size() < 7 || !menu_assets(a))
         return nullptr;
@@ -479,6 +482,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
 }
 
 std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
+    if (!campaign_)
+        return nullptr; // (every choice leads into the campaign)
     screens::cockpit_menu_screen::assets a;
     if (!campaign_ || pages_.size() < 8 || !menu_assets(a))
         return nullptr;
@@ -526,7 +531,9 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
         campaign_->set_cluster_choices(std::move(clusters));
     }
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("main_menu", std::move(a), words[0], std::move(items), [this, self, port_menus](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "main_menu", std::move(a), words[0], std::move(items),
+        [this, self, port_menus](std::size_t i) -> ui::screen_action {
             if (i == 3)
                 if (auto view = port_menus ? campaign_->make_view_clusters() : make_ship_view())
                     return ui::screen_action::push(std::move(view));
@@ -544,7 +551,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
                 if (auto picker = port_menus ? campaign_->make_practice_clusters() : make_alien_menu())
                     return ui::screen_action::push(std::move(picker));
             return ui::screen_action::none();
-        }, campaign_->chance());
+        },
+        campaign_ ? campaign_->chance() : core::shared_rng{});
     *self = menu.get();
     if (campaign_) {
         campaign_->set_menu_departure(*menu);

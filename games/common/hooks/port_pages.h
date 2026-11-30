@@ -20,7 +20,8 @@ public:
 
     virtual ~port_pages() = default;
 
-    /// What the game goes back to when it is left.
+    /// What the game goes back to when it is left (if this is null, it goes back to the program's
+    /// own title).
     virtual std::unique_ptr<ui::screen> title(campaign_view& view) = 0;
     /// The pause over a cockpit, of a practice fight or a journey; `no_save` in a battle. Null if
     /// the game's files lack what it needs, as for the others.

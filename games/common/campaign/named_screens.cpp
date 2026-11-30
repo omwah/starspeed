@@ -30,6 +30,9 @@ std::vector<std::string> campaign::screen_names() {
 std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
                                                  const hooks::screen_args& args) {
     const int species = args.number("species", first_alien_species);
+    if (args.system != entt::null &&
+        (!world_.valid(args.system) || !world_.all_of<star_system_info>(args.system)))
+        return nullptr; // (not a system of the world as it is now)
     if (name == "intro")
         return make_intro();
     if (name == "opening")
@@ -73,8 +76,12 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         const auto prices = trade_tables_.find("special." + table->second);
         return prices == trade_tables_.end() ? nullptr : make_trade(species, prices->second);
     }
-    if (name == "engine_room")
+    if (name == "engine_room") {
+        if (!cockpit_shown_.expired())
+            return nullptr; // (a cockpit has the ship in hand, and opens its own engine room)
+        hold_into_spares(); // (as the trade page does before it opens the room)
         return make_engine_room(player_ship_, [this] { spares_into_hold(); });
+    }
     if (name == "ending")
         return make_ending();
     if (name == "status_page")
