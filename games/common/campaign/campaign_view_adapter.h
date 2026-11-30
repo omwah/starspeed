@@ -3,6 +3,8 @@
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/talk_actions.h"
 
+#include <cstdint>
+
 namespace starspeed::games::common {
 
 class campaign;
@@ -35,10 +37,14 @@ public:
     /// The campaign's own events, for the services of the world's events.
     void first_cluster_events(int time);
     void second_cluster_events();
-    void third_cluster_events();
-    void fourth_cluster_events();
-    void arrival_events(entt::entity system);
-    void land_trajans(entt::entity system);
+    /// What the second game's events read of the player's program: the names they give worlds, the
+    /// mark of each species' systems, and the word before the name of a world that was taken.
+    const std::vector<std::string>& third_cluster_names() const;
+    const std::vector<std::string>& trajan_names() const;
+    const std::vector<std::uint8_t>& species_symbols() const;
+    const std::string& former_text() const;
+    /// The species a ship arriving at `system` finds there.
+    int species_in_sight(entt::entity system) const;
     const std::vector<std::string>& fourth_cluster_names() const;
 
 private:

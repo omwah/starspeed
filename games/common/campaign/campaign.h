@@ -178,11 +178,8 @@ public:
     void first_cluster_events(int time);
     /// The species that is about to find the ship (0 when none).
     [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
-    void third_cluster_events();
-    void arrival_events(entt::entity system);
-    void land_trajans(entt::entity system);
-    std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
-    void fourth_cluster_events();
+    std::vector<std::string>
+        trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
 
     /// A practice fight against enemy species `species` (2 to 18; in Hyperspeed to 30) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the species has one). Null if the game's files

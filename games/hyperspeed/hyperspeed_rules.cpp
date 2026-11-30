@@ -9,6 +9,7 @@
 #include "games/common/world/components.h"
 #include "games/hyperspeed/hyperspeed_aftermath.h"
 #include "games/hyperspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_world.h"
 
 namespace starspeed::games::hyperspeed {
 
@@ -67,16 +68,16 @@ public:
     void leg_flown(hooks::campaign_view& view, int time) override {
         auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
         if (campaign && view.cluster() == 3)
-            campaign->third_cluster_events();
+            third_cluster_events(*campaign);
         else if (campaign && view.cluster() == 4)
-            campaign->fourth_cluster_events();
+            fourth_cluster_events(*campaign);
         else
             world_events_forward::leg_flown(view, time);
     }
     void arrived(hooks::campaign_view& view, entt::entity system) override {
         world_events_forward::arrived(view, system);
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
-            campaign->arrival_events(system);
+            arrival_events(*campaign, system);
         view.vars()["species.30.f0d"] = 0;
     }
     bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
@@ -88,7 +89,7 @@ public:
     void base_beaten(hooks::campaign_view& view, entt::entity system) override {
         world_events_forward::base_beaten(view, system);
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
-            campaign->land_trajans(system);
+            land_trajans(*campaign, system);
     }
     void ship_lost(hooks::campaign_view& view) override {
         world_events_forward::ship_lost(view);

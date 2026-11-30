@@ -85,24 +85,28 @@ void campaign_view_adapter::second_cluster_events() {
     game_.second_cluster_events();
 }
 
-void campaign_view_adapter::third_cluster_events() {
-    game_.third_cluster_events();
-}
-
-void campaign_view_adapter::fourth_cluster_events() {
-    game_.fourth_cluster_events();
-}
-
-void campaign_view_adapter::arrival_events(entt::entity system) {
-    game_.arrival_events(system);
-}
-
-void campaign_view_adapter::land_trajans(entt::entity system) {
-    game_.land_trajans(system);
-}
-
 const std::vector<std::string>& campaign_view_adapter::fourth_cluster_names() const {
     return game_.fourth_cluster_names();
+}
+
+const std::vector<std::string>& campaign_view_adapter::third_cluster_names() const {
+    return game_.third_names_;
+}
+
+const std::vector<std::string>& campaign_view_adapter::trajan_names() const {
+    return game_.trajan_names_;
+}
+
+const std::vector<std::uint8_t>& campaign_view_adapter::species_symbols() const {
+    return game_.species_symbols_;
+}
+
+const std::string& campaign_view_adapter::former_text() const {
+    return game_.former_text_;
+}
+
+int campaign_view_adapter::species_in_sight(entt::entity system) const {
+    return game_.species_in_sight(system);
 }
 
 } // namespace starspeed::games::common
