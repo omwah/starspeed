@@ -1,4 +1,5 @@
 // The host: one stream of random numbers for it and the game it keeps.
+#include "audio/opl_synth.h"
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
@@ -7,6 +8,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
+#include "games/common/hooks/sound_setup.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
@@ -16,9 +18,11 @@
 #include "games/common/ui/ui.h"
 #include "vfs/vfs.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -100,6 +104,17 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(rules.legs(120), games::common::journey_legs(120));
     EXPECT_EQ(rules.fuel_for(50, 6), games::common::spindrive_fuel(50, 6));
     EXPECT_EQ(asked, 1);
+    // The game's own sound: its drivers from its files, and the second game's tune under its
+    // opening.
+    EXPECT_EQ((*host)->services().chain<games::hooks::sound_setup>(),
+              (std::vector<std::string>{"starspeed.common", game_module}));
+    games::hooks::sound_setup& sound =
+        *ext::service_ref<games::hooks::sound_setup>((*host)->services());
+    EXPECT_EQ(sound.startup_cue(**host), hyperspeed ? std::optional<int>(2) : std::nullopt);
+    audio::opl_synth opl;
+    std::string unheard;
+    EXPECT_TRUE(sound.adlib(**host, opl, std::chrono::microseconds(14286), unheard)) << unheard;
+    EXPECT_EQ(sound.has_mt32_driver(**host), files.exists("rsound.lt"));
     const auto layers = (*host)->flight_layers().layers();
     ASSERT_EQ(layers.size(), 2u);
     EXPECT_EQ(layers[0].name, "original");

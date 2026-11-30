@@ -18,11 +18,9 @@ struct description {
 
 core::result<description> parse(std::string_view text);
 
-/// The description shipped for a game ("lightspeed" or "hyperspeed"), read once; empty if the shipped file is bad.
-const description& shipped(std::string_view game);
-
-/// The description a game uses: the file `sound.json` of the layered files when a mod gives one, else the shipped one.
-core::result<description> for_game(const vfs::vfs& files, std::string_view game);
+/// The description a game uses: the file `sound.json` of the layered files when a mod gives one,
+/// else `shipped`.
+core::result<description> for_game(const vfs::vfs& files, const description& shipped);
 
 /// The same for the MT-32 driver: the file `mt32.json`.
 struct mt32_description {
@@ -30,8 +28,8 @@ struct mt32_description {
     audio::sound_scripts scripts;
 };
 core::result<mt32_description> parse_mt32(std::string_view text);
-const mt32_description& shipped_mt32(std::string_view game);
-core::result<mt32_description> mt32_for_game(const vfs::vfs& files, std::string_view game);
+core::result<mt32_description> mt32_for_game(const vfs::vfs& files,
+                                             const mt32_description& shipped);
 
 /// The text `parse` reads back to the same description (one effect or callback to a line).
 std::string write(const description& d);

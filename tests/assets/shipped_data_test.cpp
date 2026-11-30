@@ -16,6 +16,19 @@
 using namespace starspeed;
 namespace fs = std::filesystem;
 
+namespace {
+/// A game's shipped descriptions, by its folder's name.
+const auto& shipped(std::string_view game) {
+    using namespace starspeed::games;
+    return game == "lightspeed" ? lightspeed::shipped_sound() : hyperspeed::shipped_sound();
+}
+const auto& shipped_mt32(std::string_view game) {
+    using namespace starspeed::games;
+    return game == "lightspeed" ? lightspeed::shipped_mt32_sound()
+                                : hyperspeed::shipped_mt32_sound();
+}
+} // namespace
+
 TEST(sound_data, the_shipped_files_read_back_as_written) {
     for (const char* game : {"lightspeed", "hyperspeed"}) {
         const auto text = std::string(games::sound_data::embedded(game));
@@ -37,7 +50,7 @@ TEST(sound_data, the_shipped_descriptions_have_every_effect_and_callback) {
 TEST(sound_data, each_cue_is_music_an_effect_or_a_control) {
     using audio::cue_kind;
     for (const char* game : {"lightspeed", "hyperspeed"}) {
-        const auto& d = games::sound_data::shipped(game);
+        const auto& d = shipped(game);
         auto kind = [&](int cue) { return audio::kind_of_cue(d.scripts, d.layout, cue); };
         EXPECT_EQ(kind(2), cue_kind::music) << game << ": the opening tune";
         for (int talk = 30; talk <= 47; ++talk)
@@ -49,15 +62,15 @@ TEST(sound_data, each_cue_is_music_an_effect_or_a_control) {
         EXPECT_EQ(kind(7), cue_kind::effect) << game << ": a sweep";
         EXPECT_EQ(kind(1000), cue_kind::control);
     }
-    const auto& hs = games::sound_data::shipped("hyperspeed");
+    const auto& hs = shipped("hyperspeed");
     EXPECT_EQ(audio::kind_of_cue(hs.scripts, hs.layout, 0x4A), cue_kind::music) << "carries the opening's tune on";
 }
 
 // The MT-32 drivers take the same effect numbers as the AdLib ones, so each means the same to the settings.
 TEST(sound_data, the_mt32_descriptions_have_the_same_cues) {
     for (const char* game : {"lightspeed", "hyperspeed"}) {
-        const auto& adlib = games::sound_data::shipped(game);
-        const auto& mt32 = games::sound_data::shipped_mt32(game);
+        const auto& adlib = shipped(game);
+        const auto& mt32 = shipped_mt32(game);
         ASSERT_EQ(mt32.scripts.effects.size(), adlib.scripts.effects.size()) << game;
         EXPECT_EQ(mt32.scripts.callbacks.size(), adlib.scripts.callbacks.size()) << game;
         for (int cue = 0; cue < adlib.layout.effects; ++cue)
@@ -258,7 +271,7 @@ TEST(data_mods, the_example_mod_changes_a_sound_effect) {
     using namespace starspeed;
     vfs::vfs files;
     files.mount("game", std::make_unique<vfs::memory_source>());
-    const auto shipped = games::sound_data::for_game(files, "lightspeed");
+    const auto shipped = games::sound_data::for_game(files, games::lightspeed::shipped_sound());
     ASSERT_TRUE(shipped);
     ASSERT_EQ(shipped->scripts.effects[7].size(), 1u);
     EXPECT_EQ(shipped->scripts.effects[7][0].a, 0x2E);
@@ -270,7 +283,7 @@ TEST(data_mods, the_example_mod_changes_a_sound_effect) {
     ASSERT_EQ(found->mods.size(), 1u);
     EXPECT_EQ(found->mods[0].manifest.id, "short-laser");
     ASSERT_TRUE(ext::mount_player_mods(files, *found));
-    const auto changed = games::sound_data::for_game(files, "lightspeed");
+    const auto changed = games::sound_data::for_game(files, games::lightspeed::shipped_sound());
     ASSERT_TRUE(changed) << changed.error().message;
     EXPECT_EQ(changed->scripts.effects[7][0].a, 0x2F);
     EXPECT_EQ(changed->scripts.effects[8].size(), shipped->scripts.effects[8].size());   // (everything else is the game's)

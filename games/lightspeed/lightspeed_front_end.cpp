@@ -19,7 +19,11 @@ public:
         auto* const engine = campaign_of(view);
         if (engine && engine->has_cockpit())
             return true;
-        why = "this copy of the game lacks the files the cockpit is drawn from";
+        // (Nothing of this game is shown without its campaign: why it did not load comes first.)
+        const auto* const host = dynamic_cast<host::game_host*>(&view);
+        why = !engine && host && !host->why_no_campaign().empty()
+                  ? host->why_no_campaign()
+                  : "this copy of the game lacks the files the cockpit is drawn from";
         return false;
     }
     const content::font& font(hooks::host_view& view) override { return campaign_of(view)->font(); }

@@ -88,7 +88,7 @@ target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_js
 add_library(starspeed_game_hooks INTERFACE)
 add_library(starspeed::game_hooks ALIAS starspeed_game_hooks)
 target_include_directories(starspeed_game_hooks INTERFACE ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::game_screens starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
+target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::audio starspeed::game_screens starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
 
 # What a run is made of outside the screens.
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
@@ -151,4 +151,4 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/comm
   lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_hyperspeed)
+target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_lightspeed starspeed::game_hyperspeed)

@@ -16,13 +16,11 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/front_end.h"
+#include "games/common/hooks/sound_setup.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
 #include "games/common/session.h"
-#include "games/hyperspeed/hyperspeed_sound.h"
-#include "games/lightspeed/lightspeed_sound.h"
-#include "import/detect.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
 #include "sim/simulation.h"
@@ -47,8 +45,6 @@ using namespace starspeed;
 namespace fs = std::filesystem;
 
 namespace {
-
-constexpr int startup_tune = 2; ///< Hyperspeed's first sound effect: the tune under its opening
 
 struct options {
     fs::path data;
@@ -106,9 +102,9 @@ int usage() {
 }
 
 /// The player's sound devices.
-struct sound_setup {
-    const vfs::vfs& files;
-    bool hyperspeed;
+struct sound_devices {
+    games::hooks::host_view& host;
+    games::hooks::sound_setup& setup; ///< the game's own
     std::chrono::nanoseconds tick_period;
     fs::path game_dir;
 
@@ -125,7 +121,7 @@ struct sound_setup {
     std::string mt32_missing(const std::string& named) const {
         if (!audio::mt32_available())
             return "MT-32 not built";
-        if (!files.exists("rsound.lt"))
+        if (!setup.has_mt32_driver(host))
             return "no MT-32 driver";
         if (!audio::find_mt32_roms(rom_folders(named)))
             return "no MT-32 ROMs";
@@ -134,8 +130,7 @@ struct sound_setup {
 
     audio::sound_device adlib(std::string& error) const {
         auto synth = std::make_shared<audio::opl_synth>();
-        auto driver = hyperspeed ? games::hyperspeed::make_sound_driver(files, *synth, tick_period, error)
-                                 : games::lightspeed::make_sound_driver(files, *synth, tick_period, error);
+        auto driver = setup.adlib(host, *synth, tick_period, error);
         if (!driver)
             return {};
         return {std::move(synth), std::move(driver)};
@@ -150,8 +145,7 @@ struct sound_setup {
         std::shared_ptr<audio::mt32_synth> synth = audio::mt32_synth::create(*roms, sample_rate, error);
         if (!synth)
             return {};
-        auto driver = hyperspeed ? games::hyperspeed::make_mt32_driver(files, *synth, tick_period, error)
-                                 : games::lightspeed::make_mt32_driver(files, *synth, tick_period, error);
+        auto driver = setup.mt32(host, *synth, tick_period, error);
         if (!driver)
             return {};
         std::fprintf(stderr, "MT-32 sound (%s from %s)\n", roms->name.c_str(),
@@ -326,17 +320,10 @@ int main(int argc, char** argv) {
     for (const auto& id : (*host)->skipped())
         std::fprintf(stderr, "mod %s: only data mods can be loaded so far; its code is skipped\n",
                      id.c_str());
-    const bool hyperspeed = (*host)->detected().build->game == import::game_id::hyperspeed;
-    if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random()); loaded) {
+    if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random()); loaded)
         (*host)->keep(std::move(*loaded));
-    } else if (!hyperspeed) {
-        std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
-        return 1;
-    } else if (std::getenv("STARSPEED_DEBUG")) {
-        // (Hyperspeed's opening and title are still shown: whatever the campaign lacks leaves its
-        // choices dimmed.)
-        std::fprintf(stderr, "engine: %s\n", loaded.error().message.c_str());
-    }
+    else
+        (*host)->no_campaign(loaded.error().message);
 
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
     auto* engine = (*host)->campaign();
@@ -345,6 +332,10 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", why.c_str());
         return 1;
     }
+    // (A game may start without it, showing what it can: whatever is lacking leaves its choices
+    // dimmed.)
+    if (!engine && std::getenv("STARSPEED_DEBUG"))
+        std::fprintf(stderr, "engine: %s\n", (*host)->why_no_campaign().c_str());
     if (engine)
         engine->use_services((*host)->services());
     if (engine)
@@ -401,8 +392,9 @@ int main(int argc, char** argv) {
     // The sound: the original's AdLib driver on an OPL2 synthesiser, or its MT-32 driver on an MT-32 one, stepped by
     // the simulation. (These outlive the platform, which pulls its audio from the switch.)
     platform::platform_config pc;
-    const sound_setup devices{
-        files, hyperspeed,
+    const ext::service_ref<games::hooks::sound_setup> game_sound((*host)->services());
+    const sound_devices devices{
+        **host, *game_sound,
         std::chrono::nanoseconds(1'000'000'000 / std::max(1, prefs.simulation.tick_rate)), o.data};
     audio::sound_switch sound;
     sound.set_enabled(prefs.audio.music, prefs.audio.effects);
@@ -417,9 +409,9 @@ int main(int argc, char** argv) {
     };
     choose_device(prefs);
     session.set_sound(&sound);
-    // Hyperspeed's own start-up tune is playing from the first moment (under the logos).
-    if (hyperspeed && prefs.audio.sound)
-        sound.play(startup_tune);
+    // (A game's own start-up tune is playing from the first moment.)
+    if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
+        sound.play(*cue);
 
     pc.title = "starspeed";
     pc.scale = prefs.video.scale;

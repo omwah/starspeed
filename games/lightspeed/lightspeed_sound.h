@@ -1,8 +1,9 @@
 #pragma once
 
 #include "audio/adlib_driver.h"
-#include "audio/mt32_driver.h"
 #include "audio/adlib_sequencer.h"
+#include "audio/mt32_driver.h"
+#include "games/common/audio/sound_data.h"
 #include "vfs/vfs.h"
 
 #include <chrono>
@@ -14,6 +15,9 @@ namespace starspeed::games::lightspeed {
 /// Where the tables are in Lightspeed's AdLib driver file (`ASOUND.LT`), and what each of its
 /// sixty-two effects and forty-two beat callbacks does. These are positions in the user's own copy
 /// of the driver, which holds the music itself.
+const sound_data::description& shipped_sound();
+const sound_data::mt32_description& shipped_mt32_sound();
+
 audio::sequencer_layout sound_layout();
 audio::sound_scripts sound_scripts();
 

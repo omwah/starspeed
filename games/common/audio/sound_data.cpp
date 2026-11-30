@@ -1,7 +1,5 @@
 #include "games/common/audio/sound_data.h"
 
-#include "games/common/audio/embedded_sound.h"
-
 #include <nlohmann/json.hpp>
 
 namespace starspeed::games::sound_data {
@@ -126,15 +124,8 @@ core::result<description> parse(std::string_view text) {
     return d;
 }
 
-const description& shipped(std::string_view game) {
-    static const description lightspeed = parse(embedded("lightspeed")).value_or(description{});
-    static const description hyperspeed = parse(embedded("hyperspeed")).value_or(description{});
-    static const description none;
-    return game == "lightspeed" ? lightspeed : game == "hyperspeed" ? hyperspeed : none;
-}
-
-core::result<description> for_game(const vfs::vfs& files, std::string_view game) {
-    return layered<description>(files, "sound.json", shipped(game), parse);
+core::result<description> for_game(const vfs::vfs& files, const description& shipped) {
+    return layered<description>(files, "sound.json", shipped, parse);
 }
 
 core::result<mt32_description> parse_mt32(std::string_view text) {
@@ -180,15 +171,9 @@ core::result<mt32_description> parse_mt32(std::string_view text) {
     return d;
 }
 
-const mt32_description& shipped_mt32(std::string_view game) {
-    static const mt32_description lightspeed = parse_mt32(embedded("lightspeed_mt32")).value_or(mt32_description{});
-    static const mt32_description hyperspeed = parse_mt32(embedded("hyperspeed_mt32")).value_or(mt32_description{});
-    static const mt32_description none;
-    return game == "lightspeed" ? lightspeed : game == "hyperspeed" ? hyperspeed : none;
-}
-
-core::result<mt32_description> mt32_for_game(const vfs::vfs& files, std::string_view game) {
-    return layered<mt32_description>(files, "mt32.json", shipped_mt32(game), parse_mt32);
+core::result<mt32_description> mt32_for_game(const vfs::vfs& files,
+                                             const mt32_description& shipped) {
+    return layered<mt32_description>(files, "mt32.json", shipped, parse_mt32);
 }
 
 std::string write(const description& d) {

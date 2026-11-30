@@ -75,6 +75,10 @@ public:
         return kept;
     }
     common::campaign* campaign() const { return campaign_.get(); }
+    /// Why the campaign could not be loaded, for whoever cannot do without it (empty: nothing was
+    /// said).
+    void no_campaign(std::string why) { no_campaign_ = std::move(why); }
+    const std::string& why_no_campaign() const { return no_campaign_; }
 
 private:
     game_host(const vfs::vfs& files, import::detection detected) : files_(files), detected_(std::move(detected)) {}
@@ -93,6 +97,7 @@ private:
     hooks::game_data data_;
     core::result<void> data_read_;
     core::shared_rng random_;
+    std::string no_campaign_;
     std::shared_ptr<common::campaign> campaign_; ///< last: it may use everything above
 };
 

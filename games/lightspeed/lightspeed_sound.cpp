@@ -1,13 +1,29 @@
 #include "games/lightspeed/lightspeed_sound.h"
 
+#include "games/common/audio/embedded_sound.h"
 #include "games/common/audio/sound_data.h"
 
 namespace starspeed::games::lightspeed {
 
 // The tables' places in the driver file and what each effect and beat callback does are the game's `sound.json`
 // (read by games/common/audio/sound_data); they are positions in the player's own copy of the driver.
-audio::sequencer_layout sound_layout() { return sound_data::shipped("lightspeed").layout; }
-audio::sound_scripts sound_scripts() { return sound_data::shipped("lightspeed").scripts; }
+const sound_data::description& shipped_sound() {
+    static const auto read =
+        sound_data::parse(sound_data::embedded("lightspeed")).value_or(sound_data::description{});
+    return read;
+}
+const sound_data::mt32_description& shipped_mt32_sound() {
+    static const auto read = sound_data::parse_mt32(sound_data::embedded("lightspeed_mt32"))
+                                 .value_or(sound_data::mt32_description{});
+    return read;
+}
+
+audio::sequencer_layout sound_layout() {
+    return shipped_sound().layout;
+}
+audio::sound_scripts sound_scripts() {
+    return shipped_sound().scripts;
+}
 
 std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, audio::opl_synth& synth,
                                                        std::chrono::nanoseconds tick_period,
@@ -17,7 +33,7 @@ std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, au
         error = "no sound driver in the game's files (asound.lt)";
         return nullptr;
     }
-    auto description = sound_data::for_game(files, "lightspeed");
+    auto description = sound_data::for_game(files, shipped_sound());
     if (!description) {
         error = description.error().message;
         return nullptr;
@@ -25,8 +41,12 @@ std::unique_ptr<audio::adlib_driver> make_sound_driver(const vfs::vfs& files, au
     return audio::adlib_driver::create(*file, description->layout, description->scripts, synth, tick_period, error);
 }
 
-audio::mt32_layout mt32_sound_layout() { return sound_data::shipped_mt32("lightspeed").layout; }
-audio::sound_scripts mt32_sound_scripts() { return sound_data::shipped_mt32("lightspeed").scripts; }
+audio::mt32_layout mt32_sound_layout() {
+    return shipped_mt32_sound().layout;
+}
+audio::sound_scripts mt32_sound_scripts() {
+    return shipped_mt32_sound().scripts;
+}
 
 std::unique_ptr<audio::mt32_driver> make_mt32_driver(const vfs::vfs& files, audio::midi_sink& synth,
                                                      std::chrono::nanoseconds tick_period, std::string& error) {
@@ -35,7 +55,7 @@ std::unique_ptr<audio::mt32_driver> make_mt32_driver(const vfs::vfs& files, audi
         error = "no MT-32 sound driver in the game's files (rsound.lt)";
         return nullptr;
     }
-    auto description = sound_data::mt32_for_game(files, "lightspeed");
+    auto description = sound_data::mt32_for_game(files, shipped_mt32_sound());
     if (!description) {
         error = description.error().message;
         return nullptr;

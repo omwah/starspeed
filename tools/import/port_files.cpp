@@ -14,9 +14,10 @@ import::export_options port_files(const vfs::vfs& game, const import::known_buil
     const auto profile = games::game_profile::for_build(build.id);
     if (!profile)
         return out;
-    const auto& sound = games::sound_data::shipped(profile->sound_description);
-    if (!sound.scripts.effects.empty()) {
-        out.adlib = {sound.layout, sound.scripts};
+    const auto sound =
+        games::sound_data::parse(games::sound_data::embedded(profile->sound_description));
+    if (sound && !sound->scripts.effects.empty()) {
+        out.adlib = {sound->layout, sound->scripts};
         // The cues the engine's screens send to move a tune on.
         using profile_t = games::game_profile;
         if (profile->opening_next_cue)
