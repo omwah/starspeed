@@ -696,13 +696,22 @@ void lights_are_left_to_draw(const char* marker, bool hyperspeed) {
     auto* fight = dynamic_cast<games::screens::combat_screen*>(pushed.get());
     ASSERT_NE(fight, nullptr);
     game.session->screens().push(std::move(pushed));
+    const auto lights = [&] {
+        return !fight->world().beams.empty() || fight->world().ray.has_value();
+    };
     int lit = 0;
-    for (int t = 0; t < 6000 && game.session->screens().top() == fight; ++t) {
+    for (int t = 0; t < 6000 && game.session->screens().top() == fight && !(lit > 0 && lights());
+         ++t) {
         game.session->tick();
         game.session->draw();
-        lit += !fight->world().beams.empty() || fight->world().ray.has_value();
+        lit += lights();
     }
     EXPECT_GT(lit, 0);
+    // The drive's hits think no frame, so the last one's lights are not drawn over them.
+    ASSERT_TRUE(lights());
+    fight->show_drive_hits({{"1", false, {}}}, {});
+    game.session->tick();
+    EXPECT_FALSE(lights());
 }
 
 /// The engine room clicked at random on its fittings and spares, with a row of spares empty to begin with, drawn

@@ -1,3 +1,4 @@
+#include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/species_makers.h"
 
@@ -34,4 +35,20 @@ TEST(species_makers, a_maker_can_be_added_or_replaced) {
     const auto fel = makers.make("fel");
     makers.add("brood", [fel](const stats_book&) { return fel; });
     EXPECT_EQ(makers.make("brood"), fel);
+}
+
+TEST(species_makers, the_games_rules_are_those_of_the_species_asked_for) {
+    namespace common = starspeed::games::common;
+    const auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto registry = common::default_rules();
+    const auto service =
+        starspeed::ext::service_ref<starspeed::games::hooks::fight_rules>(*registry);
+    const starspeed::games::hooks::fight_data asked{
+        stats_book::shipped(), species_makers{}, [&](int number) { return data.traits(number); }};
+    for (const int number :
+         {3, 4}) { // (whichever is asked for, a wrapper's change of number included)
+        const auto rules = service->species(number, asked);
+        ASSERT_NE(rules, nullptr) << number;
+        EXPECT_EQ(rules->number(), number);
+    }
 }
