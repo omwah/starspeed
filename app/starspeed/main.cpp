@@ -385,6 +385,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(front.font(**host), std::move(bindings), front.cockpit_font(**host));
     session.set_preferences(preferences);
+    session.set_quit_prompt(
+        [&](bool holds_mouse) { return front.quit_prompt(**host, holds_mouse); });
     using kind = games::hooks::launch_request::kind;
     games::hooks::launch_request request;
     // (Asked for together, they are taken in this order.)

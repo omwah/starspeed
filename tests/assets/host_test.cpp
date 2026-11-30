@@ -8,6 +8,8 @@
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
 
@@ -139,6 +141,25 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     const auto without = started(request);
     EXPECT_EQ(without.size(), hyperspeed ? 2u : 1u);
     EXPECT_GT(played.size(), without.size());
+    // Alt-Q puts the front end's question up, once, and only in a session that has been given it.
+    for (const bool wired : {false, true}) {
+        games::session session(front.font(**host), games::ui::default_bindings());
+        if (wired)
+            session.set_quit_prompt([&](bool holds) { return front.quit_prompt(**host, holds); });
+        auto screens = front.start(**host, request);
+        ASSERT_TRUE(screens);
+        for (auto& screen : *screens)
+            session.screens().push(std::move(screen));
+        const auto before = session.screens().size();
+        for (int i = 0; i < 2; ++i) {
+            session.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+            session.tap("key:q");
+            session.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+            session.tick();
+        }
+        EXPECT_EQ(session.screens().size(), before + (wired ? 1 : 0));
+        EXPECT_EQ(session.screens().top()->name() == "quit_prompt", wired);
+    }
     request.what = games::hooks::launch_request::kind::practice_fight;
     request.species = 2;
     const auto fight = started(request);

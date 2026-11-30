@@ -40,6 +40,8 @@ public:
     /// serves).
     virtual const content::font& font(host_view& host) = 0;
     virtual const content::font& cockpit_font(host_view& host) = 0;
+    /// The question asked before the program ends (what Alt-Q puts up).
+    virtual std::unique_ptr<ui::screen> quit_prompt(host_view& host, bool holds_mouse) = 0;
     /// The screens to start with, bottom first.
     virtual core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(host_view& host, const launch_request& request) = 0;

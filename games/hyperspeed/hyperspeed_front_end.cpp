@@ -13,7 +13,7 @@ hyperspeed_game* game_of(hooks::host_view& view) {
     return host ? host->kept<hyperspeed_game>() : nullptr;
 }
 
-class original_front_end final : public hooks::front_end {
+class original_front_end final : public common::port_front_end {
 public:
     bool ready(hooks::host_view& view, std::string& why) override {
         const auto* const game = game_of(view);

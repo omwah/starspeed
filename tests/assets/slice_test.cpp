@@ -2971,6 +2971,9 @@ TEST(lightspeed_slice, alt_q_asks_whether_to_end_the_game) {
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings(),
                            game.value()->cockpit_font());
+    session.set_quit_prompt([](bool holds_mouse) -> std::unique_ptr<games::ui::screen> {
+        return std::make_unique<games::ui::quit_prompt>(holds_mouse);
+    });
     session.screens().push(game.value()->make_title_screen());
     session.screens().push(game.value()->make_combat(2, 2));
     auto* fight = session.screens().top();

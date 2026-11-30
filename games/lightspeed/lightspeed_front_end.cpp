@@ -13,7 +13,7 @@ common::campaign* campaign_of(hooks::host_view& view) {
     return host ? host->campaign() : nullptr;
 }
 
-class original_front_end final : public hooks::front_end {
+class original_front_end final : public common::port_front_end {
 public:
     bool ready(hooks::host_view& view, std::string& why) override {
         auto* const engine = campaign_of(view);

@@ -1,8 +1,13 @@
 #include "games/common/module/front_end_requests.h"
 
 #include "games/common/campaign/campaign.h"
+#include "games/common/ui/quit_prompt.h"
 
 namespace starspeed::games::common {
+
+std::unique_ptr<ui::screen> port_front_end::quit_prompt(hooks::host_view&, bool holds_mouse) {
+    return std::make_unique<ui::quit_prompt>(holds_mouse);
+}
 
 core::result<void> add_requested_screens(campaign* engine, const hooks::launch_request& request,
                                          std::vector<std::unique_ptr<ui::screen>>& screens) {

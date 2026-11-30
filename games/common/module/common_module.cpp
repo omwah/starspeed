@@ -1,6 +1,6 @@
 #include "games/common/campaign/default_rules.h"
-#include "games/common/hooks/front_end.h"
 #include "games/common/module/builtin_module.h"
+#include "games/common/module/front_end_requests.h"
 
 #include <string>
 
@@ -8,7 +8,7 @@ namespace starspeed::games::common {
 
 namespace {
 /// A game whose module brings no front end of its own.
-class no_front_end final : public hooks::front_end {
+class no_front_end final : public port_front_end {
 public:
     bool ready(hooks::host_view&, std::string& why) override {
         why = "this game has no front end";

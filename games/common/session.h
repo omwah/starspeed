@@ -5,6 +5,7 @@
 #include "input/input.h"
 #include "render/indexed_renderer.h"
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -23,6 +24,12 @@ public:
     ui::screen_stack& screens() { return stack_; }
     render::indexed_renderer& renderer() { return renderer_; }
     input::bindings& bindings() { return bindings_; }
+
+    /// What Alt-Q puts up, over whatever is on display (told whether that holds the mouse). Without
+    /// it, Alt-Q is a key like any other.
+    void set_quit_prompt(std::function<std::unique_ptr<ui::screen>(bool holds_mouse)> make) {
+        quit_prompt_ = std::move(make);
+    }
 
     /// Where the screens start sounds (not owned; null for silence).
     void set_sound(audio::sound_driver* sound) { sound_ = sound; }
@@ -64,6 +71,7 @@ private:
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;
     std::shared_ptr<preferences> preferences_;
+    std::function<std::unique_ptr<ui::screen>(bool holds_mouse)> quit_prompt_;
 
     void switch_sound(bool on);
     bool mouse_let_go_ = false;

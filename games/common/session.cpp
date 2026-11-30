@@ -1,7 +1,6 @@
 #include "games/common/session.h"
 
 #include "games/common/preferences.h"
-#include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 
 namespace starspeed::games {
@@ -96,13 +95,15 @@ bool session::tick() {
             switch_sound(!sound_on_);
     }
     // Alt-Q asks, wherever the game is, whether to end it (the original's key for leaving).
-    if (state_.code_pressed("key:q") &&
+    if (quit_prompt_ && state_.code_pressed("key:q") &&
         (state_.code_down("key:left_alt") || state_.code_down("key:right_alt")) && stack_.top() &&
-        !dynamic_cast<ui::quit_prompt*>(stack_.top())) {
-        stack_.push(std::make_unique<ui::quit_prompt>(screen_holds_mouse()));
-        state_.end_tick();
-        note_screen(before);
-        return true;
+        stack_.top()->name() != "quit_prompt") {
+        if (auto prompt = quit_prompt_(screen_holds_mouse())) {
+            stack_.push(std::move(prompt));
+            state_.end_tick();
+            note_screen(before);
+            return true;
+        }
     }
     ui::screen_context ctx{renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
