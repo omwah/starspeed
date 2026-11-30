@@ -56,6 +56,10 @@ struct species_traits : combat::fight_traits { // (the base: what a fight asks)
     std::string spared_base;
     std::string aftermath;
 
+    /// The bytes of its record as a new game sets them, by their offset (the first is its
+    /// standing).
+    std::map<int, int> starting_record;
+
     // Conversations.
     std::string talk_insert;
     std::string contact_count;

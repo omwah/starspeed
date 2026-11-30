@@ -64,28 +64,6 @@ void holds_the_game(const char* marker, bool hyperspeed) {
                                     : std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->data().last_species(), hyperspeed ? 30 : 18);
     EXPECT_EQ((*host)->data().clusters.size(), hyperspeed ? 4u : 2u);
-    // TEMPORARY: the talk traits against the rules they replace.
-    for (int species = 2; species <= (hyperspeed ? 30 : 18); ++species) {
-        const auto* t = (*host)->data().traits(species);
-        const games::hooks::presentation_traits shown =
-            t ? t->presentation : games::hooks::presentation_traits{};
-        const int tune = hyperspeed && species >= 21 && species <= 26
-                             ? (species == 26 ? 49 : 29 + species)
-                             : 28 + species;
-        EXPECT_EQ(shown.talk_tune.value_or(28 + species), tune) << species;
-        EXPECT_EQ(shown.centred_translator, species == 13 || species == 28) << species;
-        EXPECT_EQ(shown.translator_shows_standing, species == 3) << species;
-        EXPECT_EQ(t && t->contact_count == "by_score", species == 5) << species;
-        EXPECT_EQ(species != 5 || t->name == "fel", true);
-        for (int cluster = 1; cluster <= 4; ++cluster) {
-            static constexpr int none[] = {202, 216, 218, 310, 315, 316, 319, 324};
-            const bool flagless =
-                hyperspeed && std::find(std::begin(none), std::end(none),
-                                        cluster * 100 + species) != std::end(none);
-            EXPECT_EQ(t && t->flagless_in_clusters.contains(cluster), flagless)
-                << cluster << " " << species;
-        }
-    }
     // A decorator over the common rules: what it does not override is the original's answer.
     class counting_drive final : public games::hooks::travel_rules_forward {
     public:

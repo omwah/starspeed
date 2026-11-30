@@ -1,21 +1,21 @@
 {
   "species": [
-    {"number": 2, "name": "brood", "fight": "brood", "presentation": {"fleet_files": ["brood13d", "brood13d", "brood23d", "brood23d"]}, "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "alliance_end"},
-    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}, "presentation": {"translator_shows_standing": true}, "talk_insert": "touched_species"},
-    {"number": 4, "name": "didin", "fight": "didin", "stats": "didin"},
-    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}}, "contact_count": "by_score"},
-    {"number": 6, "name": "lutin", "fight": "lutin", "stats": "lutin", "attacks": {"1": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}}},
-    {"number": 7, "name": "stentor", "fight": "stentor", "stats": "stentor"},
-    {"number": 8, "name": "acari", "fight": "acari", "stats": "acari", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
-    {"number": 9, "name": "athdal", "fight": "athdal", "stats": "athdal", "talk_insert": "named_species"},
-    {"number": 10, "name": "automata", "fight": "automata"},
-    {"number": 11, "name": "balath", "fight": "balath", "stats": "balath", "attacks": {"2": {"what": "always"}}},
-    {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "worlds_ahead"},
-    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "refuses_combat": "forbids", "never_met_on_journeys": true, "attacks": {"2": {"what": "standing", "test": "at_least", "value": 19}}, "talk_insert": "title_and_world", "presentation": {"centred_translator": true}},
-    {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
-    {"number": 15, "name": "jot", "fight": "jot", "stats": "jot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 4, "chance": {"mask": 1, "accept": [1]}}}},
-    {"number": 16, "name": "monad", "fight": "monad", "stats": "monad"},
-    {"number": 17, "name": "venge", "fight": "venge", "stats": "venge", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 2}}},
-    {"number": 18, "name": "vort", "fight": "vort", "stats": "vort", "attacks": {"2": {"what": "always"}}}
+    {"number": 2, "name": "brood", "fight": "brood", "presentation": {"fleet_files": ["brood13d", "brood13d", "brood23d", "brood23d"]}, "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "alliance_end", "starting_record": {"1": 15}},
+    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}, "presentation": {"translator_shows_standing": true}, "talk_insert": "touched_species", "starting_record": {"1": 18}},
+    {"number": 4, "name": "didin", "fight": "didin", "stats": "didin", "starting_record": {"1": 0}},
+    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}}, "contact_count": "by_score", "starting_record": {"1": 12}},
+    {"number": 6, "name": "lutin", "fight": "lutin", "stats": "lutin", "attacks": {"1": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}}, "starting_record": {"1": 0}},
+    {"number": 7, "name": "stentor", "fight": "stentor", "stats": "stentor", "starting_record": {"1": 0}},
+    {"number": 8, "name": "acari", "fight": "acari", "stats": "acari", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "starting_record": {"1": 4}},
+    {"number": 9, "name": "athdal", "fight": "athdal", "stats": "athdal", "talk_insert": "named_species", "starting_record": {"1": 0}},
+    {"number": 10, "name": "automata", "fight": "automata", "starting_record": {"1": 0}},
+    {"number": 11, "name": "balath", "fight": "balath", "stats": "balath", "attacks": {"2": {"what": "always"}}, "starting_record": {"1": 0}},
+    {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "worlds_ahead", "starting_record": {"1": 16}},
+    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "refuses_combat": "forbids", "never_met_on_journeys": true, "attacks": {"2": {"what": "standing", "test": "at_least", "value": 19}}, "talk_insert": "title_and_world", "presentation": {"centred_translator": true}, "starting_record": {"1": 12}},
+    {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "starting_record": {"1": 9}},
+    {"number": 15, "name": "jot", "fight": "jot", "stats": "jot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 4, "chance": {"mask": 1, "accept": [1]}}}, "starting_record": {"1": 2}},
+    {"number": 16, "name": "monad", "fight": "monad", "stats": "monad", "starting_record": {"1": 0}},
+    {"number": 17, "name": "venge", "fight": "venge", "stats": "venge", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 2}}, "starting_record": {"1": 0}},
+    {"number": 18, "name": "vort", "fight": "vort", "stats": "vort", "attacks": {"2": {"what": "always"}}, "starting_record": {"1": 24}}
   ]
 }

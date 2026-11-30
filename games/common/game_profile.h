@@ -19,8 +19,8 @@ struct game_profile {
     bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool arrival_events = false;        ///< arriving at a system can raise events
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
-    bool event_driven_species = false;    ///< species act through the events table, not the first cluster's settling
-    const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
+    bool event_driven_species =
+        false; ///< species act through the events table, not the first cluster's settling
     bool signed_colour_steps =
         false; ///< the ending's gradients round a falling step toward nothing
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
@@ -56,7 +56,6 @@ struct game_profile {
         p.rotated_status_words = p.own_ending = true;
         p.later_clusters = p.arrival_events = p.event_driven_species = true;
         p.signed_colour_steps = true;
-        p.panels_mended_var = "row.9.8";
         p.v3_save_layout = true;
         p.own_door_colours = true;
         p.silent_viewer_end = true;

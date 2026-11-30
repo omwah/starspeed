@@ -91,13 +91,25 @@ A fight asks these of a species:
 | `fading_ships_hold_target` | true or false | the choice of target stays while the third object is one of its fading ships |
 | `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |
 
+`starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
+the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
+
+A conversation asks these of a species:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `flagless_in_clusters` | a list of clusters | where its conversation always offers a fight |
+| `contact_count` | `by_score` | a contact is counted when the score has moved on enough since the last talk |
+| `talk_insert` | `named_species`, `alliance_end`, `touched_species`, `worlds_ahead`, `title_and_world`, `sought` | which of the originals' words are set into its conversation's text |
+
 `revised_ai` has a species' ships fly and fire by the revised form of their rules, where the species has two (brood,
 fel, athdal, automata, dacian and dignee).
 
 `presentation` says how a species' fleet is shown: `fleet_files`, the names of its fleet's files by level (the last
 serves the levels past it; without them one file named for the species' short name serves them all); `models_file`,
-another file its ships' models come from; and `cloak_palette`, the colours of its fading ships. Each field given
-replaces what was there.
+another file its ships' models come from; `cloak_palette`, the colours of its fading ships; `centred_translator`, true
+for a translator placed in the middle; `translator_shows_standing`, true for one coloured by the standing (the first two
+clusters); and `talk_tune`, the number of its conversation's tune. Each field given replaces what was there.
 
 `attacks` says, by cluster, whether the species attacks when met (otherwise it passes by, and may be attacked). It is
 replaced as a whole. `what` is one of:
@@ -120,7 +132,8 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
 `one_probe_at_a_time`, `turned_cannon_bolts`, `heavy_cannon_from_fitting`, `later_rounding` and
 `warning_first_refusals` (where the approach's lines are in the program's text) are on in Hyperspeed and off in
 Lightspeed; `contact_makes_colony` and `refusal_halts_throttle` (a refused shot also brings the throttle to nothing) are on in
-Lightspeed alone.
+Lightspeed alone. `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
+mended.
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.

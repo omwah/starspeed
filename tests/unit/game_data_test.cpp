@@ -284,3 +284,20 @@ TEST(game_data, the_data_names_the_fleets_that_do_not_go_by_a_short_name) {
     EXPECT_EQ(data.traits(29)->presentation.cloak_palette, "zevclk");
     EXPECT_EQ(data.traits(30)->presentation.models_file, "zev3d");
 }
+
+TEST(game_data, every_species_starts_with_a_standing_and_a_file_may_change_it) {
+    for (const auto* module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto data = common::shipped_game_data(module).value();
+        for (const auto& s : data.species_list)
+            EXPECT_TRUE(s.starting_record.contains(1)) << module << " " << s.name;
+    }
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    ASSERT_TRUE(
+        add_game_data(data, "species.json",
+                      R"({"species": [{"number": 5, "starting_record": {"1": 20, "2": 1}}]})"));
+    EXPECT_EQ(data.traits(5)->starting_record, (std::map<int, int>{{1, 20}, {2, 1}}));
+    EXPECT_FALSE(add_game_data(data, "species.json",
+                               R"({"species": [{"number": 5, "starting_record": {"29": 1}}]})"));
+    ASSERT_TRUE(add_game_data(data, "game.json", R"({"talk": {"panels_mended_var": "mended"}})"));
+    EXPECT_EQ(data.talk.panels_mended_var, "mended");
+}

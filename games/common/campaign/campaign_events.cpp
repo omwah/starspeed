@@ -500,7 +500,7 @@ void campaign::apply_event(const std::string& spec) {
         player_ship_.mend_panels();
         if (auto* v = player_vars()) {
             v->values[world_var::panels_broken] = 0;
-            v->values[profile_.panels_mended_var] = 1;
+            v->values[data().talk.panels_mended_var] = 1;
         }
         break;
     case 3:

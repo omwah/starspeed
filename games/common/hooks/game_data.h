@@ -22,12 +22,19 @@ struct rule_options {
     bool warning_first_refusals = false; ///< the approach's lines begin at the warning, with a second refusal
 };
 
+/// What the conversations' rules are told by a game's data.
+struct talk_data {
+    std::string panels_mended_var =
+        "panels_mended"; ///< what a conversation reads once the panels have been mended
+};
+
 /// A game's data, as its module gives it. Not settled; it will hold more.
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
     rule_options rules;                                ///< the rules turned on or off
+    talk_data talk;
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

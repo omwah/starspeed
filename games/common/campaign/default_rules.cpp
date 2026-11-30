@@ -101,7 +101,9 @@ class original_species_rules final : public hooks::species_rules {
 public:
     void start(hooks::campaign_view& view, hooks::variable_map& vars) override {
         species_bytes bytes(vars);
-        start_species(bytes, view.data().last_species());
+        for (const auto& s : view.data().species_list)
+            for (const auto& [offset, value] : s.starting_record)
+                bytes.set(species_record(s.number, static_cast<unsigned>(offset)), value);
     }
     void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
         species_bytes bytes(vars);

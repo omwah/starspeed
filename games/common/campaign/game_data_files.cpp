@@ -2,9 +2,9 @@
 
 #include "games/common/world/world_fields.h"
 
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
+#include <charconv>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -164,7 +164,20 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.talk_insert = name_of(value, key);
         else if (key == "contact_count")
             s.contact_count = name_of(value, key);
-        else if (key == "flagless_in_clusters")
+        else if (key == "starting_record") {
+            if (!value.is_object())
+                throw std::runtime_error("\"starting_record\" must be an object");
+            s.starting_record.clear();
+            for (const auto& [offset, byte] : value.items()) {
+                int at = -1;
+                const auto end = offset.data() + offset.size();
+                const auto read = std::from_chars(offset.data(), end, at);
+                if (read.ec != std::errc() || read.ptr != end || at < 0 ||
+                    at >= static_cast<int>(record_size))
+                    throw std::runtime_error("\"starting_record\" has no byte '" + offset + "'");
+                s.starting_record[at] = whole(byte, offset, 0, 255);
+            }
+        } else if (key == "flagless_in_clusters")
             s.flagless_in_clusters = value.get<std::set<int>>();
         else if (key == "stock")
             s.stock = name_of(value, key);
@@ -415,8 +428,20 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {"rules"});
-            read_rules(parsed.at("rules"), changed.rules);
+            fields_of(parsed, "the file", {}, {"rules", "talk"});
+            if (parsed.empty())
+                throw std::runtime_error("the file needs \"rules\" or \"talk\"");
+            if (parsed.contains("rules"))
+                read_rules(parsed.at("rules"), changed.rules);
+            if (parsed.contains("talk")) {
+                fields_of(parsed.at("talk"), "\"talk\"", {}, {"panels_mended_var"});
+                if (parsed.at("talk").contains("panels_mended_var")) {
+                    const auto name = parsed.at("talk").at("panels_mended_var").get<std::string>();
+                    if (name.empty()) // (a variable's name: it may have dots)
+                        throw std::runtime_error("\"panels_mended_var\" must name a variable");
+                    changed.talk.panels_mended_var = name;
+                }
+            }
         } else
             return core::fail(core::errc::invalid, std::string(file) + " is not a data file");
         data = std::move(changed);

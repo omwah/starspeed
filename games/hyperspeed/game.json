@@ -8,5 +8,8 @@
     "contact_makes_colony": false,
     "warning_first_refusals": true,
     "refusal_halts_throttle": false
+  },
+  "talk": {
+    "panels_mended_var": "row.9.8"
   }
 }
