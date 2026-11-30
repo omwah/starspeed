@@ -188,7 +188,7 @@ private:
 
 } // namespace
 
-void add_common_handlers(hooks::species_handlers& handlers) {
+void add_first_game_stock_rules(hooks::species_handlers& handlers) {
     using rule = void (*)(species_bytes&);
     for (const auto& [name, takes] : {std::pair<const char*, rule>{"brood", brood_takes_stock},
                                       {"cicisbeo", cicisbeo_takes_stock},
@@ -197,6 +197,9 @@ void add_common_handlers(hooks::species_handlers& handlers) {
             species_bytes bytes(vars);
             takes(bytes);
         });
+}
+
+void add_story_events(hooks::species_handlers& handlers) {
     handlers.add_story_event("first_cluster", [](hooks::campaign_view& view, int time) {
         if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
             campaign->first_cluster_events(time);
@@ -224,9 +227,11 @@ void provide_default_rules(ext::context& context,
 
 std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more,
                                              std::shared_ptr<hooks::species_handlers> handlers) {
-    if (!handlers)
+    if (!handlers) { // (the first game's own)
         handlers = std::make_shared<hooks::species_handlers>();
-    add_common_handlers(*handlers);
+        add_first_game_stock_rules(*handlers);
+    }
+    add_story_events(*handlers);
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);

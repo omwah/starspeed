@@ -154,6 +154,9 @@ void campaign::second_cluster_events() {
     if (settler == -1)
         return;
     int target = static_cast<int>(vars["c2.target"]) - 1; // (-1: none)
+    if (target < -1 ||
+        target >= count) // (left by another cluster, where data runs these events again)
+        target = -1;
     if (target == -1) {
         for (int i = 0; i < count; ++i) {
             const int pick = random() % count;

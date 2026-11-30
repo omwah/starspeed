@@ -23,6 +23,13 @@ std::string name_of(const json& value, const std::string& field) {
     return name;
 }
 
+// A name that may be left empty, which takes the species' behaviour of that kind away.
+std::string name_or_none(const json& value, const std::string& key) {
+    if (value.is_string() && value.get<std::string>().empty())
+        return {};
+    return name_of(value, key);
+}
+
 int whole(const json& value, const std::string& field, int least, int most);
 void fields_of(const json& object, const char* what, std::initializer_list<const char*> required,
                std::initializer_list<const char*> optional = {});
@@ -157,9 +164,9 @@ void read_species(const json& entry, hooks::species_traits& s) {
             for (const auto& [cluster, rule] : value.items())
                 s.attacks[cluster_key(cluster)] = read_attack_rule(rule);
         } else if (key == "spared_base")
-            s.spared_base = name_of(value, key);
+            s.spared_base = name_or_none(value, key);
         else if (key == "aftermath")
-            s.aftermath = name_of(value, key);
+            s.aftermath = name_or_none(value, key);
         else if (key == "talk_insert")
             s.talk_insert = name_of(value, key);
         else if (key == "contact_count")
@@ -180,7 +187,7 @@ void read_species(const json& entry, hooks::species_traits& s) {
         } else if (key == "flagless_in_clusters")
             s.flagless_in_clusters = value.get<std::set<int>>();
         else if (key == "stock")
-            s.stock = name_of(value, key);
+            s.stock = name_or_none(value, key);
         else
             throw std::runtime_error("the field \"" + key + "\" of a species is not read");
     }
@@ -504,6 +511,12 @@ core::result<void> check_game_data(const hooks::game_data& data,
         if (!s.contact_count.empty() && s.contact_count != "by_score")
             return unknown("handler", s.contact_count);
     }
+    std::set<std::string> taking;
+    for (const auto& s : data.species_list)
+        if (!s.stock.empty() && !taking.insert(s.stock).second)
+            return core::fail(core::errc::invalid,
+                              "species '" + s.name + "': another species already takes stock by '" +
+                                  s.stock + "'");
     for (const auto& cluster : data.clusters)
         for (const auto& name : cluster.events)
             if (!handlers.find_story_event(name))

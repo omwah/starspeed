@@ -1,3 +1,4 @@
+#include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/travel.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
@@ -9,6 +10,15 @@ using namespace starspeed::games;
 using common::add_game_data;
 using common::check_game_data;
 
+namespace {
+// What both games register by name, for checks of either game's data.
+hooks::species_handlers all_handlers() {
+    auto handlers = hyperspeed::shipped_species_handlers();
+    common::add_first_game_stock_rules(handlers);
+    return handlers;
+}
+} // namespace
+
 TEST(game_data, the_shipped_files_are_read_and_name_only_what_there_is) {
     for (const auto& [module, last, clusters] : {std::tuple{"starspeed.lightspeed", 18, 2u},
                                                  std::tuple{"starspeed.hyperspeed", 30, 4u}}) {
@@ -17,9 +27,8 @@ TEST(game_data, the_shipped_files_are_read_and_name_only_what_there_is) {
         EXPECT_EQ(data->species_list.size(), static_cast<std::size_t>(last - 1)) << module;
         EXPECT_EQ(data->last_species(), last);
         EXPECT_EQ(data->clusters.size(), clusters);
-        const auto checked =
-            check_game_data(*data, combat::species_makers::shipped(), combat::stats_book::shipped(),
-                            hyperspeed::shipped_species_handlers());
+        const auto checked = check_game_data(*data, combat::species_makers::shipped(),
+                                             combat::stats_book::shipped(), all_handlers());
         EXPECT_TRUE(checked) << checked.error().message;
         for (int number = 2; number <= last; ++number) {
             const auto* traits = data->traits(number);
@@ -61,9 +70,8 @@ TEST(game_data, a_name_nothing_is_registered_under_is_refused) {
         ASSERT_TRUE(add_game_data(data, "species.json",
                                   std::string(R"({"species": [{"number": 2, "name": "x", ")") + field +
                                       R"(": "nothing"}]})"));
-        const auto checked =
-            check_game_data(data, combat::species_makers::shipped(), combat::stats_book::shipped(),
-                            hyperspeed::shipped_species_handlers());
+        const auto checked = check_game_data(data, combat::species_makers::shipped(),
+                                             combat::stats_book::shipped(), all_handlers());
         ASSERT_FALSE(checked) << field;
         EXPECT_NE(checked.error().message.find("nothing"), std::string::npos);
     }
@@ -71,7 +79,7 @@ TEST(game_data, a_name_nothing_is_registered_under_is_refused) {
 
 TEST(game_data, each_cluster_names_the_story_events_it_runs) {
     auto data = common::shipped_game_data("starspeed.hyperspeed").value();
-    const auto handlers = hyperspeed::shipped_species_handlers();
+    const auto handlers = all_handlers();
     ASSERT_EQ(data.clusters.size(), 4u);
     for (const auto& cluster : data.clusters) {
         ASSERT_EQ(cluster.events.size(), 1u) << cluster.number;
@@ -88,17 +96,45 @@ TEST(game_data, each_cluster_names_the_story_events_it_runs) {
 }
 
 TEST(game_data, three_species_of_each_game_name_how_they_take_stock) {
-    const auto handlers = hyperspeed::shipped_species_handlers();
-    for (const auto* module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+    hooks::species_handlers first;
+    common::add_first_game_stock_rules(first);
+    auto second = hyperspeed::shipped_species_handlers();
+    for (const auto& [module, handlers] :
+         {std::pair{"starspeed.lightspeed", &first}, std::pair{"starspeed.hyperspeed", &second}}) {
         const auto data = common::shipped_game_data(module).value();
         std::vector<int> taking;
         for (const auto& s : data.species_list)
             if (!s.stock.empty()) {
                 taking.push_back(s.number);
-                EXPECT_NE(handlers.find_stock_rule(s.stock), nullptr) << module << " " << s.stock;
+                EXPECT_NE(handlers->find_stock_rule(s.stock), nullptr) << module << " " << s.stock;
             }
         EXPECT_EQ(taking, (std::vector<int>{2, 3, 5})) << module;
     }
+    // Each game has its own rules only.
+    EXPECT_EQ(second.find_stock_rule("brood"), nullptr);
+    EXPECT_EQ(first.find_stock_rule("event_brood"), nullptr);
+}
+
+TEST(game_data, a_stock_rule_serves_one_species_and_an_empty_name_takes_a_behaviour_away) {
+    auto data = common::shipped_game_data("starspeed.hyperspeed").value();
+    const auto handlers = hyperspeed::shipped_species_handlers();
+    const auto check = [&] {
+        return check_game_data(data, combat::species_makers::shipped(),
+                               combat::stats_book::shipped(), handlers);
+    };
+    ASSERT_TRUE(common::add_mod_data(data, "species.json",
+                                     R"({"species": [{"number": 4, "stock": "event_brood"}]})"));
+    const auto twice = check();
+    ASSERT_FALSE(twice);
+    EXPECT_NE(twice.error().message.find("event_brood"), std::string::npos);
+    ASSERT_TRUE(common::add_mod_data(data, "species.json", R"({"species": [
+        {"number": 4, "stock": ""},
+        {"number": 29, "spared_base": "", "aftermath": ""}]})"));
+    EXPECT_TRUE(data.traits(4)->stock.empty());
+    EXPECT_TRUE(data.traits(29)->spared_base.empty());
+    EXPECT_TRUE(data.traits(29)->aftermath.empty());
+    const auto cleared = check();
+    EXPECT_TRUE(cleared) << cleared.error().message;
 }
 
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
@@ -124,9 +160,8 @@ TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     ASSERT_TRUE(add_game_data(other, "encounters.json",
                               R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 1,
                                   "near_radius": 0, "ranges": [{"low": 0, "high": 1, "species": 25}]}}})"));
-    const auto checked =
-        check_game_data(other, combat::species_makers::shipped(), combat::stats_book::shipped(),
-                        hyperspeed::shipped_species_handlers());
+    const auto checked = check_game_data(other, combat::species_makers::shipped(),
+                                         combat::stats_book::shipped(), all_handlers());
     ASSERT_FALSE(checked);
     EXPECT_NE(checked.error().message.find("25"), std::string::npos);
 }
@@ -207,9 +242,8 @@ TEST(game_data, prices_are_read_by_the_species_name) {
     EXPECT_FALSE(add_game_data(data, "prices.json", file("[128" + sells.substr(4) + "]")));
     EXPECT_FALSE(add_game_data(data, "prices.json", file("[]")));
     ASSERT_TRUE(add_game_data(data, "prices.json", file(sells + "]", "nobody")));
-    const auto checked =
-        check_game_data(data, combat::species_makers::shipped(), combat::stats_book::shipped(),
-                        hyperspeed::shipped_species_handlers());
+    const auto checked = check_game_data(data, combat::species_makers::shipped(),
+                                         combat::stats_book::shipped(), all_handlers());
     ASSERT_FALSE(checked);
     EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
 }

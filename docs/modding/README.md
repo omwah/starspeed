@@ -94,8 +94,10 @@ A fight asks these of a species:
 `starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
 the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
 
-`stock` names what a species makes of what the ship has done to it when the species take stock, in the order of their
-numbers: `brood`, `cicisbeo`, `fel` and, in Hyperspeed, `event_brood`, `event_cicisbeo` and `event_fel`.
+`stock` names a rule the species take stock by, run in the order of their numbers: `brood`, `cicisbeo` and `fel` in
+Lightspeed, `event_brood`, `event_cicisbeo` and `event_fel` in Hyperspeed. A rule works on the species it is named
+for, whichever entry names it, and only one entry may name it. An empty string in `stock`, `aftermath` or
+`spared_base` removes it.
 
 `aftermath` names what a fight won against the species does to the species' records (Hyperspeed's sheets go by the
 species' short names; `aftermath` of another species' entry gives it that species' sheet), and `spared_base` names when

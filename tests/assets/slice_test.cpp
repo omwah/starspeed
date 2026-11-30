@@ -3300,6 +3300,31 @@ TEST(second_cluster_species, the_athdalde_homeworld_moves_and_a_taken_system_is_
     EXPECT_NE(again.name.find("NEW "), std::string::npos) << again.name;
 }
 
+TEST(lightspeed_slice, a_world_to_settle_that_the_cluster_does_not_have_is_forgotten) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_far_target_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    game.value()->start_new_game(2);
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    auto& vars = world.get<games::variables>(player).values;
+    // A mod can run these events in a second cluster of its own, with fewer worlds than the number
+    // kept.
+    vars["c2.target"] = 100000;
+    vars["c2.target_time"] = 0;
+    vars["score.total"] = 100000;
+    game.value()->second_cluster_events();
+    EXPECT_LE(vars["c2.target"],
+              static_cast<std::int64_t>(world.view<games::star_system_info>().size()));
+}
+
 TEST(lightspeed_slice, arriving_at_the_home_base_docks_and_leaves_the_ship_in_its_cockpit) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

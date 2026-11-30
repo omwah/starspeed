@@ -17,9 +17,10 @@
 
 namespace starspeed::games::common {
 
-/// Registers what both games have by name: the story events of their first two clusters, and the
-/// first game's rules of stock-taking.
-void add_common_handlers(hooks::species_handlers& handlers);
+/// Registers the story events both games have: those of their first two clusters.
+void add_story_events(hooks::species_handlers& handlers);
+/// Registers the first game's rules of stock-taking.
+void add_first_game_stock_rules(hooks::species_handlers& handlers);
 
 /// Provides the original's answer for every rule the campaign asks. The common module calls this.
 /// `makers` is where a fight's rules are looked up by name, and `handlers` the behaviour the game's
@@ -29,8 +30,8 @@ void provide_default_rules(ext::context& context,
                            std::shared_ptr<const hooks::species_handlers> handlers);
 
 /// A registry holding those answers, for a campaign that runs without modules; `more` registers
-/// what a game adds over them. `handlers` holds what that game registers by name (the common story
-/// events are added).
+/// what a game adds over them, and `handlers` holds what that game registers by name (the common
+/// story events are added). Without `handlers`, it is the first game's.
 std::shared_ptr<ext::registry>
 default_rules(const std::function<void(ext::context&)>& more = {},
               std::shared_ptr<hooks::species_handlers> handlers = {});
