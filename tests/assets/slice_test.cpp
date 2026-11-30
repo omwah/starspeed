@@ -2066,6 +2066,19 @@ TEST(lightspeed_slice, what_a_talk_writes_of_a_system_is_carried_to_the_cluster)
     ASSERT_NE(talk, nullptr);
     EXPECT_EQ(world.get<games::star_system_info>(system).trailer[1], 1);
     EXPECT_FALSE(world.get<games::variables>(player).values.contains("system.3.visited"));
+
+    // A game saved with such a variable still in it (by a version that left them) loads without
+    // carrying it out.
+    world.get<games::star_system_info>(system).trailer[1] = 0;
+    world.get<games::variables>(player).values["system.3.visited"] = 1;
+    ASSERT_TRUE(game.value()->save_game());
+    ASSERT_TRUE(game.value()->load_game());
+    auto& loaded = game.value()->world();
+    EXPECT_EQ(
+        loaded.get<games::star_system_info>(games::systems_in_file_order(loaded).at(3)).trailer[1],
+        0);
+    EXPECT_FALSE(loaded.get<games::variables>(*loaded.view<games::player_tag>().begin())
+                     .values.contains("system.3.visited"));
 }
 
 TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_system) {

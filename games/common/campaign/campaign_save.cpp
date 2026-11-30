@@ -514,6 +514,8 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             if (auto parsed = trade::price_row::from_bytes(bytes))
                 prices_[row] = *parsed;
         }
+    for (auto [entity, held] : world_.view<variables>().each())
+        drop_system_changes(held.values);
     publish(hooks::game_loaded{});
     return make_loaded_cockpit();
 }

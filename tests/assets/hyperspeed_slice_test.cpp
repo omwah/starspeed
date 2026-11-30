@@ -1,39 +1,37 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
+#include "fixtures/game_text.h"
 #include "formats/modern/png.h"
-#include "games/common/survey/survey.h"
-#include "games/common/trade/trade.h"
-#include "games/common/world/components.h"
 #include "formats/original/sav.h"
+#include "game_data.h"
+#include "games/common/dialog/dialog.h"
+#include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/screens/chart_screen.h"
-#include "games/common/screens/screens.h"
-#include "games/common/screens/status_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/dissolve_into.h"
+#include "games/common/screens/screens.h"
+#include "games/common/screens/status_screen.h"
 #include "games/common/session.h"
+#include "games/common/survey/survey.h"
+#include "games/common/trade/trade.h"
+#include "games/common/world/components.h"
+#include "games/common/world/world_fields.h"
 #include "games/hyperspeed/briefing_screen.h"
-#include "games/hyperspeed/hyperspeed_game.h"
 #include "games/hyperspeed/hyperspeed_ending.h"
 #include "games/hyperspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_game.h"
+#include "menu_helpers.h"
 
 #include <algorithm>
-#include <map>
-#include <vector>
 #include <cstdlib>
 #include <entt/entt.hpp>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <map>
 #include <nlohmann/json.hpp>
-
-#include "fixtures/game_text.h"
-
-#include "menu_helpers.h"
-
-#include "games/common/world/world_fields.h"
-
-#include "game_data.h"
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace starspeed;
@@ -713,6 +711,34 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[1], {44, 0x53D9102466166359ull}));
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[2], {16, 0x80C5D44719BFA238ull}));
     EXPECT_TRUE(starspeed::testing::is_words(page.prompt, {28, 0xF539791C0E639927ull})) << page.prompt;
+}
+
+TEST(hyperspeed_slice, every_name_a_talk_gives_a_system_is_in_the_games_data) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    const auto& names = game.value()->engine()->talk_names();
+    for (const std::string graph : {"hs_collect4", "hs_trajan4"}) {
+        auto c = games::dialog::parse_conversation(
+            nlohmann::json::parse(games::dialogs::shipped(graph), nullptr, false));
+        ASSERT_TRUE(c) << c.error().message;
+        int renames = 0;
+        for (const auto& [id, state] : c->states)
+            for (const auto& action : state.enter_actions)
+                if (action.starts_with("rename_system:")) {
+                    ++renames;
+                    const auto name = names.find(action.substr(action.rfind(':') + 1));
+                    ASSERT_NE(name, names.end()) << graph << ": " << action;
+                    EXPECT_FALSE(name->second.empty()) << graph << ": " << action;
+                }
+        EXPECT_GT(renames, 0) << graph;
+    }
 }
 
 TEST(hyperspeed_slice, a_species_of_the_first_cluster_is_talked_to_from_its_systems_page) {

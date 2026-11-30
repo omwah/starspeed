@@ -3,6 +3,7 @@
 #include "games/common/campaign/world_vars.h"
 
 #include <charconv>
+#include <optional>
 #include <string_view>
 
 namespace starspeed::games::common {
@@ -52,46 +53,66 @@ void abandon_system(star_system_info& system, const emptied_system& left) {
     system.name = left.name;
 }
 
+namespace {
+
+struct system_variable {
+    std::size_t index = 0; ///< the system's place in the cluster file
+    std::string_view field;
+};
+
+std::optional<system_variable> as_system_variable(std::string_view name) {
+    if (name.starts_with("hs_"))
+        name.remove_prefix(3);
+    if (!name.starts_with("system."))
+        return std::nullopt;
+    name.remove_prefix(7);
+    system_variable v;
+    const char* end = name.data() + name.size();
+    const auto number = std::from_chars(name.data(), end, v.index);
+    if (number.ec != std::errc{})
+        return std::nullopt;
+    v.field = std::string_view(number.ptr, static_cast<std::size_t>(end - number.ptr));
+    for (const std::string_view field :
+         {".species", ".color", ".visited", ".surveyed", ".taken", ".kind"})
+        if (v.field == field)
+            return v;
+    return std::nullopt;
+}
+
+} // namespace
+
 void apply_system_changes(entt::registry& world, std::map<std::string, std::int64_t>& vars) {
     std::vector<entt::entity> systems; // (found only when there is something to change)
     for (auto it = vars.begin(); it != vars.end();) {
-        std::string_view name = it->first;
-        if (name.starts_with("hs_"))
-            name.remove_prefix(3);
-        std::size_t index = 0;
-        const char* end = name.data() + name.size();
-        const auto number = name.starts_with("system.")
-                                ? std::from_chars(name.data() + 7, end, index)
-                                : std::from_chars_result{end, std::errc::invalid_argument};
-        const std::string_view field(number.ptr, static_cast<std::size_t>(end - number.ptr));
-        const bool known = field == ".species" || field == ".color" || field == ".visited" ||
-                           field == ".surveyed" || field == ".taken" || field == ".kind";
-        if (number.ec != std::errc{} || !known) {
+        const auto change = as_system_variable(it->first);
+        if (!change) {
             ++it;
             continue;
         }
         if (systems.empty())
             systems = systems_in_file_order(world);
-        if (index >= systems.size()) {
-            ++it;
-            continue;
+        if (change->index < systems.size()) {
+            auto& system = world.get<star_system_info>(systems[change->index]);
+            const auto value = static_cast<std::uint8_t>(it->second);
+            if (change->field == ".species")
+                system.species = value;
+            else if (change->field == ".color")
+                system.header_fields[2] = value;
+            else if (change->field == ".visited")
+                system.trailer[1] = value;
+            else if (change->field == ".surveyed")
+                system.trailer[2] = value;
+            else if (change->field == ".taken")
+                system.trailer[3] = value;
+            else
+                system.trailer[5] = system.kind = value;
         }
-        auto& system = world.get<star_system_info>(systems[index]);
-        const auto value = static_cast<std::uint8_t>(it->second);
-        if (field == ".species")
-            system.species = value;
-        else if (field == ".color")
-            system.header_fields[2] = value;
-        else if (field == ".visited")
-            system.trailer[1] = value;
-        else if (field == ".surveyed")
-            system.trailer[2] = value;
-        else if (field == ".taken")
-            system.trailer[3] = value;
-        else
-            system.trailer[5] = system.kind = value;
         it = vars.erase(it);
     }
+}
+
+void drop_system_changes(std::map<std::string, std::int64_t>& vars) {
+    std::erase_if(vars, [](const auto& v) { return as_system_variable(v.first).has_value(); });
 }
 
 bool rename_system(entt::registry& world, std::string_view action,

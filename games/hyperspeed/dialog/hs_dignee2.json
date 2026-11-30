@@ -5321,8 +5321,7 @@
    "when": [],
    "actions": [
     "settle:11"
-   ],
-   "effects": []
+   ]
   }
  ],
  "world_inputs": [

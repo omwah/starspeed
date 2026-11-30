@@ -56,9 +56,13 @@ ship_place random_ship_place(const std::vector<std::array<std::int16_t, 3>>& pla
 /// Carries out what a conversation has written about the cluster's systems and takes those
 /// variables away. Each is `system.<n>.<field>` (`hs_system.` in the second game's graphs), `n`
 /// counting the systems in file order, and the field `species`, `color` (of its dot on the chart),
-/// `visited`, `surveyed`, `taken` or `kind`. Other names, and systems the cluster does not have,
-/// are left alone.
+/// `visited`, `surveyed`, `taken` or `kind`. Other names are left alone; what is written of a
+/// system the cluster does not have is taken away too, with no effect.
 void apply_system_changes(entt::registry& world, std::map<std::string, std::int64_t>& vars);
+
+/// Takes the system variables away without carrying them out: a saved game holds none, but one from
+/// an earlier version may, left by a talk that changed nothing then.
+void drop_system_changes(std::map<std::string, std::int64_t>& vars);
 
 /// The action `rename_system:<n>:<key>` of a conversation: the n-th system in file order takes the
 /// name held for the key. False when the action is not that one; a system or a name that is not

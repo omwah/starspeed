@@ -272,6 +272,8 @@ public:
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
     /// keys change of them.
     void set_preferences(std::shared_ptr<preferences> kept);
+    /// By key: the names this copy's talks give systems they empty or hand over (`rename_system`).
+    const std::map<std::string, std::string>& talk_names() const { return talk_names_; }
 
     /// What differs in a game built on this campaign (null for Lightspeed itself).
     void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }

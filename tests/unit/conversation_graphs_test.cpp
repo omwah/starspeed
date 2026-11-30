@@ -176,7 +176,7 @@ TEST(conversation_graphs, standings_are_held_in_bounds_after_the_talks_that_move
     EXPECT_FALSE(acted(talk("hs_fel4", "", {{"species.5.standing", 10}}), "clamp_standings"));
 }
 
-TEST(conversation_graphs, the_cicidee_question_asked_again_answers_the_password_again) {
+TEST(conversation_graphs, the_cicisbeo_question_asked_again_answers_the_password_again) {
     for (const auto& [graph, word] :
          {std::pair{"cicis2", "talk.word"}, std::pair{"hs_cicis2", "cicis_talk.a"}}) {
         // The question with the word already typed, then a long answer, then back to the question.
@@ -246,10 +246,9 @@ TEST(conversation_system_changes, what_a_talk_writes_of_a_system_changes_the_clu
         EXPECT_EQ(system.trailer[3], 1);
         EXPECT_EQ(system.trailer[5], 255);
         EXPECT_EQ(system.kind, 255);
-        // What was carried out is gone; other names, and a system the cluster lacks, are left.
-        EXPECT_EQ(vars, (variables{{pre + "system.31.f17", 4},
-                                   {pre + "system.9.visited", 1},
-                                   {pre + "species_color.0", 14}}));
+        // What was carried out is gone, and what was written of a system the cluster lacks; other
+        // names are left.
+        EXPECT_EQ(vars, (variables{{pre + "system.31.f17", 4}, {pre + "species_color.0", 14}}));
         world.get<starspeed::games::star_system_info>(second) = {.name = "system 1", .index = 1};
     }
 }
@@ -265,4 +264,13 @@ TEST(conversation_system_changes, a_system_handed_over_takes_its_new_name) {
     EXPECT_EQ(world.get<starspeed::games::star_system_info>(second).name, "system 1");
     EXPECT_TRUE(rename_system(world, "rename_system:1:trajan", names));
     EXPECT_EQ(world.get<starspeed::games::star_system_info>(second).name, "New Name");
+}
+
+TEST(conversation_system_changes, an_earlier_versions_leftovers_are_dropped_unapplied) {
+    variables vars{{"hs_system.0.species", 26},
+                   {"system.3.visited", 1},
+                   {"system.31.f17", 4},
+                   {"species.23.standing", 7}};
+    starspeed::games::common::drop_system_changes(vars);
+    EXPECT_EQ(vars, (variables{{"system.31.f17", 4}, {"species.23.standing", 7}}));
 }
