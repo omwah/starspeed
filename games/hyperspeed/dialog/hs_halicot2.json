@@ -3953,7 +3953,7 @@
    "effects": [
     {
      "var": "species.14.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -3978,7 +3978,7 @@
    "effects": [
     {
      "var": "species.14.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -3998,7 +3998,7 @@
    "effects": [
     {
      "var": "species.14.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -4017,7 +4017,7 @@
    "effects": [
     {
      "var": "species.14.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },

@@ -258,6 +258,10 @@
     {
      "var": "hs_fuel",
      "set": 244
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "music_var": "tune.hs_shared"
@@ -638,6 +642,10 @@
     {
      "var": "hs_fuel",
      "set": 244
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "remember": true,
@@ -2465,6 +2473,10 @@
     {
      "var": "tune.hs_shared",
      "copy": "ship.away"
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ]
   },
@@ -2499,6 +2511,10 @@
     {
      "var": "tune.hs_shared",
      "copy": "ship.away"
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ]
   },

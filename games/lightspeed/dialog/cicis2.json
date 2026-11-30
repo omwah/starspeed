@@ -9310,6 +9310,10 @@
     {
      "var": "tune.shared",
      "set": 1
+    },
+    {
+     "var": "species.3.f12",
+     "set": 1
     }
    ]
   },
@@ -9371,6 +9375,10 @@
     {
      "var": "tune.shared",
      "set": 1
+    },
+    {
+     "var": "species.3.f12",
+     "set": 1
     }
    ]
   },
@@ -9431,6 +9439,10 @@
    "on_enter": [
     {
      "var": "tune.shared",
+     "set": 1
+    },
+    {
+     "var": "species.3.f12",
      "set": 1
     }
    ]
@@ -10482,7 +10494,7 @@
    "effects": [
     {
      "var": "species.3.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   }

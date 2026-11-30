@@ -590,7 +590,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s1",
+     "target": "s7_give",
      "effects": [
       {
        "var": "thoth_talk.b",
@@ -709,7 +709,7 @@
    "music": 1,
    "choices": [
     {
-     "target": "s5",
+     "target": "s10_give",
      "effects": [
       {
        "var": "thoth_talk.a",
@@ -1037,6 +1037,57 @@
    ],
    "actions": [
     "pick_next_system:29+30"
+   ]
+  },
+  "s7_give": {
+   "switch": [
+    {
+     "target": "s1"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_spare.1.5",
+     "set": 0
+    },
+    {
+     "var": "hs_spare.3.5",
+     "set": 0
+    },
+    {
+     "var": "hs_spare.5.5",
+     "set": 0
+    }
+   ],
+   "actions": [
+    "ship_take:2.12"
+   ]
+  },
+  "s10_give": {
+   "switch": [
+    {
+     "target": "s5"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_spare.0.8",
+     "set": 0
+    },
+    {
+     "var": "hs_spare.2.8",
+     "set": 0
+    },
+    {
+     "var": "hs_spare.4.8",
+     "set": 0
+    }
+   ],
+   "actions": [
+    "ship_take:1.11",
+    "ship_take:4.2",
+    "ship_take:0.0",
+    "ship_take:0.1"
    ]
   }
  },

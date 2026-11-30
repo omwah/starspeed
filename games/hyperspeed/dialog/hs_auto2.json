@@ -238,7 +238,7 @@
       },
       {
        "var": "carries_item",
-       "set": 0
+       "add": -1
       }
      ]
     },
@@ -334,7 +334,7 @@
       },
       {
        "var": "carries_item",
-       "set": 0
+       "add": -1
       }
      ]
     },
@@ -421,7 +421,13 @@
      "target": "s98"
     },
     {
-     "target": "s97"
+     "target": "s97",
+     "effects": [
+      {
+       "var": "species.10.circuit_chosen",
+       "set": 0
+      }
+     ]
     },
     {
      "target": "$end"
@@ -557,7 +563,7 @@
       },
       {
        "var": "carries_item",
-       "set": 0
+       "add": -1
       }
      ]
     },
@@ -653,7 +659,7 @@
       },
       {
        "var": "carries_item",
-       "set": 0
+       "add": -1
       }
      ]
     },
@@ -743,7 +749,13 @@
      "target": "s98"
     },
     {
-     "target": "s97"
+     "target": "s97",
+     "effects": [
+      {
+       "var": "species.10.circuit_chosen",
+       "set": 0
+      }
+     ]
     },
     {
      "target": "$end"

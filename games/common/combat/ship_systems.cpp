@@ -463,6 +463,22 @@ void ship_systems::restore(int group) {
     refresh();
 }
 
+void ship_systems::take(int group, int slot) {
+    if (group < 0 || group >= group_count || slot < 0 ||
+        slot >= group_size[static_cast<std::size_t>(group)])
+        return;
+    fitted_at(group, slot) = 0;
+    stamp_at(group, slot) = 0;
+}
+
+void ship_systems::strip_group(int group) {
+    if (group < 0 || group >= group_count)
+        return;
+    for (int slot = 0; slot < group_size[static_cast<std::size_t>(group)]; ++slot)
+        take(group, slot);
+    refresh();
+}
+
 void ship_systems::surrender_set() {
     for (int i = 0; i < surrendered_slots; ++i) {
         fitted_at(surrendered_group, i) = 0;

@@ -373,7 +373,7 @@
    "music": 0,
    "choices": [
     {
-     "target": "s1",
+     "target": "s8_give",
      "effects": [
       {
        "var": "thoth_talk.b",
@@ -618,7 +618,7 @@
      "effects": [
       {
        "var": "hs_radioactives",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -627,7 +627,7 @@
      "effects": [
       {
        "var": "hs_organics",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -636,7 +636,7 @@
      "effects": [
       {
        "var": "hs_water",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -645,7 +645,7 @@
      "effects": [
       {
        "var": "hs_metal",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -799,6 +799,26 @@
    ],
    "actions": [
     "pick_scout_target"
+   ]
+  },
+  "s8_give": {
+   "switch": [
+    {
+     "target": "s1"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hs_spare.3.5",
+     "set": 0
+    },
+    {
+     "var": "hs_spare.5.5",
+     "set": 0
+    }
+   ],
+   "actions": [
+    "ship_take:2.12"
    ]
   }
  },

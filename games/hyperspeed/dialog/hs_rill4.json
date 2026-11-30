@@ -384,7 +384,7 @@
      "effects": [
       {
        "var": "hs_radioactives",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -393,7 +393,7 @@
      "effects": [
       {
        "var": "hs_organics",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -402,7 +402,7 @@
      "effects": [
       {
        "var": "hs_water",
-       "set": 1
+       "add": 1
       }
      ]
     },
@@ -411,7 +411,7 @@
      "effects": [
       {
        "var": "hs_metal",
-       "set": 1
+       "add": 1
       }
      ]
     },

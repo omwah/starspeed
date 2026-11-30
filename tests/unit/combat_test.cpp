@@ -1,10 +1,10 @@
+#include "games/common/campaign/ship_mirror.h"
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/dacian.h"
 #include "games/common/combat/didin.h"
-#include "games/common/combat/lutin.h"
 #include "games/common/combat/dignee.h"
 #include "games/common/combat/fel.h"
 #include "games/common/combat/halicot.h"
@@ -13,6 +13,7 @@
 #include "games/common/combat/monad.h"
 #include "games/common/combat/second_species.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/common/combat/species_makers.h"
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
@@ -20,10 +21,6 @@
 
 #include <cmath>
 #include <gtest/gtest.h>
-
-#include "games/common/combat/didin.h"
-#include "games/common/combat/lutin.h"
-#include "games/common/combat/species_makers.h"
 #include <numbers>
 #include <vector>
 
@@ -852,6 +849,45 @@ TEST(ship_systems, items_that_hang_on_a_missing_one_stop_working) {
     ship.refresh();
     EXPECT_EQ(ship.at(42), 0);
     EXPECT_EQ(ship.shield_front(), 0);
+}
+
+TEST(ship_systems, a_talk_takes_one_item_or_strips_a_group) {
+    std::array<std::uint8_t, ship_systems::pick_entries> picks{};
+    ship_systems ship({}, picks);
+    for (int g = 0; g < ship_systems::group_count; ++g)
+        for (int i = 0; i < ship_systems::group_size[static_cast<std::size_t>(g)]; ++i)
+            ship.fitted_at(g, i) = ship.stamp_at(g, i) = 1;
+    const int all = ship.fitted_count();
+    ship.take(2, 12);
+    EXPECT_EQ(ship.fitted_at(2, 12), 0);
+    EXPECT_EQ(ship.stamp_at(2, 12), 0);
+    EXPECT_EQ(ship.fitted_count(), all - 1);
+    ship.strip_group(4);
+    EXPECT_EQ(ship.fitted_count(), all - 1 - ship_systems::group_size[4]);
+    for (int i = 0; i < ship_systems::group_size[4]; ++i)
+        EXPECT_EQ(ship.working_at(4, i), 0) << "slot " << i;
+}
+
+TEST(ship_mirror, every_spare_part_and_both_bytes_of_the_tank_can_be_written_by_name) {
+    starspeed::games::trade::ship_cargo cargo;
+    starspeed::games::survey::mining_hold hold;
+    std::array<std::int16_t, ship_systems::spare_cells> spares{};
+    std::array<std::size_t, starspeed::games::trade::component_count> cells{};
+    for (std::size_t i = 0; i < cells.size(); ++i)
+        cells[i] = ship_systems::spare_cells - 1 - i;
+    cargo.fuel = 100;
+    starspeed::games::common::ship_mirror mirror;
+    const starspeed::games::common::ship_stores stores{cargo, hold, spares, cells};
+    starspeed::games::common::ship_mirror::variables vars;
+    mirror.load(vars, stores);
+    vars.at("hs_spare.0.0") += 1;
+    vars.at("hs_spare.0.8") += 2; // (the fifth part of the first row)
+    vars.at("hs_fuel") = 244;     // a refill: 244 and 1 are the two bytes of 500
+    vars.at("hs_fuel_high") = 1;
+    mirror.store(vars, stores);
+    EXPECT_EQ(spares[0], 1);
+    EXPECT_EQ(spares[4], 2);
+    EXPECT_EQ(cargo.fuel, 500);
 }
 
 TEST(ship_systems, jettisoning_gives_up_spares_before_fitted_items) {

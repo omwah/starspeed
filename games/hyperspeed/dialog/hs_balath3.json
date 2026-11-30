@@ -2410,7 +2410,7 @@
    "effects": [
     {
      "var": "species.11.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -2430,7 +2430,7 @@
    "effects": [
     {
      "var": "species.11.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -2445,7 +2445,7 @@
    "effects": [
     {
      "var": "species.11.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   }

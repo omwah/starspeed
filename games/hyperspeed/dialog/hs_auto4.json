@@ -371,7 +371,13 @@
      "target": "s98"
     },
     {
-     "target": "s97"
+     "target": "s97",
+     "effects": [
+      {
+       "var": "species.10.circuit_chosen",
+       "set": 0
+      }
+     ]
     },
     {
      "target": "$end"

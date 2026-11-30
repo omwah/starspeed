@@ -99,6 +99,11 @@ public:
     static constexpr int surrendered_slots = 4, surrendered_group = 2, surrendered_kind = 3;
     static constexpr std::array<std::size_t, 2> surrendered_spares{3, 14};
     void surrender_set();
+    /// A talk takes the item of one slot: nothing is fitted there and nothing marked as hit. (What
+    /// is working follows at the next refresh.)
+    void take(int group, int slot);
+    /// A talk strips a group: every slot is taken so.
+    void strip_group(int group);
 
     /// Eight places on the ship's panels (lit up on the engine room's board, `flash`) can be broken by a ramming ship (not by a hit): this
     /// breaks one the ramming has not broken yet, picked at random (a few tries), and takes the

@@ -433,6 +433,10 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "remember": true
@@ -568,6 +572,10 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "music_var": "tune.hs_shared"
@@ -625,6 +633,10 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "music_var": "tune.hs_shared"
@@ -682,6 +694,10 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "music_var": "tune.hs_shared"
@@ -739,6 +755,10 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
+    },
+    {
+     "var": "hs_fuel_high",
+     "set": 1
     }
    ],
    "music_var": "tune.hs_shared"
@@ -1361,7 +1381,11 @@
      "effects": [
       {
        "var": "hs_fuel",
-       "set": 500
+       "set": 244
+      },
+      {
+       "var": "hs_fuel_high",
+       "set": 1
       },
       {
        "var": "hs_spare.1.9",

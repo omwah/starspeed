@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string>
 
 namespace starspeed::games::common {
 namespace {
@@ -9,16 +10,11 @@ namespace {
 // The resources in the order the hold counts them.
 constexpr const char* resource_names[trade::resource_count] = {"hs_radioactives", "hs_water", "hs_organics", "hs_metal"};
 
-// The spare parts the talks name, by their row and place in the engine room's three rows of eleven.
-struct spare_name {
-    const char* name;
-    std::size_t cell;
-};
-constexpr spare_name spare_names[] = {
-    {"hs_spare.0.6", 3},  {"hs_spare.1.5", 8},  {"hs_spare.1.9", 10}, {"hs_spare.2.6", 14},
-    {"hs_spare.2.8", 15}, {"hs_spare.3.5", 19}, {"hs_spare.3.7", 20}, {"hs_spare.4.2", 23},
-    {"hs_spare.4.6", 25}, {"hs_spare.5.5", 30},
-};
+// A talk names a spare part by its place in the engine room's three rows of eleven: two bytes each,
+// so the name's two numbers are the part's offset over eleven and the remainder.
+std::string spare_name(std::size_t cell) {
+    return "hs_spare." + std::to_string(2 * cell / 11) + "." + std::to_string(2 * cell % 11);
+}
 
 std::optional<std::size_t> component_at(const ship_stores& ship, std::size_t cell) {
     for (std::size_t item = 0; item < ship.spare_cells.size(); ++item)
@@ -44,8 +40,8 @@ void ship_mirror::load(variables& v, const ship_stores& ship) {
     seen_.clear();
     for (int r = 0; r < trade::resource_count; ++r)
         seen_[resource_names[r]] = ship.cargo.goods.resources[static_cast<std::size_t>(r)];
-    for (const auto& s : spare_names)
-        seen_[s.name] = spare(ship, s.cell);
+    for (std::size_t cell = 0; cell < ship.spares.size(); ++cell)
+        seen_[spare_name(cell)] = spare(ship, cell);
     seen_["hs_fuel"] = ship.cargo.fuel & 0xff; // (the tank is kept as two bytes)
     seen_["hs_fuel_high"] = (ship.cargo.fuel >> 8) & 0xff;
     seen_["hs_missile_chassis"] = ship.cargo.missiles;
@@ -64,9 +60,9 @@ void ship_mirror::store(const variables& v, const ship_stores& ship) {
     };
     for (int r = 0; r < trade::resource_count; ++r)
         ship.cargo.goods.resources[static_cast<std::size_t>(r)] += static_cast<std::int32_t>(change(resource_names[r]));
-    for (const auto& s : spare_names)
-        if (const auto d = change(s.name); d != 0)
-            set_spare(ship, s.cell, spare(ship, s.cell) + d);
+    for (std::size_t cell = 0; cell < ship.spares.size(); ++cell)
+        if (const auto d = change(spare_name(cell)); d != 0)
+            set_spare(ship, cell, spare(ship, cell) + d);
     // A talk writes either both bytes of the tank or the whole figure into the low one.
     if (change("hs_fuel") != 0 || change("hs_fuel_high") != 0) {
         const auto low = v.at("hs_fuel");

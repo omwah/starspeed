@@ -2442,7 +2442,7 @@
    "effects": [
     {
      "var": "species.9.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_athdal3",
@@ -2461,7 +2461,7 @@
    "effects": [
     {
      "var": "species.9.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -2480,7 +2480,7 @@
     },
     {
      "var": "species.9.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_athdal3",
@@ -2503,7 +2503,7 @@
     },
     {
      "var": "species.9.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_athdal3",

@@ -354,7 +354,10 @@
      "set": 19
     }
    ],
-   "remember": true
+   "remember": true,
+   "actions": [
+    "ship_renew"
+   ]
   },
   "s9": {
    "switch": [
@@ -451,6 +454,10 @@
      "var": "ship.parts",
      "set": 0
     }
+   ],
+   "actions": [
+    "ship_strip:2",
+    "ship_strip:4"
    ]
   },
   "s11_c2": {
@@ -531,6 +538,10 @@
      "var": "ship.parts",
      "set": 0
     }
+   ],
+   "actions": [
+    "ship_strip:2",
+    "ship_strip:4"
    ]
   },
   "s11": {
@@ -595,7 +606,7 @@
      "effects": [
       {
        "var": "hs_spare.2.8",
-       "set": 1
+       "add": 1
       },
       {
        "var": "species.25.standing",
@@ -608,7 +619,7 @@
      "effects": [
       {
        "var": "hs_radioactives",
-       "set": 1
+       "add": 1
       },
       {
        "var": "species.25.standing",
@@ -621,7 +632,7 @@
      "effects": [
       {
        "var": "hs_organics",
-       "set": 1
+       "add": 1
       },
       {
        "var": "species.25.standing",
@@ -634,7 +645,7 @@
      "effects": [
       {
        "var": "hs_water",
-       "set": 1
+       "add": 1
       },
       {
        "var": "species.25.standing",
@@ -647,7 +658,7 @@
      "effects": [
       {
        "var": "hs_metal",
-       "set": 1
+       "add": 1
       },
       {
        "var": "species.25.standing",

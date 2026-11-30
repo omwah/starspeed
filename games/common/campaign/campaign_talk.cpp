@@ -298,12 +298,22 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             }
             // What a talk does to the ship itself. What it has already changed as variables goes in first, and the
             // variables are read afresh afterwards.
-            if (action == "ship_renew" || action == "ship_remove_four" || action.starts_with("ship_restore:")) {
+            if (action == "ship_renew" || action == "ship_remove_four" ||
+                action.starts_with("ship_restore:") || action.starts_with("ship_take:") ||
+                action.starts_with("ship_strip:")) {
                 sync(true);
                 if (action == "ship_renew")
                     player_ship_ = new_ship_;
                 else if (action == "ship_remove_four")
                     player_ship_.surrender_set();
+                else if (action.starts_with(
+                             "ship_take:")) { // (the group and the slot, joined by '.')
+                    const auto dot = action.find('.');
+                    if (dot != std::string::npos)
+                        player_ship_.take(std::atoi(action.c_str() + 10),
+                                          std::atoi(action.c_str() + dot + 1));
+                } else if (action.starts_with("ship_strip:"))
+                    player_ship_.strip_group(std::atoi(action.c_str() + 11));
                 else
                     player_ship_.restore(std::atoi(action.c_str() + 13));
                 // The components in the hold are spares of the engine room: they follow what became of those.

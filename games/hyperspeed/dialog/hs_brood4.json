@@ -3095,7 +3095,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -3124,7 +3124,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -3154,7 +3154,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -3183,7 +3183,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -3217,7 +3217,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -3251,7 +3251,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     },
     {
      "var": "tune.hs_shared",
@@ -3270,7 +3270,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   },
@@ -3295,7 +3295,7 @@
    "effects": [
     {
      "var": "species.2.contacts",
-     "set": 1
+     "add": 1
     }
    ]
   }
