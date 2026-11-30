@@ -116,7 +116,13 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
             shown.translator_shows_standing = true_or_false(field, key);
         else if (key == "talk_tune")
             shown.talk_tune = whole(field, key, 0, 255);
-        else
+        else if (key == "viewer_models") {
+            if (!field.is_array())
+                throw std::runtime_error("\"" + key + "\" must be a list of model numbers");
+            shown.viewer_models.clear();
+            for (const auto& model : field)
+                shown.viewer_models.push_back(whole(model, key, 0, 255));
+        } else
             throw std::runtime_error("the field \"" + key +
                                      "\" of a species' presentation is not read");
     }
@@ -293,6 +299,26 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
     }
 }
 
+/// Sets the fights the object names; the others stay as they are.
+void read_fights(const json& entry, hooks::fixed_fights& fights) {
+    fields_of(entry, "\"fights\"", {}, {"cockpit", "opening", "development"});
+    if (entry.contains("cockpit"))
+        fights.cockpit = name_of(entry.at("cockpit"), "cockpit");
+    if (entry.contains("opening")) {
+        const auto& opening = entry.at("opening");
+        fields_of(opening, "\"opening\"", {"species", "level"});
+        fights.opening.species = name_of(opening.at("species"), "species");
+        fights.opening.level = whole(opening.at("level"), "level", 0, 3);
+    }
+    if (entry.contains("development")) {
+        if (!entry.at("development").is_array())
+            throw std::runtime_error("\"development\" must be a list of species names");
+        fights.development.clear();
+        for (const auto& name : entry.at("development"))
+            fights.development.push_back(name_of(name, "development"));
+    }
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -462,11 +488,13 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {}, {"rules", "talk"});
+            fields_of(parsed, "the file", {}, {"rules", "talk", "fights"});
             if (parsed.empty())
-                throw std::runtime_error("the file needs \"rules\" or \"talk\"");
+                throw std::runtime_error("the file needs \"rules\", \"talk\" or \"fights\"");
             if (parsed.contains("rules"))
                 read_rules(parsed.at("rules"), changed.rules);
+            if (parsed.contains("fights"))
+                read_fights(parsed.at("fights"), changed.fights);
             if (parsed.contains("talk")) {
                 fields_of(parsed.at("talk"), "\"talk\"", {}, {"panels_mended_var"});
                 if (parsed.at("talk").contains("panels_mended_var")) {
@@ -530,6 +558,13 @@ core::result<void> check_game_data(const hooks::game_data& data,
         if (!s.contact_count.empty() && s.contact_count != "by_score")
             return unknown("handler", s.contact_count);
     }
+    std::vector<std::string> fought = data.fights.development;
+    fought.push_back(data.fights.cockpit);
+    fought.push_back(data.fights.opening.species);
+    for (const auto& name : fought)
+        if (!name.empty() && data.species_of(name) == hooks::no_species)
+            return core::fail(core::errc::invalid,
+                              "the fights name '" + name + "', which is no species of this game");
     std::set<std::string> taking;
     for (const auto& s : data.species_list)
         if (!s.stock.empty() && !taking.insert(s.stock).second)

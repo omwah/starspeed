@@ -116,6 +116,8 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
 
 std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
                                                          entt::entity system, bool empty, bool opening) {
+    if (species == hooks::no_species)
+        species = data().species_of(data().fights.cockpit);
     if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
         return nullptr;
     const auto rules =
@@ -313,7 +315,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                         if (!teleported_words_.empty())
                             greeting_ = teleported_words_;
                         for (const auto p : world_.view<player_tag, location>())
-                            return make_combat(2, 2, false, world_.get<location>(p).system, true);
+                            return make_cockpit(world_.get<location>(p).system);
                     }
                     bool fight = false;
                     for (const auto e : world_.view<variables>()) {
@@ -328,7 +330,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                     // are still there.
                     if (auto again = make_combat(species, level, true, system))
                         return stays_after_win(std::move(again));
-                    return make_combat(2, 2, false, system, true);
+                    return make_cockpit(system);
                 });
         };
     }
@@ -648,6 +650,10 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
         std::move(sink));
 }
 
+std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {
+    return make_combat(hooks::no_species, 2, false, system, true);
+}
+
 std::unique_ptr<ui::screen> campaign::make_practice(int species) {
     // (A new ship, as the original's practice gives, and the hardest of the species' fights.)
     player_ship_ = new_ship_;
@@ -678,6 +684,9 @@ std::unique_ptr<ui::screen> campaign::make_alien_menu() {
 
 std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     std::vector<screens::title_screen::entry> entries;
+    const auto& named = data().fights.development;
+    const int first = named.empty() ? hooks::no_species : data().species_of(named[0]);
+    const int second = named.size() < 2 ? hooks::no_species : data().species_of(named[1]);
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
     entries.push_back(
         {label(0), true, [this] { return ui::screen_action::push(begin_new_game(1)); }});
@@ -689,8 +698,8 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                                          : ui::screen_action::none();
                        }});
     entries.push_back({label(3), hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
-                       [this]() -> ui::screen_action {
-                           auto fight = make_combat(2, 2);
+                       [this, first]() -> ui::screen_action {
+                           auto fight = make_combat(first, 2);
                            return fight ? ui::screen_action::push(std::move(fight))
                                         : ui::screen_action::none();
                        }});
@@ -701,16 +710,19 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                        }});
     // Not one of the original's menu entries: the fleet fight, named here.
     entries.push_back({"FLEET FIGHT", hit_boxes_ && brood_ && ship_assets_ && weapon_stats_,
-                       [this]() -> ui::screen_action {
-                           auto fight = make_combat(2, 0);
+                       [this, first]() -> ui::screen_action {
+                           auto fight = make_combat(first, 0);
                            return fight ? ui::screen_action::push(std::move(fight))
                                         : ui::screen_action::none();
                        }});
     for (const int level : {2, 0}) {
-        entries.push_back({screens::species_name(strings_, 3) + (level == 2 ? " FIGHT" : " FLEET"),
+        if (second == hooks::no_species)
+            break;
+        entries.push_back({screens::species_name(strings_, second) +
+                               (level == 2 ? " FIGHT" : " FLEET"),
                            hit_boxes_ && ship_assets_ && flight_math_ && weapon_stats_,
-                           [this, level]() -> ui::screen_action {
-                               auto fight = make_combat(3, level);
+                           [this, level, second]() -> ui::screen_action {
+                               auto fight = make_combat(second, level);
                                return fight ? ui::screen_action::push(std::move(fight))
                                             : ui::screen_action::none();
                            }});
@@ -841,7 +853,7 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
         return nullptr;
     return std::make_unique<then_screen>(std::move(docking), [this, home]() -> std::unique_ptr<ui::screen> {
         leaving_bay_ = true;
-        if (auto cockpit = make_combat(2, 2, false, home, true))
+        if (auto cockpit = make_cockpit(home))
             return cockpit;
         return make_system_screen(home);
     });

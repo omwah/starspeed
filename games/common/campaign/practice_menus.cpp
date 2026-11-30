@@ -10,17 +10,6 @@ namespace {
 
 constexpr std::size_t aliens_a_page = 6; ///< and below them the line that turns to the next page
 
-/// The ships of the species the viewer's data has no list for: which of each species' models are its ships.
-struct more_ships {
-    int species;
-    std::array<int, 4> models; ///< -1 ends them
-};
-constexpr more_ships unlisted[] = {
-    {19, {0, 1, -1}},    {20, {0, 1, -1}},    {21, {0, 1, -1}}, {22, {0, 1, 2, -1}}, {23, {0, 1, 2, 3}},
-    {24, {0, 1, 2, -1}}, {25, {0, 1, -1}},    {26, {0, 1, -1}}, {27, {0, 1, -1}},    {28, {0, 1, -1}},
-    {29, {0, 1, 2, 3}},  {30, {3, -1}},
-};
-
 } // namespace
 
 std::vector<int> campaign::cluster_species(int cluster) const {
@@ -122,12 +111,11 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
         if (p.species_list.size() <= place)
             p.species_list.resize(place + 1);
         if (p.species_list[place].empty())
-            if (const auto* list = std::ranges::find(unlisted, species, &more_ships::species); list != std::end(unlisted))
+            if (const auto* traits = data().traits(species);
+                traits && !traits->presentation.viewer_models.empty())
                 if (const auto fleet = load_fleet(species, 0))
-                    for (const int model : list->models) {
+                    for (const int model : traits->presentation.viewer_models) {
                         const auto& objects = fleet->models->objects;
-                        if (model < 0)
-                            break;
                         // (As far off as the original's lists have theirs: the model's own size.)
                         if (static_cast<std::size_t>(model) < objects.size() &&
                             !objects[static_cast<std::size_t>(model)].detail.empty())

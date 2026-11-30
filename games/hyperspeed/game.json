@@ -16,5 +16,6 @@
   },
   "talk": {
     "panels_mended_var": "row.9.8"
-  }
+  },
+  "fights": {"cockpit": "brood", "opening": {"species": "monad", "level": 3}, "development": ["brood", "cicisbeo"]}
 }

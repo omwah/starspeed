@@ -154,6 +154,11 @@ on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `
 files are read and shown, and changing them is rarely of use). `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
 mended.
 
+`fights` names the species of the fights a game sets up itself: `cockpit` (whose ships the empty cockpit is made
+with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in; levels 0 to 3) and `development`
+(the species of the development title's fights). In `species.json`, a species' `presentation.viewer_models` lists its
+ships' models for the ship viewer where the game's data has none.
+
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
 

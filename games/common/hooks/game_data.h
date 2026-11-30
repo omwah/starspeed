@@ -37,6 +37,18 @@ struct talk_data {
         "panels_mended"; ///< what a conversation reads once the panels have been mended
 };
 
+/// The fights a game sets up of its own accord, each against a species by name.
+struct fixed_fights {
+    std::string cockpit; ///< whose ships the empty cockpit is made with (none of them is there)
+    struct opening_fight {
+        std::string species;
+        int level = 3;
+    } opening; ///< what a new game begins in
+    /// The species of the development title's fights: the first serves the title's own practice and
+    /// fleet fights, the next the pair named for it.
+    std::vector<std::string> development;
+};
+
 /// A game's data, as its module gives it. Not settled; it will hold more.
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
@@ -44,6 +56,7 @@ struct game_data {
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
     rule_options rules;                                ///< the rules turned on or off
     talk_data talk;
+    fixed_fights fights;
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

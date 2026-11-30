@@ -31,7 +31,9 @@ struct presentation_traits {
     std::string models_file;   ///< another file the ships' models come from (the colours stay the
                                ///< fleet's own)
     std::string cloak_palette; ///< the colours of its fading ships
-    std::string viewer;
+    /// For a species the ship viewer's own data lists no ships of: which of its models are its
+    /// ships.
+    std::vector<int> viewer_models;
     bool centred_translator = false;
     bool translator_shows_standing =
         false; ///< (the first two clusters) the translator is coloured by the standing

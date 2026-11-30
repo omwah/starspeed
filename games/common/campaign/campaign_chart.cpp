@@ -175,10 +175,14 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
     auto chart = start_new_game(cluster_index);
     if (!chart)
         return nullptr;
-    // A new game starts in the cockpit with the Monad's test (the single ship of the third level,
-    // already fighting). Won, the ship flies on in that cockpit, adrift ten units from the home base,
-    // and the chart is one key away.
-    auto fight = make_combat(16, 3, false, entt::null, false, true);
+    // A new game starts in the cockpit with the game's opening fight, already fighting. Won, the
+    // ship flies on in that cockpit, adrift ten units from the home base, and the chart is one key
+    // away.
+    const auto& first = data().fights.opening;
+    const int tester = data().species_of(first.species);
+    if (tester == hooks::no_species)
+        return chart;
+    auto fight = make_combat(tester, first.level, false, entt::null, false, true);
     if (!fight)
         return chart;
     return stays_after_win(std::move(fight));
@@ -202,7 +206,7 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
             if (auto near = make_combat(seen, fleet_level(world_.get<star_system_info>(here)), true, here))
                 return stays_after_win(std::move(near));
     }
-    if (auto cockpit = make_combat(2, 2, false, here, true))
+    if (auto cockpit = make_cockpit(here))
         return cockpit;
     return make_chart(); // (a game without what the cockpit needs)
 }
@@ -716,7 +720,7 @@ std::unique_ptr<ui::screen> campaign::drive_view(std::unique_ptr<ui::screen> nex
         return next;
     drive_frames_ = frames;
     drive_next_ = std::make_shared<std::unique_ptr<ui::screen>>(std::move(next));
-    auto rush = make_combat(2, 2, false, entt::null, true);
+    auto rush = make_cockpit(entt::null);
     drive_frames_ = 0;
     if (!rush) {
         auto kept = std::move(*drive_next_);
@@ -762,7 +766,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             journey_.active = false;
             world_.get<location>(player).system = entt::null;
             // (Adrift: the cockpit, in open space, where the escape pod is.)
-            auto adrift = make_combat(2, 2, false, entt::null, true);
+            auto adrift = make_cockpit(entt::null);
             if (auto* cockpit = dynamic_cast<screens::combat_screen*>(adrift.get()))
                 cockpit->say(travel_words(8));
             return adrift;
@@ -805,7 +809,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
                     return out_of_drive(stays_after_win(std::move(near)));
             if (target.species != 1)
-                if (auto cockpit = make_combat(2, 2, false, journey_.to, true))
+                if (auto cockpit = make_cockpit(journey_.to))
                     return out_of_drive(std::move(cockpit));
             greeting_.clear();
             return make_system_screen(journey_.to);

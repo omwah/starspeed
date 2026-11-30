@@ -1,3 +1,4 @@
 {
-  "rules": {}
+  "rules": {},
+  "fights": {"cockpit": "brood", "opening": {"species": "monad", "level": 3}, "development": ["brood", "cicisbeo"]}
 }

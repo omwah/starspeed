@@ -170,6 +170,28 @@ TEST(game_data, each_game_says_how_its_ending_and_world_names_go) {
     EXPECT_TRUE(second.signed_ending_colours);
 }
 
+TEST(game_data, the_fights_a_game_sets_up_name_its_species) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    EXPECT_EQ(data.species_of(data.fights.cockpit), 2);
+    EXPECT_EQ(data.species_of(data.fights.opening.species), 16);
+    EXPECT_EQ(data.fights.opening.level, 3);
+    ASSERT_EQ(data.fights.development.size(), 2u);
+    ASSERT_TRUE(common::add_mod_data(data, "game.json",
+                                     R"({"fights": {"opening": {"species": "fel", "level": 1}}})"));
+    EXPECT_EQ(data.fights.opening.species, "fel");
+    EXPECT_EQ(data.fights.cockpit, "brood"); // (what is not given stays)
+    for (const char* bad :
+         {R"({"fights": {"opening": {"species": "fel", "level": 4}}})",
+          R"({"fights": {"opening": {"species": "fel"}}})", R"({"fights": {"last": "fel"}})",
+          R"({"fights": {"development": "fel"}})"})
+        EXPECT_FALSE(common::add_mod_data(data, "game.json", bad)) << bad;
+    ASSERT_TRUE(common::add_mod_data(data, "game.json", R"({"fights": {"cockpit": "nobody"}})"));
+    const auto checked = check_game_data(data, combat::species_makers::shipped(),
+                                         combat::stats_book::shipped(), all_handlers());
+    ASSERT_FALSE(checked);
+    EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
+}
+
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,
