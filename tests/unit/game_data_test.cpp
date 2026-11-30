@@ -69,6 +69,24 @@ TEST(game_data, a_name_nothing_is_registered_under_is_refused) {
     }
 }
 
+TEST(game_data, each_cluster_names_the_story_events_it_runs) {
+    auto data = common::shipped_game_data("starspeed.hyperspeed").value();
+    const auto handlers = hyperspeed::shipped_species_handlers();
+    ASSERT_EQ(data.clusters.size(), 4u);
+    for (const auto& cluster : data.clusters) {
+        ASSERT_EQ(cluster.events.size(), 1u) << cluster.number;
+        EXPECT_NE(handlers.find_story_event(cluster.events[0]), nullptr);
+    }
+    ASSERT_TRUE(common::add_mod_data(
+        data, "clusters.json",
+        R"({"clusters": [{"number": 2, "events": ["fourth_cluster", "nothing"]}]})"));
+    EXPECT_EQ(data.clusters[1].events.size(), 2u);
+    const auto checked = check_game_data(data, combat::species_makers::shipped(),
+                                         combat::stats_book::shipped(), handlers);
+    ASSERT_FALSE(checked);
+    EXPECT_NE(checked.error().message.find("nothing"), std::string::npos);
+}
+
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,

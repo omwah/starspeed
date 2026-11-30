@@ -36,6 +36,10 @@ public:
                               hooks::species_handlers::spared_base handler) override {
         handlers_->add_spared_base(std::move(name), std::move(handler));
     }
+    void register_story_event(std::string name,
+                              hooks::species_handlers::story_event handler) override {
+        handlers_->add_story_event(std::move(name), std::move(handler));
+    }
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return handlers_;
     }

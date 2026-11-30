@@ -1,8 +1,8 @@
 {
   "clusters": [
-    {"number": 1, "unlisted_attacks": {"what": "always"}},
-    {"number": 2, "unlisted_attacks": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}},
-    {"number": 3, "unlisted_attacks": {"what": "always"}},
-    {"number": 4, "unlisted_attacks": {"what": "always"}}
+    {"number": 1, "events": ["first_cluster"], "unlisted_attacks": {"what": "always"}},
+    {"number": 2, "events": ["second_cluster"], "unlisted_attacks": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}},
+    {"number": 3, "events": ["third_cluster"], "unlisted_attacks": {"what": "always"}},
+    {"number": 4, "events": ["fourth_cluster"], "unlisted_attacks": {"what": "always"}}
   ]
 }

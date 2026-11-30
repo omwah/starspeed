@@ -12,6 +12,8 @@ void load_module(hooks::mod_host& host) {
     for (const std::string_view file : common::shipped_game_data_files)
         (void)host.add_data(file, common::shipped_game_data_file(host.id(), file));
     const auto handlers = shipped_species_handlers();
+    for (const auto& name : handlers.story_event_names())
+        host.register_story_event(name, *handlers.find_story_event(name));
     for (const auto& name : handlers.aftermath_names())
         host.register_aftermath(name, *handlers.find_aftermath(name));
     for (const auto& name : handlers.spared_base_names())

@@ -11,8 +11,8 @@
 
 namespace starspeed::games::hooks {
 
-/// The behaviour a species' data picks by name: a module registers it, the species' entry names it.
-/// Not settled yet.
+/// The behaviour the game's data picks by name: a module registers it, a species' or a cluster's
+/// entry names it. Not settled yet.
 class species_handlers {
 public:
     /// What a fight won against the species does to the species' records, in the campaign's
@@ -21,6 +21,17 @@ public:
     /// Whether the species' beaten base at `system` keeps its system.
     using spared_base =
         std::function<bool(campaign_view& view, species_number species, entt::entity system)>;
+
+    /// What a cluster does as time passes, on each leg of a journey; `time` is what the leg added.
+    using story_event = std::function<void(campaign_view& view, int time)>;
+
+    void add_story_event(std::string name, story_event handler) {
+        stories_[std::move(name)] = std::move(handler);
+    }
+    const story_event* find_story_event(const std::string& name) const {
+        return find(stories_, name);
+    }
+    std::vector<std::string> story_event_names() const { return names(stories_); }
 
     /// Adds a handler; one of the same name replaces what was there.
     void add_aftermath(std::string name, aftermath handler) {
@@ -55,6 +66,7 @@ private:
     }
     std::map<std::string, aftermath> aftermaths_;
     std::map<std::string, spared_base> spared_;
+    std::map<std::string, story_event> stories_;
 };
 
 } // namespace starspeed::games::hooks

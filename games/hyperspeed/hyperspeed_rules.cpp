@@ -68,15 +68,6 @@ public:
                        std::shared_ptr<const hooks::species_handlers> handlers)
         : world_events_forward(std::move(next)), handlers_(std::move(handlers)) {}
 
-    void leg_flown(hooks::campaign_view& view, int time) override {
-        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
-        if (campaign && view.cluster() == 3)
-            third_cluster_events(*campaign);
-        else if (campaign && view.cluster() == 4)
-            fourth_cluster_events(*campaign);
-        else
-            world_events_forward::leg_flown(view, time);
-    }
     void arrived(hooks::campaign_view& view, entt::entity system) override {
         world_events_forward::arrived(view, system);
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
@@ -132,6 +123,15 @@ bool spared_unmarked_outside_the_fourth(hooks::campaign_view& view, hooks::speci
 hooks::species_handlers shipped_species_handlers() {
     hooks::species_handlers handlers;
     add_aftermath_sheets(handlers);
+    common::add_story_events(handlers); // (the first two clusters are as in the first game)
+    handlers.add_story_event("third_cluster", [](hooks::campaign_view& view, int) {
+        if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
+            third_cluster_events(*campaign);
+    });
+    handlers.add_story_event("fourth_cluster", [](hooks::campaign_view& view, int) {
+        if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
+            fourth_cluster_events(*campaign);
+    });
     handlers.add_spared_base("while_the_tenth_may_choose", spared_while_the_tenth_may_choose);
     handlers.add_spared_base("unmarked_outside_the_fourth", spared_unmarked_outside_the_fourth);
     return handlers;
@@ -154,9 +154,9 @@ void decorate_rules(ext::context& context,
 }
 
 std::shared_ptr<ext::registry> default_rules() {
-    const auto handlers =
-        std::make_shared<const hooks::species_handlers>(shipped_species_handlers());
-    return common::default_rules([&](ext::context& context) { decorate_rules(context, handlers); });
+    const auto handlers = std::make_shared<hooks::species_handlers>(shipped_species_handlers());
+    return common::default_rules([&](ext::context& context) { decorate_rules(context, handlers); },
+                                 handlers);
 }
 
 } // namespace starspeed::games::hyperspeed

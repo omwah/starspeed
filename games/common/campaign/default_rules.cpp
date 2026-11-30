@@ -146,17 +146,17 @@ public:
     }
 };
 
-/// The events of the first two clusters, which both games have.
+/// Each cluster's story events are those its data names.
 class original_world_events final : public hooks::world_events {
 public:
+    explicit original_world_events(std::shared_ptr<const hooks::species_handlers> handlers)
+        : handlers_(std::move(handlers)) {}
     void leg_flown(hooks::campaign_view& view, int time) override {
-        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
-        if (!campaign)
-            return;
-        if (view.cluster() == 1)
-            campaign->first_cluster_events(time);
-        else if (view.cluster() == 2)
-            campaign->second_cluster_events();
+        for (const auto& cluster : view.data().clusters)
+            if (cluster.number == view.cluster())
+                for (const auto& name : cluster.events)
+                    if (const auto* event = handlers_->find_story_event(name))
+                        (*event)(view, time);
     }
     void arrived(hooks::campaign_view&, entt::entity) override {}
     bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
@@ -173,11 +173,27 @@ public:
     }
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
     void ship_lost(hooks::campaign_view&) override {}
+
+private:
+    std::shared_ptr<const hooks::species_handlers> handlers_;
 };
 
 } // namespace
 
-void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
+void add_story_events(hooks::species_handlers& handlers) {
+    handlers.add_story_event("first_cluster", [](hooks::campaign_view& view, int time) {
+        if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
+            campaign->first_cluster_events(time);
+    });
+    handlers.add_story_event("second_cluster", [](hooks::campaign_view& view, int) {
+        if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
+            campaign->second_cluster_events();
+    });
+}
+
+void provide_default_rules(ext::context& context,
+                           std::shared_ptr<const combat::species_makers> makers,
+                           std::shared_ptr<const hooks::species_handlers> handlers) {
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
@@ -186,15 +202,22 @@ void provide_default_rules(ext::context& context, std::shared_ptr<const combat::
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>());
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
-    context.provide<hooks::world_events>(std::make_unique<original_world_events>());
+    context.provide<hooks::world_events>(
+        std::make_unique<original_world_events>(std::move(handlers)));
 }
 
-std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more) {
+std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more,
+                                             std::shared_ptr<hooks::species_handlers> handlers) {
+    if (!handlers)
+        handlers = std::make_shared<hooks::species_handlers>();
+    add_story_events(*handlers);
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);
-    context.as_mod("starspeed.common", [](ext::context& c) {
-        provide_default_rules(c, std::make_shared<const combat::species_makers>(combat::species_makers::shipped()));
+    context.as_mod("starspeed.common", [&](ext::context& c) {
+        provide_default_rules(
+            c, std::make_shared<const combat::species_makers>(combat::species_makers::shipped()),
+            handlers);
     });
     if (more)
         context.as_mod("starspeed.game", [&](ext::context& c) { more(c); });

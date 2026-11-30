@@ -194,7 +194,13 @@ void read_cluster(const json& entry, hooks::cluster_data& c) {
     for (const auto& [key, value] : entry.items()) {
         if (key == "number")
             c.number = whole(value, key, 0, 1000000);
-        else if (key == "unlisted_attacks")
+        else if (key == "events") {
+            if (!value.is_array())
+                throw std::runtime_error("\"events\" must be a list of names");
+            c.events.clear();
+            for (const auto& event : value)
+                c.events.push_back(name_of(event, key));
+        } else if (key == "unlisted_attacks")
             c.unlisted_attacks = read_attack_rule(value);
         else
             throw std::runtime_error("the field \"" + key + "\" of a cluster is not read");
@@ -393,7 +399,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!has_cluster(number))
                 throw std::runtime_error("the game has no cluster " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry, {"unlisted_attacks"});
+            only(entry, {"unlisted_attacks", "events"});
         }
     }
 }
@@ -498,6 +504,12 @@ core::result<void> check_game_data(const hooks::game_data& data,
         if (!s.contact_count.empty() && s.contact_count != "by_score")
             return unknown("handler", s.contact_count);
     }
+    for (const auto& cluster : data.clusters)
+        for (const auto& name : cluster.events)
+            if (!handlers.find_story_event(name))
+                return core::fail(core::errc::invalid, "cluster " + std::to_string(cluster.number) +
+                                                           ": there is no story event '" + name +
+                                                           "'");
     for (const auto& [name, row] : data.prices)
         if (std::none_of(data.species_list.begin(), data.species_list.end(),
                          [&](const hooks::species_traits& s) { return s.name == name; }))

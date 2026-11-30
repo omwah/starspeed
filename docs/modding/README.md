@@ -129,7 +129,9 @@ replaced as a whole. `what` is one of:
 `chance` is `{"mask": 3, "accept": [0]}`: a random number is drawn, and passes when its bits under `mask` make one of
 the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes.
 
-**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster.
+**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster; and `events`,
+the story events the cluster runs on each leg of a journey, by name, replacing the list: `first_cluster`,
+`second_cluster` and, in Hyperspeed, `third_cluster` and `fourth_cluster`.
 
     {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
 
