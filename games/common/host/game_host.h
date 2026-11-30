@@ -65,7 +65,9 @@ public:
     core::shared_rng& random() { return random_; }
     core::shared_rng random() const override { return random_; }
 
-    /// Keeps the loaded campaign for as long as the host lives.
+    /// Keeps the loaded campaign for as long as the host lives. Once, and before the game's front
+    /// end or screen catalogue is asked for anything: a game's own screens hold on to the campaign
+    /// they first find here.
     template <class Campaign> Campaign* keep(std::unique_ptr<Campaign> campaign) {
         static_assert(std::is_same_v<Campaign, common::campaign>);
         Campaign* const kept = campaign.get();
