@@ -5,27 +5,28 @@
 //
 // The headless form feeds the listed keys to the game, one per tick, and writes the final
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
-#include "core/sim_clock.h"
-#include "formats/modern/png.h"
-#include "games/common/controls/catalog.h"
-#include "games/common/session.h"
 #include "audio/mt32_roms.h"
 #include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
 #include "audio/sound_switch.h"
-#include "games/hyperspeed/hyperspeed_game.h"
-#include "games/hyperspeed/hyperspeed_sound.h"
+#include "core/sim_clock.h"
+#include "ext/mod_discovery.h"
+#include "formats/modern/png.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/controls/catalog.h"
+#include "games/common/hooks/front_end.h"
 #include "games/common/host/game_host.h"
-#include "import/detect.h"
+#include "games/common/old_names.h"
+#include "games/common/preferences.h"
+#include "games/common/session.h"
+#include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "import/detect.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
-#include "games/common/preferences.h"
 #include "sim/simulation.h"
-#include "ext/mod_discovery.h"
-#include "games/common/old_names.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -324,8 +325,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     for (const auto& id : (*host)->skipped())
-        std::fprintf(stderr, "mod %s: only data mods can be loaded so far; its code is skipped\n", id.c_str());
-    games::common::campaign* game = nullptr;
+        std::fprintf(stderr, "mod %s: only data mods can be loaded so far; its code is skipped\n",
+                     id.c_str());
     games::hyperspeed::hyperspeed_game* hyper = nullptr;
     if ((*host)->detected().build->game == import::game_id::hyperspeed) {
         auto loaded = games::hyperspeed::hyperspeed_game::load(files, o.save_dir, (*host)->random());
@@ -342,13 +343,14 @@ int main(int argc, char** argv) {
             return 1;
         }
         auto* const campaign = loaded->get();
-        game = (*host)->keep(std::move(*loaded), campaign);
+        (*host)->keep(std::move(*loaded), campaign);
     }
 
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
     auto* engine = (*host)->campaign();
-    if (engine && !engine->has_cockpit()) {
-        std::fprintf(stderr, "this copy of the game lacks the files the cockpit is drawn from\n");
+    auto& front = *ext::service_ref<games::hooks::front_end>((*host)->services());
+    if (std::string why; !front.ready(**host, why)) {
+        std::fprintf(stderr, "%s\n", why.c_str());
         return 1;
     }
     if (engine)
@@ -381,55 +383,27 @@ int main(int argc, char** argv) {
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
-    games::session session(hyper ? hyper->font() : game->font(), std::move(bindings),
-                           hyper ? hyper->engine()->cockpit_font() : game->cockpit_font());
+    games::session session(front.font(**host), std::move(bindings), front.cockpit_font(**host));
     session.set_preferences(preferences);
-    session.screens().push(hyper ? hyper->make_title_screen() : game->make_title_screen());
-    if (hyper && o.fight_species == 0 && o.import_sav.empty() && !o.ending)
-        if (auto menu = hyper->make_options_menu()) // (the menu the credits lead to, also with no intro)
-            session.screens().push(std::move(menu));
-    if (o.intro && o.fight_species == 0 && o.import_sav.empty() && !o.ending && (o.shot.empty() || o.intro_asked)) {
-        // (The screens stack: the logos play first, then the movie, then the title.)
-        if (hyper) {
-            if (auto opening = hyper->make_opening())
-                session.screens().push(std::move(opening));
-        } else {
-            if (auto opening = game->make_opening())
-                session.screens().push(std::move(opening));
-            if (auto intro = game->make_intro())
-                session.screens().push(std::move(intro));
-        }
-    }
-    if ((!o.import_sav.empty() || o.ending || o.fight_species != 0) && !engine) {
-        std::fprintf(stderr, "this copy of the game lacks what that needs\n");
+    using kind = games::hooks::launch_request::kind;
+    games::hooks::launch_request request;
+    // (Asked for together, they are taken in this order.)
+    request.what = !o.import_sav.empty()  ? kind::import_save
+                   : o.ending             ? kind::ending
+                   : o.fight_species != 0 ? kind::practice_fight
+                                          : kind::play;
+    request.intro = o.intro && (o.shot.empty() || o.intro_asked);
+    request.species = o.fight_species;
+    request.level = o.fight_level;
+    request.approach = o.approach;
+    request.file = o.import_sav;
+    auto screens = front.start(**host, request);
+    if (!screens) {
+        std::fprintf(stderr, "%s\n", screens.error().message.c_str());
         return 1;
     }
-    if (!o.import_sav.empty()) {
-        auto chart = engine->import_original_save(o.import_sav);
-        if (!chart) {
-            std::fprintf(stderr, "cannot read %s: %s\n", o.import_sav.string().c_str(),
-                         chart.error().message.c_str());
-            return 1;
-        }
-        session.screens().push(std::move(*chart));
-    }
-    if (o.ending) {
-        (void)engine->start_new_game(1);
-        auto ending = engine->make_ending();
-        if (!ending) {
-            std::fprintf(stderr, "this copy of the game lacks what the ending needs\n");
-            return 1;
-        }
-        session.screens().push(std::move(ending));
-    }
-    if (o.fight_species != 0) {
-        auto fight = engine->make_combat(o.fight_species, o.fight_level, o.approach);
-        if (!fight) {
-            std::fprintf(stderr, "no practice fight against species %d here\n", o.fight_species);
-            return 1;
-        }
-        session.screens().push(std::move(fight));
-    }
+    for (auto& screen : *screens)
+        session.screens().push(std::move(screen));
 
     if (!o.shot.empty())
         return run_headless(session, o);

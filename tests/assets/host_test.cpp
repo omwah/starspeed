@@ -2,6 +2,7 @@
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
@@ -115,6 +116,41 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     }
     EXPECT_EQ((*host)->campaign(), campaign);
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
+
+    // The game's own start: its title, the menu and the opening, or what the command line asks for
+    // on top.
+    EXPECT_EQ((*host)->services().chain<games::hooks::front_end>(),
+              (std::vector<std::string>{"starspeed.common", game_module}));
+    games::hooks::front_end& front =
+        *ext::service_ref<games::hooks::front_end>((*host)->services());
+    std::string why;
+    EXPECT_TRUE(front.ready(**host, why)) << why;
+    EXPECT_FALSE(front.font(**host).glyphs.empty());
+    const auto started = [&](games::hooks::launch_request request) {
+        std::vector<std::string> names;
+        if (auto screens = front.start(**host, request))
+            for (const auto& screen : *screens)
+                names.emplace_back(screen->name());
+        return names;
+    };
+    games::hooks::launch_request request;
+    const auto played = started(request);
+    request.intro = false;
+    const auto without = started(request);
+    EXPECT_EQ(without.size(), hyperspeed ? 2u : 1u);
+    EXPECT_GT(played.size(), without.size());
+    request.what = games::hooks::launch_request::kind::practice_fight;
+    request.species = 2;
+    const auto fight = started(request);
+    ASSERT_FALSE(fight.empty());
+    EXPECT_EQ(fight.back(), "cockpit");
+    request.species = 99;
+    const auto refused = front.start(**host, request);
+    ASSERT_FALSE(refused);
+    EXPECT_EQ(refused.error().message, "no practice fight against species 99 here");
+    request.what = games::hooks::launch_request::kind::import_save;
+    request.file = saves / "no-such.SAV";
+    EXPECT_FALSE(front.start(**host, request));
 
     // What happens is told of on the host's events.
     std::vector<std::string> told;

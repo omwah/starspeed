@@ -3,6 +3,7 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/species_handlers.h"
+#include "games/lightspeed/lightspeed_front_end.h"
 
 #include <string_view>
 
@@ -16,6 +17,11 @@ void load_module(hooks::mod_host& host) {
     // (A file that cannot be read stops the loading, which says which.)
     for (const std::string_view file : common::shipped_game_data_files)
         (void)host.add_data(file, common::shipped_game_data_file(host.id(), file));
+    // (This game's start replaces the common one, and calls nothing of it.)
+    host.context().decorate<hooks::front_end>(
+        [](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
+            return make_front_end();
+        });
 }
 
 } // namespace starspeed::games::lightspeed

@@ -1,6 +1,7 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 
 #include "games/common/campaign/game_data_files.h"
+#include "games/hyperspeed/hyperspeed_front_end.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 
 #include <string_view>
@@ -21,6 +22,11 @@ void load_module(hooks::mod_host& host) {
     for (const auto& name : handlers.spared_base_names())
         host.register_spared_base(name, *handlers.find_spared_base(name));
     decorate_rules(host.context(), host.species_handler_catalog());
+    // (This game's start replaces the common one, and calls nothing of it.)
+    host.context().decorate<hooks::front_end>(
+        [](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
+            return make_front_end();
+        });
 }
 
 } // namespace starspeed::games::hyperspeed

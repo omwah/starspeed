@@ -7,6 +7,7 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/host_view.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
@@ -16,6 +17,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -28,7 +30,7 @@ namespace starspeed::games::host {
 /// What a run of the program is made of, outside the screens: the player's files and what was found in them, the
 /// registry and the events modules register with, the mod loader, the one stream of random numbers, and the game
 /// that was loaded.
-class game_host {
+class game_host final : public hooks::host_view {
 public:
     /// Looks at `files` (the player's game directory, with any data mods over it), which must outlive the host.
     static core::result<std::unique_ptr<game_host>> open(const vfs::vfs& files);
@@ -36,10 +38,11 @@ public:
     game_host(const game_host&) = delete;
     game_host& operator=(const game_host&) = delete;
 
-    const vfs::vfs& files() const { return files_; }
+    const vfs::vfs& files() const override { return files_; }
+    ext::registry& hooks() override { return services_; }
     const import::detection& detected() const { return detected_; }
     ext::registry& services() { return services_; }
-    ext::event_bus& events() { return events_; }
+    ext::event_bus& events() override { return events_; }
     /// Runs the common module and then the detected game's, out of `table`, then the player's mods. Draws no random
     /// number.
     core::result<void> load_modules(std::span<const builtin_module> table, const ext::player_mods& mods = {});
@@ -60,15 +63,21 @@ public:
     const hooks::game_data& data() const { return data_; }
     /// The game's one stream of random numbers: whoever loads a game gives it this handle.
     core::shared_rng& random() { return random_; }
+    core::shared_rng random() const override { return random_; }
 
     /// Keeps the loaded game for as long as the host lives, with the campaign it runs on (null: it has none).
     template <class Game> Game* keep(std::unique_ptr<Game> game, common::campaign* campaign) {
         Game* const kept = game.get();
         game_ = std::shared_ptr<Game>(std::move(game));
+        kept_type_ = typeid(Game);
         campaign_ = campaign;
         return kept;
     }
     common::campaign* campaign() const { return campaign_; }
+    /// The game kept, if it is of this class.
+    template <class Game> Game* kept() const {
+        return kept_type_ == typeid(Game) ? static_cast<Game*>(game_.get()) : nullptr;
+    }
 
 private:
     game_host(const vfs::vfs& files, import::detection detected) : files_(files), detected_(std::move(detected)) {}
@@ -89,6 +98,7 @@ private:
     core::shared_rng random_;
     std::shared_ptr<void> game_; ///< last: what it holds may use everything above
     common::campaign* campaign_ = nullptr;
+    std::type_index kept_type_ = typeid(void);
 };
 
 } // namespace starspeed::games::host
