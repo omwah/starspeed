@@ -1,6 +1,7 @@
-#include "games/common/preferences.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/preferences.h"
 #include "games/common/ui/quit_prompt.h"
+#include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
 
@@ -93,7 +94,7 @@ std::optional<content::palette> campaign::fleet_palette(std::string_view stem) c
 }
 
 std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species, int level) const {
-    if (species == 1) {
+    if (species == player_species) {
         if (!ship_assets_)
             return std::nullopt;
         return screens::ship_view_screen::fleet{ship_assets_->models, ship_assets_->palette};
@@ -204,7 +205,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     };
     a.pod_refusal = [this] {
         for (const auto e : world_.view<star_system_info>())
-            if (world_.get<star_system_info>(e).species == 1)
+            if (world_.get<star_system_info>(e).species == player_species)
                 return std::string();
         return pod_home_text_;
     };
@@ -274,7 +275,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // the chart's information page. One with a species is met (its page).
         a.probe_chart = [this, system]() -> std::unique_ptr<ui::screen> {
             auto& info = world_.get<star_system_info>(system);
-            if (info.species == 1 || (info.species != 0 && info.trailer[3] == 0))
+            if (info.species == player_species ||
+                (info.species != no_species && info.trailer[3] == 0))
                 return nullptr; // (nothing answers at the ship's own home)
             info.trailer[2] = 1; // (surveyed)
             auto chart = make_chart();
@@ -288,7 +290,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         // hostilities with the system's defenders.
         a.probe_system = [this, system]() -> std::unique_ptr<ui::screen> {
             auto& info = world_.get<star_system_info>(system);
-            if (info.species < 2)
+            if (!is_alien(info.species))
                 return nullptr;
             const int species = info.species, level = fleet_level(info); // (as on arrival, before the contact is noted)
             // The contact is noted on the system.
@@ -371,7 +373,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         over(false);
     };
     if (const auto at = static_cast<std::size_t>(species - 2) * a.salvage.size();
-        species >= 2 && at + a.salvage.size() <= salvage_table_.size())
+        is_alien(species) && at + a.salvage.size() <= salvage_table_.size())
         std::copy_n(salvage_table_.begin() + static_cast<std::ptrdiff_t>(at), a.salvage.size(),
                     a.salvage.begin());
     auto cockpit = std::make_unique<screens::combat_screen>(std::move(a), rng_);
@@ -387,12 +389,12 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
-    if (system != entt::null && fight_takes_system(level, species)) {
+    if (system != entt::null && fight_takes_system(level, takes_no_system(species))) {
         auto seen = view();
         if (!world_event_service().spares_base(seen, species, system))
             take_system(system, species);
     }
-    if (species > 1 && !opening)
+    if (is_alien(species) && !opening)
         take_stock_after_fight(species, level);
     if (base && system != entt::null) {
         auto seen = view();
@@ -400,12 +402,18 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
     }
 }
 
+bool campaign::takes_no_system(int species) const {
+    const auto* traits = data().traits(species);
+    return traits && traits->takes_no_system;
+}
+
 void campaign::take_stock_after_fight(int species, int level) {
     bool mend = false;
     for (const auto entity : world_.view<variables>()) {
         auto& vars = world_.get<variables>(entity).values;
         species_bytes bytes(vars, profile_.event_driven_species);
-        const bool counts = species != 11; // (the Balathide's fight is no base's, and nothing but its count follows it)
+        // (A fight that takes no system is no base's, and nothing but its count follows it.)
+        const bool counts = !takes_no_system(species);
         count_fight(bytes, species, level, counts);
         if (current_cluster_ == 1) { // (the first cluster's species take stock)
             auto seen = view();
@@ -458,6 +466,15 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     p.species_list = viewer_species_;
     p.pitch = viewer_pitch_;
     p.closing_sound = !profile_.silent_viewer_end;
+    for (const auto& s : data().species_list) { // (a species' place is the one before its number)
+        const auto place = static_cast<std::size_t>(s.number - player_species);
+        if (s.number < player_species)
+            continue;
+        if (p.looks.size() <= place)
+            p.looks.resize(place + 1);
+        const auto& shown = s.presentation;
+        p.looks[place] = {shown.viewer_pitch, shown.viewer_lights, shown.viewer_model_lights};
+    }
     p.load = [this](std::size_t at) {
         auto fleet = load_fleet(static_cast<int>(at) + 1, 0);
         if (fleet && at > 0) {

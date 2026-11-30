@@ -216,11 +216,23 @@ TEST(lightspeed_slice, plays_from_the_title_screen_to_a_saved_conversation) {
         EXPECT_NE(ships->showing().model, first);
         // Through the first seven species, after the last of which it ends by itself.
         std::set<std::size_t> shown;
+        std::map<std::size_t, int>
+            lit; // the parts that show, a bit each, by place (first ship seen)
         for (int i = 0; i < 40 && dynamic_cast<games::screens::ship_view_screen*>(session.screens().top()); ++i) {
             shown.insert(ships->species());
+            const auto pose = ships->posed();
+            int bits = 0;
+            for (int bit = 0; bit < 8; ++bit)
+                bits |= pose.animation[static_cast<std::size_t>(1 + bit)] << bit;
+            lit.try_emplace(ships->species(), bits);
             session.tap("key:return");
         }
         EXPECT_EQ(shown, (std::set<std::size_t>{0, 1, 2, 3, 4, 5, 6}));
+        // Which parts are lit is fixed for the first alien, the third and the fifth.
+        EXPECT_TRUE(lit[1] == 3 || lit[1] == 0x3F) << lit[1];
+        EXPECT_EQ(lit[2], 0xFF);
+        EXPECT_EQ(lit[3], 1);
+        EXPECT_EQ(lit[5], 0);
     }
     EXPECT_EQ(session.screens().size(), 3u);
     session.tap("key:escape");

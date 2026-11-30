@@ -4,6 +4,7 @@
 #include "games/common/combat/combat.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/combat/fight_traits.h"
+#include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <array>
@@ -63,7 +64,8 @@ struct environment {
     const space3d::trig* trig = nullptr;
     const hit_boxes* boxes = nullptr;
     core::rng* rng = nullptr;
-    int species = 2;        ///< the enemy species (numbered from 2; the player's people are 1)
+    int species =
+        first_alien_species; ///< the enemy species (numbered from 2; the player's people are 1)
     int frame_ticks = 4; ///< the ticks of a frame as the AI counts them
     int move_ticks = 4;  ///< ticks that passed since the last frame (movement is scaled by it)
     const weapon_stats* weapons = nullptr;

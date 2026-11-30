@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/campaign/ending_text.h"
+#include "games/common/world/species_ids.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
 
 #include <array>
@@ -14,7 +15,7 @@ using namespace common;
 /// the 29 species live in the cluster.
 struct hyperspeed_ending_state {
     hyperspeed_expedition expedition;
-    std::array<bool, 29> in_cluster{};
+    std::array<bool, second_game_aliens> in_cluster{};
 };
 
 /// How the outcome reads: 0 a foothold, 1 a safe haven, 2 supremacy (cut from the rating).

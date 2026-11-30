@@ -306,11 +306,18 @@ public:
         content::palette palette;
         std::optional<flight::palette_blink> blink{}; ///< the cockpit's changing colours, for ships drawn in them
     };
+    /// How one species' ships are shown.
+    struct ship_look {
+        int pitch = 0;                   ///< how far its ships are tipped
+        int lights = 0xFF;               ///< which of a ship's lit parts show, a bit each
+        std::map<int, int> model_lights; ///< ... for these models
+    };
     struct parade {
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
         std::vector<std::vector<shot>> species_list; ///< by species, the player's people first
+        std::vector<ship_look> looks;         ///< by the same places (none: every part lit, level)
         std::vector<std::size_t> only;        ///< the places of `species` to show (empty: as the original chooses)
         std::uint16_t pitch = 0;              ///< how far the eye looks down on them
         bool closing_sound = true;            ///< whether a sound ends it
@@ -336,7 +343,8 @@ public:
     std::uint16_t spin() const { return shown_spin_; }
 
 private:
-    static constexpr int usual_species = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4, frame_rate = 15;
+    static constexpr int usual_places = 7, first_distance = 2000, speed = 100, ticks_per_frame = 4,
+                         frame_rate = 15;
     /// Takes up the first species from `species_` on that has ships to show.
     bool muster();
     void frame();

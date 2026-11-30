@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/campaign/rating_weights.h"
+#include "games/common/world/species_ids.h"
 
 #include <array>
 #include <cstdint>
@@ -19,14 +20,14 @@ struct ending_state {
     /// The score (what has been added in, and what is still waiting to be).
     std::int32_t score = 0;
     /// A species whose systems have all been taken (none of its systems has a clear contact flag).
-    std::array<bool, 17> destroyed{};
+    std::array<bool, first_game_aliens> destroyed{};
     /// A species the player signed a treaty with.
-    std::array<bool, 17> signed_treaty{};
+    std::array<bool, first_game_aliens> signed_treaty{};
     /// A species that lives in this cluster.
-    std::array<bool, 17> in_cluster{};
+    std::array<bool, first_game_aliens> in_cluster{};
     /// What a species' loss and a treaty with it are worth in this cluster (`rating_weights_of`,
     /// species_ratings.h).
-    std::array<rating_weights, 17> weights{};
+    std::array<rating_weights, first_game_aliens> weights{};
 };
 
 /// How the expedition went, as the ending tells it.

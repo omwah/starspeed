@@ -1,7 +1,9 @@
-#include <algorithm>
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/home_refit.h"
 #include "games/common/campaign/world_vars.h"
+#include "games/common/world/species_ids.h"
+
+#include <algorithm>
 
 namespace starspeed::games::common {
 
@@ -68,8 +70,8 @@ void campaign::pick_named_species(std::map<std::string, std::int64_t>& vars) {
             continue;
         const int species = s.species;
         named = species;
-        if (species == 9 || species == 0x10 || species == 0xd || species == 3 || species == 0x12 || species == 0xb ||
-            species == 1 || species == 0)
+        if (species == 9 || species == 0x10 || species == 0xd || species == 3 || species == 0x12 ||
+            species == 0xb || species == player_species || species == 0)
             named = -1;
     } while (named == -1);
     species_bytes(vars).set(world_var::named_species, named - 2);
@@ -111,7 +113,8 @@ void campaign::second_cluster_events() {
             for (int tries = 1; tries < 0x14; ++tries) {
                 int pick = random() % count;
                 const auto& s = system(pick);
-                if (s.species == 9 || s.species == 13 || s.species == 11 || s.species == 1 || s.trailer[5] == 2)
+                if (s.species == 9 || s.species == 13 || s.species == 11 ||
+                    s.species == player_species || s.trailer[5] == 2)
                     pick = -1;
                 if (pick == 0x2f)
                     pick = -1;
@@ -279,7 +282,7 @@ bool campaign::bring_pod_home() {
     const auto player = ensure_player(world_);
     entt::entity home = entt::null;
     for (const auto e : world_.view<star_system_info>())
-        if (world_.get<star_system_info>(e).species == 1)
+        if (world_.get<star_system_info>(e).species == player_species)
             home = e;
     if (home == entt::null)
         return false;

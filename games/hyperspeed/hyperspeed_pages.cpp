@@ -3,6 +3,7 @@
 #include "games/common/campaign/ending_report.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/species_ratings.h"
+#include "games/common/world/species_ids.h"
 #include "games/common/world/world_fields.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
 
@@ -14,8 +15,8 @@ hyperspeed_ending_state ending_state_of_world(const campaign& g) {
     hyperspeed_ending_state out;
     auto& e = out.expedition;
     e.cluster = g.current_cluster();
-    e.weights = rating_weights_of<29>(g.data().species_list, e.cluster);
-    std::array<int, 29> systems_left{};
+    e.weights = rating_weights_of<second_game_aliens>(g.data().species_list, e.cluster);
+    std::array<int, second_game_aliens> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
         if (g.data().traits(info.species) &&
@@ -70,8 +71,8 @@ std::unique_ptr<ui::screen> status_page_for(campaign& g) {
     // trajans among what is carried, and the performance set against the cluster's own best.
     hyperspeed_expedition e;
     e.cluster = g.current_cluster();
-    e.weights = rating_weights_of<29>(g.data().species_list, e.cluster);
-    std::array<int, 29> systems_left{};
+    e.weights = rating_weights_of<second_game_aliens>(g.data().species_list, e.cluster);
+    std::array<int, second_game_aliens> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
         if (g.data().traits(info.species) &&

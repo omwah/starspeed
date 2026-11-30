@@ -116,7 +116,23 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
             shown.translator_shows_standing = true_or_false(field, key);
         else if (key == "talk_tune")
             shown.talk_tune = whole(field, key, 0, 255);
-        else if (key == "viewer_models") {
+        else if (key == "viewer_pitch")
+            shown.viewer_pitch = whole(field, key, 0, 0xFFFF);
+        else if (key == "viewer_lights")
+            shown.viewer_lights = whole(field, key, 0, 0xFF);
+        else if (key == "viewer_model_lights") {
+            if (!field.is_object())
+                throw std::runtime_error("\"" + key + "\" must be an object");
+            shown.viewer_model_lights.clear();
+            for (const auto& [model, lights] : field.items()) {
+                int at = -1;
+                const auto end = model.data() + model.size();
+                const auto read = std::from_chars(model.data(), end, at);
+                if (read.ec != std::errc() || read.ptr != end || at < 0 || at > 0xFF)
+                    throw std::runtime_error("\"" + key + "\" has no model '" + model + "'");
+                shown.viewer_model_lights[at] = whole(lights, key, 0, 0xFF);
+            }
+        } else if (key == "viewer_models") {
             if (!field.is_array())
                 throw std::runtime_error("\"" + key + "\" must be a list of model numbers");
             shown.viewer_models.clear();
@@ -204,6 +220,8 @@ void read_species(const json& entry, hooks::species_traits& s) {
             }
         } else if (key == "flagless_in_clusters")
             s.flagless_in_clusters = value.get<std::set<int>>();
+        else if (key == "takes_no_system")
+            s.takes_no_system = true_or_false(value, key);
         else if (key == "stock")
             s.stock = name_or_none(value, key);
         else
@@ -437,10 +455,11 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!data.traits(number))
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
-                         "fought_unseen", "fading_ships_hold_target", "hits", "presentation",
-                         "revised_ai", "starting_record", "flagless_in_clusters", "contact_count",
-                         "talk_insert", "aftermath", "spared_base", "stock", "rating"});
+            only(entry,
+                 {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
+                  "fought_unseen", "fading_ships_hold_target", "hits", "presentation", "revised_ai",
+                  "starting_record", "flagless_in_clusters", "contact_count", "talk_insert",
+                  "aftermath", "spared_base", "stock", "rating", "takes_no_system"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);

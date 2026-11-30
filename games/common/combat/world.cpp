@@ -1,5 +1,7 @@
 #include "games/common/combat/world.h"
 
+#include "games/common/world/species_ids.h"
+
 #include <algorithm>
 
 namespace starspeed::games::combat {
@@ -329,7 +331,7 @@ void world::retarget_nearest(int index, std::int16_t gap) {
 }
 
 void world::approach_step() {
-    if (env_.species <= 1 || !approach.target_chosen)
+    if (!is_alien(env_.species) || !approach.target_chosen)
         return;
     if (phase == 0 && !over) {
         if (!approach.power)
@@ -362,7 +364,7 @@ bool world::weapon_chosen(int weapon) {
     const auto rules = approach_answer;
     // (A species may take a shot as the start of it whether or not one of its ships is picked out.)
     const bool at_them = approach.target_chosen || rules.shot_counts_unseen;
-    if (env_.species > 1 && at_them && phase < 2 && weapon < 4 && !over) {
+    if (is_alien(env_.species) && at_them && phase < 2 && weapon < 4 && !over) {
         if (approach.treaty) {
             emit(event::kind::message, static_cast<int>(message::treaty));
             return false;

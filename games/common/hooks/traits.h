@@ -34,6 +34,9 @@ struct presentation_traits {
     /// For a species the ship viewer's own data lists no ships of: which of its models are its
     /// ships.
     std::vector<int> viewer_models;
+    int viewer_pitch = 0;     ///< how far the viewer tips its ships
+    int viewer_lights = 0xFF; ///< which of its ships' lit parts the viewer shows, a bit each
+    std::map<int, int> viewer_model_lights; ///< ... for these models
     bool centred_translator = false;
     bool translator_shows_standing =
         false; ///< (the first two clusters) the translator is coloured by the standing

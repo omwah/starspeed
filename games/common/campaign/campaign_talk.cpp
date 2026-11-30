@@ -1,7 +1,8 @@
-#include "games/common/campaign/ship_mirror.h"
-#include "games/common/dialog/colony.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/ship_mirror.h"
 #include "games/common/campaign/world_vars.h"
+#include "games/common/dialog/colony.h"
+#include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
 
@@ -703,7 +704,7 @@ void campaign::found_didin_colony() {
 void campaign::give_components(int species, int count) {
     constexpr std::size_t kinds = 8; // a species' row of the salvage table
     const auto at = static_cast<std::size_t>(species - 2) * kinds;
-    if (species < 2 || at + kinds > salvage_table_.size())
+    if (!is_alien(species) || at + kinds > salvage_table_.size())
         return;
     hold_into_spares();
     for (int i = 0; i < count; ++i)

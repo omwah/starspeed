@@ -1,4 +1,6 @@
 #pragma once
+#include "games/common/world/species_ids.h"
+
 #include <cstdint>
 #include <functional>
 
@@ -9,9 +11,9 @@ namespace starspeed::games::hooks {
 /// A species' number: 0 no species, 1 the player's people, 2 and up an alien. (The original's records and saved
 /// games are laid out by these numbers.)
 using species_number = int;
-inline constexpr species_number no_species = 0;
-inline constexpr species_number player_species = 1;
-constexpr bool is_alien(species_number species) { return species >= 2; }
+using games::is_alien;
+using games::no_species;
+using games::player_species;
 
 /// A star system by its place in its cluster's file.
 struct system_index {

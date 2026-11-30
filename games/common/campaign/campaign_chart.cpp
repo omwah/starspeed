@@ -1,7 +1,12 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/species_ratings.h"
+#include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
+
+namespace {
+constexpr int no_meeting = -1; // (nobody is met on the way)
+} // namespace
 
 namespace {
 constexpr int trap_harm = 10;           // what a tampered drive does to the ship
@@ -15,17 +20,17 @@ ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
     state.cluster = current_cluster_;
-    state.weights = rating_weights_of<17>(data().species_list, current_cluster_);
+    state.weights = rating_weights_of<first_game_aliens>(data().species_list, current_cluster_);
     // A species is gone when none of its systems is still standing (the original's flag for a
     // system taken is the trailer's fourth byte).
-    std::array<int, 17> systems_left{};
+    std::array<int, first_game_aliens> systems_left{};
     for (const auto e : world_.view<star_system_info>()) {
         const auto& info = world_.get<star_system_info>(e);
         if (data().traits(info.species) && static_cast<std::size_t>(info.species - 2) < systems_left.size() &&
             info.trailer[3] == 0)
             ++systems_left[static_cast<std::size_t>(info.species - 2)];
     }
-    std::array<bool, 17> treaty{};
+    std::array<bool, first_game_aliens> treaty{};
     for (const auto e : world_.view<variables>()) {
         const auto& vars = world_.get<variables>(e);
         state.score = static_cast<std::int32_t>(vars.get("score.total"));
@@ -657,9 +662,11 @@ int campaign::species_in_sight(entt::entity system) const {
 std::string campaign::arrival_words(entt::entity system) const {
     const auto& info = world_.get<star_system_info>(system);
     const int species = species_in_sight(system);
-    bool known = species == 1 || (species == 0 && info.trailer[2] != 0); // (an empty system once surveyed)
+    bool known = species == player_species ||
+                 (species == no_species && info.trailer[2] != 0); // (an empty system once surveyed)
     for (const auto p : world_.view<variables>())
-        known = known || (species >= 2 && world_.get<variables>(p).get(species_field(species, met_field)) != 0);
+        known = known || (is_alien(species) &&
+                          world_.get<variables>(p).get(species_field(species, met_field)) != 0);
     return known ? travel_words(entering_words) + info.name : travel_words(entering_unknown_words);
 }
 
@@ -789,16 +796,16 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
                 there.species < species_symbols_.size())
                 there.header_fields[2] = species_symbols_[there.species];
             publish(hooks::system_reached{{target.index}});
-            if (target.species == 1)
+            if (target.species == player_species)
                 visit_home();
             if (colony_ship_waits(journey_.to))
                 if (auto last = make_ending())
                     return last;
-            if (target.species != 1)
+            if (target.species != player_species)
                 world_.get<star_system_info>(journey_.to).trailer[1] = 1; // (visited)
             // Near the system, in the cockpit: the probe reads it. At the home base the ship first
             // docks (the original's arrival movie), and leaves the bay into the cockpit.
-            if (target.species == 1)
+            if (target.species == player_species)
                 if (auto arrival = make_arrival(journey_.to))
                     return arrival;
             // A system with a species in sight shows its base and ships (the approach: the enemy warns the ship
@@ -809,7 +816,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             if (seen >= 2)
                 if (auto near = make_combat(seen, fleet_level(target), true, journey_.to))
                     return out_of_drive(stays_after_win(std::move(near)));
-            if (target.species != 1)
+            if (target.species != player_species)
                 if (auto cockpit = make_cockpit(journey_.to))
                     return out_of_drive(std::move(cockpit));
             greeting_.clear();
@@ -844,7 +851,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         w.signed_treaty = [this](int species) { return treaty_with(species); };
         w.forced = &forced_meeting_;
         const auto met = travel_service().roll_encounter(w);
-        if (met.species == -1)
+        if (met.species == no_meeting)
             continue;
         if (!publish(hooks::before_encounter{met.species, met.level}))
             continue; // (called off: the leg is quiet)

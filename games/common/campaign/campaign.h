@@ -341,6 +341,7 @@ private:
     std::set<std::string> unknown_actions_; ///< actions no layer knew, each told of once
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
+    bool takes_no_system(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;

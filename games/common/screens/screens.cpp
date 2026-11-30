@@ -1,9 +1,10 @@
-#include "games/common/ui/quit_prompt.h"
 #include "games/common/screens/screens.h"
 
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade_components.h"
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/world/components.h"
+#include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <cmath>
@@ -50,9 +51,9 @@ const char* kind_label(std::uint8_t kind) {
 } // namespace
 
 std::string species_name(const content::string_table& strings, int species) {
-    if (species == 0)
+    if (species == no_species)
         return "NONE";
-    if (species == 1)
+    if (species == player_species)
         return "HUMAN";
     if (const auto* s = strings.find("species.name." + std::to_string(species - 2)))
         return *s;
@@ -906,7 +907,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         begun_ = true;
         count_ = ctx.input.down("flight.stick_roll") || !parade_.only.empty()
                      ? parade_.species_list.size()
-                                                     : std::min<std::size_t>(usual_species, parade_.species_list.size());
+                     : std::min<std::size_t>(usual_places, parade_.species_list.size());
         ctx.play(2);
         if (!muster())
             return leave();
@@ -944,15 +945,17 @@ ship_view_screen::pose ship_view_screen::posed() const {
     pose p;
     p.model = showing().model;
     p.heading = shown_spin_;
-    p.pitch = species_ == 10 ? 0x2000 : 0; // (one species' ships are tipped up)
+    const auto look = species_ < parade_.looks.size() ? parade_.looks[species_] : ship_look{};
+    p.pitch = static_cast<std::uint16_t>(look.pitch);
     const auto away = [&](int angle) {
         return static_cast<std::int16_t>(-flight::flight_math::mul(
             static_cast<std::int16_t>(shown_distance_), parade_.math->sin(static_cast<std::uint16_t>(angle))));
     };
     p.y = away(parade_.pitch);
     p.z = away(0x4000 - parade_.pitch);
-    // Which of a ship's lit parts show is fixed for each of the first species.
-    const int lit = species_ == 1 ? (p.model == 3 ? 0x3F : 3) : species_ == 3 ? 1 : species_ == 5 ? 0 : 0xFF;
+    // Which of a ship's lit parts show is fixed for some species.
+    const auto by_model = look.model_lights.find(p.model);
+    const int lit = by_model != look.model_lights.end() ? by_model->second : look.lights;
     for (int bit = 0; bit < 8; ++bit)
         p.animation[static_cast<std::size_t>(1 + bit)] = static_cast<std::int16_t>((lit >> bit) & 1);
     return p;

@@ -1,6 +1,7 @@
 #include "games/common/screens/chart_screen.h"
 
 #include "games/common/world/components.h"
+#include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <cmath>
@@ -314,11 +315,12 @@ std::string starmap_screen::name_of_selected() const {
     // been met or the system found out.
     const bool visited = s.trailer[1] != 0, found = s.trailer[2] != 0;
     bool met = false;
-    if (state_ && s.species >= 2) {
+    if (state_ && is_alien(s.species)) {
         const auto st = state_();
         met = st.species_met && st.species_met(s.species);
     }
-    const bool unknown = s.species < 2 ? (!visited || !found) : (!visited || (!met && !found));
+    const bool unknown =
+        !is_alien(s.species) ? (!visited || !found) : (!visited || (!met && !found));
     return unknown && assets_ ? assets_->unknown_system : s.name;
 }
 
@@ -459,7 +461,7 @@ void starmap_screen::draw_information(screen_context& ctx) {
     if (body_ == 0 || !row) {
         picture(2);
         say(0x78, 0x32, word(9));
-        say(200, 0x32, s.species == 1 ? s.name : name(s.trailer[0]));
+        say(200, 0x32, s.species == player_species ? s.name : name(s.trailer[0]));
         const bool no_base = (s.trailer[5] == 0xFF || s.trailer[1] == 0) && (!row || (*row)[34] == 0xFF);
         say(0x78, 0x3C, word(no_base ? 11 : 10));
         return;

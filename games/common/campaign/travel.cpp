@@ -1,11 +1,17 @@
-#include <algorithm>
 #include "games/common/campaign/travel.h"
 
+#include "games/common/flight/flight_math.h"
+#include "games/common/world/species_ids.h"
+
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include "games/common/flight/flight_math.h"
 
 namespace starspeed::games::common {
+
+namespace {
+constexpr int nobody = -1; // (no one is met)
+} // namespace
 
 int system_distance(int dx, int dy, int dz) {
     const std::uint32_t sum = static_cast<std::uint32_t>(dx * dx) + static_cast<std::uint32_t>(dy * dy) +
@@ -58,7 +64,7 @@ int near_species(const encounter_world& w, int radius) {
         const std::uint16_t yz = fm::distance(dy, dz);
         const auto d = static_cast<std::int16_t>(
             fm::distance(static_cast<std::int16_t>(s.x - w.position[0]), static_cast<std::int16_t>(yz)));
-        if (d <= best && s.species > 1) {
+        if (d <= best && is_alien(s.species)) {
             best = d;
             found = s.species;
         }
@@ -89,12 +95,12 @@ encounter roll_encounter(const encounter_world& w) {
             species = r.species;
     if (pick >= table.near_from) {
         species = near_species(w, table.near_radius);
-        if (species != -1)
+        if (species != nobody)
             out.level = 2;
     }
-    if (species != -1 && (!w.lives(species) || w.signed_treaty(species)))
+    if (species != nobody && (!w.lives(species) || w.signed_treaty(species)))
         species = -1;
-    if (species != -1 && w.never_met && w.never_met(species))
+    if (species != nobody && w.never_met && w.never_met(species))
         species = -1;
     out.species = species;
     return out;

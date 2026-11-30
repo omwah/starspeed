@@ -3,13 +3,17 @@
 // `row.3.0`. The layout is `world_fields.json`. A record is 29 bytes (species 2 and up, one after the
 // other); the rows of 23 counters follow the last record, and a position may run on from a record into
 // the next ones, as the original's arithmetic does.
+#include "games/common/world/species_ids.h"
+
 #include <string>
 
 namespace starspeed::games::common {
 
 inline constexpr unsigned record_size = 29, row_size = 23;
 inline constexpr unsigned rows_start = 29 * record_size; ///< the position of the first row's first counter
-inline constexpr int last_record_species = 30; ///< the last species with a record (the rows begin where more would)
+inline constexpr int last_record_species =
+    first_alien_species + static_cast<int>(second_game_aliens) -
+    1; ///< the last species with a record (the rows begin where more would)
 
 /// The position of byte `offset` of species `species`'s record, counted from the first record's start.
 inline constexpr unsigned record_position(int species, unsigned offset) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "games/common/campaign/rating_weights.h"
+#include "games/common/world/species_ids.h"
 
 #include <array>
 #include <cstdint>
@@ -15,12 +16,13 @@ struct hyperspeed_expedition {
     std::array<std::int16_t, 4> resources{}; ///< radioactives, water, organics, metal in the hold
     int colony = 0;                          ///< colonies started
     std::int32_t score = 0;                  ///< the score, with what is waiting to be added
-    std::array<bool, 29> destroyed{};        ///< none of the species' systems is left standing
-    std::array<bool, 29> treaty{};           ///< a treaty is signed with the species
+    std::array<bool, second_game_aliens>
+        destroyed{}; ///< none of the species' systems is left standing
+    std::array<bool, second_game_aliens> treaty{}; ///< a treaty is signed with the species
     /// The third cluster's five prizes (the bytes of one species' record that the player earns).
     std::array<bool, 5> prizes{};
     /// What a species' loss and a treaty with it are worth in this cluster.
-    std::array<common::rating_weights, 29> weights{};
+    std::array<common::rating_weights, second_game_aliens> weights{};
 };
 
 /// The rating (the original's, before it is set against the cluster's best).

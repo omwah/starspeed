@@ -159,6 +159,9 @@ with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begin
 (the species of the development title's fights). In `species.json`, a species' `presentation.viewer_models` lists its
 ships' models for the ship viewer where the game's data has none.
 
+`takes_no_system` (in `species.json`) marks a species whose beaten base takes no system. In `presentation`,
+`viewer_pitch`, `viewer_lights` and `viewer_model_lights` (by model number) say how the ship viewer shows its ships.
+
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
 

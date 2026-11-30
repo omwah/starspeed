@@ -1,11 +1,12 @@
-#include "games/common/preferences.h"
-#include "games/common/controls/catalog.h"
-#include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/game_internal.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/old_names.h"
+#include "games/common/preferences.h"
+#include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
 
@@ -584,7 +585,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say where each
         // species' list starts (counted from where the lowest is), then the angle.
         const auto& bytes = (*list)[0];
-        constexpr std::size_t species_count = 18, table = 2 * species_count + 2;
+        constexpr std::size_t species_count = first_game_aliens + 1, table = 2 * species_count + 2;
         const auto word = [&](std::size_t at) {
             return at + 1 < bytes.size() ? static_cast<std::uint16_t>(bytes[at] | bytes[at + 1] << 8)
                                          : std::uint16_t{0xFFFF};
