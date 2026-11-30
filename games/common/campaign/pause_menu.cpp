@@ -44,7 +44,7 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
         }
     if (preferences_)
         add("Settings", [this](screens::cockpit_menu_screen&) {
-            auto page = make_settings_menu();
+            auto page = settings_page();
             return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
         });
     if (!practice)
@@ -52,7 +52,7 @@ std::unique_ptr<ui::screen> campaign::make_pause_menu(
             return ui::screen_action::push(std::make_unique<ui::confirm_prompt>(
                 "RETURN TO THE MAIN MENU?  Y/N", "ANYTHING NOT SAVED IS LOST", [this] {
                     forget_game();
-                    return ui::screen_action::restart(title_ ? title_() : make_title_screen());
+                    return ui::screen_action::restart(title_page());
                 }));
         });
     add("Quit game", [](screens::cockpit_menu_screen&) { return ui::ask_to_quit(); });

@@ -243,8 +243,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.airplane_control = airplane_control_;
     a.make_controls = flight_controls_;
     a.controls_now = [this] { return std::pair{controls_serial_, flight_controls_}; };
-    a.on_pause = [this](std::shared_ptr<screens::combat_screen::assets::pause_request> asked, bool practice,
-                        bool no_save) { return make_pause_menu(std::move(asked), practice, no_save); };
+    a.on_pause = [this](std::shared_ptr<screens::combat_screen::assets::pause_request> asked,
+                        bool practice,
+                        bool no_save) { return pause_page(std::move(asked), practice, no_save); };
     a.detail = detail_;
     if (preferences_)
         a.on_toggle = [this] {
@@ -263,7 +264,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         });
     };
     a.on_file_dialog = [this](bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
-        return make_file_dialog(saving, std::move(sink));
+        return file_dialog_page(saving, std::move(sink));
     };
     a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
     a.probe_launched = probe_launched_text_;
@@ -582,7 +583,7 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
             case 1: return (*self)->leave_for(ui::screen_action::push(begin_new_game_from(**self, 2)));
             case 2: {
                 auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
-                auto dialog = make_file_dialog(false, sink);
+                auto dialog = file_dialog_page(false, sink);
                 if (!dialog)
                     return ui::screen_action::none();
                 (*self)->leave_for_what_comes(std::move(sink));
@@ -611,7 +612,7 @@ void campaign::add_port_lines(screens::cockpit_menu_screen& menu) {
     if (!has_port_menus())
         return;
     menu.add_line({"Settings", true}, [this] {
-        auto page = make_settings_menu();
+        auto page = settings_page();
         return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
     });
     menu.add_line({"Quit game", true}, [] { return ui::ask_to_quit(); });

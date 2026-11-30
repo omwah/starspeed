@@ -3,6 +3,7 @@
 #include "games/common/campaign/ending_report.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/talk_actions.h"
+#include "games/common/screens/screens.h"
 #include "games/common/ui/screen.h"
 
 #include <cstdint>
@@ -41,6 +42,13 @@ public:
     ending_outcome original_ending_outcome();
     std::unique_ptr<ui::screen> original_status_page();
     std::unique_ptr<ui::screen> original_ending(const ending_outcome& outcome);
+    std::unique_ptr<ui::screen> original_title();
+    std::unique_ptr<ui::screen>
+    original_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> answer,
+                        bool practice, bool no_save);
+    std::unique_ptr<ui::screen> original_settings();
+    std::unique_ptr<ui::screen>
+    original_file_dialog(bool saving, std::shared_ptr<std::unique_ptr<ui::screen>> sink);
     /// The campaign itself, for a game's pages, which draw on more of it than the view shows.
     campaign& game() { return game_; }
     /// The campaign's own events, for the services of the world's events.

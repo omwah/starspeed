@@ -9,6 +9,7 @@
 #include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/world/components.h"
 
@@ -208,6 +209,28 @@ public:
         return campaign ? campaign->original_ending(outcome) : nullptr;
     }
 };
+class original_port_pages final : public hooks::port_pages {
+public:
+    std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_title() : nullptr;
+    }
+    std::unique_ptr<ui::screen> pause_menu(hooks::campaign_view& view, pause_answer answer,
+                                           bool practice, bool no_save) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_pause_menu(std::move(answer), practice, no_save)
+                        : nullptr;
+    }
+    std::unique_ptr<ui::screen> settings(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_settings() : nullptr;
+    }
+    std::unique_ptr<ui::screen> file_dialog(hooks::campaign_view& view, bool saving,
+                                            screen_sink sink) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_file_dialog(saving, std::move(sink)) : nullptr;
+    }
+};
 } // namespace
 
 void add_first_game_stock_rules(hooks::species_handlers& handlers) {
@@ -242,6 +265,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::game_pages>(std::make_unique<original_game_pages>());
+    context.provide<hooks::port_pages>(std::make_unique<original_port_pages>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());

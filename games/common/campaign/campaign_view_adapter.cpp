@@ -8,6 +8,26 @@ ending_outcome campaign_view_adapter::original_ending_outcome() {
     return outcome_of(game_.ending_state_of_world(), static_cast<int>(game_.ticks_));
 }
 
+std::unique_ptr<ui::screen> campaign_view_adapter::original_title() {
+    return game_.original_title();
+}
+
+std::unique_ptr<ui::screen> campaign_view_adapter::original_pause_menu(
+    std::shared_ptr<screens::combat_screen::assets::pause_request> answer, bool practice,
+    bool no_save) {
+    return game_.make_pause_menu(std::move(answer), practice, no_save);
+}
+
+std::unique_ptr<ui::screen> campaign_view_adapter::original_settings() {
+    return game_.make_settings_menu();
+}
+
+std::unique_ptr<ui::screen>
+campaign_view_adapter::original_file_dialog(bool saving,
+                                            std::shared_ptr<std::unique_ptr<ui::screen>> sink) {
+    return game_.make_file_dialog(saving, std::move(sink));
+}
+
 std::unique_ptr<ui::screen> campaign_view_adapter::original_status_page() {
     return game_.original_status_page();
 }

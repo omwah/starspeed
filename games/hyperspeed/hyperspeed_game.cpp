@@ -532,7 +532,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
                     return ui::screen_action::push(std::move(view));
             if (i == 1) {
                 auto sink = std::make_shared<std::unique_ptr<ui::screen>>();
-                if (auto dialog = campaign_->make_file_dialog(false, sink)) {
+                if (auto dialog = campaign_->file_dialog_page(false, sink)) {
                     (*self)->leave_for_what_comes(std::move(sink));
                     return ui::screen_action::push(std::move(dialog));
                 }

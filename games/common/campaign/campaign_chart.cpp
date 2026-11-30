@@ -114,7 +114,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
             if (auto last = formats::parse_pan(*bytes))
                 a.closing_scene = std::make_shared<const formats::pan_file>(std::move(*last));
     a.page = std::move(page);
-    a.title = [this] { return title_ ? title_() : make_title_screen(); };
+    a.title = [this] { return title_page(); };
     a.variant = variant;
     a.first_cue = profile_.ending_cue;
     a.signed_colour_steps = data().rules.signed_ending_colours;
@@ -413,6 +413,28 @@ std::vector<std::string> campaign::status_words() const {
     if (words.size() >= 22 && data().rules.status_words_rotated)
         std::rotate(words.begin() + 17, words.begin() + 19, words.begin() + 22);
     return words;
+}
+
+std::unique_ptr<ui::screen> campaign::title_page() {
+    auto seen = view();
+    return port_pages_service().title(seen);
+}
+
+std::unique_ptr<ui::screen> campaign::pause_page(hooks::port_pages::pause_answer answer,
+                                                 bool practice, bool no_save) {
+    auto seen = view();
+    return port_pages_service().pause_menu(seen, std::move(answer), practice, no_save);
+}
+
+std::unique_ptr<ui::screen> campaign::settings_page() {
+    auto seen = view();
+    return port_pages_service().settings(seen);
+}
+
+std::unique_ptr<ui::screen> campaign::file_dialog_page(bool saving,
+                                                       hooks::port_pages::screen_sink sink) {
+    auto seen = view();
+    return port_pages_service().file_dialog(seen, saving, std::move(sink));
 }
 
 std::unique_ptr<ui::screen> campaign::make_status_page() {

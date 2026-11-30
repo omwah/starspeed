@@ -21,6 +21,7 @@
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/port_pages.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -218,12 +219,15 @@ public:
                                                 bool practice, bool no_save);
     /// Puts "Settings" and "Quit game" below the lines of a first menu, if it has the port's lines.
     void add_port_lines(screens::cockpit_menu_screen& menu);
-    /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
-    /// put there and the dialog closes; without, the dialog is replaced by it.
     /// A new game chosen on `menu`: its first cockpit goes on with the menu's stars.
     std::unique_ptr<ui::screen> begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index);
+    /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
+    /// put there and the dialog closes; without, the dialog is replaced by it.
     std::unique_ptr<ui::screen> make_file_dialog(bool saving,
                                                  std::shared_ptr<std::unique_ptr<ui::screen>> sink = nullptr);
+    /// The save or load dialog as the game's services give it (what menus open).
+    std::unique_ptr<ui::screen> file_dialog_page(bool saving,
+                                                 hooks::port_pages::screen_sink sink = nullptr);
     core::result<std::unique_ptr<ui::screen>> load_game();
     /// Takes a saved game of the original (`*.SAV`): the cluster, where the ship is, its systems,
     /// hold, fuel, missiles and score, the species' records and the prices. Returns the chart screen,
@@ -309,6 +313,17 @@ private:
     template <class Event> bool publish(Event event) const { return !events_ || events_->publish(event); }
     /// A deposit in `system` has been mined.
     void tell_mined(entt::entity system, int type) const;
+    // The port's pages, asked for through their service; the originals of them are the public
+    // `make_*`.
+    std::unique_ptr<ui::screen> title_page();
+    std::unique_ptr<ui::screen> pause_page(hooks::port_pages::pause_answer answer, bool practice,
+                                           bool no_save);
+    std::unique_ptr<ui::screen> settings_page();
+    /// The title the game goes back to: the host's own, or the game's first screen.
+    std::unique_ptr<ui::screen> original_title() { return title_ ? title_() : make_title_screen(); }
+    hooks::port_pages& port_pages_service() const {
+        return *ext::service_ref<hooks::port_pages>(*services_);
+    }
     hooks::travel_rules& travel_service() const { return *ext::service_ref<hooks::travel_rules>(*services_); }
     hooks::trade_rules& trade_service() const { return *ext::service_ref<hooks::trade_rules>(*services_); }
     hooks::combat_rules& combat_service() const { return *ext::service_ref<hooks::combat_rules>(*services_); }

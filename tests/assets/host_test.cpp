@@ -4,6 +4,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
@@ -219,7 +220,76 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(campaign->chance().state(), 1234u);
 }
 
-/// Loads the host with these two modules for the common one and the game's, and returns what it says against them.
+/// Loads the host with these two modules for the common one and the game's, and returns what it
+/// says against them. Pages that note what they are asked for, over the program's own.
+class counted_pages final : public games::hooks::port_pages_forward {
+public:
+    counted_pages(std::unique_ptr<port_pages> next, std::vector<std::string>& asked)
+        : port_pages_forward(std::move(next)), asked_(asked) {}
+    std::unique_ptr<games::ui::screen> pause_menu(games::hooks::campaign_view& view,
+                                                  pause_answer answer, bool practice,
+                                                  bool no_save) override {
+        asked_.push_back(practice ? "practice pause" : "pause");
+        return base().pause_menu(view, std::move(answer), practice, no_save);
+    }
+
+private:
+    std::vector<std::string>& asked_;
+};
+
+// What a cockpit puts up on Escape is the pause the services give.
+void pauses_through_the_services(const char* program, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    const auto modules = (*host)->load_modules(games::builtin_modules(), ext::player_mods{});
+    ASSERT_TRUE(modules) << modules.error().message;
+    std::vector<std::string> asked;
+    (*host)->services().decorate<games::hooks::port_pages>(
+        "test.pages",
+        [&](std::unique_ptr<games::hooks::port_pages> next)
+            -> std::unique_ptr<games::hooks::port_pages> {
+            return std::make_unique<counted_pages>(std::move(next), asked);
+        });
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_pages_test";
+    games::common::campaign* game = nullptr;
+    if (hyperspeed) {
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        game = (*loaded)->engine();
+        ASSERT_NE(game, nullptr);
+        (*host)->keep(std::move(*loaded), game);
+    } else {
+        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        game = loaded->get();
+        (*host)->keep(std::move(*loaded), game);
+    }
+    game->use_services((*host)->services());
+    games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
+    session.screens().push(game->make_practice(2));
+    for (int i = 0; i < 10; ++i)
+        ASSERT_TRUE(session.tick());
+    session.tap("key:escape");
+    session.tick();
+    EXPECT_EQ(asked, std::vector<std::string>{"practice pause"});
+    ASSERT_TRUE(session.screens().top());
+    EXPECT_EQ(session.screens().top()->name(), "pause_menu");
+}
+
+TEST(game_host, a_cockpit_of_the_first_game_pauses_through_the_services) {
+    pauses_through_the_services("lightspd.exe", false);
+}
+TEST(game_host, a_cockpit_of_the_second_game_pauses_through_the_services) {
+    pauses_through_the_services("HYPER.EXE", true);
+}
+
 std::string refusal_of(void (*common)(games::hooks::mod_host&), void (*game)(games::hooks::mod_host&)) {
     const auto dir = starspeed::test::find_game_dir("lightspd.exe");
     vfs::vfs files;
