@@ -1,0 +1,59 @@
+#pragma once
+#include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/ids.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace starspeed::games::hooks {
+
+/// One action a conversation graph asks for.
+struct talk_call {
+    species_number species = no_species; ///< who is spoken to
+    std::string name;                    ///< the action's name, before the first ':'
+    std::string arg;                     ///< what follows it, or empty
+    variable_map* vars = nullptr; ///< the conversation's variables (the world's), for the call only
+    /// For an action that changes what the ship carries, which a talk also holds as variables:
+    /// called with true before the change (the variables go into the ship) and with false after it
+    /// (they are read afresh).
+    std::function<void(bool before_change)> exchange_ship;
+};
+
+/// What an action did.
+struct talk_result {
+    bool handled = false; ///< false: no layer knows the action, and it does nothing
+    /// A screen the conversation hands over to, by name, or empty: `trade`, `trade_special:<table>`
+    /// or `ending`.
+    std::string follow_up;
+};
+
+/// The actions of the conversation graphs. The campaign asks the service; the common module
+/// provides the originals', and a game or a mod wraps it for actions of its own. Not settled yet.
+class talk_actions {
+public:
+    virtual ~talk_actions() = default;
+
+    virtual talk_result run(campaign_view& view, const talk_call& call) = 0;
+};
+
+/// The base of a decorator: whatever is not overridden is asked of the rules underneath.
+class talk_actions_forward : public talk_actions {
+public:
+    /// `next` must not be null.
+    explicit talk_actions_forward(std::unique_ptr<talk_actions> next) : next_(std::move(next)) {}
+
+    talk_result run(campaign_view& view, const talk_call& call) override {
+        return next_->run(view, call);
+    }
+
+protected:
+    /// The rules underneath.
+    talk_actions& base() const { return *next_; }
+
+private:
+    std::unique_ptr<talk_actions> next_;
+};
+
+} // namespace starspeed::games::hooks

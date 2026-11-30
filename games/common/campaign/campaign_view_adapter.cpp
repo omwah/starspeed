@@ -67,4 +67,9 @@ const hooks::game_data& campaign_view_adapter::data() const {
     return game_.data();
 }
 
+hooks::talk_result campaign_view_adapter::original_talk_action(const hooks::talk_call& call) {
+    const auto action = call.arg.empty() ? call.name : call.name + ":" + call.arg;
+    return game_.original_talk_action(call.species, action, *call.vars, call.exchange_ship);
+}
+
 } // namespace starspeed::games::common

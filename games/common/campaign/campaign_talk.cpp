@@ -279,189 +279,14 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         it->second, bin->second, world_.get<variables>(player).values,
         screens::species_name(strings_, species),
         told([this, species, sync](const std::string& action,
-                     std::map<std::string, std::int64_t>& vars) -> std::unique_ptr<ui::screen> {
-            // The species take stock of what the ship has done to them (the first cluster's: their
-            // standing, and the stage each conversation is at; for the Fel, signed or enough
-            // contacts to be ready to sign).
-            if (action == "species_events" || action == "update_treaty:fel") {
-                // (Species driven by events take stock wherever they are asked to; the others in
-                // the first cluster.)
-                if (current_cluster_ == 1 ||
-                    (action == "species_events" && profile_.event_driven_species)) {
-                    auto seen = view();
-                    species_service().take_stock(seen, vars);
-                }
-                return nullptr;
-            }
-            if (action.starts_with("settle:")) {
-                auto seen = view();
-                species_service().settle_tally(seen, vars, std::atoi(action.c_str() + 7));
-                return nullptr;
-            }
-            // What a talk does to the ship itself. What it has already changed as variables goes in first, and the
-            // variables are read afresh afterwards.
-            if (action == "ship_renew" || action == "ship_remove_four" ||
-                action.starts_with("ship_restore:") || action.starts_with("ship_take:") ||
-                action.starts_with("ship_strip:")) {
-                sync(true);
-                if (action == "ship_renew")
-                    player_ship_ = new_ship_;
-                else if (action == "ship_remove_four")
-                    player_ship_.surrender_set();
-                else if (action.starts_with(
-                             "ship_take:")) { // (the group and the slot, joined by '.')
-                    const auto dot = action.find('.');
-                    if (dot != std::string::npos)
-                        player_ship_.take(std::atoi(action.c_str() + 10),
-                                          std::atoi(action.c_str() + dot + 1));
-                } else if (action.starts_with("ship_strip:"))
-                    player_ship_.strip_group(std::atoi(action.c_str() + 11));
-                else
-                    player_ship_.restore(std::atoi(action.c_str() + 13));
-                // The components in the hold are spares of the engine room: they follow what became of those.
-                if (action == "ship_renew" || action == "ship_remove_four")
-                    spares_into_hold();
-                sync(false);
-                return nullptr;
-            }
-            if (action.starts_with("abandon_system:")) {
-                emptied_system left = emptied_;
-                if (const auto name = talk_names_.find(action.substr(15));
-                    name != talk_names_.end())
-                    left.name = name->second;
-                for (const auto p : world_.view<player_tag, location>()) {
-                    const auto at = world_.get<location>(p).system;
-                    if (at != entt::null && world_.all_of<star_system_info>(at))
-                        abandon_system(world_.get<star_system_info>(at), left);
-                }
-                return nullptr;
-            }
-            if (rename_system(world_, action, talk_names_))
-                return nullptr;
-            if (action.starts_with("event:")) {
-                apply_event(action.substr(6));
-                return nullptr;
-            }
-            if (action.starts_with("draw:rand.")) {
-                // A state that draws afresh each time it is entered (the original's routine draws again when it comes back to it).
-                const std::string name = action.substr(5);
-                vars[name] = static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
-                return nullptr;
-            }
-            if (action == "clamp_standings") { // (a talk that has just moved a standing holds them
-                                               // all within bounds)
-                species_bytes bytes(vars);
-                clamp_standings(bytes, data().last_species());
-                return nullptr;
-            }
-            if (action == "pick_scout_target") {
-                std::vector<dialog::seen_system> seen;
-                for (const auto e : systems_in_file_order(world_)) {
-                    const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
-                }
-                const int found = dialog::draw_scout_target(seen, [this] { return static_cast<unsigned>(rng_.next15()); });
-                if (found >= 0)
-                    vars["species.22.f0e"] = found;
-                return nullptr;
-            }
-            if (action.starts_with("pick_next_system:")) { // (the species it may be of are joined by '+')
-                std::vector<int> wanted;
-                for (std::size_t at = 17; at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
-                    wanted.push_back(std::atoi(action.c_str() + at));
-                std::vector<dialog::seen_system> seen;
-                for (const auto e : systems_in_file_order(world_)) {
-                    const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
-                }
-                const int found = dialog::next_target_system(seen, static_cast<int>(vars["species.22.f11"]), wanted);
-                if (found >= 0)
-                    vars["species.22.f11"] = vars["species.22.f0e"] = found;
-                return nullptr;
-            }
-            if (action.starts_with("pick_other_species:")) { // (drawn once in a talk; the species' places are joined by '+')
-                if (vars["zor_talk.found"] != 0)
-                    return nullptr;
-                std::vector<int> unnamed;
-                for (std::size_t at = std::string_view("pick_other_species:").size(); at < action.size(); at = std::min(action.find('+', at), action.size()) + 1)
-                    unnamed.push_back(std::atoi(action.c_str() + at));
-                std::vector<dialog::seen_system> seen;
-                for (const auto e : systems_in_file_order(world_)) {
-                    const auto& s = world_.get<star_system_info>(e);
-                    seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
-                }
-                const int found = dialog::draw_other_species(seen, unnamed, 501,
-                                                          [this] { return static_cast<unsigned>(rng_.next15()); });
-                vars["zor_talk.named_species"] = found < 0 ? -1 : found - 2; // (its place in the list of names)
-                vars["zor_talk.found"] = found < 0 ? 0 : 1;
-                return nullptr;
-            }
-            if (action.starts_with("mark_system:")) {
-                for (const auto p : world_.view<player_tag, location>()) {
-                    const auto at = world_.get<location>(p).system;
-                    if (at != entt::null && world_.all_of<star_system_info>(at))
-                        world_.get<star_system_info>(at).trailer[4] = static_cast<std::uint8_t>(std::atoi(action.c_str() + 12));
-                }
-                return nullptr;
-            }
-            if (action.starts_with("colony:")) {
-                dialog::colony_action(std::string_view(action).substr(7), vars);
-                return nullptr;
-            }
-            if (action == "signal_colony_ship")
-                return make_ending();
-            if (action.starts_with("gift:")) {
-                give_gift(std::atoi(action.c_str() + 5));
-                return nullptr;
-            }
-            if (action == "pick_named_species") {
-                pick_named_species(vars);
-                return nullptr;
-            }
-            if (action == "mark_score" || action == "mark_score:jot") {
-                vars[action == "mark_score" ? "score.last" : "jot.last_contact"] = vars["score.total"];
-                return nullptr;
-            }
-            if (action == "found_didin_colony") {
-                found_didin_colony();
-                return nullptr;
-            }
-            if (action.starts_with("gift_components:")) { // (so many of what the species' wrecks leave, by chance)
-                sync(true);
-                give_components(species, std::atoi(action.c_str() + 16));
-                sync(false);
-                return nullptr;
-            }
-            if (action == "gift_resources") { // (one of each, into the hold)
-                sync(true);
-                for (const auto p : world_.view<player_tag>()) {
-                    auto& cargo = world_.get_or_emplace<trade::ship_cargo>(p, trade::ship_cargo{starting_goods_, trade::full_fuel});
-                    for (auto& held : cargo.goods.resources)
-                        ++held;
-                }
-                sync(false);
-                return nullptr;
-            }
-            if (action.starts_with("reshuffle_prices:")) {
-                const auto row = static_cast<std::size_t>(std::atoi(action.c_str() + 17));
-                if (!prices_reshuffled_ && row < prices_.size()) {
-                    trade::reshuffle_prices(prices_[row], trade_tables_["reshuffle.items"],
-                                            trade_tables_["reshuffle.prices"], rng_);
-                    prices_reshuffled_ = action.ends_with(":once");
-                }
-                return nullptr;
-            }
-            if (action.starts_with("trade_special:"))
-                return make_trade(species, trade_tables_["special." + action.substr(14)]);
-            if (action.starts_with("trade"))
-                return make_trade(species);
-            return nullptr;
+                                   std::map<std::string, std::int64_t>& vars) {
+            return talk_action(species, action, vars, sync);
         }));
     talk->draw_from(rng_);
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
-    // After it the species is one the ship has met (the chart and the lines of an approach name only those), and the
-    // standings are held within their bounds again.
+    // After it the species is one the ship has met (the chart and the lines of an approach name
+    // only those), and the standings are held within their bounds again.
     talk->set_ended([this, species, player] {
         auto& values = world_.get<variables>(player).values;
         species_bytes after(values);
@@ -482,7 +307,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
                     return std::string();
                 const auto& v = world_.get<variables>(player).values;
                 const auto at = v.find(world_var::named_species);
-                return screens::species_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+                return screens::species_name(
+                    strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
             });
         } else if (species == 2) {
             // The Broodmasters' end of an alliance: the word set by their standing with the ship.
@@ -491,22 +317,26 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
                     return std::string();
                 species_bytes bytes(world_.get<variables>(player).values);
                 const int kind = bytes.get(species_record(2, 0));
-                return kind == 1 ? word(talk_words_, 0) : kind == 2 ? word(talk_words_, 1) : std::string();
+                return kind == 1   ? word(talk_words_, 0)
+                       : kind == 2 ? word(talk_words_, 1)
+                                   : std::string();
             });
         } else if (species == 3) {
-            // The Cicisbeo's word of the species the ship has been in touch with (the Halicot, else the Monad).
+            // The Cicisbeo's word of the species the ship has been in touch with (the Halicot, else
+            // the Monad).
             talk->set_insert([this, player, word](int node) {
                 if (node != 15)
                     return std::string();
                 species_bytes bytes(world_.get<variables>(player).values);
                 return bytes.get(species_record(3, 13)) != 0   ? word(cicis_words_, 1)
                        : bytes.get(species_record(3, 16)) != 0 ? word(cicis_words_, 0)
-                                                           : std::string();
+                                                               : std::string();
             });
         } else if (species == 12) {
             // The number of worlds the Broodmasters hold above the Dacians.
             talk->set_insert([this](int node) {
-                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12)) : std::string();
+                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12))
+                                  : std::string();
             });
         } else if (species == 13) {
             // The Dignee take a title as the talk begins (the homeworld's ruler is always the
@@ -534,7 +364,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
             const auto at = v.find("species.22.f0e");
-            return at == v.end() ? std::string() : screens::species_name(strings_, static_cast<int>(at->second));
+            return at == v.end() ? std::string()
+                                 : screens::species_name(strings_, static_cast<int>(at->second));
         });
     }
     if (current_cluster_ == 4 && species == 22) {
@@ -545,40 +376,257 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             const auto& v = world_.get<variables>(player).values;
             const auto at = v.find("species.22.f0e");
             const auto systems = systems_in_file_order(world_);
-            if (at == v.end() || at->second < 0 || static_cast<std::size_t>(at->second) >= systems.size())
+            if (at == v.end() || at->second < 0 ||
+                static_cast<std::size_t>(at->second) >= systems.size())
                 return std::string();
             return world_.get<star_system_info>(systems[static_cast<std::size_t>(at->second)]).name;
         });
     }
     if (!it->second->insert_species.empty()) {
-        // The nodes that name a species the talk has chosen (the graph says which, and where its place is kept).
+        // The nodes that name a species the talk has chosen (the graph says which, and where its
+        // place is kept).
         talk->set_insert([this, player, graph = it->second](int node) {
             const auto found = graph->insert_species.find(node);
             if (found == graph->insert_species.end())
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
             const auto at = v.find(found->second);
-            return screens::species_name(strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+            return screens::species_name(strings_,
+                                         (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
         });
     }
     // Each species has its own tune, and the first effect stops it when the conversation is left.
     constexpr int stop_tune = 1;
     talk->set_tunes(profile_.talk_tune(species), stop_tune);
     if (auto translator = make_translator(key, kind)) {
-        // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port gives them none: they always
-        // offer FIGHT.)
+        // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port
+        // gives them none: they always offer FIGHT.)
         static constexpr int no_flag[] = {202, 216, 218, 310, 315, 316, 319, 324};
-        const bool flagless = profile_.flagless_talks &&
-                              std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
+        const bool flagless =
+            profile_.flagless_talks &&
+            std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
         if (!flagless)
             translator->fight_flag = treaty_variable(static_cast<std::size_t>(species - 2));
         translator->centred = species == 13 || species == 28;
-        if ((current_cluster_ == 1 || current_cluster_ == 2) && species == 3) // as the standing is when the talk opens
-            translator->recolour = dialog::standing_colours(
-                static_cast<std::uint8_t>(species_bytes(world_.get<variables>(player).values).get(species_record(3, 1))));
+        if ((current_cluster_ == 1 || current_cluster_ == 2) &&
+            species == 3) // as the standing is when the talk opens
+            translator->recolour = dialog::standing_colours(static_cast<std::uint8_t>(
+                species_bytes(world_.get<variables>(player).values).get(species_record(3, 1))));
         talk->set_translator(std::move(*translator), kind);
     }
     return talk;
+}
+
+std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string& action,
+                                                  std::map<std::string, std::int64_t>& vars,
+                                                  const std::function<void(bool)>& sync) {
+    const auto colon = action.find(':');
+    hooks::talk_call call{species, action.substr(0, colon),
+                          colon == std::string::npos ? std::string() : action.substr(colon + 1),
+                          &vars, [&sync](bool before_change) { sync(before_change); }};
+    auto seen = view();
+    const auto result = talk_service().run(seen, call);
+    if (!result.handled && unknown_actions_.insert(call.name).second)
+        std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
+                     call.name.c_str());
+    if (result.follow_up == "ending")
+        return make_ending();
+    if (result.follow_up == "trade")
+        return make_trade(species);
+    if (result.follow_up.starts_with("trade_special:"))
+        return make_trade(species, trade_tables_["special." + result.follow_up.substr(14)]);
+    return nullptr;
+}
+
+hooks::talk_result campaign::original_talk_action(int species, const std::string& action,
+                                                  std::map<std::string, std::int64_t>& vars,
+                                                  const std::function<void(bool)>& exchange_ship) {
+    // The species take stock of what the ship has done to them (the first cluster's: their
+    // standing, and the stage each conversation is at; for the Fel, signed or enough
+    // contacts to be ready to sign).
+    if (action == "species_events" || action == "update_treaty:fel") {
+        // (Species driven by events take stock wherever they are asked to; the others in
+        // the first cluster.)
+        if (current_cluster_ == 1 ||
+            (action == "species_events" && profile_.event_driven_species)) {
+            auto seen = view();
+            species_service().take_stock(seen, vars);
+        }
+        return {true, {}};
+    }
+    if (action.starts_with("settle:")) {
+        auto seen = view();
+        species_service().settle_tally(seen, vars, std::atoi(action.c_str() + 7));
+        return {true, {}};
+    }
+    // What a talk does to the ship itself. What it has already changed as variables goes in first,
+    // and the variables are read afresh afterwards.
+    if (action == "ship_renew" || action == "ship_remove_four" ||
+        action.starts_with("ship_restore:") || action.starts_with("ship_take:") ||
+        action.starts_with("ship_strip:")) {
+        exchange_ship(true);
+        if (action == "ship_renew")
+            player_ship_ = new_ship_;
+        else if (action == "ship_remove_four")
+            player_ship_.surrender_set();
+        else if (action.starts_with("ship_take:")) { // (the group and the slot, joined by '.')
+            const auto dot = action.find('.');
+            if (dot != std::string::npos)
+                player_ship_.take(std::atoi(action.c_str() + 10),
+                                  std::atoi(action.c_str() + dot + 1));
+        } else if (action.starts_with("ship_strip:"))
+            player_ship_.strip_group(std::atoi(action.c_str() + 11));
+        else
+            player_ship_.restore(std::atoi(action.c_str() + 13));
+        // The components in the hold are spares of the engine room: they follow what became of
+        // those.
+        if (action == "ship_renew" || action == "ship_remove_four")
+            spares_into_hold();
+        exchange_ship(false);
+        return {true, {}};
+    }
+    if (action.starts_with("abandon_system:")) {
+        emptied_system left = emptied_;
+        if (const auto name = talk_names_.find(action.substr(15)); name != talk_names_.end())
+            left.name = name->second;
+        for (const auto p : world_.view<player_tag, location>()) {
+            const auto at = world_.get<location>(p).system;
+            if (at != entt::null && world_.all_of<star_system_info>(at))
+                abandon_system(world_.get<star_system_info>(at), left);
+        }
+        return {true, {}};
+    }
+    if (rename_system(world_, action, talk_names_))
+        return {true, {}};
+    if (action.starts_with("event:")) {
+        apply_event(action.substr(6));
+        return {true, {}};
+    }
+    if (action.starts_with("draw:rand.")) {
+        // A state that draws afresh each time it is entered (the original's routine draws again
+        // when it comes back to it).
+        const std::string name = action.substr(5);
+        vars[name] =
+            static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
+        return {true, {}};
+    }
+    if (action == "clamp_standings") { // (a talk that has just moved a standing holds them
+                                       // all within bounds)
+        species_bytes bytes(vars);
+        clamp_standings(bytes, data().last_species());
+        return {true, {}};
+    }
+    if (action == "pick_scout_target") {
+        std::vector<dialog::seen_system> seen;
+        for (const auto e : systems_in_file_order(world_)) {
+            const auto& s = world_.get<star_system_info>(e);
+            seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
+        }
+        const int found = dialog::draw_scout_target(
+            seen, [this] { return static_cast<unsigned>(rng_.next15()); });
+        if (found >= 0)
+            vars["species.22.f0e"] = found;
+        return {true, {}};
+    }
+    if (action.starts_with("pick_next_system:")) { // (the species it may be of are joined by '+')
+        std::vector<int> wanted;
+        for (std::size_t at = 17; at < action.size();
+             at = std::min(action.find('+', at), action.size()) + 1)
+            wanted.push_back(std::atoi(action.c_str() + at));
+        std::vector<dialog::seen_system> seen;
+        for (const auto e : systems_in_file_order(world_)) {
+            const auto& s = world_.get<star_system_info>(e);
+            seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
+        }
+        const int found =
+            dialog::next_target_system(seen, static_cast<int>(vars["species.22.f11"]), wanted);
+        if (found >= 0)
+            vars["species.22.f11"] = vars["species.22.f0e"] = found;
+        return {true, {}};
+    }
+    if (action.starts_with("pick_other_species:")) { // (drawn once in a talk; the species' places
+                                                     // are joined by '+')
+        if (vars["zor_talk.found"] != 0)
+            return {true, {}};
+        std::vector<int> unnamed;
+        for (std::size_t at = std::string_view("pick_other_species:").size(); at < action.size();
+             at = std::min(action.find('+', at), action.size()) + 1)
+            unnamed.push_back(std::atoi(action.c_str() + at));
+        std::vector<dialog::seen_system> seen;
+        for (const auto e : systems_in_file_order(world_)) {
+            const auto& s = world_.get<star_system_info>(e);
+            seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
+        }
+        const int found = dialog::draw_other_species(
+            seen, unnamed, 501, [this] { return static_cast<unsigned>(rng_.next15()); });
+        vars["zor_talk.named_species"] =
+            found < 0 ? -1 : found - 2; // (its place in the list of names)
+        vars["zor_talk.found"] = found < 0 ? 0 : 1;
+        return {true, {}};
+    }
+    if (action.starts_with("mark_system:")) {
+        for (const auto p : world_.view<player_tag, location>()) {
+            const auto at = world_.get<location>(p).system;
+            if (at != entt::null && world_.all_of<star_system_info>(at))
+                world_.get<star_system_info>(at).trailer[4] =
+                    static_cast<std::uint8_t>(std::atoi(action.c_str() + 12));
+        }
+        return {true, {}};
+    }
+    if (action.starts_with("colony:")) {
+        dialog::colony_action(std::string_view(action).substr(7), vars);
+        return {true, {}};
+    }
+    if (action == "signal_colony_ship")
+        return {true, "ending"};
+    if (action.starts_with("gift:")) {
+        give_gift(std::atoi(action.c_str() + 5));
+        return {true, {}};
+    }
+    if (action == "pick_named_species") {
+        pick_named_species(vars);
+        return {true, {}};
+    }
+    if (action == "mark_score" || action == "mark_score:jot") {
+        vars[action == "mark_score" ? "score.last" : "jot.last_contact"] = vars["score.total"];
+        return {true, {}};
+    }
+    if (action == "found_didin_colony") {
+        found_didin_colony();
+        return {true, {}};
+    }
+    if (action.starts_with(
+            "gift_components:")) { // (so many of what the species' wrecks leave, by chance)
+        exchange_ship(true);
+        give_components(species, std::atoi(action.c_str() + 16));
+        exchange_ship(false);
+        return {true, {}};
+    }
+    if (action == "gift_resources") { // (one of each, into the hold)
+        exchange_ship(true);
+        for (const auto p : world_.view<player_tag>()) {
+            auto& cargo = world_.get_or_emplace<trade::ship_cargo>(
+                p, trade::ship_cargo{starting_goods_, trade::full_fuel});
+            for (auto& held : cargo.goods.resources)
+                ++held;
+        }
+        exchange_ship(false);
+        return {true, {}};
+    }
+    if (action.starts_with("reshuffle_prices:")) {
+        const auto row = static_cast<std::size_t>(std::atoi(action.c_str() + 17));
+        if (!prices_reshuffled_ && row < prices_.size()) {
+            trade::reshuffle_prices(prices_[row], trade_tables_["reshuffle.items"],
+                                    trade_tables_["reshuffle.prices"], rng_);
+            prices_reshuffled_ = action.ends_with(":once");
+        }
+        return {true, {}};
+    }
+    if (action.starts_with("trade_special:"))
+        return {true, "trade_special:" + action.substr(14)};
+    if (action.starts_with("trade"))
+        return {true, "trade"};
+    return {};
 }
 
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special) {

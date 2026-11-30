@@ -22,6 +22,7 @@
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "menu_helpers.h"
+#include "talk_action_coverage.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -711,6 +712,20 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[1], {44, 0x53D9102466166359ull}));
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[2], {16, 0x80C5D44719BFA238ull}));
     EXPECT_TRUE(starspeed::testing::is_words(page.prompt, {28, 0xF539791C0E639927ull})) << page.prompt;
+}
+
+TEST(hyperspeed_slice, every_action_the_conversations_ask_for_is_known) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    ASSERT_TRUE(game);
+    ASSERT_NE(game.value()->engine()->start_new_game(1), nullptr);
+    starspeed::testing::expect_every_action_known(*game.value()->engine(), "hyperspeed");
 }
 
 TEST(hyperspeed_slice, every_name_a_talk_gives_a_system_is_in_the_games_data) {

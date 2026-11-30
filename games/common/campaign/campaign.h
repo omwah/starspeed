@@ -313,6 +313,20 @@ private:
         return *ext::service_ref<hooks::species_rules>(*services_);
     }
     campaign_view_adapter view() { return campaign_view_adapter(*this); }
+    hooks::talk_actions& talk_service() const {
+        return *ext::service_ref<hooks::talk_actions>(*services_);
+    }
+    /// An action of the conversation with `species`: asked of the service, and the screen it names
+    /// built (null: the conversation goes on). `sync` carries the ship to and from the variables
+    /// (see `hooks::talk_call`).
+    std::unique_ptr<ui::screen> talk_action(int species, const std::string& action,
+                                            std::map<std::string, std::int64_t>& vars,
+                                            const std::function<void(bool)>& sync);
+    /// The original's answer to an action, which the common module's service gives.
+    hooks::talk_result original_talk_action(int species, const std::string& action,
+                                            std::map<std::string, std::int64_t>& vars,
+                                            const std::function<void(bool)>& exchange_ship);
+    std::set<std::string> unknown_actions_; ///< actions no layer knew, each told of once
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);

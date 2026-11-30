@@ -2,41 +2,41 @@
 // title menu -> star chart -> system -> conversation -> save -> load.
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
-#include "games/common/preferences.h"
-#include "games/common/ui/quit_prompt.h"
 #include "engine/settings/settings.h"
+#include "fixtures/game_text.h"
 #include "formats/modern/png.h"
 #include "formats/original/cat.h"
+#include "formats/original/cluster.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/exe.h"
 #include "formats/original/model.h"
 #include "formats/original/packed.h"
 #include "formats/original/pic.h"
-#include "formats/original/cluster.h"
 #include "formats/original/sav.h"
+#include "game_data.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/species.h"
 #include "games/common/combat/combat.h"
+#include "games/common/dialog/shipped_dialogs.h"
+#include "games/common/preferences.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
-#include "games/common/survey/survey.h"
 #include "games/common/space3d/object_renderer.h"
+#include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/world/components.h"
-#include "games/common/dialog/shipped_dialogs.h"
-#include "games/common/campaign/ending_screen.h"
-#include "games/common/campaign/campaign.h"
 #include "games/lightspeed/lightspeed_sound.h"
-#include "games/common/campaign/species.h"
 #include "import/manifest.h"
-#include "game_data.h"
 #include "menu_helpers.h"
+#include "talk_action_coverage.h"
 
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <set>
 #include <gtest/gtest.h>
-
-#include "fixtures/game_text.h"
+#include <set>
 
 using namespace starspeed;
 namespace fs = std::filesystem;
@@ -2039,6 +2039,21 @@ TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_ori
     for (const auto& e : state->on_enter)
         signs = signs || (e.variable == "species.12.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
+}
+
+TEST(lightspeed_slice, every_action_the_conversations_ask_for_is_known) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_talk_actions_test");
+    ASSERT_TRUE(game) << game.error().message;
+    ASSERT_NE(game.value()->start_new_game(1), nullptr);
+    starspeed::testing::expect_every_action_known(*game.value(), "lightspeed");
 }
 
 TEST(lightspeed_slice, what_a_talk_writes_of_a_system_is_carried_to_the_cluster) {

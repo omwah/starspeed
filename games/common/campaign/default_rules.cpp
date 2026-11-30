@@ -1,6 +1,7 @@
 #include "games/common/campaign/default_rules.h"
 
 #include "ext/event_bus.h"
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/species.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
@@ -113,6 +114,15 @@ public:
     }
 };
 
+class original_talk_actions final : public hooks::talk_actions {
+public:
+    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        // (The originals' actions work on more of the campaign than a view shows.)
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_talk_action(call) : hooks::talk_result{};
+    }
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
@@ -123,6 +133,7 @@ void provide_default_rules(ext::context& context, std::shared_ptr<const combat::
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>());
+    context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
 }
 
 std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more) {

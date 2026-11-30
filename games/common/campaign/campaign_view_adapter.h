@@ -1,6 +1,7 @@
 #pragma once
 // The running campaign as rule code sees it (`hooks::campaign_view`).
 #include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/talk_actions.h"
 
 namespace starspeed::games::common {
 
@@ -25,6 +26,10 @@ public:
     hooks::species_number species_of(std::string_view name) const override;
     const hooks::species_traits* traits(hooks::species_number species) const override;
     const hooks::game_data& data() const override;
+
+    /// The campaign's own answer to a conversation's action (for the common module's
+    /// `talk_actions`).
+    hooks::talk_result original_talk_action(const hooks::talk_call& call);
 
 private:
     campaign& game_;

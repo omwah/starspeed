@@ -3,6 +3,7 @@
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/species_rules.h"
+#include "games/common/hooks/talk_actions.h"
 #include "games/common/host/game_host.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
@@ -54,6 +55,8 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->species_maker_catalog().names(), games::combat::species_makers::shipped().names());
     EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::ending_rules>(), std::vector<std::string>{"starspeed.common"});
+    EXPECT_EQ((*host)->services().chain<games::hooks::talk_actions>(),
+              std::vector<std::string>{"starspeed.common"});
     // (The second game's species are driven by events: its module wraps the common rules.)
     EXPECT_EQ((*host)->services().chain<games::hooks::species_rules>(),
               hyperspeed ? (std::vector<std::string>{"starspeed.common", "starspeed.hyperspeed"})

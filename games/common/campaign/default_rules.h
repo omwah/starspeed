@@ -6,6 +6,7 @@
 #include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/mining_rules.h"
 #include "games/common/hooks/species_rules.h"
+#include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
 
