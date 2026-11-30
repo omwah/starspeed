@@ -4,8 +4,10 @@
 
 #include "games/common/campaign/conquest.h"
 #include "games/common/campaign/species.h"
+#include "games/common/campaign/species_vars_of.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/world/components.h"
+#include "games/common/world/species_ids.h"
 
 namespace starspeed::games::hyperspeed {
 
@@ -28,14 +30,15 @@ void third_cluster_events(common::campaign_view_adapter& view) {
         return view.world().get<star_system_info>(in_file_order[static_cast<std::size_t>(i)]);
     };
     auto excluded = [&](const star_system_info& s, int species) {
-        return s.species == species || s.species == 0x14 || s.species == 1 || s.trailer[5] == 2;
+        return s.species == species || s.species == view.species_of("human") ||
+               s.species == player_species || s.trailer[5] == 2;
     };
 
     if (now - vars["c3.moved"] > 4000) {
         vars["c3.moved"] = now;
         int from = -1;
         for (int i = 0; i < count; ++i)
-            if (system(i).species == 9 && system(i).trailer[3] == 0)
+            if (system(i).species == view.species_of("athdal") && system(i).trailer[3] == 0)
                 from = i;
         if (from != -1) {
             int best = 16000, to = -1;
@@ -65,7 +68,7 @@ void third_cluster_events(common::campaign_view_adapter& view) {
                         in_file_order[static_cast<std::size_t>(to)]))
                     deposits->slots.fill(0xFF);
                 auto& s = system(to);
-                s.species = 9;
+                s.species = static_cast<std::uint8_t>(view.species_of("athdal"));
                 s.header_fields[0] = 0;
                 s.trailer[5] = 2;
                 s.trailer[3] = 0;
@@ -84,9 +87,10 @@ void third_cluster_events(common::campaign_view_adapter& view) {
         std::size_t name;
         bool fresh_symbol;
     };
-    const bool automata_ready =
-        view.live_worlds(10) != 0 && now >= 20000; // (the banked score, here the whole)
-    const bool vorc_ready = view.live_worlds(0x18) != 0 && bytes.get("species.24.f0d") != 0;
+    const bool automata_ready = view.live_worlds(view.species_of("automata")) != 0 &&
+                                now >= 20000; // (the banked score, here the whole)
+    const bool vorc_ready = view.live_worlds(view.species_of("vorc")) != 0 &&
+                            bytes.get(common::species_vars_of(view)("vorc", "f0d")) != 0;
     for (const colony& c : {colony{10, automata_ready, "c3.automata", 2, false},
                             {0x18, vorc_ready, "c3.vorc", 3, true}}) {
         if (!c.ready || now - vars[c.timer] <= 4000)
@@ -134,11 +138,11 @@ void fourth_cluster_events(common::campaign_view_adapter& view) {
             return;
         }
     };
-    if (bytes.get("species.27.f12") != 0)
+    if (bytes.get(common::species_vars_of(view)("moonchi", "f12")) != 0)
         seize(0x1B, 0);
-    if (bytes.get("species.27.f10") != 0)
+    if (bytes.get(common::species_vars_of(view)("moonchi", "f10")) != 0)
         seize(0x1D, 1);
-    if (bytes.get("species.27.f11") != 0)
+    if (bytes.get(common::species_vars_of(view)("moonchi", "f11")) != 0)
         seize(0x1E, 2);
     for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
         bytes.set(state_field(at), 0);
@@ -156,8 +160,8 @@ void land_trajans(common::campaign_view_adapter& view, entt::entity system) {
     species_bytes bytes(vars);
     auto& s = view.world().get<star_system_info>(system);
     if (bytes.get("hs_has_trajans") != 0) {
-        const bool here =
-            view.cluster() == 4 ? s.name == trajan_names[0] : (s.trailer[3] != 0 || s.species == 0);
+        const bool here = view.cluster() == 4 ? s.name == trajan_names[0]
+                                              : (s.trailer[3] != 0 || s.species == no_species);
         if (here) {
             if (view.cluster() == 3) {
                 s.name = trajan_names[1];
@@ -168,13 +172,13 @@ void land_trajans(common::campaign_view_adapter& view, entt::entity system) {
             }
             if (s.header_fields[0] == 0 || s.header_fields[0] == 0xC)
                 s.header_fields[0] = 0xF;
-            s.species = 0x17;
+            s.species = static_cast<std::uint8_t>(view.species_of("trajan"));
             if (species_symbols.size() > 0x17)
                 s.header_fields[2] = species_symbols[0x17];
             s.trailer[4] = 2;
             s.trailer[3] = 0;
             bytes.set("hs_has_trajans", 0);
-            bytes.add("species.23.standing", -3);
+            bytes.add(common::species_vars_of(view)("trajan", "standing"), -3);
         }
     }
 }
@@ -191,8 +195,8 @@ void arrival_events(common::campaign_view_adapter& view, entt::entity system) {
     species_bytes bytes(vars);
     auto& s = view.world().get<star_system_info>(system);
     // The world a species asked for: its record notes the arrival.
-    if (bytes.get("species.22.scout_asked") != 0) {
-        const int wanted = bytes.get("species.22.f0e");
+    if (bytes.get(common::species_vars_of(view)("thoth", "scout_asked")) != 0) {
+        const int wanted = bytes.get(common::species_vars_of(view)("thoth", "f0e"));
         const int species_here = view.species_in_sight(system);
         bool there = false;
         if (view.cluster() == 3)
@@ -200,7 +204,7 @@ void arrival_events(common::campaign_view_adapter& view, entt::entity system) {
         else if (view.cluster() == 4)
             there = s.header_fields[1] == wanted;
         if (there)
-            bytes.set("species.22.f0f", 1);
+            bytes.set(common::species_vars_of(view)("thoth", "f0f"), 1);
     }
 }
 

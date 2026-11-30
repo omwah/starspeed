@@ -109,7 +109,6 @@ private:
 };
 
 /// Species numbers of the species that have a sample conversation.
-constexpr int species_fel = 5;
 
 inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
     return files.read(name);

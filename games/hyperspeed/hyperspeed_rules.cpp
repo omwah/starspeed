@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/species.h"
+#include "games/common/campaign/species_vars_of.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
@@ -60,13 +61,13 @@ public:
             if (at == entt::null || !world.all_of<star_system_info>(at))
                 continue;
             common::species_bytes bytes(view.vars());
-            const int named = bytes.get("species.22.f0d") & 0xFF;
+            const int named = bytes.get(common::species_vars_of(view)("thoth", "f0d")) & 0xFF;
             const int here =
                 view.cluster() == 3 ? species : world.get<star_system_info>(at).header_fields[1];
             if (named != here)
                 continue;
-            bytes.set("species.22.f0d", 0xFF);
-            bytes.add("species.22.standing", -2);
+            bytes.set(common::species_vars_of(view)("thoth", "f0d"), 0xFF);
+            bytes.add(common::species_vars_of(view)("thoth", "standing"), -2);
         }
     }
 };
@@ -84,7 +85,7 @@ public:
         world_events_forward::arrived(view, system);
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
             arrival_events(*campaign, system);
-        view.vars()["species.30.f0d"] = 0;
+        view.vars()[common::species_vars_of(view)("archzeveult", "f0d")] = 0;
     }
     bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
         static const std::vector<std::string> none;
@@ -118,7 +119,8 @@ private:
 bool spared_while_the_tenth_may_choose(hooks::campaign_view& view, hooks::species_number species,
                                        entt::entity) {
     auto& vars = view.vars();
-    if (vars["species.10.circuit_chosen"] != 0 || view.live_worlds(10) <= 0)
+    if (vars[common::species_vars_of(view)("automata", "circuit_chosen")] != 0 ||
+        view.live_worlds(view.species_of("automata")) <= 0)
         return false;
     vars["species." + std::to_string(species) + ".f1a"] = 1;
     return true;
@@ -173,13 +175,15 @@ hooks::species_handlers shipped_species_handlers() {
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
             fourth_cluster_events(*campaign);
     });
-    using rule = void (*)(hooks::variable_map&);
+    using rule = void (*)(hooks::variable_map&, const common::species_vars&);
     for (const auto& [name, takes] :
          {std::pair<const char*, rule>{"event_brood", event_brood_takes_stock},
           {"event_cicisbeo", event_cicisbeo_takes_stock},
           {"event_fel", event_fel_takes_stock}})
-        handlers.add_stock_rule(
-            name, [takes](hooks::campaign_view&, hooks::variable_map& vars) { takes(vars); });
+        handlers.add_stock_rule(name,
+                                [takes](hooks::campaign_view& view, hooks::variable_map& vars) {
+                                    takes(vars, common::species_vars_of(view));
+                                });
     handlers.add_spared_base("while_the_tenth_may_choose", spared_while_the_tenth_may_choose);
     handlers.add_spared_base("unmarked_outside_the_fourth", spared_unmarked_outside_the_fourth);
     return handlers;

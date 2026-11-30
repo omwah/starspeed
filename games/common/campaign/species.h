@@ -1,11 +1,12 @@
 #pragma once
 
+#include "games/common/world/species_vars.h"
+#include "games/common/world/world_fields.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
-
-#include "games/common/world/world_fields.h"
 
 namespace starspeed::games::common {
 
@@ -46,9 +47,9 @@ void count_fight(species_bytes& bytes, int species, int level, bool counts_kill 
 
 /// What the first three species make of what the ship has done to them in the first cluster (the
 /// stage their conversations are at, and their standing).
-void brood_takes_stock(species_bytes& bytes);
-void cicisbeo_takes_stock(species_bytes& bytes);
-void fel_takes_stock(species_bytes& bytes);
+void brood_takes_stock(species_bytes& bytes, const species_vars& of);
+void cicisbeo_takes_stock(species_bytes& bytes, const species_vars& of);
+void fel_takes_stock(species_bytes& bytes, const species_vars& of);
 /// Every species' counters of what the ship has done start again.
 void clear_tallies(species_bytes& bytes, int last_species);
 
@@ -65,7 +66,7 @@ void clamp_standings(species_bytes& bytes, int last_species);
 /// conversation was with it; `live_of_index` is how many worlds the original counts for the number
 /// `species - 2` (it asks about that number, not the species'). @return true if the Monad's remains
 /// are to be cleared.
-bool second_cluster_fight(species_bytes& bytes, int species, int level, bool talked_to, int live_of_index,
-                          int last_species);
+bool second_cluster_fight(species_bytes& bytes, const species_vars& of, int species, int level,
+                          bool talked_to, int live_of_index, int last_species);
 
 } // namespace starspeed::games::common

@@ -377,15 +377,18 @@ TEST(dialog_conversation, builds_a_list_from_the_lines_that_hold) {
     EXPECT_TRUE(both.finished());
 }
 
+// The Humans' variables are found by their name; here they are numbered as the game numbers them.
+const starspeed::games::common::species_vars humans([](std::string_view) { return 20; });
+
 TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
     std::map<std::string, std::int64_t> v{{"hs_metal", 1}, {"hs_water", 5}, {"hs_radioactives", 0}};
-    ASSERT_TRUE(colony_action("offer:0", v));
+    ASSERT_TRUE(colony_action("offer:0", v, humans));
     EXPECT_EQ(v["colony.give_resources"], 1);
     EXPECT_EQ(v["colony.give_parts"], 0);
-    ASSERT_TRUE(colony_action("resources:0", v));
+    ASSERT_TRUE(colony_action("resources:0", v, humans));
     EXPECT_EQ(v["hs_metal"], 0); // two were lacking; the ship had one
     EXPECT_EQ(v["hs_water"], 4);
-    ASSERT_TRUE(colony_action("figures:0", v));
+    ASSERT_TRUE(colony_action("figures:0", v, humans));
     EXPECT_EQ(v["colony.figure.0"], 1);
     EXPECT_EQ(v["colony.figure.1"], 0);
     EXPECT_EQ(v["colony.figure.3"], 4);
@@ -393,27 +396,27 @@ TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
     v["hs_metal"] = 9;
     v["hs_radioactives"] = 9;
     v["hs_spare.4.2"] = 6;
-    colony_action("resources:0", v);
-    colony_action("parts:0", v);
+    colony_action("resources:0", v, humans);
+    colony_action("parts:0", v, humans);
     EXPECT_EQ(v["hs_metal"], 8);
     EXPECT_EQ(v["hs_spare.4.2"], 2);
     EXPECT_EQ(v["species.20.f0d"], 1);
-    colony_action("recover:metal", v);
+    colony_action("recover:metal", v, humans);
     EXPECT_EQ(v["hs_metal"], 10);
     EXPECT_EQ(v["species.20.f0d"], 0);
-    EXPECT_FALSE(colony_action("offer:7", v));
-    EXPECT_FALSE(colony_action("nothing", v));
+    EXPECT_FALSE(colony_action("offer:7", v, humans));
+    EXPECT_FALSE(colony_action("nothing", v, humans));
 }
 
 TEST(colony, finished_installations_serve_the_ship_after_the_first_call) {
     std::map<std::string, std::int64_t> first{{"species.20.f0d", 1}};
-    colony_action("visit", first);
+    colony_action("visit", first, humans);
     EXPECT_EQ(first["species.20.contacts"], 1);
     EXPECT_EQ(first.count("hs_fuel"), 0u);
 
     std::map<std::string, std::int64_t> later{{"species.20.task_1", 1}, {"species.20.f0d", 1}, {"species.20.f0f", 1},
                                               {"species.20.task_0", 1}, {"time.since_home", 1000}};
-    colony_action("visit", later);
+    colony_action("visit", later, humans);
     EXPECT_EQ(later["hs_fuel"] + 256 * later["hs_fuel_high"], 500);
     EXPECT_EQ(later["hs_missile_chassis"], 10);
     EXPECT_EQ(later["hs_mining_colonies"], 3);

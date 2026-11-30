@@ -23,10 +23,10 @@ struct founded_system {
     std::string name;
     std::uint8_t header_byte = 0;
 };
-void found_system(star_system_info& first, const founded_system& what);
+void found_system(star_system_info& first, int species, const founded_system& what);
 
 /// The Stentors' gift of a base: the first system becomes a base of species 7 under a new name.
-void found_base(star_system_info& first, const founded_system& what);
+void found_base(star_system_info& first, int species, const founded_system& what);
 
 /// The Didin's new home: a system that has been taken becomes a colony of theirs (species 4) under a new name.
 void settle_colony(star_system_info& system, int species, const founded_system& what);

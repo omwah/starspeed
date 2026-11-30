@@ -524,7 +524,7 @@ void vorc_sheet(fight_sheet& sheet) {
                 int marked = 0;
                 for (const auto e : world.view<star_system_info>()) {
                     const auto& s = world.get<star_system_info>(e);
-                    marked += s.species == 0x18 && s.trailer[4] != 0;
+                    marked += s.species == sheet.view.species_of("vorc") && s.trailer[4] != 0;
                 }
                 if (marked > 1) {
                     sheet.flag(0x28b);
@@ -698,7 +698,7 @@ void third_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::
     if (which == 0xe)
         return;
     records r(vars);
-    if (view.live_worlds(0xc) == 0)
+    if (view.live_worlds(view.species_of("dacian")) == 0)
         r.set(0x12fu, 0);
     const bool base = at_base(level);
     own_sheet(view, vars, which, level, own);
@@ -717,13 +717,13 @@ void fourth_cluster_orders(hooks::campaign_view& view, std::map<std::string, std
             r.set(a, 1);
     };
     auto& world = view.world();
-    if (view.live_worlds(0x1d) == 0 || r.get(0xf5u) != 0)
+    if (view.live_worlds(view.species_of("zeveult")) == 0 || r.get(0xf5u) != 0)
         flags({0xbb, 0x64, 0x169, 0xf9});
-    if (view.live_worlds(0x1e) == 0)
+    if (view.live_worlds(view.species_of("archzeveult")) == 0)
         flags({0xd, 0x26f, 0x1c1, 0x251, 0x2e3});
-    if (view.live_worlds(0x1c) == 0)
+    if (view.live_worlds(view.species_of("rill")) == 0)
         flags({0xd, 0x26f, 0x1c1});
-    if (view.live_worlds(0x19) == 0)
+    if (view.live_worlds(view.species_of("zor")) == 0)
         flags({0x251});
     // The world the ship is at.
     std::string here;
@@ -760,7 +760,8 @@ void fourth_cluster_orders(hooks::campaign_view& view, std::map<std::string, std
         int taken = 0;
         for (const auto e : world.view<star_system_info>()) {
             const auto& s = world.get<star_system_info>(e);
-            taken += s.species == 0x18 && (s.name == names[10] || s.name == names[11]) && s.trailer[3] == 1;
+            taken += s.species == view.species_of("vorc") &&
+                     (s.name == names[10] || s.name == names[11]) && s.trailer[3] == 1;
         }
         if (taken > 1)
             flags({0x2e3});

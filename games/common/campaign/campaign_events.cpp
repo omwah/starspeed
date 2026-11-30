@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/home_refit.h"
+#include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/world/species_ids.h"
 
@@ -11,6 +12,7 @@ namespace starspeed::games::common {
 // come back to a system that has been taken (some time after any has been), and the Cicis, once
 // their standing is high, send a ship to find the player.
 void campaign::first_cluster_events(int time) {
+    const auto of = species_vars_of(data());
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     const auto in_file_order = systems_in_file_order(world_);
     auto live = [&](int species) {
@@ -30,10 +32,10 @@ void campaign::first_cluster_events(int time) {
         if (vars["time.brood"] > 800) {
             for (const auto e : in_file_order) {
                 auto& s = world_.get<star_system_info>(e);
-                if (s.trailer[3] == 1 && s.species != 2) {
+                if (s.trailer[3] == 1 && s.species != of.number("brood")) {
                     vars["time.brood"] = 0;
                     s.name = brood_colony_name_;
-                    s.species = 2;
+                    s.species = static_cast<std::uint8_t>(of.number("brood"));
                     s.trailer[5] = 1; // a colony
                     s.trailer[3] = 0; // not taken
                     s.header_fields[2] = brood_symbol_;
@@ -44,10 +46,12 @@ void campaign::first_cluster_events(int time) {
     }
     species_bytes bytes(vars);
     if (live(3) != 0) {
-        const bool standing_high = static_cast<std::int8_t>(bytes.get("species.3.standing")) > 0x12; // (a signed byte)
+        const bool standing_high = static_cast<std::int8_t>(bytes.get(of("cicisbeo", "standing"))) >
+                                   0x12; // (a signed byte)
         if (standing_high)
             vars["time.cicis"] += time;
-        if (vars["time.cicis"] >= 600 && standing_high && bytes.get("species.3.fights_0") == 0) {
+        if (vars["time.cicis"] >= 600 && standing_high &&
+            bytes.get(of("cicisbeo", "fights_0")) == 0) {
             forced_meeting_ = 3;
             vars["time.cicis"] = 0;
         }
@@ -63,6 +67,7 @@ void campaign::pick_named_species(std::map<std::string, std::int64_t>& vars) {
     if (in_file_order.empty())
         return;
     int named = -1;
+    const auto of = species_vars_of(data());
     do {
         const auto& s = world_.get<star_system_info>(
             in_file_order[static_cast<std::size_t>(rng_.next15()) % in_file_order.size()]);
@@ -70,8 +75,10 @@ void campaign::pick_named_species(std::map<std::string, std::int64_t>& vars) {
             continue;
         const int species = s.species;
         named = species;
-        if (species == 9 || species == 0x10 || species == 0xd || species == 3 || species == 0x12 ||
-            species == 0xb || species == player_species || species == 0)
+        if (species == of.number("athdal") || species == of.number("monad") ||
+            species == of.number("dignee") || species == of.number("cicisbeo") ||
+            species == of.number("vort") || species == of.number("balath") ||
+            species == player_species || species == no_species)
             named = -1;
     } while (named == -1);
     species_bytes(vars).set(world_var::named_species, named - 2);
@@ -106,15 +113,17 @@ void campaign::second_cluster_events() {
         vars["c2.moved"] = now;
         int from = -1;
         for (int i = 0; i < count; ++i)
-            if (system(i).species == 9 && system(i).trailer[3] == 0)
+            if (system(i).species == data().species_of("athdal") && system(i).trailer[3] == 0)
                 from = i;
         if (from != -1) {
             int best = 16000, to = -1;
             for (int tries = 1; tries < 0x14; ++tries) {
                 int pick = random() % count;
                 const auto& s = system(pick);
-                if (s.species == 9 || s.species == 13 || s.species == 11 ||
-                    s.species == player_species || s.trailer[5] == 2)
+                if (s.species == data().species_of("athdal") ||
+                    s.species == data().species_of("dignee") ||
+                    s.species == data().species_of("balath") || s.species == player_species ||
+                    s.trailer[5] == 2)
                     pick = -1;
                 if (pick == 0x2f)
                     pick = -1;
@@ -139,7 +148,7 @@ void campaign::second_cluster_events() {
                 if (auto* deposits = world_.try_get<system_deposits>(in_file_order[to]))
                     deposits->slots.fill(0xFF);
                 auto& s = system(to);
-                s.species = 9;
+                s.species = static_cast<std::uint8_t>(data().species_of("athdal"));
                 s.header_fields[0] = 0;
                 s.trailer[5] = 2;
                 s.trailer[3] = 0;
@@ -150,9 +159,9 @@ void campaign::second_cluster_events() {
 
     // The Broodmasters or the Dacians settle again.
     int settler = -1;
-    if (live_worlds(2) != 0)
+    if (live_worlds(data().species_of("brood")) != 0)
         settler = 2;
-    if (live_worlds(2) < live_worlds(0xc))
+    if (live_worlds(data().species_of("brood")) < live_worlds(data().species_of("dacian")))
         settler = 0xc;
     if (settler == -1)
         return;
@@ -185,12 +194,20 @@ void campaign::second_cluster_events() {
     // standing) settles a world of its own some time later.
     if (static_cast<std::int8_t>(bytes.get(species_record(settler, 1))) < 0x18 && vars["c2.group"] == 0) {
         int group = 0;
-        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0)
+        if (live_worlds(data().species_of("dignee")) + live_worlds(data().species_of("cicisbeo")) +
+                live_worlds(data().species_of("acari")) ==
+            0)
             group = 2;
-        if (live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+        if (live_worlds(data().species_of("venge")) + live_worlds(data().species_of("jot")) +
+                live_worlds(data().species_of("automata")) ==
+            0)
             group = 1;
-        if (live_worlds(0xd) + live_worlds(3) + live_worlds(8) == 0 &&
-            live_worlds(0x11) + live_worlds(0xf) + live_worlds(10) == 0)
+        if (live_worlds(data().species_of("dignee")) + live_worlds(data().species_of("cicisbeo")) +
+                    live_worlds(data().species_of("acari")) ==
+                0 &&
+            live_worlds(data().species_of("venge")) + live_worlds(data().species_of("jot")) +
+                    live_worlds(data().species_of("automata")) ==
+                0)
             group = 0;
         if (group != 0) {
             vars["c2.group"] = group;
@@ -226,7 +243,8 @@ void campaign::give_gift(int part) {
         // The Stentors' new base: the first system of the cluster.
         for (const auto e : world_.view<star_system_info>())
             if (world_.get<star_system_info>(e).index == 0) {
-                found_base(world_.get<star_system_info>(e), gift_base_);
+                found_base(world_.get<star_system_info>(e), data().species_of("stentor"),
+                           gift_base_);
                 break;
             }
     }
@@ -373,7 +391,7 @@ void campaign::apply_event(const std::string& spec) {
     case 5:
         for (const auto e : world_.view<star_system_info>())
             if (world_.get<star_system_info>(e).index == 0) {
-                found_system(world_.get<star_system_info>(e), founded_);
+                found_system(world_.get<star_system_info>(e), data().species_of("venge"), founded_);
                 break;
             }
         break;

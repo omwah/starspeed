@@ -3,6 +3,7 @@
 #include "ext/event_bus.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/species.h"
+#include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/combat/world.h"
@@ -179,8 +180,8 @@ public:
         species_bytes bytes(view.vars());
         // (The species the Athdalde last spoke of.)
         const bool talked = bytes.get(world_var::named_species) == species - 2;
-        return second_cluster_fight(bytes, species, level, talked, view.live_worlds(species - 2),
-                                    view.data().last_species());
+        return second_cluster_fight(bytes, species_vars_of(view), species, level, talked,
+                                    view.live_worlds(species - 2), view.data().last_species());
     }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
         return false;
@@ -210,14 +211,15 @@ public:
 } // namespace
 
 void add_first_game_stock_rules(hooks::species_handlers& handlers) {
-    using rule = void (*)(species_bytes&);
+    using rule = void (*)(species_bytes&, const species_vars&);
     for (const auto& [name, takes] : {std::pair<const char*, rule>{"brood", brood_takes_stock},
                                       {"cicisbeo", cicisbeo_takes_stock},
                                       {"fel", fel_takes_stock}})
-        handlers.add_stock_rule(name, [takes](hooks::campaign_view&, hooks::variable_map& vars) {
-            species_bytes bytes(vars);
-            takes(bytes);
-        });
+        handlers.add_stock_rule(name,
+                                [takes](hooks::campaign_view& view, hooks::variable_map& vars) {
+                                    species_bytes bytes(vars);
+                                    takes(bytes, species_vars_of(view));
+                                });
 }
 
 void add_story_events(hooks::species_handlers& handlers) {

@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/ship_mirror.h"
+#include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/dialog/colony.h"
 #include "games/common/world/species_ids.h"
@@ -335,7 +336,7 @@ std::function<std::string(int)> campaign::original_talk_insert(const std::string
                 if (node != 9)
                     return std::string();
                 species_bytes bytes(world_.get<variables>(player).values);
-                const int kind = bytes.get(species_record(2, 0));
+                const int kind = bytes.get(species_record(data().species_of("brood"), 0));
                 return kind == 1   ? word(talk_words_, 0)
                        : kind == 2 ? word(talk_words_, 1)
                                    : std::string();
@@ -347,14 +348,17 @@ std::function<std::string(int)> campaign::original_talk_insert(const std::string
                 if (node != 15)
                     return std::string();
                 species_bytes bytes(world_.get<variables>(player).values);
-                return bytes.get(species_record(3, 13)) != 0   ? word(cicis_words_, 1)
-                       : bytes.get(species_record(3, 16)) != 0 ? word(cicis_words_, 0)
-                                                               : std::string();
+                return bytes.get(species_record(data().species_of("cicisbeo"), 13)) != 0
+                           ? word(cicis_words_, 1)
+                       : bytes.get(species_record(data().species_of("cicisbeo"), 16)) != 0
+                           ? word(cicis_words_, 0)
+                           : std::string();
             };
         } else if (handler == "worlds_ahead") {
             // The number of worlds the Broodmasters hold above the Dacians.
             return [this](int node) {
-                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12))
+                return node == 10 ? std::to_string(live_worlds(data().species_of("brood")) -
+                                                   live_worlds(data().species_of("dacian")))
                                   : std::string();
             };
         } else if (handler == "title_and_world") {
@@ -382,7 +386,7 @@ std::function<std::string(int)> campaign::original_talk_insert(const std::string
             if (node != 13)
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("species.22.f0e");
+            const auto at = v.find(species_vars_of(data())("thoth", "f0e"));
             return at == v.end() ? std::string()
                                  : screens::species_name(strings_, static_cast<int>(at->second));
         };
@@ -393,7 +397,7 @@ std::function<std::string(int)> campaign::original_talk_insert(const std::string
             if (node != 3 && node != 13 && node != 15)
                 return std::string();
             const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("species.22.f0e");
+            const auto at = v.find(species_vars_of(data())("thoth", "f0e"));
             const auto systems = systems_in_file_order(world_);
             if (at == v.end() || at->second < 0 ||
                 static_cast<std::size_t>(at->second) >= systems.size())
@@ -512,7 +516,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         const int found = dialog::draw_scout_target(
             seen, [this] { return static_cast<unsigned>(rng_.next15()); });
         if (found >= 0)
-            vars["species.22.f0e"] = found;
+            vars[species_vars_of(data())("thoth", "f0e")] = found;
         return {true, {}};
     }
     if (action.starts_with("pick_next_system:")) { // (the species it may be of are joined by '+')
@@ -525,10 +529,11 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
             const auto& s = world_.get<star_system_info>(e);
             seen.push_back({s.species, s.trailer[3] == 0, s.trailer[5]});
         }
-        const int found =
-            dialog::next_target_system(seen, static_cast<int>(vars["species.22.f11"]), wanted);
+        const int found = dialog::next_target_system(
+            seen, static_cast<int>(vars[species_vars_of(data())("thoth", "f11")]), wanted);
         if (found >= 0)
-            vars["species.22.f11"] = vars["species.22.f0e"] = found;
+            vars[species_vars_of(data())("thoth", "f11")] =
+                vars[species_vars_of(data())("thoth", "f0e")] = found;
         return {true, {}};
     }
     if (action.starts_with("pick_other_species:")) { // (drawn once in a talk; the species' places
@@ -561,7 +566,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         return {true, {}};
     }
     if (action.starts_with("colony:")) {
-        dialog::colony_action(std::string_view(action).substr(7), vars);
+        dialog::colony_action(std::string_view(action).substr(7), vars, species_vars_of(data()));
         return {true, {}};
     }
     if (action == "signal_colony_ship")

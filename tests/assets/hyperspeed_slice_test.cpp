@@ -23,6 +23,7 @@
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "menu_helpers.h"
+#include "shipped_species.h"
 #include "talk_action_coverage.h"
 
 #include <algorithm>
@@ -867,24 +868,24 @@ std::string record_name(unsigned offset) {
 TEST(hyperspeed_slice, the_species_take_stock_of_the_expedition_when_a_conversation_opens) {
     using games::hyperspeed::hyperspeed_species_events;
     std::map<std::string, std::int64_t> v;
-    hyperspeed_species_events(v);
+    hyperspeed_species_events(v, shipped_species_vars());
     EXPECT_EQ(v["expedition_stage"], 0);
     EXPECT_EQ(v[record_name(0x1)], 1); // a standing is kept between 1 and 24
     // A species already allied is the first stage; talking to the second and third species, the fifth.
     v[record_name(0x25)] = 1;
-    hyperspeed_species_events(v);
+    hyperspeed_species_events(v, shipped_species_vars());
     EXPECT_EQ(v["conversation_stage"], 1);
     v[record_name(0x25)] = 0;
     v[record_name(0x5c)] = 1;
-    hyperspeed_species_events(v);
+    hyperspeed_species_events(v, shipped_species_vars());
     EXPECT_EQ(v["conversation_stage"], 5);
     EXPECT_EQ(v["fel_contact_stage"], 0);
     // The one-time events in the table are used up: they raise a standing once and are cleared.
     v[record_name(0x349)] = 1;
-    hyperspeed_species_events(v);
+    hyperspeed_species_events(v, shipped_species_vars());
     EXPECT_EQ(v[record_name(0x1)], 7);
     EXPECT_EQ(v[record_name(0x349)], 0);
-    hyperspeed_species_events(v);
+    hyperspeed_species_events(v, shipped_species_vars());
     EXPECT_EQ(v[record_name(0x1)], 7);
 }
 

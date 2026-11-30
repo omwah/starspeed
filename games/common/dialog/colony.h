@@ -3,6 +3,8 @@
 /// some resources from the hold and some spare parts. Everything is kept in the world's variables, which the graph's
 /// actions (`colony:...`) read and change.
 
+#include "games/common/world/species_vars.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
@@ -20,6 +22,7 @@ namespace starspeed::games::dialog {
 ///   delivered          sets `colony.figure.0..3` to the metal, organics, radioactives and water handed over
 ///   recover:KIND       takes back all of one resource (`metal`, `organics`, `radioactives`, `water`)
 /// Returns false for a name it does not know.
-bool colony_action(std::string_view action, std::map<std::string, std::int64_t>& variables);
+bool colony_action(std::string_view action, std::map<std::string, std::int64_t>& variables,
+                   const common::species_vars& species);
 
 } // namespace starspeed::games::dialog

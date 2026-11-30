@@ -1,4 +1,6 @@
 #include "games/common/campaign/species.h"
+
+#include "games/common/world/species_ids.h"
 #include "games/common/world/world_fields.h"
 
 #include <algorithm>
@@ -28,7 +30,7 @@ std::string species_bytes::counter(int species, unsigned index) const {
 }
 
 void count_fight(species_bytes& b, int species, int level, bool counts_kill) {
-    if (species <= 1)
+    if (!is_alien(species))
         return;
     b.add(species_record(species, 5), 1);
     b.set(species_record(species, 6), 0);
@@ -49,14 +51,15 @@ void clamp_standing(species_bytes& b, std::string_view name) {
 }
 
 // The Brood's stage.
-void brood_stage(species_bytes& b) {
-    if (b.get("species.2.treaty") != 0) {
+void brood_stage(species_bytes& b, const species_vars& of) {
+    if (b.get(of("brood", "treaty")) != 0) {
         b.set("brood_stage", 2);
         return;
     }
-    if (b.get("species.2.fights_0") == 0 && b.get("species.2.fights_1") == 0) {
-        if (b.get("species.6.fights_0") + b.get("species.6.fights_1") == 3 && b.get("species.5.fights_0") + b.get("species.5.fights_1") == 2 &&
-            b.get("species.3.fights_0") + b.get("species.3.fights_1") == 1)
+    if (b.get(of("brood", "fights_0")) == 0 && b.get(of("brood", "fights_1")) == 0) {
+        if (b.get(of("lutin", "fights_0")) + b.get(of("lutin", "fights_1")) == 3 &&
+            b.get(of("fel", "fights_0")) + b.get(of("fel", "fights_1")) == 2 &&
+            b.get(of("cicisbeo", "fights_0")) + b.get(of("cicisbeo", "fights_1")) == 1)
             b.set("brood_stage", 1);
         return;
     }
@@ -64,36 +67,43 @@ void brood_stage(species_bytes& b) {
 }
 
 // The Brood's standing.
-void brood_standing(species_bytes& b) {
-    if (b.get("tally.2.0") != 0) b.add("species.2.standing", 6);
-    if (b.get("tally.2.1") != 0) b.add("species.2.standing", 0x14);
-    if (b.get("tally.3.1") != 0 || b.get("tally.3.0") != 0 || b.get("tally.5.1") != 0 || b.get("tally.5.0") != 0 ||
-        b.get("tally.6.1") != 0 || b.get("tally.6.0") != 0)
-        b.add("species.2.standing", -6);
-    if (b.get("tally.3.2") != 0 || b.get("tally.5.2") != 0 || b.get("tally.6.2") != 0)
-        b.add("species.2.standing", -2);
-    if (b.get("tally.4.1") != 0 || b.get("tally.4.0") != 0 || b.get("tally.7.1") != 0 || b.get("tally.7.0") != 0)
-        b.add("species.2.standing", 3);
-    clamp_standing(b, "species.2.standing");
+void brood_standing(species_bytes& b, const species_vars& of) {
+    if (b.get(of.tally("brood", 0)) != 0)
+        b.add(of("brood", "standing"), 6);
+    if (b.get(of.tally("brood", 1)) != 0)
+        b.add(of("brood", "standing"), 0x14);
+    if (b.get(of.tally("cicisbeo", 1)) != 0 || b.get(of.tally("cicisbeo", 0)) != 0 ||
+        b.get(of.tally("fel", 1)) != 0 || b.get(of.tally("fel", 0)) != 0 ||
+        b.get(of.tally("lutin", 1)) != 0 || b.get(of.tally("lutin", 0)) != 0)
+        b.add(of("brood", "standing"), -6);
+    if (b.get(of.tally("cicisbeo", 2)) != 0 || b.get(of.tally("fel", 2)) != 0 ||
+        b.get(of.tally("lutin", 2)) != 0)
+        b.add(of("brood", "standing"), -2);
+    if (b.get(of.tally("didin", 1)) != 0 || b.get(of.tally("didin", 0)) != 0 ||
+        b.get(of.tally("stentor", 1)) != 0 || b.get(of.tally("stentor", 0)) != 0)
+        b.add(of("brood", "standing"), 3);
+    clamp_standing(b, of("brood", "standing"));
 }
 
 // The Cicis' stage.
-void cicis_stage(species_bytes& b) {
-    if (b.get("species.3.treaty") != 0) {
+void cicis_stage(species_bytes& b, const species_vars& of) {
+    if (b.get(of("cicisbeo", "treaty")) != 0) {
         b.set("cicis_stage", 1);
         return;
     }
-    if ((b.get("species.5.encounters") != 0 || b.get("species.5.contacts") != 0) && b.get("species.5.told_cicisbeo_of_fel") == 0) {
+    if ((b.get(of("fel", "encounters")) != 0 || b.get(of("fel", "contacts")) != 0) &&
+        b.get(of("fel", "told_cicisbeo_of_fel")) == 0) {
         b.set("cicis_stage", 5);
         return;
     }
-    const int didin = b.get("species.4.fights_0") + b.get("species.4.fights_1"), stentor = b.get("species.7.fights_0") + b.get("species.7.fights_1");
-    if (didin == 1 || (stentor == 1 && b.get("species.5.told_cicisbeo_of_fel") != 0)) {
+    const int didin = b.get(of("didin", "fights_0")) + b.get(of("didin", "fights_1")),
+              stentor = b.get(of("stentor", "fights_0")) + b.get(of("stentor", "fights_1"));
+    if (didin == 1 || (stentor == 1 && b.get(of("fel", "told_cicisbeo_of_fel")) != 0)) {
         b.set("cicis_stage", 3);
         return;
     }
     if (didin != 1 && stentor != 1) {
-        if (b.get("species.5.told_cicisbeo_of_fel") != 0)
+        if (b.get(of("fel", "told_cicisbeo_of_fel")) != 0)
             b.set("cicis_stage", 4);
         return;
     }
@@ -101,31 +111,40 @@ void cicis_stage(species_bytes& b) {
 }
 
 // The Cicis' standing.
-void cicis_standing(species_bytes& b) {
-    if (b.get("tally.4.1") != 0 || b.get("tally.4.0") != 0) b.add("species.3.standing", -4);
-    if (b.get("tally.7.1") != 0 || b.get("tally.7.0") != 0) b.add("species.3.standing", -4);
-    if (b.get("tally.5.4") != 0) b.add("species.3.standing", -9);
-    if (b.get("tally.3.2") != 0) b.add("species.3.standing", 4);
-    if (b.get("tally.3.1") != 0) b.add("species.3.standing", 0x18);
-    clamp_standing(b, "species.3.standing");
+void cicis_standing(species_bytes& b, const species_vars& of) {
+    if (b.get(of.tally("didin", 1)) != 0 || b.get(of.tally("didin", 0)) != 0)
+        b.add(of("cicisbeo", "standing"), -4);
+    if (b.get(of.tally("stentor", 1)) != 0 || b.get(of.tally("stentor", 0)) != 0)
+        b.add(of("cicisbeo", "standing"), -4);
+    if (b.get(of.tally("fel", 4)) != 0)
+        b.add(of("cicisbeo", "standing"), -9);
+    if (b.get(of.tally("cicisbeo", 2)) != 0)
+        b.add(of("cicisbeo", "standing"), 4);
+    if (b.get(of.tally("cicisbeo", 1)) != 0)
+        b.add(of("cicisbeo", "standing"), 0x18);
+    clamp_standing(b, of("cicisbeo", "standing"));
 }
 
 // The Fel's stage: 2 once the treaty is signed, 0 until they have been met three times, then 1.
-void fel_stage(species_bytes& b) {
-    if (b.get("species.5.treaty") != 0) {
+void fel_stage(species_bytes& b, const species_vars& of) {
+    if (b.get(of("fel", "treaty")) != 0) {
         b.set("fel_stage", 2);
         return;
     }
-    b.set("fel_stage", b.get("species.5.encounters") + b.get("species.5.contacts") < 3 ? 0 : 1);
+    b.set("fel_stage", b.get(of("fel", "encounters")) + b.get(of("fel", "contacts")) < 3 ? 0 : 1);
 }
 
 // The Fel's standing.
-void fel_standing(species_bytes& b) {
-    if (b.get("tally.5.2") != 0) b.add("species.5.standing", 6);
-    if (b.get("tally.5.1") != 0 || b.get("tally.5.0") != 0) b.add("species.5.standing", 0xc);
-    if (b.get("tally.5.5") != 0) b.add("species.5.standing", 6);
-    if (b.get("tally.5.6") != 0) b.add("species.5.standing", -1);
-    clamp_standing(b, "species.5.standing");
+void fel_standing(species_bytes& b, const species_vars& of) {
+    if (b.get(of.tally("fel", 2)) != 0)
+        b.add(of("fel", "standing"), 6);
+    if (b.get(of.tally("fel", 1)) != 0 || b.get(of.tally("fel", 0)) != 0)
+        b.add(of("fel", "standing"), 0xc);
+    if (b.get(of.tally("fel", 5)) != 0)
+        b.add(of("fel", "standing"), 6);
+    if (b.get(of.tally("fel", 6)) != 0)
+        b.add(of("fel", "standing"), -1);
+    clamp_standing(b, of("fel", "standing"));
 }
 } // namespace
 
@@ -139,182 +158,186 @@ void settle_talk_tally(species_bytes& b, int species) {
     }
 }
 
-void brood_takes_stock(species_bytes& b) {
-    brood_stage(b);
-    brood_standing(b);
+void brood_takes_stock(species_bytes& b, const species_vars& of) {
+    brood_stage(b, of);
+    brood_standing(b, of);
 }
 
-void cicisbeo_takes_stock(species_bytes& b) {
-    cicis_stage(b);
-    cicis_standing(b);
+void cicisbeo_takes_stock(species_bytes& b, const species_vars& of) {
+    cicis_stage(b, of);
+    cicis_standing(b, of);
 }
 
-void fel_takes_stock(species_bytes& b) {
-    fel_stage(b);
-    fel_standing(b);
+void fel_takes_stock(species_bytes& b, const species_vars& of) {
+    fel_stage(b, of);
+    fel_standing(b, of);
 }
 
 void clear_tallies(species_bytes& b, int last_species) {
-    for (int species = 2; species <= last_species; ++species)
+    for (int species = first_alien_species; species <= last_species; ++species)
         for (unsigned i = 0; i < 23; ++i)
             b.set(tally_field(species, i), 0);
 }
 
 void clamp_standings(species_bytes& b, int last_species) {
-    for (int species = 2; species <= last_species; ++species) {
+    for (int species = first_alien_species; species <= last_species; ++species) {
         clamp_standing(b, species_field(species, 1));
     }
 }
 
-bool second_cluster_fight(species_bytes& b, int species, int level, bool talked_to, int live_of_index, int last_species) {
-    const int p = species - 2;
-    if (p == 0xe)
+bool second_cluster_fight(species_bytes& b, const species_vars& of, int species, int level,
+                          bool talked_to, int live_of_index, int last_species) {
+    if (species == of.number("monad"))
         return false;
     auto add = [&](std::string_view a, int d) { b.add(a, d); };
     // The conversation's stage with the species that was fought (the Athdalde's, byte 0 of species 9).
     auto stage = [&] {
-        if (talked_to && b.get("species.9.stage") == 1)
-            b.set("species.9.stage", 2);
+        if (talked_to && b.get(of("athdal", "stage")) == 1)
+            b.set(of("athdal", "stage"), 2);
         else
-            b.set("species.9.stage", 3);
+            b.set(of("athdal", "stage"), 3);
     };
     const bool base = level == 0 || level == 1, space = level == 2 || level == 3;
-    switch (p) {
-    case 6:
-        add("species.3.standing", 3);
-        add("tally.12.8", 1);
+    const auto fought = [&](std::string_view name) { return species == of.number(name); };
+    if (fought("acari")) {
+        add(of("cicisbeo", "standing"), 3);
+        add(of.tally("dacian", 8), 1);
         if (base) {
             if (level == 0)
-                add("species.13.standing", 6);
-            add("species.8.standing", 5), add("species.2.standing", -2), add("species.12.standing", -4), add("species.13.standing", 6), add("escape_cost", -4);
-            b.set("tally.17.7", 1);
+                add(of("dignee", "standing"), 6);
+            add(of("acari", "standing"), 5), add(of("brood", "standing"), -2),
+                add(of("dacian", "standing"), -4), add(of("dignee", "standing"), 6),
+                add("escape_cost", -4);
+            b.set(of.tally("venge", 7), 1);
             stage();
         } else if (space) {
-            add("species.8.standing", 2), add("species.2.standing", -1), add("species.12.standing", -2), add("species.13.standing", 2), add("escape_cost", -2);
+            add(of("acari", "standing"), 2), add(of("brood", "standing"), -1),
+                add(of("dacian", "standing"), -2), add(of("dignee", "standing"), 2),
+                add("escape_cost", -2);
         }
-        break;
-    case 7:
+    } else if (fought("athdal")) {
         if (level >= 0 && level < 4)
-            add("escape_cost", -4), add("species.3.standing", -4);
-        break;
-    case 8:
-        add("tally.12.9", 1);
+            add("escape_cost", -4), add(of("cicisbeo", "standing"), -4);
+    } else if (fought("automata")) {
+        add(of.tally("dacian", 9), 1);
         if (base) {
-            b.set("tally.17.12", 1);
-            add("species.15.standing", 2), add("species.12.standing", -2), add("species.2.standing", -2), add("escape_cost", -4);
+            b.set(of.tally("venge", 12), 1);
+            add(of("jot", "standing"), 2), add(of("dacian", "standing"), -2),
+                add(of("brood", "standing"), -2), add("escape_cost", -4);
             stage();
         } else if (space) {
-            add("species.12.standing", -1), add("species.2.standing", -1), add("escape_cost", -4);
+            add(of("dacian", "standing"), -1), add(of("brood", "standing"), -1),
+                add("escape_cost", -4);
             if (b.get("fight_counted") != 0)
-                b.set("tally.17.12", 1);
+                b.set(of.tally("venge", 12), 1);
         }
-        break;
-    case 9:
+    } else if (fought("balath")) {
         if (level >= 0 && level < 2)
             add("escape_cost", -4);
         else if (space)
             add("escape_cost", -3);
-        break;
-    case 0:
-        add("species.12.standing", b.get("species.12.boast_heard") == 0 ? -3 : 2);
+    } else if (fought("brood")) {
+        add(of("dacian", "standing"), b.get(of("dacian", "boast_heard")) == 0 ? -3 : 2);
         if (base) {
             if (level == 0)
-                add("species.2.standing", 0xe);
-            b.set("tally.17.8", 1), b.set("tally.13.7", 1);
-            add("species.13.standing", -6), add("species.2.standing", 6), add("escape_cost", -4);
+                add(of("brood", "standing"), 0xe);
+            b.set(of.tally("venge", 8), 1), b.set(of.tally("dignee", 7), 1);
+            add(of("dignee", "standing"), -6), add(of("brood", "standing"), 6),
+                add("escape_cost", -4);
             stage();
         } else if (space) {
             add("escape_cost", -4);
         }
-        break;
-    case 1:
-        add("tally.12.8", 1);
-        add("species.8.standing", 2);
+    } else if (fought("cicisbeo")) {
+        add(of.tally("dacian", 8), 1);
+        add(of("acari", "standing"), 2);
         if (base) {
             if (level == 0)
-                add("species.3.standing", 0x15), add("species.13.standing", 0xc);
-            add("species.12.standing", -4), add("species.3.standing", 3), add("species.2.standing", -2), add("escape_cost", -4);
-            b.set("tally.17.7", 1);
+                add(of("cicisbeo", "standing"), 0x15), add(of("dignee", "standing"), 0xc);
+            add(of("dacian", "standing"), -4), add(of("cicisbeo", "standing"), 3),
+                add(of("brood", "standing"), -2), add("escape_cost", -4);
+            b.set(of.tally("venge", 7), 1);
         } else if (space) {
-            add("species.12.standing", -2), add("species.3.standing", 4), add("species.2.standing", -1), add("species.13.standing", 2), add("escape_cost", -3);
+            add(of("dacian", "standing"), -2), add(of("cicisbeo", "standing"), 4),
+                add(of("brood", "standing"), -1), add(of("dignee", "standing"), 2),
+                add("escape_cost", -3);
         }
-        break;
-    case 10:
+    } else if (fought("dacian")) {
         if (base) {
-            b.set("tally.13.7", 1), b.set("tally.17.8", 1);
-            add("species.13.standing", -6), add("species.12.standing", 0xc), add("escape_cost", -4), add("species.2.standing", 6);
+            b.set(of.tally("dignee", 7), 1), b.set(of.tally("venge", 8), 1);
+            add(of("dignee", "standing"), -6), add(of("dacian", "standing"), 0xc),
+                add("escape_cost", -4), add(of("brood", "standing"), 6);
             stage();
         } else if (space) {
-            add("species.12.standing", 6), add("escape_cost", -3);
+            add(of("dacian", "standing"), 6), add("escape_cost", -3);
         }
-        break;
-    case 11:
-        add("species.3.standing", 3);
-        add("tally.12.8", 1);
-        add("species.8.standing", 2);
+    } else if (fought("dignee")) {
+        add(of("cicisbeo", "standing"), 3);
+        add(of.tally("dacian", 8), 1);
+        add(of("acari", "standing"), 2);
         if (level >= 0 && level < 2) {
-            add("species.13.standing", 0x12);
-            b.set("tally.17.7", 1);
-            add("species.12.standing", -4), add("escape_cost", -4), add("species.2.standing", -6);
+            add(of("dignee", "standing"), 0x12);
+            b.set(of.tally("venge", 7), 1);
+            add(of("dacian", "standing"), -4), add("escape_cost", -4),
+                add(of("brood", "standing"), -6);
         } else if (space) {
-            add("species.13.standing", 4), add("species.12.standing", -2), add("species.2.standing", -1), add("escape_cost", -4);
+            add(of("dignee", "standing"), 4), add(of("dacian", "standing"), -2),
+                add(of("brood", "standing"), -1), add("escape_cost", -4);
         }
-        break;
-    case 12:
+    } else if (fought("halicot")) {
         if (base) {
-            add("species.14.standing", 0xc), add("escape_cost", -4);
-            b.set("tally.3.9", 1), b.set("species.3.f0d", 0);
-            add("species.3.standing", -9);
+            add(of("halicot", "standing"), 0xc), add("escape_cost", -4);
+            b.set(of.tally("cicisbeo", 9), 1), b.set(of("cicisbeo", "f0d"), 0);
+            add(of("cicisbeo", "standing"), -9);
             stage();
         } else if (space) {
-            add("escape_cost", -2), add("species.14.standing", 6);
+            add("escape_cost", -2), add(of("halicot", "standing"), 6);
         }
-        break;
-    case 13:
-        add("tally.12.9", 1);
+    } else if (fought("jot")) {
+        add(of.tally("dacian", 9), 1);
         if (base) {
             if (level == 0)
-                add("species.15.standing", 1);
-            b.set("tally.17.12", 1);
-            add("species.15.standing", 2), add("species.12.standing", -2), add("escape_cost", -4), add("species.2.standing", -6);
+                add(of("jot", "standing"), 1);
+            b.set(of.tally("venge", 12), 1);
+            add(of("jot", "standing"), 2), add(of("dacian", "standing"), -2),
+                add("escape_cost", -4), add(of("brood", "standing"), -6);
             stage();
         } else if (space) {
-            add("species.15.standing", 1), add("species.12.standing", -1), add("species.2.standing", -1);
-            b.set("tally.17.12", 1);
+            add(of("jot", "standing"), 1), add(of("dacian", "standing"), -1),
+                add(of("brood", "standing"), -1);
+            b.set(of.tally("venge", 12), 1);
             add("escape_cost", -4);
         }
-        break;
-    case 15:
-        add("tally.12.9", 1);
-        if (b.get("species.17.treaty") != 0) {
-            b.set("tally.17.14", 1);
-            b.set("species.17.treaty", 0);
+    } else if (fought("venge")) {
+        add(of.tally("dacian", 9), 1);
+        if (b.get(of("venge", "treaty")) != 0) {
+            b.set(of.tally("venge", 14), 1);
+            b.set(of("venge", "treaty"), 0);
         }
         if (base) {
-            add("species.15.standing", 2), add("species.12.standing", -2), add("escape_cost", -4), add("species.2.standing", -2);
+            add(of("jot", "standing"), 2), add(of("dacian", "standing"), -2),
+                add("escape_cost", -4), add(of("brood", "standing"), -2);
             stage();
         } else if (space) {
-            add("species.12.standing", -1), add("species.2.standing", -1), add("escape_cost", -4);
+            add(of("dacian", "standing"), -1), add(of("brood", "standing"), -1),
+                add("escape_cost", -4);
         }
-        break;
-    case 16:
+    } else if (fought("vort")) {
         if (level >= 0 && level < 2)
-            add("species.14.standing", -3), add("species.2.standing", 3), add("escape_cost", -6);
+            add(of("halicot", "standing"), -3), add(of("brood", "standing"), 3),
+                add("escape_cost", -6);
         else if (space)
             add("escape_cost", -3);
-        break;
-    default:
-        break;
     }
     // Whatever the species, the fight is counted, and a species with no worlds left is noted.
-    add("tally.12.10", 1);
+    add(of.tally("dacian", 10), 1);
     if (b.get("fight_counted") != 0)
-        b.set("tally.16.8", 1);
+        b.set(of.tally("monad", 8), 1);
     b.set("fight_counted", 1);
     clamp_standings(b, last_species);
     if (live_of_index == 0) {
-        b.set("tally.16.7", 1);
-        if (p == 0xb)
+        b.set(of.tally("monad", 7), 1);
+        if (species == of.number("dignee"))
             return true;
     }
     return false;

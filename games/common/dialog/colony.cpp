@@ -34,8 +34,10 @@ const std::array<std::vector<need>, 5>& installations() {
 }
 
 // The variables of the Humans' record that say an installation is finished.
-constexpr std::array<const char*, 5> finished{"species.20.f0d", "species.20.f0e", "species.20.f0f", "species.20.f10",
-                                              "species.20.task_0"};
+std::array<std::string, 5> finished_names(const common::species_vars& of) {
+    return {of("human", "f0d"), of("human", "f0e"), of("human", "f0f"), of("human", "f10"),
+            of("human", "task_0")};
+}
 
 std::string given_name(int installation, std::size_t slot) {
     return "colony." + std::to_string(installation) + ".given." + std::to_string(slot);
@@ -46,7 +48,8 @@ std::int64_t read(const variables& v, const std::string& name) {
     return at == v.end() ? 0 : at->second;
 }
 
-void update_finished(variables& v) {
+void update_finished(variables& v, const common::species_vars& of) {
+    const auto finished = finished_names(of);
     for (int p = 0; p < 5; ++p) {
         const auto& needs = installations()[static_cast<std::size_t>(p)];
         bool done = true;
@@ -56,7 +59,7 @@ void update_finished(variables& v) {
     }
 }
 
-void give(variables& v, int p, bool parts) {
+void give(variables& v, int p, bool parts, const common::species_vars& of) {
     const auto& needs = installations()[static_cast<std::size_t>(p)];
     for (std::size_t k = 0; k < needs.size(); ++k) {
         if (needs[k].part != parts)
@@ -70,16 +73,17 @@ void give(variables& v, int p, bool parts) {
         v[needs[k].stock] = held - handed;
         v[given_name(p, k)] = given + handed;
     }
-    update_finished(v);
+    update_finished(v, of);
 }
 
 // A talk begins: the call is counted, and the finished installations do what they do for the ship.
-void visit(variables& v) {
-    ++v["species.20.contacts"];
+void visit(variables& v, const common::species_vars& of) {
+    const auto finished = finished_names(of);
+    ++v[of("human", "contacts")];
     bool all = true;
-    for (const auto* name : finished)
+    for (const auto& name : finished)
         all = all && read(v, name) != 0;
-    if (!all && read(v, "species.20.task_1") == 0)
+    if (!all && read(v, of("human", "task_1")) == 0)
         return; // (the first call: the talk starts the count of finished installations afresh)
     if (read(v, finished[0]) != 0) { // the refuelling dock: a full tank (kept as two bytes)
         v["hs_fuel"] = 500 & 0xff;
@@ -97,7 +101,8 @@ void visit(variables& v) {
 
 } // namespace
 
-bool colony_action(std::string_view action, std::map<std::string, std::int64_t>& v) {
+bool colony_action(std::string_view action, std::map<std::string, std::int64_t>& v,
+                   const common::species_vars& of) {
     const auto colon = action.find(':');
     const auto name = action.substr(0, colon);
     const auto arg = colon == std::string_view::npos ? std::string_view() : action.substr(colon + 1);
@@ -105,11 +110,11 @@ bool colony_action(std::string_view action, std::map<std::string, std::int64_t>&
     std::from_chars(arg.data(), arg.data() + arg.size(), p);
     const bool has_installation = p >= 0 && p < 5;
     if (name == "visit") {
-        visit(v);
+        visit(v, of);
         return true;
     }
     if (name == "check") {
-        update_finished(v);
+        update_finished(v, of);
         return true;
     }
     if (name == "offer" && has_installation) {
@@ -130,7 +135,7 @@ bool colony_action(std::string_view action, std::map<std::string, std::int64_t>&
         return true;
     }
     if ((name == "resources" || name == "parts") && has_installation) {
-        give(v, p, name == "parts");
+        give(v, p, name == "parts", of);
         return true;
     }
     if (name == "delivered" || name == "recover") {
@@ -155,7 +160,7 @@ bool colony_action(std::string_view action, std::map<std::string, std::int64_t>&
                 v[kinds[kind]] += sum;
         }
         if (name == "recover")
-            update_finished(v);
+            update_finished(v, of);
         return true;
     }
     return false;
