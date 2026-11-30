@@ -398,7 +398,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     // The species' records: 29 bytes for each of species 2 to 18, which the species' conversations read
     // (the treaty is the eighth).
     species_bytes record_bytes(vars, profile_.v3_save_layout);
-    start_species(record_bytes, saved->version == 3);
+    start_species(record_bytes, saved->version == 3 ? 30 : 18);
     const std::size_t species_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more species)
     for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)

@@ -95,8 +95,9 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
     {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
 
 **`game.json`**: rules turned on or off, each `true` or `false`; the ones it names change. `parts_score_nothing`,
-`one_probe_at_a_time`, `turned_cannon_bolts` and `heavy_cannon_from_fitting` are on in Hyperspeed and off in
-Lightspeed.
+`one_probe_at_a_time`, `turned_cannon_bolts`, `heavy_cannon_from_fitting`, `later_rounding` and
+`warning_first_refusals` (where the approach's lines are in the program's text) are on in Hyperspeed and off in
+Lightspeed; `contact_makes_colony` is on in Lightspeed alone.
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.

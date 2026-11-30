@@ -162,5 +162,5 @@ TEST(space3d_matrix, hyperspeed_rounds_each_product_before_summing) {
     const mat3 identity{{{0x7FFF, 0, 0}, {0, 0x7FFF, 0}, {0, 0, 0x7FFF}}};
     const vec3 v{0x4000, 0x4000, 0x4000};
     EXPECT_EQ(transform(v, identity), (vec3{0x3FFF, 0x3FFF, 0x3FFF}));
-    EXPECT_EQ(transform_hyperspeed(v, identity), (vec3{0x3FFE, 0x3FFE, 0x3FFE}));
+    EXPECT_EQ(transform_later(v, identity), (vec3{0x3FFE, 0x3FFE, 0x3FFE}));
 }

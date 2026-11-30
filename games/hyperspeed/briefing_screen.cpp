@@ -470,7 +470,7 @@ void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
     space3d::object_renderer r(t);
     r.set_colours(identity);
     r.set_shading(true);
-    r.set_hyperspeed_rounding(true);
+    r.set_later_rounding(true);
     const space3d::frame_surface target{shown_.pixels.data(), 320};
     const auto look = [&](const window& w, std::uint16_t tilt) {
         r.set_window(view_of(w));
@@ -499,7 +499,7 @@ void briefing_screen::draw_big_view() {
     space3d::object_renderer r(t);
     r.set_colours(identity);
     r.set_shading(true);
-    r.set_hyperspeed_rounding(true);
+    r.set_later_rounding(true);
     r.set_window(view_of(big_window));
     r.set_view(space3d::rotation_zyx(t, 0, negated(0xEC00), 0), 0x80, false);
     r.draw({shown_.pixels.data(), 320}, set.models->objects[3], 0,

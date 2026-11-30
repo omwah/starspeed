@@ -15,12 +15,9 @@ struct game_profile {
     bool hyperspeed_combat_rules = false; ///< the fight rules and approach lines of the later game
     bool rotated_status_words = false;  ///< the status page's words are reordered
     bool reads_new_text = true;         ///< the ending's text has a second (new) part
-    bool warning_first_refusals = false; ///< the approach's stretch begins at the warning, with a second refusal
     bool own_ending = false;            ///< the ending and status page are the game's own screens
-    bool extra_species = false;           ///< the second set of species is started with the world
     bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool arrival_events = false;        ///< arriving at a system can raise events
-    bool contact_makes_colony = true;   ///< a first contact marks the system as holding a colony of its species
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
     bool event_driven_species = false;    ///< species act through the events table, not the first cluster's settling
     const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
@@ -62,8 +59,8 @@ struct game_profile {
         p.dialog_set = "hs_species";
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
-        p.hyperspeed_combat_rules = p.rotated_status_words = p.warning_first_refusals = p.own_ending = true;
-        p.extra_species = p.later_clusters = p.arrival_events = p.event_driven_species = p.flagless_talks = true;
+        p.hyperspeed_combat_rules = p.rotated_status_words = p.own_ending = true;
+        p.later_clusters = p.arrival_events = p.event_driven_species = p.flagless_talks = true;
         p.signed_colour_steps = true;
         p.panels_mended_var = "row.9.8";
         p.v3_save_layout = true;
@@ -77,7 +74,6 @@ struct game_profile {
         p.opening_next_cue = briefing_end_cue;
         p.menu_departure_cue = 1;
         p.menu_star_rush = false;
-        p.contact_makes_colony = false;
         p.conquest_exceptions = true;
         return p;
     }

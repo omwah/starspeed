@@ -94,7 +94,7 @@ void steer(object& o, std::int16_t frame_ticks);
 bool paths_cross(const object& a, const object& b);
 /// Is `a` (a point with the radius and travelled distance of its own) inside any of `b`'s boxes?
 bool touches(const flight::flight_math& math, const space3d::trig& trig, const object& a,
-             const object& b, std::span<const hit_box> boxes, bool hyperspeed = false);
+             const object& b, std::span<const hit_box> boxes, bool later_rounding = false);
 
 /// A forward offset from a craft turned by `m` (`x` to its right, `y` ahead, `z` up).
 struct offset {

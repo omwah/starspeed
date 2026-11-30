@@ -52,8 +52,8 @@ public:
     void set_colours(const std::array<std::uint8_t, 256>& table) { colours_ = table; }
     /// Shaded colours (the VGA ramps) rather than flat ones.
     void set_shading(bool on) { shaded_ = on; }
-    /// Rounds the vector-by-matrix products as Hyperspeed's build does (see `transform_hyperspeed`).
-    void set_hyperspeed_rounding(bool on) { hyperspeed_ = on; }
+    /// Rounds the vector-by-matrix products as the later game's build does (see `transform_later`).
+    void set_later_rounding(bool on) { later_rounding_ = on; }
 
     /// Everything filled in the one bright colour that flashes: a thing just hit.
     void set_lit(bool on) { lit_ = on; }
@@ -80,7 +80,7 @@ private:
     bool shaded_ = true;
     bool lit_ = false;
     bool plain_ = false;
-    bool hyperspeed_ = false;
+    bool later_rounding_ = false;
 };
 
 } // namespace starspeed::games::space3d

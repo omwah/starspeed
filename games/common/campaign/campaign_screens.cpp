@@ -277,7 +277,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
             // The contact is noted on the system.
             if (auto* state = world_.try_get<system_state>(system); state && state->bytes[34] != 0xFF) {
                 state->bytes[34] = 0xFF;
-                if (profile_.contact_makes_colony)
+                if (data().rules.contact_makes_colony)
                     info.trailer[5] = 2;
             }
 
@@ -862,7 +862,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     screens::opening_screen::assets a;
     a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
     a.trig = ship_assets_->trig;
-    a.hyperspeed_rounding = profile_.hyperspeed_combat_rules;
+    a.later_rounding = data().rules.fight.later_rounding;
     a.math = flight_math_;
     a.star_tables = star_tables_;
     // The colours: the ships' (the catalog's US3D) under the cockpit's own.

@@ -119,11 +119,11 @@ bool paths_cross(const object& a, const object& b) {
 }
 
 bool touches(const flight::flight_math&, const space3d::trig& trig, const object& a,
-             const object& b, std::span<const hit_box> boxes, bool hyperspeed) {
+             const object& b, std::span<const hit_box> boxes, bool later_rounding) {
     // Where `a` is in `b`'s own frame.
     const space3d::vec3 offset_from_b{w(a.x - b.x), w(a.z - b.z), w(b.y - a.y)};
     const auto m = space3d::rotation_zyx(trig, b.heading, static_cast<u16>(0 - b.pitch), b.roll);
-    const auto local = hyperspeed ? space3d::transform_hyperspeed(offset_from_b, m) : space3d::transform(offset_from_b, m);
+    const auto local = later_rounding ? space3d::transform_later(offset_from_b, m) : space3d::transform(offset_from_b, m);
     const i16 va = local[0], vc = local[1], ve = local[2];
     const i16 r = w(a.radius + (a.step >> 1));
     for (const auto& box : boxes) {

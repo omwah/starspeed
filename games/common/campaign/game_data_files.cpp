@@ -184,7 +184,10 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"parts_score_nothing", &rules.fight.parts_score_nothing},
         {"one_probe_at_a_time", &rules.fight.one_probe_at_a_time},
         {"turned_cannon_bolts", &rules.fight.turned_cannon_bolts},
-        {"heavy_cannon_from_fitting", &rules.fight.heavy_cannon_from_fitting}};
+        {"heavy_cannon_from_fitting", &rules.fight.heavy_cannon_from_fitting},
+        {"later_rounding", &rules.fight.later_rounding},
+        {"contact_makes_colony", &rules.contact_makes_colony},
+        {"warning_first_refusals", &rules.warning_first_refusals}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });

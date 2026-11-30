@@ -247,7 +247,7 @@ void world::collide(int index) {
         if (!paths_cross(self, other))
             continue;
         if (!touches(*env_.math, *env_.trig, self, other, env_.boxes->boxes_for(other.model, env_.species),
-                     env_.hyperspeed))
+                     env_.options.later_rounding))
             continue;
         self.x = self.previous_x, self.y = self.previous_y, self.z = self.previous_z;
         const auto toward = aim_at(self, other);
@@ -697,7 +697,7 @@ void world::shot_step(int index) {
         if (!paths_cross(self, other))
             continue;
         const auto boxes = env_.boxes->boxes_for(other.model, env_.species);
-        if (!touches(*env_.math, *env_.trig, self, other, boxes, env_.hyperspeed))
+        if (!touches(*env_.math, *env_.trig, self, other, boxes, env_.options.later_rounding))
             continue;
         self.timer = 1;
         if (i == 0) {

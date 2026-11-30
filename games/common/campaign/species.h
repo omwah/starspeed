@@ -39,7 +39,7 @@ private:
 inline unsigned species_record(int species, unsigned offset = 0) { return record_position(species, offset); }
 
 /// What a new game starts the species at: each one's standing.
-void start_species(species_bytes& bytes, bool hyperspeed = false);
+void start_species(species_bytes& bytes, int last_species = 18);
 
 /// A won fight against a species, of this level (0 and 1 the fights at a home world's and a colony's
 /// base, 2 and 3 in space): the species has had another encounter, its contacts since are forgotten,

@@ -243,6 +243,10 @@ TEST(game_data, the_shipped_rules_are_on_in_the_second_game_alone) {
         EXPECT_EQ(fight.one_probe_at_a_time, on) << module;
         EXPECT_EQ(fight.turned_cannon_bolts, on) << module;
         EXPECT_EQ(fight.heavy_cannon_from_fitting, on) << module;
+        EXPECT_EQ(fight.later_rounding, on) << module;
+        const auto rules = common::shipped_game_data(module).value().rules;
+        EXPECT_EQ(rules.contact_makes_colony, !on) << module;
+        EXPECT_EQ(rules.warning_first_refusals, on) << module;
     }
 }
 

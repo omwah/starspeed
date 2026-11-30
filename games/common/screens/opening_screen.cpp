@@ -32,7 +32,7 @@ opening_screen::opening_screen(assets a, core::shared_rng chance, bool arrival)
       picture_(static_cast<std::size_t>(opening::space_scene::screen_width *
                                         opening::space_scene::screen_height)),
       arrival_(arrival) {
-    view_.set_hyperspeed_rounding(assets_.hyperspeed_rounding);
+    view_.set_later_rounding(assets_.later_rounding);
     if (arrival_) {
         // The arrival at the home base plays the movie's last stretch (no title) and the bay.
         scene_.begin_arrival();

@@ -675,22 +675,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
                     break;
                 into->push_back(static_cast<char>(c));
             }
-    if (const auto* lines = blob("combat.messages"); lines && !lines->empty()) {
-        // The four lines sit at fixed places in the stretch; they are kept in the order of
-        // `world::message` (the warning, the opening of hostilities, the treaty refusal and the
-        // refusal of the species that never fights).
-        const auto& bytes = (*lines)[0];
-        // (Hyperspeed's stretch begins at the warning, and has a second refusal, for the Human.)
-        const bool hs = profile_.warning_first_refusals;
-        const std::array<std::size_t, 4> at = hs ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
-                                                 : std::array<std::size_t, 4>{0x42, 0x64, 0x0, 0x29};
-        for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
-            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
-                combat_messages_[i].push_back(static_cast<char>(bytes[k]));
-        if (hs && 0x66 < bytes.size())
-            for (auto k = std::size_t{0x66}; k < bytes.size() && bytes[k] != 0; ++k)
-                combat_messages_[11].push_back(static_cast<char>(bytes[k]));
-    }
+    if (const auto* lines = blob("combat.messages"); lines && !lines->empty())
+        approach_text_ = (*lines)[0];
+    read_approach_lines();
     if (const auto* demand = blob("combat.demand_text"); demand && !demand->empty()) {
         const auto& bytes = (*demand)[0];
         const std::array<std::size_t, 4> at{0x1D, 0x0, 0xA,
@@ -783,8 +770,30 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
     });
 }
 
+void campaign::read_approach_lines() {
+    // The four lines sit at fixed places in the stretch; they are kept in the order of `world::message` (the
+    // warning, the opening of hostilities, the treaty refusal and the refusal of the species that never fights).
+    const auto& bytes = approach_text_;
+    if (bytes.empty())
+        return;
+    // (Where the stretch begins at the warning, it has a second refusal too.)
+    const bool later = data().rules.warning_first_refusals;
+    const std::array<std::size_t, 4> at = later ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
+                                                : std::array<std::size_t, 4>{0x42, 0x64, 0x0, 0x29};
+    const auto line = [&bytes](std::size_t from) {
+        std::string text;
+        for (auto k = from; k < bytes.size() && bytes[k] != 0; ++k)
+            text.push_back(static_cast<char>(bytes[k]));
+        return text;
+    };
+    for (std::size_t i = 0; i < 4; ++i)
+        combat_messages_[i] = line(at[i]);
+    combat_messages_[11] = later ? line(0x66) : std::string();
+}
+
 void campaign::use_game_data(const hooks::game_data& data) {
     data_ = &data;
+    read_approach_lines();
     for (const auto& species : data.species_list) {
         const auto row = data.prices.find(species.name);
         const auto at = static_cast<std::size_t>(species.number - 2);

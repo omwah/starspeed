@@ -23,7 +23,7 @@ vec3 transform(const vec3& v, const mat3& m) {
     return out;
 }
 
-vec3 transform_hyperspeed(const vec3& v, const mat3& m) {
+vec3 transform_later(const vec3& v, const mat3& m) {
     vec3 out{};
     for (std::size_t c = 0; c < 3; ++c) {
         std::uint16_t sum = 0;

@@ -27,20 +27,19 @@ std::string species_bytes::counter(int species, unsigned index) const {
     return state_field(rows_start + row_size * static_cast<unsigned>(species - 2) + index);
 }
 
-void start_species(species_bytes& b, bool hyperspeed) {
+void start_species(species_bytes& b, int last_species) {
     // The first byte after each record's start is its standing.
     static constexpr struct { int species, standing; } starts[] = {
         {2, 0xf}, {3, 0x12}, {4, 0},    {5, 0xc},  {6, 0},   {7, 0},   {8, 4}, {9, 0},
         {10, 0},  {11, 0},   {12, 0x10}, {13, 0xc}, {14, 9}, {15, 2}, {16, 0}, {17, 0}, {18, 0x18}};
     for (const auto& s : starts)
         b.set(species_record(s.species, 1), s.standing);
-    if (!hyperspeed)
-        return;
-    // Hyperspeed's twelve more species (19 to 30), the last with a second byte set.
+    // The species after the eighteenth, which the later game has, one of them with a second byte set.
     static constexpr int more[] = {0, 0, 0, 6, 8, 0, 12, 1, 12, 0, 8, 9};
-    for (int k = 0; k < 12; ++k)
+    for (int k = 0; k < 12 && 19 + k <= last_species; ++k)
         b.set(species_record(19 + k, 1), more[k]);
-    b.set(species_record(27, 15), 2);
+    if (last_species >= 27)
+        b.set(species_record(27, 15), 2);
 }
 
 void count_fight(species_bytes& b, int species, int level, bool counts_kill) {

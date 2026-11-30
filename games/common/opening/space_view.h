@@ -18,7 +18,7 @@ class space_view {
 public:
     explicit space_view(const space3d::trig& trig);
     /// Draws the models with the rounding of the later game's build.
-    void set_hyperspeed_rounding(bool on) { renderer_.set_hyperspeed_rounding(on); }
+    void set_later_rounding(bool on) { renderer_.set_later_rounding(on); }
 
     /// A picture with holes: colour 0 at the start and end of a row is see-through (what lies in
     /// between is drawn as it is), as the original's sprites are.
