@@ -17,7 +17,6 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/dialog/dialog.h"
-#include "games/common/game_profile.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
@@ -440,7 +439,6 @@ private:
     std::filesystem::path save_dir_;
     std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block
     std::string build_id_;
-    game_profile profile_; ///< what differs in this game
     content::font font_;
     content::font message_font_; ///< the first font of SPACE.FNT: the small one the fight's lines use
     content::string_table strings_;

@@ -400,6 +400,15 @@ TEST(game_data, each_game_says_which_sounds_its_screens_ask_for) {
                  first->rules.fight_counts_in_rows);
     EXPECT_TRUE(second->rules.talks_carry_ship_stores && second->rules.stock_taken_everywhere &&
                 second->rules.fight_counts_in_rows);
+    // What is read from the game's own files is not a mod's to change.
+    EXPECT_EQ(first->program.conversations, "species");
+    EXPECT_EQ(first->program.hit_box_table, 0x888);
+    EXPECT_EQ(first->program.save_layout, 1);
+    EXPECT_EQ(second->program.conversations, "hs_species");
+    EXPECT_EQ(second->program.hit_box_table, 0xB62);
+    EXPECT_EQ(second->program.save_layout, 3);
+    EXPECT_FALSE(common::add_mod_data(*second, "game.json", R"({"program": {"save_layout": 1}})"));
+    EXPECT_FALSE(common::add_game_data(*second, "game.json", R"({"program": {"save_layout": 2}})"));
     // A file changes the ones it names, and nothing when it names one there is not.
     ASSERT_TRUE(common::add_mod_data(*second, "game.json",
                                      R"({"cues": {"bay": 3}, "front": {"menu_star_rush": true}})"));

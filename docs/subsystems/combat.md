@@ -349,7 +349,7 @@ the cockpit's part ends the credits as their first page comes up.
 the view, and the stars rush past with a sound for about three seconds before the game begins
 (`cockpit_menu_screen::departure`). The later game goes straight to the game; there the tune that began with
 the company logos plays through the opening and the menus and stops as a game is started. The ending's sounds
-are numbered from a first one that differs between the games (`game_profile::ending_cue`).
+are numbered from a first one that differs between the games (`cues.ending` in each game's `game.json`).
 
 **Keys in the later game's opening** (`front_screens::make_opening`). A key during the logos ends them. One
 during the title's animation ends the whole opening, and the first menu follows. During the briefing Escape goes

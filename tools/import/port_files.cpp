@@ -4,26 +4,24 @@
 #include "games/common/audio/sound_data.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/dialog/shipped_dialogs.h"
-#include "games/common/game_profile.h"
 
 #include <nlohmann/json.hpp>
+#include <string>
 
 namespace starspeed::tools {
 
 import::export_options port_files(const vfs::vfs& game, const import::known_build& build) {
     import::export_options out;
-    const auto profile = games::game_profile::for_build(build.id);
-    if (!profile)
+    const auto data = games::common::shipped_game_data(build.module_id);
+    if (!data)
         return out;
-    const auto sound =
-        games::sound_data::parse(games::sound_data::embedded(profile->sound_description));
+    // (A game's sound description goes by the name its module's id ends in.)
+    const std::string key = build.module_id.substr(build.module_id.find('.') + 1);
+    const auto sound = games::sound_data::parse(games::sound_data::embedded(key));
     if (sound && !sound->scripts.effects.empty()) {
         out.adlib = {sound->layout, sound->scripts};
         // The cues the engine's screens send to move a tune on.
         using table = games::hooks::cue_table;
-        const auto data = games::common::shipped_game_data(build.module_id);
-        if (!data)
-            return {};
         const table& cues = data->cues;
         if (cues.opening_next)
             out.later_cues.push_back({table::opening_tune, {cues.opening_next}});
@@ -34,8 +32,7 @@ import::export_options port_files(const vfs::vfs& game, const import::known_buil
         for (int outcome = 0; outcome < 3; ++outcome)
             ending.cues.push_back(cues.ending + table::ending_outcome_after + outcome);
         out.later_cues.push_back(std::move(ending));
-        out.files.push_back(
-            {"sound.json", std::string(games::sound_data::embedded(profile->sound_description))});
+        out.files.push_back({"sound.json", std::string(games::sound_data::embedded(key))});
     }
     auto add = [&](const std::string& name) {
         const auto text = games::dialogs::shipped(name);
@@ -43,10 +40,10 @@ import::export_options port_files(const vfs::vfs& game, const import::known_buil
             out.files.push_back({"dialog/" + name + ".json", std::string(text)});
     };
     const auto table =
-        nlohmann::json::parse(games::dialogs::shipped(profile->dialog_set), nullptr, false);
+        nlohmann::json::parse(games::dialogs::shipped(data->program.conversations), nullptr, false);
     if (!table.is_array())
         return out;
-    add(profile->dialog_set);
+    add(data->program.conversations);
     for (const auto& entry : table)
         if (game.exists(entry.value("bin", "")))
             add(entry.value("graph", ""));

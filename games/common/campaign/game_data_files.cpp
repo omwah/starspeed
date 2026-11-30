@@ -372,6 +372,21 @@ void read_front(const json& entry, hooks::front_options& front) {
             *into = true_or_false(entry.at(key), key);
 }
 
+/// Sets what the object names of the program's own files.
+void read_program(const json& entry, hooks::program_data& program) {
+    fields_of(entry, "\"program\"", {}, {"conversations", "hit_box_table", "save_layout"});
+    if (entry.contains("conversations"))
+        program.conversations = name_of(entry.at("conversations"), "conversations");
+    if (entry.contains("hit_box_table"))
+        program.hit_box_table = static_cast<std::uint16_t>(
+            whole(entry.at("hit_box_table"), "hit_box_table", 0, 0xFFFF));
+    if (entry.contains("save_layout")) {
+        program.save_layout = whole(entry.at("save_layout"), "save_layout", 1, 3);
+        if (program.save_layout == 2)
+            throw std::runtime_error("\"save_layout\" must be 1 or 3");
+    }
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -448,6 +463,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
         return std::any_of(data.clusters.begin(), data.clusters.end(),
                            [&](const hooks::cluster_data& c) { return c.number == number; });
     };
+    if (file == "game.json" && parsed.is_object() && parsed.contains("program"))
+        throw std::runtime_error("a mod cannot change the field \"program\" yet");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -542,7 +559,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {}, {"rules", "talk", "fights", "cues", "front"});
+            fields_of(parsed, "the file", {},
+                      {"rules", "talk", "fights", "cues", "front", "program"});
             if (parsed.empty())
                 throw std::runtime_error(
                     "the file needs \"rules\", \"talk\", \"fights\", \"cues\" or \"front\"");
@@ -554,6 +572,8 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 read_cues(parsed.at("cues"), changed.cues);
             if (parsed.contains("front"))
                 read_front(parsed.at("front"), changed.front);
+            if (parsed.contains("program"))
+                read_program(parsed.at("program"), changed.program);
             if (parsed.contains("talk")) {
                 fields_of(parsed.at("talk"), "\"talk\"", {}, {"panels_mended_var"});
                 if (parsed.at("talk").contains("panels_mended_var")) {

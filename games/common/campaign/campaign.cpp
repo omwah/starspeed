@@ -16,24 +16,22 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
-    // (Hyperspeed's fights are the same engine, fed from its own program file and its own models:
-    // this loads for it only as far as a fight needs.)
-    const auto profile = game_profile::for_build(detected->build->id);
-    if (!profile)
-        return fail(errc::unsupported, "this is not Lightspeed; the pack for " +
-                                           detected->build->description + " is not written yet");
+    // (Both games run on this engine, each fed from its own program file, models and data.)
+    if (detected->build->module_id.empty())
+        return fail(errc::unsupported,
+                    "the pack for " + detected->build->description + " is not written yet");
 
     std::unique_ptr<campaign> g(new campaign);
     g->rng_ = std::move(chance);
     g->files_ = &files;
     g->save_dir_ = save_dir;
     g->build_id_ = detected->build->id;
-    g->profile_ = *profile;
-    g->hit_box_table_ = profile->hit_box_table;
     auto shipped = shipped_game_data(detected->build->module_id);
     if (!shipped)
         return std::unexpected(shipped.error());
     g->own_data_ = std::move(*shipped);
+    g->hit_box_table_ = g->own_data_.program.hit_box_table;
+    const std::string conversations = g->own_data_.program.conversations;
 
     // Text and tables from the program file.
     auto read = read_program_content(files, *detected);
@@ -84,12 +82,12 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
 
     // The species that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `species.json` lists them.
-    const auto index = nlohmann::json::parse(dialog_text(files, profile->dialog_set), nullptr, false);
+    const auto index = nlohmann::json::parse(dialog_text(files, conversations), nullptr, false);
     if (!index.is_array())
         return fail(errc::bad_format, "dialog/species.json is not a list");
     if (const auto old = old_names::used_in(index); !old.empty())
-        return fail(errc::bad_format, std::string("dialog/") + profile->dialog_set + ".json: '" + old + "' is now '" +
-                                          old_names::renamed(old) + "'");
+        return fail(errc::bad_format, std::string("dialog/") + conversations + ".json: '" + old +
+                                          "' is now '" + old_names::renamed(old) + "'");
     for (const auto& entry : index) {
         const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
         const std::string file = entry.value("bin", "");

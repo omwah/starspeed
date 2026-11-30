@@ -7,13 +7,11 @@
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
-# (Known: the sound descriptions are still chosen by the game's name. games/common/game_profile.h is where what
-# differs between the games is chosen.)
+# (What differs between the games is in each one's module and data.)
 hits=$(git grep -nIE '(==|!=) *"(hyper|light)speed"|starts_with\("(hyper|light)speed|build_id_? *(==|!=) *"' -- \
-           games engine app ':!games/common/game_profile.h' ':!games/common/audio/sound_data.cpp')
-known=$(git grep -cIE '(==|!=) *"(hyper|light)speed"' -- games/common/audio/sound_data.cpp | cut -d: -f2)
-if [ -n "$hits" ] || [ "${known:-0}" -gt 2 ]; then
-    echo "lint: a branch on a game's name (the sound data's known lines: ${known:-0}, allowed 2):"
+           games engine app)
+if [ -n "$hits" ]; then
+    echo "lint: a branch on a game's name:"
     echo "$hits"
     status=1
 fi

@@ -3,9 +3,10 @@
 #include "games/common/campaign/encounters.h"
 #include "games/common/combat/fight_options.h"
 #include "games/common/hooks/ids.h"
-#include "games/common/trade/trade.h"
 #include "games/common/hooks/traits.h"
+#include "games/common/trade/trade.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
@@ -79,6 +80,15 @@ struct fixed_fights {
     std::vector<std::string> development;
 };
 
+/// Where a game's own files differ in what is read from them. A module's own: a mod cannot change
+/// it.
+struct program_data {
+    std::string conversations = "species"; ///< the list of the species' conversation graphs
+    std::uint16_t hit_box_table =
+        0x888;           ///< where the collision boxes' table of box lists is in its block
+    int save_layout = 1; ///< which layout the original's saved game has: 1 or 3
+};
+
 /// A game's data, as its module gives it. Not settled; it will hold more.
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
@@ -89,6 +99,7 @@ struct game_data {
     fixed_fights fights;
     cue_table cues;
     front_options front;
+    program_data program;
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

@@ -32,14 +32,16 @@ A layer uses only the layers above it in this list.
 ## The games
 
 Both games run on one campaign (`games/common/campaign`): the world and its rules, journeys, conversations, fights,
-saved games and the ending. What differs between the two is a profile (`games/common/game_profile.h`) and, for
-Hyperspeed, an extension (`games/hyperspeed`): its opening and briefing, menus, events, rating and ending.
+saved games and the ending. What differs between the two is data each game's module gives (its `game.json` and the
+files beside it) and what the module puts in place of the common services: Hyperspeed's (`games/hyperspeed`) are its
+opening and briefing, menus, events, rating and ending.
 
 The launcher makes a host (`games/common/host`), which holds what a run is made of: the player's files and what was
-found in them, the registry, the event bus, the loader, the stream of random numbers and the loaded game. It loads
-three built-in modules through the same loader as mods (`games/builtin_modules.cpp`): the common one, then the
-game's own, before any mod. So far only the common module registers anything (the flight control layers); the rules
-are not yet behind it. The headers a module sees are in `games/common/hooks`, and are not settled.
+found in them, the registry, the event bus, the loader, the stream of random numbers and the loaded campaign. It
+loads two built-in modules through the same loader as mods (`games/builtin_modules.cpp`): the common one, then the
+game's own, before any mod. The modules register the rules, each game's start, screens and sound, and the flight
+control layers; the launcher asks the host's services for them. The headers a module sees are in
+`games/common/hooks`, and are not settled.
 
 | Directory | Contents |
 |---|---|

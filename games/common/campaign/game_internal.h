@@ -1,26 +1,20 @@
 #pragma once
 // What the pieces of campaign*.cpp share: their includes and the small helpers their methods use.
-#include "games/common/campaign/campaign.h"
-#include "games/common/campaign/conquest.h"
-#include "games/common/game_profile.h"
-#include "games/common/screens/chart_screen.h"
-#include "games/common/campaign/species.h"
-#include "games/common/campaign/travel.h"
-#include "games/common/campaign/world_vars.h"
-#include <cstdio>
-
 #include "formats/original/bin.h"
 #include "formats/original/cat.h"
 #include "formats/original/cluster.h"
-#include "formats/original/sav.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "formats/original/sav.h"
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/conquest.h"
+#include "games/common/campaign/species.h"
+#include "games/common/campaign/travel.h"
+#include "games/common/campaign/world_vars.h"
 #include "games/common/combat/acari.h"
-#include "games/common/screens/intro_screen.h"
-#include "games/common/screens/opening_screen.h"
 #include "games/common/combat/athdal.h"
 #include "games/common/combat/balath.h"
 #include "games/common/combat/dacian.h"
@@ -34,14 +28,18 @@
 #include "games/common/combat/stentor.h"
 #include "games/common/combat/venge.h"
 #include "games/common/combat/vort.h"
-#include "games/common/survey/survey.h"
-#include "games/common/world/world_save.h"
 #include "games/common/dialog/shipped_dialogs.h"
+#include "games/common/screens/chart_screen.h"
+#include "games/common/screens/intro_screen.h"
+#include "games/common/screens/opening_screen.h"
+#include "games/common/survey/survey.h"
 #include "games/common/world/world_fields.h"
+#include "games/common/world/world_save.h"
 #include "import/manifest.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <fstream>
 #include <functional>
 #include <sstream>
