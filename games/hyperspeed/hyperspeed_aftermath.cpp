@@ -1,8 +1,9 @@
 // What a fight won in Hyperspeed's second, third and fourth clusters does to the species.
-#include "games/common/campaign/campaign.h"
+#include "games/hyperspeed/hyperspeed_aftermath.h"
+
 #include "games/common/campaign/species.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/world/components.h"
-#include "games/hyperspeed/hyperspeed_extension.h"
 #include "games/hyperspeed/hyperspeed_records.h"
 
 namespace starspeed::games::hyperspeed {
@@ -19,24 +20,26 @@ constexpr const char* orders_won = "orders_won";
 
 /// What ends the second and third clusters' sheets, whatever the species: the fight is counted, a species with no world
 /// left is noted (one species' end mends the ship), and the standings are kept in range.
-void count_and_close(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, bool& mend) {
+void count_and_close(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
+                     int which, bool& mend) {
     records r(vars);
     auto& met = vars[met_before];
     r.add(0x439u, 1);
     if (met != 0)
         r.set(0x493u, 1);
     met = 1;
-    if (g.live_worlds(which + 2) == 0) {
+    if (view.live_worlds(which + 2) == 0) {
         r.set(0x492u, 1);
         if (which == 9)
             mend = true;
     }
     common::species_bytes bytes(vars);
-    common::clamp_standings(bytes, g.data().last_species());
+    common::clamp_standings(bytes, view.data().last_species());
 }
 
 /// The second cluster. `which` is the species' number less two.
-void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level, bool& mend) {
+void second_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
+                          int which, int level, bool& mend) {
     if (which == 0xe)
         return;
     records r(vars);
@@ -157,11 +160,12 @@ void second_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
     default:
         break;
     }
-    count_and_close(g, vars, which, mend);
+    count_and_close(view, vars, which, mend);
 }
 
 /// The third cluster. `which` is the species' number less two.
-void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level, bool& mend) {
+void third_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
+                         int which, int level, bool& mend) {
     if (which == 0xe)
         return;
     records r(vars);
@@ -177,7 +181,7 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
         if (r.get(0xf8u) == kind)
             flag(0xfa);
     };
-    if (g.live_worlds(0xc) == 0)
+    if (view.live_worlds(0xc) == 0)
         r.set(0x12fu, 0);
     const bool base = at_base(level), space = in_space(level);
     switch (which - 2) {
@@ -274,7 +278,7 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
         }
         break;
     case 20: {
-        auto& world = g.world();
+        auto& world = view.world();
         star_system_info* here = nullptr;
         for (const auto p : world.view<player_tag, location>()) {
             const auto at = world.get<location>(p).system;
@@ -318,24 +322,25 @@ void third_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t
     // Whatever the species, the fight is counted.
     if (base)
         r.set(0xcbu, vars[spoken_of] == which && r.get(0xcbu) == 1 ? 2 : 3);
-    count_and_close(g, vars, which, mend);
+    count_and_close(view, vars, which, mend);
 }
 
 /// The fourth cluster, first: the worlds and species that have gone, and whether the fight was the one ordered.
-void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level) {
+void fourth_cluster_orders(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
+                           int which, int level, const std::vector<std::string>& names) {
     records r(vars);
     auto flags = [&](std::initializer_list<unsigned> at) {
         for (const unsigned a : at)
             r.set(a, 1);
     };
-    auto& world = g.world();
-    if (g.live_worlds(0x1d) == 0 || r.get(0xf5u) != 0)
+    auto& world = view.world();
+    if (view.live_worlds(0x1d) == 0 || r.get(0xf5u) != 0)
         flags({0xbb, 0x64, 0x169, 0xf9});
-    if (g.live_worlds(0x1e) == 0)
+    if (view.live_worlds(0x1e) == 0)
         flags({0xd, 0x26f, 0x1c1, 0x251, 0x2e3});
-    if (g.live_worlds(0x1c) == 0)
+    if (view.live_worlds(0x1c) == 0)
         flags({0xd, 0x26f, 0x1c1});
-    if (g.live_worlds(0x19) == 0)
+    if (view.live_worlds(0x19) == 0)
         flags({0x251});
     // The world the ship is at.
     std::string here;
@@ -345,7 +350,6 @@ void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64
             if (const auto* s = world.try_get<star_system_info>(at))
                 here = s->name;
     }
-    const auto& names = g.fourth_cluster_names();
     auto at_world = [&](std::size_t i) { return i < names.size() && here == names[i]; };
     if (at_world(0) || at_world(1) || at_world(2))
         flags({0x31d});
@@ -386,8 +390,9 @@ void fourth_cluster_orders(common::campaign& g, std::map<std::string, std::int64
 }
 
 /// The fourth cluster: each species' own sheet of changes.
-void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_t>& vars, int which, int level) {
-    fourth_cluster_orders(g, vars, which, level);
+void fourth_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
+                          int which, int level, const std::vector<std::string>& names) {
+    fourth_cluster_orders(view, vars, which, level, names);
     records r(vars);
     auto add = [&](unsigned at, int d) { r.add(at, d); };
     auto set = [&](unsigned at, int v) { r.set(at, v); };
@@ -534,21 +539,29 @@ void fourth_cluster_fight(common::campaign& g, std::map<std::string, std::int64_
         break;
     }
     common::species_bytes bytes(vars);
-    common::clamp_standings(bytes, g.data().last_species());
+    common::clamp_standings(bytes, view.data().last_species());
 }
 
 } // namespace
 
-bool hyperspeed_extension::fight_won(common::campaign& g, std::map<std::string, std::int64_t>& vars, int species, int level,
-                                     bool& mend) const {
+bool fight_aftermath(hooks::campaign_view& view, int species, int level,
+                     const std::vector<std::string>& fourth_names) {
+    auto& vars = view.vars();
     const int which = species - 2;
-    switch (g.current_cluster()) {
-    case 2: second_cluster_fight(g, vars, which, level, mend); break;
-    case 3: third_cluster_fight(g, vars, which, level, mend); break;
-    case 4: fourth_cluster_fight(g, vars, which, level); break;
+    bool mend = false;
+    switch (view.cluster()) {
+    case 2:
+        second_cluster_fight(view, vars, which, level, mend);
+        break;
+    case 3:
+        third_cluster_fight(view, vars, which, level, mend);
+        break;
+    case 4:
+        fourth_cluster_fight(view, vars, which, level, fourth_names);
+        break;
     default: break;
     }
-    return true;
+    return mend;
 }
 
 } // namespace starspeed::games::hyperspeed

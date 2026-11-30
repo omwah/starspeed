@@ -11,7 +11,6 @@ using namespace common;
 
 class hyperspeed_extension final : public game_extension {
 public:
-    bool fight_won(campaign& g, std::map<std::string, std::int64_t>& vars, int species, int level, bool& mend) const override;
     std::unique_ptr<ui::screen> ending(campaign& g) const override;
     std::unique_ptr<ui::screen> status_page(campaign& g, screens::status_screen::assets a) const override;
     /// The ending for an expedition in this state (for tests; the game builds it when the colony is made).

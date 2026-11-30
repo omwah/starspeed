@@ -460,8 +460,10 @@ bool campaign::bring_pod_home() {
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] += 2000 - static_cast<std::int16_t>(vars["time.since_home"]);
     vars["time.since_home"] = 0;
-    if (profile_.arrival_events)
-        vars["hs_has_trajans"] = 0; // (who rode in the old ship are lost with it)
+    {
+        auto seen = view();
+        world_event_service().ship_lost(seen);
+    }
     hold_into_spares();
     visit_home();
     player_ship_.armour() = combat::ship_systems::new_ship_armour;

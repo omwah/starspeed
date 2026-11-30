@@ -77,4 +77,32 @@ campaign_view_adapter::original_talk_insert(const std::string& handler) {
     return game_.original_talk_insert(handler);
 }
 
+void campaign_view_adapter::first_cluster_events(int time) {
+    game_.first_cluster_events(time);
+}
+
+void campaign_view_adapter::second_cluster_events() {
+    game_.second_cluster_events();
+}
+
+void campaign_view_adapter::third_cluster_events() {
+    game_.third_cluster_events();
+}
+
+void campaign_view_adapter::fourth_cluster_events() {
+    game_.fourth_cluster_events();
+}
+
+void campaign_view_adapter::arrival_events(entt::entity system) {
+    game_.arrival_events(system);
+}
+
+void campaign_view_adapter::land_trajans(entt::entity system) {
+    game_.land_trajans(system);
+}
+
+const std::vector<std::string>& campaign_view_adapter::fourth_cluster_names() const {
+    return game_.fourth_cluster_names();
+}
+
 } // namespace starspeed::games::common

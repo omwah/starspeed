@@ -725,14 +725,10 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
         const int leg = journey_.legs[journey_.next++];
         vars["score.total"] += leg; // (the time the expedition takes)
         vars["time.since_home"] += leg;
-        if (current_cluster_ == 1)
-            first_cluster_events(leg);
-        else if (current_cluster_ == 2)
-            second_cluster_events();
-        else if (current_cluster_ == 3 && profile_.later_clusters)
-            third_cluster_events();
-        else if (current_cluster_ == 4 && profile_.later_clusters)
-            fourth_cluster_events();
+        {
+            auto seen = view();
+            world_event_service().leg_flown(seen, leg);
+        }
         publish(hooks::leg_flown{leg});
         const int burn = travel_service().fuel_for(leg, working);
         if (burn > cargo.fuel) {
@@ -752,9 +748,9 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             journey_.active = false;
             space_position_ = destination;
             world_.get<location>(player).system = journey_.to;
-            if (profile_.arrival_events) {
-                arrival_events(journey_.to);
-                world_.get<variables>(player).values["species.30.f0d"] = 0;
+            {
+                auto seen = view();
+                world_event_service().arrived(seen, journey_.to);
             }
             // The world is marked as its species' again (Hyperspeed leaves a taken one its new mark).
             if (auto& there = world_.get<star_system_info>(journey_.to);

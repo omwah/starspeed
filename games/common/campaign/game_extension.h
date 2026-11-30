@@ -16,12 +16,6 @@ class campaign;
 class game_extension {
 public:
     virtual ~game_extension() = default;
-    /// What a fight won in a cluster past the first does to the species. False if the game has no sheet of its own
-    /// (the campaign's applies); `mend` is set if the broken panels are to be mended.
-    virtual bool fight_won(campaign&, std::map<std::string, std::int64_t>& /*vars*/, int /*species*/, int /*level*/,
-                           bool& /*mend*/) const {
-        return false;
-    }
     /// The game's own ending, built from the campaign's state (null if its files lack what it needs).
     virtual std::unique_ptr<ui::screen> ending(campaign& g) const = 0;
     /// The game's own status page.

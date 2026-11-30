@@ -146,6 +146,32 @@ public:
     }
 };
 
+/// The events of the first two clusters, which both games have.
+class original_world_events final : public hooks::world_events {
+public:
+    void leg_flown(hooks::campaign_view& view, int time) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        if (!campaign)
+            return;
+        if (view.cluster() == 1)
+            campaign->first_cluster_events(time);
+        else if (view.cluster() == 2)
+            campaign->second_cluster_events();
+    }
+    void arrived(hooks::campaign_view&, entt::entity) override {}
+    bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
+        if (view.cluster() != 2)
+            return false;
+        species_bytes bytes(view.vars());
+        // (The species the Athdalde last spoke of.)
+        const bool talked = bytes.get(world_var::named_species) == species - 2;
+        return second_cluster_fight(bytes, species, level, talked, view.live_worlds(species - 2),
+                                    view.data().last_species());
+    }
+    void base_beaten(hooks::campaign_view&, entt::entity) override {}
+    void ship_lost(hooks::campaign_view&) override {}
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
@@ -157,6 +183,7 @@ void provide_default_rules(ext::context& context, std::shared_ptr<const combat::
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>());
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
+    context.provide<hooks::world_events>(std::make_unique<original_world_events>());
 }
 
 std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more) {

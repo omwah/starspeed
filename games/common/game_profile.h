@@ -16,8 +16,7 @@ struct game_profile {
     bool rotated_status_words = false;  ///< the status page's words are reordered
     bool reads_new_text = true;         ///< the ending's text has a second (new) part
     bool own_ending = false;            ///< the ending and status page are the game's own screens
-    bool later_clusters = false;        ///< clusters 3 and 4 exist (with their own events and chart eye)
-    bool arrival_events = false;        ///< arriving at a system can raise events
+    bool later_clusters = false; ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
     bool event_driven_species =
         false; ///< species act through the events table, not the first cluster's settling
@@ -54,7 +53,7 @@ struct game_profile {
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
         p.rotated_status_words = p.own_ending = true;
-        p.later_clusters = p.arrival_events = p.event_driven_species = true;
+        p.later_clusters = p.event_driven_species = true;
         p.signed_colour_steps = true;
         p.v3_save_layout = true;
         p.own_door_colours = true;

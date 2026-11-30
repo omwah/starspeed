@@ -389,8 +389,10 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
         take_system(system, species);
     if (species > 1 && !opening)
         take_stock_after_fight(species, level);
-    if (base && system != entt::null && profile_.arrival_events)
-        land_trajans(system);
+    if (base && system != entt::null) {
+        auto seen = view();
+        world_event_service().base_beaten(seen, system);
+    }
 }
 
 // Hyperspeed's two bases that are beaten without their system being taken: species 29's while the tenth
@@ -417,11 +419,9 @@ void campaign::take_stock_after_fight(int species, int level) {
         if (current_cluster_ == 1) { // (the first cluster's species take stock)
             auto seen = view();
             species_service().take_stock(seen, vars);
-        } else if (counts && !(ext_ && ext_->fight_won(*this, vars, species, level, mend)) && current_cluster_ == 2) {
-            const bool talked = bytes.get(world_var::named_species) == species - 2; // (the species the Athdalde last spoke of)
-            mend = second_cluster_fight(bytes, species, level, talked, live_worlds(species - 2),
-                                       data().last_species()) ||
-                   mend;
+        } else if (counts) {
+            auto seen = view();
+            mend = world_event_service().fight_won(seen, species, level) || mend;
         }
     }
     if (mend)

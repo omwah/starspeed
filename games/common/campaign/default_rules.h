@@ -9,6 +9,7 @@
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
+#include "games/common/hooks/world_events.h"
 
 #include <functional>
 #include <memory>

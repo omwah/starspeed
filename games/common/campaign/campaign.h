@@ -311,6 +311,9 @@ private:
         return *ext::service_ref<hooks::species_rules>(*services_);
     }
     campaign_view_adapter view() { return campaign_view_adapter(*this); }
+    hooks::world_events& world_event_service() const {
+        return *ext::service_ref<hooks::world_events>(*services_);
+    }
     hooks::talk_actions& talk_service() const {
         return *ext::service_ref<hooks::talk_actions>(*services_);
     }

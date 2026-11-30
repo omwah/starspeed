@@ -1,10 +1,13 @@
 #include "games/hyperspeed/hyperspeed_rules.h"
 
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/species.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/world/components.h"
+#include "games/hyperspeed/hyperspeed_aftermath.h"
 #include "games/hyperspeed/hyperspeed_events.h"
 
 namespace starspeed::games::hyperspeed {
@@ -54,6 +57,45 @@ public:
     }
 };
 
+/// The third and fourth clusters' events, what an arrival raises (the trajans may be landed, and
+/// the species note that the ship has come where they asked), and this game's own sheets of what a
+/// fight leaves.
+class later_world_events final : public hooks::world_events_forward {
+public:
+    using world_events_forward::world_events_forward;
+
+    void leg_flown(hooks::campaign_view& view, int time) override {
+        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        if (campaign && view.cluster() == 3)
+            campaign->third_cluster_events();
+        else if (campaign && view.cluster() == 4)
+            campaign->fourth_cluster_events();
+        else
+            world_events_forward::leg_flown(view, time);
+    }
+    void arrived(hooks::campaign_view& view, entt::entity system) override {
+        world_events_forward::arrived(view, system);
+        if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
+            campaign->arrival_events(system);
+        view.vars()["species.30.f0d"] = 0;
+    }
+    bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
+        static const std::vector<std::string> none;
+        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        return fight_aftermath(view, species, level,
+                               campaign ? campaign->fourth_cluster_names() : none);
+    }
+    void base_beaten(hooks::campaign_view& view, entt::entity system) override {
+        world_events_forward::base_beaten(view, system);
+        if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
+            campaign->land_trajans(system);
+    }
+    void ship_lost(hooks::campaign_view& view) override {
+        world_events_forward::ship_lost(view);
+        view.vars()["hs_has_trajans"] = 0; // (who rode in the old ship are lost with it)
+    }
+};
+
 } // namespace
 
 void decorate_rules(ext::context& context) {
@@ -64,6 +106,10 @@ void decorate_rules(ext::context& context) {
     context.decorate<hooks::talk_actions>(
         [](std::unique_ptr<hooks::talk_actions> next) -> std::unique_ptr<hooks::talk_actions> {
             return std::make_unique<sought_species_talk>(std::move(next));
+        });
+    context.decorate<hooks::world_events>(
+        [](std::unique_ptr<hooks::world_events> next) -> std::unique_ptr<hooks::world_events> {
+            return std::make_unique<later_world_events>(std::move(next));
         });
 }
 

@@ -4,6 +4,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
@@ -58,6 +59,7 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     // (The second game's species are driven by events and its talks open with more: its module
     // wraps the common rules.)
     for (const auto& chain : {(*host)->services().chain<games::hooks::talk_actions>(),
+                              (*host)->services().chain<games::hooks::world_events>(),
                               (*host)->services().chain<games::hooks::species_rules>()})
         EXPECT_EQ(chain, hyperspeed ? (std::vector<std::string>{"starspeed.common",
                                                                 "starspeed.hyperspeed"})

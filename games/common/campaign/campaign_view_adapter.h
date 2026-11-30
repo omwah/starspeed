@@ -32,6 +32,14 @@ public:
     hooks::talk_result original_talk_action(const hooks::talk_call& call);
     /// The campaign's own words for a conversation's text (see `hooks::talk_actions::insert`).
     std::function<std::string(int)> original_talk_insert(const std::string& handler);
+    /// The campaign's own events, for the services of the world's events.
+    void first_cluster_events(int time);
+    void second_cluster_events();
+    void third_cluster_events();
+    void fourth_cluster_events();
+    void arrival_events(entt::entity system);
+    void land_trajans(entt::entity system);
+    const std::vector<std::string>& fourth_cluster_names() const;
 
 private:
     campaign& game_;
