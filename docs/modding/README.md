@@ -106,7 +106,7 @@ either.
 
 `rating` gives what a species is worth in the performance rating, by cluster: `{"1": {"destroyed": 20, "treaty": 25}}`
 adds the first once none of its systems stands and the second for a treaty with it. It replaces the species' whole
-list, and each weight is from -1000 to 1000.
+list, and each weight is from -200 to 200.
 
 A conversation asks these of a species:
 
@@ -155,7 +155,7 @@ files are read and shown, and changing them is rarely of use). `talk` may give `
 mended.
 
 `fights` names the species of the fights a game sets up itself: `cockpit` (whose ships the empty cockpit is made
-with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in; levels 0 to 3) and `development`
+with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in, which needs both; levels 0 to 3) and `development`
 (the species of the development title's fights). In `species.json`, a species' `presentation.viewer_models` lists its
 ships' models for the ship viewer where the game's data has none.
 

@@ -151,7 +151,7 @@ TEST(game_data, a_species_weights_in_the_rating_are_data_and_a_mod_may_change_th
                              R"({"species": [{"number": 4, "rating": {"1": {"destroyed": 7}}}]})"));
     state.weights = common::rating_weights_of<17>(data.species_list, 1);
     EXPECT_EQ(common::expedition_rating(state), 7);
-    for (const char* bad : {R"({"species": [{"number": 4, "rating": {"1": {"destroyed": 2000}}}]})",
+    for (const char* bad : {R"({"species": [{"number": 4, "rating": {"1": {"destroyed": 201}}}]})",
                             R"({"species": [{"number": 4, "rating": {"1": {"seen": 1}}}]})",
                             R"({"species": [{"number": 4, "rating": {"3": {"treaty": 1}}}]})"})
         EXPECT_FALSE(common::add_mod_data(data, "species.json", bad)) << bad;

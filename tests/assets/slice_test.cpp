@@ -3300,6 +3300,59 @@ TEST(second_cluster_species, the_athdalde_homeworld_moves_and_a_taken_system_is_
     EXPECT_NE(again.name.find("NEW "), std::string::npos) << again.name;
 }
 
+TEST(lightspeed_slice, with_no_species_named_for_them_the_development_fights_start_nothing) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_no_development_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    // How many of the title's entries start a fight.
+    const auto fights = [&] {
+        int started = 0;
+        for (int line = 0; line < 12; ++line) {
+            games::session session(game.value()->font(), games::ui::default_bindings());
+            session.screens().push(game.value()->make_plain_title_screen());
+            for (int k = 0; k < line; ++k)
+                session.tap("key:down");
+            session.tap("key:return");
+            started +=
+                dynamic_cast<games::screens::combat_screen*>(session.screens().top()) != nullptr;
+        }
+        return started;
+    };
+    // (Without an opening fight, a new game starts no fight either.)
+    auto data = game.value()->data();
+    data.fights.opening.species.clear();
+    game.value()->use_game_data(data);
+    EXPECT_GT(fights(), 0);
+    data.fights.development.clear();
+    game.value()->use_game_data(data);
+    EXPECT_EQ(fights(), 0);
+}
+
+TEST(lightspeed_slice, a_game_with_no_table_of_goals_keeps_the_first_games) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_no_goals_slice_test");
+    ASSERT_TRUE(game) << game.error().message;
+    game.value()->start_new_game(2);
+    auto data = game.value()->data();
+    data.rules.resource_goals_by_cluster = true;
+    game.value()->use_game_data(data);
+    EXPECT_EQ(game.value()->resource_goal(), 10);
+}
+
 TEST(lightspeed_slice, a_world_to_settle_that_the_cluster_does_not_have_is_forgotten) {
     const auto dir = lightspeed_dir();
     if (dir.empty())

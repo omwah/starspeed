@@ -487,7 +487,8 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
 }
 
 int campaign::resource_goal() {
-    if (!data().rules.resource_goals_by_cluster)
+    // (A game whose program has no such table keeps the first game's goals.)
+    if (!data().rules.resource_goals_by_cluster || status_goals_.empty())
         return current_cluster_ == 2 ? 10 : 5;
     const auto cluster = static_cast<std::size_t>(current_cluster_);
     int goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;

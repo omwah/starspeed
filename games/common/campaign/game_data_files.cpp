@@ -198,9 +198,9 @@ void read_species(const json& entry, hooks::species_traits& s) {
                 fields_of(weights, "a species' rating", {}, {"destroyed", "treaty"});
                 auto& read = s.rating[cluster_key(cluster)];
                 if (weights.contains("destroyed"))
-                    read.destroyed = whole(weights.at("destroyed"), "destroyed", -1000, 1000);
+                    read.destroyed = whole(weights.at("destroyed"), "destroyed", -200, 200);
                 if (weights.contains("treaty"))
-                    read.treaty = whole(weights.at("treaty"), "treaty", -1000, 1000);
+                    read.treaty = whole(weights.at("treaty"), "treaty", -200, 200);
             }
         } else if (key == "flagless_in_clusters")
             s.flagless_in_clusters = value.get<std::set<int>>();

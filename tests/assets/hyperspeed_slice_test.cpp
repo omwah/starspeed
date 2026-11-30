@@ -4,6 +4,7 @@
 #include "formats/modern/png.h"
 #include "formats/original/sav.h"
 #include "game_data.h"
+#include "games/common/campaign/species_ratings.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
 #include "games/common/screens/chart_screen.h"
@@ -698,6 +699,7 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     words.program = loaded.value()->engine()->ending_program_words();
     hyperspeed_ending_state s;
     s.expedition.cluster = 3;
+    s.expedition.weights = rating_weights_of<29>(loaded.value()->engine()->data().species_list, 3);
     s.expedition.resources = {1, 0, 0, 1};
     s.expedition.score = 4 * (365 * 2 + 31);
     s.expedition.treaty[5] = true;
