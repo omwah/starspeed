@@ -1,5 +1,6 @@
 #pragma once
 #include "games/common/campaign/attacks.h"
+#include "games/common/campaign/rating_weights.h"
 #include "games/common/combat/fight_traits.h"
 #include "games/common/hooks/ids.h"
 
@@ -19,11 +20,8 @@ using common::draw_test;
 
 using combat::hit_effect;
 
-/// A species' weights in the rating of an expedition, in one cluster.
-struct rating_weights {
-    int destroyed = 0;
-    int treaty = 0;
-};
+/// What a species is worth in the rating of an expedition.
+using common::rating_weights;
 
 /// How a species is shown; the rules never read this.
 struct presentation_traits {

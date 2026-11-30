@@ -1,6 +1,8 @@
 #include "games/hyperspeed/hyperspeed_extension.h"
 
+#include "games/common/campaign/ending_report.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/species_ratings.h"
 #include "games/common/world/world_fields.h"
 #include "games/hyperspeed/hyperspeed_rating.h"
 
@@ -12,6 +14,7 @@ hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campai
     hyperspeed_ending_state out;
     auto& e = out.expedition;
     e.cluster = g.current_cluster();
+    e.weights = rating_weights_of<29>(g.data().species_list, e.cluster);
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);
@@ -65,6 +68,7 @@ std::unique_ptr<ui::screen> hyperspeed_extension::status_page(campaign& g, scree
     // among what is carried, and the performance set against the cluster's own best.
     hyperspeed_expedition e;
     e.cluster = g.current_cluster();
+    e.weights = rating_weights_of<29>(g.data().species_list, e.cluster);
     std::array<int, 29> systems_left{};
     for (const auto s : g.world().view<star_system_info>()) {
         const auto& info = g.world().get<star_system_info>(s);

@@ -20,14 +20,9 @@ int resource_points(int units, int first) {
 
 int expedition_rating(const ending_state& s) {
     int rating = 0;
-    const auto treaty = [&](int index) { return s.signed_treaty[static_cast<std::size_t>(index)]; };
     if (s.cluster == 1) {
         for (const auto r : s.resources)
             rating += resource_points(r, 5);
-        rating += 0x14 * count(destroyed(s, 4)) + 0x14 * count(destroyed(s, 7)) +
-                  5 * count(destroyed(s, 3)) + 10 * count(destroyed(s, 6)) +
-                  10 * count(destroyed(s, 2)) + 5 * count(destroyed(s, 5));
-        rating += 0x19 * (count(treaty(0)) + count(treaty(3)) + count(treaty(1)));
     } else if (s.cluster == 2) {
         int left = s.colony;
         if (left != 0) {
@@ -41,16 +36,12 @@ int expedition_rating(const ending_state& s) {
         rating += 10 * left;
         for (const auto r : s.resources)
             rating += resource_points(r, 10);
-        rating += 0x14 * (count(destroyed(s, 9)) + count(destroyed(s, 0xB)) + count(destroyed(s, 0x12)));
-        rating += 10 * (count(destroyed(s, 10)) + count(destroyed(s, 2)) + count(destroyed(s, 0xC)) +
-                        count(destroyed(s, 0xD)) + count(destroyed(s, 0xF)) + count(destroyed(s, 0x11)));
-        rating += 5 * (count(destroyed(s, 8)) + count(destroyed(s, 3)) + count(destroyed(s, 0xE)));
-        rating += 0x14 * (count(treaty(6)) + count(treaty(1)) + count(treaty(12)) + count(treaty(13)));
-        rating += 0x28 * (count(treaty(0)) + count(treaty(11)));
-        rating += 0x3C * (count(treaty(10)) + count(treaty(15)));
     } else {
         return 0;
     }
+    for (std::size_t i = 0; i < s.weights.size(); ++i)
+        rating += s.weights[i].destroyed * count(s.destroyed[i]) +
+                  s.weights[i].treaty * count(s.signed_treaty[i]);
     return static_cast<std::int16_t>(rating - static_cast<std::int16_t>(s.score / 250));
 }
 

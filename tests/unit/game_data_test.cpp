@@ -1,5 +1,7 @@
 #include "games/common/campaign/default_rules.h"
+#include "games/common/campaign/ending_report.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/species_ratings.h"
 #include "games/common/campaign/travel.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 
@@ -135,6 +137,24 @@ TEST(game_data, a_stock_rule_serves_one_species_and_an_empty_name_takes_a_behavi
     EXPECT_TRUE(data.traits(29)->aftermath.empty());
     const auto cleared = check();
     EXPECT_TRUE(cleared) << cleared.error().message;
+}
+
+TEST(game_data, a_species_weights_in_the_rating_are_data_and_a_mod_may_change_them) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    common::ending_state state;
+    state.destroyed[2] = true; // (species 4)
+    state.weights = common::rating_weights_of<17>(data.species_list, 1);
+    const int shipped = common::expedition_rating(state);
+    EXPECT_EQ(shipped, 20);
+    ASSERT_TRUE(
+        common::add_mod_data(data, "species.json",
+                             R"({"species": [{"number": 4, "rating": {"1": {"destroyed": 7}}}]})"));
+    state.weights = common::rating_weights_of<17>(data.species_list, 1);
+    EXPECT_EQ(common::expedition_rating(state), 7);
+    for (const char* bad : {R"({"species": [{"number": 4, "rating": {"1": {"destroyed": 2000}}}]})",
+                            R"({"species": [{"number": 4, "rating": {"1": {"seen": 1}}}]})",
+                            R"({"species": [{"number": 4, "rating": {"3": {"treaty": 1}}}]})"})
+        EXPECT_FALSE(common::add_mod_data(data, "species.json", bad)) << bad;
 }
 
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {

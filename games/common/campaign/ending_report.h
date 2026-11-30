@@ -1,5 +1,7 @@
 #pragma once
 
+#include "games/common/campaign/rating_weights.h"
+
 #include <array>
 #include <cstdint>
 #include <string>
@@ -22,6 +24,9 @@ struct ending_state {
     std::array<bool, 17> signed_treaty{};
     /// A species that lives in this cluster.
     std::array<bool, 17> in_cluster{};
+    /// What a species' loss and a treaty with it are worth in this cluster (`rating_weights_of`,
+    /// species_ratings.h).
+    std::array<rating_weights, 17> weights{};
 };
 
 /// How well the expedition did, the number the ending's three outcomes are cut from.

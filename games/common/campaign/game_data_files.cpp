@@ -184,6 +184,18 @@ void read_species(const json& entry, hooks::species_traits& s) {
                     throw std::runtime_error("\"starting_record\" has no byte '" + offset + "'");
                 s.starting_record[at] = whole(byte, offset, 0, 255);
             }
+        } else if (key == "rating") {
+            if (!value.is_object())
+                throw std::runtime_error("\"rating\" must be an object");
+            s.rating.clear();
+            for (const auto& [cluster, weights] : value.items()) {
+                fields_of(weights, "a species' rating", {}, {"destroyed", "treaty"});
+                auto& read = s.rating[cluster_key(cluster)];
+                if (weights.contains("destroyed"))
+                    read.destroyed = whole(weights.at("destroyed"), "destroyed", -1000, 1000);
+                if (weights.contains("treaty"))
+                    read.treaty = whole(weights.at("treaty"), "treaty", -1000, 1000);
+            }
         } else if (key == "flagless_in_clusters")
             s.flagless_in_clusters = value.get<std::set<int>>();
         else if (key == "stock")
@@ -398,9 +410,12 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
                          "fought_unseen", "fading_ships_hold_target", "hits", "presentation",
                          "revised_ai", "starting_record", "flagless_in_clusters", "contact_count",
-                         "talk_insert", "aftermath", "spared_base", "stock"});
+                         "talk_insert", "aftermath", "spared_base", "stock", "rating"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
+                    must_have_cluster(key);
+            if (entry.contains("rating") && entry.at("rating").is_object())
+                for (const auto& [key, weights] : entry.at("rating").items())
                     must_have_cluster(key);
         } else {
             if (!has_cluster(number))

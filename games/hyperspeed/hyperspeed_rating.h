@@ -1,5 +1,7 @@
 #pragma once
 
+#include "games/common/campaign/rating_weights.h"
+
 #include <array>
 #include <cstdint>
 
@@ -17,6 +19,8 @@ struct hyperspeed_expedition {
     std::array<bool, 29> treaty{};           ///< a treaty is signed with the species
     /// The third cluster's five prizes (the bytes of one species' record that the player earns).
     std::array<bool, 5> prizes{};
+    /// What a species' loss and a treaty with it are worth in this cluster.
+    std::array<common::rating_weights, 29> weights{};
 };
 
 /// The rating (the original's, before it is set against the cluster's best).

@@ -104,6 +104,10 @@ species' short names; `aftermath` of another species' entry gives it that specie
 its beaten base keeps its system (`while_the_tenth_may_choose`, `unmarked_outside_the_fourth`). Only Hyperspeed has
 either.
 
+`rating` gives what a species is worth in the performance rating, by cluster: `{"1": {"destroyed": 20, "treaty": 25}}`
+adds the first once none of its systems stands and the second for a treaty with it. It replaces the species' whole
+list, and each weight is from -1000 to 1000.
+
 A conversation asks these of a species:
 
 | Field | Value | Meaning |

@@ -1,4 +1,5 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/species_ratings.h"
 
 namespace starspeed::games::common {
 
@@ -14,6 +15,7 @@ ending_state campaign::ending_state_of_world() const {
     // How the expedition went, as far as the world knows.
     ending_state state;
     state.cluster = current_cluster_;
+    state.weights = rating_weights_of<17>(data().species_list, current_cluster_);
     // A species is gone when none of its systems is still standing (the original's flag for a
     // system taken is the trailer's fourth byte).
     std::array<int, 17> systems_left{};
