@@ -305,7 +305,10 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"new_name_for_taken_worlds", &rules.new_name_for_taken_worlds},
         {"status_words_rotated", &rules.status_words_rotated},
         {"resource_goals_by_cluster", &rules.resource_goals_by_cluster},
-        {"signed_ending_colours", &rules.signed_ending_colours}};
+        {"signed_ending_colours", &rules.signed_ending_colours},
+        {"talks_carry_ship_stores", &rules.talks_carry_ship_stores},
+        {"stock_taken_everywhere", &rules.stock_taken_everywhere},
+        {"fight_counts_in_rows", &rules.fight_counts_in_rows}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });
@@ -335,6 +338,38 @@ void read_fights(const json& entry, hooks::fixed_fights& fights) {
         for (const auto& name : entry.at("development"))
             fights.development.push_back(name_of(name, "development"));
     }
+}
+
+/// Sets the sounds the object names; the others stay as they are.
+void read_cues(const json& entry, hooks::cue_table& cues) {
+    if (!entry.is_object())
+        throw std::runtime_error("\"cues\" must be an object");
+    const std::pair<const char*, int*> named[] = {{"ending", &cues.ending},
+                                                  {"opening_next", &cues.opening_next},
+                                                  {"menu_departure", &cues.menu_departure},
+                                                  {"ship_hum", &cues.ship_hum},
+                                                  {"craft_hum", &cues.craft_hum},
+                                                  {"bay", &cues.bay},
+                                                  {"bay_turn", &cues.bay_turn},
+                                                  {"doors", &cues.doors},
+                                                  {"doors_open", &cues.doors_open}};
+    for (const auto& [key, value] : entry.items()) {
+        const auto at = std::find_if(std::begin(named), std::end(named),
+                                     [&key = key](const auto& n) { return key == n.first; });
+        if (at == std::end(named))
+            throw std::runtime_error("there is no cue \"" + key + "\"");
+        *at->second = whole(value, key, 0, 255);
+    }
+}
+
+/// Sets the screens' options the object names; the others stay as they are.
+void read_front(const json& entry, hooks::front_options& front) {
+    fields_of(entry, "\"front\"", {}, {"own_door_colours", "silent_viewer_end", "menu_star_rush"});
+    for (const auto& [key, into] : {std::pair{"own_door_colours", &front.own_door_colours},
+                                    std::pair{"silent_viewer_end", &front.silent_viewer_end},
+                                    std::pair{"menu_star_rush", &front.menu_star_rush}})
+        if (entry.contains(key))
+            *into = true_or_false(entry.at(key), key);
 }
 
 /// A cluster's number as a key of an object.
@@ -507,13 +542,18 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {}, {"rules", "talk", "fights"});
+            fields_of(parsed, "the file", {}, {"rules", "talk", "fights", "cues", "front"});
             if (parsed.empty())
-                throw std::runtime_error("the file needs \"rules\", \"talk\" or \"fights\"");
+                throw std::runtime_error(
+                    "the file needs \"rules\", \"talk\", \"fights\", \"cues\" or \"front\"");
             if (parsed.contains("rules"))
                 read_rules(parsed.at("rules"), changed.rules);
             if (parsed.contains("fights"))
                 read_fights(parsed.at("fights"), changed.fights);
+            if (parsed.contains("cues"))
+                read_cues(parsed.at("cues"), changed.cues);
+            if (parsed.contains("front"))
+                read_front(parsed.at("front"), changed.front);
             if (parsed.contains("talk")) {
                 fields_of(parsed.at("talk"), "\"talk\"", {}, {"panels_mended_var"});
                 if (parsed.at("talk").contains("panels_mended_var")) {

@@ -1,7 +1,6 @@
 #include "games/common/screens/opening_screen.h"
 
-#include "games/common/game_profile.h"
-
+#include "games/common/hooks/game_data.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -17,7 +16,7 @@ constexpr int ticks_per_frame = 4;
 constexpr int ticks_per_extra = 7;
 // The sound effects the movie asks for: its tune from the first moment, and, if the title is cut short, the
 // cockpit's quiet and the end of the tune.
-constexpr int movie_tune = games::game_profile::opening_tune, quiet_engines = 28, stop_sounds = 0;
+constexpr int movie_tune = hooks::cue_table::opening_tune, quiet_engines = 28, stop_sounds = 0;
 // The bay's steps (counted from one) at which the arrival's sound turns, and at which it turns back.
 constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
 

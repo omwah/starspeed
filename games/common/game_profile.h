@@ -13,28 +13,7 @@ struct game_profile {
     const char* sound_description = "lightspeed"; ///< which shipped AdLib driver description it uses
     std::uint16_t hit_box_table =
         0x888;                   ///< where the collision boxes' table of box lists is in its block
-    bool later_clusters = false; ///< clusters 3 and 4 exist (with their own events and chart eye)
-    bool event_driven_species =
-        false; ///< species act through the events table, not the first cluster's settling
-    bool v3_save_layout = false;        ///< the original's saved game has the later layout
-    bool own_door_colours = false;      ///< the doors of the bay bring their own colours
-    bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
-    /// The ending's first sound: the four of the scene, the three of the outcomes and the page's
-    /// follow it.
-    int ending_cue = 0x2F;
-    /// The cues the ending's tune moves on by, counted from `ending_cue`: at four steps of its scene,
-    /// with its page, and one of the three outcomes.
-    static constexpr int ending_scene_cues = 4, ending_outcome_after = 5, ending_page_after = 8;
-    /// The tune of the opening, and the cue by which Hyperspeed's briefing moves it on as it ends.
-    static constexpr int opening_tune = 2, briefing_end_cue = 74;
-    int opening_next_cue = 0; ///< the cue that moves the opening's tune on, if one does
-    /// What is heard as a game is started from the first menu, and whether the stars rush past first.
-    int menu_departure_cue = 5;
-    bool menu_star_rush = true;
-    int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, heard from the ship and from a craft
-    /// The sounds of the arrival at the home base: the bay's, its other turn, the bay's doors as they begin to
-    /// open and once they are open.
-    int bay_cue = 0x3A, bay_turn_cue = 0x3B, doors_cue = 0x3C, doors_open_cue = 0x3D;
+    bool v3_save_layout = false; ///< the original's saved game has the later layout
 
     /// The profile for a game build, or nothing if the engine does not run it.
     static std::optional<game_profile> for_build(std::string_view id) {
@@ -46,16 +25,7 @@ struct game_profile {
         p.dialog_set = "hs_species";
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
-        p.later_clusters = p.event_driven_species = true;
         p.v3_save_layout = true;
-        p.own_door_colours = true;
-        p.silent_viewer_end = true;
-        p.ship_hum = 0x45, p.craft_hum = 0x44;
-        p.bay_cue = 0x46, p.bay_turn_cue = 0x47, p.doors_cue = 0x48, p.doors_open_cue = 0x49;
-        p.ending_cue = 0x3B;
-        p.opening_next_cue = briefing_end_cue;
-        p.menu_departure_cue = 1;
-        p.menu_star_rush = false;
         return p;
     }
 };

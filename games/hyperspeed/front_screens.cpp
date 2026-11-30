@@ -8,6 +8,7 @@
 #include "formats/original/pic.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/program_content.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
@@ -250,7 +251,7 @@ std::unique_ptr<ui::screen> front_screens::make_intro() {
     auto show =
         std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
     // The opening's tune starts with the logos and goes on until a game is started from the menu.
-    show->play_first(games::game_profile::opening_tune);
+    show->play_first(hooks::cue_table::opening_tune);
     return show;
 }
 

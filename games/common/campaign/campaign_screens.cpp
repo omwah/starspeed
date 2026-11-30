@@ -132,7 +132,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     screens::combat_screen::assets a;
     a.stars = std::exchange(carried_stars_, nullptr);
     a.player = *ship_assets_;
-    a.ship_hum = profile_.ship_hum, a.craft_hum = profile_.craft_hum;
+    a.ship_hum = data().cues.ship_hum, a.craft_hum = data().cues.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
     if (const auto* shown = data().traits(species);
@@ -171,7 +171,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 a.enemy_palette = a.player.palette;
             a.doors = std::move(doors);
         }
-        a.doors_cue = profile_.doors_cue, a.doors_open_cue = profile_.doors_open_cue;
+        a.doors_cue = data().cues.doors, a.doors_open_cue = data().cues.doors_open;
     }
     if (!bracket_)
         bracket_ = load_bracket();
@@ -412,7 +412,7 @@ void campaign::take_stock_after_fight(int species, int level) {
     bool mend = false;
     for (const auto entity : world_.view<variables>()) {
         auto& vars = world_.get<variables>(entity).values;
-        species_bytes bytes(vars, profile_.event_driven_species);
+        species_bytes bytes(vars, data().rules.fight_counts_in_rows);
         // (A fight that takes no system is no base's, and nothing but its count follows it.)
         const bool counts = !takes_no_system(species);
         count_fight(bytes, species, level, counts);
@@ -466,7 +466,7 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     p.star_tables = star_tables_;
     p.species_list = viewer_species_;
     p.pitch = viewer_pitch_;
-    p.closing_sound = !profile_.silent_viewer_end;
+    p.closing_sound = !data().front.silent_viewer_end;
     for (const auto& s : data().species_list) { // (a species' place is the one before its number)
         if (s.number < player_species)
             continue;
@@ -626,7 +626,8 @@ void campaign::add_menu_lines(screens::cockpit_menu_screen& menu) {
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
-    menu.set_departure({profile_.menu_departure_cue, profile_.menu_star_rush, flight_math_.get()});
+    menu.set_departure(
+        {data().cues.menu_departure, data().front.menu_star_rush, flight_math_.get()});
 }
 
 // Practice combat's second menu: which alien to fight (the first cluster's six species).
@@ -855,7 +856,10 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
         for (std::size_t i = 192; i < 256; ++i)
             a.palette.colors[i] = cockpit_->pal->colors[i];
     auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), rng_);
-    credits->open_with({std::move(doors), {quiet_engines, profile_.doors_cue}, profile_.doors_open_cue, stop_sounds});
+    credits->open_with({std::move(doors),
+                        {quiet_engines, data().cues.doors},
+                        data().cues.doors_open,
+                        stop_sounds});
     return credits;
 }
 
@@ -868,7 +872,7 @@ std::shared_ptr<content::image> campaign::load_bay_doors() {
     auto picture = formats::load_pic_image(*bytes);
     if (!picture)
         return nullptr;
-    if (!profile_.own_door_colours) // (drawn in the colours on show)
+    if (!data().front.own_door_colours) // (drawn in the colours on show)
         picture->pal.reset();
     return std::make_shared<content::image>(std::move(*picture));
 }
@@ -919,7 +923,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.cockpit = cockpit;
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
-    a.bay_cue = profile_.bay_cue, a.bay_turn_cue = profile_.bay_turn_cue;
+    a.bay_cue = data().cues.bay, a.bay_turn_cue = data().cues.bay_turn;
     // (A number of its own, if one is asked for: the caller's picture, apart from the game's stream.)
     return std::make_unique<screens::opening_screen>(std::move(a), chance ? core::shared_rng(*chance) : rng_, true);
 }

@@ -15,7 +15,7 @@ constexpr std::size_t aliens_a_page = 6; ///< and below them the line that turns
 std::vector<int> campaign::cluster_species(int cluster) const {
     std::vector<int> species_list;
     // (A row for each species from the second on: a byte for no cluster, then one for each cluster.)
-    const std::size_t row = profile_.later_clusters ? 5 : 3;
+    const std::size_t row = data().clusters.size() + 1;
     const auto at = static_cast<std::size_t>(cluster);
     for (std::size_t r = 0; cluster > 0 && at < row && r * row + at < ending_presence_.size(); ++r)
         if (ending_presence_[r * row + at] != 0)
@@ -77,7 +77,7 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
     *self = menu.get();
     menu->set_back(ui::screen_action::pop());
     menu->set_seven_lines();
-    if (profile_.menu_star_rush)
+    if (data().front.menu_star_rush)
         set_menu_departure(*menu);
     return menu;
 }

@@ -1,7 +1,6 @@
 #include "games/common/campaign/ending_screen.h"
 
-#include "games/common/game_profile.h"
-
+#include "games/common/hooks/game_data.h"
 #include "games/common/ui/ui.h"
 
 #include <algorithm>
@@ -20,10 +19,10 @@ constexpr int planet_x = 0x28, planet_start = 0x7D, planet_stop = 1, planet_gone
 constexpr int fade_steps = 64;       // the page's colour, and each colour fade
 // Sound effects, numbered from the scene's first: four more at steps of it, one for each outcome, the
 // page's, and the first effect of all, which stops the music.
-constexpr int page_after = games::game_profile::ending_page_after,
-              outcome_after = games::game_profile::ending_outcome_after, sound_stop = 1;
-constexpr std::array<int, games::game_profile::ending_scene_cues> scene_sound_steps{
-    0x142, 0x17C, 0x1B6, 0x1F0};
+constexpr int page_after = hooks::cue_table::ending_page_after,
+              outcome_after = hooks::cue_table::ending_outcome_after, sound_stop = 1;
+constexpr std::array<int, hooks::cue_table::ending_scene_cues> scene_sound_steps{0x142, 0x17C,
+                                                                                 0x1B6, 0x1F0};
 // Times, in the simulation's ticks: the scene steps once in two ticks of the PC's clock (18.2 Hz),
 // the planet moves once in a tick and a half of it, and it is held for about ten and a half
 // seconds. (Measured against the original's recording.)

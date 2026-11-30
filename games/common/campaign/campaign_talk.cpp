@@ -229,7 +229,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     const auto sync = [this, mirror, player](bool after) {
         if (after)
             apply_system_changes(world_, world_.get<variables>(player).values);
-        if (!profile_.event_driven_species)
+        if (!data().rules.talks_carry_ship_stores)
             return;
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player,
                                                                trade::ship_cargo{starting_goods_, trade::full_fuel});
@@ -436,10 +436,10 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     // standing, and the stage each conversation is at; for the Fel, signed or enough
     // contacts to be ready to sign).
     if (action == "species_events" || action == "update_treaty:fel") {
-        // (Species driven by events take stock wherever they are asked to; the others in
-        // the first cluster.)
+        // (Where the rules say so, stock is taken wherever it is asked for; else in the first
+        // cluster.)
         if (current_cluster_ == 1 ||
-            (action == "species_events" && profile_.event_driven_species)) {
+            (action == "species_events" && data().rules.stock_taken_everywhere)) {
             auto seen = view();
             species_service().take_stock(seen, vars);
         }

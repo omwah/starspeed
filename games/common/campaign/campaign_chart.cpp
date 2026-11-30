@@ -116,7 +116,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.page = std::move(page);
     a.title = [this] { return title_page(); };
     a.variant = variant;
-    a.first_cue = profile_.ending_cue;
+    a.first_cue = data().cues.ending;
     a.signed_colour_steps = data().rules.signed_ending_colours;
     a.groups = ending_groups_;
     a.math = flight_math_;
@@ -235,7 +235,7 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
         [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); });
-    if (current_cluster_ == 3 && profile_.later_clusters)
+    if (current_cluster_ == 3) // (the third cluster is seen from further along)
         chart->move_eye(400);
     {
         // The cursor stays where it was left.
