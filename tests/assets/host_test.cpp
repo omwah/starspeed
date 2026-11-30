@@ -5,6 +5,7 @@
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
@@ -288,6 +289,74 @@ TEST(game_host, a_cockpit_of_the_first_game_pauses_through_the_services) {
 }
 TEST(game_host, a_cockpit_of_the_second_game_pauses_through_the_services) {
     pauses_through_the_services("HYPER.EXE", true);
+}
+
+// Every name the game's catalogue lists makes a screen that reports that name, in an expedition
+// just begun.
+void makes_every_screen_by_name(const char* program, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    ASSERT_TRUE((*host)->load_modules(games::builtin_modules(), ext::player_mods{}));
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_catalog_test";
+    games::common::campaign* game = nullptr;
+    if (hyperspeed) {
+        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        game = (*loaded)->engine();
+        ASSERT_NE(game, nullptr);
+        (*host)->keep(std::move(*loaded), game);
+    } else {
+        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        game = loaded->get();
+        (*host)->keep(std::move(*loaded), game);
+    }
+    game->use_services((*host)->services());
+    ASSERT_TRUE(game->start_new_game(1));
+    entt::entity home = entt::null;
+    for (const auto e : game->world().view<games::star_system_info>())
+        if (game->world().get<games::star_system_info>(e).species == games::hooks::player_species)
+            home = e;
+    ASSERT_NE(home, static_cast<entt::entity>(entt::null));
+
+    games::hooks::screen_catalog& catalog =
+        *ext::service_ref<games::hooks::screen_catalog>((*host)->services());
+    const auto names = catalog.names();
+    ASSERT_FALSE(names.empty());
+    for (const auto& name : names) {
+        games::hooks::screen_args args;
+        args.system = home;
+        std::unique_ptr<games::ui::screen> screen;
+        if (name == "talk" || name == "trade") // (with whichever species of the cluster has one)
+            for (int species = 2; species <= 30 && !screen; ++species) {
+                args.numbers["species"] = species;
+                screen = catalog.make(**host, name, args);
+            }
+        else
+            screen = catalog.make(**host, name, args);
+        ASSERT_TRUE(screen) << name;
+        EXPECT_EQ(screen->name(), name);
+    }
+    EXPECT_FALSE(catalog.make(**host, "no_such_screen", {}));
+    EXPECT_FALSE(catalog.make(**host, "system_page", {})) << "it needs a system";
+    games::hooks::screen_args args;
+    args.texts["table"] = "no_such_table";
+    args.numbers["species"] = 2;
+    EXPECT_FALSE(catalog.make(**host, "trade", args));
+}
+
+TEST(game_host, makes_every_screen_of_the_first_game_by_name) {
+    makes_every_screen_by_name("lightspd.exe", false);
+}
+TEST(game_host, makes_every_screen_of_the_second_game_by_name) {
+    makes_every_screen_by_name("HYPER.EXE", true);
 }
 
 std::string refusal_of(void (*common)(games::hooks::mod_host&), void (*game)(games::hooks::mod_host&)) {

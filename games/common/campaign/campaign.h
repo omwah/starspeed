@@ -22,6 +22,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -117,7 +118,11 @@ public:
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
 
-    /// The first screen: the title menu.
+    /// The names of the screens `make_named` knows, and the screen of one of them (see
+    /// `hooks::screen_catalog`).
+    static std::vector<std::string> screen_names();
+    std::unique_ptr<ui::screen> make_named(std::string_view name, const hooks::screen_args& args);
+
     /// The page of the system the ship is at (null in open space): where talk and trade are reached.
     std::unique_ptr<ui::screen> make_page_here();
     /// The cluster's status page, over the cockpit (null if the game's pictures for it cannot be read).

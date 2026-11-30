@@ -1,6 +1,7 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/hyperspeed/hyperspeed_front_end.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 
@@ -26,6 +27,10 @@ void load_module(hooks::mod_host& host) {
     host.context().decorate<hooks::front_end>(
         [](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
             return make_front_end();
+        });
+    host.context().decorate<hooks::screen_catalog>(
+        [](std::unique_ptr<hooks::screen_catalog>) -> std::unique_ptr<hooks::screen_catalog> {
+            return make_screen_catalog();
         });
 }
 

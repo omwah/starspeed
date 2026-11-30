@@ -49,7 +49,47 @@ public:
     }
 };
 
+class later_catalog final : public hooks::screen_catalog {
+public:
+    std::unique_ptr<ui::screen> make(hooks::host_view& view, std::string_view name,
+                                     const hooks::screen_args& args) override {
+        auto* const game = game_of(view);
+        if (!game)
+            return nullptr;
+        if (name == "intro")
+            return game->make_intro();
+        if (name == "title_animation")
+            return game->make_title_animation();
+        if (name == "briefing")
+            return game->make_briefing();
+        if (name == "credits")
+            return game->make_credits();
+        if (name == "main_menu")
+            return game->make_options_menu();
+        if (name == "cluster_menu")
+            return game->make_cluster_menu();
+        if (name == "alien_menu")
+            return game->make_alien_menu();
+        if (name == "ship_view" && !args.numbers.contains("cluster"))
+            return game->make_ship_view();
+        // (Its opening is the parts above in turn, and the campaign's is the first game's movie.)
+        if (name == "opening" || !game->engine())
+            return nullptr;
+        return game->engine()->make_named(name, args);
+    }
+    std::vector<std::string> names() const override {
+        auto names = common::campaign::screen_names();
+        std::erase(names, "opening");
+        names.insert(names.end(), {"title_animation", "briefing", "cluster_menu"});
+        return names;
+    }
+};
+
 } // namespace
+
+std::unique_ptr<hooks::screen_catalog> make_screen_catalog() {
+    return std::make_unique<later_catalog>();
+}
 
 std::unique_ptr<hooks::front_end> make_front_end() {
     return std::make_unique<original_front_end>();

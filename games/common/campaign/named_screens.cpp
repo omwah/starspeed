@@ -1,0 +1,87 @@
+#include "games/common/campaign/game_internal.h"
+#include "games/common/screens/chart_screen.h"
+#include "games/common/screens/credits_screen.h"
+
+/// The campaign's screens by the names they report.
+namespace starspeed::games::common {
+
+std::vector<std::string> campaign::screen_names() {
+    return {"intro",
+            "opening",
+            "credits",
+            "main_menu",
+            "alien_menu",
+            "practice_clusters",
+            "view_clusters",
+            "ship_view",
+            "cockpit",
+            "practice_fight",
+            "docking",
+            "chart",
+            "system_page",
+            "talk",
+            "trade",
+            "engine_room",
+            "ending",
+            "status_page",
+            "development_title"};
+}
+
+std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
+                                                 const hooks::screen_args& args) {
+    const int species = args.number("species", first_alien_species);
+    if (name == "intro")
+        return make_intro();
+    if (name == "opening")
+        return make_opening();
+    if (name == "credits")
+        return make_credits();
+    if (name == "main_menu")
+        return make_options_menu();
+    if (name == "alien_menu")
+        return make_alien_menu();
+    if (name == "practice_clusters")
+        return make_practice_clusters();
+    if (name == "view_clusters")
+        return make_view_clusters();
+    if (name == "ship_view") // (a cluster's ships, or the player's own)
+        return args.numbers.contains("cluster") ? make_cluster_ship_view(args.number("cluster", 1))
+                                                : make_ship_view();
+    if (name == "cockpit") // (by a system, or in open space)
+        return make_cockpit(args.system);
+    if (name == "practice_fight")
+        return make_practice(species);
+    if (name ==
+        "docking") // (with a system, the arrival there: the docking, then the cockpit by it)
+        return args.system == entt::null ? make_docking() : make_arrival(args.system);
+    if (name == "chart")
+        return make_chart();
+    if (name == "system_page") { // (the chart with what it says of the system up)
+        auto page = make_chart();
+        auto* const chart = dynamic_cast<screens::starmap_screen*>(page.get());
+        if (!chart || args.system == entt::null)
+            return nullptr;
+        chart->show_information(args.system);
+        return chart->informing() ? std::move(page) : nullptr;
+    }
+    if (name == "talk")
+        return meet(species, args.number("kind", 1));
+    if (name == "trade") {
+        const auto table = args.texts.find("table"); // (one of the special tables a talk may open)
+        if (table == args.texts.end())
+            return make_trade(species);
+        const auto prices = trade_tables_.find("special." + table->second);
+        return prices == trade_tables_.end() ? nullptr : make_trade(species, prices->second);
+    }
+    if (name == "engine_room")
+        return make_engine_room(player_ship_, [this] { spares_into_hold(); });
+    if (name == "ending")
+        return make_ending();
+    if (name == "status_page")
+        return make_status_page();
+    if (name == "development_title")
+        return make_plain_title_screen();
+    return nullptr;
+}
+
+} // namespace starspeed::games::common

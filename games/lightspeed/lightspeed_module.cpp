@@ -2,7 +2,9 @@
 
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/hooks/screen_catalog.h"
 #include "games/common/hooks/species_handlers.h"
+#include "games/common/module/campaign_catalog.h"
 #include "games/lightspeed/lightspeed_front_end.h"
 
 #include <string_view>
@@ -21,6 +23,10 @@ void load_module(hooks::mod_host& host) {
     host.context().decorate<hooks::front_end>(
         [](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
             return make_front_end();
+        });
+    host.context().decorate<hooks::screen_catalog>(
+        [](std::unique_ptr<hooks::screen_catalog>) -> std::unique_ptr<hooks::screen_catalog> {
+            return common::make_campaign_catalog();
         });
 }
 
