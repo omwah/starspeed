@@ -441,6 +441,10 @@ core::result<void> check_game_data(const hooks::game_data& data, const combat::s
             return unknown("species maker", s.fight);
         if (!s.stats.empty() && !stats.has(s.stats))
             return unknown("entry in the ships' stats", s.stats);
+        if (!s.stats.empty() && !s.fight.empty() && !stats.can_serve(s.stats, s.fight))
+            return core::fail(core::errc::invalid, "species '" + s.name + "': the ships' stats '" +
+                                                       s.stats + "' lack roles that '" + s.fight +
+                                                       "' asks for");
         for (const auto* handler : {&s.spared_base, &s.aftermath, &s.talk_insert, &s.contact_count, &s.stock})
             if (!handler->empty())
                 return unknown("handler", *handler);

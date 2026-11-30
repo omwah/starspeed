@@ -77,6 +77,9 @@ range holds it. A pick of `near_from` or more instead meets the species of the n
     {"species": [{"number": 5, "never_met_on_journeys": false,
                   "attacks": {"1": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}}]}
 
+`fight` names the maker of a species' fight rules, and `stats` the entry of `ship_stats.json` its ships take their
+numbers from (it must have every role the maker's own entry has).
+
 `revised_ai` has a species' ships fly and fire by the revised form of their rules, where the species has two (brood,
 fel, athdal, automata, dacian and dignee).
 

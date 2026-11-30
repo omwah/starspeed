@@ -2,9 +2,10 @@
 
 #include "ext/event_bus.h"
 #include "games/common/campaign/travel.h"
-#include "games/common/world/components.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/combat/world.h"
+#include "games/common/hooks/traits.h"
+#include "games/common/world/components.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -51,11 +52,17 @@ public:
 class original_fight_rules final : public hooks::fight_rules {
 public:
     explicit original_fight_rules(std::shared_ptr<const combat::species_makers> makers) : makers_(std::move(makers)) {}
-    std::shared_ptr<const combat::enemy_species> species(hooks::species_number number,
-                                                         const hooks::fight_data& data) const override {
-        const auto name = combat::original_fight(number);
+    std::shared_ptr<const combat::enemy_species>
+    species(hooks::species_number, const hooks::fight_data& data) const override {
+        if (!data.traits || data.traits->fight.empty())
+            return nullptr;
+        const auto& name = data.traits->fight;
+        // (Ships' numbers under another name than the maker's are given to it under its own.)
+        const auto& numbers = data.traits->stats;
+        const auto stats =
+            numbers.empty() || numbers == name ? data.stats : data.stats.serving(numbers, name);
         // (A registered maker comes before the one the game built from its files.)
-        return makers_->has(name) ? makers_->make(name, data.stats) : data.from_game.make(name, data.stats);
+        return makers_->has(name) ? makers_->make(name, stats) : data.from_game.make(name, stats);
     }
 
 private:

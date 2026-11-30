@@ -25,8 +25,6 @@
 #include "games/common/combat/zeveult.h"
 #include "games/common/combat/zor.h"
 
-#include <array>
-
 namespace starspeed::games::combat {
 
 namespace {
@@ -68,17 +66,6 @@ const species_makers& species_makers::shipped() {
         return r;
     }();
     return all;
-}
-
-std::string_view original_fight(int number) {
-    // By number, from the second (the first alien species) on.
-    static constexpr std::array<std::string_view, 29> names{
-        "brood", "second_species", "didin", "fel", "lutin", "stentor", "acari", "athdal", "automata",
-        "balath", "dacian", "dignee", "halicot", "jot", "monad", "venge", "vort", "blephar", "human",
-        "vitagen", "thoth", "trajan", "vorc", "zor", "collector", "moonchi", "rill", "zeveult",
-        "archzeveult"};
-    const int at = number - 2;
-    return at < 0 || at >= static_cast<int>(names.size()) ? std::string_view{} : names[static_cast<std::size_t>(at)];
 }
 
 } // namespace starspeed::games::combat

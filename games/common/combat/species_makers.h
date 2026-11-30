@@ -57,7 +57,4 @@ private:
     std::map<std::string, maker, std::less<>> makers_;
 };
 
-/// The name of the maker that builds the original's species of this number (empty: no species fights under it).
-std::string_view original_fight(int number);
-
 } // namespace starspeed::games::combat

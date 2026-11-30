@@ -375,24 +375,25 @@ void campaign::load_ship_assets(const content::game_content& content) {
         brood_ = std::make_shared<const combat::brood>((*stats)[0]);
     // The species built from the player's data files, by name.
     game_species_ = {};
-    const auto from_game = [this](int species, std::shared_ptr<const combat::enemy_species> rules) {
-        game_species_.add(std::string(combat::original_fight(species)),
+    const auto from_game = [this](const char* name,
+                                  std::shared_ptr<const combat::enemy_species> rules) {
+        game_species_.add(name,
                           [rules = std::move(rules)](const combat::stats_book&) { return rules; });
     };
     if (brood_)
-        from_game(combat::brood::species, brood_);
+        from_game("brood", brood_);
     if (const auto* drones = blob("combat.drone_species_stats"); drones && !drones->empty())
         drone_species_ = std::make_shared<const combat::automata>((*drones)[0]);
     if (drone_species_)
-        from_game(combat::automata::species, drone_species_);
+        from_game("automata", drone_species_);
     if (const auto* stats = blob("combat.trajan_stats"); stats && !stats->empty())
-        from_game(combat::trajan::species, std::make_shared<const combat::trajan>((*stats)[0]));
+        from_game("trajan", std::make_shared<const combat::trajan>((*stats)[0]));
     if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty())
-        from_game(combat::vitagen::species,
-                  std::make_shared<const combat::vitagen>((*lights)[0], combat::vitagen::standard_stats(ship_stats_)));
+        from_game("vitagen", std::make_shared<const combat::vitagen>(
+                                 (*lights)[0], combat::vitagen::standard_stats(ship_stats_)));
     if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty())
-        from_game(combat::moonchi::species,
-                  std::make_shared<const combat::moonchi>((*counts)[0], combat::moonchi::standard_stats(ship_stats_)));
+        from_game("moonchi", std::make_shared<const combat::moonchi>(
+                                 (*counts)[0], combat::moonchi::standard_stats(ship_stats_)));
     if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
         for (const auto c :
              (*anim)[0]) { // the file's name: a NUL-ended string in the program's data

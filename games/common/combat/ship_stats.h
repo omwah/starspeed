@@ -33,6 +33,12 @@ public:
 
     bool has(std::string_view species) const { return species_list_.find(species) != species_list_.end(); }
 
+    /// Whether `from` has every role that `to` has, so that it can stand in for it.
+    bool can_serve(std::string_view from, std::string_view to) const;
+
+    /// This book with the entry `from` also under the name `to`, in place of what was there.
+    stats_book serving(std::string_view from, std::string_view to) const;
+
     /// The stats of a role; one the book does not have is a programming error (throws).
     const ship_stats& at(std::string_view species, std::string_view role) const;
 

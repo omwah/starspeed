@@ -1,6 +1,8 @@
 #include "games/common/combat/ship_stats.h"
+
 #include "games/common/old_names.h"
 
+#include <algorithm>
 #include <charconv>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -96,6 +98,24 @@ const stats_book& stats_book::shipped() {
         return std::move(*filled);
     }();
     return book;
+}
+
+bool stats_book::can_serve(std::string_view from, std::string_view to) const {
+    const auto have = species_list_.find(from);
+    if (have == species_list_.end())
+        return false;
+    const auto wanted = species_list_.find(to);
+    if (wanted == species_list_.end())
+        return true; // (nothing is asked of that name)
+    return std::all_of(wanted->second.begin(), wanted->second.end(),
+                       [&](const auto& role) { return have->second.contains(role.first); });
+}
+
+stats_book stats_book::serving(std::string_view from, std::string_view to) const {
+    stats_book out = *this;
+    if (const auto have = species_list_.find(from); have != species_list_.end())
+        out.species_list_.insert_or_assign(std::string(to), have->second);
+    return out;
 }
 
 const ship_stats& stats_book::at(std::string_view species, std::string_view role) const {

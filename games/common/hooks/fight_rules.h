@@ -9,14 +9,18 @@
 
 namespace starspeed::games::hooks {
 
+struct species_traits;
+
 /// What the loaded game has for building a species' rules.
 struct fight_data {
     const combat::stats_book& stats;       ///< the ships' numbers, mods' changes over the program's
     const combat::species_makers& from_game; ///< the species built from the player's data files
+    const species_traits* traits =
+        nullptr; ///< what the game's data says of the species asked for (null: unknown)
 };
 
-/// Which rules fight for a species. The campaign asks the service; the common module provides one that looks the
-/// species' name up among the registered makers. Not settled yet.
+/// Which rules fight for a species. The campaign asks the service; the common module provides one
+/// that looks the maker the species' traits name up among the registered ones. Not settled yet.
 class fight_rules {
 public:
     virtual ~fight_rules() = default;
