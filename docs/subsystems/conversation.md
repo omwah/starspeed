@@ -49,12 +49,12 @@ ship ends in empty space by another system, in both games; Hyperspeed then says 
 done instead.
 
 In Hyperspeed's third and fourth clusters a species, or a world, can have been named as one to keep away
-from; opening that talk costs standing, once (`campaign::seek_out`).
+from; opening that talk costs standing, once (the second game's layer of `talk_actions::opened`).
 
 ## What a conversation does to the game
 
 The actions of a graph act on the world when the conversation reaches them, as the original's do
-(`campaign_talk.cpp`): the events `event:N` (the Balathide's broken and mended controls, a species' systems
+(the `talk_actions` service; the originals' answers are in `campaign_talk.cpp`): the events `event:N` (the Balathide's broken and mended controls, a species' systems
 given up, the ship carried to another system, a new colony...), gifts of components, resources or a part of
 the ship, a system left empty or settled, the world the ship is sent to next, trading (at the species' own or special prices), the colony ship that
 ends the game, and the species names the text speaks of. What a talk changes in the ship's tank, hold, spares,
@@ -69,6 +69,6 @@ bounds.
 
 ## Tunes
 
-Each species' talk has its own tune (`game_profile::talk_tune`): the sound numbered 28 plus the species' number,
-except that the later game has species 21 to 26 in another order. Leaving the talk stops it.
+Each species' talk has its own tune: the sound numbered 28 plus the species' number, unless the species' data gives
+another (`talk_tune`), as the later game's does for species 21 to 26. Leaving the talk stops it.
 

@@ -99,7 +99,7 @@ A conversation asks these of a species:
 | Field | Value | Meaning |
 |---|---|---|
 | `flagless_in_clusters` | a list of clusters | where its conversation always offers a fight |
-| `contact_count` | `by_score` | a contact is counted when the score has moved on enough since the last talk |
+| `contact_count` | `by_score` | a contact is counted when the score has moved on by more than 50 since the last talk (the first talk counts if the species had this as the game was started; in a game already under way, once the score is past 50) |
 | `talk_insert` | `named_species`, `alliance_end`, `touched_species`, `worlds_ahead`, `title_and_world`, `sought` | which of the originals' words are set into its conversation's text |
 
 `revised_ai` has a species' ships fly and fire by the revised form of their rules, where the species has two (brood,

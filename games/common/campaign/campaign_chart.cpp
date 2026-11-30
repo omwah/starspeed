@@ -150,7 +150,9 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
         auto seen = view();
         species_service().start(seen, vars);
     }
-    vars["fel.last_contact"] = -100; // (so the first talk with the Fel counts as a contact)
+    for (const auto& s : data().species_list) // (so the first talk counts as a contact)
+        if (s.contact_count == "by_score")
+            vars[s.name + ".last_contact"] = -100;
     current_cluster_ = cluster_index;
     ticks_ = 0;
     // A new game starts with the ship ten units off the home base's place on the chart.

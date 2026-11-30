@@ -298,6 +298,20 @@ TEST(game_data, every_species_starts_with_a_standing_and_a_file_may_change_it) {
     EXPECT_EQ(data.traits(5)->starting_record, (std::map<int, int>{{1, 20}, {2, 1}}));
     EXPECT_FALSE(add_game_data(data, "species.json",
                                R"({"species": [{"number": 5, "starting_record": {"29": 1}}]})"));
-    ASSERT_TRUE(add_game_data(data, "game.json", R"({"talk": {"panels_mended_var": "mended"}})"));
+    ASSERT_TRUE(
+        common::add_mod_data(data, "game.json", R"({"talk": {"panels_mended_var": "mended"}})"));
     EXPECT_EQ(data.talk.panels_mended_var, "mended");
+}
+
+TEST(game_data, a_mod_may_change_how_a_species_starts_and_talks) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto changed = common::add_mod_data(
+        data, "species.json",
+        R"({"species": [{"number": 6, "starting_record": {"1": 20}, "flagless_in_clusters": [1],
+                         "contact_count": "by_score", "talk_insert": "named_species"}]})");
+    ASSERT_TRUE(changed) << changed.error().message;
+    EXPECT_EQ(data.traits(6)->starting_record, (std::map<int, int>{{1, 20}}));
+    EXPECT_TRUE(data.traits(6)->flagless_in_clusters.contains(1));
+    EXPECT_EQ(data.traits(6)->contact_count, "by_score");
+    EXPECT_EQ(data.traits(6)->talk_insert, "named_species");
 }

@@ -30,7 +30,9 @@ struct talk_result {
 };
 
 /// The actions of the conversation graphs. The campaign asks the service; the common module
-/// provides the originals', and a game or a mod wraps it for actions of its own. Not settled yet.
+/// provides the originals', and a game or a mod wraps it for actions of its own. A layer must pass
+/// the view it was given down unchanged: the originals' answers work on the campaign behind it. Not
+/// settled yet.
 class talk_actions {
 public:
     virtual ~talk_actions() = default;
