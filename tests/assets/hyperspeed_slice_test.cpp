@@ -21,7 +21,7 @@
 #include "games/hyperspeed/briefing_screen.h"
 #include "games/hyperspeed/hyperspeed_ending.h"
 #include "games/hyperspeed/hyperspeed_events.h"
-#include "games/hyperspeed/hyperspeed_game.h"
+#include "hyperspeed_pack.h"
 #include "menu_helpers.h"
 #include "shipped_species.h"
 #include "talk_action_coverage.h"
@@ -64,7 +64,7 @@ TEST(hyperspeed_slice, the_briefing_ends_by_dissolving_into_the_credits) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -96,7 +96,7 @@ TEST(hyperspeed_slice, escape_leaves_the_briefing_for_its_closing_animations_and
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -125,7 +125,7 @@ TEST(hyperspeed_slice, a_key_on_the_page_before_the_ships_still_takes_the_office
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
 
     // A strip at the left edge, where the officers' portrait is and no ship or caption is drawn.
@@ -178,7 +178,7 @@ TEST(hyperspeed_slice, a_key_during_the_logos_ends_them_and_one_during_the_title
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -203,7 +203,7 @@ TEST(hyperspeed_slice, the_credits_page_through_the_cockpit_and_the_first_menu_f
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
 
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -241,7 +241,7 @@ TEST(hyperspeed_slice, the_ending_leads_back_to_the_first_menu) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     auto* engine = game.value()->engine();
     ASSERT_NE(engine, nullptr);
@@ -270,7 +270,7 @@ TEST(hyperspeed_slice, practice_combat_picks_an_alien_and_fights_it) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -305,7 +305,7 @@ TEST(hyperspeed_slice, every_alien_can_be_fought_at_every_level) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     for (int species = 2; species <= 30; ++species)
         for (int level = 0; level < 4; ++level) {
@@ -328,7 +328,7 @@ TEST(hyperspeed_slice, a_new_cluster_is_chosen_and_its_chart_opens) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -383,7 +383,7 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     }
     if (const char* real = std::getenv("STARSPEED_HS_SAVE")) // (a save the original wrote, to try)
         fs::copy_file(real, save_dir / "TEST.SAV", fs::copy_options::overwrite_existing);
-    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    auto game = starspeed::test::hyperspeed_pack::load(files, save_dir);
     ASSERT_TRUE(game) << game.error().message;
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -407,7 +407,7 @@ TEST(hyperspeed_slice, a_system_of_the_new_cluster_opens_its_page_and_leaving_re
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -434,7 +434,7 @@ TEST(hyperspeed_slice, the_status_page_of_a_new_cluster) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -466,7 +466,7 @@ TEST(hyperspeed_slice, the_status_page_shows_what_has_been_done) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -515,7 +515,7 @@ TEST(hyperspeed_slice, a_cluster_with_its_goals_met_is_congratulated_after_the_s
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());
@@ -562,7 +562,7 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    auto game = starspeed::test::hyperspeed_pack::load(files, save_dir);
     ASSERT_TRUE(game);
     auto& engine = *game.value()->engine();
     for (int cluster = 1; cluster <= 4; ++cluster) {
@@ -617,7 +617,7 @@ TEST(hyperspeed_slice, changed_prices_are_kept_by_a_saved_game) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    auto game = starspeed::test::hyperspeed_pack::load(files, save_dir);
     ASSERT_TRUE(game);
     auto& engine = *game.value()->engine();
     // The price rows as a saved game of the original holds them.
@@ -664,7 +664,7 @@ TEST(hyperspeed_slice, a_saved_game_tells_its_goal_and_names) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+    auto game = starspeed::test::hyperspeed_pack::load(files, save_dir);
     ASSERT_TRUE(game);
     auto& engine = *game.value()->engine();
     const int goals[] = {5, 10, 9, 4};
@@ -695,7 +695,7 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     hyperspeed_ending_words words;
     words.file = parse_ending_strings(std::vector<std::uint8_t>(data->begin(), data->end()));
     ASSERT_EQ(words.file.size(), 67u);
-    const auto loaded = games::hyperspeed::hyperspeed_game::load(files);
+    const auto loaded = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(loaded);
     words.program = loaded.value()->engine()->ending_program_words();
     hyperspeed_ending_state s;
@@ -725,7 +725,7 @@ TEST(hyperspeed_slice, every_action_the_conversations_ask_for_is_known) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     ASSERT_NE(game.value()->engine()->start_new_game(1), nullptr);
     starspeed::testing::expect_every_action_known(*game.value()->engine(), "hyperspeed");
@@ -739,7 +739,7 @@ TEST(hyperspeed_slice, every_name_a_talk_gives_a_system_is_in_the_games_data) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     const auto& names = game.value()->engine()->talk_names();
     for (const std::string graph : {"hs_collect4", "hs_trajan4"}) {
@@ -767,7 +767,7 @@ TEST(hyperspeed_slice, a_species_of_the_first_cluster_is_talked_to_from_its_syst
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     auto& engine = *game.value()->engine();
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -807,7 +807,7 @@ TEST(hyperspeed_slice, every_cluster_has_the_talks_of_the_original) {
         {3, {4, 7, 9, 10, 11, 12, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25}},
         {4, {2, 5, 6, 8, 10, 11, 14, 17, 22, 23, 24, 25, 26, 27, 28, 29, 30}}};
     for (const auto& [cluster, species_list] : talkers) {
-        auto game = games::hyperspeed::hyperspeed_game::load(files);
+        auto game = starspeed::test::hyperspeed_pack::load(files);
         ASSERT_TRUE(game) << game.error().message;
         auto* engine = game.value()->engine();
         ASSERT_NE(engine, nullptr);
@@ -827,7 +827,7 @@ TEST(hyperspeed_slice, a_new_game_starts_in_the_cockpit_with_the_opening_fight) 
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     auto& engine = *game.value()->engine();
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -849,7 +849,7 @@ TEST(hyperspeed_slice, the_approach_to_a_fight_has_hyperspeeds_own_lines) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     const auto& lines = game.value()->engine()->combat_messages();
     EXPECT_TRUE(starspeed::testing::is_words(lines[0], {33, 0x452B68CBA5C962A1ull})) << 0;
@@ -900,7 +900,7 @@ TEST(hyperspeed_slice, a_talk_on_ground_with_no_picture_is_plain_and_one_with_a_
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     auto* engine = game.value()->engine();
     ASSERT_NE(engine, nullptr);
@@ -927,7 +927,7 @@ TEST(hyperspeed_slice, the_humans_installations_take_from_the_hold_and_give_it_b
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     auto* engine = game.value()->engine();
     ASSERT_NE(engine, nullptr);
@@ -980,7 +980,7 @@ TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleport
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     auto* engine = game.value()->engine();
     for (const bool moved : {false, true}) {
@@ -1031,7 +1031,7 @@ TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     auto& engine = *(*game)->engine();
     games::session session((*game)->font(), games::ui::default_bindings(), engine.cockpit_font());
@@ -1069,7 +1069,7 @@ TEST(hyperspeed_slice, every_species_ships_can_be_hit) {
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game) << game.error().message;
     const auto* boxes = game.value()->engine()->hit_boxes();
     ASSERT_NE(boxes, nullptr);
@@ -1086,7 +1086,7 @@ TEST(hyperspeed_slice, the_pages_in_the_cockpits_frame_read_as_the_cockpit_does)
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::hyperspeed::hyperspeed_game::load(files);
+    auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     games::session session(game.value()->font(), games::ui::default_bindings());
     session.screens().push(game.value()->make_options_menu());

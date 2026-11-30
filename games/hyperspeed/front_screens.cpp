@@ -1,4 +1,4 @@
-#include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/front_screens.h"
 
 #include "formats/original/cat.h"
 #include "formats/original/exe.h"
@@ -14,12 +14,9 @@
 #include "games/common/screens/slide_screen.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/hyperspeed/briefing_screen.h"
-#include "games/hyperspeed/hyperspeed_rules.h"
 #include "import/detect.h"
 #include "import/manifest.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <optional>
 
@@ -41,16 +38,15 @@ std::string name_of(const core::byte_vector& row) {
 }
 } // namespace
 
-core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::vfs& files,
-                                                                       const std::filesystem::path& save_dir,
-                                                                       core::shared_rng chance) {
+core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs& files,
+                                                                 common::campaign* campaign) {
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
     if (detected->build->game != import::game_id::hyperspeed)
         return fail(errc::unsupported, "this is not Hyperspeed");
 
-    std::unique_ptr<hyperspeed_game> g(new hyperspeed_game);
+    std::unique_ptr<front_screens> g(new front_screens);
     g->files_ = &files;
 
     auto manifest = import::shipped_manifest(detected->build->id);
@@ -78,7 +74,8 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (const auto* name = content->strings.find("intro.animation.0"))
         g->briefing_animation_ = *name;
     auto first_name = [&](const char* id) {
-        if (const auto it = content->blobs.find(id); it != content->blobs.end() && !it->second.empty())
+        if (const auto it = content->blobs.find(id);
+            it != content->blobs.end() && !it->second.empty())
             return name_of(it->second.front());
         return std::string{};
     };
@@ -93,17 +90,20 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
 
     // The ship pages. Each set names its model file, and a list of the models it shows and of
     // their distances (the lists are shared between sets, as the program's are).
-    if (const auto tables = content->blobs.find("math.tables"), octants = content->blobs.find("math.octants");
-        tables != content->blobs.end() && octants != content->blobs.end() && !octants->second.empty() &&
-        octants->second[0].size() >= 32) {
+    if (const auto tables = content->blobs.find("math.tables"),
+        octants = content->blobs.find("math.octants");
+        tables != content->blobs.end() && octants != content->blobs.end() &&
+        !octants->second.empty() && octants->second[0].size() >= 32) {
         core::byte_vector bytes;
         for (const auto& part : tables->second)
             bytes.insert(bytes.end(), part.begin(), part.end());
         std::array<std::uint16_t, 16> oct{};
         for (std::size_t i = 0; i < 16; ++i)
-            oct[i] = static_cast<std::uint16_t>(octants->second[0][2 * i] | octants->second[0][2 * i + 1] << 8);
+            oct[i] = static_cast<std::uint16_t>(octants->second[0][2 * i] |
+                                                octants->second[0][2 * i + 1] << 8);
         if (bytes.size() >= 0x3C00)
-            g->trig_ = std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00), oct);
+            g->trig_ =
+                std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00), oct);
     }
     {
         // How many models each set shows (the program's loops say so).
@@ -126,7 +126,8 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
             for (std::size_t m = 0; m < counts[i]; ++m)
                 plan.order.push_back((*models)[m]);
             for (std::size_t m = 0; m + 1 < distances->size(); m += 2)
-                plan.distances.push_back(static_cast<std::int16_t>((*distances)[m] | (*distances)[m + 1] << 8));
+                plan.distances.push_back(
+                    static_cast<std::int16_t>((*distances)[m] | (*distances)[m + 1] << 8));
             g->ship_plans_.push_back(std::move(plan));
         }
     }
@@ -145,8 +146,9 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
         }
     if (const auto* stars = blob("cockpit.star_tables")) {
         const auto word = [&](std::size_t at) {
-            return at + 1 < stars->size() ? static_cast<std::int16_t>((*stars)[at] | (*stars)[at + 1] << 8)
-                                          : std::int16_t{0};
+            return at + 1 < stars->size()
+                       ? static_cast<std::int16_t>((*stars)[at] | (*stars)[at + 1] << 8)
+                       : std::int16_t{0};
         };
         for (std::size_t i = 0; i < g->star_tables_.colours.size(); ++i)
             g->star_tables_.colours[i] = word(2 * i);
@@ -156,15 +158,17 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     }
     if (const auto* lights = blob("cockpit.lights"))
         for (std::size_t at = 0; at + 8 <= lights->size(); at += 8)
-            g->lights_.push_back({(*lights)[at] | (*lights)[at + 1] << 8, (*lights)[at + 2] | (*lights)[at + 3] << 8,
-                                  (*lights)[at + 4], (*lights)[at + 5]});
+            g->lights_.push_back({(*lights)[at] | (*lights)[at + 1] << 8,
+                                  (*lights)[at + 2] | (*lights)[at + 3] << 8, (*lights)[at + 4],
+                                  (*lights)[at + 5]});
     if (const auto* glow = blob("cockpit.glow_shades"))
         for (std::size_t i = 0; i < g->glow_shades_.size() && 2 * i + 1 < glow->size(); ++i)
             g->glow_shades_[i] = (*glow)[2 * i] | (*glow)[2 * i + 1] << 8;
     if (const auto* blink = blob("cockpit.blink_tables")) {
         const auto colour = [&](std::size_t at) {
             return at + 3 <= blink->size()
-                       ? flight::palette_blink::colour{(*blink)[at], (*blink)[at + 1], (*blink)[at + 2]}
+                       ? flight::palette_blink::colour{(*blink)[at], (*blink)[at + 1],
+                                                       (*blink)[at + 2]}
                        : flight::palette_blink::colour{};
         };
         for (std::size_t i = 0; i < g->blink_tables_.pulse.size(); ++i)
@@ -192,30 +196,25 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
-    // The fights (whatever the engine cannot load leaves the practice choice dimmed).
-    auto fights = common::campaign::load(files, save_dir, std::move(chance));
-    if (fights) {
-        g->campaign_ = std::move(*fights);
-        g->campaign_->use_own_services(default_rules());
-        g->campaign_->set_title([game = g.get()] { return game->make_options_menu(); });
-    }
-    else if (std::getenv("STARSPEED_DEBUG"))
-        std::fprintf(stderr, "engine: %s\n", fights.error().message.c_str());
+    g->campaign_ = campaign;
+    if (campaign)
+        campaign->set_title([screens = g.get()] { return screens->make_options_menu(); });
     return g;
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_title_screen() {
+std::unique_ptr<ui::screen> front_screens::make_title_screen() {
     std::vector<screens::title_screen::entry> entries;
     if (pages_.size() > 5 && !pages_[5].empty())
         entries.push_back({pages_[5][0], true, [this]() {
                                auto menu = make_options_menu();
-                               return menu ? ui::screen_action::push(std::move(menu)) : ui::screen_action::none();
+                               return menu ? ui::screen_action::push(std::move(menu))
+                                           : ui::screen_action::none();
                            }});
     entries.push_back({"QUIT", true, []() { return ui::ask_to_quit(); }});
     return std::make_unique<screens::title_screen>("HYPERSPEED", std::move(entries));
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_opening() {
+std::unique_ptr<ui::screen> front_screens::make_opening() {
     using common::detail::then_screen;
     // What the title's animation leads to, then the logos that lead to it.
     auto title = [this]() -> std::unique_ptr<ui::screen> {
@@ -228,9 +227,10 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_opening() {
         const auto* watched = dynamic_cast<const screens::animation_screen*>(animation.get());
         if (!watched)
             return words();
-        return std::make_unique<then_screen>(std::move(animation), [watched, words]() -> std::unique_ptr<ui::screen> {
-            return watched->skipped() ? nullptr : words();
-        });
+        return std::make_unique<then_screen>(std::move(animation),
+                                             [watched, words]() -> std::unique_ptr<ui::screen> {
+                                                 return watched->skipped() ? nullptr : words();
+                                             });
     };
     auto logos = make_intro();
     if (!logos)
@@ -238,7 +238,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_opening() {
     return std::make_unique<then_screen>(std::move(logos), title);
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
+std::unique_ptr<ui::screen> front_screens::make_intro() {
     if (logos_.empty())
         return nullptr;
     std::vector<std::shared_ptr<const content::image>> pictures;
@@ -251,13 +251,14 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_intro() {
             return nullptr;
         pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
     }
-    auto show = std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
+    auto show =
+        std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
     // The opening's tune starts with the logos and goes on until a game is started from the menu.
     show->play_first(games::game_profile::opening_tune);
     return show;
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_title_animation() {
+std::unique_ptr<ui::screen> front_screens::make_title_animation() {
     if (title_animation_.empty())
         return nullptr;
     auto bytes = files_->read(title_animation_);
@@ -270,7 +271,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_title_animation() {
         std::make_shared<const formats::pan_file>(std::move(*pan)));
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
+std::unique_ptr<ui::screen> front_screens::make_briefing() {
     if (briefing_animation_.empty() || briefing_text_.empty() || briefing_font_file_.empty() ||
         briefing_colours_.empty())
         return nullptr;
@@ -284,7 +285,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
         return nullptr;
     assets.figure = std::make_shared<const formats::pan_file>(std::move(*pan));
 
-    // The colours: members of the catalog of palettes, named like the files but for their extension.
+    // The colours: members of the catalog of palettes, named like the files but for their
+    // extension.
     auto catalog_bytes = files_->read("pal3d.cat");
     if (!catalog_bytes)
         return nullptr;
@@ -333,7 +335,9 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
     auto text = files_->read(briefing_text_);
     if (!text || text->size() < 4)
         return nullptr;
-    auto word = [&](std::size_t at) { return static_cast<std::size_t>((*text)[at] | (*text)[at + 1] << 8); };
+    auto word = [&](std::size_t at) {
+        return static_cast<std::size_t>((*text)[at] | (*text)[at + 1] << 8);
+    };
     const std::size_t count = word(0);
     if (text->size() < 2 * count + 4)
         return nullptr;
@@ -364,8 +368,9 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
         for (std::size_t i = 0; i < ship_plans_.size(); ++i) {
             auto bytes = files_->read(ship_plans_[i].file);
             auto unpacked = bytes ? formats::unpack_data_file(*bytes) : bytes;
-            auto catalog = unpacked ? formats::parse_model_catalog(*unpacked) : core::result<formats::model_catalog>(
-                                                                                    std::unexpected(unpacked.error()));
+            auto catalog =
+                unpacked ? formats::parse_model_catalog(*unpacked)
+                         : core::result<formats::model_catalog>(std::unexpected(unpacked.error()));
             if (!catalog) {
                 assets.ships.clear();
                 assets.trig = nullptr;
@@ -385,7 +390,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_briefing() {
     return std::make_unique<briefing_screen>(std::move(assets));
 }
 
-bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
+bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (cockpit_name_.empty() || pages_.size() < 6)
         return false;
     if (!cockpit_) {
@@ -400,8 +405,10 @@ bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (!ship_palette_) {
         // The colours the ships are drawn in (the catalog's US3D), under the cockpit's own.
         auto catalog = files_->read("pal3d.cat");
-        auto members = catalog ? formats::parse_cat(*catalog) : core::result<std::vector<formats::cat_entry>>(
-                                                                    std::unexpected(catalog.error()));
+        auto members =
+            catalog
+                ? formats::parse_cat(*catalog)
+                : core::result<std::vector<formats::cat_entry>>(std::unexpected(catalog.error()));
         if (!members)
             return false;
         for (const auto& m : *members) {
@@ -434,11 +441,12 @@ bool hyperspeed_game::menu_assets(screens::cockpit_menu_screen::assets& a) {
 }
 
 namespace {
-// (The third choice is the fourth cluster and the fourth choice the third, as the original has them.)
+// (The third choice is the fourth cluster and the fourth choice the third, as the original has
+// them.)
 constexpr int cluster_of_choice[] = {1, 2, 4, 3};
 } // namespace
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
+std::unique_ptr<ui::screen> front_screens::make_credits() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
@@ -455,11 +463,11 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_credits() {
         std::move(a), std::move(pages), campaign_ ? campaign_->chance() : core::shared_rng{});
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_ship_view() {
+std::unique_ptr<ui::screen> front_screens::make_ship_view() {
     return campaign_ ? campaign_->make_ship_view() : nullptr;
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
+std::unique_ptr<ui::screen> front_screens::make_alien_menu() {
     if (!campaign_)
         return nullptr; // (every choice leads into the campaign)
     screens::cockpit_menu_screen::assets a;
@@ -470,18 +478,21 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_alien_menu() {
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("alien_menu", std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "alien_menu", std::move(a), words[0], std::move(items),
+        [this, self](std::size_t i) -> ui::screen_action {
             auto fight = campaign_->make_practice(static_cast<int>(i) + 2);
             return fight ? (*self)->leave_for(ui::screen_action::replace(std::move(fight)))
                          : ui::screen_action::none();
-        }, campaign_->chance());
+        },
+        campaign_->chance());
     menu->set_back(ui::screen_action::pop());
     *self = menu.get();
     campaign_->set_menu_departure(*menu);
     return menu;
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
+std::unique_ptr<ui::screen> front_screens::make_cluster_menu() {
     if (!campaign_)
         return nullptr; // (every choice leads into the campaign)
     screens::cockpit_menu_screen::assets a;
@@ -492,18 +503,22 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_cluster_menu() {
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, true});
     auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("cluster_menu", std::move(a), words[0], std::move(items), [this, self](std::size_t i) -> ui::screen_action {
-            auto chart = campaign_->begin_new_game_from(**self, i < 4 ? cluster_of_choice[i] : static_cast<int>(i) + 1);
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "cluster_menu", std::move(a), words[0], std::move(items),
+        [this, self](std::size_t i) -> ui::screen_action {
+            auto chart = campaign_->begin_new_game_from(**self, i < 4 ? cluster_of_choice[i]
+                                                                      : static_cast<int>(i) + 1);
             return chart ? (*self)->leave_for(ui::screen_action::replace(std::move(chart)))
                          : ui::screen_action::none();
-        }, campaign_->chance());
+        },
+        campaign_->chance());
     menu->set_back(ui::screen_action::pop());
     *self = menu.get();
     campaign_->set_menu_departure(*menu);
     return menu;
 }
 
-std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
+std::unique_ptr<ui::screen> front_screens::make_options_menu() {
     screens::cockpit_menu_screen::assets a;
     if (!menu_assets(a))
         return nullptr;
@@ -548,7 +563,8 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
                 if (auto picker = make_cluster_menu())
                     return ui::screen_action::push(std::move(picker));
             if (i == 2)
-                if (auto picker = port_menus ? campaign_->make_practice_clusters() : make_alien_menu())
+                if (auto picker =
+                        port_menus ? campaign_->make_practice_clusters() : make_alien_menu())
                     return ui::screen_action::push(std::move(picker));
             return ui::screen_action::none();
         },

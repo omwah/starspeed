@@ -17,7 +17,7 @@
 #include <memory>
 #include <span>
 #include <string>
-#include <typeindex>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -65,19 +65,14 @@ public:
     core::shared_rng& random() { return random_; }
     core::shared_rng random() const override { return random_; }
 
-    /// Keeps the loaded game for as long as the host lives, with the campaign it runs on (null: it has none).
-    template <class Game> Game* keep(std::unique_ptr<Game> game, common::campaign* campaign) {
-        Game* const kept = game.get();
-        game_ = std::shared_ptr<Game>(std::move(game));
-        kept_type_ = typeid(Game);
-        campaign_ = campaign;
+    /// Keeps the loaded campaign for as long as the host lives.
+    template <class Campaign> Campaign* keep(std::unique_ptr<Campaign> campaign) {
+        static_assert(std::is_same_v<Campaign, common::campaign>);
+        Campaign* const kept = campaign.get();
+        campaign_ = std::move(campaign);
         return kept;
     }
-    common::campaign* campaign() const { return campaign_; }
-    /// The game kept, if it is of this class.
-    template <class Game> Game* kept() const {
-        return kept_type_ == typeid(Game) ? static_cast<Game*>(game_.get()) : nullptr;
-    }
+    common::campaign* campaign() const { return campaign_.get(); }
 
 private:
     game_host(const vfs::vfs& files, import::detection detected) : files_(files), detected_(std::move(detected)) {}
@@ -96,9 +91,7 @@ private:
     hooks::game_data data_;
     core::result<void> data_read_;
     core::shared_rng random_;
-    std::shared_ptr<void> game_; ///< last: what it holds may use everything above
-    common::campaign* campaign_ = nullptr;
-    std::type_index kept_type_ = typeid(void);
+    std::shared_ptr<common::campaign> campaign_; ///< last: it may use everything above
 };
 
 } // namespace starspeed::games::host

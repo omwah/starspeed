@@ -14,7 +14,7 @@
 #include "games/common/session.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
-#include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/front_screens.h"
 #include "vfs/vfs.h"
 
 #include <filesystem>
@@ -107,19 +107,10 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(layers[1].name, "quick");
 
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_test";
-    games::common::campaign* campaign = nullptr;
-    if (hyperspeed) {
-        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        campaign = (*loaded)->engine();
-        ASSERT_NE(campaign, nullptr);
-        EXPECT_NE((*host)->keep(std::move(*loaded), campaign), nullptr);
-    } else {
-        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        campaign = loaded->get();
-        EXPECT_EQ((*host)->keep(std::move(*loaded), campaign), campaign);
-    }
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const campaign = loaded->get();
+    EXPECT_EQ((*host)->keep(std::move(*loaded)), campaign);
     EXPECT_EQ((*host)->campaign(), campaign);
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
 
@@ -297,19 +288,9 @@ void pauses_through_the_services(const char* program, bool hyperspeed) {
             return std::make_unique<noted_line>(std::move(next), chosen);
         });
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_pages_test";
-    games::common::campaign* game = nullptr;
-    if (hyperspeed) {
-        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        game = (*loaded)->engine();
-        ASSERT_NE(game, nullptr);
-        (*host)->keep(std::move(*loaded), game);
-    } else {
-        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        game = loaded->get();
-        (*host)->keep(std::move(*loaded), game);
-    }
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const game = (*host)->keep(std::move(*loaded));
     game->use_services((*host)->services());
     games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
     session.screens().push(game->make_practice(2));
@@ -354,19 +335,9 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     ASSERT_TRUE(host) << host.error().message;
     ASSERT_TRUE((*host)->load_modules(games::builtin_modules(), ext::player_mods{}));
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_catalog_test";
-    games::common::campaign* game = nullptr;
-    if (hyperspeed) {
-        auto loaded = games::hyperspeed::hyperspeed_game::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        game = (*loaded)->engine();
-        ASSERT_NE(game, nullptr);
-        (*host)->keep(std::move(*loaded), game);
-    } else {
-        auto loaded = games::common::campaign::load(files, saves, (*host)->random());
-        ASSERT_TRUE(loaded) << loaded.error().message;
-        game = loaded->get();
-        (*host)->keep(std::move(*loaded), game);
-    }
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const game = (*host)->keep(std::move(*loaded));
     game->use_services((*host)->services());
     ASSERT_TRUE(game->start_new_game(1));
     entt::entity home = entt::null;
@@ -459,35 +430,27 @@ TEST(game_host, makes_every_screen_of_the_second_game_by_name) {
     makes_every_screen_by_name("HYPER.EXE", true);
 }
 
-// A copy of the second game without what its fights are made from still shows its menus.
+// Without a campaign the second game's own screens still come up, and offer nothing that needs one.
 TEST(game_host, the_second_games_menu_comes_up_without_a_campaign) {
     const auto dir = starspeed::test::find_game_dir("HYPER.EXE");
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no directory with HYPER.EXE";
-    const auto copy = std::filesystem::temp_directory_path() / "starspeed_no_campaign_test";
-    std::filesystem::remove_all(copy);
-    std::filesystem::create_directories(copy);
-    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-        if (entry.is_regular_file())
-            std::filesystem::copy_file(entry.path(), copy / entry.path().filename());
-    }
-    std::ofstream(copy / "ship_stats.json") << "not ship stats"; // (the campaign refuses it)
     vfs::vfs files;
-    auto source = vfs::directory_source::open(copy);
+    auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    auto game = games::hyperspeed::hyperspeed_game::load(files, copy / "saves");
-    ASSERT_TRUE(game) << game.error().message;
-    ASSERT_EQ((*game)->engine(), nullptr);
-    const auto menu = (*game)->make_options_menu();
+    auto screens = games::hyperspeed::front_screens::load(files, nullptr);
+    ASSERT_TRUE(screens) << screens.error().message;
+    ASSERT_EQ((*screens)->engine(), nullptr);
+    const auto menu = (*screens)->make_options_menu();
     ASSERT_TRUE(menu);
     EXPECT_EQ(menu->name(), "main_menu");
-    EXPECT_TRUE((*game)->make_intro());
-    (void)(*game)->make_credits(); // (shown or not, as the copy allows: neither needs the campaign)
-    EXPECT_FALSE((*game)->make_alien_menu());
-    EXPECT_FALSE((*game)->make_cluster_menu());
-    EXPECT_FALSE((*game)->make_ship_view());
-    std::filesystem::remove_all(copy); // (no copy of the game is left behind)
+    EXPECT_TRUE((*screens)->make_intro());
+    (void)(*screens)
+        ->make_credits(); // (shown or not, as the copy allows: neither needs the campaign)
+    EXPECT_FALSE((*screens)->make_alien_menu());
+    EXPECT_FALSE((*screens)->make_cluster_menu());
+    EXPECT_FALSE((*screens)->make_ship_view());
 }
 
 std::string refusal_of(void (*common)(games::hooks::mod_host&), void (*game)(games::hooks::mod_host&)) {

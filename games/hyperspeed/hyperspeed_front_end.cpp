@@ -2,35 +2,54 @@
 
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
-#include "games/hyperspeed/hyperspeed_game.h"
+#include "games/hyperspeed/front_screens.h"
 
 namespace starspeed::games::hyperspeed {
 
-namespace {
+shared_screens::shared_screens() = default;
+shared_screens::~shared_screens() = default;
 
-hyperspeed_game* game_of(hooks::host_view& view) {
-    auto* const host = dynamic_cast<host::game_host*>(&view);
-    return host ? host->kept<hyperspeed_game>() : nullptr;
+front_screens* shared_screens::of(hooks::host_view& view, std::string* why) {
+    if (!screens_) {
+        auto* const host = dynamic_cast<host::game_host*>(&view);
+        auto loaded = front_screens::load(view.files(), host ? host->campaign() : nullptr);
+        if (!loaded) {
+            if (why)
+                *why = loaded.error().message;
+            return nullptr;
+        }
+        screens_ = std::move(*loaded);
+    }
+    return screens_.get();
 }
+
+namespace {
 
 class original_front_end final : public common::port_front_end {
 public:
+    explicit original_front_end(std::shared_ptr<shared_screens> screens)
+        : screens_(std::move(screens)) {}
+
     bool ready(hooks::host_view& view, std::string& why) override {
-        const auto* const game = game_of(view);
+        const auto* const game = screens_->of(view, &why);
+        if (!game)
+            return false;
         // (Without a campaign the opening and the title are still shown.)
-        if (game && (!game->engine() || game->engine()->has_cockpit()))
+        if (!game->engine() || game->engine()->has_cockpit())
             return true;
         why = "this copy of the game lacks the files the cockpit is drawn from";
         return false;
     }
-    const content::font& font(hooks::host_view& view) override { return game_of(view)->font(); }
+    const content::font& font(hooks::host_view& view) override {
+        return screens_->of(view)->font();
+    }
     const content::font& cockpit_font(hooks::host_view& view) override {
-        return game_of(view)->engine() ? game_of(view)->engine()->cockpit_font()
-                                       : game_of(view)->font();
+        auto* const game = screens_->of(view);
+        return game->engine() ? game->engine()->cockpit_font() : game->font();
     }
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view& view, const hooks::launch_request& request) override {
-        auto* const game = game_of(view);
+        auto* const game = screens_->of(view);
         if (!game)
             return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
         const bool play = request.plays();
@@ -47,13 +66,19 @@ public:
             return std::unexpected(asked.error());
         return screens;
     }
+
+private:
+    std::shared_ptr<shared_screens> screens_;
 };
 
 class later_catalog final : public hooks::screen_catalog {
 public:
+    explicit later_catalog(std::shared_ptr<shared_screens> screens)
+        : screens_(std::move(screens)) {}
+
     std::unique_ptr<ui::screen> make(hooks::host_view& view, std::string_view name,
                                      const hooks::screen_args& args) override {
-        auto* const game = game_of(view);
+        auto* const game = screens_->of(view);
         if (!game)
             return nullptr;
         if (name == "intro")
@@ -83,16 +108,20 @@ public:
         names.insert(names.end(), {"title_animation", "briefing", "cluster_menu"});
         return names;
     }
+
+private:
+    std::shared_ptr<shared_screens> screens_;
 };
 
 } // namespace
 
-std::unique_ptr<hooks::screen_catalog> make_screen_catalog() {
-    return std::make_unique<later_catalog>();
+std::unique_ptr<hooks::screen_catalog>
+make_screen_catalog(std::shared_ptr<shared_screens> screens) {
+    return std::make_unique<later_catalog>(std::move(screens));
 }
 
-std::unique_ptr<hooks::front_end> make_front_end() {
-    return std::make_unique<original_front_end>();
+std::unique_ptr<hooks::front_end> make_front_end(std::shared_ptr<shared_screens> screens) {
+    return std::make_unique<original_front_end>(std::move(screens));
 }
 
 } // namespace starspeed::games::hyperspeed

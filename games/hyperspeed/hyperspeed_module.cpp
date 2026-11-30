@@ -24,14 +24,14 @@ void load_module(hooks::mod_host& host) {
         host.register_spared_base(name, *handlers.find_spared_base(name));
     decorate_rules(host.context(), host.species_handler_catalog());
     // (This game's start replaces the common one, and calls nothing of it.)
+    const auto screens = std::make_shared<shared_screens>();
     host.context().decorate<hooks::front_end>(
-        [](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
-            return make_front_end();
+        [screens](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
+            return make_front_end(screens);
         });
     host.context().decorate<hooks::screen_catalog>(
-        [](std::unique_ptr<hooks::screen_catalog>) -> std::unique_ptr<hooks::screen_catalog> {
-            return make_screen_catalog();
-        });
+        [screens](std::unique_ptr<hooks::screen_catalog>)
+            -> std::unique_ptr<hooks::screen_catalog> { return make_screen_catalog(screens); });
 }
 
 } // namespace starspeed::games::hyperspeed

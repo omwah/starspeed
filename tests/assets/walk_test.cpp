@@ -17,7 +17,14 @@
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
+#if __has_include("games/hyperspeed/hyperspeed_game.h") // (so this file also walks the commit
+                                                        // before)
 #include "games/hyperspeed/hyperspeed_game.h"
+using second_game = starspeed::games::hyperspeed::hyperspeed_game;
+#else
+#include "hyperspeed_pack.h"
+using second_game = starspeed::test::hyperspeed_pack;
+#endif
 #include "vfs/vfs.h"
 
 #include <gtest/gtest.h>
@@ -200,7 +207,7 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first, std::ve
 
 /// A game loaded afresh, with the screens it starts with. With a save, the saved cockpit is on top of them.
 struct started {
-    std::unique_ptr<games::hyperspeed::hyperspeed_game> second;
+    std::unique_ptr<second_game> second;
     std::unique_ptr<games::common::campaign> first;
     std::unique_ptr<games::session> session;
     games::common::campaign* engine = nullptr;
@@ -210,7 +217,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
     // As the program starts it: with settings, so the menus it adds are there. (No file: nothing is written.)
     const auto kept = std::make_shared<games::preferences>(settings::settings{});
     if (hyperspeed) {
-        auto game = games::hyperspeed::hyperspeed_game::load(files, save_dir);
+        auto game = second_game::load(files, save_dir);
         ASSERT_TRUE(game) << game.error().message;
         out.second = std::move(*game);
         out.engine = out.second->engine();

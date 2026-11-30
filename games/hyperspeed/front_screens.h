@@ -2,8 +2,8 @@
 
 #include "content/content.h"
 #include "core/error.h"
-#include "games/common/combat/ship_systems.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/combat/ship_systems.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
@@ -16,24 +16,27 @@
 
 namespace starspeed::games::hyperspeed {
 
-/// Hyperspeed (1991) as a game pack. Its opening is done up to the docking bay (the logos, the
-/// title's animation and the briefing); the game then stops at a placeholder title.
-class hyperspeed_game {
+/// Hyperspeed's own screens: its opening (the logos, the title's animation, the briefing and the
+/// credits), its menus and its ship viewer. The cluster and the fights they lead to are the
+/// campaign's.
+class front_screens {
 public:
-    /// Reads the game's data from `files` (which must hold a supported Hyperspeed release).
-    /// `chance` is the stream of random numbers the game draws from.
-    static core::result<std::unique_ptr<hyperspeed_game>> load(
-        const vfs::vfs& files, const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() / "starspeed-hyperspeed",
-        core::shared_rng chance = {});
+    /// Reads the screens' data from `files` (which must hold a supported Hyperspeed release).
+    /// `campaign` is the one the menus lead into (null when this copy lacks what it needs; the
+    /// menus then offer no game); it goes back to the first menu of these screens, which must
+    /// therefore live as long as it is played.
+    static core::result<std::unique_ptr<front_screens>> load(const vfs::vfs& files,
+                                                             common::campaign* campaign);
 
     const content::font& font() const { return font_; }
-    /// The shared game engine the cluster and the fights run on (null when its data is missing).
-    common::campaign* engine() const { return campaign_.get(); }
+    /// The campaign the menus lead into (null when there is none).
+    common::campaign* engine() const { return campaign_; }
 
     /// What the game stops at when the opening is over (the real title is not done).
     std::unique_ptr<ui::screen> make_title_screen();
-    /// The opening in its order: the logos, the title's animation, then the briefing and its credits. A key
-    /// during the logos ends them, one during the title's animation ends the whole opening.
+    /// The opening in its order: the logos, the title's animation, then the briefing and its
+    /// credits. A key during the logos ends them, one during the title's animation ends the whole
+    /// opening.
     std::unique_ptr<ui::screen> make_opening();
     /// The first part of the opening: the logos. Null if the pictures are not there.
     std::unique_ptr<ui::screen> make_intro();
@@ -55,20 +58,18 @@ public:
     std::unique_ptr<ui::screen> make_ship_view();
 
 private:
-    hyperspeed_game() = default;
+    front_screens() = default;
 
     const vfs::vfs* files_ = nullptr;
-    /// The campaign Hyperspeed shares with Lightspeed, fed from its own program file
-    /// and models (null if they could not be loaded).
-    std::unique_ptr<common::campaign> campaign_;
+    common::campaign* campaign_ = nullptr; ///< (not owned)
     content::font font_;
-    std::vector<std::string> logos_; ///< the pictures the game opens with
-    std::string title_animation_;    ///< the animation file that follows them
-    std::string briefing_animation_; ///< the one after that (the officer who walks in)
-    std::string briefing_text_;      ///< the file of what the commander says
-    std::string briefing_font_file_; ///< the file of fonts the text is set in
-    std::string briefing_colours_;   ///< the name of the briefing's colours
-    std::string end_colours_;        ///< the name of the colours it ends with
+    std::vector<std::string> logos_;              ///< the pictures the game opens with
+    std::string title_animation_;                 ///< the animation file that follows them
+    std::string briefing_animation_;              ///< the one after that (the officer who walks in)
+    std::string briefing_text_;                   ///< the file of what the commander says
+    std::string briefing_font_file_;              ///< the file of fonts the text is set in
+    std::string briefing_colours_;                ///< the name of the briefing's colours
+    std::string end_colours_;                     ///< the name of the colours it ends with
     std::string walk_animation_, drop_animation_; ///< the animations after it
     /// The ship pages: the sets' model files (named as the program names them) and what they show.
     struct ship_plan {
@@ -86,7 +87,8 @@ private:
     std::array<int, 6> glow_shades_{};
     flight::palette_blink::tables blink_tables_;
     combat::ship_systems new_ship_;
-    std::vector<std::vector<std::string>> pages_; ///< the words of the credits' pages, then the menu's
+    std::vector<std::vector<std::string>>
+        pages_; ///< the words of the credits' pages, then the menu's
     std::shared_ptr<const content::image> cockpit_;
     std::optional<content::palette> ship_palette_;
 };
