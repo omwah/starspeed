@@ -26,6 +26,9 @@ int hyperspeed_danger_verdict(const hyperspeed_ending_state& s);
 /// The percentage of the colonists lost on the way (`random` is a number from the game's generator).
 int hyperspeed_colonists_lost(const hyperspeed_ending_state& s, int random);
 
+/// This game's outcome of an expedition (`random` as `hyperspeed_colonists_lost` takes it).
+ending_outcome hyperspeed_outcome(const hyperspeed_ending_state& s, int random);
+
 /// The words of Hyperspeed's ending: the 67 strings of its data file, and the program's own pieces
 /// (the time's words, then the closing page's and the lists' joins; in the program's order).
 struct hyperspeed_ending_words {
@@ -37,6 +40,7 @@ struct hyperspeed_ending_words {
 
 /// The page of the report, as paragraphs (and the line that closes it).
 ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& s,
-                                        const hyperspeed_ending_words& words, int random);
+                                        const hyperspeed_ending_words& words,
+                                        const ending_outcome& outcome);
 
 } // namespace starspeed::games::hyperspeed

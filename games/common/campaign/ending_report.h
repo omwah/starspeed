@@ -29,6 +29,17 @@ struct ending_state {
     std::array<rating_weights, 17> weights{};
 };
 
+/// How the expedition went, as the ending tells it.
+struct ending_outcome {
+    int rating = 0;         ///< the number the outcome is cut from
+    int variant = 0;        ///< 0 a foothold, 1 a safe haven, 2 supremacy
+    int resources = 0;      ///< 0 just enough, 1 plenty, 2 prosperity and wealth
+    int danger = 0;         ///< 0 still perilous, 1 little danger, 2 completely safe
+    int colonists_lost = 0; ///< the percentage lost on the way
+};
+/// The first game's outcome of an expedition (`random` as `colonists_lost` takes it).
+ending_outcome outcome_of(const ending_state& s, int random);
+
 /// How well the expedition did, the number the ending's three outcomes are cut from.
 int expedition_rating(const ending_state& s);
 /// How the outcome reads: 0 a foothold, 1 a safe haven, 2 supremacy.

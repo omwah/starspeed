@@ -4,6 +4,18 @@
 
 namespace starspeed::games::common {
 
+ending_outcome campaign_view_adapter::original_ending_outcome() {
+    return outcome_of(game_.ending_state_of_world(), static_cast<int>(game_.ticks_));
+}
+
+std::unique_ptr<ui::screen> campaign_view_adapter::original_status_page() {
+    return game_.original_status_page();
+}
+
+std::unique_ptr<ui::screen> campaign_view_adapter::original_ending(const ending_outcome& outcome) {
+    return game_.ending_screen_of(game_.ending_state_of_world(), outcome);
+}
+
 entt::registry& campaign_view_adapter::world() {
     return game_.world_;
 }

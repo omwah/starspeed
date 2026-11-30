@@ -103,8 +103,15 @@ int hyperspeed_colonists_lost(const hyperspeed_ending_state& s, int random) {
     return lost > 0x60 ? 0x60 : static_cast<std::uint16_t>(lost);
 }
 
+ending_outcome hyperspeed_outcome(const hyperspeed_ending_state& s, int random) {
+    return {hyperspeed_rating(s.expedition), hyperspeed_ending_variant(s),
+            hyperspeed_resource_verdict(s), hyperspeed_danger_verdict(s),
+            hyperspeed_colonists_lost(s, random)};
+}
+
 ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
-                                        const hyperspeed_ending_words& w, int random) {
+                                        const hyperspeed_ending_words& w,
+                                        const ending_outcome& outcome) {
     const auto& f = w.file;
     const auto& p = w.program;
     const auto& e = st.expedition;
@@ -128,11 +135,11 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
     page.prompt = p[p_prompt];
     page.narration = f[f_narration];
     const auto& r = e.resources;
-    page.paragraphs.push_back(
-        f[f_accumulated] + std::to_string(sum_of(st)) + f[f_quantities] + std::to_string(r[0]) +
-        f[f_radioactives] + std::to_string(r[2]) + f[f_organics] + std::to_string(r[1]) + f[f_water] +
-        std::to_string(r[3]) + f[f_metal] + f[f_thus] +
-        f[f_resource_verdicts + static_cast<std::size_t>(hyperspeed_resource_verdict(st))]);
+    page.paragraphs.push_back(f[f_accumulated] + std::to_string(sum_of(st)) + f[f_quantities] +
+                              std::to_string(r[0]) + f[f_radioactives] + std::to_string(r[2]) +
+                              f[f_organics] + std::to_string(r[1]) + f[f_water] +
+                              std::to_string(r[3]) + f[f_metal] + f[f_thus] +
+                              f[f_resource_verdicts + static_cast<std::size_t>(outcome.resources)]);
 
     // The species lost: the program counts the last two of the list's species together (the twenty-ninth
     // and thirtieth), and names the twenty-ninth alone.
@@ -161,7 +168,7 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
         second += f[f_to_wit] + list(friends, p[p_signed_comma], p[p_signed_and], p[p_signed_end]);
     const auto cluster = static_cast<std::size_t>(e.cluster);
     second += f[f_in_the_end] + f[f_cluster_names + cluster] + f[f_cluster] +
-              f[f_danger_verdicts + static_cast<std::size_t>(hyperspeed_danger_verdict(st))] + f[f_for_colony];
+              f[f_danger_verdicts + static_cast<std::size_t>(outcome.danger)] + f[f_for_colony];
     page.paragraphs.push_back(second);
 
     const std::array<std::string, 11> time_words{p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10]};
@@ -169,11 +176,11 @@ ending_page make_hyperspeed_ending_page(const hyperspeed_ending_state& st,
     plain.cluster = e.cluster;
     plain.score = e.score;
     std::string third = f[f_took] + expedition_time(plain, time_words) + f[f_complete];
-    if (const int lost = hyperspeed_colonists_lost(st, random); lost != 0)
+    if (const int lost = outcome.colonists_lost; lost != 0)
         third += f[f_during] + std::to_string(lost) + f[f_percent];
     page.paragraphs.push_back(third);
 
-    const auto v = static_cast<std::size_t>(hyperspeed_ending_variant(st));
+    const auto v = static_cast<std::size_t>(outcome.variant);
     page.paragraphs.push_back(f[f_outcome + v * 2] + f[f_cluster_names + cluster] + f[f_outcome + 1 + v * 2]);
     page.closing_title = p[p_closing_title];
     // (The highest outcome has more to show, and its line says so.)

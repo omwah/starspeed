@@ -2,6 +2,7 @@
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
@@ -54,11 +55,13 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->services().chain<games::hooks::combat_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::fight_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->species_maker_catalog().names(), games::combat::species_makers::shipped().names());
-    EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(), std::vector<std::string>{"starspeed.common"});
-    EXPECT_EQ((*host)->services().chain<games::hooks::ending_rules>(), std::vector<std::string>{"starspeed.common"});
+    EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(),
+              std::vector<std::string>{"starspeed.common"});
     // (The second game's species are driven by events and its talks open with more: its module
     // wraps the common rules.)
     for (const auto& chain : {(*host)->services().chain<games::hooks::talk_actions>(),
+                              (*host)->services().chain<games::hooks::ending_rules>(),
+                              (*host)->services().chain<games::hooks::game_pages>(),
                               (*host)->services().chain<games::hooks::world_events>(),
                               (*host)->services().chain<games::hooks::species_rules>()})
         EXPECT_EQ(chain, hyperspeed ? (std::vector<std::string>{"starspeed.common",

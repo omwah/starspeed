@@ -7,6 +7,7 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/world/components.h"
 
@@ -83,6 +84,11 @@ public:
 
 class original_ending_rules final : public hooks::ending_rules {
 public:
+    hooks::ending_outcome outcome(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_ending_outcome() : hooks::ending_outcome{};
+    }
+
     // The expedition is over when the page that tells of the goals met has been read (see the status page) and the
     // ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony
     // ship meets it there.
@@ -188,6 +194,21 @@ private:
 
 } // namespace
 
+namespace {
+class original_game_pages final : public hooks::game_pages {
+public:
+    std::unique_ptr<ui::screen> status_page(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_status_page() : nullptr;
+    }
+    std::unique_ptr<ui::screen> ending(hooks::campaign_view& view,
+                                       const hooks::ending_outcome& outcome) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_ending(outcome) : nullptr;
+    }
+};
+} // namespace
+
 void add_first_game_stock_rules(hooks::species_handlers& handlers) {
     using rule = void (*)(species_bytes&);
     for (const auto& [name, takes] : {std::pair<const char*, rule>{"brood", brood_takes_stock},
@@ -218,6 +239,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
     context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
+    context.provide<hooks::game_pages>(std::make_unique<original_game_pages>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());

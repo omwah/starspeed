@@ -703,7 +703,7 @@ TEST(hyperspeed_slice, the_ending_reads_the_expedition_in_the_words_of_the_origi
     s.expedition.treaty[5] = true;
     s.expedition.destroyed[9] = true;
     s.in_cluster[5] = s.in_cluster[9] = true;
-    const auto page = make_hyperspeed_ending_page(s, words, 0);
+    const auto page = make_hyperspeed_ending_page(s, words, hyperspeed_outcome(s, 0));
     ASSERT_EQ(page.paragraphs.size(), 4u);
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[0], {27, 0x156FDB85F5313179ull}));
     EXPECT_TRUE(starspeed::testing::has_words(page.paragraphs[0], {43, 0xD79DC6270CBCAD27ull}));

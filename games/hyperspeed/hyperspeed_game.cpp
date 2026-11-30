@@ -14,7 +14,6 @@
 #include "games/common/screens/slide_screen.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/hyperspeed/briefing_screen.h"
-#include "games/hyperspeed/hyperspeed_extension.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 #include "import/detect.h"
 #include "import/manifest.h"
@@ -197,7 +196,6 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     auto fights = common::campaign::load(files, save_dir, std::move(chance));
     if (fights) {
         g->campaign_ = std::move(*fights);
-        g->campaign_->set_extension(std::make_shared<const hyperspeed_extension>());
         g->campaign_->use_own_services(default_rules());
         g->campaign_->set_title([game = g.get()] { return game->make_options_menu(); });
     }

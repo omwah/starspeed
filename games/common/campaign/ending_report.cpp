@@ -18,6 +18,11 @@ int resource_points(int units, int first) {
 }
 } // namespace
 
+ending_outcome outcome_of(const ending_state& s, int random) {
+    return {expedition_rating(s), ending_variant(s), resource_verdict(s), danger_verdict(s),
+            colonists_lost(s, random)};
+}
+
 int expedition_rating(const ending_state& s) {
     int rating = 0;
     if (s.cluster == 1) {

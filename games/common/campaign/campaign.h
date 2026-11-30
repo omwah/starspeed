@@ -9,7 +9,6 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_text.h"
-#include "games/common/campaign/game_extension.h"
 #include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/combat/automata.h"
@@ -21,6 +20,7 @@
 #include "games/common/game_profile.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/game_pages.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -89,11 +89,11 @@ public:
     const content::string_table& strings() const { return strings_; }
     entt::registry& world() { return world_; }
     const entt::registry& world() const { return world_; }
-    // What a game's extension reads of the campaign's state.
+    // What a game's pages read of the campaign's state.
     const vfs::vfs& files() const { return *files_; }
     const std::vector<std::string>& ending_program_words() const { return ending_program_words_; }
     std::uint64_t ticks() const { return ticks_; }
-    /// Builds the ending's screen for a page (a game's extension decides the page).
+    /// Builds the ending's screen for a page (the game's pages decide the page).
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     int current_cluster() const { return current_cluster_; }
     const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
@@ -278,8 +278,9 @@ public:
     /// By key: the names this copy's talks give systems they empty or hand over (`rename_system`).
     const std::map<std::string, std::string>& talk_names() const { return talk_names_; }
 
-    /// What differs in a game built on this campaign (null for Lightspeed itself).
-    void set_extension(std::shared_ptr<const game_extension> extension) { ext_ = std::move(extension); }
+    /// What the status page of any game is drawn from (nothing if the game's pictures for it cannot
+    /// be read).
+    std::optional<screens::status_screen::assets> status_assets();
 
 private:
     campaign() = default;
@@ -292,6 +293,12 @@ private:
     std::shared_ptr<content::image> load_bay_doors();
     std::unique_ptr<ui::screen> make_alien_menu();
     ending_state ending_state_of_world() const;
+    std::unique_ptr<ui::screen> original_status_page();
+    std::unique_ptr<ui::screen> ending_screen_of(const ending_state& state,
+                                                 const ending_outcome& outcome);
+    hooks::game_pages& pages_service() const {
+        return *ext::service_ref<hooks::game_pages>(*services_);
+    }
     int journey_distance(entt::entity to) const;
     std::string journey_line(entt::entity to) const;
     /// Tells whoever listens; false if one of them called it off.
@@ -331,7 +338,6 @@ private:
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
-    std::shared_ptr<const game_extension> ext_;
     std::optional<content::palette> load_named_palette(const std::string& member);
     std::optional<content::palette> status_palette_;
     std::vector<std::string> status_words_;

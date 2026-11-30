@@ -26,7 +26,7 @@ std::vector<std::string> parse_ending_strings(const std::vector<std::uint8_t>& f
 std::vector<std::string> split_strings(const std::vector<std::uint8_t>& bytes);
 
 /// The page of the ending, as paragraphs (not yet broken into lines), and the line that asks for a
-/// key. `random` is a number from the game's generator (it jitters the deaths among the colonists).
+/// key.
 struct ending_page {
     std::vector<std::string> paragraphs;
     std::string prompt;
@@ -37,6 +37,7 @@ struct ending_page {
     /// Hyperspeed: an animation played after that, to its end or a key (its file's name; empty for none).
     std::string closing_scene;
 };
-ending_page make_ending_page(const ending_state& state, const ending_words& words, int random);
+ending_page make_ending_page(const ending_state& state, const ending_words& words,
+                             const ending_outcome& outcome);
 
 } // namespace starspeed::games::common

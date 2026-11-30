@@ -50,7 +50,8 @@ std::vector<std::string> split_strings(const std::vector<std::uint8_t>& bytes) {
     return out;
 }
 
-ending_page make_ending_page(const ending_state& st, const ending_words& w, int random) {
+ending_page make_ending_page(const ending_state& st, const ending_words& w,
+                             const ending_outcome& outcome) {
     const auto& f = w.file;
     const auto& p = w.program;
     const std::array<std::string, 11> time_words{p[year], p[years_s], p[year_comma], p[year_space],
@@ -86,10 +87,10 @@ ending_page make_ending_page(const ending_state& st, const ending_words& w, int 
     for (const auto r : st.resources)
         resources = static_cast<std::int16_t>(resources + r);
     page.paragraphs.push_back(
-        f[accumulated] + std::to_string(resources) + f[resources_in] + std::to_string(st.resources[0]) +
-        f[radioactives] + std::to_string(st.resources[2]) + f[organics] + std::to_string(st.resources[1]) +
-        f[water] + std::to_string(st.resources[3]) + f[metal] + f[thus] +
-        f[verdicts_first + static_cast<std::size_t>(resource_verdict(st))]);
+        f[accumulated] + std::to_string(resources) + f[resources_in] +
+        std::to_string(st.resources[0]) + f[radioactives] + std::to_string(st.resources[2]) +
+        f[organics] + std::to_string(st.resources[1]) + f[water] + std::to_string(st.resources[3]) +
+        f[metal] + f[thus] + f[verdicts_first + static_cast<std::size_t>(outcome.resources)]);
 
     const auto lost_species = names([&](std::size_t i) { return st.destroyed[i] && here(i); });
     const auto friends = names([&](std::size_t i) { return st.signed_treaty[i] && here(i); });
@@ -104,16 +105,17 @@ ending_page make_ending_page(const ending_state& st, const ending_words& w, int 
         second += p[none_signed_end];
     else
         second += f[to_wit] + list(friends, p[signed_comma], p[signed_and], p[signed_end]);
-    second += f[in_the_end] + f[cluster_first - 1 + static_cast<std::size_t>(st.cluster)] + f[star_cluster] +
-              f[danger_first + static_cast<std::size_t>(danger_verdict(st))] + f[for_colony];
+    second += f[in_the_end] + f[cluster_first - 1 + static_cast<std::size_t>(st.cluster)] +
+              f[star_cluster] + f[danger_first + static_cast<std::size_t>(outcome.danger)] +
+              f[for_colony];
     page.paragraphs.push_back(second);
 
     std::string third = f[took] + expedition_time(st, time_words) + f[to_complete];
-    if (const int lost = colonists_lost(st, random); lost != 0)
+    if (const int lost = outcome.colonists_lost; lost != 0)
         third += f[during_that_time] + std::to_string(lost) + f[percent_died];
     page.paragraphs.push_back(third);
 
-    const auto v = static_cast<std::size_t>(ending_variant(st));
+    const auto v = static_cast<std::size_t>(outcome.variant);
     page.paragraphs.push_back(f[outcome_first + v * 2] + f[cluster_first - 1 + static_cast<std::size_t>(st.cluster)] +
                               f[outcome_first + 1 + v * 2]);
     return page;

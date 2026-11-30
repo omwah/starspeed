@@ -1,9 +1,12 @@
 #pragma once
 // The running campaign as rule code sees it (`hooks::campaign_view`).
+#include "games/common/campaign/ending_report.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/talk_actions.h"
+#include "games/common/ui/screen.h"
 
 #include <cstdint>
+#include <memory>
 
 namespace starspeed::games::common {
 
@@ -34,6 +37,12 @@ public:
     hooks::talk_result original_talk_action(const hooks::talk_call& call);
     /// The campaign's own words for a conversation's text (see `hooks::talk_actions::insert`).
     std::function<std::string(int)> original_talk_insert(const std::string& handler);
+    /// The campaign's own ending and pages, for the common module's services.
+    ending_outcome original_ending_outcome();
+    std::unique_ptr<ui::screen> original_status_page();
+    std::unique_ptr<ui::screen> original_ending(const ending_outcome& outcome);
+    /// The campaign itself, for a game's pages, which draw on more of it than the view shows.
+    campaign& game() { return game_; }
     /// The campaign's own events, for the services of the world's events.
     void first_cluster_events(int time);
     void second_cluster_events();

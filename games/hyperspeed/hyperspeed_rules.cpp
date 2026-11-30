@@ -3,7 +3,9 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/species.h"
+#include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/traits.h"
@@ -11,6 +13,7 @@
 #include "games/common/world/components.h"
 #include "games/hyperspeed/hyperspeed_aftermath.h"
 #include "games/hyperspeed/hyperspeed_events.h"
+#include "games/hyperspeed/hyperspeed_pages.h"
 #include "games/hyperspeed/hyperspeed_world.h"
 
 namespace starspeed::games::hyperspeed {
@@ -127,6 +130,35 @@ bool spared_unmarked_outside_the_fourth(hooks::campaign_view& view, hooks::speci
     return view.cluster() != 4 && view.world().get<star_system_info>(system).trailer[4] == 0;
 }
 
+class later_ending_rules final : public hooks::ending_rules_forward {
+public:
+    using ending_rules_forward::ending_rules_forward;
+    hooks::ending_outcome outcome(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        if (!campaign)
+            return ending_rules_forward::outcome(view);
+        return hyperspeed_outcome(ending_state_of_world(campaign->game()),
+                                  static_cast<int>(view.ticks()));
+    }
+};
+
+class later_game_pages final : public hooks::game_pages_forward {
+public:
+    using game_pages_forward::game_pages_forward;
+    std::unique_ptr<ui::screen> status_page(hooks::campaign_view& view) override {
+        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        return campaign ? status_page_for(campaign->game()) : game_pages_forward::status_page(view);
+    }
+    std::unique_ptr<ui::screen> ending(hooks::campaign_view& view,
+                                       const hooks::ending_outcome& outcome) override {
+        auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
+        if (!campaign)
+            return game_pages_forward::ending(view, outcome);
+        return ending_screen_for(campaign->game(), ending_state_of_world(campaign->game()),
+                                 outcome);
+    }
+};
+
 } // namespace
 
 hooks::species_handlers shipped_species_handlers() {
@@ -162,6 +194,14 @@ void decorate_rules(ext::context& context,
     context.decorate<hooks::talk_actions>(
         [](std::unique_ptr<hooks::talk_actions> next) -> std::unique_ptr<hooks::talk_actions> {
             return std::make_unique<sought_species_talk>(std::move(next));
+        });
+    context.decorate<hooks::ending_rules>(
+        [](std::unique_ptr<hooks::ending_rules> next) -> std::unique_ptr<hooks::ending_rules> {
+            return std::make_unique<later_ending_rules>(std::move(next));
+        });
+    context.decorate<hooks::game_pages>(
+        [](std::unique_ptr<hooks::game_pages> next) -> std::unique_ptr<hooks::game_pages> {
+            return std::make_unique<later_game_pages>(std::move(next));
         });
     context.decorate<hooks::world_events>([handlers](std::unique_ptr<hooks::world_events> next)
                                               -> std::unique_ptr<hooks::world_events> {

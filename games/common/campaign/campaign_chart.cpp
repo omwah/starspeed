@@ -52,12 +52,16 @@ ending_state campaign::ending_state_of_world() const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending() {
-    if (profile_.own_ending)
-        return ext_ ? ext_->ending(*this) : nullptr;
-    return make_ending(ending_state_of_world());
+    auto seen = view();
+    return pages_service().ending(seen, ending_service().outcome(seen));
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
+    return ending_screen_of(state, outcome_of(state, static_cast<int>(ticks_)));
+}
+
+std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state,
+                                                       const ending_outcome& outcome) {
     auto strings_file = files_->read("ending.bin");
     if (!strings_file)
         return nullptr;
@@ -66,7 +70,7 @@ std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
     words.program = ending_program_words_;
     if (!words.complete())
         return nullptr;
-    return make_ending_screen(make_ending_page(state, words, static_cast<int>(ticks_)), ending_variant(state));
+    return make_ending_screen(make_ending_page(state, words, outcome), outcome.variant);
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
@@ -395,14 +399,19 @@ std::string campaign::journey_line(entt::entity to) const {
 }
 
 std::unique_ptr<ui::screen> campaign::make_status_page() {
+    auto seen = view();
+    return pages_service().status_page(seen);
+}
+
+std::optional<screens::status_screen::assets> campaign::status_assets() {
     if (!flight_math_ || !ship_assets_ || status_words_.size() < 20)
-        return nullptr;
+        return std::nullopt;
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (!status_palette_)
         status_palette_ = load_named_palette("US3D.PAL");
     if (!cockpit_ || !status_palette_)
-        return nullptr;
+        return std::nullopt;
     screens::status_screen::assets a;
     a.cockpit.picture = cockpit_;
     a.cockpit.lights = lights_;
@@ -428,8 +437,13 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
                 }
             }
         }
-    if (profile_.own_ending)
-        return ext_ ? ext_->status_page(*this, std::move(a)) : nullptr;
+    return a;
+}
+
+std::unique_ptr<ui::screen> campaign::original_status_page() {
+    auto a = status_assets();
+    if (!a)
+        return nullptr;
     const auto state = ending_state_of_world();
     screens::status_screen::data d;
     for (std::size_t i = 0; i < 4; ++i)
@@ -454,7 +468,8 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
     congratulate_if_met(d);
-    auto page = std::make_unique<screens::status_screen>(std::move(a), std::move(d), instruments());
+    auto page =
+        std::make_unique<screens::status_screen>(std::move(*a), std::move(d), instruments());
     page->draw_from(rng_);
     return page;
 }
