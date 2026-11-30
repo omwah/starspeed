@@ -22,6 +22,8 @@ public:
     /// A fight outside the first cluster, one that counts, has been won. True when the ship's
     /// broken panels are to be mended.
     virtual bool fight_won(campaign_view& view, species_number species, int level) = 0;
+    /// Whether a beaten base of `species` at `system` keeps its system.
+    virtual bool spares_base(campaign_view& view, species_number species, entt::entity system) = 0;
     /// A base's fight has been won at a system, and what the fight leaves has been done.
     virtual void base_beaten(campaign_view& view, entt::entity system) = 0;
     /// The ship has been left behind: the escape pod has brought the player home.
@@ -40,6 +42,9 @@ public:
     }
     bool fight_won(campaign_view& view, species_number species, int level) override {
         return next_->fight_won(view, species, level);
+    }
+    bool spares_base(campaign_view& view, species_number species, entt::entity system) override {
+        return next_->spares_base(view, species, system);
     }
     void base_beaten(campaign_view& view, entt::entity system) override {
         next_->base_beaten(view, system);

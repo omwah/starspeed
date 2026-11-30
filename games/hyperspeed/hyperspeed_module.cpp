@@ -11,7 +11,12 @@ void load_module(hooks::mod_host& host) {
     // (A file that cannot be read stops the loading, which says which.)
     for (const std::string_view file : common::shipped_game_data_files)
         (void)host.add_data(file, common::shipped_game_data_file(host.id(), file));
-    decorate_rules(host.context());
+    const auto handlers = shipped_species_handlers();
+    for (const auto& name : handlers.aftermath_names())
+        host.register_aftermath(name, *handlers.find_aftermath(name));
+    for (const auto& name : handlers.spared_base_names())
+        host.register_spared_base(name, *handlers.find_spared_base(name));
+    decorate_rules(host.context(), host.species_handler_catalog());
 }
 
 } // namespace starspeed::games::hyperspeed

@@ -5,6 +5,7 @@
 #include "games/common/campaign/species.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
+#include "games/common/hooks/traits.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/world/components.h"
 #include "games/hyperspeed/hyperspeed_aftermath.h"
@@ -63,7 +64,9 @@ public:
 /// fight leaves.
 class later_world_events final : public hooks::world_events_forward {
 public:
-    using world_events_forward::world_events_forward;
+    later_world_events(std::unique_ptr<hooks::world_events> next,
+                       std::shared_ptr<const hooks::species_handlers> handlers)
+        : world_events_forward(std::move(next)), handlers_(std::move(handlers)) {}
 
     void leg_flown(hooks::campaign_view& view, int time) override {
         auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
@@ -84,7 +87,15 @@ public:
         static const std::vector<std::string> none;
         auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view);
         return fight_aftermath(view, species, level,
-                               campaign ? campaign->fourth_cluster_names() : none);
+                               campaign ? campaign->fourth_cluster_names() : none, *handlers_);
+    }
+    bool spares_base(hooks::campaign_view& view, hooks::species_number species,
+                     entt::entity system) override {
+        const auto* const traits = view.traits(species);
+        const auto* const own = traits ? handlers_->find_spared_base(traits->spared_base) : nullptr;
+        if (!own || !view.world().valid(system) || !view.world().all_of<star_system_info>(system))
+            return world_events_forward::spares_base(view, species, system);
+        return (*own)(view, species, system);
     }
     void base_beaten(hooks::campaign_view& view, entt::entity system) override {
         world_events_forward::base_beaten(view, system);
@@ -95,11 +106,39 @@ public:
         world_events_forward::ship_lost(view);
         view.vars()["hs_has_trajans"] = 0; // (who rode in the old ship are lost with it)
     }
+
+private:
+    std::shared_ptr<const hooks::species_handlers> handlers_;
 };
+
+/// A base kept while the tenth species has a world and has chosen no circuit (it is noted instead).
+bool spared_while_the_tenth_may_choose(hooks::campaign_view& view, hooks::species_number species,
+                                       entt::entity) {
+    auto& vars = view.vars();
+    if (vars["species.10.circuit_chosen"] != 0 || view.live_worlds(10) <= 0)
+        return false;
+    vars["species." + std::to_string(species) + ".f1a"] = 1;
+    return true;
+}
+
+/// Outside the fourth cluster, a base whose system is not marked is kept.
+bool spared_unmarked_outside_the_fourth(hooks::campaign_view& view, hooks::species_number,
+                                        entt::entity system) {
+    return view.cluster() != 4 && view.world().get<star_system_info>(system).trailer[4] == 0;
+}
 
 } // namespace
 
-void decorate_rules(ext::context& context) {
+hooks::species_handlers shipped_species_handlers() {
+    hooks::species_handlers handlers;
+    add_aftermath_sheets(handlers);
+    handlers.add_spared_base("while_the_tenth_may_choose", spared_while_the_tenth_may_choose);
+    handlers.add_spared_base("unmarked_outside_the_fourth", spared_unmarked_outside_the_fourth);
+    return handlers;
+}
+
+void decorate_rules(ext::context& context,
+                    std::shared_ptr<const hooks::species_handlers> handlers) {
     context.decorate<hooks::species_rules>(
         [](std::unique_ptr<hooks::species_rules> next) -> std::unique_ptr<hooks::species_rules> {
             return std::make_unique<event_species_rules>(std::move(next));
@@ -108,14 +147,16 @@ void decorate_rules(ext::context& context) {
         [](std::unique_ptr<hooks::talk_actions> next) -> std::unique_ptr<hooks::talk_actions> {
             return std::make_unique<sought_species_talk>(std::move(next));
         });
-    context.decorate<hooks::world_events>(
-        [](std::unique_ptr<hooks::world_events> next) -> std::unique_ptr<hooks::world_events> {
-            return std::make_unique<later_world_events>(std::move(next));
-        });
+    context.decorate<hooks::world_events>([handlers](std::unique_ptr<hooks::world_events> next)
+                                              -> std::unique_ptr<hooks::world_events> {
+        return std::make_unique<later_world_events>(std::move(next), handlers);
+    });
 }
 
 std::shared_ptr<ext::registry> default_rules() {
-    return common::default_rules([](ext::context& context) { decorate_rules(context); });
+    const auto handlers =
+        std::make_shared<const hooks::species_handlers>(shipped_species_handlers());
+    return common::default_rules([&](ext::context& context) { decorate_rules(context, handlers); });
 }
 
 } // namespace starspeed::games::hyperspeed

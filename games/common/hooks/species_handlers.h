@@ -1,0 +1,60 @@
+#pragma once
+#include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/ids.h"
+
+#include <entt/entt.hpp>
+#include <functional>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::hooks {
+
+/// The behaviour a species' data picks by name: a module registers it, the species' entry names it.
+/// Not settled yet.
+class species_handlers {
+public:
+    /// What a fight won against the species does to the species' records, in the campaign's
+    /// cluster; `level` is the fight's.
+    using aftermath = std::function<void(campaign_view& view, species_number species, int level)>;
+    /// Whether the species' beaten base at `system` keeps its system.
+    using spared_base =
+        std::function<bool(campaign_view& view, species_number species, entt::entity system)>;
+
+    /// Adds a handler; one of the same name replaces what was there.
+    void add_aftermath(std::string name, aftermath handler) {
+        aftermaths_[std::move(name)] = std::move(handler);
+    }
+    void add_spared_base(std::string name, spared_base handler) {
+        spared_[std::move(name)] = std::move(handler);
+    }
+
+    /// The handler of that name, or null.
+    const aftermath* find_aftermath(const std::string& name) const {
+        return find(aftermaths_, name);
+    }
+    const spared_base* find_spared_base(const std::string& name) const {
+        return find(spared_, name);
+    }
+
+    std::vector<std::string> aftermath_names() const { return names(aftermaths_); }
+    std::vector<std::string> spared_base_names() const { return names(spared_); }
+
+private:
+    template <class T>
+    static const T* find(const std::map<std::string, T>& in, const std::string& name) {
+        const auto it = in.find(name);
+        return it == in.end() ? nullptr : &it->second;
+    }
+    template <class T> static std::vector<std::string> names(const std::map<std::string, T>& in) {
+        std::vector<std::string> all;
+        for (const auto& [name, handler] : in)
+            all.push_back(name);
+        return all;
+    }
+    std::map<std::string, aftermath> aftermaths_;
+    std::map<std::string, spared_base> spared_;
+};
+
+} // namespace starspeed::games::hooks

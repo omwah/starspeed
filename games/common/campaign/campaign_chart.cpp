@@ -754,7 +754,8 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             }
             // The world is marked as its species' again (Hyperspeed leaves a taken one its new mark).
             if (auto& there = world_.get<star_system_info>(journey_.to);
-                remarked_on_arrival(there.trailer[3] != 0, profile_.conquest_exceptions) &&
+                remarked_on_arrival(there.trailer[3] != 0,
+                                    data().rules.taken_worlds_keep_their_mark) &&
                 there.species < species_symbols_.size())
                 there.header_fields[2] = species_symbols_[there.species];
             publish(hooks::system_reached{{target.index}});

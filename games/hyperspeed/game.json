@@ -6,6 +6,7 @@
     "heavy_cannon_from_fitting": true,
     "later_rounding": true,
     "contact_makes_colony": false,
+    "taken_worlds_keep_their_mark": true,
     "warning_first_refusals": true,
     "refusal_halts_throttle": false
   },

@@ -64,6 +64,7 @@ void holds_the_game(const char* marker, bool hyperspeed) {
         EXPECT_EQ(chain, hyperspeed ? (std::vector<std::string>{"starspeed.common",
                                                                 "starspeed.hyperspeed"})
                                     : std::vector<std::string>{"starspeed.common"});
+    EXPECT_EQ((*host)->species_handler_catalog().aftermath_names().size(), hyperspeed ? 26u : 0u);
     EXPECT_EQ((*host)->data().last_species(), hyperspeed ? 30 : 18);
     EXPECT_EQ((*host)->data().clusters.size(), hyperspeed ? 4u : 2u);
     // A decorator over the common rules: what it does not override is the original's answer.

@@ -16,9 +16,11 @@ namespace {
 class module_host final : public hooks::mod_host {
 public:
     module_host(ext::context& context, controls::flight_layer_catalog& flight_layers,
-                std::shared_ptr<combat::species_makers> species_makers, hooks::game_data& data,
+                std::shared_ptr<combat::species_makers> species_makers,
+                std::shared_ptr<hooks::species_handlers> handlers, hooks::game_data& data,
                 core::result<void>& data_read)
-        : context_(context), flight_layers_(flight_layers), species_makers_(std::move(species_makers)), data_(data),
+        : context_(context), flight_layers_(flight_layers),
+          species_makers_(std::move(species_makers)), handlers_(std::move(handlers)), data_(data),
           data_read_(data_read) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
@@ -27,6 +29,16 @@ public:
         species_makers_->add(std::move(name), std::move(make));
     }
     std::shared_ptr<const combat::species_makers> species_maker_catalog() const override { return species_makers_; }
+    void register_aftermath(std::string name, hooks::species_handlers::aftermath handler) override {
+        handlers_->add_aftermath(std::move(name), std::move(handler));
+    }
+    void register_spared_base(std::string name,
+                              hooks::species_handlers::spared_base handler) override {
+        handlers_->add_spared_base(std::move(name), std::move(handler));
+    }
+    std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
+        return handlers_;
+    }
     core::result<void> add_data(std::string_view file, std::string_view json_text) override {
         auto added = common::add_game_data(data_, file, json_text);
         if (!added && data_read_) // (the first failure is the one reported)
@@ -38,6 +50,7 @@ private:
     ext::context& context_;
     controls::flight_layer_catalog& flight_layers_;
     std::shared_ptr<combat::species_makers> species_makers_;
+    std::shared_ptr<hooks::species_handlers> handlers_;
     hooks::game_data& data_;
     core::result<void>& data_read_;
 };
@@ -72,8 +85,10 @@ core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
 
 core::result<void> game_host::load_modules(std::span<const builtin_module> table, const ext::player_mods& mods) {
     for (const auto& module : table)
-        loader_.register_builtin(std::string(module.id), [this, load = module.load](ext::context& context) {
-            module_host host(context, flight_layers_, species_makers_, data_, data_read_);
+        loader_.register_builtin(std::string(module.id), [this, load = module.load](
+                                                             ext::context& context) {
+            module_host host(context, flight_layers_, species_makers_, handlers_, data_,
+                             data_read_);
             try {
                 load(host);
             } catch (const ext::registry_error& e) { // (named while the loader still knows which module it is)
@@ -101,7 +116,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                 if (auto added = add_data_of(mod); !added)
                     return added;
     // The data's names must all be known by now.
-    if (auto checked = common::check_game_data(data_, *species_makers_, combat::stats_book::shipped()); !checked)
+    if (auto checked = common::check_game_data(data_, *species_makers_,
+                                               combat::stats_book::shipped(), *handlers_);
+        !checked)
         return checked;
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)

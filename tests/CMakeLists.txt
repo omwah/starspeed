@@ -8,7 +8,7 @@ add_executable(starspeed_unit_tests
   unit/hooks_test.cpp unit/game_data_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
+target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 gtest_discover_tests(starspeed_unit_tests)
 

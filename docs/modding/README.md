@@ -94,6 +94,11 @@ A fight asks these of a species:
 `starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
 the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
 
+`aftermath` names what a fight won against the species does to the species' records (Hyperspeed's sheets go by the
+species' short names; `aftermath` of another species' entry gives it that species' sheet), and `spared_base` names when
+its beaten base keeps its system (`while_the_tenth_may_choose`, `unmarked_outside_the_fourth`). Only Hyperspeed has
+either.
+
 A conversation asks these of a species:
 
 | Field | Value | Meaning |
@@ -132,7 +137,8 @@ the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and 
 `one_probe_at_a_time`, `turned_cannon_bolts`, `heavy_cannon_from_fitting`, `later_rounding` and
 `warning_first_refusals` (where the approach's lines are in the program's text) are on in Hyperspeed and off in
 Lightspeed; `contact_makes_colony` and `refusal_halts_throttle` (a refused shot also brings the throttle to nothing) are on in
-Lightspeed alone. `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
+Lightspeed alone; `taken_worlds_keep_their_mark` (a world that was taken is shown as no species', visited or not) is
+on in Hyperspeed alone. `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
 mended.
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to

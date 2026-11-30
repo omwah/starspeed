@@ -20,6 +20,8 @@ struct rule_options {
     bool contact_makes_colony = true;    ///< a first contact marks the system as holding a colony of its species
     bool refusal_halts_throttle = true;  ///< a refused shot also brings the throttle to nothing
     bool warning_first_refusals = false; ///< the approach's lines begin at the warning, with a second refusal
+    bool taken_worlds_keep_their_mark =
+        false; ///< a world that was taken is shown as no species', visited or not
 };
 
 /// What the conversations' rules are told by a game's data.

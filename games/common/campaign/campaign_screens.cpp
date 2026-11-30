@@ -385,28 +385,17 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
             world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
-    if (system != entt::null && fight_takes_system(level, species) && !spares_beaten_base(system, species))
-        take_system(system, species);
+    if (system != entt::null && fight_takes_system(level, species)) {
+        auto seen = view();
+        if (!world_event_service().spares_base(seen, species, system))
+            take_system(system, species);
+    }
     if (species > 1 && !opening)
         take_stock_after_fight(species, level);
     if (base && system != entt::null) {
         auto seen = view();
         world_event_service().base_beaten(seen, system);
     }
-}
-
-// Hyperspeed's two bases that are beaten without their system being taken: species 29's while the tenth
-// species has a world and has chosen no circuit (it is noted instead), and outside the fourth cluster
-// those of species 24 whose system is not so marked.
-bool campaign::spares_beaten_base(entt::entity system, int species) {
-    if (!profile_.conquest_exceptions || !world_.valid(system) || !world_.all_of<star_system_info>(system))
-        return false;
-    auto& vars = world_.get<variables>(ensure_player(world_)).values;
-    if (species == 29 && vars["species.10.circuit_chosen"] == 0 && live_worlds(10) > 0) {
-        vars["species.29.f1a"] = 1;
-        return true;
-    }
-    return species == 24 && current_cluster_ != 4 && world_.get<star_system_info>(system).trailer[4] == 0;
 }
 
 void campaign::take_stock_after_fight(int species, int level) {
@@ -434,7 +423,7 @@ void campaign::take_system(entt::entity system, int species) {
         return;
     auto& info = world_.get<star_system_info>(system);
     mark_taken(info, world_.try_get<system_state>(system), former_text_, new_text_);
-    if (profile_.conquest_exceptions && !species_symbols_.empty())
+    if (data().rules.taken_worlds_keep_their_mark && !species_symbols_.empty())
         info.header_fields[2] = species_symbols_[0]; // (the mark of a world with no species)
 }
 

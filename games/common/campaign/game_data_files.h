@@ -3,6 +3,7 @@
 #include "games/common/combat/ship_stats.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/game_data.h"
+#include "games/common/hooks/species_handlers.h"
 
 #include <array>
 #include <string_view>
@@ -35,8 +36,10 @@ core::result<hooks::game_data> shipped_game_data(std::string_view module_id);
 
 /// Whether every name the data gives is known: the makers of the species' fights, their ships' stats, and the
 /// handlers (none can be registered yet).
-core::result<void> check_game_data(const hooks::game_data& data, const combat::species_makers& makers,
-                                   const combat::stats_book& stats);
+core::result<void> check_game_data(const hooks::game_data& data,
+                                   const combat::species_makers& makers,
+                                   const combat::stats_book& stats,
+                                   const hooks::species_handlers& handlers);
 
 /// The compiled-in files, by "<module>/<file>".
 std::string_view embedded_game_data(std::string_view key);

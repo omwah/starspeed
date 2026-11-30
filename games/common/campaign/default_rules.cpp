@@ -168,6 +168,9 @@ public:
         return second_cluster_fight(bytes, species, level, talked, view.live_worlds(species - 2),
                                     view.data().last_species());
     }
+    bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
+        return false;
+    }
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
     void ship_lost(hooks::campaign_view&) override {}
 };

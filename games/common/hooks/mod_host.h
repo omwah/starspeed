@@ -3,6 +3,7 @@
 #include "ext/context.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
+#include "games/common/hooks/species_handlers.h"
 
 #include <functional>
 #include <memory>
@@ -29,6 +30,13 @@ public:
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
     /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
     virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
+
+    /// Registers behaviour a species' data picks by name; one of the same name replaces what was
+    /// there.
+    virtual void register_aftermath(std::string name, species_handlers::aftermath handler) = 0;
+    virtual void register_spared_base(std::string name, species_handlers::spared_base handler) = 0;
+    /// The handlers registered, for whoever looks them up: what is registered later is in it too.
+    virtual std::shared_ptr<const species_handlers> species_handler_catalog() const = 0;
 
     /// Adds a data file (`species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json`) to the game's data: a
     /// species or cluster entry changes the fields it gives, a table of encounters or prices replaces the one before.

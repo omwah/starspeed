@@ -251,6 +251,7 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"later_rounding", &rules.fight.later_rounding},
         {"contact_makes_colony", &rules.contact_makes_colony},
         {"warning_first_refusals", &rules.warning_first_refusals},
+        {"taken_worlds_keep_their_mark", &rules.taken_worlds_keep_their_mark},
         {"refusal_halts_throttle", &rules.refusal_halts_throttle}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
@@ -381,10 +382,10 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!data.traits(number))
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry,
-                 {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
-                  "fought_unseen", "fading_ships_hold_target", "hits", "presentation", "revised_ai",
-                  "starting_record", "flagless_in_clusters", "contact_count", "talk_insert"});
+            only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
+                         "fought_unseen", "fading_ships_hold_target", "hits", "presentation",
+                         "revised_ai", "starting_record", "flagless_in_clusters", "contact_count",
+                         "talk_insert", "aftermath", "spared_base"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);
@@ -464,8 +465,10 @@ core::result<hooks::game_data> shipped_game_data(std::string_view module_id) {
     return data;
 }
 
-core::result<void> check_game_data(const hooks::game_data& data, const combat::species_makers& makers,
-                                   const combat::stats_book& stats) {
+core::result<void> check_game_data(const hooks::game_data& data,
+                                   const combat::species_makers& makers,
+                                   const combat::stats_book& stats,
+                                   const hooks::species_handlers& handlers) {
     for (const auto& s : data.species_list) {
         const auto unknown = [&](const char* what, const std::string& name) {
             return core::fail(core::errc::invalid,
@@ -479,9 +482,12 @@ core::result<void> check_game_data(const hooks::game_data& data, const combat::s
             return core::fail(core::errc::invalid, "species '" + s.name + "': the ships' stats '" +
                                                        s.stats + "' lack roles that '" + s.fight +
                                                        "' asks for");
-        for (const auto* handler : {&s.spared_base, &s.aftermath, &s.stock})
-            if (!handler->empty())
-                return unknown("handler", *handler);
+        if (!s.spared_base.empty() && !handlers.find_spared_base(s.spared_base))
+            return unknown("handler", s.spared_base);
+        if (!s.aftermath.empty() && !handlers.find_aftermath(s.aftermath))
+            return unknown("handler", s.aftermath);
+        if (!s.stock.empty())
+            return unknown("handler", s.stock);
         // (What the conversations' default rules can be asked for.)
         static constexpr std::string_view inserts[] = {"named_species",   "alliance_end",
                                                        "touched_species", "worlds_ahead",

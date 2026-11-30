@@ -17,7 +17,6 @@ struct game_profile {
     bool reads_new_text = true;         ///< the ending's text has a second (new) part
     bool own_ending = false;            ///< the ending and status page are the game's own screens
     bool later_clusters = false; ///< clusters 3 and 4 exist (with their own events and chart eye)
-    bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
     bool event_driven_species =
         false; ///< species act through the events table, not the first cluster's settling
     bool signed_colour_steps =
@@ -65,7 +64,6 @@ struct game_profile {
         p.opening_next_cue = briefing_end_cue;
         p.menu_departure_cue = 1;
         p.menu_star_rush = false;
-        p.conquest_exceptions = true;
         return p;
     }
 };
