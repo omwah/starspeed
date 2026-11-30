@@ -9,10 +9,10 @@ namespace starspeed::games::hyperspeed {
 shared_screens::shared_screens() = default;
 shared_screens::~shared_screens() = default;
 
-front_screens* shared_screens::of(hooks::host_view& view, std::string* why) {
+front_screens* shared_screens::of(const vfs::vfs& files, common::campaign* campaign,
+                                  std::string* why) {
     if (!screens_) {
-        auto* const host = dynamic_cast<host::game_host*>(&view);
-        auto loaded = front_screens::load(view.files(), host ? host->campaign() : nullptr);
+        auto loaded = front_screens::load(files, campaign);
         if (!loaded) {
             if (why)
                 *why = loaded.error().message;
@@ -21,6 +21,11 @@ front_screens* shared_screens::of(hooks::host_view& view, std::string* why) {
         screens_ = std::move(*loaded);
     }
     return screens_.get();
+}
+
+front_screens* shared_screens::of(hooks::host_view& view, std::string* why) {
+    auto* const host = dynamic_cast<host::game_host*>(&view);
+    return of(view.files(), host ? host->campaign() : nullptr, why);
 }
 
 namespace {

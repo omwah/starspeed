@@ -3,6 +3,7 @@
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
@@ -104,6 +105,10 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(rules.legs(120), games::common::journey_legs(120));
     EXPECT_EQ(rules.fuel_for(50, 6), games::common::spindrive_fuel(50, 6));
     EXPECT_EQ(asked, 1);
+    // The second game goes back to the first menu of its own screens.
+    EXPECT_EQ((*host)->services().chain<games::hooks::port_pages>(),
+              hyperspeed ? (std::vector<std::string>{"starspeed.common", "starspeed.hyperspeed"})
+                         : std::vector<std::string>{"starspeed.common"});
     // The game's own sound: its drivers from its files, and the second game's tune under its
     // opening.
     EXPECT_EQ((*host)->services().chain<games::hooks::sound_setup>(),
@@ -127,6 +132,16 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->keep(std::move(*loaded)), campaign);
     EXPECT_EQ((*host)->campaign(), campaign);
     EXPECT_TRUE(campaign->chance().same_stream((*host)->random()));
+    // (Asked before the game's front end has read anything.)
+    campaign->use_services((*host)->services());
+    {
+        games::common::campaign_view_adapter seen(*campaign);
+        const auto title =
+            ext::service_ref<games::hooks::port_pages>((*host)->services())->title(seen);
+        ASSERT_TRUE(title);
+        // (Each game's is its main menu: the second's is not the program's own.)
+        EXPECT_EQ(title->name(), "main_menu");
+    }
 
     // The game's own start: its title, the menu and the opening, or what the command line asks for
     // on top.
@@ -434,7 +449,8 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     for (int i = 0; i < 4; ++i)
         ASSERT_TRUE(session.tick());
     ASSERT_TRUE(session.screens().top());
-    EXPECT_EQ(session.screens().top()->name(), "main_menu");
+    // (The program's own: the first game's is its main menu.)
+    EXPECT_EQ(session.screens().top()->name(), hyperspeed ? "development_title" : "main_menu");
 }
 
 TEST(game_host, makes_every_screen_of_the_first_game_by_name) {

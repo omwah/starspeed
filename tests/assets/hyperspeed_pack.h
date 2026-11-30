@@ -18,14 +18,23 @@ public:
                                                  "starspeed-hyperspeed",
          core::shared_rng chance = {}) {
         auto pack = std::make_unique<hyperspeed_pack>();
-        if (auto campaign = games::common::campaign::load(files, save_dir, std::move(chance))) {
+        if (auto campaign = games::common::campaign::load(files, save_dir, std::move(chance)))
             pack->campaign_ = std::move(*campaign);
-            pack->campaign_->use_own_services(games::hyperspeed::default_rules());
-        }
         auto screens = games::hyperspeed::front_screens::load(files, pack->campaign_.get());
         if (!screens)
             return std::unexpected(screens.error());
         pack->screens_ = std::move(*screens);
+        if (pack->campaign_) {
+            // (As the module does: the game goes back to the first menu of its own screens.)
+            std::shared_ptr<ext::registry> services = games::hyperspeed::default_rules();
+            services->decorate<games::hooks::port_pages>(
+                "test",
+                [own = pack->screens_.get()](std::unique_ptr<games::hooks::port_pages> next) {
+                    return games::hyperspeed::make_port_pages(
+                        std::move(next), [own](games::hooks::campaign_view&) { return own; });
+                });
+            pack->campaign_->use_own_services(std::move(services));
+        }
         return pack;
     }
 

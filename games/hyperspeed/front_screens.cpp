@@ -194,8 +194,6 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
     g->campaign_ = campaign;
-    if (campaign)
-        campaign->set_title([screens = g.get()] { return screens->make_options_menu(); });
     return g;
 }
 
@@ -572,6 +570,32 @@ std::unique_ptr<ui::screen> front_screens::make_options_menu() {
         campaign_->add_menu_lines(*menu);
     }
     return menu;
+}
+
+namespace {
+
+class own_title final : public hooks::port_pages_forward {
+public:
+    own_title(std::unique_ptr<hooks::port_pages> next,
+              std::function<front_screens*(hooks::campaign_view&)> screens)
+        : port_pages_forward(std::move(next)), screens_(std::move(screens)) {}
+
+    std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
+        auto* const screens = screens_(view);
+        auto menu = screens ? screens->make_options_menu() : nullptr;
+        return menu ? std::move(menu) : base().title(view);
+    }
+
+private:
+    std::function<front_screens*(hooks::campaign_view&)> screens_;
+};
+
+} // namespace
+
+std::unique_ptr<hooks::port_pages>
+make_port_pages(std::unique_ptr<hooks::port_pages> next,
+                std::function<front_screens*(hooks::campaign_view&)> screens) {
+    return std::make_unique<own_title>(std::move(next), std::move(screens));
 }
 
 } // namespace starspeed::games::hyperspeed

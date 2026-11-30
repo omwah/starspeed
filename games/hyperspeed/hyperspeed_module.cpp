@@ -1,8 +1,11 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/hooks/sound_setup.h"
+#include "games/hyperspeed/front_screens.h"
 #include "games/hyperspeed/hyperspeed_front_end.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
@@ -59,6 +62,15 @@ void load_module(hooks::mod_host& host) {
     host.context().decorate<hooks::front_end>(
         [screens](std::unique_ptr<hooks::front_end>) -> std::unique_ptr<hooks::front_end> {
             return make_front_end(screens);
+        });
+    host.context().decorate<hooks::port_pages>(
+        [screens](std::unique_ptr<hooks::port_pages> next) -> std::unique_ptr<hooks::port_pages> {
+            return make_port_pages(
+                std::move(next), [screens](hooks::campaign_view& view) -> front_screens* {
+                    auto* const adapter = dynamic_cast<common::campaign_view_adapter*>(&view);
+                    return adapter ? screens->of(adapter->game().files(), &adapter->game())
+                                   : nullptr;
+                });
         });
     host.context().decorate<hooks::screen_catalog>(
         [screens](std::unique_ptr<hooks::screen_catalog>)

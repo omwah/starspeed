@@ -140,8 +140,6 @@ public:
     void speak_as_cluster(int cluster) { current_cluster_ = cluster; }
     std::unique_ptr<ui::screen> meet(int species, int kind) { return make_conversation(species, kind); }
     std::unique_ptr<ui::screen> make_title_screen();
-    /// What the game goes back to after its ending, for a host with a title of its own.
-    void set_title(std::function<std::unique_ptr<ui::screen>()> title) { title_ = std::move(title); }
     /// A development menu: the title backdrop with the practice fights (fleets and each species'
     /// single fight) listed, which the original's menu does not have.
     std::unique_ptr<ui::screen> make_plain_title_screen();
@@ -327,8 +325,8 @@ private:
     std::unique_ptr<ui::screen> pause_page(hooks::port_pages::pause_answer answer, bool practice,
                                            bool no_save);
     std::unique_ptr<ui::screen> settings_page();
-    /// The title the game goes back to: the host's own, or the game's first screen.
-    std::unique_ptr<ui::screen> original_title() { return title_ ? title_() : make_title_screen(); }
+    /// The program's own title, which a game left goes back to where no pages give another: its first screen.
+    std::unique_ptr<ui::screen> original_title() { return make_title_screen(); }
     /// The program's own lines below a menu: on a first menu that has the port's lines, the
     /// settings and the way out.
     std::vector<hooks::menu_line> original_menu_lines(std::string_view menu);
@@ -585,7 +583,6 @@ private:
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
     std::shared_ptr<const content::game_content> program_content_;
-    std::function<std::unique_ptr<ui::screen>()> title_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
     std::optional<std::vector<trade::price_row>> first_prices_; ///< the prices as the program has them

@@ -4,12 +4,14 @@
 #include "core/error.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/common/hooks/port_pages.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
 #include "games/common/ui/screen.h"
 #include "vfs/vfs.h"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -92,5 +94,11 @@ private:
     std::shared_ptr<const content::image> cockpit_;
     std::optional<content::palette> ship_palette_;
 };
+
+/// The pages around a journey, going back to the first menu of these screens. `screens` gives them
+/// for the campaign asking (null: the pages underneath answer).
+std::unique_ptr<hooks::port_pages>
+make_port_pages(std::unique_ptr<hooks::port_pages> next,
+                std::function<front_screens*(hooks::campaign_view&)> screens);
 
 } // namespace starspeed::games::hyperspeed

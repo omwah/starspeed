@@ -5,6 +5,10 @@
 #include <memory>
 #include <string>
 
+namespace starspeed::games::common {
+class campaign;
+}
+
 namespace starspeed::games::hyperspeed {
 
 class front_screens;
@@ -17,6 +21,9 @@ public:
     ~shared_screens();
     /// The screens for this host; null if they cannot be read (`why`, if given, then says why).
     front_screens* of(hooks::host_view& view, std::string* why = nullptr);
+    /// The same for whoever has the files and the campaign instead (`campaign` may be null).
+    front_screens* of(const vfs::vfs& files, common::campaign* campaign,
+                      std::string* why = nullptr);
 
 private:
     std::unique_ptr<front_screens> screens_;
