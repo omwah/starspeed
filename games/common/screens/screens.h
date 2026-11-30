@@ -241,6 +241,8 @@ private:
     int lines_of_text() const;
     /// The right-hand buttons a node shows (FIGHT goes when the species' flag is set).
     int right_count_of(const formats::dialog_node& n) const;
+    /// Whether node `node`'s words run on below the window, shown from line `first_line` at `y` down it.
+    bool words_below(std::size_t node, int first_line, int y) const;
     void begin_scroll(int button);
     void restart_flash(int first);
     std::array<content::rgb, 256> cycled_colours(const std::array<content::rgb, 256>& base) const;
@@ -257,15 +259,14 @@ private:
     // A choice takes effect two ticks after it is made (the old words stay, without the lit button).
     const std::map<std::string, std::int64_t>* vars_ = nullptr;
     int taken_ = -1, taken_at_ = 0, picked_ = -1;
-    // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), when
-    // it began, and whether the words go on above and below the window (as the last drawing found).
+    // The words' scrolling: which way one is under way (1 down the text's start, 2 towards its end), and when
+    // it began.
     int scroll_dir_ = 0, scroll_from_ = 0;
     bool click_ = false, lit_ = false;
     // A home world's terrain flickers at random: its colours turn a step a tick for sixteen ticks, then
     // are set back, once in a while (one tick in twenty starts it).
     int flicker_seen_ = 0, flicker_left_ = 0, flicker_turns_ = 0;
     core::shared_rng chance_; ///< the game's random numbers (see `draw_from`)
-    bool more_above_ = false, more_below_ = false;
 };
 
 /// The palette a 3D screen runs on. The ship palette owns all 256 colours, so the screen's text

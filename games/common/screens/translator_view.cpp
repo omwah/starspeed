@@ -187,6 +187,12 @@ int conversation_screen::lines_of_text() const {
     return 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
 }
 
+bool conversation_screen::words_below(std::size_t node, int first_line, int y) const {
+    const auto text = said(node);
+    const int lines = 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
+    return lines > first_line && y + (lines - first_line) * tr_->text_font.rows() > 0x3c;
+}
+
 void conversation_screen::draw_translator(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& scene = scene_->image();
@@ -244,6 +250,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                 y = -3 * k + step * k;
             }
         }
+        more_below = words_below(static_cast<std::size_t>(node), first_line, y);
         int line_number = 0;
         (void)step;
         std::size_t from = 0;
@@ -256,10 +263,8 @@ void conversation_screen::draw_translator(screen_context& ctx) {
                     x += (0xf6 - r.text_width(tr_->text_font, line)) / 2;
                 r.draw_text(window, tr_->text_font, st, x, y, line);
                 y += pitch;
-                if (y > 0x3c) {
-                    more_below = true;
+                if (y > 0x3c)
                     break;
-                }
             }
             if (to == std::string::npos)
                 break;
@@ -267,7 +272,6 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         }
     }
     const bool more_above = scrolled_ > 0;
-    more_above_ = more_above, more_below_ = more_below;
 
     // The choices: the left list in two columns, the right-hand buttons under each other.
     auto label = [&](int x, int y, const std::string& text) {

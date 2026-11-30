@@ -606,9 +606,12 @@ void conversation_screen::restart_flash(int first) {
 void conversation_screen::begin_scroll(int button) {
     if (scroll_dir_ != 0)
         return;
-    if (button == 1 && more_above_)
+    const int node = runner_.node();
+    const bool below = node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size() &&
+                       words_below(static_cast<std::size_t>(node), scrolled_, 0);
+    if (button == 1 && scrolled_ > 0)
         --scrolled_;
-    else if (!(button == 2 && more_below_)) {
+    else if (!(button == 2 && below)) {
         restart_flash(3); // (nothing to scroll: the original's selection loop starts over)
         return;
     }
