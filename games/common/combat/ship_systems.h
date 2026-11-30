@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/rng.h"
+#include "games/common/combat/fight_traits.h"
 
 #include <array>
 #include <cstdint>
@@ -119,15 +120,15 @@ public:
     /// How many the ramming has broken (the original's count, kept apart from the places).
     int panels_broken = 0;
 
-    /// The hit of the one species (`upsetting_species`, Hyperspeed's 21st) that does not break things but turns them over:
-    /// `count` controls of one group (picked as a hit picks its group) are chosen at random, no two the same, and
-    /// each is flipped: one that works is taken out and marked hit, one marked hit is put back. Cleans up after.
-    static constexpr int upsetting_species = 21;
+    /// A hit that does not break things but turns them over: `count` controls of one group (picked
+    /// as a hit picks its group) are chosen at random, no two the same, and each is flipped: one
+    /// that works is taken out and marked hit, one marked hit is put back. Cleans up after.
     void upset(int count, core::rng& rng);
-    /// A hit of `amount` from a species' shot: the upsetting species turns controls over (`upset`), any other breaks
-    /// them (`damage`). Returns what found nothing left to break.
-    int hit(int species, int amount, core::rng& rng) {
-        if (species != upsetting_species)
+    /// A hit of `amount` from a shot that acts as `effect` says: it turns controls over (`upset`)
+    /// or breaks them
+    /// (`damage`). Returns what found nothing left to break.
+    int hit(hit_effect effect, int amount, core::rng& rng) {
+        if (effect != hit_effect::upsets)
             return damage(amount, rng);
         upset(amount, rng);
         return amount;

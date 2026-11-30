@@ -247,6 +247,7 @@ TEST(game_data, the_shipped_rules_are_on_in_the_second_game_alone) {
         const auto rules = common::shipped_game_data(module).value().rules;
         EXPECT_EQ(rules.contact_makes_colony, !on) << module;
         EXPECT_EQ(rules.warning_first_refusals, on) << module;
+        EXPECT_EQ(rules.refusal_halts_throttle, !on) << module;
     }
 }
 
@@ -261,3 +262,31 @@ TEST(game_data, a_later_game_file_changes_only_the_rules_it_names) {
     EXPECT_FALSE(data.rules.fight.one_probe_at_a_time);
 }
 
+// (For this change alone: what the data says of each species against the numbers the code
+// compared.)
+TEST(game_data, the_fight_traits_say_what_the_species_numbers_did) {
+    for (const bool later : {false, true}) {
+        const auto data =
+            common::shipped_game_data(later ? "starspeed.hyperspeed" : "starspeed.lightspeed")
+                .value();
+        int differing_from_plain = 0;
+        for (int species = 0; species <= 30; ++species) {
+            const auto* known = data.traits(species);
+            const combat::fight_traits traits =
+                known ? static_cast<const combat::fight_traits&>(*known) : combat::fight_traits{};
+            const auto now = combat::approach_from(traits, data.rules.refusal_halts_throttle);
+            const auto before = combat::original_approach(species, later);
+            if (species > 1 && !known)
+                continue;
+            EXPECT_EQ(now.refuses, before.refuses) << species;
+            EXPECT_EQ(now.halts_throttle, before.halts_throttle) << species;
+            EXPECT_EQ(now.shot_counts_unseen, before.shot_counts_unseen) << species;
+            EXPECT_EQ(traits.holds_target, later && species == 19) << species;
+            EXPECT_EQ(traits.fought_unseen, later && species == 19) << species;
+            EXPECT_EQ(traits.fading_ships_hold_target, later && species == 29) << species;
+            EXPECT_EQ(traits.hits == combat::hit_effect::upsets, species == 21) << species;
+            differing_from_plain += now.refuses != combat::refusal::no;
+        }
+        EXPECT_EQ(differing_from_plain, later ? 2 : 1);
+    }
+}

@@ -1,0 +1,25 @@
+#pragma once
+#include "games/common/combat/approach.h"
+
+namespace starspeed::games::combat {
+
+/// How a species' hits act on the player's ship: they knock things out, or turn controls over.
+enum class hit_effect { breaks, upsets };
+
+/// What a fight asks about the species fought, as the game's data gives it.
+struct fight_traits {
+    refusal refuses_combat =
+        refusal::no;            ///< it forbids opening fire, with the first or the second message
+    bool holds_target = false;  ///< the player's choice of target stays where it is
+    bool fought_unseen = false; ///< choosing a weapon starts the fight with no ship picked out, and
+                                ///< the sight shows no box
+    bool fading_ships_hold_target =
+        false; ///< the choice of target stays while the third object is one of its ships
+    hit_effect hits = hit_effect::breaks;
+};
+
+/// How a species with these traits answers being approached.
+/// @param refusal_halts_throttle whether a refused shot also brings the throttle to nothing
+approach_rules approach_from(const fight_traits& traits, bool refusal_halts_throttle);
+
+} // namespace starspeed::games::combat

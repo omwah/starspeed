@@ -1,6 +1,6 @@
 #pragma once
 #include "games/common/campaign/attacks.h"
-#include "games/common/combat/approach.h"
+#include "games/common/combat/fight_traits.h"
 #include "games/common/hooks/ids.h"
 
 #include <map>
@@ -17,8 +17,7 @@ namespace starspeed::games::hooks {
 using common::attack_rule;
 using common::draw_test;
 
-/// How a species' hits act on the player's ship.
-enum class hit_effect { breaks, upsets };
+using combat::hit_effect;
 
 /// A species' weights in the rating of an expedition, in one cluster.
 struct rating_weights {
@@ -35,7 +34,7 @@ struct presentation_traits {
     std::optional<int> talk_tune;
 };
 
-struct species_traits {
+struct species_traits : combat::fight_traits { // (the base: what a fight asks)
     species_number number = no_species;
     std::string name;          ///< its name in code and data; never shown
     std::vector<int> clusters; ///< the clusters it lives in
@@ -45,13 +44,6 @@ struct species_traits {
     // Journeys.
     bool never_met_on_journeys = false;
     std::map<int, attack_rule> attacks; ///< by cluster
-
-    // Fights.
-    combat::refusal refuses_combat = combat::refusal::no;
-    bool holds_target = false;
-    bool fought_unseen = false;
-    bool fading_ships_hold_target = false;
-    hit_effect hits = hit_effect::breaks;
 
     // Conquest and what follows a fight (the names are of handlers a module registers).
     bool takes_no_system = false;

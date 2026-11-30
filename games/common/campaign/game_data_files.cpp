@@ -83,6 +83,12 @@ attack_rule read_attack_rule(const json& entry) {
     return rule;
 }
 
+bool true_or_false(const json& value, const std::string& field) {
+    if (!value.is_boolean())
+        throw std::runtime_error("\"" + field + "\" must be true or false");
+    return value.get<bool>();
+}
+
 /// Reads the fields an entry gives into `s`; the others stay as they are.
 void read_species(const json& entry, hooks::species_traits& s) {
     for (const auto& [key, value] : entry.items()) {
@@ -96,19 +102,31 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.fight = name_of(value, key);
         else if (key == "stats")
             s.stats = name_of(value, key);
-        else if (key == "never_met_on_journeys") {
-            if (!value.is_boolean())
-                throw std::runtime_error("\"" + key + "\" must be true or false");
-            s.never_met_on_journeys = value.get<bool>();
-        }
-        else if (key == "attacks") {
+        else if (key == "never_met_on_journeys")
+            s.never_met_on_journeys = true_or_false(value, key);
+        else if (key == "refuses_combat") {
+            static constexpr std::pair<const char*, combat::refusal> ways[] = {
+                {"no", combat::refusal::no},
+                {"forbids", combat::refusal::forbids},
+                {"forbids_second", combat::refusal::forbids_second}};
+            s.refuses_combat = one_of(value, key, ways);
+        } else if (key == "holds_target")
+            s.holds_target = true_or_false(value, key);
+        else if (key == "fought_unseen")
+            s.fought_unseen = true_or_false(value, key);
+        else if (key == "fading_ships_hold_target")
+            s.fading_ships_hold_target = true_or_false(value, key);
+        else if (key == "hits") {
+            static constexpr std::pair<const char*, combat::hit_effect> effects[] = {
+                {"breaks", combat::hit_effect::breaks}, {"upsets", combat::hit_effect::upsets}};
+            s.hits = one_of(value, key, effects);
+        } else if (key == "attacks") {
             if (!value.is_object())
                 throw std::runtime_error("\"attacks\" must be an object");
             s.attacks.clear();
             for (const auto& [cluster, rule] : value.items())
                 s.attacks[cluster_key(cluster)] = read_attack_rule(rule);
-        }
-        else if (key == "spared_base")
+        } else if (key == "spared_base")
             s.spared_base = name_of(value, key);
         else if (key == "aftermath")
             s.aftermath = name_of(value, key);
@@ -187,7 +205,8 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"heavy_cannon_from_fitting", &rules.fight.heavy_cannon_from_fitting},
         {"later_rounding", &rules.fight.later_rounding},
         {"contact_makes_colony", &rules.contact_makes_colony},
-        {"warning_first_refusals", &rules.warning_first_refusals}};
+        {"warning_first_refusals", &rules.warning_first_refusals},
+        {"refusal_halts_throttle", &rules.refusal_halts_throttle}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });
@@ -317,7 +336,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!data.traits(number))
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry, {"never_met_on_journeys", "attacks"});
+            only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
+                         "fought_unseen", "fading_ships_hold_target", "hits"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);

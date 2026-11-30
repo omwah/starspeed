@@ -8,8 +8,8 @@ constexpr int sight_colour = 7, whole_colour = 13, left_colour = 4, hull_bar_y =
 std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
 } // namespace
 
-bool sight_shows_box(int gap, int range, bool hyperspeed, int species) {
-    return static_cast<std::uint16_t>(gap) < range && !(hyperspeed && species == 19);
+bool sight_shows_box(int gap, int range, bool fought_unseen) {
+    return static_cast<std::uint16_t>(gap) < range && !fought_unseen;
 }
 
 void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box, int frames) {

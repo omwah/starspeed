@@ -523,8 +523,11 @@ void combat_screen::frame() {
                 const int by = assets_.empty ? 0 : assets_.species->number();
                 const int amount = assets_.hit_amount ? assets_.hit_amount(by, e.value) : e.value;
                 hits_ += amount;
-                const int left = assets_.systems_hit ? assets_.systems_hit(ship_, by, amount, rng_)
-                                                     : ship_.hit(by, amount, rng_);
+                const auto effect =
+                    assets_.empty ? combat::hit_effect::breaks : assets_.traits.hits;
+                const int left = assets_.systems_hit
+                                     ? assets_.systems_hit(ship_, by, effect, amount, rng_)
+                                     : ship_.hit(effect, amount, rng_);
                 world_.absorbed += amount - left;
             }
             system_name_clock_ = 3 * timing.rate;
@@ -627,9 +630,8 @@ std::string combat_screen::target_text() const {
 void combat_screen::choose_next_target() {
     still_target_.reset();
     const int species = assets_.species ? assets_.species->number() : 0;
-    const bool held = combat::target_held(world_.objects, assets_.hyperspeed, species);
-    target_ = combat::next_target(world_.objects, world_.count, target_, assets_.hyperspeed,
-                                  species);
+    const bool held = combat::target_held(world_.objects, assets_.traits, species);
+    target_ = combat::next_target(world_.objects, world_.count, target_, assets_.traits, species);
     if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
@@ -1037,7 +1039,9 @@ void combat_screen::pod_frame() {
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     const int species = assets_.empty ? 0 : assets_.species->number();
-    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, assets_.hyperspeed, species), frames_);
+    draw_sight(r, {}, mx, my,
+               sight_shows_box(world_.in_sight(eye).gap, range, assets_.traits.fought_unseen),
+               frames_);
 }
 
 void combat_screen::refresh_lights() {

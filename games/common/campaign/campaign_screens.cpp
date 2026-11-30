@@ -134,6 +134,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.weapons = weapon_stats_;
     a.hyperspeed = profile_.hyperspeed_combat_rules;
     a.options = data().rules.fight;
+    if (const auto* traits = data().traits(species))
+        a.traits = *traits;
     a.enemy_name = screens::species_name(strings_, species);
     a.level = level;
     if (system != entt::null && world_.valid(system) && world_.all_of<star_system_info>(system))
@@ -207,10 +209,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     };
     a.on_drive_trap = [this](combat::ship_systems& ship) { return spring_drive_trap(ship); };
     a.empty = empty;
-    a.approach_rules_given = combat_service().approach(empty ? 0 : rules->number(), profile_.hyperspeed_combat_rules);
+    const auto* approached = data().traits(empty ? 0 : rules->number());
+    a.approach_rules_given = combat_service().approach(
+        empty ? 0 : rules->number(),
+        combat::approach_from(approached ? static_cast<const combat::fight_traits&>(*approached)
+                                         : combat::fight_traits{},
+                              data().rules.refusal_halts_throttle));
     a.hit_amount = [this](int by, int amount) { return combat_service().hit_amount(by, amount); };
-    a.systems_hit = [this](combat::ship_systems& ship, int by, int amount, core::rng& rng) {
-        return combat_service().systems_hit(ship, by, amount, rng);
+    a.systems_hit = [this](combat::ship_systems& ship, int by, combat::hit_effect effect,
+                           int amount, core::rng& rng) {
+        return combat_service().systems_hit(ship, by, effect, amount, rng);
     };
     for (const auto e : world_.view<variables>())
         a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));

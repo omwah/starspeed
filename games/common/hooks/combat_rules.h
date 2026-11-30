@@ -1,6 +1,6 @@
 #pragma once
 #include "core/rng.h"
-#include "games/common/combat/approach.h"
+#include "games/common/combat/fight_traits.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/ids.h"
 
@@ -11,6 +11,7 @@
 namespace starspeed::games::hooks {
 
 using combat::approach_rules;
+using combat::hit_effect;
 using combat::refusal;
 
 /// The arithmetic of a fight that is not a species' own behaviour: damage, hits on the ship's systems and the answer
@@ -28,11 +29,13 @@ public:
     virtual int hit_amount(species_number species, int amount) const = 0;
 
     /// Applies a hit to the ship's systems, drawing from `rng`. Returns what found nothing left to break.
-    virtual int systems_hit(combat::ship_systems& ship, species_number species, int amount, core::rng& rng) const = 0;
+    virtual int systems_hit(combat::ship_systems& ship, species_number species, hit_effect effect,
+                            int amount, core::rng& rng) const = 0;
 
-    /// How a species answers being approached; a fight takes it as it begins. `later_rules` is set in the second
-    /// game's fights.
-    virtual approach_rules approach(species_number species, bool later_rules) const = 0;
+    /// How a species answers being approached; a fight takes it as it begins. `standard` is what
+    /// the game's data says of the species.
+    virtual approach_rules approach(species_number species,
+                                    const approach_rules& standard) const = 0;
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -45,11 +48,12 @@ public:
         return next_->damage_unit(cluster, score);
     }
     int hit_amount(species_number species, int amount) const override { return next_->hit_amount(species, amount); }
-    int systems_hit(combat::ship_systems& ship, species_number species, int amount, core::rng& rng) const override {
-        return next_->systems_hit(ship, species, amount, rng);
+    int systems_hit(combat::ship_systems& ship, species_number species, hit_effect effect,
+                    int amount, core::rng& rng) const override {
+        return next_->systems_hit(ship, species, effect, amount, rng);
     }
-    approach_rules approach(species_number species, bool later_rules) const override {
-        return next_->approach(species, later_rules);
+    approach_rules approach(species_number species, const approach_rules& standard) const override {
+        return next_->approach(species, standard);
     }
 
 protected:

@@ -38,12 +38,13 @@ public:
         return combat::player_damage_unit(cluster, score);
     }
     int hit_amount(hooks::species_number, int amount) const override { return amount; }
-    int systems_hit(combat::ship_systems& ship, hooks::species_number species, int amount,
-                    core::rng& rng) const override {
-        return ship.hit(species, amount, rng);
+    int systems_hit(combat::ship_systems& ship, hooks::species_number, hooks::hit_effect effect,
+                    int amount, core::rng& rng) const override {
+        return ship.hit(effect, amount, rng);
     }
-    hooks::approach_rules approach(hooks::species_number species, bool later_rules) const override {
-        return combat::original_approach(species, later_rules);
+    hooks::approach_rules approach(hooks::species_number,
+                                   const hooks::approach_rules& standard) const override {
+        return standard;
     }
 };
 

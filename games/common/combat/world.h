@@ -3,6 +3,7 @@
 #include "games/common/combat/approach.h"
 #include "games/common/combat/combat.h"
 #include "games/common/combat/fight_options.h"
+#include "games/common/combat/fight_traits.h"
 
 #include <algorithm>
 #include <array>
@@ -75,9 +76,10 @@ struct environment {
 /// round the first `count`, that is a ship or a part of one drawn on its own, and not the player's.
 /// -1 if there is none. In the later game's nineteenth species, and against a ship that fades from
 /// sight (the third thing of the fight being one), the choice stays where it is.
-int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int species);
+int next_target(std::span<const object> objects, int count, int current, const fight_traits& traits,
+                int species);
 /// Whether the choice of target stays as it is (in the later game: species 19, and a ship fading from sight).
-bool target_held(std::span<const object> objects, bool hyperspeed, int species);
+bool target_held(std::span<const object> objects, const fight_traits& traits, int species);
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.
 class world {

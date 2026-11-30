@@ -127,12 +127,15 @@ void world::finish(message text) {
     phase = 0;
 }
 
-bool target_held(std::span<const object> objects, bool hyperspeed, int species) {
-    return hyperspeed && (species == 19 || (objects.size() > 2 && objects[2].state() == 0x1D05));
+bool target_held(std::span<const object> objects, const fight_traits& traits, int species) {
+    // (A ship's state: its side, which is the species' number, over the class of a ship.)
+    return traits.holds_target || (traits.fading_ships_hold_target && objects.size() > 2 &&
+                                   objects[2].state() == (species << 8 | 5));
 }
 
-int next_target(std::span<const object> objects, int count, int current, bool hyperspeed, int species) {
-    if (target_held(objects, hyperspeed, species))
+int next_target(std::span<const object> objects, int count, int current, const fight_traits& traits,
+                int species) {
+    if (target_held(objects, traits, species))
         return current;
     int at = current < 0 ? 0 : current;
     for (int step = 0; step < count; ++step) {

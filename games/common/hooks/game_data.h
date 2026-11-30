@@ -18,6 +18,7 @@ namespace starspeed::games::hooks {
 struct rule_options {
     combat::fight_options fight;
     bool contact_makes_colony = true;    ///< a first contact marks the system as holding a colony of its species
+    bool refusal_halts_throttle = true;  ///< a refused shot also brings the throttle to nothing
     bool warning_first_refusals = false; ///< the approach's lines begin at the warning, with a second refusal
 };
 

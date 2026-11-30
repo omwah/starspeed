@@ -11,7 +11,7 @@
     {"number": 10, "name": "automata", "fight": "automata"},
     {"number": 11, "name": "balath", "fight": "balath", "stats": "balath", "attacks": {"2": {"what": "always"}}},
     {"number": 12, "name": "dacian", "fight": "dacian", "stats": "dacian", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
-    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "never_met_on_journeys": true, "attacks": {"2": {"what": "standing", "test": "at_least", "value": 19}}},
+    {"number": 13, "name": "dignee", "fight": "dignee", "stats": "dignee", "refuses_combat": "forbids", "never_met_on_journeys": true, "attacks": {"2": {"what": "standing", "test": "at_least", "value": 19}}},
     {"number": 14, "name": "halicot", "fight": "halicot", "stats": "halicot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
     {"number": 15, "name": "jot", "fight": "jot", "stats": "jot", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 4, "chance": {"mask": 1, "accept": [1]}}}},
     {"number": 16, "name": "monad", "fight": "monad", "stats": "monad"},

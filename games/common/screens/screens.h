@@ -464,11 +464,14 @@ public:
         int missiles = 10; ///< in the ship's store (one for every kind)
         int damage_unit = 0xC0; ///< damage to a point of the ship (see `combat::player_damage_unit`)
         /// How the species answers being approached (none: the original's answer).
+        combat::fight_traits traits; ///< what the fight asks about the species met
         std::optional<combat::approach_rules> approach_rules_given;
         /// How much of a species' hit reaches the ship (empty: all of it).
         std::function<int(int species, int amount)> hit_amount;
         /// Applies that to the ship's systems and returns what found nothing to break (empty: `ship_systems::hit`).
-        std::function<int(combat::ship_systems&, int species, int amount, core::rng&)> systems_hit;
+        std::function<int(combat::ship_systems&, int species, combat::hit_effect effect, int amount,
+                          core::rng&)>
+            systems_hit;
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
         /// across the top and the missile's own instruments below.
         std::shared_ptr<const content::image> missile_panel;
