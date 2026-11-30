@@ -10,6 +10,7 @@
 // in order with their ticks, fingerprints of the picture now and then, where the random stream ended, and the game
 // as saved at the end.
 // STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
+#include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/combat/combat.h"
 #include "games/common/preferences.h"
@@ -622,6 +623,61 @@ void early_page_down(const char* marker, bool hyperspeed) {
     EXPECT_GT(scrolled, 0) << "no speech was long enough to scroll";
 }
 
+/// Choosing to fight in a conversation the probe opened leaves the ship in a battle.
+void fight_chosen_in_a_talk_turns_the_aliens_hostile(const char* marker, bool hyperspeed, int species) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_hostile_") + (hyperspeed ? "2" : "1"));
+    fs::remove_all(saves);
+    started game;
+    ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 3));
+    game.session->screens().push(game.engine->make_plain_title_screen());
+    game.session->screens().push(game.engine->start_new_game(1));
+    for (int t = 0; t < 100; ++t)
+        game.session->tick();
+    auto& world = game.engine->world();
+    entt::entity theirs = entt::null;
+    for (const auto e : world.view<games::star_system_info>())
+        if (world.get<games::star_system_info>(e).species == species)
+            theirs = e;
+    ASSERT_TRUE(theirs != entt::null);
+    for (const auto p : world.view<games::player_tag, games::location>())
+        world.get<games::location>(p).system = theirs; // (the ship is there)
+    auto cockpit = game.engine->make_combat(species, 0, true, theirs);
+    ASSERT_NE(cockpit, nullptr);
+    game.session->screens().push(std::move(cockpit));
+    for (int t = 0; t < 20; ++t)
+        game.session->tick();
+    button(*game.session, "p", true); // (the probe)
+    for (int t = 0; t < 2; ++t)
+        game.session->tick();
+    button(*game.session, "p", false);
+    games::screens::conversation_screen* talking = nullptr;
+    for (int t = 0; t < 3000 && !talking; ++t) {
+        game.session->tick();
+        if (const auto* shown = dynamic_cast<games::common::then_screen*>(game.session->screens().top()))
+            talking = dynamic_cast<games::screens::conversation_screen*>(shown->inner());
+    }
+    ASSERT_NE(talking, nullptr) << "no one answered the probe";
+    std::string fight;
+    for (const auto& [id, state] : talking->script().states)
+        for (const auto& effect : state.on_enter)
+            if (effect.variable == "hostile")
+                fight = id;
+    ASSERT_FALSE(fight.empty()) << "this conversation has no way to a fight";
+    talking->jump(fight);
+    for (int t = 0; t < 100; ++t)
+        game.session->tick();
+    const auto* battle = dynamic_cast<const games::screens::combat_screen*>(game.session->screens().top());
+    ASSERT_NE(battle, nullptr);
+    EXPECT_GE(battle->world().phase, 2) << "the aliens did not turn hostile";
+}
+
 /// The beams and rays of a frame are still there once its tick is over, to be drawn.
 void lights_are_left_to_draw(const char* marker, bool hyperspeed) {
     const auto dir = starspeed::test::find_game_dir(marker);
@@ -722,5 +778,11 @@ TEST(walks, a_fight_of_the_second_game_goes_the_same_however_often_it_is_drawn) 
 }
 TEST(walks, the_first_game_goes_the_same_however_often_it_is_drawn) { drawn_however_often("lightspd.exe", false); }
 TEST(walks, the_second_game_goes_the_same_however_often_it_is_drawn) { drawn_however_often("HYPER.EXE", true); }
+TEST(walks, the_first_games_fight_chosen_in_a_talk_starts) {
+    fight_chosen_in_a_talk_turns_the_aliens_hostile("lightspd.exe", false, 3);
+}
+TEST(walks, the_second_games_fight_chosen_in_a_talk_starts) {
+    fight_chosen_in_a_talk_turns_the_aliens_hostile("HYPER.EXE", true, 3);
+}
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }

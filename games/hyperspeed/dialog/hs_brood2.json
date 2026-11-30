@@ -4003,7 +4003,7 @@
    ],
    "on_enter": [
     {
-     "var": "hs_fight_phase",
+     "var": "hostile",
      "set": 2
     }
    ]

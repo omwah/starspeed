@@ -100,6 +100,8 @@ public:
     bool uses_escape() const override { return inner_->uses_escape(); }
     std::uint64_t screen_serial() const override { return inner_->screen_serial(); }
     std::string_view name() const override { return inner_->name(); }
+    /// The screen shown (for tests).
+    ui::screen* inner() const { return inner_.get(); }
 
 private:
     std::unique_ptr<ui::screen> inner_;

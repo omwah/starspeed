@@ -173,7 +173,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s1"
@@ -208,7 +208,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s2"
@@ -284,7 +284,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s4"
@@ -322,7 +322,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s5"
@@ -351,7 +351,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s6"
@@ -398,7 +398,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s7"
@@ -525,7 +525,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s9"
@@ -646,7 +646,7 @@
      "target": "$end"
     },
     {
-     "target": "$end"
+     "target": "s99"
     },
     {
      "target": "s12"
@@ -2470,7 +2470,17 @@
    ]
   },
   "s99": {
-   "end": true
+   "switch": [
+    {
+     "target": "$end"
+    }
+   ],
+   "on_enter": [
+    {
+     "var": "hostile",
+     "set": 2
+    }
+   ]
   },
   "s98": {
    "end": true
