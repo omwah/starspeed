@@ -241,7 +241,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
         formats::set_sav_word(saved, F::spares, k, static_cast<std::uint16_t>(player_ship_.spares[k]));
     for (std::size_t k = 0; k < player_ship_.kind_counts.size(); ++k)
         saved.blocks[F::kind_counts].bytes[k] = static_cast<std::uint8_t>(player_ship_.kind_counts[k]);
-    species_bytes record_bytes(vars, this->data().rules.fight_counts_in_rows);
+    species_bytes record_bytes(vars, this->data().program.fight_counts_in_rows);
     const std::size_t species_count = hs ? 29 : 17;
     for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)
@@ -397,7 +397,7 @@ campaign::import_original_save(const std::filesystem::path& file) {
     vars[world_var::congratulated] = saved->word(F::congratulated) != 0 ? 1 : 0;
     // The species' records: 29 bytes for each of species 2 to 18, which the species' conversations read
     // (the treaty is the eighth).
-    species_bytes record_bytes(vars, data().rules.fight_counts_in_rows);
+    species_bytes record_bytes(vars, data().program.fight_counts_in_rows);
     const std::size_t species_count = saved->version == 3 ? 29 : 17; // (Hyperspeed has more species)
     for (std::size_t r = 0; r < species_count; ++r)
         for (unsigned i = 0; i < 29; ++i)

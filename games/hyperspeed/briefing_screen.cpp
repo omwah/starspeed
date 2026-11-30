@@ -13,8 +13,6 @@ namespace {
 constexpr int page_colour[2] = {0xC0, 0xC1};
 constexpr int panel_colours[4] = {213, 214, 215, 216};
 constexpr int text_x = 195, text_y_top = 10, text_y_bottom = 98, line_step = 7;
-/// the sound effect the briefing starts as it ends
-constexpr int briefing_end_effect = 74; ///< what moves the opening's tune on as the briefing ends
 constexpr int change_ticks = 4; ///< sim ticks from the colours being replaced to the next animation loading
 constexpr int finish_step = briefing_screen::page_steps - 6; ///< the step of a page at which it is finishing
 constexpr int model_frames = 100, big_view_frames = 120, pause_ticks = 15, steps_between = 4;
@@ -298,7 +296,8 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         if (leaving_ == 0 && !assets_.end_colours.colors.empty())
             now_ = assets_.end_colours;
         if (leaving_ == 0)
-            ctx.play(briefing_end_effect); // (the music goes on to its next part at its next beat)
+            if (assets_.end_cue)
+                ctx.play(assets_.end_cue); // (the music goes on to its next part at its next beat)
         if (++leaving_ >= change_ticks) {
             if (!assets_.walk || !assets_.walk->background) {
                 phase_ = phase::done;

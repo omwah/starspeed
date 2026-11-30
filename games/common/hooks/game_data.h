@@ -30,11 +30,6 @@ struct rule_options {
         false; ///< what a cluster asks of each resource is the program's table
     bool signed_ending_colours =
         false; ///< the ending's gradients round a falling step toward nothing
-    bool talks_carry_ship_stores =
-        false; ///< conversations read and change what the ship carries, as variables
-    bool stock_taken_everywhere = false; ///< a conversation's call to take stock is answered in
-                                         ///< every cluster, not the first alone
-    bool fight_counts_in_rows = false; ///< what is counted of a species' fights is kept in its row
 };
 
 /// The sounds the screens ask for by number, where a game's data can differ. Not settled.
@@ -87,6 +82,11 @@ struct program_data {
     std::uint16_t hit_box_table =
         0x888;           ///< where the collision boxes' table of box lists is in its block
     int save_layout = 1; ///< which layout the original's saved game has: 1 or 3
+    bool talks_carry_ship_stores =
+        false; ///< its conversations read and change what the ship carries, as variables
+    bool stock_taken_everywhere = false; ///< a conversation's call to take stock is answered in
+                                         ///< every cluster, not the first alone
+    bool fight_counts_in_rows = false; ///< what is counted of a species' fights is kept in its row
 };
 
 /// A game's data, as its module gives it. Not settled; it will hold more.

@@ -154,11 +154,11 @@ on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `
 files are read and shown, and changing them is rarely of use). `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
 mended.
 
-`talks_carry_ship_stores`, `stock_taken_everywhere` and `fight_counts_in_rows` are on in Hyperspeed alone, and say how
-its conversations and species records work. `cues` (the sounds some screens ask for, by number from 0 to 255:
+`cues` (the sounds some screens ask for, by number from 0 to 255:
 `ending`, `opening_next`, `menu_departure`, `ship_hum`, `craft_hum`, `bay`, `bay_turn`, `doors`, `doors_open`) and
 `front` (`own_door_colours`, `silent_viewer_end`, `menu_star_rush`) are read too; neither is settled. A game's
-own `game.json` also has `program`, which says what is read from its files; a mod cannot change that.
+own `game.json` also has `program`, which says what is read from its files and how its conversations and saved games
+keep the world; a mod cannot change that.
 
 `fights` names the species of the fights a game sets up itself: `cockpit` (whose ships the empty cockpit is made
 with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in, which needs both; levels 0 to 3) and `development`

@@ -64,6 +64,7 @@ private:
 
     const vfs::vfs* files_ = nullptr;
     common::campaign* campaign_ = nullptr; ///< (not owned)
+    std::string own_module_;               ///< whose shipped data serves without a campaign
     content::font font_;
     std::vector<std::string> logos_;              ///< the pictures the game opens with
     std::string title_animation_;                 ///< the animation file that follows them

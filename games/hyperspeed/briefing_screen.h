@@ -27,6 +27,7 @@ struct ship_set {
 
 /// What the briefing is made of.
 struct briefing_assets {
+    int end_cue = 0; ///< what moves the opening's tune on as the briefing ends (0: nothing)
     std::shared_ptr<const formats::pan_file> figure; ///< the officer who walks in, and the portrait
     content::palette colours;                        ///< the briefing's colours (all 256)
     std::vector<std::string> pages;                  ///< the commander's words, a page at a time

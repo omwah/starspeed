@@ -6,6 +6,7 @@
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/program_content.h"
 #include "games/common/hooks/game_data.h"
@@ -194,6 +195,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         return fail(errc::bad_format, "space.fnt has no usable font");
     g->font_ = (*fonts)[1];
     g->campaign_ = campaign;
+    g->own_module_ = detected->build->module_id;
     return g;
 }
 
@@ -271,6 +273,11 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
         briefing_colours_.empty())
         return nullptr;
     briefing_assets assets;
+    // (As the data has it when the briefing is made; without a campaign, as the module ships it.)
+    if (campaign_)
+        assets.end_cue = campaign_->data().cues.opening_next;
+    else if (const auto shipped = common::shipped_game_data(own_module_))
+        assets.end_cue = shipped->cues.opening_next;
 
     auto pan_bytes = files_->read(briefing_animation_);
     if (!pan_bytes)

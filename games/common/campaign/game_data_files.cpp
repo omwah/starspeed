@@ -305,10 +305,7 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"new_name_for_taken_worlds", &rules.new_name_for_taken_worlds},
         {"status_words_rotated", &rules.status_words_rotated},
         {"resource_goals_by_cluster", &rules.resource_goals_by_cluster},
-        {"signed_ending_colours", &rules.signed_ending_colours},
-        {"talks_carry_ship_stores", &rules.talks_carry_ship_stores},
-        {"stock_taken_everywhere", &rules.stock_taken_everywhere},
-        {"fight_counts_in_rows", &rules.fight_counts_in_rows}};
+        {"signed_ending_colours", &rules.signed_ending_colours}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });
@@ -374,7 +371,15 @@ void read_front(const json& entry, hooks::front_options& front) {
 
 /// Sets what the object names of the program's own files.
 void read_program(const json& entry, hooks::program_data& program) {
-    fields_of(entry, "\"program\"", {}, {"conversations", "hit_box_table", "save_layout"});
+    fields_of(entry, "\"program\"", {},
+              {"conversations", "hit_box_table", "save_layout", "talks_carry_ship_stores",
+               "stock_taken_everywhere", "fight_counts_in_rows"});
+    for (const auto& [key, into] :
+         {std::pair{"talks_carry_ship_stores", &program.talks_carry_ship_stores},
+          std::pair{"stock_taken_everywhere", &program.stock_taken_everywhere},
+          std::pair{"fight_counts_in_rows", &program.fight_counts_in_rows}})
+        if (entry.contains(key))
+            *into = true_or_false(entry.at(key), key);
     if (entry.contains("conversations"))
         program.conversations = name_of(entry.at("conversations"), "conversations");
     if (entry.contains("hit_box_table"))

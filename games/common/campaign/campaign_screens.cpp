@@ -412,7 +412,7 @@ void campaign::take_stock_after_fight(int species, int level) {
     bool mend = false;
     for (const auto entity : world_.view<variables>()) {
         auto& vars = world_.get<variables>(entity).values;
-        species_bytes bytes(vars, data().rules.fight_counts_in_rows);
+        species_bytes bytes(vars, data().program.fight_counts_in_rows);
         // (A fight that takes no system is no base's, and nothing but its count follows it.)
         const bool counts = !takes_no_system(species);
         count_fight(bytes, species, level, counts);
