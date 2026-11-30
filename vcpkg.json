@@ -8,7 +8,6 @@
     "nlohmann-json"
   ],
   "features": {
-    "platform": { "description": "SDL3 window/audio/input", "dependencies": [{ "name": "sdl3", "features": ["vulkan"] }] },
-    "lua":      { "description": "Lua 5.4 scripting (not used by the program)", "dependencies": ["lua", "sol2"] }
+    "platform": { "description": "SDL3 window/audio/input", "dependencies": [{ "name": "sdl3", "features": ["vulkan"] }] }
   }
 }

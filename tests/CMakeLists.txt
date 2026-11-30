@@ -11,6 +11,10 @@ target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 gtest_discover_tests(starspeed_unit_tests)
+if(TARGET starspeed::lua)
+  target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp)
+  target_link_libraries(starspeed_unit_tests PRIVATE starspeed::lua)
+endif()
 
 if(TARGET starspeed::platform)
   add_executable(starspeed_platform_tests platform_headless_test.cpp)
