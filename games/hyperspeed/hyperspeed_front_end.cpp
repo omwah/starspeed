@@ -31,7 +31,9 @@ public:
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view& view, const hooks::launch_request& request) override {
         auto* const game = game_of(view);
-        const bool play = request.what == hooks::launch_request::kind::play;
+        if (!game)
+            return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
+        const bool play = request.plays();
         std::vector<std::unique_ptr<ui::screen>> screens;
         screens.push_back(game->make_title_screen());
         if (play)

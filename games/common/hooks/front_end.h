@@ -14,20 +14,18 @@
 
 namespace starspeed::games::hooks {
 
-/// What the player asked for on the command line.
+/// What the player asked for on the command line. Without any of the three that ask for a screen of
+/// their own, the game is played; with several, each is put over the one before, in this order.
 struct launch_request {
-    enum class kind {
-        play,           ///< the opening, the title and the menus
-        practice_fight, ///< `--fight SPECIES[:LEVEL]`
-        import_save,    ///< `--import-sav FILE`
-        ending          ///< `--ending`
-    };
-    kind what = kind::play;
-    bool intro = true;                   ///< whether the opening is shown first (for `play`)
-    species_number species = no_species; ///< for practice_fight
-    int level = 2;                       ///< for practice_fight
-    bool approach = false;               ///< for practice_fight
-    std::filesystem::path file;          ///< for import_save
+    std::filesystem::path import_file; ///< `--import-sav FILE` (empty: none)
+    bool ending = false;               ///< `--ending`
+    species_number species =
+        no_species;        ///< `--fight SPECIES[:LEVEL]`, a practice fight (`no_species`: none)
+    int level = 2;         ///< for the practice fight
+    bool approach = false; ///< for the practice fight
+    bool intro = true;     ///< whether the opening is shown first, when the game is played
+
+    bool plays() const { return import_file.empty() && !ending && species == no_species; }
 };
 
 class front_end {

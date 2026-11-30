@@ -160,7 +160,6 @@ void holds_the_game(const char* marker, bool hyperspeed) {
         EXPECT_EQ(session.screens().size(), before + (wired ? 1 : 0));
         EXPECT_EQ(session.screens().top()->name() == "quit_prompt", wired);
     }
-    request.what = games::hooks::launch_request::kind::practice_fight;
     request.species = 2;
     const auto fight = started(request);
     ASSERT_FALSE(fight.empty());
@@ -169,8 +168,18 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     const auto refused = front.start(**host, request);
     ASSERT_FALSE(refused);
     EXPECT_EQ(refused.error().message, "no practice fight against species 99 here");
-    request.what = games::hooks::launch_request::kind::import_save;
-    request.file = saves / "no-such.SAV";
+    // Asked for together, each goes over the one before, and any of them that cannot be had refuses
+    // the start.
+    request.species = 2;
+    request.ending = true;
+    const auto both = started(request);
+    ASSERT_EQ(both.size(), without.size() > 1 && !hyperspeed ? without.size() + 2 : 3u);
+    EXPECT_EQ(both[both.size() - 2], "ending");
+    EXPECT_EQ(both.back(), "cockpit");
+    request.species = 99;
+    EXPECT_FALSE(front.start(**host, request));
+    request = {};
+    request.import_file = saves / "no-such.SAV";
     EXPECT_FALSE(front.start(**host, request));
 
     // What happens is told of on the host's events.

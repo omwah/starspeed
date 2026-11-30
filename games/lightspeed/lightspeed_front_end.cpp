@@ -29,9 +29,11 @@ public:
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view& view, const hooks::launch_request& request) override {
         auto* const engine = campaign_of(view);
+        if (!engine)
+            return core::fail(core::errc::invalid, "this copy of the game lacks what that needs");
         std::vector<std::unique_ptr<ui::screen>> screens;
         screens.push_back(engine->make_title_screen());
-        if (request.what == hooks::launch_request::kind::play && request.intro) {
+        if (request.plays() && request.intro) {
             // (The screens stack: the logos play first, then the movie, then the title.)
             if (auto opening = engine->make_opening())
                 screens.push_back(std::move(opening));

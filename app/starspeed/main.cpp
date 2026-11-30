@@ -348,8 +348,8 @@ int main(int argc, char** argv) {
 
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
     auto* engine = (*host)->campaign();
-    auto& front = *ext::service_ref<games::hooks::front_end>((*host)->services());
-    if (std::string why; !front.ready(**host, why)) {
+    const ext::service_ref<games::hooks::front_end> front((*host)->services());
+    if (std::string why; !front->ready(**host, why)) {
         std::fprintf(stderr, "%s\n", why.c_str());
         return 1;
     }
@@ -383,23 +383,18 @@ int main(int argc, char** argv) {
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
-    games::session session(front.font(**host), std::move(bindings), front.cockpit_font(**host));
+    games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host));
     session.set_preferences(preferences);
     session.set_quit_prompt(
-        [&](bool holds_mouse) { return front.quit_prompt(**host, holds_mouse); });
-    using kind = games::hooks::launch_request::kind;
+        [&](bool holds_mouse) { return front->quit_prompt(**host, holds_mouse); });
     games::hooks::launch_request request;
-    // (Asked for together, they are taken in this order.)
-    request.what = !o.import_sav.empty()  ? kind::import_save
-                   : o.ending             ? kind::ending
-                   : o.fight_species != 0 ? kind::practice_fight
-                                          : kind::play;
     request.intro = o.intro && (o.shot.empty() || o.intro_asked);
+    request.import_file = o.import_sav;
+    request.ending = o.ending;
     request.species = o.fight_species;
     request.level = o.fight_level;
     request.approach = o.approach;
-    request.file = o.import_sav;
-    auto screens = front.start(**host, request);
+    auto screens = front->start(**host, request);
     if (!screens) {
         std::fprintf(stderr, "%s\n", screens.error().message.c_str());
         return 1;
