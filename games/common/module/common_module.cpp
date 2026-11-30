@@ -10,10 +10,12 @@ void load_module(hooks::mod_host& host) {
     const auto& makers = combat::species_makers::shipped();
     for (const auto& name : makers.names())
         host.register_species_maker(name, makers.find(name));
-    hooks::species_handlers stories;
-    add_story_events(stories);
-    for (const auto& name : stories.story_event_names())
-        host.register_story_event(name, *stories.find_story_event(name));
+    hooks::species_handlers named;
+    add_common_handlers(named);
+    for (const auto& name : named.story_event_names())
+        host.register_story_event(name, *named.find_story_event(name));
+    for (const auto& name : named.stock_rule_names())
+        host.register_stock_rule(name, *named.find_stock_rule(name));
     provide_default_rules(host.context(), host.species_maker_catalog(),
                           host.species_handler_catalog());
     for (const auto& layer : controls::flight_layers())

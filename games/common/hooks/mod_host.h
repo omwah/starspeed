@@ -37,6 +37,7 @@ public:
     virtual void register_spared_base(std::string name, species_handlers::spared_base handler) = 0;
     /// As above, for what a cluster's data names.
     virtual void register_story_event(std::string name, species_handlers::story_event handler) = 0;
+    virtual void register_stock_rule(std::string name, species_handlers::stock_rule rule) = 0;
     /// The handlers registered, for whoever looks them up: what is registered later is in it too.
     virtual std::shared_ptr<const species_handlers> species_handler_catalog() const = 0;
 

@@ -391,7 +391,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
                          "fought_unseen", "fading_ships_hold_target", "hits", "presentation",
                          "revised_ai", "starting_record", "flagless_in_clusters", "contact_count",
-                         "talk_insert", "aftermath", "spared_base"});
+                         "talk_insert", "aftermath", "spared_base", "stock"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);
@@ -492,7 +492,7 @@ core::result<void> check_game_data(const hooks::game_data& data,
             return unknown("handler", s.spared_base);
         if (!s.aftermath.empty() && !handlers.find_aftermath(s.aftermath))
             return unknown("handler", s.aftermath);
-        if (!s.stock.empty())
+        if (!s.stock.empty() && !handlers.find_stock_rule(s.stock))
             return unknown("handler", s.stock);
         // (What the conversations' default rules can be asked for.)
         static constexpr std::string_view inserts[] = {"named_species",   "alliance_end",

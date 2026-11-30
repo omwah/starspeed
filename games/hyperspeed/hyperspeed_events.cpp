@@ -5,7 +5,7 @@
 
 namespace starspeed::games::hyperspeed {
 
-void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars) {
+void event_brood_takes_stock(std::map<std::string, std::int64_t>& vars) {
     records r(vars);
     // The first stage of the expedition (a byte of the game state).
     if (r.get("species.2.treaty") != 0) {
@@ -28,6 +28,10 @@ void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars) {
     if (r.any({"row.2.1", "row.2.0", "row.5.1", "row.5.0"}))
         r.add("species.2.standing", 3);
     r.clamp("species.2.standing");
+}
+
+void event_cicisbeo_takes_stock(std::map<std::string, std::int64_t>& vars) {
+    records r(vars);
     // The stage the conversations read.
     if (r.get("species.3.treaty") != 0) {
         r.set("conversation_stage", 1);
@@ -53,6 +57,10 @@ void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars) {
     if (r.get("row.1.1") != 0)
         r.add("species.3.standing", 0x18);
     r.clamp("species.3.standing");
+}
+
+void event_fel_takes_stock(std::map<std::string, std::int64_t>& vars) {
+    records r(vars);
     // A byte of the game state.
     if (r.get("species.5.treaty") != 0)
         r.set("fel_contact_stage", 2);
@@ -70,10 +78,21 @@ void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars) {
     if (r.get("row.3.6") != 0)
         r.add("species.5.standing", -1);
     r.clamp("species.5.standing");
+}
+
+void clear_events(std::map<std::string, std::int64_t>& vars) {
+    records r(vars);
     // The one-time events are done with: a stretch of 29 + 22 bytes of the table is cleared.
     for (unsigned i = 0; i < 0x1d; ++i)
         for (unsigned j = 0; j < 0x17; ++j)
             r.set(0x349u + i + j, 0);
+}
+
+void hyperspeed_species_events(std::map<std::string, std::int64_t>& vars) {
+    event_brood_takes_stock(vars);
+    event_cicisbeo_takes_stock(vars);
+    event_fel_takes_stock(vars);
+    clear_events(vars);
 }
 
 void hyperspeed_settle_tally(std::map<std::string, std::int64_t>& vars, int species) {

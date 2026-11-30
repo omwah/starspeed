@@ -87,6 +87,20 @@ TEST(game_data, each_cluster_names_the_story_events_it_runs) {
     EXPECT_NE(checked.error().message.find("nothing"), std::string::npos);
 }
 
+TEST(game_data, three_species_of_each_game_name_how_they_take_stock) {
+    const auto handlers = hyperspeed::shipped_species_handlers();
+    for (const auto* module : {"starspeed.lightspeed", "starspeed.hyperspeed"}) {
+        const auto data = common::shipped_game_data(module).value();
+        std::vector<int> taking;
+        for (const auto& s : data.species_list)
+            if (!s.stock.empty()) {
+                taking.push_back(s.number);
+                EXPECT_NE(handlers.find_stock_rule(s.stock), nullptr) << module << " " << s.stock;
+            }
+        EXPECT_EQ(taking, (std::vector<int>{2, 3, 5})) << module;
+    }
+}
+
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,

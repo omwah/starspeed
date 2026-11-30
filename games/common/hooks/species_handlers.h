@@ -33,6 +33,15 @@ public:
     }
     std::vector<std::string> story_event_names() const { return names(stories_); }
 
+    /// What a species makes of what the ship has done to it, as the species take stock.
+    using stock_rule = std::function<void(campaign_view& view, variable_map& vars)>;
+
+    void add_stock_rule(std::string name, stock_rule rule) {
+        stocks_[std::move(name)] = std::move(rule);
+    }
+    const stock_rule* find_stock_rule(const std::string& name) const { return find(stocks_, name); }
+    std::vector<std::string> stock_rule_names() const { return names(stocks_); }
+
     /// Adds a handler; one of the same name replaces what was there.
     void add_aftermath(std::string name, aftermath handler) {
         aftermaths_[std::move(name)] = std::move(handler);
@@ -67,6 +76,7 @@ private:
     std::map<std::string, aftermath> aftermaths_;
     std::map<std::string, spared_base> spared_;
     std::map<std::string, story_event> stories_;
+    std::map<std::string, stock_rule> stocks_;
 };
 
 } // namespace starspeed::games::hooks

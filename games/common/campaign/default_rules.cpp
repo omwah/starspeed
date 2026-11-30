@@ -99,6 +99,8 @@ public:
 
 class original_species_rules final : public hooks::species_rules {
 public:
+    explicit original_species_rules(std::shared_ptr<const hooks::species_handlers> handlers)
+        : handlers_(std::move(handlers)) {}
     void start(hooks::campaign_view& view, hooks::variable_map& vars) override {
         species_bytes bytes(vars);
         for (const auto& s : view.data().species_list)
@@ -106,14 +108,20 @@ public:
                 bytes.set(species_record(s.number, static_cast<unsigned>(offset)), value);
     }
     void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        for (const auto& s : view.data().species_list)
+            if (const auto* rule = handlers_->find_stock_rule(s.stock))
+                (*rule)(view, vars);
         species_bytes bytes(vars);
-        settle_first_cluster(bytes, view.data().last_species());
+        clear_tallies(bytes, view.data().last_species());
     }
     void settle_tally(hooks::campaign_view&, hooks::variable_map& vars,
                       hooks::species_number species) override {
         species_bytes bytes(vars);
         settle_talk_tally(bytes, species);
     }
+
+private:
+    std::shared_ptr<const hooks::species_handlers> handlers_;
 };
 
 class original_talk_actions final : public hooks::talk_actions {
@@ -180,7 +188,15 @@ private:
 
 } // namespace
 
-void add_story_events(hooks::species_handlers& handlers) {
+void add_common_handlers(hooks::species_handlers& handlers) {
+    using rule = void (*)(species_bytes&);
+    for (const auto& [name, takes] : {std::pair<const char*, rule>{"brood", brood_takes_stock},
+                                      {"cicisbeo", cicisbeo_takes_stock},
+                                      {"fel", fel_takes_stock}})
+        handlers.add_stock_rule(name, [takes](hooks::campaign_view&, hooks::variable_map& vars) {
+            species_bytes bytes(vars);
+            takes(bytes);
+        });
     handlers.add_story_event("first_cluster", [](hooks::campaign_view& view, int time) {
         if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
             campaign->first_cluster_events(time);
@@ -200,7 +216,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
-    context.provide<hooks::species_rules>(std::make_unique<original_species_rules>());
+    context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
     context.provide<hooks::world_events>(
         std::make_unique<original_world_events>(std::move(handlers)));
@@ -210,7 +226,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
                                              std::shared_ptr<hooks::species_handlers> handlers) {
     if (!handlers)
         handlers = std::make_shared<hooks::species_handlers>();
-    add_story_events(*handlers);
+    add_common_handlers(*handlers);
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);

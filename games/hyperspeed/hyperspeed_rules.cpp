@@ -3,6 +3,7 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/species.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/hooks/species_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/traits.h"
@@ -20,15 +21,23 @@ namespace {
 /// talk's tally is kept in it.
 class event_species_rules final : public hooks::species_rules_forward {
 public:
-    using species_rules_forward::species_rules_forward;
+    event_species_rules(std::unique_ptr<hooks::species_rules> next,
+                        std::shared_ptr<const hooks::species_handlers> handlers)
+        : species_rules_forward(std::move(next)), handlers_(std::move(handlers)) {}
 
-    void take_stock(hooks::campaign_view&, hooks::variable_map& vars) override {
-        hyperspeed_species_events(vars);
+    void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        for (const auto& s : view.data().species_list)
+            if (const auto* rule = handlers_->find_stock_rule(s.stock))
+                (*rule)(view, vars);
+        clear_events(vars);
     }
     void settle_tally(hooks::campaign_view&, hooks::variable_map& vars,
                       hooks::species_number species) override {
         hyperspeed_settle_tally(vars, species);
     }
+
+private:
+    std::shared_ptr<const hooks::species_handlers> handlers_;
 };
 
 /// In the third and fourth clusters a species may have been named as one to keep away from, by
@@ -123,7 +132,7 @@ bool spared_unmarked_outside_the_fourth(hooks::campaign_view& view, hooks::speci
 hooks::species_handlers shipped_species_handlers() {
     hooks::species_handlers handlers;
     add_aftermath_sheets(handlers);
-    common::add_story_events(handlers); // (the first two clusters are as in the first game)
+    common::add_common_handlers(handlers); // (the first two clusters are as in the first game)
     handlers.add_story_event("third_cluster", [](hooks::campaign_view& view, int) {
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
             third_cluster_events(*campaign);
@@ -132,6 +141,13 @@ hooks::species_handlers shipped_species_handlers() {
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
             fourth_cluster_events(*campaign);
     });
+    using rule = void (*)(hooks::variable_map&);
+    for (const auto& [name, takes] :
+         {std::pair<const char*, rule>{"event_brood", event_brood_takes_stock},
+          {"event_cicisbeo", event_cicisbeo_takes_stock},
+          {"event_fel", event_fel_takes_stock}})
+        handlers.add_stock_rule(
+            name, [takes](hooks::campaign_view&, hooks::variable_map& vars) { takes(vars); });
     handlers.add_spared_base("while_the_tenth_may_choose", spared_while_the_tenth_may_choose);
     handlers.add_spared_base("unmarked_outside_the_fourth", spared_unmarked_outside_the_fourth);
     return handlers;
@@ -139,10 +155,10 @@ hooks::species_handlers shipped_species_handlers() {
 
 void decorate_rules(ext::context& context,
                     std::shared_ptr<const hooks::species_handlers> handlers) {
-    context.decorate<hooks::species_rules>(
-        [](std::unique_ptr<hooks::species_rules> next) -> std::unique_ptr<hooks::species_rules> {
-            return std::make_unique<event_species_rules>(std::move(next));
-        });
+    context.decorate<hooks::species_rules>([handlers](std::unique_ptr<hooks::species_rules> next)
+                                               -> std::unique_ptr<hooks::species_rules> {
+        return std::make_unique<event_species_rules>(std::move(next), handlers);
+    });
     context.decorate<hooks::talk_actions>(
         [](std::unique_ptr<hooks::talk_actions> next) -> std::unique_ptr<hooks::talk_actions> {
             return std::make_unique<sought_species_talk>(std::move(next));

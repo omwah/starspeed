@@ -14,6 +14,8 @@ void load_module(hooks::mod_host& host) {
     const auto handlers = shipped_species_handlers();
     for (const auto& name : handlers.story_event_names())
         host.register_story_event(name, *handlers.find_story_event(name));
+    for (const auto& name : handlers.stock_rule_names())
+        host.register_stock_rule(name, *handlers.find_stock_rule(name));
     for (const auto& name : handlers.aftermath_names())
         host.register_aftermath(name, *handlers.find_aftermath(name));
     for (const auto& name : handlers.spared_base_names())

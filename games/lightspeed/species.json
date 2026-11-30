@@ -1,9 +1,9 @@
 {
   "species": [
-    {"number": 2, "name": "brood", "fight": "brood", "presentation": {"fleet_files": ["brood13d", "brood13d", "brood23d", "brood23d"]}, "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "alliance_end", "starting_record": {"1": 15}},
-    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}, "presentation": {"translator_shows_standing": true}, "talk_insert": "touched_species", "starting_record": {"1": 18}},
+    {"number": 2, "name": "brood", "fight": "brood", "presentation": {"fleet_files": ["brood13d", "brood13d", "brood23d", "brood23d"]}, "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "talk_insert": "alliance_end", "starting_record": {"1": 15}, "stock": "brood"},
+    {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}, "presentation": {"translator_shows_standing": true}, "talk_insert": "touched_species", "starting_record": {"1": 18}, "stock": "cicisbeo"},
     {"number": 4, "name": "didin", "fight": "didin", "stats": "didin", "starting_record": {"1": 0}},
-    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}}, "contact_count": "by_score", "starting_record": {"1": 12}},
+    {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}}, "contact_count": "by_score", "starting_record": {"1": 12}, "stock": "fel"},
     {"number": 6, "name": "lutin", "fight": "lutin", "stats": "lutin", "attacks": {"1": {"what": "chance", "chance": {"mask": 3, "accept": [0]}}}, "starting_record": {"1": 0}},
     {"number": 7, "name": "stentor", "fight": "stentor", "stats": "stentor", "starting_record": {"1": 0}},
     {"number": 8, "name": "acari", "fight": "acari", "stats": "acari", "attacks": {"2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}, "starting_record": {"1": 4}},

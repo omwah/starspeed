@@ -139,14 +139,22 @@ void settle_talk_tally(species_bytes& b, int species) {
     }
 }
 
-void settle_first_cluster(species_bytes& b, int last_species) {
+void brood_takes_stock(species_bytes& b) {
     brood_stage(b);
     brood_standing(b);
+}
+
+void cicisbeo_takes_stock(species_bytes& b) {
     cicis_stage(b);
     cicis_standing(b);
+}
+
+void fel_takes_stock(species_bytes& b) {
     fel_stage(b);
     fel_standing(b);
-    // The counters start again.
+}
+
+void clear_tallies(species_bytes& b, int last_species) {
     for (int species = 2; species <= last_species; ++species)
         for (unsigned i = 0; i < 23; ++i)
             b.set(tally_field(species, i), 0);

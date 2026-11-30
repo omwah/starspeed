@@ -94,6 +94,9 @@ A fight asks these of a species:
 `starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
 the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
 
+`stock` names what a species makes of what the ship has done to it when the species take stock, in the order of their
+numbers: `brood`, `cicisbeo`, `fel` and, in Hyperspeed, `event_brood`, `event_cicisbeo` and `event_fel`.
+
 `aftermath` names what a fight won against the species does to the species' records (Hyperspeed's sheets go by the
 species' short names; `aftermath` of another species' entry gives it that species' sheet), and `spared_base` names when
 its beaten base keeps its system (`while_the_tenth_may_choose`, `unmarked_outside_the_fourth`). Only Hyperspeed has

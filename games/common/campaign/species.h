@@ -44,9 +44,13 @@ inline unsigned species_record(int species, unsigned offset = 0) { return record
 /// `counts_kill` is false (the Balathide's fights are not counted so).
 void count_fight(species_bytes& bytes, int species, int level, bool counts_kill = true);
 
-/// The first cluster's species take stock (what the ship has done to them since last time sets their
-/// standing and the stage their conversations are at), and the counters start again.
-void settle_first_cluster(species_bytes& bytes, int last_species);
+/// What the first three species make of what the ship has done to them in the first cluster (the
+/// stage their conversations are at, and their standing).
+void brood_takes_stock(species_bytes& bytes);
+void cicisbeo_takes_stock(species_bytes& bytes);
+void fel_takes_stock(species_bytes& bytes);
+/// Every species' counters of what the ship has done start again.
+void clear_tallies(species_bytes& bytes, int last_species);
 
 // What a talk of the second cluster leaves in its species' tally goes into the species' record when the talk is over:
 // the last sixteen counts are added to the record's last sixteen fields, and the tally (those and the first
