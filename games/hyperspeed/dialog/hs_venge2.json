@@ -7323,6 +7323,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -7453,6 +7458,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -7583,6 +7593,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -7713,6 +7728,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -7841,6 +7861,11 @@
      "var": "species.17.standing",
      "op": ">=",
      "value": 2
+    },
+    {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
     },
     {
      "var": "row.15.14",
@@ -12946,6 +12971,10 @@
     {
      "var": "species.17.standing",
      "set": 10
+    },
+    {
+     "var": "species.17.treaty",
+     "set": 0
     }
    ]
   },
@@ -15136,6 +15165,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -15255,6 +15289,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -15374,6 +15413,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -15501,6 +15545,11 @@
      "value": 2
     },
     {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
+    },
+    {
      "var": "row.15.14",
      "op": ">=",
      "value": 1
@@ -15626,6 +15675,11 @@
      "var": "species.17.standing",
      "op": ">=",
      "value": 2
+    },
+    {
+     "var": "species.17.standing",
+     "op": "<",
+     "value": 128
     },
     {
      "var": "row.15.14",

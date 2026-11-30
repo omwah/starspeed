@@ -257,7 +257,7 @@
      "set": 1
     },
     {
-     "var": "species.23.standing",
+     "var": "system.0.taken",
      "set": 1
     }
    ],
@@ -311,36 +311,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -352,12 +352,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -369,20 +369,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -394,28 +394,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -447,36 +447,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -488,12 +488,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -505,20 +505,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -530,28 +530,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -583,36 +583,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -624,12 +624,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -641,20 +641,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -666,28 +666,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -719,36 +719,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -760,12 +760,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -777,20 +777,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -802,28 +802,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -855,36 +855,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -896,12 +896,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -913,20 +913,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -938,28 +938,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -991,36 +991,36 @@
        "set": 1
       },
       {
-       "var": "species.24.f14",
+       "var": "system.1.visited",
        "set": 1
       },
       {
-       "var": "species.26.f0c",
+       "var": "system.2.visited",
        "set": 1
       },
       {
-       "var": "species.28.fights_2",
+       "var": "system.3.visited",
        "set": 1
       },
       {
-       "var": "species.29.order_result",
+       "var": "system.4.visited",
        "set": 1
       },
       {
-       "var": "species.23.f11",
-       "copy": "emptied_mark.2"
+       "var": "system.1.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.25.f09",
-       "copy": "emptied_mark.2"
+       "var": "system.2.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.27.standing",
-       "copy": "emptied_mark.2"
+       "var": "system.3.color",
+       "copy": "species_color.2"
       },
       {
-       "var": "species.28.f16",
-       "copy": "emptied_mark.2"
+       "var": "system.4.color",
+       "copy": "species_color.2"
       }
      ]
     },
@@ -1032,12 +1032,12 @@
        "set": 1
       },
       {
-       "var": "row.0.17",
+       "var": "system.5.visited",
        "set": 1
       },
       {
-       "var": "species.30.f0e",
-       "copy": "emptied_mark.3"
+       "var": "system.5.color",
+       "copy": "species_color.3"
       }
      ]
     },
@@ -1049,20 +1049,20 @@
        "set": 1
       },
       {
-       "var": "row.5.2",
+       "var": "system.7.visited",
        "set": 1
       },
       {
-       "var": "row.7.6",
+       "var": "system.8.visited",
        "set": 1
       },
       {
-       "var": "row.3.16",
-       "copy": "emptied_mark.5"
+       "var": "system.7.color",
+       "copy": "species_color.5"
       },
       {
-       "var": "row.5.20",
-       "copy": "emptied_mark.5"
+       "var": "system.8.color",
+       "copy": "species_color.5"
       }
      ]
     },
@@ -1074,28 +1074,28 @@
        "set": 1
       },
       {
-       "var": "row.9.10",
+       "var": "system.9.visited",
        "set": 1
       },
       {
-       "var": "row.11.14",
+       "var": "system.10.visited",
        "set": 1
       },
       {
-       "var": "row.13.18",
+       "var": "system.11.visited",
        "set": 1
       },
       {
-       "var": "row.8.1",
-       "copy": "emptied_mark.6"
+       "var": "system.9.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.10.5",
-       "copy": "emptied_mark.6"
+       "var": "system.10.color",
+       "copy": "species_color.6"
       },
       {
-       "var": "row.12.9",
-       "copy": "emptied_mark.6"
+       "var": "system.11.color",
+       "copy": "species_color.6"
       }
      ]
     },
@@ -1125,5 +1125,11 @@
     }
    ]
   }
+ ],
+ "world_inputs": [
+  "species_color.2",
+  "species_color.3",
+  "species_color.5",
+  "species_color.6"
  ]
 }

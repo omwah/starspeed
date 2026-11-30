@@ -528,11 +528,14 @@ void campaign::load_ship_assets(const content::game_content& content) {
     for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
         if (const auto* table = blob(("trade." + name).c_str()); table && !table->empty())
             trade_tables_[name].assign((*table)[0].begin(), (*table)[0].end());
-    for (const std::string species : {"acari", "zeveult"})
-        if (const auto* name = blob(("world.abandoned_name." + species).c_str()); name && !name->empty()) {
+    for (const auto& [key, table] : {std::pair{"acari", "world.abandoned_name.acari"},
+                                     std::pair{"zeveult", "world.abandoned_name.zeveult"},
+                                     std::pair{"trajan", "world.abandoned_name.trajan"},
+                                     std::pair{"collectors", "world.system_name.collectors"}})
+        if (const auto* name = blob(table); name && !name->empty()) {
             const auto parts = split_strings((*name)[0]);
             if (!parts.empty())
-                abandoned_names_[species] = parts[0];
+                talk_names_[key] = parts[0];
         }
     if (const auto* name = blob("world.founded_name"); name && !name->empty()) {
         const auto parts = split_strings((*name)[0]);

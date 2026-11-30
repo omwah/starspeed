@@ -512,7 +512,8 @@ private:
     std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
     bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
     emptied_system emptied_;           ///< what a system a species gives up is left as
-    std::map<std::string, std::string> abandoned_names_; ///< by species: the name a talk gives the system it empties
+    std::map<std::string, std::string>
+        talk_names_; ///< by key: the names talks give systems they empty or hand over
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
     std::function<std::unique_ptr<ui::screen>()> title_;

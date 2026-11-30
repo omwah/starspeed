@@ -2041,6 +2041,33 @@ TEST(lightspeed_slice, the_dacians_conversation_signs_their_treaty_where_the_ori
     EXPECT_TRUE(signs);
 }
 
+TEST(lightspeed_slice, what_a_talk_writes_of_a_system_is_carried_to_the_cluster) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_talk_systems_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tap("key:return");
+    into_chart(session, *game.value());
+    auto& world = game.value()->world();
+    const auto player = *world.view<games::player_tag>().begin();
+    const auto system = games::systems_in_file_order(world).at(3);
+    world.get<games::star_system_info>(system).trailer[1] = 0;
+    // Written as a talk writes it, and carried out as the talk opens.
+    world.get_or_emplace<games::variables>(player).values["system.3.visited"] = 1;
+    auto talk = game.value()->meet(2, 1);
+    ASSERT_NE(talk, nullptr);
+    EXPECT_EQ(world.get<games::star_system_info>(system).trailer[1], 1);
+    EXPECT_FALSE(world.get<games::variables>(player).values.contains("system.3.visited"));
+}
+
 TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_system) {
     auto c = games::dialog::parse_conversation(
         nlohmann::json::parse(games::dialogs::shipped("dignee2"), nullptr, false));
@@ -2055,7 +2082,7 @@ TEST(lightspeed_slice, the_dignee_sign_their_treaty_in_the_offer_made_at_their_s
     for (const auto& e : offer->choices[0].effects)
         signs = signs || (e.variable == "species.13.treaty" && e.value == 1);
     EXPECT_TRUE(signs);
-    EXPECT_EQ(c->world_inputs, std::vector<std::string>{"system.row"});
+    EXPECT_EQ(c->world_inputs, (std::vector<std::string>{"system.row", "species_color.0"}));
 }
 
 TEST(lightspeed_slice, a_journey_can_meet_a_ship_that_attacks_or_one_the_player_may_attack) {

@@ -568,7 +568,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -1
       }
      ]
     },
@@ -577,7 +577,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -1
       }
      ]
     },
@@ -586,7 +586,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -1
       }
      ]
     },
@@ -769,7 +769,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -1
       }
      ]
     },
@@ -778,7 +778,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -1
       }
      ]
     },
@@ -881,7 +881,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -2
       }
      ]
     },
@@ -890,7 +890,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -2
       }
      ]
     },
@@ -899,7 +899,7 @@
      "effects": [
       {
        "var": "species.26.standing",
-       "add": 0
+       "add": -2
       }
      ]
     },
@@ -931,15 +931,15 @@
      "set": 26
     },
     {
-     "var": "hs_system.0.f03",
+     "var": "hs_system.0.color",
+     "copy": "hs_species_color.26"
+    },
+    {
+     "var": "hs_system.0.taken",
      "set": 0
     },
     {
-     "var": "hs_system.0.contact",
-     "set": 0
-    },
-    {
-     "var": "hs_system.0.f27",
+     "var": "hs_system.0.kind",
      "set": 1
     },
     {
@@ -951,7 +951,10 @@
      "add": 2
     }
    ],
-   "remember": true
+   "remember": true,
+   "actions": [
+    "rename_system:0:collectors"
+   ]
   },
   "s20": {
    "node": 19,
@@ -962,17 +965,7 @@
      "target": "s19"
     },
     {
-     "target": "s94",
-     "effects": [
-      {
-       "var": "collect_talk.a",
-       "set": 1
-      },
-      {
-       "var": "species.26.standing",
-       "add": 1
-      }
-     ]
+     "target": "s20_for_s94"
     },
     {
      "target": "s97"
@@ -2207,6 +2200,40 @@
     }
    ],
    "remember": true
+  },
+  "s20_for_s94": {
+   "switch": [
+    {
+     "when": [
+      {
+       "var": "collect_talk.a",
+       "op": "==",
+       "value": 0
+      }
+     ],
+     "target": "s20_first_s94"
+    },
+    {
+     "target": "s94"
+    }
+   ]
+  },
+  "s20_first_s94": {
+   "on_enter": [
+    {
+     "var": "species.26.standing",
+     "add": 1
+    },
+    {
+     "var": "collect_talk.a",
+     "set": 1
+    }
+   ],
+   "switch": [
+    {
+     "target": "s94"
+    }
+   ]
   }
  },
  "init": [
@@ -2256,5 +2283,8 @@
     "settle:24"
    ]
   }
+ ],
+ "world_inputs": [
+  "hs_species_color.26"
  ]
 }

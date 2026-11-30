@@ -557,6 +557,10 @@
     {
      "var": "venge_talk.a",
      "set": 0
+    },
+    {
+     "var": "species.15.treaty",
+     "set": 0
     }
    ],
    "remember": true
@@ -662,7 +666,7 @@
        "add": 250
       },
       {
-       "var": "hs_system.31.f17",
+       "var": "venge_talk.a",
        "set": 1
       },
       {

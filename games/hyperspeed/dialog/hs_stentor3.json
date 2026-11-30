@@ -306,7 +306,7 @@
      "set": 1
     },
     {
-     "var": "hs_system.0.contact",
+     "var": "hs_system.0.taken",
      "set": 1
     }
    ],
@@ -973,5 +973,6 @@
     "settle:5"
    ]
   }
- ]
+ ],
+ "world_inputs": []
 }

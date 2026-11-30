@@ -553,6 +553,14 @@
     {
      "var": "tune.shared",
      "set": 1
+    },
+    {
+     "var": "species.15.treaty",
+     "set": 0
+    },
+    {
+     "var": "hs_system.31.f17",
+     "set": 0
     }
    ],
    "remember": true

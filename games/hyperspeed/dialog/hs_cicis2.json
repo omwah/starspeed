@@ -2232,7 +2232,8 @@
     {
      "target": "s14_node"
     }
-   ]
+   ],
+   "remember": true
   },
   "s15": {
    "node": 14,
@@ -9228,8 +9229,7 @@
     {
      "target": "s14"
     }
-   ],
-   "remember": true
+   ]
   },
   "s14_h": {
    "on_enter": [

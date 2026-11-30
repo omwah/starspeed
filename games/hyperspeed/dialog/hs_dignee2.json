@@ -1538,6 +1538,18 @@
     {
      "var": "tune.hs_shared",
      "set": 1
+    },
+    {
+     "var": "hs_system.47.color",
+     "copy": "hs_species_color.0"
+    },
+    {
+     "var": "hs_system.47.visited",
+     "set": 1
+    },
+    {
+     "var": "hs_system.47.surveyed",
+     "set": 1
     }
    ]
   },
@@ -1581,6 +1593,18 @@
    "on_enter": [
     {
      "var": "tune.hs_shared",
+     "set": 1
+    },
+    {
+     "var": "hs_system.47.color",
+     "copy": "hs_species_color.0"
+    },
+    {
+     "var": "hs_system.47.visited",
+     "set": 1
+    },
+    {
+     "var": "hs_system.47.surveyed",
      "set": 1
     }
    ]
@@ -3850,10 +3874,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -3883,10 +3903,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -3922,10 +3938,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -3959,10 +3971,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -3998,10 +4006,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4036,10 +4040,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -4065,10 +4065,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -4093,10 +4089,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4136,10 +4128,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4177,10 +4165,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4223,10 +4207,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4270,10 +4250,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4316,10 +4292,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4356,10 +4328,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4398,10 +4366,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4446,10 +4410,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4497,10 +4457,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4547,10 +4503,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4599,10 +4551,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4645,10 +4593,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4687,10 +4631,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -4725,10 +4665,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4769,10 +4705,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4811,10 +4743,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4855,10 +4783,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -4892,10 +4816,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4922,10 +4842,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -4955,10 +4871,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -4994,10 +4906,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5032,10 +4940,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5069,10 +4973,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -5108,10 +5008,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -5137,10 +5033,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     }
@@ -5165,10 +5057,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -5208,10 +5096,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5249,10 +5133,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -5295,10 +5175,6 @@
     }
    ],
    "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
     {
      "var": "species.13.contacts",
      "add": 1
@@ -5342,10 +5218,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5388,10 +5260,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5429,10 +5297,6 @@
    ],
    "effects": [
     {
-     "var": "hs_emptied_mark.0",
-     "set": 14
-    },
-    {
      "var": "species.13.contacts",
      "add": 1
     },
@@ -5445,22 +5309,23 @@
      "set": 0
     }
    ]
+  },
+  {
+   "actions": [
+    "clamp_standings"
+   ]
   }
  ],
  "on_end": [
   {
-   "effects": [
-    {
-     "var": "hs_emptied_mark.0",
-     "set": 0
-    }
-   ]
-  },
-  {
    "when": [],
    "actions": [
     "settle:11"
-   ]
+   ],
+   "effects": []
   }
+ ],
+ "world_inputs": [
+  "hs_species_color.0"
  ]
 }

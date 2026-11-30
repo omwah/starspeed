@@ -415,27 +415,26 @@
      "set": 0
     },
     {
-     "var": "hs_system.21.f03",
-     "set": 0
+     "var": "hs_system.21.color",
+     "copy": "hs_species_color.0"
     },
     {
-     "var": "hs_system.21.contact",
+     "var": "hs_system.21.taken",
      "set": 1
     },
     {
-     "var": "hs_system.21.f27",
+     "var": "hs_system.21.kind",
      "set": 255
     },
     {
      "var": "hs_has_trajans",
      "set": 1
-    },
-    {
-     "var": "hs_system.21.f03",
-     "set": 14
     }
    ],
-   "remember": true
+   "remember": true,
+   "actions": [
+    "rename_system:21:trajan"
+   ]
   },
   "s10": {
    "node": 9,
@@ -550,7 +549,8 @@
   }
  },
  "world_inputs": [
-  "system.visit_mark"
+  "system.visit_mark",
+  "hs_species_color.0"
  ],
  "init": [
   {

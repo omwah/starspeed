@@ -1,12 +1,12 @@
 #pragma once
 // The changes to the world that a conversation makes (the actions `event:N` of its graph).
+#include "core/rng.h"
 #include "games/common/world/components.h"
 
-#include "core/rng.h"
-
-#include <entt/entt.hpp>
 #include <array>
 #include <cstdint>
+#include <entt/entt.hpp>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -52,5 +52,18 @@ struct ship_place {
     std::array<std::int16_t, 3> at{}; ///< where the ship is
 };
 ship_place random_ship_place(const std::vector<std::array<std::int16_t, 3>>& places, core::rng& rng);
+
+/// Carries out what a conversation has written about the cluster's systems and takes those
+/// variables away. Each is `system.<n>.<field>` (`hs_system.` in the second game's graphs), `n`
+/// counting the systems in file order, and the field `species`, `color` (of its dot on the chart),
+/// `visited`, `surveyed`, `taken` or `kind`. Other names, and systems the cluster does not have,
+/// are left alone.
+void apply_system_changes(entt::registry& world, std::map<std::string, std::int64_t>& vars);
+
+/// The action `rename_system:<n>:<key>` of a conversation: the n-th system in file order takes the
+/// name held for the key. False when the action is not that one; a system or a name that is not
+/// there changes nothing.
+bool rename_system(entt::registry& world, std::string_view action,
+                   const std::map<std::string, std::string>& names);
 
 } // namespace starspeed::games::common

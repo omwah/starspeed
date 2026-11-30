@@ -891,6 +891,16 @@
     {
      "target": "s14"
     }
+   ],
+   "on_enter": [
+    {
+     "var": "species.22.scout_asked",
+     "set": 0
+    },
+    {
+     "var": "species.22.f0f",
+     "set": 0
+    }
    ]
   },
   "s15_c0": {

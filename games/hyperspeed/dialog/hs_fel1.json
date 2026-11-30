@@ -340,15 +340,15 @@
    ],
    "on_enter": [
     {
-     "var": "hs_system.18.f03",
-     "set": 0
+     "var": "hs_system.18.color",
+     "copy": "hs_species_color.0"
     },
     {
-     "var": "hs_system.18.f23",
+     "var": "hs_system.18.visited",
      "set": 1
     },
     {
-     "var": "hs_system.18.f24",
+     "var": "hs_system.18.surveyed",
      "set": 1
     }
    ],
@@ -1040,5 +1040,8 @@
    "add": -1,
    "div": 6
   }
- }
+ },
+ "world_inputs": [
+  "hs_species_color.0"
+ ]
 }

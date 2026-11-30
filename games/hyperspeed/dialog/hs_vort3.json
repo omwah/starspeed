@@ -376,6 +376,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "escape_cost",
+     "add": 6
     }
    ],
    "remember": true

@@ -769,6 +769,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "species.5.treaty",
+     "set": 1
     }
    ],
    "remember": true
@@ -813,6 +817,10 @@
     {
      "var": "tune.hs_shared",
      "set": 2
+    },
+    {
+     "var": "species.5.standing",
+     "add": 6
     }
    ],
    "remember": true
@@ -6812,6 +6820,9 @@
      "var": "species.5.standing",
      "add": -1
     }
+   ],
+   "actions": [
+    "clamp_standings"
    ]
   },
   {

@@ -12,6 +12,13 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
     constexpr std::string_view prefix = "systems.free.";
     int drawn = -1;
     for (const auto& name : conversation.world_inputs) {
+        if (const auto at = name.find("species_color.");
+            at == 0 || (at == 3 && name.starts_with("hs_"))) {
+            // The colour of a species' systems on the chart, for a talk that hands one over.
+            const auto species = static_cast<std::size_t>(std::atoi(name.c_str() + at + 14));
+            vars[name] = species < species_symbols_.size() ? species_symbols_[species] : 0;
+            continue;
+        }
         if (name == "ship.away") {
             // Whether the ship is anywhere but the home base (the first system of the cluster): the
             // original compares the system it is at with the base's.
@@ -241,6 +248,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto sync = [this, mirror, player](bool after) {
+        if (after)
+            apply_system_changes(world_, world_.get<variables>(player).values);
         if (!profile_.event_driven_species)
             return;
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player,
@@ -324,7 +333,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             }
             if (action.starts_with("abandon_system:")) {
                 emptied_system left = emptied_;
-                if (const auto name = abandoned_names_.find(action.substr(15)); name != abandoned_names_.end())
+                if (const auto name = talk_names_.find(action.substr(15));
+                    name != talk_names_.end())
                     left.name = name->second;
                 for (const auto p : world_.view<player_tag, location>()) {
                     const auto at = world_.get<location>(p).system;
@@ -333,6 +343,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
                 }
                 return nullptr;
             }
+            if (rename_system(world_, action, talk_names_))
+                return nullptr;
             if (action.starts_with("event:")) {
                 apply_event(action.substr(6));
                 return nullptr;
@@ -341,6 +353,12 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
                 // A state that draws afresh each time it is entered (the original's routine draws again when it comes back to it).
                 const std::string name = action.substr(5);
                 vars[name] = static_cast<std::int64_t>(rng_.next15()) % std::max(1, std::atoi(name.c_str() + 5));
+                return nullptr;
+            }
+            if (action == "clamp_standings") { // (a talk that has just moved a standing holds them
+                                               // all within bounds)
+                species_bytes bytes(vars);
+                clamp_standings(bytes, data().last_species());
                 return nullptr;
             }
             if (action == "pick_scout_target") {

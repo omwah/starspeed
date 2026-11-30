@@ -1496,6 +1496,18 @@
     {
      "var": "tune.shared",
      "set": 1
+    },
+    {
+     "var": "system.47.color",
+     "copy": "species_color.0"
+    },
+    {
+     "var": "system.47.visited",
+     "set": 1
+    },
+    {
+     "var": "system.47.surveyed",
+     "set": 1
     }
    ]
   },
@@ -1539,6 +1551,18 @@
    "on_enter": [
     {
      "var": "tune.shared",
+     "set": 1
+    },
+    {
+     "var": "system.47.color",
+     "copy": "species_color.0"
+    },
+    {
+     "var": "system.47.visited",
+     "set": 1
+    },
+    {
+     "var": "system.47.surveyed",
      "set": 1
     }
    ]
@@ -5229,10 +5253,16 @@
      "set": 0
     }
    ]
+  },
+  {
+   "actions": [
+    "clamp_standings"
+   ]
   }
  ],
  "world_inputs": [
-  "system.row"
+  "system.row",
+  "species_color.0"
  ],
  "on_end": [
   {

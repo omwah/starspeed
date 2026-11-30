@@ -20,9 +20,13 @@
     {
      "var": "species.25.standing",
      "op": ">=",
-     "value": 14
+     "value": 129
     }
    ],
+   "state": "s1"
+  },
+  {
+   "when": [],
    "state": "s2"
   }
  ],
@@ -1028,36 +1032,10 @@
  },
  "init": [
   {
-   "when": [
-    {
-     "var": "species.25.standing",
-     "op": "<",
-     "value": 14
-    }
-   ],
    "effects": [
     {
      "var": "species.25.standing",
      "add": -1
-    }
-   ]
-  },
-  {
-   "when": [
-    {
-     "var": "species.25.standing",
-     "op": ">=",
-     "value": 14
-    }
-   ],
-   "effects": [
-    {
-     "var": "species.25.standing",
-     "set": 13
-    },
-    {
-     "var": "tune.hs_shared",
-     "set": 1
     }
    ]
   },

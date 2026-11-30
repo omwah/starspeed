@@ -2164,6 +2164,12 @@
       "event:0"
      ]
     }
+   ],
+   "on_enter": [
+    {
+     "var": "balath_talk.told",
+     "set": 1
+    }
    ]
   },
   "s97": {
@@ -2195,9 +2201,52 @@
      "set": 0
     }
    ]
+  },
+  {
+   "effects": [
+    {
+     "var": "balath_talk.told",
+     "set": 0
+    }
+   ]
   }
  ],
  "on_end": [
+  {
+   "when": [
+    {
+     "var": "balath_talk.told",
+     "op": ">=",
+     "value": 1
+    }
+   ],
+   "effects": [
+    {
+     "var": "species.11.f0f",
+     "add": 1
+    }
+   ]
+  },
+  {
+   "when": [
+    {
+     "var": "balath_talk.told",
+     "op": ">=",
+     "value": 1
+    },
+    {
+     "var": "species.11.f0f",
+     "op": ">=",
+     "value": 5
+    }
+   ],
+   "effects": [
+    {
+     "var": "species.11.f0f",
+     "set": 0
+    }
+   ]
+  },
   {
    "when": [],
    "actions": [

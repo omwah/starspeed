@@ -1761,6 +1761,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "species.8.standing",
+     "add": -3
     }
    ]
   },
@@ -1805,6 +1809,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "species.8.standing",
+     "add": -3
     }
    ]
   },
@@ -2178,6 +2186,10 @@
    "on_enter": [
     {
      "var": "tune.hs_shared",
+     "set": 1
+    },
+    {
+     "var": "species.8.treaty",
      "set": 1
     }
    ],

@@ -852,6 +852,10 @@
     {
      "var": "tune.hs_shared",
      "set": 0
+    },
+    {
+     "var": "species.2.treaty",
+     "set": 1
     }
    ],
    "remember": true

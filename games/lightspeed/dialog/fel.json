@@ -245,16 +245,16 @@
    "remember": true,
    "on_enter": [
     {
-     "var": "row.29.1",
+     "var": "system.18.surveyed",
      "set": 1
     },
     {
-     "var": "row.29.0",
+     "var": "system.18.visited",
      "set": 1
     },
     {
-     "var": "row.27.14",
-     "copy": "emptied_mark.0"
+     "var": "system.18.color",
+     "copy": "species_color.0"
     }
    ],
    "choices": [
@@ -677,5 +677,8 @@
     }
    ]
   }
- }
+ },
+ "world_inputs": [
+  "species_color.0"
+ ]
 }
