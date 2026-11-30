@@ -767,6 +767,7 @@ void world::shot_step(int index) {
 }
 
 void world::think_all() {
+    clear_lights();
     for (int i = 0; i < count; ++i) {
         auto& o = objects[static_cast<std::size_t>(i)];
         // (Every eighth beat the player's own craft see how far they have gone.)

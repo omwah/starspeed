@@ -450,6 +450,7 @@ void combat_screen::frame() {
     }
 
     if (pod_phase_ >= 0) {
+        world_.clear_lights(); // (nothing thinks in the pod's frames)
         pod_frame();
     } else {
     world_.shield_front = ship_.shield_front();

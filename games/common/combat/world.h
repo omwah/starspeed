@@ -261,8 +261,6 @@ public:
         advance_spin();
         held = std::any_of(beams.begin(), beams.end(),
                            [this](const auto& beam) { return beam.second == viewpoint; });
-        beams.clear();
-        ray.reset();
         fired_now = false;
         if (alarm_frames != 0)
             --alarm_frames;
@@ -356,12 +354,18 @@ public:
     /// player is.
     void retarget_nearest(int index, std::int16_t gap);
 
-    /// Beams drawn this frame, as (from, to) object indices; `end_frame` clears them.
+    /// Beams drawn this frame, as (from, to) object indices. They and the ray stay, to be drawn, until the next
+    /// frame's thinking (or `clear_lights`).
     std::vector<std::pair<int, int>> beams;
     /// A ray from a part of the enemy's on what is being flown in the frame just thought: the
     /// part it comes from, or `ray_struck` when it did its harm (the view flares).
     static constexpr int ray_struck = -1;
     std::optional<int> ray;
+    /// Puts out the frame's beams and ray.
+    void clear_lights() {
+        beams.clear();
+        ray.reset();
+    }
 
     /// The countdown of a species that makes demands: from level 2 the ship at index 2 counts a
     /// number of frames down, and each time it runs out asks for one component more than before.

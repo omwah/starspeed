@@ -622,6 +622,33 @@ void early_page_down(const char* marker, bool hyperspeed) {
     EXPECT_GT(scrolled, 0) << "no speech was long enough to scroll";
 }
 
+/// The beams and rays of a frame are still there once its tick is over, to be drawn.
+void lights_are_left_to_draw(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_lights_") + (hyperspeed ? "2" : "1"));
+    fs::remove_all(saves);
+    started game;
+    ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 7));
+    game.session->screens().push(game.engine->make_plain_title_screen());
+    auto pushed = game.engine->make_combat(4, 2); // (a species whose ships fire beams)
+    auto* fight = dynamic_cast<games::screens::combat_screen*>(pushed.get());
+    ASSERT_NE(fight, nullptr);
+    game.session->screens().push(std::move(pushed));
+    int lit = 0;
+    for (int t = 0; t < 6000 && game.session->screens().top() == fight; ++t) {
+        game.session->tick();
+        game.session->draw();
+        lit += !fight->world().beams.empty() || fight->world().ray.has_value();
+    }
+    EXPECT_GT(lit, 0);
+}
+
 /// The engine room clicked at random on its fittings and spares, with a row of spares empty to begin with, drawn
 /// after every tick and never: the same spares are fitted.
 void fitted_without_drawing(const char* marker, bool hyperspeed) {
@@ -683,6 +710,8 @@ TEST(walks, talks_of_the_first_game_go_the_same_hardly_drawn) { talked_hardly_dr
 TEST(walks, talks_of_the_second_game_go_the_same_hardly_drawn) { talked_hardly_drawn("HYPER.EXE", true); }
 TEST(walks, page_down_before_the_first_games_words_are_up_scrolls_nothing) { early_page_down("lightspd.exe", false); }
 TEST(walks, page_down_before_the_second_games_words_are_up_scrolls_nothing) { early_page_down("HYPER.EXE", true); }
+TEST(walks, the_first_games_fights_leave_their_beams_to_be_drawn) { lights_are_left_to_draw("lightspd.exe", false); }
+TEST(walks, the_second_games_fights_leave_their_beams_to_be_drawn) { lights_are_left_to_draw("HYPER.EXE", true); }
 TEST(walks, the_first_games_engine_room_fits_the_same_undrawn) { fitted_without_drawing("lightspd.exe", false); }
 TEST(walks, the_second_games_engine_room_fits_the_same_undrawn) { fitted_without_drawing("HYPER.EXE", true); }
 TEST(walks, a_fight_of_the_first_game_goes_the_same_however_often_it_is_drawn) {
