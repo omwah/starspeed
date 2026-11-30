@@ -325,7 +325,8 @@ private:
     std::unique_ptr<ui::screen> pause_page(hooks::port_pages::pause_answer answer, bool practice,
                                            bool no_save);
     std::unique_ptr<ui::screen> settings_page();
-    /// The program's own title, which a game left goes back to where no pages give another: its first screen.
+    /// The program's own title, which a game left goes back to where no pages give another: its
+    /// first screen.
     std::unique_ptr<ui::screen> original_title() { return make_title_screen(); }
     /// The program's own lines below a menu: on a first menu that has the port's lines, the
     /// settings and the way out.

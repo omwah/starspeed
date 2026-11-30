@@ -87,13 +87,16 @@ fs::path default_save_dir() {
 int usage() {
     std::fprintf(
         stderr,
-        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]\n"
-        "                 [--fight SPECIES[:LEVEL]]   (a practice fight against species 2..18, or 2..30 in Hyperspeed)\n"
+        "usage: starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] "
+        "[--settings <file>]\n"
+        "                 [--fight SPECIES[:LEVEL]]   (a practice fight against a species of the "
+        "game, by number: from 2)\n"
         "                 [--approach]             (with --fight: start before anyone has fired)\n"
         "                 [--flight-controls NAME] (the control layer of the fights)\n"
         "                 [--import-sav FILE]      (start from a saved game of the original)\n"
         "                 [--ending]               (show the end of the game)\n"
-        "                 [--no-intro | --intro]   (the logos at the start; not shown in a headless run unless asked)\n"
+        "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
+        "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
