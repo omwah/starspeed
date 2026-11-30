@@ -4795,6 +4795,10 @@
    ],
    "on_enter": [
     {
+     "var": "hs_has_trade_permit",
+     "set": 1
+    },
+    {
      "var": "tune.hs_shared",
      "set": 0
     }
