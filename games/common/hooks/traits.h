@@ -27,8 +27,12 @@ struct rating_weights {
 
 /// How a species is shown; the rules never read this.
 struct presentation_traits {
-    std::string files;
-    std::vector<int> cloak_colours;
+    /// Its fleet's files by level (the last serves the levels past it; none: the file named for the
+    /// species' short name serves them all). The ships' models and their colours go by this name.
+    std::vector<std::string> fleet_files;
+    std::string models_file;   ///< another file the ships' models come from (the colours stay the
+                               ///< fleet's own)
+    std::string cloak_palette; ///< the colours of its fading ships
     std::string viewer;
     bool centred_translator = false;
     std::optional<int> talk_tune;

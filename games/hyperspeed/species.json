@@ -1,6 +1,6 @@
 {
   "species": [
-    {"number": 2, "name": "brood", "fight": "brood", "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}, "4": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
+    {"number": 2, "name": "brood", "fight": "brood", "presentation": {"fleet_files": ["brood13d", "brood13d", "brood23d", "brood23d"]}, "attacks": {"1": {"what": "standing", "test": "above", "value": 12, "chance": {"mask": 1, "accept": [1]}}, "2": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}, "4": {"what": "standing", "test": "at_least", "value": 13, "chance": {"mask": 1, "accept": [1]}}}},
     {"number": 3, "name": "cicisbeo", "fight": "second_species", "stats": "second_species", "attacks": {"1": {"what": "standing", "test": "at_least", "value": 19}, "2": {"what": "standing", "test": "at_least", "value": 19}}},
     {"number": 4, "name": "didin", "fight": "didin", "stats": "didin"},
     {"number": 5, "name": "fel", "fight": "fel", "stats": "fel", "attacks": {"1": {"what": "never"}, "4": {"what": "never"}}},
@@ -27,7 +27,7 @@
     {"number": 26, "name": "collector", "fight": "collector", "stats": "collector"},
     {"number": 27, "name": "moonchi", "fight": "moonchi", "stats": "moonchi", "attacks": {"4": {"what": "never"}}},
     {"number": 28, "name": "rill", "fight": "rill", "stats": "rill", "attacks": {"4": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}},
-    {"number": 29, "name": "zeveult", "fight": "zeveult", "stats": "zeveult", "fading_ships_hold_target": true, "attacks": {"4": {"what": "standing", "test": "above", "value": 18}}},
-    {"number": 30, "name": "archzeveult", "fight": "archzeveult", "stats": "archzeveult", "never_met_on_journeys": true}
+    {"number": 29, "name": "zeveult", "fight": "zeveult", "presentation": {"cloak_palette": "zevclk"}, "stats": "zeveult", "fading_ships_hold_target": true, "attacks": {"4": {"what": "standing", "test": "above", "value": 18}}},
+    {"number": 30, "name": "archzeveult", "fight": "archzeveult", "presentation": {"models_file": "zev3d"}, "stats": "archzeveult", "never_met_on_journeys": true}
   ]
 }

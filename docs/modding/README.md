@@ -77,6 +77,11 @@ range holds it. A pick of `near_from` or more instead meets the species of the n
     {"species": [{"number": 5, "never_met_on_journeys": false,
                   "attacks": {"1": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}}]}
 
+`presentation` says how a species' fleet is shown: `fleet_files`, the names of its fleet's files by level (the last
+serves the levels past it; without them one file named for the species' short name serves them all); `models_file`,
+another file its ships' models come from; and `cloak_palette`, the colours of its fading ships. Each field given
+replaces what was there.
+
 `attacks` says, by cluster, whether the species attacks when met (otherwise it passes by, and may be attacked). It is
 replaced as a whole. `what` is one of:
 

@@ -43,11 +43,14 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     return std::make_shared<const content::image>(std::move(piece));
 }
 
-// The first enemy species has two sets of files: the fleet fights (levels 0 and 1) use the first, the single-ship
-// fights (levels 2 and 3) the second. The others have one, named after the species' short name.
+// A species' fleet goes by the files its data names for the level, or by the one file named for its
+// short name.
 std::string campaign::fleet_stem(int species, int level) const {
-    if (species == 2)
-        return "brood" + std::to_string(level < 2 ? 1 : 2) + "3d";
+    if (const auto* traits = data().traits(species);
+        traits && !traits->presentation.fleet_files.empty()) {
+        const auto& files = traits->presentation.fleet_files;
+        return files[std::min(static_cast<std::size_t>(std::max(level, 0)), files.size() - 1)];
+    }
     const auto* short_name = strings_.find("species.short_name." + std::to_string(species - 2));
     if (!short_name)
         return {};
@@ -57,10 +60,12 @@ std::string campaign::fleet_stem(int species, int level) const {
     return stem + "3d";
 }
 
-// (Species 30, the Archzeveult, flies the Zeveult's models, under its own colours: its name less the first letter.)
 std::string campaign::models_stem(int species, int level) const {
     const auto stem = fleet_stem(species, level);
-    return species == 30 && !stem.empty() ? stem.substr(1) : stem;
+    const auto* traits = data().traits(species);
+    return traits && !traits->presentation.models_file.empty() && !stem.empty()
+               ? traits->presentation.models_file
+               : stem;
 }
 
 std::optional<content::palette> campaign::fleet_palette(std::string_view stem) const {
@@ -125,8 +130,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.ship_hum = profile_.ship_hum, a.craft_hum = profile_.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
-    if (species == 29) // (its fading fleet has colours of its own)
-        a.cloak_palette = fleet_palette("zevclk");
+    if (const auto* shown = data().traits(species);
+        shown && !shown->presentation.cloak_palette.empty())
+        a.cloak_palette = fleet_palette(shown->presentation.cloak_palette);
     a.math = flight_math_;
     a.boxes = hit_boxes_;
     a.shield_box = shield_box_;

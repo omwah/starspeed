@@ -290,3 +290,12 @@ TEST(game_data, the_fight_traits_say_what_the_species_numbers_did) {
         EXPECT_EQ(differing_from_plain, later ? 2 : 1);
     }
 }
+
+TEST(game_data, the_data_names_the_fleets_that_do_not_go_by_a_short_name) {
+    const auto data = common::shipped_game_data("starspeed.hyperspeed").value();
+    ASSERT_NE(data.traits(2), nullptr);
+    EXPECT_EQ(data.traits(2)->presentation.fleet_files,
+              (std::vector<std::string>{"brood13d", "brood13d", "brood23d", "brood23d"}));
+    EXPECT_EQ(data.traits(29)->presentation.cloak_palette, "zevclk");
+    EXPECT_EQ(data.traits(30)->presentation.models_file, "zev3d");
+}

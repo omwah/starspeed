@@ -89,6 +89,26 @@ bool true_or_false(const json& value, const std::string& field) {
     return value.get<bool>();
 }
 
+void read_presentation(const json& value, hooks::presentation_traits& shown) {
+    if (!value.is_object())
+        throw std::runtime_error("\"presentation\" must be an object");
+    for (const auto& [key, field] : value.items()) {
+        if (key == "fleet_files") {
+            if (!field.is_array())
+                throw std::runtime_error("\"" + key + "\" must be a list of file names");
+            shown.fleet_files.clear();
+            for (const auto& file : field)
+                shown.fleet_files.push_back(name_of(file, key));
+        } else if (key == "models_file")
+            shown.models_file = name_of(field, key);
+        else if (key == "cloak_palette")
+            shown.cloak_palette = name_of(field, key);
+        else
+            throw std::runtime_error("the field \"" + key +
+                                     "\" of a species' presentation is not read");
+    }
+}
+
 /// Reads the fields an entry gives into `s`; the others stay as they are.
 void read_species(const json& entry, hooks::species_traits& s) {
     for (const auto& [key, value] : entry.items()) {
@@ -102,6 +122,8 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.fight = name_of(value, key);
         else if (key == "stats")
             s.stats = name_of(value, key);
+        else if (key == "presentation")
+            read_presentation(value, s.presentation);
         else if (key == "never_met_on_journeys")
             s.never_met_on_journeys = true_or_false(value, key);
         else if (key == "refuses_combat") {
@@ -337,7 +359,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
             only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
-                         "fought_unseen", "fading_ships_hold_target", "hits"});
+                         "fought_unseen", "fading_ships_hold_target", "hits", "presentation"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);
