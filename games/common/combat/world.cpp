@@ -425,7 +425,7 @@ world::sighting world::in_sight(int eye) const {
     for (int i = 2; i < count; ++i) {
         const auto& o = objects[static_cast<std::size_t>(i)];
         // (The ship's sights ignore the shots and missiles in the sky; a craft's do not.)
-        if (o.owner == 1 || o.state() == 0 || o.owner == 0x80 || o.category == 1 ||
+        if (o.owner == player_species || o.state() == 0 || o.owner == 0x80 || o.category == 1 ||
             (o.category == 2 && eye == 0))
             continue;
         const auto dx = w(o.x - me.x), dy = w(o.y - me.y), dz = w(o.z - me.z);

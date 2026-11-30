@@ -23,7 +23,7 @@ void campaign::first_cluster_events(int time) {
         }
         return n;
     };
-    if (live(2) != 0) {
+    if (live(of.number("brood")) != 0) {
         bool any_taken = false;
         for (const auto e : in_file_order)
             any_taken = any_taken || world_.get<star_system_info>(e).trailer[3] != 0;
@@ -45,14 +45,14 @@ void campaign::first_cluster_events(int time) {
         }
     }
     species_bytes bytes(vars);
-    if (live(3) != 0) {
+    if (live(of.number("cicisbeo")) != 0) {
         const bool standing_high = static_cast<std::int8_t>(bytes.get(of("cicisbeo", "standing"))) >
                                    0x12; // (a signed byte)
         if (standing_high)
             vars["time.cicis"] += time;
         if (vars["time.cicis"] >= 600 && standing_high &&
             bytes.get(of("cicisbeo", "fights_0")) == 0) {
-            forced_meeting_ = 3;
+            forced_meeting_ = of.number("cicisbeo");
             vars["time.cicis"] = 0;
         }
     }
@@ -160,9 +160,9 @@ void campaign::second_cluster_events() {
     // The Broodmasters or the Dacians settle again.
     int settler = -1;
     if (live_worlds(data().species_of("brood")) != 0)
-        settler = 2;
+        settler = data().species_of("brood");
     if (live_worlds(data().species_of("brood")) < live_worlds(data().species_of("dacian")))
-        settler = 0xc;
+        settler = data().species_of("dacian");
     if (settler == -1)
         return;
     int target = static_cast<int>(vars["c2.target"]) - 1; // (-1: none)
@@ -184,7 +184,7 @@ void campaign::second_cluster_events() {
             s.species = static_cast<std::uint8_t>(settler);
             s.trailer[5] = 1;
             s.trailer[3] = 0;
-            give_name(target, settler == 2 ? 4 : 5);
+            give_name(target, settler == data().species_of("brood") ? 4 : 5);
         }
         target = -1;
     }
@@ -223,7 +223,7 @@ void campaign::second_cluster_events() {
             s.species = static_cast<std::uint8_t>(settler);
             s.trailer[5] = 1;
             s.trailer[3] = 0;
-            give_name(target, settler == 2 ? 6 : 7);
+            give_name(target, settler == data().species_of("brood") ? 6 : 7);
         }
         vars["c2.group"] = 0;
     }

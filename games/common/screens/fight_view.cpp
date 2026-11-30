@@ -1,5 +1,6 @@
 #include "games/common/screens/fight_view.h"
 
+#include "games/common/combat/balath.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/projection.h"
 
@@ -220,7 +221,7 @@ std::vector<seen_object> look_from(combat::world& world, int eye, bool lit) {
                 lit = flash != 0;
                 if (flash > 0)
                     --o.flash;
-                if (o.owner == 0x0B) // (that species' ships ride nose down)
+                if (o.owner == combat::balath::species) // (their ships ride nose down)
                     s.pitch = static_cast<std::uint16_t>(s.pitch + 0x1000);
             }
         }

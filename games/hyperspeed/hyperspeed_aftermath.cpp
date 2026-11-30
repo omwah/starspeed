@@ -4,6 +4,7 @@
 #include "games/common/campaign/species.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/world/components.h"
+#include "games/common/world/species_ids.h"
 #include "games/hyperspeed/hyperspeed_records.h"
 
 namespace starspeed::games::hyperspeed {
@@ -674,7 +675,7 @@ void count_and_close(hooks::campaign_view& view, std::map<std::string, std::int6
     met = 1;
     if (view.live_worlds(which + 2) == 0) {
         r.set(0x492u, 1);
-        if (which == 9)
+        if (which + first_alien_species == view.species_of("balath"))
             mend = true;
     }
     common::species_bytes bytes(vars);
@@ -685,7 +686,7 @@ void count_and_close(hooks::campaign_view& view, std::map<std::string, std::int6
 void second_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
                           int which, int level, bool& mend,
                           const hooks::species_handlers::aftermath* own) {
-    if (which == 0xe)
+    if (which + first_alien_species == view.species_of("monad"))
         return;
     own_sheet(view, vars, which, level, own);
     count_and_close(view, vars, which, mend);
@@ -695,7 +696,7 @@ void second_cluster_fight(hooks::campaign_view& view, std::map<std::string, std:
 void third_cluster_fight(hooks::campaign_view& view, std::map<std::string, std::int64_t>& vars,
                          int which, int level, bool& mend,
                          const hooks::species_handlers::aftermath* own) {
-    if (which == 0xe)
+    if (which + first_alien_species == view.species_of("monad"))
         return;
     records r(vars);
     if (view.live_worlds(view.species_of("dacian")) == 0)

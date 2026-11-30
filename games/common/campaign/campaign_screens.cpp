@@ -467,9 +467,9 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     p.pitch = viewer_pitch_;
     p.closing_sound = !profile_.silent_viewer_end;
     for (const auto& s : data().species_list) { // (a species' place is the one before its number)
-        const auto place = static_cast<std::size_t>(s.number - player_species);
         if (s.number < player_species)
             continue;
+        const auto place = static_cast<std::size_t>(s.number - player_species);
         if (p.looks.size() <= place)
             p.looks.resize(place + 1);
         const auto& shown = s.presentation;

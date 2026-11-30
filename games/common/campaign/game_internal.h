@@ -108,8 +108,6 @@ private:
     std::function<std::unique_ptr<ui::screen>()> next_;
 };
 
-/// Species numbers of the species that have a sample conversation.
-
 inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
     return files.read(name);
 }

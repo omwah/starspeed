@@ -91,8 +91,9 @@ void third_cluster_events(common::campaign_view_adapter& view) {
                                 now >= 20000; // (the banked score, here the whole)
     const bool vorc_ready = view.live_worlds(view.species_of("vorc")) != 0 &&
                             bytes.get(common::species_vars_of(view)("vorc", "f0d")) != 0;
-    for (const colony& c : {colony{10, automata_ready, "c3.automata", 2, false},
-                            {0x18, vorc_ready, "c3.vorc", 3, true}}) {
+    for (const colony& c :
+         {colony{view.species_of("automata"), automata_ready, "c3.automata", 2, false},
+          {view.species_of("vorc"), vorc_ready, "c3.vorc", 3, true}}) {
         if (!c.ready || now - vars[c.timer] <= 4000)
             continue;
         vars[c.timer] = now;
@@ -139,11 +140,11 @@ void fourth_cluster_events(common::campaign_view_adapter& view) {
         }
     };
     if (bytes.get(common::species_vars_of(view)("moonchi", "f12")) != 0)
-        seize(0x1B, 0);
+        seize(view.species_of("moonchi"), 0);
     if (bytes.get(common::species_vars_of(view)("moonchi", "f10")) != 0)
-        seize(0x1D, 1);
+        seize(view.species_of("zeveult"), 1);
     if (bytes.get(common::species_vars_of(view)("moonchi", "f11")) != 0)
-        seize(0x1E, 2);
+        seize(view.species_of("archzeveult"), 2);
     for (const unsigned at : {0x2E5u, 0x2E6u, 0x2E7u})
         bytes.set(state_field(at), 0);
 }

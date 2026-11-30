@@ -18,17 +18,18 @@ struct emptied_system {
     std::uint8_t header_byte = 0; ///< the third of the header's three fields
 };
 
-/// What event 5 makes of the first system: a colony of species 17 under a new name.
+/// What event 5 makes of the first system: a colony of the species given, under a new name.
 struct founded_system {
     std::string name;
     std::uint8_t header_byte = 0;
 };
 void found_system(star_system_info& first, int species, const founded_system& what);
 
-/// The Stentors' gift of a base: the first system becomes a base of species 7 under a new name.
+/// The Stentors' gift of a base: the first system becomes a base of the species
+/// given, under a new name.
 void found_base(star_system_info& first, int species, const founded_system& what);
 
-/// The Didin's new home: a system that has been taken becomes a colony of theirs (species 4) under a new name.
+/// The Didin's new home: a system that has been taken becomes a colony of theirs under a new name.
 void settle_colony(star_system_info& system, int species, const founded_system& what);
 
 /// Event 2: every system of `species` is given up. It has no owner, is no home or colony, is marked as taken,
