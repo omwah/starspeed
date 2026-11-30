@@ -21,13 +21,13 @@ struct game_profile {
     bool conquest_exceptions = false;   ///< some beaten bases keep their system, and a taken one changes its mark
     bool event_driven_species = false;    ///< species act through the events table, not the first cluster's settling
     const char* panels_mended_var = "panels_mended"; ///< what a conversation reads once the panels have been mended
-    bool signed_colour_steps = false;   ///< the ending's gradients round a falling step toward nothing
-    bool flagless_talks = false;        ///< some talks do not set the fight flag
+    bool signed_colour_steps =
+        false; ///< the ending's gradients round a falling step toward nothing
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
     bool own_door_colours = false;      ///< the doors of the bay bring their own colours
     bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
-    bool later_tune_order = false;      ///< species 21 to 26 have their conversation tunes in another order
-    /// The ending's first sound: the four of the scene, the three of the outcomes and the page's follow it.
+    /// The ending's first sound: the four of the scene, the three of the outcomes and the page's
+    /// follow it.
     int ending_cue = 0x2F;
     /// The cues the ending's tune moves on by, counted from `ending_cue`: at four steps of its scene,
     /// with its page, and one of the three outcomes.
@@ -38,12 +38,6 @@ struct game_profile {
     /// What is heard as a game is started from the first menu, and whether the stars rush past first.
     int menu_departure_cue = 5;
     bool menu_star_rush = true;
-    /// A species' conversation tune.
-    int talk_tune(int species) const {
-        if (later_tune_order && species >= 21 && species <= 26)
-            return species == 26 ? 49 : 29 + species;
-        return 28 + species;
-    }
     int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, heard from the ship and from a craft
     /// The sounds of the arrival at the home base: the bay's, its other turn, the bay's doors as they begin to
     /// open and once they are open.
@@ -60,7 +54,7 @@ struct game_profile {
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
         p.rotated_status_words = p.own_ending = true;
-        p.later_clusters = p.arrival_events = p.event_driven_species = p.flagless_talks = true;
+        p.later_clusters = p.arrival_events = p.event_driven_species = true;
         p.signed_colour_steps = true;
         p.panels_mended_var = "row.9.8";
         p.v3_save_layout = true;
@@ -69,7 +63,6 @@ struct game_profile {
         p.ship_hum = 0x45, p.craft_hum = 0x44;
         p.bay_cue = 0x46, p.bay_turn_cue = 0x47, p.doors_cue = 0x48, p.doors_open_cue = 0x49;
         p.reads_new_text = false;
-        p.later_tune_order = true;
         p.ending_cue = 0x3B;
         p.opening_next_cue = briefing_end_cue;
         p.menu_departure_cue = 1;

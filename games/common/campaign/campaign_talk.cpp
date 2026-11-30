@@ -205,21 +205,6 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     return t;
 }
 
-// Hyperspeed's third and fourth clusters: a species may have been named as one to keep away from, by itself
-// (the third cluster) or by its world (the fourth). A talk with it costs two points of species 22's standing,
-// once.
-void campaign::seek_out(int species, entt::entity system) {
-    if (!profile_.event_driven_species || (current_cluster_ != 3 && current_cluster_ != 4) || !world_.valid(system))
-        return;
-    species_bytes bytes(world_.get<variables>(ensure_player(world_)).values);
-    const int named = bytes.get("species.22.f0d") & 0xFF;
-    const int here = current_cluster_ == 3 ? species : world_.get<star_system_info>(system).header_fields[1];
-    if (named != here)
-        return;
-    bytes.set("species.22.f0d", 0xFF);
-    bytes.add("species.22.standing", -2);
-}
-
 std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     const int key = current_cluster_ * 100 + species;
     auto it = conversations_.find(key);
@@ -227,18 +212,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     if (it == conversations_.end() || bin == dialog_files_.end())
         return nullptr;
     const auto player = ensure_player(world_);
-    if (species == 5) {
-        // The Fel count a contact when the score has moved on by more than 50 since the last
-        // time they were talked to (the score of that time is kept).
-        auto& v = world_.get<variables>(player).values;
-        if (v["score.total"] - v["fel.last_contact"] > 0x32) {
-            species_bytes(v).add(species_record(5, 6), 1);
-            v["fel.last_contact"] = v["score.total"];
-        }
+    {
+        auto seen = view();
+        talk_service().opened(seen, species);
     }
-    if (const auto* at = world_.try_get<location>(player);
-        at && at->system != entt::null && world_.all_of<star_system_info>(at->system))
-        seek_out(species, at->system);
     species_bytes standings(world_.get<variables>(player).values);
     // (The original does it as a conversation's screen opens, for each of its species: Hyperspeed's are 29.)
     clamp_standings(standings, data().last_species());
@@ -294,93 +271,10 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         values[species_field(species, 10)] = 1;
         publish(hooks::talk_closed{species});
     });
-    if (current_cluster_ == 2) {
-        // What the "%s" of a second-cluster conversation stands for: the words the original sets
-        // into the text as the node is called.
-        const auto word = [](const std::vector<std::string>& words, std::size_t i) {
-            return i < words.size() ? words[i] : std::string();
-        };
-        if (species == 9) {
-            // (The nodes that speak of the species the Athdalde named.)
-            talk->set_insert([this, player](int node) {
-                if (node != 1 && node != 9)
-                    return std::string();
-                const auto& v = world_.get<variables>(player).values;
-                const auto at = v.find(world_var::named_species);
-                return screens::species_name(
-                    strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
-            });
-        } else if (species == 2) {
-            // The Broodmasters' end of an alliance: the word set by their standing with the ship.
-            talk->set_insert([this, player, word](int node) {
-                if (node != 9)
-                    return std::string();
-                species_bytes bytes(world_.get<variables>(player).values);
-                const int kind = bytes.get(species_record(2, 0));
-                return kind == 1   ? word(talk_words_, 0)
-                       : kind == 2 ? word(talk_words_, 1)
-                                   : std::string();
-            });
-        } else if (species == 3) {
-            // The Cicisbeo's word of the species the ship has been in touch with (the Halicot, else
-            // the Monad).
-            talk->set_insert([this, player, word](int node) {
-                if (node != 15)
-                    return std::string();
-                species_bytes bytes(world_.get<variables>(player).values);
-                return bytes.get(species_record(3, 13)) != 0   ? word(cicis_words_, 1)
-                       : bytes.get(species_record(3, 16)) != 0 ? word(cicis_words_, 0)
-                                                               : std::string();
-            });
-        } else if (species == 12) {
-            // The number of worlds the Broodmasters hold above the Dacians.
-            talk->set_insert([this](int node) {
-                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12))
-                                  : std::string();
-            });
-        } else if (species == 13) {
-            // The Dignee take a title as the talk begins (the homeworld's ruler is always the
-            // Potentate Supreme), and name a world.
-            int row = 0; // the header byte of the system the ship is at
-            for (const auto p : world_.view<player_tag, location>()) {
-                const auto at = world_.get<location>(p).system;
-                if (at != entt::null && world_.all_of<star_system_info>(at))
-                    row = world_.get<star_system_info>(at).header_fields[1];
-            }
-            std::string title;
-            if (row == 0x16)
-                title = word(dignee_titles_, 0);
-            else
-                title = word(dignee_titles_, 1 + static_cast<std::size_t>(rng_.next15()) % 3);
-            talk->set_insert([title, world = word(dignee_world_, 0)](int node) {
-                return node == 13 ? world : (node <= 7 || node == 10) ? title : std::string();
-            });
-        }
-    }
-    if (current_cluster_ == 3 && species == 22) {
-        // The Thoth name the species they send the ship after.
-        talk->set_insert([this, player](int node) {
-            if (node != 13)
-                return std::string();
-            const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("species.22.f0e");
-            return at == v.end() ? std::string()
-                                 : screens::species_name(strings_, static_cast<int>(at->second));
-        });
-    }
-    if (current_cluster_ == 4 && species == 22) {
-        // Here it is a system they send the ship to, and they name it.
-        talk->set_insert([this, player](int node) {
-            if (node != 3 && node != 13 && node != 15)
-                return std::string();
-            const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find("species.22.f0e");
-            const auto systems = systems_in_file_order(world_);
-            if (at == v.end() || at->second < 0 ||
-                static_cast<std::size_t>(at->second) >= systems.size())
-                return std::string();
-            return world_.get<star_system_info>(systems[static_cast<std::size_t>(at->second)]).name;
-        });
+    {
+        auto seen = view();
+        if (auto words = talk_service().insert(seen, species))
+            talk->set_insert(std::move(words));
     }
     if (!it->second->insert_species.empty()) {
         // The nodes that name a species the talk has chosen (the graph says which, and where its
@@ -397,24 +291,116 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
     }
     // Each species has its own tune, and the first effect stops it when the conversation is left.
     constexpr int stop_tune = 1;
-    talk->set_tunes(profile_.talk_tune(species), stop_tune);
+    const auto* const traits = data().traits(species);
+    const auto shown = traits ? traits->presentation : hooks::presentation_traits{};
+    talk->set_tunes(shown.talk_tune.value_or(28 + species), stop_tune);
     if (auto translator = make_translator(key, kind)) {
-        // (Eight of Hyperspeed's conversations never set the flag the original reads, and the port
-        // gives them none: they always offer FIGHT.)
-        static constexpr int no_flag[] = {202, 216, 218, 310, 315, 316, 319, 324};
-        const bool flagless =
-            profile_.flagless_talks &&
-            std::find(std::begin(no_flag), std::end(no_flag), key) != std::end(no_flag);
-        if (!flagless)
+        // (Some conversations never set the flag the original reads, and the port gives them none:
+        // they always offer FIGHT.)
+        if (!traits || !traits->flagless_in_clusters.contains(current_cluster_))
             translator->fight_flag = treaty_variable(static_cast<std::size_t>(species - 2));
-        translator->centred = species == 13 || species == 28;
+        translator->centred = shown.centred_translator;
         if ((current_cluster_ == 1 || current_cluster_ == 2) &&
-            species == 3) // as the standing is when the talk opens
-            translator->recolour = dialog::standing_colours(static_cast<std::uint8_t>(
-                species_bytes(world_.get<variables>(player).values).get(species_record(3, 1))));
+            shown.translator_shows_standing) // as the standing is when the talk opens
+            translator->recolour = dialog::standing_colours(
+                static_cast<std::uint8_t>(species_bytes(world_.get<variables>(player).values)
+                                              .get(species_record(species, 1))));
         talk->set_translator(std::move(*translator), kind);
     }
     return talk;
+}
+
+std::function<std::string(int)> campaign::original_talk_insert(const std::string& handler) {
+    const auto player = ensure_player(world_);
+    if (current_cluster_ == 2) {
+        // What the "%s" of a second-cluster conversation stands for: the words the original sets
+        // into the text as the node is called.
+        const auto word = [](const std::vector<std::string>& words, std::size_t i) {
+            return i < words.size() ? words[i] : std::string();
+        };
+        if (handler == "named_species") {
+            // (The nodes that speak of the species the Athdalde named.)
+            return [this, player](int node) {
+                if (node != 1 && node != 9)
+                    return std::string();
+                const auto& v = world_.get<variables>(player).values;
+                const auto at = v.find(world_var::named_species);
+                return screens::species_name(
+                    strings_, (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+            };
+        } else if (handler == "alliance_end") {
+            // The Broodmasters' end of an alliance: the word set by their standing with the ship.
+            return [this, player, word](int node) {
+                if (node != 9)
+                    return std::string();
+                species_bytes bytes(world_.get<variables>(player).values);
+                const int kind = bytes.get(species_record(2, 0));
+                return kind == 1   ? word(talk_words_, 0)
+                       : kind == 2 ? word(talk_words_, 1)
+                                   : std::string();
+            };
+        } else if (handler == "touched_species") {
+            // The Cicisbeo's word of the species the ship has been in touch with (the Halicot, else
+            // the Monad).
+            return [this, player, word](int node) {
+                if (node != 15)
+                    return std::string();
+                species_bytes bytes(world_.get<variables>(player).values);
+                return bytes.get(species_record(3, 13)) != 0   ? word(cicis_words_, 1)
+                       : bytes.get(species_record(3, 16)) != 0 ? word(cicis_words_, 0)
+                                                               : std::string();
+            };
+        } else if (handler == "worlds_ahead") {
+            // The number of worlds the Broodmasters hold above the Dacians.
+            return [this](int node) {
+                return node == 10 ? std::to_string(live_worlds(2) - live_worlds(12))
+                                  : std::string();
+            };
+        } else if (handler == "title_and_world") {
+            // The Dignee take a title as the talk begins (the homeworld's ruler is always the
+            // Potentate Supreme), and name a world.
+            int row = 0; // the header byte of the system the ship is at
+            for (const auto p : world_.view<player_tag, location>()) {
+                const auto at = world_.get<location>(p).system;
+                if (at != entt::null && world_.all_of<star_system_info>(at))
+                    row = world_.get<star_system_info>(at).header_fields[1];
+            }
+            std::string title;
+            if (row == 0x16)
+                title = word(dignee_titles_, 0);
+            else
+                title = word(dignee_titles_, 1 + static_cast<std::size_t>(rng_.next15()) % 3);
+            return [title, world = word(dignee_world_, 0)](int node) {
+                return node == 13 ? world : (node <= 7 || node == 10) ? title : std::string();
+            };
+        }
+    }
+    if (current_cluster_ == 3 && handler == "sought") {
+        // The Thoth name the species they send the ship after.
+        return [this, player](int node) {
+            if (node != 13)
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find("species.22.f0e");
+            return at == v.end() ? std::string()
+                                 : screens::species_name(strings_, static_cast<int>(at->second));
+        };
+    }
+    if (current_cluster_ == 4 && handler == "sought") {
+        // Here it is a system they send the ship to, and they name it.
+        return [this, player](int node) {
+            if (node != 3 && node != 13 && node != 15)
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find("species.22.f0e");
+            const auto systems = systems_in_file_order(world_);
+            if (at == v.end() || at->second < 0 ||
+                static_cast<std::size_t>(at->second) >= systems.size())
+                return std::string();
+            return world_.get<star_system_info>(systems[static_cast<std::size_t>(at->second)]).name;
+        };
+    }
+    return {};
 }
 
 std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string& action,

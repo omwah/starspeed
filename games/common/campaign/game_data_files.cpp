@@ -103,6 +103,12 @@ void read_presentation(const json& value, hooks::presentation_traits& shown) {
             shown.models_file = name_of(field, key);
         else if (key == "cloak_palette")
             shown.cloak_palette = name_of(field, key);
+        else if (key == "centred_translator")
+            shown.centred_translator = true_or_false(field, key);
+        else if (key == "translator_shows_standing")
+            shown.translator_shows_standing = true_or_false(field, key);
+        else if (key == "talk_tune")
+            shown.talk_tune = whole(field, key, 0, 255);
         else
             throw std::runtime_error("the field \"" + key +
                                      "\" of a species' presentation is not read");
@@ -158,6 +164,8 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.talk_insert = name_of(value, key);
         else if (key == "contact_count")
             s.contact_count = name_of(value, key);
+        else if (key == "flagless_in_clusters")
+            s.flagless_in_clusters = value.get<std::set<int>>();
         else if (key == "stock")
             s.stock = name_of(value, key);
         else
@@ -445,9 +453,18 @@ core::result<void> check_game_data(const hooks::game_data& data, const combat::s
             return core::fail(core::errc::invalid, "species '" + s.name + "': the ships' stats '" +
                                                        s.stats + "' lack roles that '" + s.fight +
                                                        "' asks for");
-        for (const auto* handler : {&s.spared_base, &s.aftermath, &s.talk_insert, &s.contact_count, &s.stock})
+        for (const auto* handler : {&s.spared_base, &s.aftermath, &s.stock})
             if (!handler->empty())
                 return unknown("handler", *handler);
+        // (What the conversations' default rules can be asked for.)
+        static constexpr std::string_view inserts[] = {"named_species",   "alliance_end",
+                                                       "touched_species", "worlds_ahead",
+                                                       "title_and_world", "sought"};
+        if (!s.talk_insert.empty() &&
+            std::ranges::find(inserts, s.talk_insert) == std::end(inserts))
+            return unknown("handler", s.talk_insert);
+        if (!s.contact_count.empty() && s.contact_count != "by_score")
+            return unknown("handler", s.contact_count);
     }
     for (const auto& [name, row] : data.prices)
         if (std::none_of(data.species_list.begin(), data.species_list.end(),

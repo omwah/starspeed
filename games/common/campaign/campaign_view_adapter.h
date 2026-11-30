@@ -30,6 +30,8 @@ public:
     /// The campaign's own answer to a conversation's action (for the common module's
     /// `talk_actions`).
     hooks::talk_result original_talk_action(const hooks::talk_call& call);
+    /// The campaign's own words for a conversation's text (see `hooks::talk_actions::insert`).
+    std::function<std::string(int)> original_talk_insert(const std::string& handler);
 
 private:
     campaign& game_;

@@ -181,8 +181,6 @@ public:
     void third_cluster_events();
     void arrival_events(entt::entity system);
     void land_trajans(entt::entity system);
-    /// What opening a talk with `species` at `system` costs, where species 22 had named it.
-    void seek_out(int species, entt::entity system);
     std::vector<std::string> trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
     void fourth_cluster_events();
 
@@ -326,6 +324,9 @@ private:
     hooks::talk_result original_talk_action(int species, const std::string& action,
                                             std::map<std::string, std::int64_t>& vars,
                                             const std::function<void(bool)>& exchange_ship);
+    /// The words the original's conversations set into their text, by the handler a species' traits
+    /// name (empty: none in this cluster).
+    std::function<std::string(int)> original_talk_insert(const std::string& handler);
     std::set<std::string> unknown_actions_; ///< actions no layer knew, each told of once
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;

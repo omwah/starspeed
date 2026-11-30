@@ -121,6 +121,27 @@ public:
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_talk_action(call) : hooks::talk_result{};
     }
+    void opened(hooks::campaign_view& view, hooks::species_number species) override {
+        const auto* const traits = view.traits(species);
+        if (!traits || traits->contact_count != "by_score")
+            return;
+        // A contact is counted when the score has moved on by more than 50 since the last time the
+        // species was talked to (the score of that time is kept).
+        auto& vars = view.vars();
+        const std::string last = traits->name + ".last_contact";
+        if (vars["score.total"] - vars[last] > 0x32) {
+            species_bytes(vars).add(species_record(species, 6), 1);
+            vars[last] = vars["score.total"];
+        }
+    }
+    std::function<std::string(int)> insert(hooks::campaign_view& view,
+                                           hooks::species_number species) override {
+        const auto* const traits = view.traits(species);
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        if (!traits || !campaign || traits->talk_insert.empty())
+            return {};
+        return campaign->original_talk_insert(traits->talk_insert);
+    }
 };
 
 } // namespace

@@ -36,6 +36,13 @@ public:
     virtual ~talk_actions() = default;
 
     virtual talk_result run(campaign_view& view, const talk_call& call) = 0;
+    /// A conversation with a species is about to be shown: what its opening changes.
+    virtual void opened(campaign_view& view, species_number species) = 0;
+    /// What the "%s" of a node of this conversation stands for, or an empty function if no node has
+    /// one that the species decides. Asked once, as the talk opens; the function may be asked for
+    /// any node while the campaign lasts, and must not keep `view`.
+    virtual std::function<std::string(int node)> insert(campaign_view& view,
+                                                        species_number species) = 0;
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -46,6 +53,12 @@ public:
 
     talk_result run(campaign_view& view, const talk_call& call) override {
         return next_->run(view, call);
+    }
+    void opened(campaign_view& view, species_number species) override {
+        next_->opened(view, species);
+    }
+    std::function<std::string(int)> insert(campaign_view& view, species_number species) override {
+        return next_->insert(view, species);
     }
 
 protected:

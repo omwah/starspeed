@@ -72,4 +72,9 @@ hooks::talk_result campaign_view_adapter::original_talk_action(const hooks::talk
     return game_.original_talk_action(call.species, action, *call.vars, call.exchange_ship);
 }
 
+std::function<std::string(int)>
+campaign_view_adapter::original_talk_insert(const std::string& handler) {
+    return game_.original_talk_insert(handler);
+}
+
 } // namespace starspeed::games::common
