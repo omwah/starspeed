@@ -74,11 +74,11 @@ struct environment {
 
 /// The thing the target key moves on to from `current` (-1: nothing chosen): the next one, wrapping
 /// round the first `count`, that is a ship or a part of one drawn on its own, and not the player's.
-/// -1 if there is none. In the later game's nineteenth species, and against a ship that fades from
-/// sight (the third thing of the fight being one), the choice stays where it is.
+/// -1 if there is none. Where `target_held` says so, the choice stays where it is.
 int next_target(std::span<const object> objects, int count, int current, const fight_traits& traits,
                 int species);
-/// Whether the choice of target stays as it is (in the later game: species 19, and a ship fading from sight).
+/// Whether the choice of target stays as it is: the traits hold it, or the fight's third thing is a
+/// ship fading from sight.
 bool target_held(std::span<const object> objects, const fight_traits& traits, int species);
 
 /// The things in space: a fixed table of 30 objects, the first two the player's.

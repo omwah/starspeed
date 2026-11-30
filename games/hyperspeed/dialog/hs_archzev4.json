@@ -427,10 +427,6 @@
      "set": 10
     },
     {
-     "var": "hs_fuel",
-     "set": 500
-    },
-    {
      "var": "hs_missile_chassis",
      "set": 10
     },
@@ -566,10 +562,6 @@
      "set": 10
     },
     {
-     "var": "hs_fuel",
-     "set": 500
-    },
-    {
      "var": "hs_missile_chassis",
      "set": 10
     },
@@ -625,10 +617,6 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
-    },
-    {
-     "var": "hs_fuel",
-     "set": 500
     },
     {
      "var": "hs_missile_chassis",
@@ -688,10 +676,6 @@
      "set": 10
     },
     {
-     "var": "hs_fuel",
-     "set": 500
-    },
-    {
      "var": "hs_missile_chassis",
      "set": 10
     },
@@ -747,10 +731,6 @@
     {
      "var": "hs_missile_chassis",
      "set": 10
-    },
-    {
-     "var": "hs_fuel",
-     "set": 500
     },
     {
      "var": "hs_missile_chassis",

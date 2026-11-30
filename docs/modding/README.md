@@ -77,8 +77,19 @@ range holds it. A pick of `near_from` or more instead meets the species of the n
     {"species": [{"number": 5, "never_met_on_journeys": false,
                   "attacks": {"1": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}}]}
 
-`fight` names the maker of a species' fight rules, and `stats` the entry of `ship_stats.json` its ships take their
-numbers from (it must have every role the maker's own entry has).
+The game's own file also has `fight`, which names the maker of a species' fight rules, and `stats`, which names the
+entry of `ship_stats.json` its ships take their numbers from (it must have every role the maker's own entry has). A
+mod cannot change these two yet.
+
+A fight asks these of a species:
+
+| Field | Value | Meaning |
+|---|---|---|
+| `refuses_combat` | `no`, `forbids`, `forbids_second` | it forbids opening fire, with the first or the second message |
+| `holds_target` | true or false | the player's choice of target stays where it is |
+| `fought_unseen` | true or false | choosing a weapon starts the fight with no ship picked out, and the sight shows no box |
+| `fading_ships_hold_target` | true or false | the choice of target stays while the third object is one of its fading ships |
+| `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |
 
 `revised_ai` has a species' ships fly and fire by the revised form of their rules, where the species has two (brood,
 fel, athdal, automata, dacian and dignee).

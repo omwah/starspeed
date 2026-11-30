@@ -12,8 +12,8 @@
 
 namespace starspeed::games::screens {
 
-/// Whether the sight shows its box: what lies in it is nearer than the guns reach. (Before the later game's
-/// species 19 the box never shows.)
+/// Whether the sight shows its box: what lies in it is nearer than the guns reach. Against a
+/// species fought unseen the box never shows.
 bool sight_shows_box(int gap, int range, bool fought_unseen);
 
 /// The sight about (mx, my): four ticks, or with the box shown, the box on every other frame.

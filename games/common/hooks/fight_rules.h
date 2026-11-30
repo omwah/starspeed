@@ -4,6 +4,7 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/ids.h"
 
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -15,8 +16,8 @@ struct species_traits;
 struct fight_data {
     const combat::stats_book& stats;       ///< the ships' numbers, mods' changes over the program's
     const combat::species_makers& from_game; ///< the species built from the player's data files
-    const species_traits* traits =
-        nullptr; ///< what the game's data says of the species asked for (null: unknown)
+    /// What the game's data says of a species (null: unknown).
+    std::function<const species_traits*(species_number)> traits;
 };
 
 /// Which rules fight for a species. The campaign asks the service; the common module provides one

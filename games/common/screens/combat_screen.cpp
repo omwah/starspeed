@@ -221,6 +221,8 @@ screen_action combat_screen::drive_hit_step(screen_context& ctx) {
     const auto& hit = drive_hits_[drive_hit_++];
     ship_ = hit.ship;
     refresh_lights();
+    world_
+        .clear_lights(); // (no frame is thought here, so the last one's beams and ray are put out)
     view_stale_ = true;
     banner_ = hit.line;
     banner_clock_ = banner_seconds * 15;
@@ -631,8 +633,9 @@ std::string combat_screen::target_text() const {
 void combat_screen::choose_next_target() {
     still_target_.reset();
     const int species = assets_.species ? assets_.species->number() : 0;
-    const bool held = combat::target_held(world_.objects, assets_.traits, species);
-    target_ = combat::next_target(world_.objects, world_.count, target_, assets_.traits, species);
+    const auto traits = assets_.empty ? combat::fight_traits{} : assets_.traits; // (no enemy: none)
+    const bool held = combat::target_held(world_.objects, traits, species);
+    target_ = combat::next_target(world_.objects, world_.count, target_, traits, species);
     if (target_ >= 0 && world_.objects[static_cast<std::size_t>(target_)].state() == 0)
         target_ = -1;
     // A new target is first seen from behind; below the most detail, from one side or the other in turn.
@@ -1039,10 +1042,8 @@ void combat_screen::pod_frame() {
 }
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
-    const int species = assets_.empty ? 0 : assets_.species->number();
-    draw_sight(r, {}, mx, my,
-               sight_shows_box(world_.in_sight(eye).gap, range, assets_.traits.fought_unseen),
-               frames_);
+    const bool unseen = !assets_.empty && assets_.traits.fought_unseen;
+    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, unseen), frames_);
 }
 
 void combat_screen::refresh_lights() {

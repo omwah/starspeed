@@ -53,12 +53,13 @@ class original_fight_rules final : public hooks::fight_rules {
 public:
     explicit original_fight_rules(std::shared_ptr<const combat::species_makers> makers) : makers_(std::move(makers)) {}
     std::shared_ptr<const combat::enemy_species>
-    species(hooks::species_number, const hooks::fight_data& data) const override {
-        if (!data.traits || data.traits->fight.empty())
+    species(hooks::species_number number, const hooks::fight_data& data) const override {
+        const auto* traits = data.traits ? data.traits(number) : nullptr;
+        if (!traits || traits->fight.empty())
             return nullptr;
-        const auto& name = data.traits->fight;
+        const auto& name = traits->fight;
         // (Ships' numbers under another name than the maker's are given to it under its own.)
-        const auto& numbers = data.traits->stats;
+        const auto& numbers = traits->stats;
         const auto stats =
             numbers.empty() || numbers == name ? data.stats : data.stats.serving(numbers, name);
         // (A registered maker comes before the one the game built from its files.)
