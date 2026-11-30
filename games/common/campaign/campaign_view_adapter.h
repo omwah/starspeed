@@ -1,0 +1,33 @@
+#pragma once
+// The running campaign as rule code sees it (`hooks::campaign_view`).
+#include "games/common/hooks/campaign_view.h"
+
+namespace starspeed::games::common {
+
+class campaign;
+
+class campaign_view_adapter final : public hooks::campaign_view {
+public:
+    explicit campaign_view_adapter(campaign& game) : game_(game) {}
+
+    entt::registry& world() override;
+    hooks::variable_map& vars() override;
+    int cluster() const override;
+    std::vector<entt::entity> systems() const override;
+    int live_worlds(hooks::species_number species) const override;
+    bool treaty_with(hooks::species_number species) const override;
+    combat::ship_systems& player_ship() override;
+    trade::holdings& cargo() override;
+    core::rng& random() override;
+    const content::string_table& strings() const override;
+    std::uint64_t ticks() const override;
+    int resource_goal() override;
+    hooks::species_number species_of(std::string_view name) const override;
+    const hooks::species_traits* traits(hooks::species_number species) const override;
+    const hooks::game_data& data() const override;
+
+private:
+    campaign& game_;
+};
+
+} // namespace starspeed::games::common

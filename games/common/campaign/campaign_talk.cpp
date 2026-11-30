@@ -283,26 +283,19 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             // The species take stock of what the ship has done to them (the first cluster's: their
             // standing, and the stage each conversation is at; for the Fel, signed or enough
             // contacts to be ready to sign).
-            if (action == "species_events" && profile_.event_driven_species) {
-                if (ext_)
-                    ext_->species_events(vars);
-                return nullptr;
-            }
-            if (action == "update_treaty:fel" || action == "species_events") {
-                if (current_cluster_ == 1) {
-                    species_bytes bytes(vars);
-                    settle_first_cluster(bytes, data().last_species());
+            if (action == "species_events" || action == "update_treaty:fel") {
+                // (Species driven by events take stock wherever they are asked to; the others in
+                // the first cluster.)
+                if (current_cluster_ == 1 ||
+                    (action == "species_events" && profile_.event_driven_species)) {
+                    auto seen = view();
+                    species_service().take_stock(seen, vars);
                 }
                 return nullptr;
             }
             if (action.starts_with("settle:")) {
-                const int row = std::atoi(action.c_str() + 7);
-                if (ext_) {
-                    ext_->settle_tally(vars, row);
-                } else {
-                    species_bytes bytes(vars);
-                    settle_talk_tally(bytes, row);
-                }
+                auto seen = view();
+                species_service().settle_tally(seen, vars, std::atoi(action.c_str() + 7));
                 return nullptr;
             }
             // What a talk does to the ship itself. What it has already changed as variables goes in first, and the

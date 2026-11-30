@@ -1,35 +1,35 @@
 #pragma once
-#include "games/common/game_profile.h"
-
 #include "content/cluster.h"
 #include "content/content.h"
 #include "content/tables.h"
 #include "core/error.h"
-#include "games/common/combat/species_makers.h"
-#include "games/common/controls/catalog.h"
+#include "core/rng.h"
+#include "ext/event_bus.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/default_rules.h"
+#include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/ending_text.h"
+#include "games/common/campaign/game_extension.h"
+#include "games/common/campaign/talk_events.h"
+#include "games/common/campaign/travel.h"
 #include "games/common/combat/automata.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/second_species.h"
+#include "games/common/combat/species_makers.h"
+#include "games/common/controls/catalog.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/game_profile.h"
+#include "games/common/hooks/events.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/screens/engine_room.h"
 #include "games/common/screens/file_dialog.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
-#include "games/common/screens/engine_room.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/trade/trade_components.h"
-#include "core/rng.h"
-#include "games/common/campaign/ending_screen.h"
-#include "games/common/campaign/game_extension.h"
-#include "games/common/campaign/talk_events.h"
-#include "games/common/campaign/ending_text.h"
-#include "games/common/campaign/travel.h"
-#include "games/common/campaign/default_rules.h"
-#include "games/common/hooks/events.h"
-#include "games/common/hooks/game_data.h"
-#include "ext/event_bus.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -57,6 +57,8 @@ inline bool remarked_on_arrival(bool taken, bool taken_keep_their_mark) { return
 /// screens built from it. This is the first slice of the game: the title menu, the star
 /// chart of each cluster, system pages, a sample conversation, and saving and loading.
 class campaign {
+    friend class campaign_view_adapter;
+
 public:
     /// The title menu's viewer of the ships; null if its data is not there.
     std::unique_ptr<ui::screen> make_ship_view();
@@ -252,6 +254,12 @@ public:
     /// Where the campaign's rules are asked for (it must outlive the campaign and hold every one of them); without
     /// this, the program's own.
     void use_services(ext::registry& services) { services_ = &services; }
+    /// As `use_services`, with a registry the campaign keeps: what a game built on it adds, when no
+    /// modules run.
+    void use_own_services(std::shared_ptr<ext::registry> services) {
+        own_services_ = std::move(services);
+        services_ = own_services_.get();
+    }
     /// Where what happens in the game is told of (it must outlive the campaign); without this, nowhere.
     void use_events(ext::event_bus& events) { events_ = &events; }
     /// The game's data (it must outlive the campaign); without this, what the program ships for the game.
@@ -301,6 +309,10 @@ private:
     hooks::fight_rules& fight_service() const { return *ext::service_ref<hooks::fight_rules>(*services_); }
     hooks::mining_rules& mining_service() const { return *ext::service_ref<hooks::mining_rules>(*services_); }
     hooks::ending_rules& ending_service() const { return *ext::service_ref<hooks::ending_rules>(*services_); }
+    hooks::species_rules& species_service() const {
+        return *ext::service_ref<hooks::species_rules>(*services_);
+    }
+    campaign_view_adapter view() { return campaign_view_adapter(*this); }
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);

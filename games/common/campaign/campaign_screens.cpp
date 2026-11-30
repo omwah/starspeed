@@ -415,10 +415,8 @@ void campaign::take_stock_after_fight(int species, int level) {
         const bool counts = species != 11; // (the Balathide's fight is no base's, and nothing but its count follows it)
         count_fight(bytes, species, level, counts);
         if (current_cluster_ == 1) { // (the first cluster's species take stock)
-            if (!profile_.event_driven_species)
-                settle_first_cluster(bytes, data().last_species());
-            else if (ext_)
-                ext_->species_events(vars);
+            auto seen = view();
+            species_service().take_stock(seen, vars);
         } else if (counts && !(ext_ && ext_->fight_won(*this, vars, species, level, mend)) && current_cluster_ == 2) {
             const bool talked = bytes.get(world_var::named_species) == species - 2; // (the species the Athdalde last spoke of)
             mend = second_cluster_fight(bytes, species, level, talked, live_worlds(species - 2),

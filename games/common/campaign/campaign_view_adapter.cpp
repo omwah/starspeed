@@ -1,0 +1,70 @@
+#include "games/common/campaign/campaign_view_adapter.h"
+
+#include "games/common/campaign/game_internal.h"
+
+namespace starspeed::games::common {
+
+entt::registry& campaign_view_adapter::world() {
+    return game_.world_;
+}
+
+hooks::variable_map& campaign_view_adapter::vars() {
+    return game_.world_.get<variables>(ensure_player(game_.world_)).values;
+}
+
+int campaign_view_adapter::cluster() const {
+    return game_.current_cluster_;
+}
+
+std::vector<entt::entity> campaign_view_adapter::systems() const {
+    return systems_in_file_order(game_.world_);
+}
+
+int campaign_view_adapter::live_worlds(hooks::species_number species) const {
+    return game_.live_worlds(species);
+}
+
+bool campaign_view_adapter::treaty_with(hooks::species_number species) const {
+    return game_.treaty_with(species);
+}
+
+combat::ship_systems& campaign_view_adapter::player_ship() {
+    return game_.player_ship_;
+}
+
+trade::holdings& campaign_view_adapter::cargo() {
+    return game_.world_
+        .get_or_emplace<trade::ship_cargo>(
+            ensure_player(game_.world_), trade::ship_cargo{game_.starting_goods_, trade::full_fuel})
+        .goods;
+}
+
+core::rng& campaign_view_adapter::random() {
+    return game_.rng_;
+}
+
+const content::string_table& campaign_view_adapter::strings() const {
+    return game_.strings_;
+}
+
+std::uint64_t campaign_view_adapter::ticks() const {
+    return game_.ticks_;
+}
+
+int campaign_view_adapter::resource_goal() {
+    return game_.resource_goal();
+}
+
+hooks::species_number campaign_view_adapter::species_of(std::string_view name) const {
+    return game_.data().species_of(name);
+}
+
+const hooks::species_traits* campaign_view_adapter::traits(hooks::species_number species) const {
+    return game_.data().traits(species);
+}
+
+const hooks::game_data& campaign_view_adapter::data() const {
+    return game_.data();
+}
+
+} // namespace starspeed::games::common

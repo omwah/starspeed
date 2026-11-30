@@ -50,10 +50,8 @@ void campaign::first_cluster_events(int time) {
             vars["time.cicis"] = 0;
         }
     }
-    if (!profile_.event_driven_species)
-        settle_first_cluster(bytes, data().last_species());
-    else if (ext_)
-        ext_->species_events(vars);
+    auto seen = view();
+    species_service().take_stock(seen, vars);
 }
 
 // The Athdalde speak of a species: the species of a world not taken, chosen at random (never the species

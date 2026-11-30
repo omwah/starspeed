@@ -1,18 +1,17 @@
 // The host: one stream of random numbers for it and the game it keeps.
+#include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/species_rules.h"
 #include "games/common/host/game_host.h"
 #include "games/hyperspeed/hyperspeed_game.h"
 #include "vfs/vfs.h"
 
-#include <gtest/gtest.h>
-
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <string>
 #include <vector>
-
-#include "game_data.h"
 
 using namespace starspeed;
 
@@ -55,6 +54,10 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->species_maker_catalog().names(), games::combat::species_makers::shipped().names());
     EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::ending_rules>(), std::vector<std::string>{"starspeed.common"});
+    // (The second game's species are driven by events: its module wraps the common rules.)
+    EXPECT_EQ((*host)->services().chain<games::hooks::species_rules>(),
+              hyperspeed ? (std::vector<std::string>{"starspeed.common", "starspeed.hyperspeed"})
+                         : std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->data().last_species(), hyperspeed ? 30 : 18);
     EXPECT_EQ((*host)->data().clusters.size(), hyperspeed ? 4u : 2u);
     // A decorator over the common rules: what it does not override is the original's answer.

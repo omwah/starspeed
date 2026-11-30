@@ -1,27 +1,27 @@
-#include "games/common/ui/quit_prompt.h"
 #include "games/hyperspeed/hyperspeed_game.h"
-#include "games/hyperspeed/hyperspeed_extension.h"
-#include <cstdio>
-#include <cstdlib>
 
-#include <filesystem>
-
+#include "formats/original/cat.h"
 #include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/model.h"
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
-#include "formats/original/cat.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/credits_screen.h"
-#include "games/hyperspeed/briefing_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/slide_screen.h"
+#include "games/common/ui/quit_prompt.h"
+#include "games/hyperspeed/briefing_screen.h"
+#include "games/hyperspeed/hyperspeed_extension.h"
+#include "games/hyperspeed/hyperspeed_rules.h"
 #include "import/detect.h"
 #include "import/manifest.h"
 
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <optional>
 
 namespace starspeed::games::hyperspeed {
@@ -198,6 +198,7 @@ core::result<std::unique_ptr<hyperspeed_game>> hyperspeed_game::load(const vfs::
     if (fights) {
         g->campaign_ = std::move(*fights);
         g->campaign_->set_extension(std::make_shared<const hyperspeed_extension>());
+        g->campaign_->use_own_services(default_rules());
         g->campaign_->set_title([game = g.get()] { return game->make_options_menu(); });
     }
     else if (std::getenv("STARSPEED_DEBUG"))

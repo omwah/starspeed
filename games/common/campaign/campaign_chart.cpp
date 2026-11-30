@@ -147,8 +147,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     // contacts.
     auto& vars = world_.get<variables>(player).values;
     {
-        species_bytes bytes(vars);
-        start_species(bytes, data().last_species());
+        auto seen = view();
+        species_service().start(seen, vars);
     }
     vars["fel.last_contact"] = -100; // (so the first talk with the Fel counts as a contact)
     current_cluster_ = cluster_index;

@@ -1,15 +1,12 @@
 #include "games/hyperspeed/hyperspeed_extension.h"
-#include "games/common/world/world_fields.h"
 
-#include "games/hyperspeed/hyperspeed_events.h"
-#include "games/hyperspeed/hyperspeed_rating.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/world/world_fields.h"
+#include "games/hyperspeed/hyperspeed_rating.h"
 
 namespace starspeed::games::hyperspeed {
 
 using namespace common;
-
-void hyperspeed_extension::species_events(std::map<std::string, std::int64_t>& vars) const { hyperspeed_species_events(vars); }
 
 hyperspeed_ending_state hyperspeed_extension::ending_state_of_world(const campaign& g) {
     hyperspeed_ending_state out;

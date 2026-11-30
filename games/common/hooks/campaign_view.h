@@ -45,8 +45,6 @@ public:
     virtual const content::string_table& strings() const = 0;
     /// Ticks since the game began (saved with it).
     virtual std::uint64_t ticks() const = 0;
-    /// Shows a line in the message area of the next cockpit.
-    virtual void say(std::string text) = 0;
     /// How many of each resource the cluster being played asks for.
     virtual int resource_goal() = 0;
     /// The species of that name, or `no_species`.

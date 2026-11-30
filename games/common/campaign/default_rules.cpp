@@ -1,9 +1,11 @@
 #include "games/common/campaign/default_rules.h"
 
 #include "ext/event_bus.h"
+#include "games/common/campaign/species.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/campaign/world_vars.h"
 #include "games/common/combat/world.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/world/components.h"
 
@@ -94,6 +96,23 @@ public:
     }
 };
 
+class original_species_rules final : public hooks::species_rules {
+public:
+    void start(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        species_bytes bytes(vars);
+        start_species(bytes, view.data().last_species());
+    }
+    void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        species_bytes bytes(vars);
+        settle_first_cluster(bytes, view.data().last_species());
+    }
+    void settle_tally(hooks::campaign_view&, hooks::variable_map& vars,
+                      hooks::species_number species) override {
+        species_bytes bytes(vars);
+        settle_talk_tally(bytes, species);
+    }
+};
+
 } // namespace
 
 void provide_default_rules(ext::context& context, std::shared_ptr<const combat::species_makers> makers) {
@@ -103,15 +122,18 @@ void provide_default_rules(ext::context& context, std::shared_ptr<const combat::
     context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
+    context.provide<hooks::species_rules>(std::make_unique<original_species_rules>());
 }
 
-std::shared_ptr<ext::registry> default_rules() {
+std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more) {
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);
     context.as_mod("starspeed.common", [](ext::context& c) {
         provide_default_rules(c, std::make_shared<const combat::species_makers>(combat::species_makers::shipped()));
     });
+    if (more)
+        context.as_mod("starspeed.game", [&](ext::context& c) { more(c); });
     return rules;
 }
 
