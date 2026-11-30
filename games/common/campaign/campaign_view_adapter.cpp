@@ -8,6 +8,10 @@ ending_outcome campaign_view_adapter::original_ending_outcome() {
     return outcome_of(game_.ending_state_of_world(), static_cast<int>(game_.ticks_));
 }
 
+std::vector<hooks::menu_line> campaign_view_adapter::original_menu_lines(std::string_view menu) {
+    return game_.original_menu_lines(menu);
+}
+
 std::unique_ptr<ui::screen> campaign_view_adapter::original_title() {
     return game_.original_title();
 }

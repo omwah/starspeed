@@ -21,6 +21,7 @@
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/chart_screen.h"
@@ -222,8 +223,9 @@ public:
     /// The pause menu over a journey's cockpit, or a practice fight's; `no_save` in a battle.
     std::unique_ptr<ui::screen> make_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> asked,
                                                 bool practice, bool no_save);
-    /// Puts "Settings" and "Quit game" below the lines of a first menu, if it has the port's lines.
-    void add_port_lines(screens::cockpit_menu_screen& menu);
+    /// Puts below a menu's own lines those the services give for it (on a first menu, "Settings"
+    /// and "Quit game").
+    void add_menu_lines(screens::cockpit_menu_screen& menu);
     /// A new game chosen on `menu`: its first cockpit goes on with the menu's stars.
     std::unique_ptr<ui::screen> begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index);
     /// The original's save (`saving`) or load dialog. With a `sink` the screen a load comes to is
@@ -326,6 +328,12 @@ private:
     std::unique_ptr<ui::screen> settings_page();
     /// The title the game goes back to: the host's own, or the game's first screen.
     std::unique_ptr<ui::screen> original_title() { return title_ ? title_() : make_title_screen(); }
+    /// The program's own lines below a menu: on a first menu that has the port's lines, the
+    /// settings and the way out.
+    std::vector<hooks::menu_line> original_menu_lines(std::string_view menu);
+    hooks::menu_lines& menu_lines_service() const {
+        return *ext::service_ref<hooks::menu_lines>(*services_);
+    }
     hooks::port_pages& port_pages_service() const {
         return *ext::service_ref<hooks::port_pages>(*services_);
     }

@@ -9,6 +9,7 @@
 #include "games/common/combat/world.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/world/components.h"
@@ -209,6 +210,15 @@ public:
         return campaign ? campaign->original_ending(outcome) : nullptr;
     }
 };
+class original_menu_lines final : public hooks::menu_lines {
+public:
+    std::vector<hooks::menu_line> below(hooks::campaign_view& view,
+                                        std::string_view menu) override {
+        auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
+        return campaign ? campaign->original_menu_lines(menu) : std::vector<hooks::menu_line>{};
+    }
+};
+
 class original_port_pages final : public hooks::port_pages {
 public:
     std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
@@ -266,6 +276,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
     context.provide<hooks::game_pages>(std::make_unique<original_game_pages>());
     context.provide<hooks::port_pages>(std::make_unique<original_port_pages>());
+    context.provide<hooks::menu_lines>(std::make_unique<original_menu_lines>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());

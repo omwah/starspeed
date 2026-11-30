@@ -4,6 +4,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/front_end.h"
 #include "games/common/hooks/game_pages.h"
+#include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/hooks/species_rules.h"
@@ -238,6 +239,26 @@ private:
     std::vector<std::string>& asked_;
 };
 
+/// A line of a mod's below the pause menu's own.
+class noted_line final : public games::hooks::menu_lines_forward {
+public:
+    noted_line(std::unique_ptr<menu_lines> next, int& chosen)
+        : menu_lines_forward(std::move(next)), chosen_(chosen) {}
+    std::vector<games::hooks::menu_line> below(games::hooks::campaign_view& view,
+                                               std::string_view menu) override {
+        auto lines = base().below(view, menu);
+        if (menu == "pause_menu")
+            lines.push_back({{"Noted", true}, [chosen = &chosen_] {
+                                 ++*chosen;
+                                 return games::ui::screen_action::none();
+                             }});
+        return lines;
+    }
+
+private:
+    int& chosen_;
+};
+
 // What a cockpit puts up on Escape is the pause the services give.
 void pauses_through_the_services(const char* program, bool hyperspeed) {
     const auto dir = starspeed::test::find_game_dir(program);
@@ -257,6 +278,13 @@ void pauses_through_the_services(const char* program, bool hyperspeed) {
         [&](std::unique_ptr<games::hooks::port_pages> next)
             -> std::unique_ptr<games::hooks::port_pages> {
             return std::make_unique<counted_pages>(std::move(next), asked);
+        });
+    int chosen = 0;
+    (*host)->services().decorate<games::hooks::menu_lines>(
+        "test.lines",
+        [&](std::unique_ptr<games::hooks::menu_lines> next)
+            -> std::unique_ptr<games::hooks::menu_lines> {
+            return std::make_unique<noted_line>(std::move(next), chosen);
         });
     const auto saves = std::filesystem::temp_directory_path() / "starspeed_pages_test";
     games::common::campaign* game = nullptr;
@@ -281,6 +309,17 @@ void pauses_through_the_services(const char* program, bool hyperspeed) {
     session.tick();
     EXPECT_EQ(asked, std::vector<std::string>{"practice pause"});
     ASSERT_TRUE(session.screens().top());
+    ASSERT_EQ(session.screens().top()->name(), "pause_menu");
+    // The line added is the last (the choice stops there).
+    for (int i = 0; i < 8; ++i) {
+        session.tick();
+        session.tap("key:down");
+    }
+    session.tick();
+    session.tap("key:return");
+    for (int i = 0; i < 4; ++i)
+        session.tick();
+    EXPECT_EQ(chosen, 1);
     EXPECT_EQ(session.screens().top()->name(), "pause_menu");
 }
 

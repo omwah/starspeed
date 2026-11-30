@@ -548,7 +548,7 @@ std::unique_ptr<ui::screen> hyperspeed_game::make_options_menu() {
     *self = menu.get();
     if (campaign_) {
         campaign_->set_menu_departure(*menu);
-        campaign_->add_port_lines(*menu);
+        campaign_->add_menu_lines(*menu);
     }
     return menu;
 }

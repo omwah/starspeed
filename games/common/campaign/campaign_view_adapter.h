@@ -2,6 +2,7 @@
 // The running campaign as rule code sees it (`hooks::campaign_view`).
 #include "games/common/campaign/ending_report.h"
 #include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/screens/screens.h"
 #include "games/common/ui/screen.h"
@@ -42,6 +43,7 @@ public:
     ending_outcome original_ending_outcome();
     std::unique_ptr<ui::screen> original_status_page();
     std::unique_ptr<ui::screen> original_ending(const ending_outcome& outcome);
+    std::vector<hooks::menu_line> original_menu_lines(std::string_view menu);
     std::unique_ptr<ui::screen> original_title();
     std::unique_ptr<ui::screen>
     original_pause_menu(std::shared_ptr<screens::combat_screen::assets::pause_request> answer,

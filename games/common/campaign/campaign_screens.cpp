@@ -602,20 +602,27 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     menu->set_back(ui::screen_action::quit()); // (the original has no way out; a window needs one)
     *self = menu.get();
     set_menu_departure(*menu);
-    add_port_lines(*menu);
+    add_menu_lines(*menu);
     if (has_port_menus())
         menu->set_seven_lines(); // (five of the original's lines and the port's two)
     return menu;
 }
 
-void campaign::add_port_lines(screens::cockpit_menu_screen& menu) {
-    if (!has_port_menus())
-        return;
-    menu.add_line({"Settings", true}, [this] {
-        auto page = settings_page();
-        return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
-    });
-    menu.add_line({"Quit game", true}, [] { return ui::ask_to_quit(); });
+std::vector<hooks::menu_line> campaign::original_menu_lines(std::string_view menu) {
+    if (menu != "main_menu" || !has_port_menus())
+        return {};
+    return {{{"Settings", true},
+             [this] {
+                 auto page = settings_page();
+                 return page ? ui::screen_action::push(std::move(page)) : ui::screen_action::none();
+             }},
+            {{"Quit game", true}, [] { return ui::ask_to_quit(); }}};
+}
+
+void campaign::add_menu_lines(screens::cockpit_menu_screen& menu) {
+    auto seen = view();
+    for (auto& line : menu_lines_service().below(seen, menu.name()))
+        menu.add_line(std::move(line.item), std::move(line.choose));
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
