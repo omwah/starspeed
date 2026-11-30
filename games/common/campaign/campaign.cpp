@@ -467,11 +467,6 @@ void campaign::load_ship_assets(const content::game_content& content) {
         dialog_words_ = split_strings((*words)[0]);
     if (const auto* words = blob("status.words"); words && !words->empty()) {
         status_words_ = split_strings((*words)[0]);
-        // (Hyperspeed's page has two more lines, the trade permit and the trajans, before the rating:
-        // they are put at the end so that the rest keeps the order.)
-        if (status_words_.size() >= 22 && profile_.rotated_status_words) {
-            std::rotate(status_words_.begin() + 17, status_words_.begin() + 19, status_words_.begin() + 22);
-        }
     }
     if (const auto* words = blob("status.congratulation"); words && !words->empty())
         congratulation_ = split_strings((*words)[0]);
@@ -517,7 +512,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         const auto parts = split_strings((*words)[0]);
         if (!parts.empty())
             former_text_ = parts[0];
-        if (parts.size() >= 2 && profile_.reads_new_text)
+        if (parts.size() >= 2)
             new_text_ = parts[1];
     }
     if (const auto* name = blob("world.emptied_name"); name && !name->empty()) {

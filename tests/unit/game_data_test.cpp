@@ -157,6 +157,19 @@ TEST(game_data, a_species_weights_in_the_rating_are_data_and_a_mod_may_change_th
         EXPECT_FALSE(common::add_mod_data(data, "species.json", bad)) << bad;
 }
 
+TEST(game_data, each_game_says_how_its_ending_and_world_names_go) {
+    const auto first = common::shipped_game_data("starspeed.lightspeed").value().rules;
+    EXPECT_TRUE(first.new_name_for_taken_worlds);
+    EXPECT_FALSE(first.status_words_rotated);
+    EXPECT_FALSE(first.resource_goals_by_cluster);
+    EXPECT_FALSE(first.signed_ending_colours);
+    const auto second = common::shipped_game_data("starspeed.hyperspeed").value().rules;
+    EXPECT_FALSE(second.new_name_for_taken_worlds);
+    EXPECT_TRUE(second.status_words_rotated);
+    EXPECT_TRUE(second.resource_goals_by_cluster);
+    EXPECT_TRUE(second.signed_ending_colours);
+}
+
 TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,

@@ -112,7 +112,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.title = [this] { return title_ ? title_() : make_title_screen(); };
     a.variant = variant;
     a.first_cue = profile_.ending_cue;
-    a.signed_colour_steps = profile_.signed_colour_steps;
+    a.signed_colour_steps = data().rules.signed_ending_colours;
     a.groups = ending_groups_;
     a.math = flight_math_;
     a.star_tables = star_tables_;
@@ -398,6 +398,14 @@ std::string campaign::journey_line(entt::entity to) const {
            std::to_string(travel_service().fuel_for(journey_distance(to), player_ship_.working_in_fourth_group()));
 }
 
+std::vector<std::string> campaign::status_words() const {
+    auto words = status_words_;
+    // (The two lines are put at the end, so that the rest keeps the first game's order.)
+    if (words.size() >= 22 && data().rules.status_words_rotated)
+        std::rotate(words.begin() + 17, words.begin() + 19, words.begin() + 22);
+    return words;
+}
+
 std::unique_ptr<ui::screen> campaign::make_status_page() {
     auto seen = view();
     return pages_service().status_page(seen);
@@ -421,7 +429,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     a.palette = *status_palette_;
     a.math = flight_math_;
     a.font = message_font_;
-    a.words = status_words_;
+    a.words = status_words();
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
     if (auto bytes = files_->read(status_picture_name_))
         if (auto picture = formats::load_pic_image(*bytes)) {
@@ -464,7 +472,7 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
         d.pods = world_.get<survey::mining_hold>(e).pods;
     for (const auto e : world_.view<variables>())
         if (world_.get<variables>(e).get(world_var::carries_item) != 0)
-            d.carried.push_back(status_words_[16]);
+            d.carried.push_back(status_words()[16]);
     const int table = current_cluster_ == 2 ? 403 : 110;
     d.rating = std::max(0, expedition_rating(state) * 100 / table);
     congratulate_if_met(d);
@@ -475,7 +483,7 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
 }
 
 int campaign::resource_goal() {
-    if (!profile_.own_ending)
+    if (!data().rules.resource_goals_by_cluster)
         return current_cluster_ == 2 ? 10 : 5;
     const auto cluster = static_cast<std::size_t>(current_cluster_);
     int goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;

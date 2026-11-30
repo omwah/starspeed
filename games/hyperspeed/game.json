@@ -8,7 +8,11 @@
     "contact_makes_colony": false,
     "taken_worlds_keep_their_mark": true,
     "warning_first_refusals": true,
-    "refusal_halts_throttle": false
+    "refusal_halts_throttle": false,
+    "new_name_for_taken_worlds": false,
+    "status_words_rotated": true,
+    "resource_goals_by_cluster": true,
+    "signed_ending_colours": true
   },
   "talk": {
     "panels_mended_var": "row.9.8"

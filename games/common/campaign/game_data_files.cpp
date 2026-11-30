@@ -277,7 +277,11 @@ void read_rules(const json& entry, hooks::rule_options& rules) {
         {"contact_makes_colony", &rules.contact_makes_colony},
         {"warning_first_refusals", &rules.warning_first_refusals},
         {"taken_worlds_keep_their_mark", &rules.taken_worlds_keep_their_mark},
-        {"refusal_halts_throttle", &rules.refusal_halts_throttle}};
+        {"refusal_halts_throttle", &rules.refusal_halts_throttle},
+        {"new_name_for_taken_worlds", &rules.new_name_for_taken_worlds},
+        {"status_words_rotated", &rules.status_words_rotated},
+        {"resource_goals_by_cluster", &rules.resource_goals_by_cluster},
+        {"signed_ending_colours", &rules.signed_ending_colours}};
     for (const auto& [key, value] : entry.items()) {
         const auto at = std::find_if(std::begin(named), std::end(named),
                                      [&key = key](const auto& n) { return key == n.first; });

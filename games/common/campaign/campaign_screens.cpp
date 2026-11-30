@@ -422,7 +422,8 @@ void campaign::take_system(entt::entity system, int species) {
     if (!world_.valid(system) || !world_.all_of<star_system_info>(system))
         return;
     auto& info = world_.get<star_system_info>(system);
-    mark_taken(info, world_.try_get<system_state>(system), former_text_, new_text_);
+    mark_taken(info, world_.try_get<system_state>(system), former_text_,
+               data().rules.new_name_for_taken_worlds ? new_text_ : std::string());
     if (data().rules.taken_worlds_keep_their_mark && !species_symbols_.empty())
         info.header_fields[2] = species_symbols_[0]; // (the mark of a world with no species)
 }

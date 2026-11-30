@@ -22,6 +22,13 @@ struct rule_options {
     bool warning_first_refusals = false; ///< the approach's lines begin at the warning, with a second refusal
     bool taken_worlds_keep_their_mark =
         false; ///< a world that was taken is shown as no species', visited or not
+    bool new_name_for_taken_worlds = true; ///< a taken world's name can be replaced by a new one
+    bool status_words_rotated =
+        false; ///< the program's status page has two more lines before its rating
+    bool resource_goals_by_cluster =
+        false; ///< what a cluster asks of each resource is the program's table
+    bool signed_ending_colours =
+        false; ///< the ending's gradients round a falling step toward nothing
 };
 
 /// What the conversations' rules are told by a game's data.

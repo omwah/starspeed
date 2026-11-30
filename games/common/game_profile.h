@@ -12,15 +12,10 @@ struct game_profile {
     const char* dialog_set = "species";   ///< which species-dialog table the game uses
     const char* sound_description = "lightspeed"; ///< which shipped AdLib driver description it uses
     std::uint16_t hit_box_table =
-        0x888; ///< where the collision boxes' table of box lists is in its block
-    bool rotated_status_words = false;  ///< the status page's words are reordered
-    bool reads_new_text = true;         ///< the ending's text has a second (new) part
-    bool own_ending = false;            ///< the ending and status page are the game's own screens
+        0x888;                   ///< where the collision boxes' table of box lists is in its block
     bool later_clusters = false; ///< clusters 3 and 4 exist (with their own events and chart eye)
     bool event_driven_species =
         false; ///< species act through the events table, not the first cluster's settling
-    bool signed_colour_steps =
-        false; ///< the ending's gradients round a falling step toward nothing
     bool v3_save_layout = false;        ///< the original's saved game has the later layout
     bool own_door_colours = false;      ///< the doors of the bay bring their own colours
     bool silent_viewer_end = false;     ///< the ship viewer is left without its closing sound
@@ -51,15 +46,12 @@ struct game_profile {
         p.dialog_set = "hs_species";
         p.sound_description = "hyperspeed";
         p.hit_box_table = 0xB62;
-        p.rotated_status_words = p.own_ending = true;
         p.later_clusters = p.event_driven_species = true;
-        p.signed_colour_steps = true;
         p.v3_save_layout = true;
         p.own_door_colours = true;
         p.silent_viewer_end = true;
         p.ship_hum = 0x45, p.craft_hum = 0x44;
         p.bay_cue = 0x46, p.bay_turn_cue = 0x47, p.doors_cue = 0x48, p.doors_open_cue = 0x49;
-        p.reads_new_text = false;
         p.ending_cue = 0x3B;
         p.opening_next_cue = briefing_end_cue;
         p.menu_departure_cue = 1;

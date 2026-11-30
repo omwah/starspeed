@@ -98,7 +98,8 @@ public:
     int current_cluster() const { return current_cluster_; }
     const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
     const std::vector<std::string>& fourth_cluster_names() const { return fourth_names_; }
-    const std::vector<std::string>& status_words() const { return status_words_; }
+    /// The status page's words, in the order the pages read them.
+    std::vector<std::string> status_words() const;
     const std::vector<std::string>& congratulation() const { return congratulation_; }
     /// How many of each resource the cluster being played asks for.
     int resource_goal();

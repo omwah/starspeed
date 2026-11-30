@@ -149,7 +149,9 @@ the story events the cluster runs on each leg of a journey, by name, replacing t
 `warning_first_refusals` (where the approach's lines are in the program's text) are on in Hyperspeed and off in
 Lightspeed; `contact_makes_colony` and `refusal_halts_throttle` (a refused shot also brings the throttle to nothing) are on in
 Lightspeed alone; `taken_worlds_keep_their_mark` (a world that was taken is shown as no species', visited or not) is
-on in Hyperspeed alone. `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
+on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `status_words_rotated`,
+`resource_goals_by_cluster` and `signed_ending_colours` are on in Hyperspeed alone (these four say how a game's own
+files are read and shown, and changing them is rarely of use). `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
 mended.
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
