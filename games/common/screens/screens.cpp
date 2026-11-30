@@ -607,7 +607,9 @@ void conversation_screen::begin_scroll(int button) {
     if (scroll_dir_ != 0)
         return;
     const int node = runner_.node();
-    const bool below = node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size() &&
+    // (A talk's words come up a tick after its scene: until a tick has shown them there is nothing below.)
+    const bool shown = static_cast<long long>(updates_ - 1) * 182065 / 700000 >= 1;
+    const bool below = shown && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size() &&
                        words_below(static_cast<std::size_t>(node), scrolled_, 0);
     if (button == 1 && scrolled_ > 0)
         --scrolled_;

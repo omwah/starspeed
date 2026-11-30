@@ -421,8 +421,10 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
     files.mount("game", std::move(*source));
     const auto saves = fs::temp_directory_path() / (std::string("starspeed_fought_") + (hyperspeed ? "2" : "1"));
     int exploded = 0;
-    for (int round = 0; round < 6; ++round) {
-        const int detail_steps = round % 3, species = round < 3 ? 2 : 5, level = round < 3 ? 2 : 3;
+    for (int round = 0; round < 9; ++round) {
+        // (single ships of two species, and the first one's carrier with its turrets)
+        const int detail_steps = round % 3, species = round / 3 == 1 ? 5 : 2;
+        const int level = round / 3 == 0 ? 2 : round / 3 == 1 ? 3 : 0;
         std::array<std::vector<std::string>, 2> went;
         for (int often = 0; often < 2; ++often) {
             fs::remove_all(saves);
@@ -454,12 +456,15 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
             for (int t = 0; t < 6000 && game.session->screens().top() == fight && !fight->won(); ++t) {
                 const auto& w = fight->world();
                 int best = -1, nearest = 1 << 30;
+                const auto& from = w.objects[static_cast<std::size_t>(w.viewpoint)];
                 for (int i = 2; i < w.count; ++i) {
                     const auto& o = w.objects[static_cast<std::size_t>(i)];
-                    if (o.state() == 0 || o.category != 5 || o.owner != 2)
+                    // (A missile or a fighter being flown goes for the parts on the ships, category 7, whose turrets
+                    // fire on it; the ship itself goes for the ships.)
+                    const bool craft = w.viewpoint > 1 && w.objects[static_cast<std::size_t>(w.viewpoint)].category < 4;
+                    if (o.state() == 0 || (o.category == 7) != craft || (o.owner & 0x7F) != species)
                         continue;
-                    const int d = std::abs(o.x - w.objects[0].x) + std::abs(o.y - w.objects[0].y) +
-                                  std::abs(o.z - w.objects[0].z);
+                    const int d = std::abs(o.x - from.x) + std::abs(o.y - from.y) + std::abs(o.z - from.z);
                     if (d < nearest)
                         best = i, nearest = d;
                 }
@@ -467,7 +472,9 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
                     break;
                 for (const auto& o : w.objects)
                     exploded += o.state() == 0x8000;
-                const auto a = games::combat::aim_at(w.objects[0], w.objects[static_cast<std::size_t>(best)]);
+                // (steered from whatever is being flown: a missile or a fighter once one is launched)
+                const auto a = games::combat::aim_at(w.objects[static_cast<std::size_t>(w.viewpoint)],
+                                                     w.objects[static_cast<std::size_t>(best)]);
                 const int yaw = static_cast<int>(a.yaw_error), pitch = static_cast<int>(a.pitch_error);
                 const std::string key = std::abs(yaw) > 0x0300     ? (yaw > 0 ? "right" : "left")
                                         : std::abs(pitch) > 0x0300 ? (pitch > 0 ? "up" : "down")
@@ -476,8 +483,8 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
                 step(key, false);
                 if (t % 23 == 22) {
                     // (Weapons, missiles and views, none of which opens a page.)
-                    static const std::array<const char*, 10> others{"1", "2",   "3", "4", "5",
-                                                                    "v", "tab", "m", "f", "space"};
+                    static const std::array<const char*, 12> others{"1",   "2", "3", "4", "5",     "v",
+                                                                    "tab", "m", "f", "k", "space", "g"};
                     const std::string other = others[static_cast<std::size_t>(t / 23) % others.size()];
                     step(other, true);
                     step(other, false);
@@ -488,6 +495,7 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
                 }
             }
         }
+        EXPECT_GT(went[0].size(), 500u) << "species " << species << ", level " << level << ": hardly flown";
         std::size_t at = 0;
         while (at < went[0].size() && at < went[1].size() && went[0][at] == went[1][at])
             ++at;
@@ -561,6 +569,59 @@ void talked_hardly_drawn(const char* marker, bool hyperspeed) {
     EXPECT_GT(talks, 5);
 }
 
+/// Page Down before the words are up does nothing to them; once they are, it scrolls a long speech.
+void early_page_down(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_early_") + (hyperspeed ? "2" : "1"));
+    // The words' window after Page Down at the given tick (never, for 0), the talk starting in the given state.
+    const auto words = [&](const std::string& state, int at, std::vector<std::string>* states) {
+        fs::remove_all(saves);
+        std::vector<std::uint8_t> window;
+        started game;
+        start(game, files, hyperspeed, saves, 3);
+        game.session->screens().push(game.engine->make_plain_title_screen());
+        game.session->tap("key:return");
+        auto talk = game.engine->meet(5, 0);
+        auto* talking = dynamic_cast<games::screens::conversation_screen*>(talk.get());
+        if (!talking)
+            return window;
+        if (states)
+            for (const auto& [id, unused] : talking->script().states)
+                states->push_back(id);
+        else
+            talking->jump(state);
+        game.session->screens().push(std::move(talk));
+        for (int tick = 1; tick <= 60 && game.session->screens().top() == talking; ++tick) {
+            button(*game.session, "pagedown", tick == at);
+            game.session->tick();
+            game.session->draw();
+        }
+        const auto& shown = game.session->draw();
+        for (int y = 0x6f; y < 0x6f + 0x3d; ++y)
+            window.insert(window.end(), shown.pixels.begin() + y * shown.width + 0x3f,
+                          shown.pixels.begin() + y * shown.width + 0x3f + 0xf8);
+        return window;
+    };
+    std::vector<std::string> states;
+    words({}, 0, &states);
+    int scrolled = 0;
+    for (std::size_t n = 0; n < states.size() && scrolled < 3; ++n) {
+        const auto still = words(states[n], 0, nullptr);
+        if (words(states[n], 25, nullptr) == still)
+            continue; // (nothing to scroll here)
+        ++scrolled;
+        for (int at = 1; at <= 4; ++at)
+            EXPECT_TRUE(words(states[n], at, nullptr) == still) << "state " << states[n] << ", tick " << at;
+    }
+    EXPECT_GT(scrolled, 0) << "no speech was long enough to scroll";
+}
+
 /// The engine room clicked at random on its fittings and spares, with a row of spares empty to begin with, drawn
 /// after every tick and never: the same spares are fitted.
 void fitted_without_drawing(const char* marker, bool hyperspeed) {
@@ -620,6 +681,8 @@ void fitted_without_drawing(const char* marker, bool hyperspeed) {
 
 TEST(walks, talks_of_the_first_game_go_the_same_hardly_drawn) { talked_hardly_drawn("lightspd.exe", false); }
 TEST(walks, talks_of_the_second_game_go_the_same_hardly_drawn) { talked_hardly_drawn("HYPER.EXE", true); }
+TEST(walks, page_down_before_the_first_games_words_are_up_scrolls_nothing) { early_page_down("lightspd.exe", false); }
+TEST(walks, page_down_before_the_second_games_words_are_up_scrolls_nothing) { early_page_down("HYPER.EXE", true); }
 TEST(walks, the_first_games_engine_room_fits_the_same_undrawn) { fitted_without_drawing("lightspd.exe", false); }
 TEST(walks, the_second_games_engine_room_fits_the_same_undrawn) { fitted_without_drawing("HYPER.EXE", true); }
 TEST(walks, a_fight_of_the_first_game_goes_the_same_however_often_it_is_drawn) {
