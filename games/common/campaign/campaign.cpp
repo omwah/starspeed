@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/program_content.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
@@ -35,19 +36,12 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->own_data_ = std::move(*shipped);
 
     // Text and tables from the program file.
-    auto manifest = import::shipped_manifest(g->build_id_);
-    if (!manifest)
-        return std::unexpected(manifest.error());
-    auto exe = files.read(detected->exe_name);
-    if (!exe)
-        return std::unexpected(exe.error());
-    auto prog = formats::build_program_image(*exe);
-    if (!prog)
-        return std::unexpected(prog.error());
-    auto content = import::extract_content(*prog, *manifest);
-    if (!content)
-        return std::unexpected(content.error());
-    g->strings_ = std::move(content->strings);
+    auto read = read_program_content(files, *detected);
+    if (!read)
+        return std::unexpected(read.error());
+    g->program_content_ = std::make_shared<const content::game_content>(std::move(*read));
+    const content::game_content* const content = g->program_content_.get();
+    g->strings_ = content->strings;
 
     // Trade: each species' price row, and the ship's starting cargo from the program's initial grid.
     if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
@@ -61,7 +55,9 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     if (auto grid = content->blobs.find("trade.start_grid");
         grid != content->blobs.end() && !grid->second.empty()) {
         const auto& bytes = grid->second[0];
-        const auto& slots = content->tables["trade.item_slot"];
+        const auto found = content->tables.find("trade.item_slot");
+        const content::data_table none;
+        const auto& slots = found == content->tables.end() ? none : found->second;
         for (std::size_t item = 0;
              item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size();
              ++item) {

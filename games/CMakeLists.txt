@@ -75,6 +75,7 @@ starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/c
 add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/named_screens.cpp
+    common/campaign/program_content.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)

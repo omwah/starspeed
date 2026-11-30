@@ -119,6 +119,8 @@ public:
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
 
+    /// What was read from the program file, for a game's own screens to take theirs from.
+    const content::game_content& program_content() const { return *program_content_; }
     /// The names of the screens `make_named` knows, and the screen of one of them (see
     /// `hooks::screen_catalog`).
     static std::vector<std::string> screen_names();
@@ -584,6 +586,7 @@ private:
         talk_names_; ///< by key: the names talks give systems they empty or hand over
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
+    std::shared_ptr<const content::game_content> program_content_;
     std::function<std::unique_ptr<ui::screen>()> title_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();

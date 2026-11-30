@@ -1,13 +1,13 @@
 #include "games/hyperspeed/front_screens.h"
 
 #include "formats/original/cat.h"
-#include "formats/original/exe.h"
 #include "formats/original/fnt.h"
 #include "formats/original/model.h"
 #include "formats/original/packed.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/program_content.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
@@ -15,7 +15,6 @@
 #include "games/common/ui/quit_prompt.h"
 #include "games/hyperspeed/briefing_screen.h"
 #include "import/detect.h"
-#include "import/manifest.h"
 
 #include <filesystem>
 #include <optional>
@@ -49,18 +48,15 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     std::unique_ptr<front_screens> g(new front_screens);
     g->files_ = &files;
 
-    auto manifest = import::shipped_manifest(detected->build->id);
-    if (!manifest)
-        return std::unexpected(manifest.error());
-    auto exe = files.read(detected->exe_name);
-    if (!exe)
-        return std::unexpected(exe.error());
-    auto prog = formats::build_program_image(*exe);
-    if (!prog)
-        return std::unexpected(prog.error());
-    auto content = import::extract_content(*prog, *manifest);
-    if (!content)
-        return std::unexpected(content.error());
+    // (The campaign has read the program file already; without one it is read here.)
+    std::optional<content::game_content> own;
+    if (!campaign) {
+        auto read = common::read_program_content(files, *detected);
+        if (!read)
+            return std::unexpected(read.error());
+        own = std::move(*read);
+    }
+    const content::game_content* const content = campaign ? &campaign->program_content() : &*own;
     for (const char* id : {"intro.pictures", "intro.presents"})
         if (const auto it = content->blobs.find(id); it != content->blobs.end())
             for (const auto& row : it->second)
