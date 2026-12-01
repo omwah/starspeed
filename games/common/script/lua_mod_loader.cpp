@@ -1,10 +1,12 @@
 #include "games/common/script/lua_mod_loader.h"
 
+#include "games/common/combat/species_makers.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_pages.h"
+#include "games/common/script/lua_species.h"
 #include "games/common/script/lua_store.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
@@ -26,6 +28,7 @@ namespace {
 using starspeed::script::lua_mod;
 
 constexpr int most_actions = 32;  ///< a mod's
+constexpr int most_ship_rules = 64;  ///< a mod's
 constexpr int most_handlers = 16; ///< a mod's, for one event or one rule
 constexpr int most_pages = 32;    ///< a mod's
 constexpr int most_lines = 8;     ///< a mod's, in the menus
@@ -356,6 +359,35 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lay_menu_line(*registering_, pages, menu, label, opens);
         ++lines;
         return 0;
+    });
+    // `species(number, functions)` and `species_maker(name, functions)`.
+    const auto lay_ships = [this, &mod, registered](lua_State* l, lua_species_key key) {
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "species are registered in the mod's main chunk");
+        int& flown = (*registered)["species"];
+        if (flown >= most_ship_rules)
+            return luaL_error(l, "a mod registers at most %d species", most_ship_rules);
+        if (!key.maker.empty()) {
+            // (A name of the mod's own is one a species' data may name from now on.)
+            if (!registering_->species_maker_catalog()->has(key.maker) &&
+                !combat::species_makers::is_built_from_files(key.maker))
+                registering_->register_species_maker(
+                    key.maker, [](const combat::stats_book&) { return nullptr; });
+        }
+        lay_species(*registering_, mod, there_, std::move(key), 2);
+        ++flown;
+        return 0;
+    };
+    mod.define("species", [lay_ships](lua_State* l) {
+        const lua_Integer number = luaL_checkinteger(l, 1);
+        luaL_argcheck(l, number >= 2 && number <= 255, 1, "an alien species' number");
+        return lay_ships(l, {static_cast<int>(number), {}});
+    });
+    mod.define("species_maker", [lay_ships](lua_State* l) {
+        std::size_t size = 0;
+        const char* const name = luaL_checklstring(l, 1, &size);
+        luaL_argcheck(l, size > 0 && size <= 64, 1, "a name of at most 64 letters");
+        return lay_ships(l, {0, std::string(name, size)});
     });
     mod.define("action", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;

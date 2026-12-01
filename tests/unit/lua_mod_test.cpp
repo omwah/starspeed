@@ -1,7 +1,11 @@
 // Loading mods written in Lua, and what they are given of the game.
+#include "games/common/combat/enemy_species.h"
+#include "games/common/combat/species_makers.h"
+#include "games/common/combat/world.h"
 #include "games/common/hooks/combat_rules.h"
 #include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/fight_rules.h"
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/mining_rules.h"
 #include "games/common/hooks/page_keys.h"
@@ -45,11 +49,13 @@ public:
         return actions_.add(id(), std::move(action));
     }
     void register_flight_layer(starspeed::games::controls::flight_layer_spec) override {}
-    void register_species_maker(std::string,
-                                starspeed::games::combat::species_makers::maker) override {}
+    void register_species_maker(std::string name,
+                                starspeed::games::combat::species_makers::maker make) override {
+        makers_->add(std::move(name), std::move(make));
+    }
     std::shared_ptr<const starspeed::games::combat::species_makers>
     species_maker_catalog() const override {
-        return {};
+        return makers_;
     }
     void register_aftermath(std::string, hooks::species_handlers::aftermath) override {}
     void register_spared_base(std::string, hooks::species_handlers::spared_base) override {}
@@ -63,6 +69,8 @@ public:
 private:
     ext::context& context_;
     starspeed::games::ui::action_registry& actions_;
+    std::shared_ptr<starspeed::games::combat::species_makers> makers_ =
+        std::make_shared<starspeed::games::combat::species_makers>();
 };
 
 /// Mods on disk, loaded as the program loads them.
@@ -1509,6 +1517,209 @@ TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {
                                                     "action mod.m.bless fail"}));
     modules_ = {};
     EXPECT_FALSE(load_one("starspeed.action('bless', function() end)"));
+}
+
+namespace combat = starspeed::games::combat;
+
+/// The species underneath: it notes what it is asked and moves the ship it thinks for.
+class plain_enemy final : public combat::enemy_species {
+public:
+    explicit plain_enemy(std::vector<std::string>& log) : log_(log) {}
+    int number() const override { return 2; }
+    void spawn_encounter(combat::world& w, int level, int stage) const override {
+        log_.push_back("spawn " + std::to_string(level) + " " + std::to_string(stage));
+        const int n = w.allocate();
+        w.objects[static_cast<std::size_t>(n)].set_state(0x205);
+    }
+    void think(combat::world& w, int index, const combat::senses& s) const override {
+        log_.push_back("think " + std::to_string(index) + (s.player_firing ? " firing" : "") +
+                       (s.may_dodge ? " dodge" : ""));
+        w.objects[static_cast<std::size_t>(index)].speed = 10;
+    }
+    void before_remove(combat::world&, int index) const override {
+        log_.push_back("remove " + std::to_string(index));
+    }
+
+private:
+    std::vector<std::string>& log_;
+};
+
+class plain_fights final : public hooks::fight_rules {
+public:
+    explicit plain_fights(std::vector<std::string>& log) : log_(log) {}
+    std::shared_ptr<const combat::enemy_species> species(hooks::species_number number,
+                                                         const hooks::fight_data&) const override {
+        if (number != hooks::species_number{2})
+            return nullptr;
+        return std::make_shared<plain_enemy>(log_);
+    }
+
+private:
+    std::vector<std::string>& log_;
+};
+
+class lua_species : public lua_mods {
+protected:
+    void SetUp() override {
+        lua_mods::SetUp();
+        services_.provide<hooks::fight_rules>("game", std::make_unique<plain_fights>(asked_));
+        traits_.fight = "own";
+        // The ship's two, and an enemy.
+        world_.allocate();
+        world_.objects[0].set_state(0x103);
+        world_.allocate();
+        world_.objects[1].set_state(0x103);
+    }
+    std::shared_ptr<const combat::enemy_species> species(int number) {
+        const hooks::fight_data data{
+            combat::stats_book::shipped(), from_game_,
+            [this](hooks::species_number n) -> const hooks::species_traits* {
+                return n == hooks::species_number{3} ? &traits_ : nullptr;
+            }};
+        return ext::service_ref<hooks::fight_rules>(services_)->species(
+            hooks::species_number{static_cast<std::uint8_t>(number)}, data);
+    }
+    bool switched_off() const {
+        return std::any_of(log_.begin(), log_.end(), [](const std::string& line) {
+            return line.find("switched off") != std::string::npos;
+        });
+    }
+
+    std::vector<std::string> asked_;
+    combat::species_makers from_game_;
+    hooks::species_traits traits_;
+    combat::world world_{combat::environment{}};
+};
+
+TEST_F(lua_species, passed_through_do_as_the_species_underneath) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {
+        think = function(base, i, senses) base(i, senses) end,
+        spawn = function(base, level, stage) base() end,
+    }))"));
+    const auto made = species(2);
+    ASSERT_TRUE(made);
+    EXPECT_EQ(made->number(), 2);
+    made->spawn_encounter(world_, 1, 7);
+    made->think(world_, 2, {true, false});
+    made->before_remove(world_, 2);
+    EXPECT_EQ(asked_, (std::vector<std::string>{"spawn 1 7", "think 2 firing", "remove 2"}));
+    EXPECT_EQ(world_.count, 3);
+    EXPECT_FALSE(switched_off());
+    EXPECT_FALSE(species(4));
+}
+
+TEST_F(lua_species, set_a_fight_up_and_fly_their_ships) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {
+        spawn = function(base, level)
+            base(3, 1)
+            local n = fight.allocate()
+            local ship = fight.object(n)
+            ship.category, ship.owner = 5, 2
+            ship.x, ship.y, ship.target = 0, 1000, 0
+            ship.heading = -1
+            print(n, fight.count, fight.level, fight.phase, level)
+        end,
+        think = function(base, i, senses)
+            base()
+            local ship = fight.object(i)
+            local a = fight.aim_at(i, 0)
+            print(a.dy, fight.gap_to_player(i), ship.speed, ship.heading, senses.may_dodge)
+            ship.speed = ship.speed + 5
+            ship.want_yaw = a.yaw_error
+            ship.part_offset = {1, 2, 3}
+            fight.sound(13)
+        end,
+    }))"));
+    const auto made = species(2);
+    made->spawn_encounter(world_, 1, 7);
+    EXPECT_EQ(asked_, std::vector<std::string>{"spawn 3 1"});
+    ASSERT_EQ(world_.count, 4);
+    EXPECT_EQ(world_.objects[3].y, 1000);
+    EXPECT_EQ(world_.objects[3].heading, 0xFFFF);
+    made->think(world_, 3, {false, true});
+    EXPECT_EQ(world_.objects[3].speed, 15);
+    EXPECT_EQ(world_.objects[3].part_offset, (std::array<std::int16_t, 3>{1, 2, 3}));
+    ASSERT_EQ(world_.events.size(), 1u);
+    EXPECT_EQ(world_.events[0].value, 13);
+    EXPECT_FALSE(switched_off()) << log_.back();
+}
+
+TEST_F(lua_species, fight_the_ships_of_a_maker_of_the_mods_own) {
+    ASSERT_TRUE(load_one(R"(starspeed.species_maker("own", {
+        spawn = function(base) base() fight.object(fight.allocate()).category = 5 end,
+    }))"));
+    const auto made = species(3); // (no species underneath flies it)
+    ASSERT_TRUE(made);
+    EXPECT_EQ(made->number(), 3);
+    made->spawn_encounter(world_, 0, 0);
+    made->think(world_, 2, {});
+    EXPECT_EQ(world_.count, 3);
+    EXPECT_TRUE(asked_.empty());
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_species, leave_the_fight_to_the_species_underneath_when_they_fail) {
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {
+        think = function(base, i) base() fight.object(i).target = 30 end,
+    }))"));
+    const auto made = species(2);
+    made->think(world_, 0, {});
+    EXPECT_TRUE(switched_off());
+    EXPECT_EQ(world_.objects[0].target, -1);
+    made->think(world_, 1, {});
+    EXPECT_EQ(asked_, (std::vector<std::string>{"think 0", "think 1"}));
+}
+
+TEST_F(lua_species, ask_underneath_once_for_a_mod_that_fails_before_it_does) {
+    const char* const cases[] = {
+        "error('no')",
+        "fight.object(30)",
+        "fight.remove(0)",
+        "fight.flee(1, 5000)",
+        "fight.object(0).shields = 1",
+        "fight.object(0).speed = 40000",
+        "fight.count = 3",
+        "fight.fire_bolt(0, 0, 100, 1, 1)", // (this world has nothing to aim with)
+        "base(30)",
+    };
+    std::vector<ext::found_mod> mods;
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const std::string id = "m" + std::to_string(i);
+        file(id, "main.lua",
+             "starspeed.species(2, {think = function(base, i) " + std::string(cases[i]) + " end})");
+        mods.push_back(found(id));
+    }
+    ASSERT_TRUE(load(mods));
+    species(2)->think(world_, 1, {});
+    EXPECT_EQ(asked_, std::vector<std::string>{"think 1"});
+    EXPECT_EQ(log_.size(), std::size(cases));
+}
+
+TEST_F(lua_species, keep_fight_and_base_for_the_call_they_are_given_to) {
+    ASSERT_TRUE(load_one(R"(
+        local kept, ship, base_of
+        starspeed.species(2, {think = function(base, i)
+            if kept then
+                print(fight ~= nil, pcall(kept.allocate))
+            end
+            kept, ship, base_of = fight, fight.object(i), base
+        end})
+        starspeed.on("game_started", function()
+            print(fight, pcall(kept.allocate), pcall(function() return ship.speed end), pcall(base_of))
+        end))"));
+    species(2)->think(world_, 1, {});
+    species(2)->think(world_, 1, {});
+    EXPECT_FALSE(switched_off()) << log_.back();
+}
+
+TEST_F(lua_species, are_registered_with_what_a_species_has) {
+    EXPECT_FALSE(load_one("starspeed.species(2, {fly = function() end})"));
+    modules_ = {};
+    EXPECT_FALSE(load_one("starspeed.species(2, {})"));
+    modules_ = {};
+    EXPECT_FALSE(load_one("starspeed.species(1, {think = function() end})"));
+    modules_ = {};
+    EXPECT_FALSE(load_one("starspeed.species_maker('', {think = function() end})"));
 }
 
 } // namespace

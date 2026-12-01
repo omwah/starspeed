@@ -256,6 +256,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
+| `species(number, functions)`, `species_maker(name, functions)` | how a species' ships think and set up a fight; in the main script only |
 | `action(name, function)` | handles a conversation's action of the mod's own; in the main script only |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
@@ -367,6 +368,44 @@ override, with the same tables.
 `action(name, fn)` handles an action of the mod's own, named `mod.<id>.<action>`, that a conversation asks for. `fn(call)` is
 given `species`, `name` and `arg`, and answers `handled` and `follow_up` as above; with `handled = false` the action
 passes on to the rules underneath.
+
+### How ships fight
+
+`species(number, {think = fn, spawn = fn})` flies the ships of the species of that number, and
+`species_maker(name, {think = fn, spawn = fn})` those of every species whose data gives `name` as its `fight`, so a
+mod's own species can be given ships. Either function may be left out.
+
+- `spawn(base, level, stage)` sets a fight up. `level` is 0 to 3; `stage` is a number some set-ups read.
+- `think(base, i, senses)` decides, once a frame, for the ship or part at index `i`. `senses.player_firing` is true
+  while the main gun alarms the ships, `senses.may_dodge` in the frame it is fired.
+- `base()` does what the species underneath does, once in a call; `base(level, stage)` and `base(i, senses)` give it
+  others. A name that no species had does nothing.
+
+Both run with `fight`, which stands for the fight and only for the call it is given to.
+
+| Name | What it is |
+|---|---|
+| `fight.object(i)` | object `i`, 0 to 29; 0 and 1 are the player's |
+| `fight.count`, `fight.phase`, `fight.level` | the places in use, how far the approach has come (2: fighting, 3: the enemy runs), the fight's level |
+| `fight.aim_at(i, j)` | how `i` sees `j`: `dx`, `dy`, `dz`, `yaw_error`, `pitch_error`, `gap` |
+| `fight.gap_to_player(i)` | the game's estimate of the room between `i` and the ship |
+| `fight.paths_cross(i, j)` | whether their paths in this frame come near each other |
+| `fight.flee(i, gap)` | ship `i`, `gap` away, turns tail |
+| `fight.retarget_nearest(i, gap)` | `i` goes after the nearest of the player's craft closer than `gap` |
+| `fight.fire_bolt(i, side, range, damage, life)` | one bolt from `i` (`side` 0 to 3 picks the barrel); its index, or -1 |
+| `fight.allocate()` | a free place (the last one, as it is, when all are taken) |
+| `fight.remove(i)` | takes an object away, with the parts riding on it |
+| `fight.sound(n)` | plays sound effect `n` |
+
+An object has the fields `model`, `x`, `y`, `z`, `previous_x`, `previous_y`, `previous_z`, `step`, `heading`,
+`pitch`, `roll`, `speed`, `want_yaw`, `want_pitch`, `turn_rate`, `top_speed`, `timer`, `cooldown`, `radius`,
+`damage_taken`, `damage_dealt`, `hull`, `target`, `category`, `owner`, `flag_36`, `mode`, `light`, `flash`,
+`weapons`, `kind` and `part_offset` (three numbers, set as a whole). A ship turns by what is set in `want_yaw` and
+`want_pitch`. Numbers are the game's: positions and speeds are 16 bits, and angles are 65536 to a turn and wrap
+round. `target` is an object's index or -1; `fight.remove` and `fight.flee` take indices from 2.
+
+A species' functions that raise an error, go over a limit or give a value out of range switch the mod off, and the
+species underneath flies on.
 
 ### Events
 
