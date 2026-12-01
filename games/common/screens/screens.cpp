@@ -558,6 +558,51 @@ std::string conversation_screen::said(std::size_t n) const {
     return inserted(runner_.filled(bin_->prose(n)));
 }
 
+void conversation_screen::tell_words() const {
+    const auto* const st = runner_.current();
+    const int node = runner_.node();
+    if (!observer_.said || !st || node < 0 ||
+        static_cast<std::size_t>(node) >= bin_->nodes.size() ||
+        (observer_.hears_words && !observer_.hears_words()))
+        return;
+    const auto at = static_cast<std::size_t>(node);
+    shown_words shown{st->id, node, formats::unwrap_text(said(at)), {}};
+    const auto prose = runner_.filled(bin_->prose(at));
+    if (insert_ && prose.find("%s") != std::string::npos)
+        shown.words.push_back(insert_(node));
+    std::size_t figure = 0;
+    for (std::size_t i = 0; i < st->figures.size(); ++i) {
+        figure = prose.find('[', figure);
+        if (figure == std::string::npos || figure + 1 >= prose.size())
+            break;
+        shown.words.emplace_back(1, prose[figure + 1]);
+        figure += 2;
+    }
+    observer_.said(std::move(shown));
+}
+
+void conversation_screen::tell_choice(int option) const {
+    const auto* const st = runner_.current();
+    const int node = runner_.node();
+    if (!observer_.chose || !st || (observer_.hears_choices && !observer_.hears_choices()))
+        return;
+    taken_choice taken{st->id, option, -1, {}};
+    if (option_count_ > 0 && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size()) {
+        const auto shown = shown_node(static_cast<std::size_t>(node));
+        const auto k = static_cast<std::size_t>(option);
+        if (k < option_count_) {
+            const auto offset =
+                k < shown.left_count ? shown.left[k] : shown.right[k - shown.left_count];
+            // (A line of the state's own list says which text it is.)
+            taken.text_id = !st->list.empty() && k < shown.left_count
+                                ? st->list[runner_.lines()[k]].text
+                                : bin_->number_of(offset);
+            taken.text = inserted(formats::unwrap_text(bin_->text_at(offset)));
+        }
+    }
+    observer_.chose(std::move(taken));
+}
+
 void conversation_screen::rebuild_menu() {
     std::vector<ui::menu::item> items;
     option_count_ = 0;
@@ -586,6 +631,7 @@ void conversation_screen::set_pan_variable(int i, int v) {
 
 void conversation_screen::jump(const std::string& id) {
     runner_.jump(id);
+    untold_ = true;
     rebuild_menu();
     placed_ = false;
     scrolled_ = 0;
@@ -630,6 +676,8 @@ void conversation_screen::begin_scroll(int button) {
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
+    if (std::exchange(untold_, false))
+        tell_words();
     if (scene_) {
         // The scene takes a step at every second tick of the original's 18.2 Hz clock, and the terrain's
         // colours turn one place on the tick before it.
@@ -741,6 +789,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (chosen >= 0) {
         if (sync_)
             sync_(false);
+        tell_choice(option_count_ == 0 ? 0 : chosen);
         runner_.choose(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen));
         if (sync_)
             sync_(true);
@@ -754,6 +803,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             return leave();
         }
         rebuild_menu();
+        tell_words();
         placed_ = false;
         lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
         toggles_seen_ = 0;

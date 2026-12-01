@@ -456,6 +456,7 @@ private:
     entt::registry world_;
     save::component_serializers serializers_;
     std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by species number
+    std::map<int, std::string> talk_graph_; // each conversation's name in the list of them
     std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
     std::vector<content::font> talk_fonts_; ///< ALIENS.FNT: each species' words are set in the font of its number less two
     core::byte_vector talk_regions_, talk_places_, talk_classes_, talk_navigation_;

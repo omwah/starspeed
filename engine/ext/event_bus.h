@@ -42,6 +42,9 @@ public:
         std::erase_if(list, [t](const entry<Event>& e) { return e.id == t; });
     }
 
+    /// Whether anyone is subscribed to `Event`: for an event that costs something to put together.
+    template <class Event> bool heard() { return !handlers<Event>().empty(); }
+
     /// Delivers `event` to every subscriber. If `Event` has a `cancelled`
     /// member, delivery stops as soon as a subscriber sets it.
     /// @return false if the event was cancelled, true otherwise.

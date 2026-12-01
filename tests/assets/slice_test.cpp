@@ -3,6 +3,7 @@
 // Skipped unless STARSPEED_DATA names a Lightspeed directory. If STARSPEED_SHOTS names a
 // directory, a PNG of each screen is written there.
 #include "engine/settings/settings.h"
+#include "ext/event_bus.h"
 #include "fixtures/game_text.h"
 #include "formats/modern/png.h"
 #include "formats/original/cat.h"
@@ -19,6 +20,7 @@
 #include "games/common/campaign/species.h"
 #include "games/common/combat/combat.h"
 #include "games/common/dialog/shipped_dialogs.h"
+#include "games/common/hooks/events.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
@@ -3851,6 +3853,58 @@ TEST(lightspeed_slice, the_stars_are_seen_rushing_past_as_a_game_is_started) {
         for (int k = 0; k < 10; ++k)
             session.tick();
     }
+}
+
+// A conversation of the game tells whoever listens who it is with, where, what is said and what is
+// chosen.
+TEST(lightspeed_slice, a_conversation_tells_what_is_said_and_chosen) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_talk_events_test");
+    ASSERT_TRUE(game) << game.error().message;
+    ext::event_bus bus;
+    namespace hooks = games::hooks;
+    std::vector<std::string> told;
+    hooks::talk_opened opened;
+    hooks::talk_said said;
+    bus.subscribe<hooks::talk_opened>(
+        [&](hooks::talk_opened& e) { opened = e, told.push_back("opened"); });
+    bus.subscribe<hooks::talk_said>([&](hooks::talk_said& e) { said = e, told.push_back("said"); });
+    bus.subscribe<hooks::talk_chose>([&](hooks::talk_chose& e) {
+        EXPECT_FALSE(e.text.empty());
+        EXPECT_GE(e.text_id, 0);
+        told.push_back("chose");
+    });
+    game.value()->use_events(bus);
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tick();
+    session.tap("key:return"); // enter the first cluster
+    into_chart(session, *game.value());
+    auto talk = game.value()->meet(5, 2);
+    ASSERT_NE(talk, nullptr);
+    session.screens().push(std::move(talk));
+    session.tick();
+    ASSERT_EQ(told, (std::vector<std::string>{"opened", "said"}));
+    EXPECT_EQ(opened.species, 5);
+    EXPECT_EQ(opened.graph, said.graph);
+    EXPECT_FALSE(opened.graph.empty());
+    EXPECT_FALSE(opened.species_name.empty());
+    EXPECT_EQ(opened.system_name, "HOME BASE");
+    EXPECT_NE(opened.system.value, 0xFFFF);
+    EXPECT_FALSE(said.text.empty());
+    EXPECT_EQ(said.text.find('\r'), std::string::npos);
+    EXPECT_EQ(said.text.find("%s"), std::string::npos);
+    session.tap("key:return"); // the first choice
+    for (int i = 0; i < 24; ++i)
+        session.tick();
+    EXPECT_EQ(told, (std::vector<std::string>{"opened", "said", "chose", "said"}));
 }
 
 namespace {

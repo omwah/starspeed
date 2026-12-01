@@ -24,6 +24,18 @@ std::uint16_t dialog_bin::offset_of(int k) const {
     return k >= 0 && at < pool.size() ? static_cast<std::uint16_t>(at) : no_text;
 }
 
+int dialog_bin::number_of(std::uint16_t offset) const {
+    int k = 0;
+    for (std::size_t at = 0; at < pool.size(); ++k) {
+        if (at == offset)
+            return k;
+        while (at < pool.size() && pool[at] != 0)
+            ++at;
+        ++at;
+    }
+    return -1;
+}
+
 std::vector<std::string> dialog_bin::options(std::size_t n) const {
     const auto& node = nodes.at(n);
     std::vector<std::string> out;

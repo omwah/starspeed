@@ -201,7 +201,8 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
             end)
         end
         for _, name in ipairs{"game_started", "game_loaded", "before_save", "leg_flown", "system_reached",
-                              "before_encounter", "talk_opened", "talk_action", "talk_closed", "fight_started",
+                              "before_encounter", "talk_opened", "talk_said", "talk_chose", "talk_action",
+                              "talk_closed", "fight_started",
                               "fight_ended", "trade_completed", "deposit_mined"} do show(name) end)");
     ASSERT_TRUE(loaded) << loaded.error().message;
     publish(hooks::game_started{2});
@@ -210,7 +211,9 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
     publish(hooks::leg_flown{40});
     publish(hooks::system_reached{{7}});
     publish(hooks::before_encounter{3, 2});
-    publish(hooks::talk_opened{4, 1});
+    publish(hooks::talk_opened{4, 1, {6}, "g", 90, "A", "B"});
+    publish(hooks::talk_said{4, "g", "s", 2, "words", {"x", "3"}});
+    publish(hooks::talk_chose{4, "g", "s", 1, 8, "yes"});
     publish(hooks::talk_action{"give", "5"});
     publish(hooks::talk_closed{4});
     publish(hooks::fight_started{3, 1});
@@ -224,7 +227,10 @@ TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
                         "m: leg_flown\ttime=40",
                         "m: system_reached\tsystem=7",
                         "m: before_encounter\tcancelled=false level=2 species=3",
-                        "m: talk_opened\tcluster=1 species=4",
+                        "m: talk_opened\tcluster=1 graph=g species=4 species_name=A system=6 "
+                        "system_name=B time=90",
+                        "m: talk_said\tgraph=g node=2 species=4 state=s text=words words=x,3",
+                        "m: talk_chose\tgraph=g option=1 species=4 state=s text=yes text_id=8",
                         "m: talk_action\targ=5 name=give",
                         "m: talk_closed\tspecies=4",
                         "m: fight_started\tlevel=1 species=3",

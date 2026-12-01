@@ -64,6 +64,16 @@ void set(lua_State* l, const char* name, const std::vector<int>& values) {
     lua_rawset(l, -3);
 }
 
+void set(lua_State* l, const char* name, const std::vector<std::string>& values) {
+    lua_pushstring(l, name);
+    lua_createtable(l, static_cast<int>(values.size()), 0);
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        lua_pushlstring(l, values[i].data(), values[i].size());
+        lua_rawseti(l, -2, static_cast<lua_Integer>(i) + 1);
+    }
+    lua_rawset(l, -3);
+}
+
 // An event as the table a handler is given.
 void fill(lua_State* l, const hooks::game_started& e) {
     set(l, "cluster", lua_Integer{e.cluster});
@@ -84,6 +94,27 @@ void fill(lua_State* l, const hooks::before_encounter& e) {
 void fill(lua_State* l, const hooks::talk_opened& e) {
     set(l, "species", lua_Integer{e.species});
     set(l, "cluster", lua_Integer{e.cluster});
+    set(l, "system", lua_Integer{e.system.value});
+    set(l, "graph", std::string_view(e.graph));
+    set(l, "time", lua_Integer{e.time});
+    set(l, "species_name", std::string_view(e.species_name));
+    set(l, "system_name", std::string_view(e.system_name));
+}
+void fill(lua_State* l, const hooks::talk_said& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "graph", std::string_view(e.graph));
+    set(l, "state", std::string_view(e.state));
+    set(l, "node", lua_Integer{e.node});
+    set(l, "text", std::string_view(e.text));
+    set(l, "words", e.words);
+}
+void fill(lua_State* l, const hooks::talk_chose& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "graph", std::string_view(e.graph));
+    set(l, "state", std::string_view(e.state));
+    set(l, "option", lua_Integer{e.option});
+    set(l, "text_id", lua_Integer{e.text_id});
+    set(l, "text", std::string_view(e.text));
 }
 void fill(lua_State* l, const hooks::talk_action& e) {
     set(l, "name", std::string_view(e.name));
@@ -146,6 +177,8 @@ constexpr event_name events[] = {
     {"system_reached", &hear<hooks::system_reached>},
     {"before_encounter", &hear<hooks::before_encounter>},
     {"talk_opened", &hear<hooks::talk_opened>},
+    {"talk_said", &hear<hooks::talk_said>},
+    {"talk_chose", &hear<hooks::talk_chose>},
     {"talk_action", &hear<hooks::talk_action>},
     {"talk_closed", &hear<hooks::talk_closed>},
     {"fight_started", &hear<hooks::fight_started>},

@@ -242,7 +242,14 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             mirror->load(values, stores);
     };
     sync(false);
-    publish(hooks::talk_opened{species, current_cluster_});
+    const auto name = screens::species_name(strings_, species);
+    const auto at = world_.get<location>(player).system;
+    const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;
+    const std::string graph_name = talk_graph_[key];
+    const auto time = world_.get<variables>(player).values["score.total"];
+    publish(hooks::talk_opened{species, current_cluster_,
+                               here ? hooks::system_index{here->index} : hooks::system_index{},
+                               graph_name, time, name, here ? here->name : std::string()});
     // (Each of the talk's actions is told of when it has run; some run as the screen is made.)
     const auto told = [this](screens::conversation_screen::action_handler run) {
         return screens::conversation_screen::action_handler(
@@ -255,13 +262,24 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
             });
     };
     auto talk = std::make_unique<screens::conversation_screen>(
-        it->second, bin->second, world_.get<variables>(player).values,
-        screens::species_name(strings_, species),
+        it->second, bin->second, world_.get<variables>(player).values, name,
         told([this, species, sync](const std::string& action,
                                    std::map<std::string, std::int64_t>& vars) {
             return talk_action(species, action, vars, sync);
         }));
     talk->draw_from(rng_);
+    using talk_screen = screens::conversation_screen;
+    talk->set_observer({[this] { return events_ && events_->heard<hooks::talk_said>(); },
+                        [this] { return events_ && events_->heard<hooks::talk_chose>(); },
+                        [this, species, graph_name](talk_screen::shown_words w) {
+                            publish(hooks::talk_said{species, graph_name, std::move(w.state),
+                                                     w.node, std::move(w.text),
+                                                     std::move(w.words)});
+                        },
+                        [this, species, graph_name](talk_screen::taken_choice c) {
+                            publish(hooks::talk_chose{species, graph_name, std::move(c.state),
+                                                      c.option, c.text_id, std::move(c.text)});
+                        }});
     sync(true); // (what the talk's opening changed)
     talk->set_sync(sync);
     // After it the species is one the ship has met (the chart and the lines of an approach name

@@ -308,13 +308,20 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `leg_flown` | `time`: what the leg added to the expedition's time |
 | `system_reached` | `system` |
 | `before_encounter` | `species`, `level`, `cancelled`: set it to make the leg quiet |
-| `talk_opened` | `species`, `cluster` |
+| `talk_opened` | `species`, `cluster`, `system`, `graph`: the conversation's name, `time`: the expedition's time, `species_name`, `system_name` |
+| `talk_said` | `species`, `graph`, `state`, `node`, `text`: what is shown, as one line, `words`: the inserted word, if any, then each figure |
+| `talk_chose` | `species`, `graph`, `state`, `option`: its place among those shown, from 0, `text_id`, `text`: its label |
 | `talk_action` | `name`, `arg` |
 | `talk_closed` | `species` |
 | `fight_started` | `species`, `level` |
 | `fight_ended` | `species`, `level`, `won` |
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
 | `deposit_mined` | `system`, `type` (0 to 4) |
+
+A conversation tells of `talk_opened`, then `talk_said`; then for each choice `talk_chose`, its `talk_action`s and
+the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that run as it opens come before the first
+`talk_said`. The new fields of `talk_opened`, and `talk_said` and `talk_chose`, may still change. Their words are the
+game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
 `mods/examples/play-stats` uses several of these to keep statistics of a game, for either game.
 

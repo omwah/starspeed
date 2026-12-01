@@ -1,6 +1,7 @@
 #pragma once
 #include "games/common/hooks/ids.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -27,9 +28,35 @@ struct before_encounter {
     int level = 3; ///< 2 near a base, 3 in deep space
     bool cancelled = false;
 };
+/// A conversation has begun.
 struct talk_opened {
     species_number species = no_species;
     int cluster = 1;
+    system_index system{};    ///< where the ship is
+    std::string graph;        ///< the conversation's name in the game's list of them
+    std::int64_t time = 0;    ///< the expedition's time (the variable `score.total`)
+    std::string species_name; ///< as the game shows it
+    std::string system_name;  ///< as the game shows it
+};
+/// A conversation shows what is said: its first words, and those that follow each choice. The words
+/// are the game's own, from the player's files, and may differ from one visit to the next.
+struct talk_said {
+    species_number species = no_species;
+    std::string graph;
+    std::string state;              ///< the conversation's state
+    int node = -1;                  ///< the node of the dialogue file it shows
+    std::string text;               ///< as shown, with its figures and inserted word, as one line
+    std::vector<std::string> words; ///< the inserted word, if there is one, then each figure
+};
+/// A choice has been made in a conversation (told before it takes effect).
+struct talk_chose {
+    species_number species = no_species;
+    std::string graph;
+    std::string state;
+    int option = 0; ///< its place among those shown: the list, then the buttons
+    int text_id =
+        -1; ///< the number of its text in the dialogue file; -1 where words are only read on
+    std::string text; ///< its label as shown
 };
 /// A conversation has run one of its actions.
 struct talk_action {

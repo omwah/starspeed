@@ -182,6 +182,30 @@ public:
     /// Runs once, as the talk is over and the screen is left.
     void set_ended(std::function<void()> ended) { ended_ = std::move(ended); }
 
+    /// The words a talk shows (see `hooks::talk_said`).
+    struct shown_words {
+        std::string state;
+        int node = -1;
+        std::string text;
+        std::vector<std::string> words;
+    };
+    /// A choice as it is taken (see `hooks::talk_chose`).
+    struct taken_choice {
+        std::string state;
+        int option = 0;
+        int text_id = -1;
+        std::string text;
+    };
+    /// Who is told what the talk shows and takes. The words are put together only when
+    /// `hears_words` (for `said`) or `hears_choices` (for `chose`) says someone listens. The first
+    /// words are told at the screen's first update.
+    struct observer {
+        std::function<bool()> hears_words, hears_choices;
+        std::function<void(shown_words)> said;
+        std::function<void(taken_choice)> chose;
+    };
+    void set_observer(observer who) { observer_ = std::move(who); }
+
     /// What the original's translator display is drawn from: the scene (a terrain picture with the
     /// species' animation over it, which carries the panel too), the sprites of the buttons, and the two fonts.
     struct translator {
@@ -210,6 +234,10 @@ private:
     formats::dialog_node shown_node(std::size_t n) const;
     /// What node `n` says, with the words and figures set into it.
     std::string said(std::size_t n) const;
+    void tell_words() const;
+    void tell_choice(int option) const;
+    observer observer_;
+    bool untold_ = true; ///< the words shown have not been told yet
     std::function<std::string(int node)> insert_;
     std::function<void(bool after)> sync_;
     std::function<void()> ended_;

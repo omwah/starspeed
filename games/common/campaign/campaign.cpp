@@ -106,6 +106,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
         g->dialog_files_[species] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
         g->talk_scenes_[species] = entry.value("pan", "");
         g->talk_font_[species] = entry.value("font", species % 100 - 2);
+        g->talk_graph_[species] = graph;
         g->conversations_[species] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }

@@ -514,6 +514,108 @@ TEST(conversation_screen, an_action_can_open_another_screen) {
     EXPECT_EQ(top->id, 7);
 }
 
+namespace {
+/// A talk with a list line of its own, a button, an inserted word, a figure, and words that are
+/// only read.
+struct told_talk {
+    std::shared_ptr<const formats::dialog_bin> bin;
+    std::shared_ptr<const dialog::conversation> talk;
+    told_talk() {
+        // The pool's texts, by number: the greeting, ASK, BYE, ONE, "Read on."
+        const std::vector<std::string> texts{"Hi %s,\ryou have [@].", "ASK", "BYE", "ONE",
+                                             "Read on."};
+        std::string pool;
+        std::vector<int> at;
+        for (const auto& text : texts)
+            at.push_back(static_cast<int>(pool.size())), pool += text + '\0';
+        std::vector<std::uint8_t> f;
+        const auto put = [&](int v) {
+            f.push_back(static_cast<std::uint8_t>(v)),
+                f.push_back(static_cast<std::uint8_t>(v >> 8));
+        };
+        const auto node = [&](std::vector<int> left, std::vector<int> right, int prose) {
+            const int lc = static_cast<int>(left.size()), rc = static_cast<int>(right.size());
+            left.resize(6, 0xFFFF), right.resize(2, 0xFFFF);
+            for (int w : left)
+                put(w);
+            for (int w : right)
+                put(w);
+            put(prose), put(lc), put(rc);
+        };
+        put(2);
+        node({at[1]}, {at[2]}, at[0]);
+        node({}, {at[1]}, at[4]);
+        put(static_cast<int>(pool.size() - 1));
+        f.insert(f.end(), pool.begin(), pool.end());
+        bin = std::make_shared<const formats::dialog_bin>(formats::parse_dialog_bin(f).value());
+        talk = std::make_shared<const dialog::conversation>(
+            dialog::parse_conversation(nlohmann::json::parse(R"({
+          "bin": "x.bin", "start": [ { "state": "menu" } ],
+          "states": {
+            "menu": { "node": 0, "figures": [ "count" ],
+                      "list": [ { "text": 3, "target": "read", "actions": [ "noted:one" ] } ],
+                      "choices": [ { "target": "$end" } ] },
+            "read": { "node": 1, "continue": "menu" } } })"))
+                .value());
+    }
+};
+} // namespace
+
+TEST(conversation_screen, tells_what_it_shows_and_what_is_chosen_in_order) {
+    using screen = screens::conversation_screen;
+    const told_talk t;
+    for (const bool listening : {true, false}) {
+        fixture f;
+        std::map<std::string, std::int64_t> vars{{"count", 7}};
+        std::vector<std::string> told;
+        auto made = std::make_unique<screen>(
+            t.talk, t.bin, vars, "WANDERER",
+            [&](const std::string& action,
+                std::map<std::string, std::int64_t>&) -> std::unique_ptr<ui::screen> {
+                told.push_back("action " + action);
+                return nullptr;
+            });
+        made->set_observer({[&] { return listening; }, [&] { return listening; },
+                            [&](screen::shown_words w) {
+                                std::string line = "said " + w.state + " " +
+                                                   std::to_string(w.node) + " '" + w.text + "'";
+                                for (const auto& word : w.words)
+                                    line += " [" + word + "]";
+                                told.push_back(line);
+                            },
+                            [&](screen::taken_choice c) {
+                                told.push_back("chose " + c.state + " " + std::to_string(c.option) +
+                                               " " + std::to_string(c.text_id) + " '" + c.text +
+                                               "'");
+                            }});
+        // (The word is set after the screen is made, as the game sets it: the first words have it
+        // all the same.)
+        made->set_insert([](int) { return std::string("friend"); });
+        f.s.screens().push(std::move(made));
+        EXPECT_TRUE(told.empty());
+        f.s.tick();
+        f.s.tick();
+        f.s.tap("key:return"); // the list's line
+        f.s.tap("key:return"); // words only read
+        f.s.tap("key:down");
+        f.s.tap("key:return"); // BYE
+        EXPECT_TRUE(f.s.screens().empty());
+        EXPECT_EQ(vars, (std::map<std::string, std::int64_t>{{"count", 7}}));
+        if (listening)
+            EXPECT_EQ(told, (std::vector<std::string>{
+                                "said menu 0 'Hi friend, you have [7].' [friend] [7]",
+                                "chose menu 0 3 'ONE'",
+                                "action noted:one",
+                                "said read 1 'Read on.'",
+                                "chose read 0 1 'ASK'",
+                                "said menu 0 'Hi friend, you have [7].' [friend] [7]",
+                                "chose menu 1 2 'BYE'",
+                            }));
+        else
+            EXPECT_EQ(told, std::vector<std::string>{"action noted:one"});
+    }
+}
+
 // ------------------------------------------------------------ mining
 
 TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
