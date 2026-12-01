@@ -1,3 +1,5 @@
+#include "games/common/flight/flight_math.h"
+#include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/trig.h"
 
 #include <cmath>
@@ -163,4 +165,64 @@ TEST(space3d_matrix, hyperspeed_rounds_each_product_before_summing) {
     const vec3 v{0x4000, 0x4000, 0x4000};
     EXPECT_EQ(transform(v, identity), (vec3{0x3FFF, 0x3FFF, 0x3FFF}));
     EXPECT_EQ(transform_later(v, identity), (vec3{0x3FFE, 0x3FFE, 0x3FFE}));
+}
+
+namespace {
+trig computed_trig() {
+    const auto made = computed_trig_tables();
+    return trig(made.tables, made.octants);
+}
+} // namespace
+
+TEST(computed_tables, sines_and_cosines_follow_the_circle) {
+    const auto t = computed_trig();
+    const double pi = 3.14159265358979323846;
+    for (std::uint32_t a = 0; a < 0x10000; a += 37) {
+        const double angle = a * 2 * pi / 65536;
+        EXPECT_NEAR(t.sin(static_cast<std::uint16_t>(a)), 32767 * std::sin(angle), 40) << a;
+        EXPECT_NEAR(t.cos(static_cast<std::uint16_t>(a)), 32767 * std::cos(angle), 40) << a;
+    }
+}
+
+TEST(computed_tables, angles_of_vectors_follow_the_circle) {
+    const auto t = computed_trig();
+    const double pi = 3.14159265358979323846;
+    for (int x = -300; x <= 300; x += 29)
+        for (int y = -300; y <= 300; y += 31) {
+            if (x == 0 && y == 0)
+                continue;
+            const double want = std::fmod(std::atan2(y, x) / (2 * pi) * 65536 + 65536, 65536);
+            const double got = t.atan2(static_cast<std::int16_t>(y), static_cast<std::int16_t>(x));
+            double gap = std::fabs(got - want);
+            gap = std::min(gap, 65536 - gap);
+            EXPECT_LT(gap, 40) << x << "," << y;
+        }
+}
+
+TEST(computed_tables, lengths_approximate_the_euclidean_length) {
+    const auto t = computed_trig();
+    for (int a = -500; a <= 500; a += 53)
+        for (int b = -500; b <= 500; b += 47) {
+            const double want = std::sqrt(static_cast<double>(a * a + b * b));
+            EXPECT_NEAR(t.length2(static_cast<std::int16_t>(a), static_cast<std::int16_t>(b)), want,
+                        want * 0.01 + 2)
+                << a << "," << b;
+        }
+}
+
+TEST(computed_tables, the_flight_sine_follows_the_circle_and_wraps) {
+    const starspeed::games::flight::flight_math math(computed_sine_table());
+    const double pi = 3.14159265358979323846;
+    for (std::uint32_t a = 0; a < 0x10000; a += 41)
+        EXPECT_NEAR(math.sin(static_cast<std::uint16_t>(a)), 32767 * std::sin(a * 2 * pi / 65536),
+                    12)
+            << a;
+    EXPECT_EQ(math.sin(0x4000), 32767);
+    EXPECT_EQ(math.sin(0xC000), -32767);
+    EXPECT_EQ(math.sin(0), 0);
+}
+
+TEST(computed_tables, are_the_same_each_time) {
+    EXPECT_EQ(computed_trig_tables().tables, computed_trig_tables().tables);
+    EXPECT_EQ(computed_sine_table(), computed_sine_table());
 }

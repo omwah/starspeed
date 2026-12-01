@@ -24,7 +24,9 @@
 #include "games/common/preferences.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/session.h"
+#include "games/common/space3d/computed_tables.h"
 #include "games/common/space3d/object_renderer.h"
+#include "games/common/supply/original_content.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/ui/quit_prompt.h"
@@ -4018,4 +4020,64 @@ TEST(lightspeed_slice, every_species_ships_can_be_hit) {
     ASSERT_NE(boxes, nullptr);
     for (int species = 2; species <= 18; ++species)
         EXPECT_FALSE(boxes->boxes_for(0x100, species).empty()) << "species " << species;
+}
+
+// The tables a game with no original makes in code stand for the ones the originals keep: the
+// angle arithmetic of each differs from them by no more than a thousandth or so.
+TEST(game_content, computed_angle_tables_stand_for_the_games_own) {
+    int seen = 0;
+    for (const char* marker : {"lightspd.exe", "hyper.exe"}) {
+        const auto dir = starspeed::test::find_game_dir(marker);
+        if (dir.empty())
+            continue;
+        ++seen;
+        vfs::vfs files;
+        auto src = vfs::directory_source::open(dir);
+        ASSERT_TRUE(src);
+        files.mount("game", std::move(*src));
+        auto detected = import::detect_game(files);
+        ASSERT_TRUE(detected);
+        auto content = games::supply::read_original_content(files, *detected);
+        ASSERT_TRUE(content);
+        const auto& angles = (*content)->ships().angles;
+        ASSERT_TRUE(angles && angles->trig);
+        const auto made = games::space3d::computed_trig_tables();
+        const games::space3d::trig ours(made.tables, made.octants);
+        const auto& theirs = *angles->trig;
+        int sine = 0, arc = 0, length = 0, perspective = 0;
+        for (std::uint32_t a = 0; a < 0x10000; a += 7) {
+            const auto angle = static_cast<std::uint16_t>(a);
+            sine = std::max({sine, std::abs(ours.sin(angle) - theirs.sin(angle)),
+                             std::abs(ours.cos(angle) - theirs.cos(angle))});
+        }
+        for (int x = -2000; x <= 2000; x += 97)
+            for (int y = -2000; y <= 2000; y += 89) {
+                if (x == 0 && y == 0)
+                    continue;
+                const auto cx = static_cast<std::int16_t>(x), cy = static_cast<std::int16_t>(y);
+                int gap = std::abs(static_cast<std::uint16_t>(ours.atan2(cy, cx)) -
+                                   static_cast<std::uint16_t>(theirs.atan2(cy, cx)));
+                arc = std::max(arc, std::min(gap, 65536 - gap));
+                length = std::max(length, std::abs(static_cast<int>(ours.length2(cx, cy)) -
+                                                   static_cast<int>(theirs.length2(cx, cy))));
+            }
+        for (int v = -30000; v <= 30000; v += 101)
+            perspective =
+                std::max(perspective, std::abs(ours.scale_lookup(static_cast<std::int16_t>(v)) -
+                                               theirs.scale_lookup(static_cast<std::int16_t>(v))));
+        const auto& their_flight = (*content)->ships().flight_math;
+        ASSERT_TRUE(their_flight);
+        const games::flight::flight_math our_flight(games::space3d::computed_sine_table());
+        int flight = 0;
+        for (std::uint32_t a = 0; a < 0x10000; a += 5)
+            flight = std::max(flight, std::abs(our_flight.sin(static_cast<std::uint16_t>(a)) -
+                                               their_flight->sin(static_cast<std::uint16_t>(a))));
+        EXPECT_LE(flight, 8) << marker;
+        EXPECT_LE(sine, 16) << marker; // (the game's own sine is that far from the circle's)
+        EXPECT_LE(arc, 2) << marker;
+        EXPECT_LE(length, 2) << marker;
+        EXPECT_LE(perspective, 40) << marker;
+    }
+    if (seen == 0)
+        GTEST_SKIP() << "STARSPEED_DATA has no game directory";
 }

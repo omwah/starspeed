@@ -171,3 +171,37 @@ ships' models for the ship viewer where the game's data has none.
 
 `takes_no_system` (in `species.json`) marks a species whose beaten base takes no system. In `presentation`,
 `viewer_pitch`, `viewer_lights` and `viewer_model_lights` (by model number) say how the ship viewer shows its ships.
+
+## What a game's content gives the screens
+
+A game's words, tables, pictures, scenes, models, fonts and colours are asked for by what they are for, from its
+content (the original games' content is read from their files; a game made in code or in files of its own gives the
+same things). A game started from its parts, with nothing mounted but its own files, reaches its chart without any
+file of an original being asked for: the file system can write down every file asked for, and a test checks the log is
+empty.
+
+Content a game does not give is left out, and so is what needs it. Each screen asks for:
+
+| Screen | What it asks for | Without it |
+|---|---|---|
+| The chart | a cluster; the body font; the chart's colours, the cockpit picture, the ship tables (angles, flight arithmetic and models) and four words for the fuel lines | a plain chart, without the cockpit around it |
+| The system page | the chart's information: its words, names, pictures and the frames they are cut from | the page without its pictures |
+| The cockpit | the cockpit's picture, lights, glow shades and blink tables; the ship models and their colours; the angle tables | the chart instead |
+| A fight | the cockpit's content; the collision boxes; the player's weapons; the species' numbers; the ship's fittings; the fleet's models and colours | no fight |
+| A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
+| Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
+| The engine room | its pictures, places and words | no engine room |
+| The status page | the status words, goals and divisors; the resources' picture; the ship's colours | no status page |
+| The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
+| The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
+| The ship viewer | the ship models and colours; the lists of ships to show | no viewer |
+| The first menus | the menu pages' words | no menus |
+
+What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
+`ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,
+`ending`, `talk.buttons`, and `fleet.<name>` for a species' own models and colours.
+
+A game with no original to take its angle arithmetic from can use the tables the program works out in code
+(`computed_trig_tables` and `computed_sine_table`). They are worked out with additions, products, quotients and roots
+only, so they come out the same on every platform, and they stand for the originals' tables to within a thousandth or
+so.
