@@ -74,10 +74,10 @@ struct transition {
 };
 
 /// Puts the pointer at a unit of the screen, where `per_unit` pixels of the picture make one: at
-/// the last of them.
+/// its first. (A move by whole units steers alike in both walks; moves by parts of one steer by
+/// what the pixels add up to.)
 void pointer(games::session& session, int x, int y, int per_unit) {
-    session.feed({input::input_event::kind::pointer, "", false, x * per_unit + per_unit - 1,
-                  y * per_unit + per_unit - 1});
+    session.feed({input::input_event::kind::pointer, "", false, x * per_unit, y * per_unit});
 }
 
 /// A picture of `per_unit` pixels to a unit brought down to one.
@@ -401,7 +401,8 @@ void drawn_larger(const char* marker, bool hyperspeed) {
             const auto seed = static_cast<std::uint32_t>(first + n);
             std::array<std::string, 2> went;
             for (int run = 0; run < 2; ++run) {
-                const int per_unit = run + 1;
+                const int per_unit =
+                    run == 0 ? 1 : 2 + n % 3; // (two pixels to a unit, three, four)
                 fs::remove_all(saves);
                 std::vector<std::string> drawn;
                 started game;
@@ -431,6 +432,26 @@ void drawn_larger(const char* marker, bool hyperspeed) {
                 walk(
                     *game.session, seed, false, transitions, pictures, ticks, {},
                     [&](int t) {
+                        // A stick is pushed now and then, and the pointer is put where a screen
+                        // asks for it, as the program puts it. (Only left and up: stopped at the
+                        // other edges, the pointer would rest at a unit's last pixel in one walk,
+                        // and the next move would steer a step differently.)
+                        constexpr int every = 400, held = 12;
+                        if (t % every == every / 2) {
+                            const int turn = (t / every + static_cast<int>(seed)) % 4;
+                            game.session->feed({input::input_event::kind::stick,
+                                                {},
+                                                false,
+                                                turn < 2 ? (turn ? -120 : -50) : 0,
+                                                turn >= 2 ? (turn == 2 ? -90 : -30) : 0});
+                        } else if (t % every == every / 2 + held) {
+                            game.session->feed({input::input_event::kind::stick, {}, false, 0, 0});
+                        }
+                        if (const auto place = game.session->take_pointer_place()) {
+                            EXPECT_EQ(place->first % per_unit, 0);
+                            out << t << " pointer put at " << place->first / per_unit << ' '
+                                << place->second / per_unit << '\n';
+                        }
                         if (t % 10 == 0)
                             note(out, t, game);
                     },

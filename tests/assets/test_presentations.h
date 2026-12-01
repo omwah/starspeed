@@ -106,9 +106,17 @@ public:
         below_->begin(view, target);
     }
     void draw(const games::present::draw_object& object) override {
-        drawn_.push_back(std::string(object.model.catalog) + " " +
-                         std::to_string(object.model.object) + " " + std::to_string(object.x) +
-                         " " + std::to_string(object.y) + " " + std::to_string(object.z));
+        std::string line = std::string(object.model.catalog) + " " +
+                           std::to_string(object.model.object) + " " + std::to_string(object.x) +
+                           " " + std::to_string(object.y) + " " + std::to_string(object.z) +
+                           (object.lit ? " lit" : "") + (object.plain ? " plain" : "") + " turned";
+        for (const auto& row : object.orientation)
+            for (const auto value : row)
+                line += " " + std::to_string(value);
+        line += " parts";
+        for (const auto value : object.animation)
+            line += " " + std::to_string(value);
+        drawn_.push_back(std::move(line));
         below_->draw(object);
     }
     void end() override { below_->end(); }
