@@ -16,10 +16,10 @@ std::string in_quotes(std::string_view key) {
 
 bool whole_between(const nlohmann::json& value, long long low, long long high) {
     if (value.is_number_unsigned()) // (read as unsigned, so that one past a long long stays large)
-        return low <= 0 ? value.get<unsigned long long>() <= static_cast<unsigned long long>(high)
-                        : value.get<unsigned long long>() >= static_cast<unsigned long long>(low) &&
-                              value.get<unsigned long long>() <=
-                                  static_cast<unsigned long long>(high);
+        return low <= 0
+                   ? value.get<unsigned long long>() <= static_cast<unsigned long long>(high)
+                   : value.get<unsigned long long>() >= static_cast<unsigned long long>(low) &&
+                         value.get<unsigned long long>() <= static_cast<unsigned long long>(high);
     return value.is_number_integer() && value.get<long long>() >= low &&
            value.get<long long>() <= high;
 }
@@ -110,9 +110,7 @@ bool json_reader::alignment(const nlohmann::json& in, std::string_view key, alig
 
 bool json_reader::space(const nlohmann::json& in, core::layout_space& out, std::string_view where) {
     if (const auto at = in.find("space"); at != in.end()) {
-        const auto fits = [](const nlohmann::json& v) {
-            return whole_between(v, 16, 4096);
-        };
+        const auto fits = [](const nlohmann::json& v) { return whole_between(v, 16, 4096); };
         if (!at->is_array() || at->size() != 2 || !fits((*at)[0]) || !fits((*at)[1]))
             return fail(where, "'space' must be two whole numbers from 16 to 4096 (across, down)");
         out.width = (*at)[0].get<int>();
