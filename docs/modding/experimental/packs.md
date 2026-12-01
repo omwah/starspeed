@@ -91,7 +91,10 @@ adds none of its own there: a pack's lines are its own). A sequence's steps are 
 | `{"input": 300, "then": "top"}` | waits for a key, a pad's button or a click, then goes on at the label `then` (or at the next step); after that many ticks (0: never) it goes on without one |
 | `{"jump": "top"}` | goes on at a label |
 
-When its steps are over, a sequence goes and the screen under it is back. The files are checked as the game starts: a
+When its steps are over, or the player backs out (Escape) at any step, a sequence goes and the screen under it is back.
+A sequence shows at most 4096 pictures and pieces of words at once; past that the oldest goes. A loop that shows a
+picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick) or an `input`: one that
+has none is refused. The files are checked as the game starts: a
 key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
 picture or sequence that is not there, or a screen the game cannot show, stops the launcher, which names the file and
 the place in it.

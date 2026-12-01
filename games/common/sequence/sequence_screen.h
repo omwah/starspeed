@@ -33,8 +33,8 @@ void draw_item(ui::screen_context& ctx, const page_item& item);
 
 /// Plays a sequence. Its steps run, as many as take no time, at each tick; a wait holds what is
 /// shown, a step that asks for a key waits for one (a key or pad button, or a click; one press
-/// answers one step). When the steps are over the screen goes, and
-/// the one under it is back.
+/// answers one step). Backing out (Escape) ends it at any step. When the steps are over the screen
+/// goes, and the one under it is back.
 class sequence_screen final : public ui::screen {
 public:
     /// `name` is what the screen reports; `pictures` gives the pictures the steps name.
@@ -49,10 +49,13 @@ public:
     bool finished() const { return at_ >= steps_.steps.size(); }
     /// What is shown now, oldest first.
     const std::vector<page_item>& shown() const { return shown_; }
-    /// The colour the page is cleared to.
-    int background() const { return background_; }
+    /// The most pictures and words shown at once: past it, the oldest goes.
+    static constexpr std::size_t most_shown = 4096;
 
 private:
+    /// Shows `item` over what is shown.
+    void show(page_item item);
+
     /// The most steps that run in one tick (so that a loop with no wait in it cannot hold the
     /// program).
     static constexpr int steps_a_tick = 1000;

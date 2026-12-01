@@ -6,6 +6,7 @@
 #include "core/layout.h"
 #include "games/common/sequence/front_json.h"
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +32,8 @@ struct step {
     align place = align::left;
     std::string then;
     bool colours = true;
+    /// The step a jump, or an input's `then`, goes to (the reader finds it from the label).
+    std::size_t to = 0;
 };
 
 /// A whole sequence: the space its places are in, and its steps. It ends after its last step.
@@ -44,8 +47,9 @@ struct sequence {
 };
 
 /// Reads a sequence from its JSON. `file` names it in errors, as do the steps' numbers: a key that
-/// is not known, a value of the wrong kind or out of range, a label given twice or a jump to none
-/// is refused.
+/// is not known, a value of the wrong kind or out of range, a label given twice, a jump to none,
+/// or a loop that shows pictures or words again and again with nothing to clear them and no wait or
+/// key in it, is refused.
 core::result<sequence> read_sequence(std::string_view text, const std::string& file);
 
 } // namespace starspeed::games::sequence

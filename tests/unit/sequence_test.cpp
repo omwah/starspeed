@@ -7,12 +7,15 @@
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <iterator>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -171,6 +174,55 @@ TEST(sequence_screen, a_loop_with_no_wait_does_not_hold_the_program) {
         "s", read(R"({"steps": [{"label": "a"}, {"clear": 1}, {"jump": "a"}]})"), nullptr));
     EXPECT_TRUE(session.tick());
     EXPECT_FALSE(session.screens().empty());
+}
+
+TEST(sequence, a_loop_that_shows_more_each_time_round_without_waiting_is_refused) {
+    for (
+        const char* text :
+        {R"({"steps": [{"label": "a"}, {"text": "X"}, {"jump": "a"}]})",
+         R"({"steps": [{"wait": 1}, {"label": "a"}, {"picture": "p"}, {"wait": 0}, {"jump": "a"}]})",
+         R"({"steps": [{"jump": "b"}, {"label": "a"}, {"text": "X"}, {"label": "b"},
+                        {"jump": "a"}]})"}) {
+        const auto made = games::sequence::read_sequence(text, "sequences/test.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_NE(made.error().message.find("sequences/test.json: step "), std::string::npos);
+        EXPECT_NE(made.error().message.find("a loop that shows more each time round"),
+                  std::string::npos)
+            << made.error().message;
+    }
+    // (A loop that clears what it shows, or waits, or a draw outside the loop, is fine.)
+    for (const char* text :
+         {R"({"steps": [{"label": "a"}, {"clear": 0}, {"text": "X"}, {"jump": "a"}]})",
+          R"({"steps": [{"label": "a"}, {"text": "X"}, {"wait": 1}, {"jump": "a"}]})",
+          R"({"steps": [{"text": "X"}, {"label": "a"}, {"input": 0, "then": "a"}]})"})
+        EXPECT_TRUE(games::sequence::read_sequence(text, "sequences/test.json")) << text;
+}
+
+TEST(sequence_screen, shows_no_more_than_its_most_at_once_the_oldest_going_first) {
+    auto session = new_session();
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "s",
+        read(R"({"steps": [{"text": "FIRST"}, {"label": "a"}, {"text": "X", "x": 1}, {"wait": 1},
+                           {"jump": "a"}]})"),
+        nullptr));
+    const auto* const s = static_cast<games::sequence::sequence_screen*>(session.screens().top());
+    constexpr auto most = games::sequence::sequence_screen::most_shown;
+    for (std::size_t tick = 0; tick < 2 * most + 10; ++tick)
+        session.tick();
+    ASSERT_EQ(s->shown().size(), most);
+    EXPECT_EQ(s->shown().front().words, "X"); // (the first words have gone)
+}
+
+TEST(sequence_screen, backing_out_ends_it_whatever_step_it_is_at) {
+    auto session = new_session();
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "under", read(R"({"steps": [{"input": 0}]})"), nullptr));
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "over", read(R"({"steps": [{"wait": 1000}, {"text": "AFTER"}, {"input": 0}]})"), nullptr));
+    session.tick();
+    session.tap("key:escape");
+    ASSERT_EQ(session.screens().size(), 1u);
+    EXPECT_EQ(session.screens().top()->name(), "under") << "and the key goes no further";
 }
 
 TEST(sequence_screen, draws_its_pictures_in_their_colours_and_its_words_in_its_space) {

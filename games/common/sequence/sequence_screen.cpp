@@ -28,6 +28,8 @@ sequence_screen::sequence_screen(std::string name, sequence steps, picture_sourc
     : name_(std::move(name)), steps_(std::move(steps)), pictures_(std::move(pictures)) {}
 
 ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
+    if (ctx.input.pressed("ui.back")) // (Escape always leaves a sequence)
+        return ui::screen_action::pop();
     // (A key, or a click that chooses, answers one step only.)
     bool key = ctx.input.any_pressed() || ctx.input.pressed("ui.select");
     for (int ran = 0; ran < steps_a_tick && !finished(); ++ran) {
@@ -46,12 +48,12 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
             if (at == loaded_.end())
                 at = loaded_.emplace(s.name, pictures_ ? pictures_(s.name) : nullptr).first;
             if (at->second) // (a picture the game lacks is left out)
-                shown_.push_back({at->second, s.colours, {}, s.x, s.y, 0, align::left});
+                show({at->second, s.colours, {}, s.x, s.y, 0, align::left});
             ++at_;
             break;
         }
         case step::kind::text:
-            shown_.push_back({nullptr, false, s.name, s.x, s.y, s.number, s.place});
+            show({nullptr, false, s.name, s.x, s.y, s.number, s.place});
             ++at_;
             break;
         case step::kind::sound:
@@ -59,7 +61,7 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
             ++at_;
             break;
         case step::kind::jump:
-            at_ = steps_.label_at(s.name);
+            at_ = s.to;
             break;
         case step::kind::wait:
             if (held_ < 0)
@@ -75,7 +77,7 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
             if (key) {
                 key = false;
                 held_ = -1;
-                at_ = s.then.empty() ? at_ + 1 : steps_.label_at(s.then);
+                at_ = s.then.empty() ? at_ + 1 : s.to;
                 break;
             }
             if (s.number == 0)
@@ -92,6 +94,12 @@ ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
         }
     }
     return finished() ? ui::screen_action::pop() : ui::screen_action::none();
+}
+
+void sequence_screen::show(page_item item) {
+    if (shown_.size() >= most_shown) // (the oldest goes: it is drawn over by now)
+        shown_.erase(shown_.begin());
+    shown_.push_back(std::move(item));
 }
 
 void sequence_screen::draw(ui::screen_context& ctx) {

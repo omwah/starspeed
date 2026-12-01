@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -81,6 +82,45 @@ bool read_step(json_reader& in, const json& from, const std::string& where, step
     return false;
 }
 
+/// Where a step goes on without waiting (none: it waits, or it is the last).
+std::optional<std::size_t> next_at_once(const std::vector<step>& steps, std::size_t i) {
+    const auto& s = steps[i];
+    if (s.what == step::kind::input || (s.what == step::kind::wait && s.number > 0))
+        return std::nullopt;
+    const std::size_t next = s.what == step::kind::jump ? s.to : i + 1;
+    return next < steps.size() ? std::optional(next) : std::nullopt;
+}
+
+/// The first step of a loop that runs without waiting, shows a picture or words, and clears
+/// nothing: what it shows would pile up without end (none: there is no such loop). Each step has
+/// at most one step it goes on to at once, so every such loop is found by following them.
+std::optional<std::size_t> endless_drawing(const std::vector<step>& steps) {
+    enum class seen { not_yet, on_path, done };
+    std::vector<seen> state(steps.size(), seen::not_yet);
+    for (std::size_t start = 0; start < steps.size(); ++start) {
+        std::vector<std::size_t> path;
+        std::optional<std::size_t> at = start;
+        while (at && state[*at] == seen::not_yet) {
+            state[*at] = seen::on_path;
+            path.push_back(*at);
+            at = next_at_once(steps, *at);
+        }
+        if (at && state[*at] == seen::on_path) { // (a loop, from *at to the end of the path)
+            bool draws = false, clears = false;
+            for (auto i = std::ranges::find(path, *at); i != path.end(); ++i) {
+                const auto what = steps[*i].what;
+                draws = draws || what == step::kind::picture || what == step::kind::text;
+                clears = clears || what == step::kind::clear;
+            }
+            if (draws && !clears)
+                return *at;
+        }
+        for (const auto i : path)
+            state[i] = seen::done;
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
 std::size_t sequence::label_at(std::string_view label) const {
@@ -122,12 +162,21 @@ core::result<sequence> read_sequence(std::string_view text, const std::string& f
         made.steps.push_back(std::move(s));
     }
     for (std::size_t i = 0; i < made.steps.size(); ++i) {
-        const auto& s = made.steps[i];
+        auto& s = made.steps[i];
         const std::string& to = s.what == step::kind::jump ? s.name : s.then;
-        if (!to.empty() && !labels.contains(to))
+        if (to.empty())
+            continue;
+        const auto at = labels.find(to);
+        if (at == labels.end())
             return core::fail(core::errc::invalid, file + ": step " + std::to_string(i + 1) +
                                                        ": there is no label '" + to + "'");
+        s.to = at->second;
     }
+    if (const auto loop = endless_drawing(made.steps))
+        return core::fail(core::errc::invalid,
+                          file + ": step " + std::to_string(*loop + 1) +
+                              ": it is in a loop that shows more each time round, with no 'clear' "
+                              "and no 'wait' or 'input' in it");
     return made;
 }
 
