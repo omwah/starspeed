@@ -1,6 +1,7 @@
 // Loading mods written in Lua, and what they are given of the game.
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
+#include "games/common/hooks/travel_rules.h"
 #include "games/common/script/lua_mod_loader.h"
 
 #include <filesystem>
@@ -567,6 +568,208 @@ TEST_F(lua_mods, load_a_damaged_record_of_a_saved_game_without_fault) {
     loader_->restore(nlohmann::json::parse(R"({"m":{"store":)" + deep + "}}"));
     publish(hooks::game_loaded{});
     EXPECT_EQ(log_.size(), 9u);
+}
+
+namespace common = starspeed::games::common;
+
+/// Rules that say what they were asked and answer something plain; a meeting is served as the game
+/// serves it.
+struct plain_travel final : hooks::travel_rules {
+    explicit plain_travel(std::vector<std::string>& asked) : asked(asked) {}
+    int fuel_for(int length, int working_pairs) const override {
+        asked.push_back("fuel " + std::to_string(length) + " " + std::to_string(working_pairs));
+        return length * 2;
+    }
+    std::vector<int> legs(int distance) const override {
+        asked.push_back("legs " + std::to_string(distance));
+        return {distance, 1};
+    }
+    common::encounter roll_encounter(const common::encounter_world& w) override {
+        asked.push_back("meet " + std::to_string(w.cluster) + " " + std::to_string(w.random()));
+        common::encounter met{2, 2};
+        if (w.forced && *w.forced != 0) {
+            met = {*w.forced, 3};
+            *w.forced = 0;
+        }
+        return met;
+    }
+    bool attacks(int, hooks::species_number species, const common::attack_rule&,
+                 const hooks::standing_fn&, const hooks::random15_fn&) override {
+        asked.push_back("attacks " + std::to_string(species));
+        return false;
+    }
+    std::vector<std::string>& asked;
+};
+
+class lua_travel : public lua_mods {
+protected:
+    void SetUp() override {
+        lua_mods::SetUp();
+        services_.provide<hooks::travel_rules>("game", std::make_unique<plain_travel>(asked_));
+        world_.cluster = 1;
+        world_.random = [this] { return ++drawn_; };
+        world_.systems = {{10, 20, 30, 2}};
+        world_.lives = [](int) { return true; };
+        world_.signed_treaty = [](int species) { return species == 2; };
+        world_.forced = &forced_;
+    }
+    hooks::travel_rules& rules() { return *ext::service_ref<hooks::travel_rules>(services_); }
+    common::encounter meet() { return rules().roll_encounter(world_); }
+    bool switched_off() const {
+        return std::any_of(log_.begin(), log_.end(), [](const std::string& line) {
+            return line.find("switched off") != std::string::npos;
+        });
+    }
+
+    std::vector<std::string> asked_;
+    common::encounter_world world_;
+    int drawn_ = 0;
+    int forced_ = 2;
+};
+
+TEST_F(lua_travel, is_overridden_rule_by_rule_with_the_rules_underneath_at_hand) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.override("travel.fuel_for", function(base, a)
+            return {fuel = base(a).fuel + a.working_pairs}
+        end)
+        ss.override("travel.fuel_for", function(base, a)
+            a.length = a.length + 1
+            return {fuel = base(a).fuel * 10}
+        end)
+        ss.override("travel.legs", function(base, a) return {legs = {a.distance, 2, 3}} end)
+        ss.override("travel.attacks", function(base, a)
+            return {attacks = not base(a).attacks and a.species == 2}
+        end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(rules().fuel_for(4, 3), (5 * 2 + 3) * 10); // the later layer is over the earlier one
+    EXPECT_EQ(rules().legs(7), (std::vector<int>{7, 2, 3}));
+    EXPECT_TRUE(rules().attacks(1, 2, {}, {}, {}));
+    EXPECT_EQ(asked_, (std::vector<std::string>{"fuel 5 3", "attacks 2"}));
+    EXPECT_FALSE(switched_off());
+}
+
+// The effect contract of a rule that does things: the meeting served, the numbers drawn.
+TEST_F(lua_travel, replaces_a_meeting_without_asking_underneath) {
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.roll_encounter", function(base, w)
+        assert(w.cluster == 1 and w.forced == 2 and w.treaties[1] == 2 and #w.treaties == 1)
+        assert(w.systems[1].y == 20 and w.systems[1].species == 2 and w.systems[1].lives)
+        return {species = -1, level = 3, forced = w.forced}
+    end))"));
+    EXPECT_EQ(meet().species, -1);
+    EXPECT_EQ(forced_, 2);
+    EXPECT_EQ(drawn_, 0);
+    EXPECT_TRUE(asked_.empty());
+    EXPECT_FALSE(switched_off()) << log_.front();
+}
+
+TEST_F(lua_travel, passes_a_meeting_through) {
+    ASSERT_TRUE(load_one(
+        "starspeed.override('travel.roll_encounter', function(base, w) return base(w) end)"));
+    const auto met = meet();
+    EXPECT_EQ(met.species, 2);
+    EXPECT_EQ(met.level, 3);
+    EXPECT_EQ(forced_, 0);
+    EXPECT_EQ(drawn_, 1);
+    EXPECT_EQ(asked_.size(), 1u);
+}
+
+TEST_F(lua_travel, keeps_what_was_done_underneath_when_the_answer_is_changed) {
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.roll_encounter", function(base, w)
+        local met = base(w)
+        met.species = -1
+        return met
+    end))"));
+    EXPECT_EQ(meet().species, -1);
+    EXPECT_EQ(forced_, 0); // the meeting stays served
+    EXPECT_EQ(drawn_, 1);
+    // A mod may send the species after the ship again.
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_travel, takes_a_meeting_the_mod_sends_after_the_ship) {
+    forced_ = 0;
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.roll_encounter", function(base, w)
+        local met = base(w)
+        met.forced = 2
+        return met
+    end))"));
+    meet();
+    EXPECT_EQ(forced_, 2);
+}
+
+TEST_F(lua_travel, uses_the_answer_from_underneath_when_the_mod_fails_after_it_and_asks_once) {
+    ASSERT_TRUE(load_one(R"(starspeed.override("travel.roll_encounter", function(base, w)
+        base(w)
+        base(w) -- a second time is an error
+    end))"));
+    const auto met = meet();
+    EXPECT_EQ(met.species, 2);
+    EXPECT_EQ(forced_, 0);
+    EXPECT_EQ(drawn_, 1);
+    EXPECT_TRUE(switched_off());
+    // Switched off, it passes every question on.
+    meet();
+    EXPECT_EQ(drawn_, 2);
+    EXPECT_EQ(asked_.size(), 2u);
+}
+
+TEST_F(lua_travel, asks_underneath_once_for_a_mod_that_fails_before_it_does) {
+    ASSERT_TRUE(
+        load_one("starspeed.override('travel.roll_encounter', function() error('no') end)"));
+    EXPECT_EQ(meet().species, 2);
+    EXPECT_EQ(drawn_, 1);
+    EXPECT_TRUE(switched_off());
+}
+
+TEST_F(lua_travel, refuses_a_journey_of_no_stretches) {
+    ASSERT_TRUE(load_one("starspeed.override('travel.legs', function() return {legs = {}} end)"));
+    EXPECT_EQ(rules().legs(5), (std::vector<int>{5, 1}));
+    EXPECT_TRUE(switched_off());
+}
+
+TEST_F(lua_travel, refuses_each_kind_of_bad_answer) {
+    file("a", "main.lua", "starspeed.override('travel.fuel_for', function() return nil end)");
+    file("b", "main.lua",
+         "starspeed.override('travel.fuel_for', function() return {fuel = 1.5} end)");
+    file("c", "main.lua",
+         "starspeed.override('travel.fuel_for', function() return {fuel = -1} end)");
+    file("d", "main.lua",
+         "starspeed.override('travel.roll_encounter', function() return {species = 9, level = 3, "
+         "forced = 0} end)");
+    file("e", "main.lua",
+         "starspeed.override('travel.attacks', function() return {attacks = 1} end)");
+    const auto loaded = load({found("a"), found("b"), found("c"), found("d"), found("e")});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(rules().fuel_for(4, 3), 8);
+    EXPECT_EQ(meet().species, 2);
+    EXPECT_FALSE(rules().attacks(1, 2, {}, {}, {}));
+    EXPECT_EQ(log_.size(), 5u);
+    for (const auto& line : log_)
+        EXPECT_NE(line.find("switched off: its override of travel."), std::string::npos) << line;
+}
+
+TEST_F(lua_travel, overrides_only_rules_there_are_and_only_while_loading) {
+    const auto loaded = load_one("starspeed.override('travel.teleport', function() end)");
+    ASSERT_FALSE(loaded);
+    EXPECT_NE(loaded.error().message.find("no rule 'travel.teleport'"), std::string::npos)
+        << loaded.error().message;
+}
+
+TEST_F(lua_travel, keeps_base_for_the_call_it_was_given_to) {
+    ASSERT_TRUE(load_one(R"(
+        local kept
+        starspeed.override("travel.legs", function(base, a)
+            if kept then print(pcall(kept, a)) end
+            kept = base
+            return base(a)
+        end)
+        starspeed.on("leg_flown", function() print(pcall(kept, {distance = 1})) end))"));
+    rules().legs(5);
+    publish(hooks::leg_flown{});
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("base is for the call it was given to"), std::string::npos) << log_[0];
+    EXPECT_EQ(asked_.size(), 1u);
 }
 
 } // namespace

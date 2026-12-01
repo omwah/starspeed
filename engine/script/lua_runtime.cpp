@@ -550,6 +550,13 @@ void lua_mod::define(std::string_view path, host_function fn) {
     lua_pop(state_, 1);
 }
 
+int lua_mod::make_function(host_function fn) {
+    functions_.push_back(std::move(fn));
+    lua_pushlightuserdata(state_, &functions_.back());
+    lua_pushcclosure(state_, &internals::run_host, 1);
+    return luaL_ref(state_, LUA_REGISTRYINDEX);
+}
+
 std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     const int below = lua_gettop(state_) - arguments - 1;
     if (!active_) {

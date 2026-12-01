@@ -9,6 +9,8 @@
 /// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
 /// is, if `fn` sets
 ///   `e.cancelled`;
+/// - `ss.override(rule, fn)`: lays `fn(base, args)` over one of the game's rules (lua_hooks.h,
+///   hooks/hook_points.h);
 /// - `ss.register_action(name, codes, group)`: adds `mod.<id>.<name>` to the actions the player's
 /// keys can be bound to,
 ///   with codes such as `"key:z"`, used in a `"fight"`, in `"menus"`, in `"both"` or on the
@@ -24,8 +26,8 @@
 ///   switches its mod off, and the game is saved without it. A mod switched off for another reason
 ///   keeps its store, which is saved.
 ///
-/// What registers (`ss.on`, `ss.register_action`) is done by the main chunk. An error while it runs
-/// stops the loading; an error later switches the mod off.
+/// What registers (`ss.on`, `ss.override`, `ss.register_action`) is done by the main chunk. An
+/// error while it runs stops the loading; an error later switches the mod off.
 #include "core/rng.h"
 #include "ext/mod_discovery.h"
 #include "ext/mod_loader.h"

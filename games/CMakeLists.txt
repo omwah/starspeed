@@ -92,7 +92,8 @@ target_link_libraries(starspeed_game_hooks INTERFACE nlohmann_json::nlohmann_jso
 
 # Mods written in Lua (where the program is built with it).
 if(TARGET starspeed::script)
-  add_library(starspeed_game_script STATIC common/script/lua_mod_loader.cpp common/script/lua_store.cpp)
+  add_library(starspeed_game_script STATIC common/script/lua_hooks.cpp common/script/lua_mod_loader.cpp
+              common/script/lua_store.cpp)
   add_library(starspeed::game_script ALIAS starspeed_game_script)
   target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
   target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks nlohmann_json::nlohmann_json PRIVATE starspeed::lua)

@@ -243,6 +243,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
+| `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
 | `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
@@ -257,6 +258,31 @@ mod whose store cannot be saved is switched off. Original saved games (`.SAV`) c
 `register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
 settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot
 yet read whether it is pressed.
+
+### Overriding rules
+
+`override(rule, fn)` puts `fn(base, args)` over a rule of the game. `args` is a table of what the rule is given, and
+`fn` answers with a table of what the rule answers. `base(args)` asks the rule underneath, the game's own or an earlier
+override, with the same tables.
+
+    ss.override("travel.fuel_for", function(base, a)
+        return {fuel = base(a).fuel // 2}   -- the spindrive burns half
+    end)
+
+| Rule | `args` | The answer |
+|---|---|---|
+| `travel.fuel_for` | `length`, `working_pairs` | `fuel`, 0 to 65535 |
+| `travel.legs` | `distance` | `legs`: the stretches' lengths, at least one, each 0 to 32767 |
+| `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced` | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
+| `travel.attacks` | `cluster`, `species` | `attacks`: true or false |
+
+`forced` is the species that has set out to find the ship, or 0.
+
+- `base` may be called once in a call, and only in the call it was given to. What it does is done: numbers drawn stay
+  drawn, and a species that was looking for the ship has found it. Answering with another `species` changes only whom
+  the ship meets now; answer with `forced` set to send a species after it again.
+- An answer needs every field. If `fn` raises an error, goes over a limit or answers wrongly, the game uses what
+  `base` answered, or asks the rule underneath if `base` was not called, and the mod is switched off.
 
 ### Events
 

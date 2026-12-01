@@ -3,6 +3,7 @@
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
+#include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_store.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
@@ -24,7 +25,7 @@ namespace {
 using starspeed::script::lua_mod;
 
 constexpr int most_actions = 32;  ///< a mod's
-constexpr int most_handlers = 16; ///< a mod's, for one event
+constexpr int most_handlers = 16; ///< a mod's, for one event or one rule
 
 /// Whether `path` names a file inside a directory it is joined to.
 bool stays_inside(std::string_view path) {
@@ -273,6 +274,21 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         if (const auto added = registering_->register_action(std::move(action)); !added)
             return luaL_error(l, "%s", added.error().message.c_str());
         ++actions;
+        return 0;
+    });
+    mod.define("override", [this, &mod, registered](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.override is for the mod's main chunk");
+        const std::string_view hook(text, size);
+        int& layers = (*registered)["override " + std::string(hook)];
+        if (layers >= most_handlers)
+            return luaL_error(l, "a mod overrides a rule at most %d times", most_handlers);
+        if (!lay_override(*registering_, mod, there_, sources_.data, hook, 2))
+            return luaL_error(l, "there is no rule '%s' to override", text);
+        ++layers;
         return 0;
     });
     mod.define("on", [this, &mod, registered](lua_State* l) {

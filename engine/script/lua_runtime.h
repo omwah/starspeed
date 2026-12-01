@@ -96,6 +96,10 @@ public:
     /// (`vars.add`).
     void define(std::string_view path, host_function fn);
 
+    /// A function of the program's as a value of the mod's, kept in the state's registry under the
+    /// number returned.
+    int make_function(host_function fn);
+
     /// Pushes the mod's `starspeed` table, whatever the mod has since made of the name.
     void push_program_table();
 
