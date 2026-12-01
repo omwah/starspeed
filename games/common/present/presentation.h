@@ -46,7 +46,9 @@ struct view3d {
 /// Where a painter draws.
 using paint_target = space3d::frame_surface;
 
-/// One model to draw.
+/// One model to draw. What it points to (the model, the animation, the catalogue's name) is good
+/// for the `draw` call alone: a painter that draws later copies it. `original` may be a shape made
+/// from the model named (a struck shield's box is the box model, sized).
 struct draw_object {
     model_ref model;
     const formats::model_object* original =
@@ -75,6 +77,8 @@ public:
     virtual void end() = 0;
 };
 
+/// A screen takes the presentation in force as it is made, so a module wraps or replaces it while
+/// it loads.
 class presentation {
 public:
     virtual ~presentation() = default;
