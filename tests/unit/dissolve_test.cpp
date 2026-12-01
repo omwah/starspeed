@@ -121,3 +121,17 @@ TEST(dissolve, moves_both_planes_and_the_marks_of_a_mixed_frame) {
     EXPECT_EQ(shown.indexed, target.indexed);
     EXPECT_EQ(shown.rgba, target.rgba);
 }
+
+TEST(dissolve, steps_a_frames_share_of_the_picture_by_default) {
+    dissolve d(1280 * 720);
+    std::vector<std::uint8_t> shown(1280 * 720, 0), target(1280 * 720, 1);
+    d.begin();
+    int frames = 0;
+    while (!d.done()) {
+        d.step(shown, target);
+        ++frames;
+    }
+    EXPECT_EQ(frames, dissolve::frames);
+    for (const auto pixel : shown)
+        ASSERT_EQ(pixel, 1);
+}

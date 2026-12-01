@@ -65,13 +65,10 @@ public:
         return static_cast<long long>(lfsr_) - 1;
     }
 
-    /// Copies the next `count` pixels of `target` into `shown` (both of the whole picture).
-    template <class Pixels>
-    void step(Pixels& shown, const Pixels& target, int count = per_frame) {
-        for (int n = 0; n < count && placed_ < pixels_; ++n) {
-            const auto at = static_cast<std::size_t>(next());
-            shown[at] = target[at];
-        }
+    /// Copies the next `count` pixels of `target` into `shown` (both of the whole picture); by
+    /// default a frame's, as `step_with` counts them (the original's count at its size).
+    template <class Pixels> void step(Pixels& shown, const Pixels& target, int count = 0) {
+        step_with([&](std::size_t at) { shown[at] = target[at]; }, count);
     }
 
     /// Tells the next `count` pixels to `take(at)`; by default a frame's: the original's count at
