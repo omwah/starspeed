@@ -12,14 +12,7 @@ menu_screen::menu_screen(menu_page page, std::function<std::vector<live_line>()>
     : page_(std::move(page)), make_lines_(std::move(lines)) {
     if (!page_.background.empty() && pictures)
         background_ = pictures(page_.background);
-    refresh();
-    // (The cursor starts on the first line that can be chosen.)
-    const auto& items = menu_.items();
-    for (std::size_t i = 0; i < items.size(); ++i)
-        if (items[i].enabled) {
-            menu_.select(static_cast<int>(i));
-            break;
-        }
+    refresh(); // (the cursor starts on the first line that can be chosen)
 }
 
 void menu_screen::refresh() {
@@ -32,8 +25,18 @@ void menu_screen::refresh() {
             does_.push_back(std::move(line.choose));
         }
     menu_.set_items(std::move(items));
-    if (!menu_.items().empty())
-        menu_.select(std::clamp(was, 0, static_cast<int>(menu_.items().size()) - 1));
+    // (The cursor stays where it was, or goes to the nearest line that can be chosen.)
+    const auto& lines = menu_.items();
+    const int count = static_cast<int>(lines.size());
+    for (int step = 0; step < count; ++step)
+        for (const int at : {was + step, was - step})
+            if (at >= 0 && at < count && lines[static_cast<std::size_t>(at)].enabled) {
+                menu_.select(at);
+                stale_ = false;
+                return;
+            }
+    if (count > 0)
+        menu_.select(std::clamp(was, 0, count - 1));
     stale_ = false;
 }
 

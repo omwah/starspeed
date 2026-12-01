@@ -105,6 +105,8 @@ TEST(sequence, refuses_what_it_does_not_know_naming_the_file_and_the_step) {
              {R"({"steps": [{"label": "a"}, {"label": "a"}]})", "there is already a label 'a'"},
              {R"({"steps": [{"wait": -1}]})", "'wait' must be a whole number"},
              {R"({"steps": [{"clear": 256}]})", "'clear' must be a whole number from 0 to 255"},
+             {R"({"steps": [{"text": "x", "x": 18446744073709551615}]})",
+              "'x' must be a whole number from -4096 to 4096"},
              {R"({"steps": [{"picture": "../x"}]})", "'picture' must be a plain name"},
              {R"({"steps": [{"text": "x", "align": "middle"}]})", "'align' must be"},
              {R"({"space": [8, 200], "steps": []})", "'space' must be two whole numbers"},
@@ -402,6 +404,33 @@ TEST(menu_screen, a_page_asked_again_after_what_it_opened_has_gone) {
     EXPECT_EQ(asked, 2);
     session.tap("key:escape"); // (a page whose backing out does nothing)
     EXPECT_EQ(session.screens().size(), 1u);
+}
+
+TEST(menu_screen, the_cursor_leaves_a_line_that_can_no_longer_be_chosen) {
+    auto session = new_session();
+    bool second_open = true;
+    auto lines = [&] {
+        std::vector<games::sequence::live_line> out;
+        out.push_back({{"FIRST", true}, nullptr});
+        out.push_back({{"SECOND", second_open}, [&second_open] {
+                           second_open = false; // (choosing it closes it, as a load might)
+                           return games::ui::screen_action::push(
+                               std::make_unique<games::sequence::sequence_screen>(
+                                   "over", games::sequence::sequence{}, nullptr));
+                       }});
+        out.push_back({{"THIRD", true}, nullptr});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(
+        three_lines(games::sequence::menu_page::backing::none), lines, nullptr));
+    auto* const page = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    session.tap("key:down");
+    session.tap("key:return");
+    session.tick(); // (the sequence goes)
+    session.tick(); // (and the page is told its lines again)
+    ASSERT_EQ(session.screens().top(), page);
+    EXPECT_FALSE(page->items()[1].enabled);
+    EXPECT_NE(page->selected(), 1);
 }
 
 TEST(menu_screen, backing_out_of_the_first_page_asks_whether_to_quit) {

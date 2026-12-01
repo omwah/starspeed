@@ -25,10 +25,8 @@ public:
 
     /// Notes what is wrong at `where` (the first one only is kept); returns false.
     bool fail(std::string_view where, std::string_view why);
-    bool ok() const { return !error_; }
     /// The first thing that was wrong (`ok` must be false).
     core::error error() const { return *error_; }
-    const std::string& file() const { return file_; }
 
     /// Whether `in` is an object with no keys but `known`.
     bool keys(const nlohmann::json& in, std::initializer_list<std::string_view> known,
@@ -54,6 +52,10 @@ private:
     std::string file_;
     std::optional<core::error> error_;
 };
+
+/// Whether `value` is a whole number from `low` to `high` (one too large for any integer type
+/// is not).
+bool whole_between(const nlohmann::json& value, long long low, long long high);
 
 /// Whether `name` is a plain name: 1 to 64 letters, digits, '.', '-' and '_', not starting with
 /// '.'.
