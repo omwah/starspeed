@@ -110,6 +110,8 @@ starfield::run_out(core::rng& rng, const tables& t, int speed, int frame_ticks, 
         }
         r.from_x = x[k], r.from_y = y[k];
         x[k] = r.to_x, y[k] = r.to_y;
+        from_x[k] = r.from_x, from_y[k] = r.from_y;
+        to_x[k] = r.to_x, to_y[k] = r.to_y;
     }
     return out;
 }

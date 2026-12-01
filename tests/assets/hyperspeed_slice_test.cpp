@@ -1,5 +1,6 @@
 // Hyperspeed's opening after the briefing: the credits in the docking bay's cockpit, then the
 // first menu. Skipped without a Hyperspeed copy in STARSPEED_DATA.
+#include "engine/settings/settings.h"
 #include "fixtures/game_text.h"
 #include "formats/modern/png.h"
 #include "formats/original/sav.h"
@@ -7,6 +8,7 @@
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/dialog/dialog.h"
 #include "games/common/dialog/shipped_dialogs.h"
+#include "games/common/preferences.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -1021,6 +1023,44 @@ TEST(hyperspeed_slice, the_cockpit_after_a_talk_names_the_system_or_the_teleport
         else
             EXPECT_EQ(back->banner(), world.get<games::star_system_info>(theirs).name);
     }
+}
+
+// Practice from the cluster menus leaves the first menu as the game's own practice does: with the
+// sound that ends the opening's tune, and no rush of stars.
+TEST(hyperspeed_slice,
+     practice_from_the_cluster_menus_leaves_with_the_menus_sound_and_begins_at_once) {
+    const auto dir = hyperspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = starspeed::test::hyperspeed_pack::load(files);
+    ASSERT_TRUE(game) << game.error().message;
+    auto& engine = *(*game)->engine();
+    engine.set_preferences(
+        std::make_shared<games::preferences>(starspeed::settings::settings{}, fs::path{}));
+    struct recorder final : audio::sound_driver {
+        std::vector<int> played;
+        void play(int effect, int) override { played.push_back(effect); }
+        void stop() override {}
+        void tick() override {}
+    } sound;
+    games::session session((*game)->font(), games::ui::default_bindings(), engine.cockpit_font());
+    session.set_sound(&sound);
+    session.screens().push((*game)->make_options_menu());
+    auto made = engine.make_practice_clusters();
+    ASSERT_NE(made, nullptr);
+    session.screens().push(std::move(made));
+    session.tick();
+    session.tap("key:return"); // the first cluster
+    session.tick();
+    sound.played.clear();
+    session.tap("key:return"); // its first alien
+    session.tick();            // (no stars rush: the next tick has left)
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    EXPECT_NE(std::find(sound.played.begin(), sound.played.end(), 1), sound.played.end());
 }
 
 TEST(hyperspeed_slice, every_clusters_ships_can_be_looked_at) {

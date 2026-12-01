@@ -3788,10 +3788,9 @@ TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and
     press("key:return");
     ASSERT_EQ(session.screens().size(), 3u);
     shot(session, "menu_cluster_aliens_2");
-    press("key:return"); // the first of the second page
-    for (int i = 0; i < 600 && !dynamic_cast<games::screens::combat_screen*>(session.screens().top()); ++i)
-        session.tick();
-    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr);
+    session.tap("key:return"); // the first of the second page
+    ASSERT_NE(dynamic_cast<games::screens::combat_screen*>(session.screens().top()), nullptr)
+        << "practice begins at once: the stars rush past only as a game is started";
     session.tick();
     press("key:escape");
     press("key:down");
@@ -3813,6 +3812,45 @@ TEST(lightspeed_slice, the_first_menu_offers_every_clusters_aliens_and_ships_and
     }
     EXPECT_EQ(seen, (std::set<std::size_t>{0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}));
     EXPECT_EQ(session.screens().size(), 2u) << "the last ship leads back to the clusters";
+}
+
+// As a game is started from the first menu the stars rush past the empty view: streaks are seen all
+// the way.
+TEST(lightspeed_slice, the_stars_are_seen_rushing_past_as_a_game_is_started) {
+    const auto dir = lightspeed_dir();
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto game = games::common::campaign::load(files, fs::temp_directory_path() /
+                                                         "starspeed_star_rush_test");
+    ASSERT_TRUE(game) << game.error().message;
+    games::session session(game.value()->font(), games::ui::default_bindings());
+    session.screens().push(game.value()->make_title_screen());
+    session.tick();
+    session.tap("key:return"); // enter the first cluster
+    // The pixels lit in the middle of the view's upper half, well inside the window and clear of
+    // its middle.
+    const auto lit = [&] {
+        const auto& frame = session.draw();
+        int n = 0;
+        for (int y = 12; y < 40; ++y)
+            for (int x = 70; x < 250; ++x) {
+                const auto at = static_cast<std::size_t>(y * frame.width + x);
+                n += frame.pixels[at] != 0;
+            }
+        return n;
+    };
+    for (int i = 0; i < 40; ++i)
+        session.tick();
+    shot(session, "menu_star_rush");
+    for (int i = 0; i < 8; ++i) {
+        EXPECT_GT(lit(), 10) << "tick " << 40 + i * 10;
+        for (int k = 0; k < 10; ++k)
+            session.tick();
+    }
 }
 
 namespace {

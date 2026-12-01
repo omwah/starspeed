@@ -71,14 +71,20 @@ std::unique_ptr<ui::screen> campaign::make_cluster_aliens(int cluster, std::size
             }
             // (Left, the fight comes back to this list.)
             auto fight = make_practice(species_list[first + i]);
-            return fight ? (*self)->leave_for(ui::screen_action::push(std::move(fight)))
-                         : ui::screen_action::none();
+            if (!fight)
+                return ui::screen_action::none();
+            auto next = ui::screen_action::push(std::move(fight));
+            // The stars rush past only as a game is started: where they do, practice begins at
+            // once.
+            if (data().front.menu_star_rush)
+                return next;
+            return (*self)->leave_for(std::move(next));
         }, rng_);
     *self = menu.get();
     menu->set_back(ui::screen_action::pop());
     menu->set_seven_lines();
-    if (data().front.menu_star_rush)
-        set_menu_departure(*menu);
+    if (!data().front.menu_star_rush)
+        set_menu_departure(*menu); // (the sound with which the first menu is left)
     return menu;
 }
 

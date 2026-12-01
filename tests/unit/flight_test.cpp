@@ -204,6 +204,27 @@ TEST(starfield, forward_flight_pushes_stars_out_and_turning_slides_them) {
     EXPECT_GT(moved_left, starfield::count / 2);
 }
 
+TEST(starfield, a_rush_out_leaves_each_stars_streak_to_be_drawn) {
+    starfield::tables tables;
+    tables.speeds.fill(12);
+    starspeed::core::msc_lcg rng(3);
+    starfield field;
+    field.scatter(rng, tables, 255, 105);
+    const auto runs = field.run_out(rng, tables, 150, 4, 254, 104, 254, 104);
+    int lines = 0;
+    for (int k = 0; k < starfield::count; ++k) {
+        const auto& run = runs[static_cast<std::size_t>(k)];
+        const auto streak = field.streak_of(k);
+        EXPECT_EQ(streak.x0, run.from_x / 64) << k;
+        EXPECT_EQ(streak.y0, run.from_y / 64) << k;
+        EXPECT_EQ(streak.x1, run.to_x / 64) << k;
+        EXPECT_EQ(streak.y1, run.to_y / 64) << k;
+        EXPECT_EQ(streak.x1, field.at(k).x) << k;
+        lines += streak.x0 != streak.x1 || streak.y0 != streak.y1;
+    }
+    EXPECT_GT(lines, starfield::count / 2);
+}
+
 namespace {
 struct counting_canvas final : radar_canvas {
     int plots = 0, lines = 0;
