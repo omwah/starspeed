@@ -1,9 +1,11 @@
 #pragma once
 
 #include "content/content.h"
+#include "core/error.h"
 #include "input/input.h"
 #include "render/renderer.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -38,13 +40,32 @@ struct binding_entry {
 };
 const std::vector<binding_entry>& binding_table();
 
+/// The actions of a run: the program's own (`binding_table`) and, after them, those registered
+/// since.
+class action_registry {
+public:
+    action_registry();
+    /// Adds an action registered by `owner` (a module or a mod). A name that is taken is refused,
+    /// naming who has it, as are a code that is not "key:", "pad:" or "mouse:" and a name, and a
+    /// `where` other than 1 to 4.
+    core::result<void> add(std::string_view owner, binding_entry entry);
+    const std::vector<binding_entry>& table() const { return table_; }
+    /// The codes every action has until the settings say otherwise.
+    input::bindings defaults() const;
+
+private:
+    std::vector<binding_entry> table_;
+    std::map<std::string, std::string, std::less<>> owners_; ///< of the actions registered, by name
+};
+
 /// A short name for an action, for the pages where its keys are chosen (it names what the key does with Shift or
 /// Alt held, which moves with it).
 std::string binding_label(const std::string& action);
 /// A code as a person would say it: "Return", "Left Alt", "Left button", "Pad south".
 std::string code_words(const input::input_code& code);
 /// The actions used on the same screens as `action` that have one of its codes.
-std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action);
+std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action,
+                                         const std::vector<binding_entry>& table = binding_table());
 /// `codes` with `code` in place of those of its kind (keyboard, mouse or gamepad). The mouse's buttons on choosing
 /// and backing out, and Escape on backing out, stay whatever is chosen: the menus can always be worked and left.
 std::vector<input::input_code> rebound(const std::string& action, const std::vector<input::input_code>& codes,
@@ -52,7 +73,9 @@ std::vector<input::input_code> rebound(const std::string& action, const std::vec
 
 /// The codes that two actions used on the same screen share (one line each), for warning about a
 /// settings file that binds them so.
-std::vector<std::string> binding_conflicts(const input::bindings& b);
+std::vector<std::string>
+binding_conflicts(const input::bindings& b,
+                  const std::vector<binding_entry>& table = binding_table());
 
 /// The table of actions as Markdown (the body of docs/controls.md).
 std::string controls_markdown();

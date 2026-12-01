@@ -21,14 +21,17 @@ class module_host final : public hooks::mod_host {
 public:
     module_host(ext::context& context, controls::flight_layer_catalog& flight_layers,
                 std::shared_ptr<combat::species_makers> species_makers,
-                std::shared_ptr<hooks::species_handlers> handlers, hooks::game_data& data,
-                core::result<void>& data_read)
+                std::shared_ptr<hooks::species_handlers> handlers, ui::action_registry& actions,
+                hooks::game_data& data, core::result<void>& data_read)
         : context_(context), flight_layers_(flight_layers),
-          species_makers_(std::move(species_makers)), handlers_(std::move(handlers)), data_(data),
-          data_read_(data_read) {}
+          species_makers_(std::move(species_makers)), handlers_(std::move(handlers)),
+          actions_(actions), data_(data), data_read_(data_read) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
     void register_flight_layer(controls::flight_layer_spec layer) override { flight_layers_.add(std::move(layer)); }
+    core::result<void> register_action(ui::binding_entry action) override {
+        return actions_.add(id(), std::move(action));
+    }
     void register_species_maker(std::string name, combat::species_makers::maker make) override {
         species_makers_->add(std::move(name), std::move(make));
     }
@@ -62,6 +65,7 @@ private:
     controls::flight_layer_catalog& flight_layers_;
     std::shared_ptr<combat::species_makers> species_makers_;
     std::shared_ptr<hooks::species_handlers> handlers_;
+    ui::action_registry& actions_;
     hooks::game_data& data_;
     core::result<void>& data_read_;
 };
@@ -98,7 +102,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     for (const auto& module : table)
         loader_.register_builtin(std::string(module.id), [this, load = module.load](
                                                              ext::context& context) {
-            module_host host(context, flight_layers_, species_makers_, handlers_, data_,
+            module_host host(context, flight_layers_, species_makers_, handlers_, *actions_, data_,
                              data_read_);
             try {
                 load(host);
@@ -111,7 +115,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.stream = random_;
     sources.make_host = [this](ext::context& context) -> std::unique_ptr<hooks::mod_host> {
         return std::make_unique<module_host>(context, flight_layers_, species_makers_, handlers_,
-                                             data_, data_read_);
+                                             *actions_, data_, data_read_);
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
     sources.data = &data_;

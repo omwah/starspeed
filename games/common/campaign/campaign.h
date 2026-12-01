@@ -33,6 +33,7 @@
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/trade_page.h"
 #include "games/common/trade/trade_components.h"
+#include "games/common/ui/ui.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -287,6 +288,10 @@ public:
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
     /// The player's mods that are loaded: a saved game lists them, and loading one that lists others says so.
     void set_player_mods(std::vector<save::mod_record> mods) { player_mods_ = std::move(mods); }
+    /// The actions the settings' pages of keys show (without this, the program's own).
+    void set_actions(std::shared_ptr<const ui::action_registry> actions) {
+        actions_ = std::move(actions);
+    }
     /// What the loaded mods keep with a game, saved and loaded with it.
     void set_mod_states(std::shared_ptr<hooks::mod_states> states) {
         mod_states_ = std::move(states);
@@ -475,6 +480,7 @@ private:
     const controls::flight_layer_catalog* flight_layers_ = &controls::flight_layer_catalog::shipped();
     std::vector<save::mod_record> player_mods_;
     std::shared_ptr<hooks::mod_states> mod_states_;
+    std::shared_ptr<const ui::action_registry> actions_ = std::make_shared<ui::action_registry>();
     /// What the saved game being played holds for mods that are not loaded, to be saved with it
     /// again.
     nlohmann::json absent_mod_states_ = nlohmann::json::object();

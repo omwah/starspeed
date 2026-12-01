@@ -74,6 +74,41 @@ const std::vector<binding_entry>& binding_table() {
     return table;
 }
 
+action_registry::action_registry() : table_(binding_table()) {}
+
+core::result<void> action_registry::add(std::string_view owner, binding_entry entry) {
+    const auto refused = [&](const std::string& why) {
+        return core::fail(core::errc::invalid, "the action '" + entry.action + "' " + why);
+    };
+    if (entry.action.empty())
+        return refused("has no name");
+    if (const auto taken = owners_.find(entry.action); taken != owners_.end())
+        return refused("is registered by " + std::string(owner) + " and by " + taken->second);
+    for (const auto& e : table_)
+        if (e.action == entry.action)
+            return refused("is one of the program's own");
+    if (entry.where < 1 || entry.where > 4)
+        return refused("is not said to be used anywhere");
+    for (const auto& code : entry.codes) {
+        const auto colon = code.find(':');
+        const auto kind = std::string_view(code).substr(0, colon);
+        if (colon == std::string::npos || colon + 1 == code.size() ||
+            (kind != "key" && kind != "pad" && kind != "mouse"))
+            return refused("has the code '" + code +
+                           "', which is not key:, pad: or mouse: and a name");
+    }
+    owners_[entry.action] = std::string(owner);
+    table_.push_back(std::move(entry));
+    return {};
+}
+
+input::bindings action_registry::defaults() const {
+    input::bindings out;
+    for (const auto& e : table_)
+        out.set(e.action, e.codes);
+    return out;
+}
+
 input::bindings default_bindings() {
     input::bindings b;
     for (const auto& e : binding_table())
@@ -90,9 +125,10 @@ bool meant_to_share(const std::string& a, const std::string& b) {
 
 } // namespace
 
-std::vector<std::string> binding_conflicts(const input::bindings& b) {
+std::vector<std::string> binding_conflicts(const input::bindings& b,
+                                           const std::vector<binding_entry>& table) {
     std::map<std::string, int> where;
-    for (const auto& e : binding_table())
+    for (const auto& e : table)
         where[e.action] = e.where;
     std::vector<std::string> out;
     const auto& all = b.all();
@@ -137,7 +173,12 @@ std::string binding_label(const std::string& action) {
         {"flight.radar_out", "Radar out"}, {"flight.radar_in", "Radar in"},
     };
     const auto found = labels.find(action);
-    return found == labels.end() ? action : found->second;
+    if (found != labels.end())
+        return found->second;
+    // (A mod's action goes by what follows the mod's name.)
+    if (action.starts_with("mod.") && action.find('.', 4) != std::string::npos)
+        return action.substr(action.find('.', 4) + 1);
+    return action;
 }
 
 std::string code_words(const input::input_code& code) {
@@ -160,12 +201,13 @@ std::string code_words(const input::input_code& code) {
     return words;
 }
 
-std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action) {
+std::vector<std::string> actions_sharing(const input::bindings& b, const std::string& action,
+                                         const std::vector<binding_entry>& table) {
     std::map<std::string, int> where;
-    for (const auto& e : binding_table())
+    for (const auto& e : table)
         where[e.action] = e.where;
     std::vector<std::string> out;
-    for (const auto& e : binding_table()) {
+    for (const auto& e : table) {
         if (e.action == action || (e.where & where[action]) == 0 || meant_to_share(action, e.action))
             continue;
         const auto& theirs = b.codes(e.action);

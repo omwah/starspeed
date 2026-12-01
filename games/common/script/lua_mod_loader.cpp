@@ -229,6 +229,32 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         lua_pushinteger(l, value);
         return 1;
     });
+    mod.define("register_action", [this, &mod](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        ui::binding_entry action;
+        action.action.assign(text, size);
+        luaL_checktype(l, 2, LUA_TTABLE);
+        const lua_Unsigned codes = lua_rawlen(l, 2);
+        luaL_argcheck(l, codes <= 8, 2, "at most eight codes");
+        for (lua_Unsigned i = 1; i <= codes; ++i) {
+            luaL_argcheck(l, lua_rawgeti(l, 2, static_cast<lua_Integer>(i)) == LUA_TSTRING, 2,
+                          "a code is a string such as \"key:z\"");
+            action.codes.emplace_back(lua_tostring(l, -1));
+            lua_pop(l, 1);
+        }
+        static constexpr const char* groups[] = {"fight", "menus", "both", "chart", nullptr};
+        action.where = luaL_checkoption(l, 3, nullptr, groups) + 1;
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.register_action is for the mod's main chunk");
+        const std::string own = "mod." + mod.id() + ".";
+        if (!action.action.starts_with(own) || action.action.size() == own.size())
+            return luaL_error(l, "'%s': a mod's action is named '%s...'", text, own.c_str());
+        action.what = mod.id() + ": " + action.action.substr(own.size());
+        if (const auto added = registering_->register_action(std::move(action)); !added)
+            return luaL_error(l, "%s", added.error().message.c_str());
+        return 0;
+    });
     mod.define("on", [this, &mod](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);

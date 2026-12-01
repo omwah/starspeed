@@ -21,7 +21,7 @@ void session::set_preferences(std::shared_ptr<preferences> kept) {
         // (Keys chosen anew in the game count at once.)
         if (s.binding_overrides.all() != bound) {
             bound = s.binding_overrides.all();
-            bindings_ = ui::default_bindings();
+            bindings_ = actions_->defaults();
             bindings_.apply_overrides(s.binding_overrides);
         }
     });

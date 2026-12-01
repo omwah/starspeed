@@ -88,7 +88,7 @@ target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_js
 add_library(starspeed_game_hooks INTERFACE)
 add_library(starspeed::game_hooks ALIAS starspeed_game_hooks)
 target_include_directories(starspeed_game_hooks INTERFACE ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hooks INTERFACE nlohmann_json::nlohmann_json starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::audio starspeed::game_screens starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
+target_link_libraries(starspeed_game_hooks INTERFACE nlohmann_json::nlohmann_json starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::audio starspeed::game_screens starspeed::game_ui starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
 
 # Mods written in Lua (where the program is built with it).
 if(TARGET starspeed::script)

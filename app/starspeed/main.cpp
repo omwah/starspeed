@@ -350,6 +350,8 @@ int main(int argc, char** argv) {
     if (engine)
         engine->set_mod_states((*host)->mod_states());
     if (engine)
+        engine->set_actions((*host)->actions());
+    if (engine)
         engine->set_flight_layers((*host)->flight_layers());
     if (engine)
         engine->set_preferences(preferences);
@@ -360,18 +362,20 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
                      prefs.controls.flight.c_str());
 
-    auto bindings = games::ui::default_bindings();
+    const auto actions = (*host)->actions();
+    auto bindings = actions->defaults();
     bindings.apply_overrides(prefs.binding_overrides);
     for (const auto& [action, codes] : prefs.binding_overrides.all()) {
-        const auto& known = games::ui::binding_table();
+        const auto& known = actions->table();
         if (std::none_of(known.begin(), known.end(),
                          [&](const auto& e) { return e.action == action; }))
             std::fprintf(stderr, "warning: the settings bind '%s', which is not an action (see docs/controls.md)\n",
                          action.c_str());
     }
-    for (const auto& clash : games::ui::binding_conflicts(bindings))
+    for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host));
+    session.set_actions(actions);
     session.set_preferences(preferences);
     session.set_quit_prompt(
         [&](bool holds_mouse) { return front->quit_prompt(**host, holds_mouse); });

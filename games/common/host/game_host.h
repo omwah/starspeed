@@ -11,6 +11,7 @@
 #include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/module/builtin_module.h"
+#include "games/common/ui/ui.h"
 #include "import/detect.h"
 #include "save/save.h"
 #include "vfs/vfs.h"
@@ -58,6 +59,8 @@ public:
     const std::vector<std::string>& loaded() const { return loader_.loaded(); }
     /// The flight control layers the modules have registered.
     const controls::flight_layer_catalog& flight_layers() const { return flight_layers_; }
+    /// The actions the player's keys can be bound to, the program's own and those registered.
+    std::shared_ptr<const ui::action_registry> actions() const { return actions_; }
     /// What builds each species' rules, as the modules have registered it.
     const combat::species_makers& species_maker_catalog() const { return *species_makers_; }
     /// The behaviour species' data picks by name, as the modules have registered it.
@@ -93,6 +96,7 @@ private:
     ext::event_bus events_;
     ext::module_loader loader_;
     controls::flight_layer_catalog flight_layers_;
+    std::shared_ptr<ui::action_registry> actions_ = std::make_shared<ui::action_registry>();
     std::shared_ptr<combat::species_makers> species_makers_ = std::make_shared<combat::species_makers>();
     std::shared_ptr<hooks::species_handlers> handlers_ =
         std::make_shared<hooks::species_handlers>();

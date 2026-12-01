@@ -22,9 +22,13 @@ using starspeed::games::script::lua_sources;
 /// A module's host that keeps nothing but what is registered on the events.
 class listening_host final : public hooks::mod_host {
 public:
-    explicit listening_host(ext::context& context) : context_(context) {}
+    listening_host(ext::context& context, starspeed::games::ui::action_registry& actions)
+        : context_(context), actions_(actions) {}
     std::string_view id() const override { return context_.current_mod(); }
     ext::context& context() override { return context_; }
+    core::result<void> register_action(starspeed::games::ui::binding_entry action) override {
+        return actions_.add(id(), std::move(action));
+    }
     void register_flight_layer(starspeed::games::controls::flight_layer_spec) override {}
     void register_species_maker(std::string,
                                 starspeed::games::combat::species_makers::maker) override {}
@@ -43,6 +47,7 @@ public:
 
 private:
     ext::context& context_;
+    starspeed::games::ui::action_registry& actions_;
 };
 
 /// Mods on disk, loaded as the program loads them.
@@ -77,8 +82,8 @@ protected:
     core::result<void> load(const std::vector<ext::found_mod>& mods) {
         lua_sources sources;
         sources.stream = stream_;
-        sources.make_host = [](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
-            return std::make_unique<listening_host>(c);
+        sources.make_host = [this](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
+            return std::make_unique<listening_host>(c, actions_);
         };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
         sources.data = &data_;
@@ -107,6 +112,7 @@ protected:
     ext::module_loader modules_;
     std::shared_ptr<lua_mod_loader> loader_;
     hooks::game_data data_;
+    starspeed::games::ui::action_registry actions_;
     hooks::variable_map vars_;
     bool playing_ = true;
     std::vector<std::string> log_;
@@ -374,6 +380,63 @@ TEST_F(lua_mods, keep_the_store_of_a_mod_switched_off_for_another_reason) {
     publish(hooks::leg_flown{1});
     EXPECT_FALSE(loader_->mod("m")->active());
     EXPECT_EQ(loader_->collect().dump(), R"({"m":{"store":{"n":1},"version":"0.0.0"}})");
+}
+
+TEST_F(lua_mods, add_actions_for_the_players_keys) {
+    namespace ui = starspeed::games::ui;
+    const std::size_t own = ui::binding_table().size();
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.register_action("mod.m.journal", {"key:j", "pad:north"}, "chart")
+        ss.register_action("mod.m.shout", {}, "fight")
+        ss.on("game_loaded", function() ss.register_action("mod.m.late", {}, "both") end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_EQ(actions_.table().size(), own + 2);
+    const auto& journal = actions_.table()[own];
+    EXPECT_EQ(journal.action, "mod.m.journal");
+    EXPECT_EQ(journal.where, 4);
+    EXPECT_EQ(journal.what, "m: journal");
+    EXPECT_EQ(actions_.table()[own + 1].where, 1);
+    const auto defaults = actions_.defaults();
+    EXPECT_EQ(defaults.codes("mod.m.journal"), (std::vector<std::string>{"key:j", "pad:north"}));
+    EXPECT_EQ(defaults.codes("ui.up"), ui::default_bindings().codes("ui.up"));
+    EXPECT_EQ(ui::binding_label("mod.m.journal"), "journal");
+    // A code shared with an action of the same screens is a clash, as between the program's own.
+    auto bound = defaults;
+    bound.set("mod.m.journal", {"key:z"});
+    EXPECT_EQ(ui::actions_sharing(bound, "mod.m.journal", actions_.table()),
+              std::vector<std::string>{"chart.zoom_in"});
+    EXPECT_EQ(ui::binding_conflicts(bound, actions_.table()).size(), 1u);
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(actions_.table().size(), own + 2);
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("main chunk"), std::string::npos) << log_[0];
+}
+
+TEST_F(lua_mods, are_refused_actions_that_are_not_theirs_to_add) {
+    for (const auto& [call, why] : std::vector<std::pair<std::string, std::string>>{
+             {"('journal', {}, 'chart')", "a mod's action is named 'mod.m....'"},
+             {"('mod.other.journal', {}, 'chart')", "a mod's action is named"},
+             {"('mod.m.', {}, 'chart')", "a mod's action is named"},
+             {"('ui.up', {}, 'menus')", "a mod's action is named"},
+             {"('mod.m.a', {}, 'trade')", "invalid option 'trade'"},
+             {"('mod.m.a', {'z'}, 'chart')", "not key:, pad: or mouse:"},
+             {"('mod.m.a', {'key:'}, 'chart')", "not key:, pad: or mouse:"},
+             {"('mod.m.a', {1}, 'chart')", "a code is a string"},
+             {"('mod.m.a', 'key:z', 'chart')", "table expected"},
+         }) {
+        SCOPED_TRACE(call);
+        modules_ = {};
+        const auto loaded = load_one("starspeed.register_action" + call);
+        ASSERT_FALSE(loaded);
+        EXPECT_NE(loaded.error().message.find(why), std::string::npos) << loaded.error().message;
+    }
+    modules_ = {};
+    const auto twice =
+        load_one("for i = 1, 2 do starspeed.register_action('mod.m.a', {}, 'both') end");
+    ASSERT_FALSE(twice);
+    EXPECT_NE(twice.error().message.find("registered by m and by m"), std::string::npos)
+        << twice.error().message;
 }
 
 TEST_F(lua_mods, are_told_of_the_game) {

@@ -26,12 +26,13 @@ std::string on_off(bool on) { return on ? "On" : "Off"; }
 constexpr std::size_t line_room = 42; ///< the letters a line of the view holds
 
 /// An action's line: its name and keys, and what else on the same screens has one of them.
-std::string key_line(const settings::settings& s, const std::string& action) {
-    auto bound = ui::default_bindings();
+std::string key_line(const ui::action_registry& known, const settings::settings& s,
+                     const std::string& action) {
+    auto bound = known.defaults();
     bound.apply_overrides(s.binding_overrides);
     const auto& codes = bound.codes(action);
     std::string clash;
-    if (const auto others = ui::actions_sharing(bound, action); !others.empty())
+    if (const auto others = ui::actions_sharing(bound, action, known.table()); !others.empty())
         clash = " (also: " + ui::binding_label(others.front()) + (others.size() > 1 ? ", ..." : "") + ")";
     // (As many of the keys as there is room for.)
     for (std::size_t shown = codes.size(); shown > 0; --shown) {
@@ -47,8 +48,9 @@ std::string key_line(const settings::settings& s, const std::string& action) {
 }
 
 /// Gives `action` these codes: an override only where they are not the usual ones.
-void bind(settings::settings& s, const std::string& action, std::vector<input::input_code> codes) {
-    if (codes == ui::default_bindings().codes(action))
+void bind(const ui::action_registry& known, settings::settings& s, const std::string& action,
+          std::vector<input::input_code> codes) {
+    if (codes == known.defaults().codes(action))
         s.binding_overrides.erase(action);
     else
         s.binding_overrides.set(action, std::move(codes));
@@ -100,19 +102,21 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
     if (!cockpit_shown_.expired())
         a.instruments = instruments();
     std::vector<std::string> actions;
-    for (const auto& e : ui::binding_table())
+    for (const auto& e : actions_->table())
         if (e.action.starts_with(group))
             actions.push_back(e.action);
     const auto kept = preferences_;
-    const auto items = [kept, actions] {
+    const auto items = [known = actions_, kept, actions] {
         std::vector<screens::cockpit_menu_screen::item> out;
         for (const auto& action : actions)
-            out.push_back({key_line(kept->values(), action), true});
+            out.push_back({key_line(*known, kept->values(), action), true});
         out.push_back({"Restore defaults", true});
         return out;
     };
     const auto self = std::make_shared<screens::cockpit_menu_screen*>(nullptr);
-    auto menu = std::make_unique<screens::cockpit_menu_screen>("settings_keys", std::move(a), title, items(), [kept, actions, self](std::size_t i) -> ui::screen_action {
+    auto menu = std::make_unique<screens::cockpit_menu_screen>(
+        "settings_keys", std::move(a), title, items(),
+        [known = actions_, kept, actions, self](std::size_t i) -> ui::screen_action {
             if (i == actions.size()) {
                 kept->change([&](settings::settings& s) {
                     for (const auto& action : actions)
@@ -122,14 +126,15 @@ std::unique_ptr<ui::screen> campaign::make_keys_page(const std::string& title, c
                 return ui::screen_action::none();
             }
             const auto action = actions[i];
-            (*self)->capture(ui::binding_label(action), [kept, action](const input::input_code& code) {
-                kept->change([&](settings::settings& s) {
-                    auto bound = ui::default_bindings();
-                    bound.apply_overrides(s.binding_overrides);
-                    bind(s, action, ui::rebound(action, bound.codes(action), code));
+            (*self)->capture(
+                ui::binding_label(action), [known, kept, action](const input::input_code& code) {
+                    kept->change([&](settings::settings& s) {
+                        auto bound = known->defaults();
+                        bound.apply_overrides(s.binding_overrides);
+                        bind(*known, s, action, ui::rebound(action, bound.codes(action), code));
+                    });
+                    kept->save();
                 });
-                kept->save();
-            });
             return ui::screen_action::none();
         });
     *self = menu.get();
@@ -184,6 +189,11 @@ std::unique_ptr<ui::screen> campaign::make_settings_menu() {
             groups.push_back({named(name), {}, [this, name = std::string(name), group = std::string(group)] {
                                   return make_keys_page(name + " keys", group);
                               }});
+        // (The actions mods have added, where there are any.)
+        if (std::any_of(actions_->table().begin(), actions_->table().end(),
+                        [](const auto& e) { return e.action.starts_with("mod."); }))
+            groups.push_back(
+                {named("Mods"), {}, [this] { return make_keys_page("Mods keys", "mod."); }});
         return groups;
     }));
     top.push_back(page("Sound", [this] {

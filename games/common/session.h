@@ -2,6 +2,7 @@
 
 #include "content/content.h"
 #include "games/common/ui/screen.h"
+#include "games/common/ui/ui.h"
 #include "input/input.h"
 #include "render/indexed_renderer.h"
 
@@ -24,6 +25,11 @@ public:
     ui::screen_stack& screens() { return stack_; }
     render::indexed_renderer& renderer() { return renderer_; }
     input::bindings& bindings() { return bindings_; }
+    /// The actions of the run, whose codes the settings are laid over when they change (without
+    /// this, the program's own).
+    void set_actions(std::shared_ptr<const ui::action_registry> actions) {
+        actions_ = std::move(actions);
+    }
 
     /// What Alt-Q puts up, over whatever is on display (told whether that holds the mouse). Without
     /// it, Alt-Q is a key like any other.
@@ -64,6 +70,7 @@ private:
     content::font font_;
     content::font cockpit_font_;
     input::bindings bindings_;
+    std::shared_ptr<const ui::action_registry> actions_ = std::make_shared<ui::action_registry>();
     input::input_state state_;
     ui::theme theme_;
     render::indexed_renderer renderer_;

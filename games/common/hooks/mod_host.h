@@ -4,6 +4,7 @@
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/species_handlers.h"
+#include "games/common/ui/ui.h"
 
 #include <functional>
 #include <memory>
@@ -25,6 +26,10 @@ public:
 
     /// Adds a flight control layer; one of the same name replaces what was there.
     virtual void register_flight_layer(controls::flight_layer_spec layer) = 0;
+
+    /// Adds an action the player's keys can be bound to; refused as `ui::action_registry::add`
+    /// refuses.
+    virtual core::result<void> register_action(ui::binding_entry action) = 0;
 
     /// Registers what builds a species' rules, by name; one of the same name replaces what was there.
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
