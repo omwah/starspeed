@@ -9,7 +9,6 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
-#include "games/common/campaign/program_content.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/credits_screen.h"
@@ -43,18 +42,10 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     std::unique_ptr<front_screens> g(new front_screens);
     g->files_ = &files;
 
-    // (The campaign has read the program file already; without one it is read here.)
-    std::optional<content::game_content> own;
-    if (!campaign) {
-        auto read = common::read_program_content(files, *detected);
-        if (!read)
-            return std::unexpected(read.error());
-        own = std::move(*read);
-    }
-    const content::game_content* const content = campaign ? &campaign->program_content() : &*own;
+    // (The campaign has the game's content already; without one it is read here.)
     std::unique_ptr<const supply::content_source> own_source;
     if (!campaign) {
-        auto made = supply::make_original_content(*content);
+        auto made = supply::read_original_content(files, *detected);
         if (!made)
             return std::unexpected(made.error());
         own_source = std::move(*made);

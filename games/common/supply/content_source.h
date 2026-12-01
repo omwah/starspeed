@@ -2,6 +2,7 @@
 // What a game is made of, asked for by what it is. The program's screens and rules ask here, and
 // need not know which files an answer was read from.
 
+#include "content/content.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -19,6 +20,7 @@ namespace starspeed::games::supply {
 class content_source {
 public:
     virtual ~content_source() = default;
+    virtual const content::string_table& strings() const = 0; ///< the game's words, by name
     virtual const cockpit_content& cockpit() const = 0;
     virtual const fight_words& fight() const = 0;
     virtual const world_names& names() const = 0;

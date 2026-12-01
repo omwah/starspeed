@@ -1,6 +1,5 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
-#include "games/common/campaign/program_content.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
@@ -34,17 +33,12 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->hit_box_table_ = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;
 
-    // Text and tables from the program file.
-    auto read = read_program_content(files, *detected);
-    if (!read)
-        return std::unexpected(read.error());
-    g->program_content_ = std::make_shared<const content::game_content>(std::move(*read));
-    const content::game_content* const content = g->program_content_.get();
-    g->strings_ = content->strings;
-    auto made = supply::make_original_content(*content);
+    // The game's words and tables.
+    auto made = supply::read_original_content(files, *detected);
     if (!made)
         return std::unexpected(made.error());
     g->content_ = std::move(*made);
+    g->strings_ = g->content_->strings();
 
     // Trade: each species' price row, and the ship's starting cargo.
     const auto& trading = g->content_->trading();

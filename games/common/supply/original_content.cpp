@@ -1,8 +1,11 @@
 #include "games/common/supply/original_content.h"
 
+#include "content/tables.h"
+#include "formats/original/exe.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/world/species_ids.h"
+#include "import/manifest.h"
 
 #include <algorithm>
 #include <array>
@@ -573,14 +576,16 @@ translator_content read_translator(const blocks& from) {
 class original_content final : public content_source {
 public:
     original_content(const content::game_content& program, std::vector<trade::price_row> prices)
-        : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
-          names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))),
+        : strings_(program.strings), cockpit_(read_cockpit(blocks(program))),
+          fight_(read_fight_words(blocks(program))), names_(read_world_names(blocks(program))),
+          screens_(read_screen_words(blocks(program))),
           opening_(read_opening(blocks(program), program)),
           ending_(read_ending(blocks(program), program)),
           ships_(read_ship_tables(blocks(program), program)),
           trade_(read_trade(blocks(program), program, std::move(prices))),
           engine_room_(read_engine_room(blocks(program), program)),
           translator_(read_translator(blocks(program))) {}
+    const content::string_table& strings() const override { return strings_; }
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
     const world_names& names() const override { return names_; }
@@ -593,6 +598,7 @@ public:
     const translator_content& translator() const override { return translator_; }
 
 private:
+    content::string_table strings_;
     cockpit_content cockpit_;
     fight_words fight_;
     world_names names_;
@@ -608,7 +614,20 @@ private:
 } // namespace
 
 core::result<std::unique_ptr<content_source>>
-make_original_content(const content::game_content& program) {
+read_original_content(const vfs::vfs& files, const import::detection& detected) {
+    auto manifest = import::shipped_manifest(detected.build->id);
+    if (!manifest)
+        return std::unexpected(manifest.error());
+    auto exe = files.read(detected.exe_name);
+    if (!exe)
+        return std::unexpected(exe.error());
+    auto image = formats::build_program_image(*exe);
+    if (!image)
+        return std::unexpected(image.error());
+    auto extracted = import::extract_content(*image, *manifest);
+    if (!extracted)
+        return std::unexpected(extracted.error());
+    const content::game_content& program = *extracted;
     std::vector<trade::price_row> prices;
     if (const auto rows = program.blobs.find("trade.price"); rows != program.blobs.end())
         for (const auto& row : rows->second) {
