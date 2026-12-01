@@ -131,6 +131,16 @@ public:
     cue_player(const cue_player&) = delete;
     cue_player& operator=(const cue_player&) = delete;
 
+    /// How many bytes of decoded recordings are kept at most, unless they are playing.
+    static constexpr std::size_t default_clip_budget = 128u * 1024u * 1024u;
+    /// The largest recording or MIDI file read, in bytes.
+    static constexpr std::size_t largest_file = 256u * 1024u * 1024u;
+
+    /// Sets how many bytes of decoded recordings are kept (for tests).
+    void set_clip_budget(std::size_t bytes) { clip_budget_ = bytes; }
+    /// How many bytes of decoded recordings are kept now.
+    std::size_t clip_bytes() const;
+
     /// Lets recordings and MIDI play into `out`, reading their files with `read`. (Done once.)
     void play_recordings(mixer& out, file_reader read);
 
@@ -182,7 +192,20 @@ private:
     file_reader read_;
     std::function<void(std::string_view)> report_, trouble_;
     std::set<std::string, std::less<>> told_;
-    std::map<std::string, std::shared_ptr<const sample_clip>, std::less<>> clips_;
+    /// A recording or played MIDI file kept, and when it was last asked for.
+    struct kept {
+        std::shared_ptr<const sample_clip> clip; ///< (null: the file cannot be played)
+        std::uint64_t used = 0;
+    };
+    /// The clip kept for a file, marked as used now; none if there is no entry.
+    const kept* find_kept(std::string_view file);
+    /// Keeps a clip, letting go of the least recently used ones that are not playing while the
+    /// clips kept are more than the budget.
+    std::shared_ptr<const sample_clip> keep(const std::string& file,
+                                            std::shared_ptr<const sample_clip> clip);
+    std::map<std::string, kept, std::less<>> clips_;
+    std::uint64_t uses_ = 0;
+    std::size_t clip_budget_ = default_clip_budget;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
     std::string music_off_, stop_;
     bool driver_tune_ = false;                  ///< the last tune went to the driver

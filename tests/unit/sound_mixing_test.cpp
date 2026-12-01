@@ -335,6 +335,91 @@ TEST(cue_player, the_stop_and_silencing_cues_stop_recordings_even_when_the_game_
     EXPECT_TRUE(driver.played.empty());
 }
 
+/// A WAV file of `channels` channels, each frame's samples `value`, at 1000 frames a second.
+core::byte_vector wav_of_channels(int channels, int frames, std::int16_t value) {
+    core::byte_vector out;
+    const auto put = [&](std::uint32_t v, int size) {
+        for (int i = 0; i < size; ++i)
+            out.push_back(static_cast<std::uint8_t>(v >> (8 * i)));
+    };
+    const auto text = [&](const char* t) { out.insert(out.end(), t, t + 4); };
+    const auto data = static_cast<std::uint32_t>(channels * frames * 2);
+    text("RIFF"), put(36 + data, 4), text("WAVE"), text("fmt "), put(16, 4), put(1, 2);
+    put(static_cast<std::uint32_t>(channels), 2), put(1000, 4);
+    put(static_cast<std::uint32_t>(1000 * channels * 2), 4),
+        put(static_cast<std::uint32_t>(channels * 2), 2);
+    put(16, 2), text("data"), put(data, 4);
+    for (int i = 0; i < channels * frames; ++i)
+        put(static_cast<std::uint16_t>(value), 2);
+    return out;
+}
+
+TEST(cue_player, plays_one_or_two_channels_and_refuses_more) {
+    const auto map = map_of(R"({"cues": {
+        "effect.stereo": {"sources": [{"recording": "two.wav"}]},
+        "effect.surround": {"sources": [{"recording": "six.wav"}, {"driver": "any", "effect": 5}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["two.wav"] = wav_of_channels(2, 3, 50);
+    game.held["six.wav"] = wav_of_channels(6, 3, 50);
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    std::vector<std::string> trouble;
+    player.on_trouble([&](std::string_view what) { trouble.emplace_back(what); });
+    player.play("effect.stereo");
+    EXPECT_EQ(pull(mixed, 1, 1000), (std::vector<std::int16_t>{50, 50}));
+    player.play("effect.surround");
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{5, 0}}));
+    ASSERT_EQ(trouble.size(), 1u);
+    EXPECT_NE(trouble[0].find("6 channels"), std::string::npos) << trouble[0];
+}
+
+TEST(cue_player, keeps_decoded_recordings_within_a_budget_but_never_lets_go_of_one_playing) {
+    const auto map = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "title.wav", "loop": true}]},
+        "effect.a": {"sources": [{"recording": "a.wav"}]},
+        "effect.b": {"sources": [{"recording": "b.wav"}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["title.wav"] = wav_of(std::vector<std::int16_t>(100, 1));
+    game.held["a.wav"] = wav_of(std::vector<std::int16_t>(100, 2));
+    game.held["b.wav"] = wav_of(std::vector<std::int16_t>(100, 3));
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_clip_budget(250); // (one clip of 200 bytes)
+    player.play("effect.a");
+    pull(mixed, 100, 1000); // (it has played to its end)
+    player.play("effect.b");
+    EXPECT_EQ(player.clip_bytes(), 200u); // (a, not playing, made way)
+    pull(mixed, 100, 1000);
+    player.play("effect.a");
+    EXPECT_EQ(std::count(game.asked.begin(), game.asked.end(), "a.wav"), 2); // (read again)
+    pull(mixed, 100, 1000);
+    player.play("music.title"); // (it loops: it is playing whenever another is read)
+    player.play("effect.b");
+    EXPECT_EQ(player.clip_bytes(), 400u);
+    EXPECT_EQ(left(pull(mixed, 1, 1000)), std::vector<std::int16_t>{4});
+}
+
+TEST(cue_player, loops_from_the_start_when_the_loop_start_is_past_the_end) {
+    const auto map = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "title.wav", "loop": true, "loop_start_ms": 5000}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["title.wav"] = wav_of({1, 2, 3});
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    std::vector<std::string> trouble;
+    player.on_trouble([&](std::string_view what) { trouble.emplace_back(what); });
+    player.play("music.title");
+    EXPECT_EQ(left(pull(mixed, 7, 1000)), (std::vector<std::int16_t>{1, 2, 3, 1, 2, 3, 1}));
+    ASSERT_EQ(trouble.size(), 1u);
+    EXPECT_NE(trouble[0].find("loop_start_ms"), std::string::npos) << trouble[0];
+}
+
 TEST(cue_player, the_players_switches_keep_recordings_quiet) {
     const auto map = map_of(with_recordings);
     noted driver;

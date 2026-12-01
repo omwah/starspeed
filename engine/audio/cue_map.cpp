@@ -473,6 +473,12 @@ bool cue_player::start(const cue& c, const cue_source& source) {
         how.loop = r->loop;
         how.loop_start = static_cast<std::size_t>(static_cast<std::uint64_t>(r->loop_start_ms) *
                                                   static_cast<std::uint64_t>(clip->rate) / 1000u);
+        if (how.loop && how.loop_start >= clip->frames()) {
+            // (Only the decoded file says how long it is, so this is told of when it first plays.)
+            trouble(c.name + ": \"loop_start_ms\" is past the end of " + r->file +
+                    ", so it loops from its start");
+            how.loop_start = 0;
+        }
         length = r->length_ticks;
     } else {
         const auto& m = std::get<midi_source>(source);
@@ -503,17 +509,65 @@ bool cue_player::start(const cue& c, const cue_source& source) {
     return true;
 }
 
+const cue_player::kept* cue_player::find_kept(std::string_view file) {
+    const auto at = clips_.find(file);
+    if (at == clips_.end())
+        return nullptr;
+    at->second.used = ++uses_;
+    return &at->second;
+}
+
+std::size_t cue_player::clip_bytes() const {
+    std::size_t total = 0;
+    for (const auto& [file, k] : clips_)
+        if (k.clip)
+            total += k.clip->samples.size() * sizeof(std::int16_t);
+    return total;
+}
+
+std::shared_ptr<const sample_clip> cue_player::keep(const std::string& file,
+                                                    std::shared_ptr<const sample_clip> clip) {
+    clips_[file] = {clip, ++uses_};
+    while (clip_bytes() > clip_budget_) {
+        // (A clip the mixer holds is playing: the mixer's copy and ours make two.)
+        auto oldest = clips_.end();
+        for (auto at = clips_.begin(); at != clips_.end(); ++at)
+            if (at->second.clip && at->first != file && at->second.clip.use_count() == 1 &&
+                (oldest == clips_.end() || at->second.used < oldest->second.used))
+                oldest = at;
+        if (oldest == clips_.end())
+            break;
+        clips_.erase(oldest); // (read again if it is asked for again)
+    }
+    return clip;
+}
+
+namespace {
+
+/// A file read for a recording, or why it cannot be.
+core::result<core::byte_vector> read_bounded(const cue_player::file_reader& read,
+                                             const std::string& file, std::size_t most) {
+    if (!read)
+        return core::fail(core::errc::not_found, "there are no files to read it from");
+    auto bytes = read(file);
+    if (bytes && bytes->size() > most)
+        return core::fail(core::errc::invalid, "the file is larger than the game reads");
+    return bytes;
+}
+
+} // namespace
+
 std::shared_ptr<const sample_clip> cue_player::recording(const std::string& file) {
-    if (const auto at = clips_.find(file); at != clips_.end())
-        return at->second;
+    if (const auto* k = find_kept(file))
+        return k->clip;
     std::shared_ptr<const sample_clip> made;
-    if (auto bytes =
-            read_ ? read_(file)
-                  : core::result<core::byte_vector>(core::fail(core::errc::not_found, "no files"));
-        !bytes)
+    if (auto bytes = read_bounded(read_, file, largest_file); !bytes)
         trouble(file + ": " + bytes.error().message);
     else if (auto clip = formats::decode_audio(*bytes); !clip)
         trouble(file + ": " + clip.error().message);
+    else if (clip->channels > 2)
+        trouble(file + ": it has " + std::to_string(clip->channels) +
+                " channels, and the game plays one or two");
     else {
         auto out = std::make_shared<sample_clip>();
         out->rate = clip->rate;
@@ -521,21 +575,17 @@ std::shared_ptr<const sample_clip> cue_player::recording(const std::string& file
         out->samples = std::move(clip->samples);
         made = std::move(out);
     }
-    clips_.emplace(file, made); // (one that cannot be read is not tried again)
-    return made;
+    return keep(file, std::move(made)); // (one that cannot be read is not tried again)
 }
 
 std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file) {
-    if (const auto at = clips_.find(file); at != clips_.end())
-        return at->second;
+    if (const auto* k = find_kept(file))
+        return k->clip;
     if (!soundfont_) {
         soundfont_.emplace();
         if (map_.soundfont().empty())
             trouble("MIDI files cannot play: cues.json names no \"soundfont\"");
-        else if (auto bank = read_ ? read_(map_.soundfont())
-                                   : core::result<core::byte_vector>(
-                                         core::fail(core::errc::not_found, "no files"));
-                 !bank)
+        else if (auto bank = read_bounded(read_, map_.soundfont(), largest_soundfont); !bank)
             trouble(map_.soundfont() + ": " + bank.error().message);
         else
             *soundfont_ = std::move(*bank);
@@ -543,7 +593,7 @@ std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file)
     std::shared_ptr<const sample_clip> made;
     if (soundfont_->empty()) {
         // (told above)
-    } else if (auto bytes = read_(file); !bytes)
+    } else if (auto bytes = read_bounded(read_, file, largest_file); !bytes)
         trouble(file + ": " + bytes.error().message);
     else if (auto song = formats::decode_midi(*bytes); !song)
         trouble(file + ": " + song.error().message);
@@ -551,8 +601,7 @@ std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file)
         trouble(file + ": " + clip.error().message);
     else
         made = std::make_shared<const sample_clip>(std::move(*clip));
-    clips_.emplace(file, made);
-    return made;
+    return keep(file, std::move(made));
 }
 
 void cue_player::stop() {

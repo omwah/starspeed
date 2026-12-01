@@ -143,7 +143,8 @@ bool mixer::mix(voice& v, std::span<std::int16_t> frames, int sample_rate) {
         }
         v.position += step;
     }
-    return true;
+    // (One that has played its last frame lets go of its clip now, not at the next render.)
+    return v.how.loop || (v.position >> 32) < length;
 }
 
 void mixer::render(std::span<std::int16_t> frames, int sample_rate) {
