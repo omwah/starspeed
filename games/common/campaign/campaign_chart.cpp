@@ -4,9 +4,7 @@
 
 namespace starspeed::games::common {
 
-namespace {
-constexpr int no_meeting = -1; // (nobody is met on the way)
-} // namespace
+namespace {} // namespace
 
 namespace {
 constexpr int trap_harm = 10;           // what a tampered drive does to the ship

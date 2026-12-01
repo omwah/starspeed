@@ -210,7 +210,7 @@ public:
                     return points::travel_roll_encounter_result{met.species, met.level, forced};
                 },
                 [this](const points::travel_roll_encounter_result& r) -> std::string {
-                    if (r.species != -1 && !known(r.species))
+                    if (r.species != common::no_meeting && !known(r.species))
                         return "species is neither -1 nor one of the game's aliens";
                     if (r.forced != 0 && !known(r.forced))
                         return "forced is neither 0 nor one of the game's aliens";

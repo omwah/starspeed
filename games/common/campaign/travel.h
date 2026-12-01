@@ -28,10 +28,13 @@ struct encounter_site {
     int species = 0;
 };
 
-/// What the ship meets at the end of a leg: a species (-1 for nothing) and the kind of fight it would
-/// be (2 near a species' base, 3 in deep space).
+/// The species of an encounter in which nobody is met.
+inline constexpr int no_meeting = -1;
+
+/// What the ship meets at the end of a leg: a species (`no_meeting` for nothing) and the kind of
+/// fight it would be (2 near a species' base, 3 in deep space).
 struct encounter {
-    int species = -1;
+    int species = no_meeting;
     int level = 3;
 };
 
