@@ -190,10 +190,10 @@ ships' models for the ship viewer where the game's data has none.
 ## Example
 
 Each example has a README in its directory that says how to try it. `busy-space` is for Lightspeed and is left out
-of a game of Hyperspeed; the others run with either game. `play-stats` is a
-[mod written in Lua](#mods-written-in-lua). From the top of
+of a game of Hyperspeed; the others run with either game. `play-stats` and `encounter-journal` are
+[mods written in Lua](#mods-written-in-lua). From the top of
 the source tree, `build/linux-debug/app/starspeed --data /path/to/your/Lightspeed --mods mods/examples` loads all
-three.
+of them.
 
 `mods/examples/engine-start-sound` changes one effect, for the AdLib sound and the MT-32: the ship's engines start
 with the instrument of a flown craft's. `tests/assets/shipped_data_test.cpp` loads it and checks the change.
@@ -279,7 +279,8 @@ argument names a page the key opens (see below); otherwise a mod cannot yet read
 Pages, and the menu lines and keys that open them, are not settled yet: they may change.
 
 A mod can show pages of its own in the cockpit's dark view. `page(name, fn)` registers one, under the name
-`mod.<id>.<name>`. `fn(arg)` runs each time the page is shown and returns a table that says what is on it:
+`mod.<id>.<name>`. `fn(arg)` runs each time the page is shown (coming back to it from a page it
+opened included) and returns a table that says what is on it:
 
 ```lua
 local ss = starspeed
@@ -372,7 +373,8 @@ the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that
 `talk_said`. The new fields of `talk_opened`, and `talk_said` and `talk_chose`, may still change. Their words are the
 game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
 
-`mods/examples/play-stats` uses several of these to keep statistics of a game, for either game.
+`mods/examples/play-stats` uses several of these to keep statistics of a game, and `mods/examples/encounter-journal`
+keeps the conversations of a game to be read back on pages of its own, each for either game.
 
 ## Saved games
 

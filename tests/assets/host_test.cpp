@@ -1,5 +1,6 @@
 // The host: one stream of random numbers for it and the game it keeps.
 #include "audio/opl_synth.h"
+#include "ext/mod_manifest.h"
 #include "game_data.h"
 #include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
@@ -14,6 +15,7 @@
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/session.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
@@ -707,5 +709,147 @@ TEST(game_host, runs_a_mod_written_in_lua) {
     ASSERT_TRUE(campaign->save_to(file));
     EXPECT_FALSE(read().contains("mod_state"));
     std::filesystem::remove_all(root);
+}
+
+// The journal example, run as the program runs it: conversations are read back on its pages, from
+// its key and the Pause menu, and the saved game keeps them.
+void keeps_a_journal(const char* marker) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves =
+        std::filesystem::temp_directory_path() / (std::string("starspeed_journal_") + marker);
+    std::filesystem::remove_all(saves);
+    std::filesystem::create_directories(saves);
+    const auto mod_dir =
+        std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods/examples/encounter-journal";
+    std::ifstream toml(mod_dir / "mod.toml", std::ios::binary);
+    const auto manifest =
+        ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
+    ASSERT_TRUE(manifest) << manifest.error().message;
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    ASSERT_EQ((*host)->detected().build->game == import::game_id::hyperspeed,
+              std::string(marker) == "HYPER.EXE");
+    ext::player_mods mine;
+    mine.mods.push_back({*manifest, mod_dir});
+    const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto made = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(made) << made.error().message;
+    auto* const campaign = (*host)->keep(std::move(*made));
+    campaign->use_services((*host)->services());
+    campaign->use_events((*host)->events());
+    campaign->use_game_data((*host)->data());
+    campaign->set_player_mods((*host)->player_mod_records());
+    campaign->set_mod_states((*host)->mod_states());
+    campaign->set_actions((*host)->actions());
+
+    games::session session(campaign->font(), (*host)->actions()->defaults());
+    session.set_page_keys(
+        [campaign](const input::input_state& in) { return campaign->page_for_keys(in); });
+    const auto run = [&](int ticks) {
+        for (int i = 0; i < ticks; ++i) {
+            session.tick();
+            session.draw();
+        }
+    };
+    const auto tap = [&](const char* key) {
+        session.tap(key);
+        run(2);
+    };
+    auto chart = campaign->start_new_game(1);
+    ASSERT_NE(chart, nullptr);
+    session.screens().push(std::move(chart));
+    run(2);
+    const auto on_chart = session.screens().size();
+    auto talk = campaign->meet(5, 1);
+    ASSERT_NE(talk, nullptr);
+    session.screens().push(std::move(talk));
+    run(40);
+    tap("key:return"); // the first choice
+    run(40);
+    while (session.screens().size() > on_chart)
+        session.screens().pop();
+    run(2);
+
+    const auto page = [&] {
+        return dynamic_cast<games::screens::mod_page_screen*>(session.screens().top());
+    };
+    const auto words = [&] {
+        std::string out;
+        if (const auto* shown = page())
+            for (const auto& row : shown->laid_out())
+                for (const auto& piece : row.pieces)
+                    out += piece.words.text + "\n";
+        return out;
+    };
+    tap("key:l");
+    ASSERT_NE(page(), nullptr) << session.screens().top()->name();
+    EXPECT_EQ(page()->name(), "mod.encounter-journal.visits");
+    const std::string first = words();
+    EXPECT_NE(first.find("Species: all"), std::string::npos) << first;
+    EXPECT_NE(first.find("HOME BASE"), std::string::npos) << first;
+    tap("key:down");
+    tap("key:down");
+    tap("key:return");
+    ASSERT_NE(page(), nullptr);
+    EXPECT_EQ(page()->name(), "mod.encounter-journal.visit");
+    const std::string visit = words();
+    EXPECT_NE(visit.find("> "), std::string::npos) << "the choice taken is marked: " << visit;
+    EXPECT_NE(visit.find("(broken off)"), std::string::npos) << visit;
+    EXPECT_GT(visit.size(), 80u) << visit;
+    tap("key:escape");
+    tap("key:escape");
+    EXPECT_EQ(session.screens().size(), on_chart);
+
+    // The Pause menu has a line for it too.
+    {
+        games::common::campaign_view_adapter seen(*campaign);
+        auto lines = ext::service_ref<games::hooks::menu_lines>((*host)->services())
+                         ->below(seen, "pause_menu");
+        ASSERT_EQ(lines.size(), 1u);
+        EXPECT_EQ(lines[0].item.label, "Journal");
+        auto opened = lines[0].choose();
+        ASSERT_TRUE(opened.next);
+        EXPECT_EQ(opened.next->name(), "mod.encounter-journal.visits");
+    }
+
+    // It goes with the saved game, as it was then.
+    // (Another game takes the old one's screens with it, as in the program.)
+    const auto show_only = [&](std::unique_ptr<games::ui::screen> screen) {
+        while (!session.screens().empty())
+            session.screens().pop();
+        session.screens().push(std::move(screen));
+        run(2);
+    };
+    ASSERT_TRUE(campaign->save_to(saves / "talked.json"));
+    show_only(campaign->start_new_game(1));
+    tap("key:l");
+    EXPECT_NE(words().find("Nothing yet."), std::string::npos) << words();
+    tap("key:escape");
+    ASSERT_TRUE(campaign->load_from(saves / "talked.json"));
+    show_only(campaign->make_chart());
+    tap("key:l");
+    EXPECT_EQ(words(), first);
+    tap("key:escape");
+    // A saved game in the original's format has no room for it.
+    ASSERT_TRUE(campaign->export_original_save(saves / "ORIG.SAV"));
+    ASSERT_TRUE(campaign->load_from(saves / "ORIG.SAV"));
+    show_only(campaign->make_chart());
+    tap("key:l");
+    EXPECT_NE(words().find("Nothing yet."), std::string::npos) << words();
+    std::filesystem::remove_all(saves);
+}
+
+TEST(game_host, keeps_a_journal_of_the_first_games_talks) {
+    keeps_a_journal("lightspd.exe");
+}
+TEST(game_host, keeps_a_journal_of_the_second_games_talks) {
+    keeps_a_journal("HYPER.EXE");
 }
 #endif

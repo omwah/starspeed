@@ -7,6 +7,7 @@
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_mod_loader.h"
 
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -786,7 +787,7 @@ TEST_F(lua_travel, keeps_base_for_the_call_it_was_given_to) {
 /// A game that only puts pages up: what each was given to show is kept.
 class paging_view final : public hooks::campaign_view {
 public:
-    explicit paging_view(std::vector<screens::page_source>& pages) : pages_(pages) {}
+    explicit paging_view(std::deque<screens::page_source>& pages) : pages_(pages) {}
     std::function<std::unique_ptr<games_ui::screen>(screens::page_source)> page_maker() override {
         return [pages = &pages_](screens::page_source source) -> std::unique_ptr<games_ui::screen> {
             pages->push_back(std::move(source));
@@ -818,7 +819,7 @@ private:
         games_ui::screen_action update(games_ui::screen_context&) override { return {}; }
         void draw(games_ui::screen_context&) override {}
     };
-    std::vector<screens::page_source>& pages_;
+    std::deque<screens::page_source>& pages_;
     entt::registry world_;
     hooks::variable_map vars_;
     starspeed::games::combat::ship_systems ship_;
@@ -864,7 +865,7 @@ protected:
         });
     }
 
-    std::vector<screens::page_source> pages_;
+    std::deque<screens::page_source> pages_;
     paging_view view_{pages_};
 };
 
@@ -1045,6 +1046,94 @@ TEST_F(lua_page, is_registered_by_the_main_chunk_and_every_page_opened_must_be_t
         EXPECT_FALSE(load_one(source));
         modules_ = {};
     }
+}
+
+TEST_F(lua_page, the_encounter_journal_example_keeps_talks_and_shows_them) {
+    fs::create_directories(root_);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples/encounter-journal",
+             root_ / "encounter-journal", fs::copy_options::recursive);
+    std::ifstream toml(root_ / "encounter-journal" / "mod.toml", std::ios::binary);
+    const auto manifest =
+        ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
+    ASSERT_TRUE(manifest) << manifest.error().message;
+    EXPECT_TRUE(manifest->experimental);
+    const auto loaded = load({{*manifest, root_ / "encounter-journal"}});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    loader_->new_game();
+    EXPECT_TRUE(
+        starspeed::games::ui::binding_conflicts(actions_.defaults(), actions_.table()).empty());
+
+    const auto rows = [](screens::page_source& page) {
+        std::vector<std::string> out;
+        const auto content = page.show();
+        if (content)
+            for (const auto& line : content->lines)
+                out.push_back(line.text);
+        return out;
+    };
+    const auto open = [&](std::int64_t time, int system, const char* where, int species,
+                          const char* who) {
+        publish(hooks::talk_opened{hooks::species_number{static_cast<std::uint8_t>(species)}, 1,
+                                   hooks::system_index{static_cast<std::uint16_t>(system)},
+                                   "talk-" + std::string(who), time, who, where});
+    };
+    const auto say = [&](const char* who, int node, const char* text) {
+        publish(hooks::talk_said{{}, "talk-" + std::string(who), "greeting", node, text, {}});
+    };
+    const auto choose = [&](const char* who, int id, const char* text) {
+        publish(hooks::talk_chose{{}, "talk-" + std::string(who), "greeting", 0, id, text});
+    };
+    // A talk to its end, at a time of one year, two months and three days.
+    open((360 + 60 + 3) * 4, 7, "Quiet Harbour", 5, "Wanderers");
+    say("Wanderers", 1, "Well met, with 3 moons.");
+    choose("Wanderers", 4, "We come in peace");
+    choose("Wanderers", -1, "");
+    say("Wanderers", 2, "Go on then.");
+    publish(hooks::talk_closed{hooks::species_number{5}});
+    const auto before_second = loader_->collect();
+    // One broken off by the next, which says other words at the same node.
+    open(0, 8, "Far Reach", 5, "Wanderers");
+    say("Wanderers", 1, "Well met, with 9 moons.");
+    open(0, 8, "Far Reach", 6, "Others");
+    say("Others", 1, "Caf\xe9?");
+    publish(hooks::talk_closed{hooks::species_number{6}});
+
+    auto& visits = opened();
+    EXPECT_EQ(visits.name, "mod.encounter-journal.visits");
+    EXPECT_EQ(rows(visits),
+              (std::vector<std::string>{"Species: all", "System: all", "0d, 1: Far Reach, Others",
+                                        "0d, 1: Far Reach, Wanderers",
+                                        "1y 2m 3d, 1: Quiet Harbour, Wanderers"}));
+    const auto read = [&](std::size_t line) {
+        EXPECT_EQ(visits.choose(line).then, screens::page_answer::what::open);
+        return rows(pages_.back());
+    };
+    EXPECT_EQ(read(4), (std::vector<std::string>{"1y 2m 3d, cluster 1, Quiet Harbour",
+                                                 "Well met, with 3 moons.", "> We come in peace",
+                                                 "Go on then."}));
+    EXPECT_EQ(read(3), (std::vector<std::string>{"0d, cluster 1, Far Reach",
+                                                 "Well met, with 9 moons.", "(broken off)"}));
+    // (Bytes beyond plain ASCII are kept as marks, so that the game can be saved.)
+    EXPECT_EQ(read(2), (std::vector<std::string>{"0d, cluster 1, Far Reach", "Caf??"}));
+    // One species only, chosen from the species met.
+    EXPECT_EQ(visits.choose(0).then, screens::page_answer::what::open);
+    auto pick = pages_.back();
+    EXPECT_EQ(rows(pick), (std::vector<std::string>{"All", "Others", "Wanderers"}));
+    EXPECT_EQ(pick.choose(2).then, screens::page_answer::what::close);
+    EXPECT_EQ(rows(visits), (std::vector<std::string>{"Species: Wanderers", "System: all",
+                                                      "0d, 1: Far Reach, Wanderers",
+                                                      "1y 2m 3d, 1: Quiet Harbour, Wanderers"}));
+    // An earlier saved game has the journal as it was then, and a loaded game shows everything.
+    loader_->restore(before_second);
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(rows(visits), (std::vector<std::string>{"Species: all", "System: all",
+                                                      "1y 2m 3d, 1: Quiet Harbour, Wanderers"}));
+    loader_->new_game();
+    publish(hooks::game_started{1});
+    EXPECT_EQ(rows(visits),
+              (std::vector<std::string>{"Species: all", "System: all", "Nothing yet."}));
+    EXPECT_TRUE(vars_.empty());
+    EXPECT_EQ(stream_.state(), 5u);
 }
 
 } // namespace

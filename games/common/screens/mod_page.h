@@ -51,8 +51,8 @@ struct page_answer {
 struct page_source {
     /// The screen's name: a mod's page is `mod.<id>.<page>`.
     std::string name;
-    /// What to show now (nothing: the page closes). Asked as the page opens, and again after a
-    /// choice that stays.
+    /// What to show now (nothing: the page closes). Asked as the page opens, again after a choice
+    /// that stays, and as a page it opened is left.
     std::function<std::optional<page_content>()> show;
     /// Line `index` of a list has been chosen.
     std::function<page_answer(std::size_t index)> choose;
@@ -104,6 +104,7 @@ private:
     std::optional<row> heading_; ///< a table's column titles, which do not scroll
     std::size_t first_ = 0, selected_ = 0;
     bool shown_ = false;
+    bool covered_ = false; ///< a page opened from this one is over it
 };
 
 } // namespace starspeed::games::screens

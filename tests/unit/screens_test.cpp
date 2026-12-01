@@ -953,6 +953,7 @@ TEST(mod_page, takes_the_line_chosen_of_a_list_and_is_made_anew) {
     EXPECT_EQ(shown.s.screens().top()->name(), "plain");
     shown.s.tap("key:return"), shown.s.tick();
     ASSERT_TRUE(shown.up());
+    EXPECT_EQ(shows, 3) << "made anew as the page over it is left";
     // The view follows the line chosen.
     shown.s.tap("key:pagedown"), shown.s.tick();
     EXPECT_EQ(shown.page->selected(), 11u);

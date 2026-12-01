@@ -1,6 +1,7 @@
 #include "games/common/screens/mod_page.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace starspeed::games::screens {
 
@@ -140,7 +141,8 @@ void mod_page_screen::follow_selection() {
 
 screen_action mod_page_screen::update(screen_context& ctx) {
     panel_->tick();
-    if (!shown_) {
+    // (What a page opened from this one did may show here.)
+    if (!shown_ || std::exchange(covered_, false)) {
         shown_ = true;
         return refresh(ctx.renderer) ? screen_action::none() : screen_action::pop();
     }
@@ -188,6 +190,7 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     case page_answer::what::close:
         return screen_action::pop();
     case page_answer::what::open:
+        covered_ = answer.next != nullptr;
         return screen_action::push(std::move(answer.next));
     case page_answer::what::stay:
         break;

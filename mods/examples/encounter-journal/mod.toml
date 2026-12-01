@@ -1,0 +1,6 @@
+id = "encounter-journal"
+name = "Encounter journal"
+version = "1.0.0"
+kind = "lua"
+api = 1
+experimental = true

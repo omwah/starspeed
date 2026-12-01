@@ -2,7 +2,8 @@
 /// A Lua mod's pages (not settled yet): `ss.page`, the menu lines and keys that open them, and what
 /// a page's function returns.
 ///
-/// A page's function is given the value the page was opened with (or nil) and returns a table:
+/// A page's function is given the value the page was opened with (or nil), each time the page is
+/// shown, and returns a table:
 ///
 /// - `title`, a string, and `kind`: `"text"` (the default), `"list"`, `"table"` or `"free"`;
 /// - `"text"`: `lines`, each a string or words `{text=, bold=, colour=}`;

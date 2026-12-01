@@ -13,7 +13,7 @@ The program looks for mods in a directory named `mods` in the directory you star
 the program, and the settings file cannot name another directory: only `--mods DIR` can. Each subdirectory there that
 holds a `mod.toml` is a mod.
 
-From the top of the source tree, you can load all three examples at once:
+From the top of the source tree, you can load all the examples at once:
 
     build/linux-debug/app/starspeed --data /path/to/your/Hyperspeed --mods mods/examples
 
