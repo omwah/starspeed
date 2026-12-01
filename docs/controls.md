@@ -23,7 +23,8 @@ Codes are:
 
 - `key:<name>`: the key's name in lower case, with spaces and hyphens written as `_` (`key:return`, `key:left_shift`,
   `key:keypad_8`; the minus key is `key:_`);
-- `mouse:left` and `mouse:right`;
+- `mouse:left` and `mouse:right`, and `mouse:wheel_up` and `mouse:wheel_down` (a notch of the wheel each way:
+  pressed and let go at once, and no action is bound to them by default);
 - `pad:<button>` for a gamepad: `south`, `east`, `west` and `north` (the four face buttons, by where they are),
   `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_shoulder`, `right_shoulder`, `left_stick`, `right_stick`,
   `back`, `start` and `guide`.

@@ -4,6 +4,7 @@
 
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::platform {
 
@@ -15,5 +16,11 @@ input::input_code make_code(std::string_view device, std::string_view name);
 /// The name of a gamepad's button `n`, counted as SDL counts them ("south", "left_shoulder", "dpad_up"): what
 /// follows "pad:" in a binding. The face buttons are named by where they are. Empty for a button without a name.
 std::string_view pad_button_name(int n);
+
+/// Turns the mouse's wheel by `steps` notches (positive: away from the player, up a page) into
+/// `mouse:wheel_up` or `mouse:wheel_down` going down and up again for each whole notch, so that
+/// each is seen as pressed for a tick. `rest` keeps a part of a notch (a smooth wheel or a touchpad
+/// gives parts) until more turning the same way makes it whole; turning the other way forgets it.
+void wheel_events(float& rest, float steps, std::vector<input::input_event>& out);
 
 } // namespace starspeed::platform

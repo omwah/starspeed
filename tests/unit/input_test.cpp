@@ -95,6 +95,25 @@ TEST(input_state, a_modifier_by_itself_is_no_key_press) {
     EXPECT_FALSE(in.code_down("key:q"));
 }
 
+/// A notch of the mouse's wheel goes down and up at once: it is seen as pressed for the tick, but
+/// it is no key press, as the mouse's buttons are not.
+TEST(input_state, a_wheel_notch_is_pressed_for_a_tick_and_is_no_key_press) {
+    bindings b;
+    b.set("scroll", {"mouse:wheel_down"});
+    input_state in(b);
+    in.handle(key("mouse:wheel_down", true));
+    in.handle(key("mouse:wheel_down", false));
+    EXPECT_TRUE(in.code_pressed("mouse:wheel_down"));
+    EXPECT_TRUE(in.pressed("scroll"));
+    EXPECT_FALSE(in.code_down("mouse:wheel_down"));
+    EXPECT_FALSE(in.any_pressed());
+    in.end_tick();
+    EXPECT_FALSE(in.code_pressed("mouse:wheel_down"));
+    in.handle(key("mouse:wheel_up", true));
+    in.handle(key("mouse:wheel_up", false));
+    EXPECT_FALSE(in.any_pressed());
+}
+
 TEST(input_state, one_code_may_drive_several_actions) {
     bindings b;
     b.set("select", {"key:return"});

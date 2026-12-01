@@ -32,6 +32,39 @@ TEST(pad_button_name, every_gamepad_button_bound_by_default_is_one_the_platform_
     EXPECT_GT(bound, 8);
 }
 
+TEST(wheel_events, makes_a_press_and_a_release_for_each_whole_notch_and_keeps_the_rest) {
+    using input::input_event;
+    std::vector<input_event> out;
+    float rest = 0;
+    platform::wheel_events(rest, 2.5f, out);
+    ASSERT_EQ(out.size(), 4u);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        EXPECT_EQ(out[i].type, input_event::kind::button);
+        EXPECT_EQ(out[i].code, "mouse:wheel_up");
+        EXPECT_EQ(out[i].pressed, i % 2 == 0);
+    }
+    out.clear();
+    platform::wheel_events(rest, 0.25f, out);
+    EXPECT_TRUE(out.empty()) << "three quarters of a notch so far";
+    platform::wheel_events(rest, 0.25f, out);
+    ASSERT_EQ(out.size(), 2u);
+    EXPECT_EQ(out[0].code, "mouse:wheel_up");
+    out.clear();
+    platform::wheel_events(rest, -1.0f, out);
+    ASSERT_EQ(out.size(), 2u);
+    EXPECT_EQ(out[0].code, "mouse:wheel_down");
+    EXPECT_TRUE(out[0].pressed);
+    EXPECT_FALSE(out[1].pressed);
+    out.clear();
+    // A part of a notch one way is forgotten when the wheel turns the other.
+    platform::wheel_events(rest, 0.75f, out);
+    platform::wheel_events(rest, -0.5f, out);
+    EXPECT_TRUE(out.empty());
+    platform::wheel_events(rest, -0.5f, out);
+    ASSERT_EQ(out.size(), 2u);
+    EXPECT_EQ(out[0].code, "mouse:wheel_down");
+}
+
 TEST(to_rgba, expands_indexed_with_own_palette) {
     content::image i;
     i.width = 2;

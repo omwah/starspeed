@@ -36,6 +36,7 @@ struct sdl_platform::impl {
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
     int logical_w = 0, logical_h = 0;   ///< the game's own size
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
+    float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
 };
 
 namespace {
@@ -175,6 +176,11 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
                            e.type == SDL_EVENT_MOUSE_BUTTON_DOWN, 0, 0});
             break;
         }
+        case SDL_EVENT_MOUSE_WHEEL:
+            // Each notch is its code pressed and let go at once.
+            wheel_events(i.wheel_rest,
+                         e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y, out);
+            break;
         case SDL_EVENT_MOUSE_MOTION: {
             if (i.captured) {
                 // Held by the window: only the motion counts, in pixels of the picture.
