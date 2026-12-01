@@ -1,0 +1,15 @@
+#pragma once
+// What a game is made of, asked for by what it is. The program's screens and rules ask here, and
+// need not know which files an answer was read from.
+
+#include "games/common/supply/cockpit_content.h"
+
+namespace starspeed::games::supply {
+
+class content_source {
+public:
+    virtual ~content_source() = default;
+    virtual const cockpit_content& cockpit() const = 0;
+};
+
+} // namespace starspeed::games::supply

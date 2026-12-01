@@ -33,6 +33,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/screens/status_screen.h"
 #include "games/common/screens/trade_page.h"
+#include "games/common/supply/content_source.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
 #include "import/detect.h"
@@ -123,6 +124,8 @@ public:
 
     /// What was read from the program file, for a game's own screens to take theirs from.
     const content::game_content& program_content() const { return *program_content_; }
+    /// What the game is made of.
+    const supply::content_source& content_of_game() const { return *content_; }
     /// The names of the screens `make_named` knows, and the screen of one of them (see
     /// `hooks::screen_catalog`).
     static std::vector<std::string> screen_names();
@@ -621,6 +624,7 @@ private:
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::string ending_picture_name_;
     std::shared_ptr<const content::game_content> program_content_;
+    std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
     std::optional<std::vector<trade::price_row>> first_prices_; ///< the prices as the program has them

@@ -7,6 +7,7 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
+#include "games/common/supply/original_content.h"
 #include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
@@ -40,6 +41,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->program_content_ = std::make_shared<const content::game_content>(std::move(*read));
     const content::game_content* const content = g->program_content_.get();
     g->strings_ = content->strings;
+    g->content_ = supply::make_original_content(*content);
 
     // Trade: each species' price row, and the ship's starting cargo from the program's initial grid.
     if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
@@ -573,12 +575,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
             g.to = {word(6), word(8), word(10)};
             g.first = word(12), g.last = word(14);
         }
-    if (const auto* name = blob("cockpit.picture"); name && !name->empty())
-        for (const auto c : (*name)[0]) {
-            if (c == 0)
-                break;
-            cockpit_name_.push_back(static_cast<char>(c));
-        }
+    const auto& cockpit = content_->cockpit();
+    cockpit_name_ = cockpit.picture;
     if (const auto* list = blob("viewer.ships"); list && !list->empty()) {
         // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say where each
         // species' list starts (counted from where the lowest is), then the angle.
@@ -600,72 +598,20 @@ void campaign::load_ship_assets(const content::game_content& content) {
             viewer_pitch_ = word(bytes.size() - 2);
         }
     }
-    if (const auto* stars = blob("cockpit.star_tables"); stars && !stars->empty()) {
-        const auto& bytes = (*stars)[0];
-        const auto word = [&](std::size_t at) {
-            return at + 1 < bytes.size() ? static_cast<std::int16_t>(bytes[at] | bytes[at + 1] << 8)
-                                         : std::int16_t{0};
-        };
-        for (std::size_t i = 0; i < star_tables_.colours.size(); ++i)
-            star_tables_.colours[i] = word(2 * i);
-        for (std::size_t i = 0; i < star_tables_.speeds.size(); ++i)
-            star_tables_.speeds[i] = word(8 + 2 * i);
-        star_tables_.vga_ramp = true; // (the game runs in VGA)
-    }
-    if (const auto* lights = blob("cockpit.lights"); lights && !lights->empty()) {
-        const auto& bytes = (*lights)[0];
-        for (std::size_t at = 0; at + 8 <= bytes.size(); at += 8)
-            lights_.push_back({bytes[at] | bytes[at + 1] << 8, bytes[at + 2] | bytes[at + 3] << 8,
-                               bytes[at + 4], bytes[at + 5]});
-    }
-    if (const auto* bars = blob("cockpit.gauge_bars"); bars && !bars->empty()) {
-        const auto& bytes = (*bars)[0];
-        for (std::size_t i = 0; i < gauge_bars_.size() && i < bytes.size(); ++i)
-            gauge_bars_[i] = bytes[i];
-    }
-    if (const auto* names = blob("cockpit.system_names"); names && !names->empty()) {
-        const auto parts = split_strings((*names)[0]);
-        for (std::size_t i = 0; i < system_names_.size() && i < parts.size(); ++i)
-            system_names_[i] = parts[i];
-    }
-    if (const auto* glow = blob("cockpit.glow_shades"); glow && !glow->empty()) {
-        const auto& bytes = (*glow)[0];
-        for (std::size_t i = 0; i < glow_shades_.size() && 2 * i + 1 < bytes.size(); ++i)
-            glow_shades_[i] = bytes[2 * i] | bytes[2 * i + 1] << 8;
-    }
-    if (const auto* blink = blob("cockpit.blink_tables"); blink && !blink->empty()) {
-        const auto& bytes = (*blink)[0];
-        auto colour = [&](std::size_t at) {
-            return at + 3 <= bytes.size()
-                       ? flight::palette_blink::colour{bytes[at], bytes[at + 1], bytes[at + 2]}
-                       : flight::palette_blink::colour{};
-        };
-        for (std::size_t i = 0; i < blink_tables_.pulse.size(); ++i)
-            blink_tables_.pulse[i] = colour(3 * i);
-        for (std::size_t i = 0; i < blink_tables_.amber.size(); ++i)
-            blink_tables_.amber[i] = colour(12 + 3 * i);
-        for (std::size_t i = 0; i < blink_tables_.blue.size(); ++i)
-            blink_tables_.blue[i] = colour(60 + 3 * i);
-    }
-    if (const auto* radar = blob("cockpit.radar_tables"); radar && !radar->empty()) {
-        const auto& bytes = (*radar)[0];
-        const auto word = [&](std::size_t at) {
-            return at + 1 < bytes.size() ? static_cast<std::int16_t>(bytes[at] | bytes[at + 1] << 8)
-                                         : std::int16_t{0};
-        };
-        for (std::size_t i = 0; i < radar_tables_.box_width.size(); ++i)
-            radar_tables_.box_width[i] = word(2 * i);
-        for (std::size_t i = 0; i < radar_tables_.box_height.size(); ++i)
-            radar_tables_.box_height[i] = word(0x0E + 2 * i);
-        for (std::size_t i = 0; i < radar_tables_.range.size(); ++i)
-            radar_tables_.range[i] = word(0x1C + 2 * i);
-    }
-    if (const auto* name = blob("cockpit.bracket_picture"); name && !name->empty())
-        for (const auto c : (*name)[0]) {
-            if (c == 0)
-                break;
-            bracket_picture_name_.push_back(static_cast<char>(c));
-        }
+    if (cockpit.stars)
+        star_tables_ = *cockpit.stars;
+    lights_ = cockpit.lights;
+    for (std::size_t i = 0; i < gauge_bars_.size() && i < cockpit.gauge_bars.size(); ++i)
+        gauge_bars_[i] = static_cast<std::uint8_t>(cockpit.gauge_bars[i]);
+    for (std::size_t i = 0; i < system_names_.size() && i < cockpit.system_names.size(); ++i)
+        system_names_[i] = cockpit.system_names[i];
+    for (std::size_t i = 0; i < glow_shades_.size() && i < cockpit.glow_shades.size(); ++i)
+        glow_shades_[i] = cockpit.glow_shades[i];
+    if (cockpit.blink)
+        blink_tables_ = *cockpit.blink;
+    if (cockpit.radar)
+        radar_tables_ = *cockpit.radar;
+    bracket_picture_name_ = cockpit.bracket_picture;
     for (auto [id, into] : {std::pair{"refit.text", &refit_text_}, std::pair{"refit.doors_picture", &doors_picture_name_}})
         if (const auto* text = blob(id); text && !text->empty())
             for (const auto c : (*text)[0]) {

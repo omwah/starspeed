@@ -15,6 +15,7 @@
 #include "games/common/screens/credits_screen.h"
 #include "games/common/screens/screens.h"
 #include "games/common/screens/slide_screen.h"
+#include "games/common/supply/original_content.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/hyperspeed/briefing_screen.h"
 #include "import/detect.h"
@@ -137,46 +138,18 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         const auto it = content->blobs.find(id);
         return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
     };
-    if (const auto* name = blob("cockpit.picture"))
-        for (const auto c : *name) {
-            if (c == 0)
-                break;
-            g->cockpit_name_.push_back(static_cast<char>(c));
-        }
-    if (const auto* stars = blob("cockpit.star_tables")) {
-        const auto word = [&](std::size_t at) {
-            return at + 1 < stars->size()
-                       ? static_cast<std::int16_t>((*stars)[at] | (*stars)[at + 1] << 8)
-                       : std::int16_t{0};
-        };
-        for (std::size_t i = 0; i < g->star_tables_.colours.size(); ++i)
-            g->star_tables_.colours[i] = word(2 * i);
-        for (std::size_t i = 0; i < g->star_tables_.speeds.size(); ++i)
-            g->star_tables_.speeds[i] = word(8 + 2 * i);
-        g->star_tables_.vga_ramp = true;
-    }
-    if (const auto* lights = blob("cockpit.lights"))
-        for (std::size_t at = 0; at + 8 <= lights->size(); at += 8)
-            g->lights_.push_back({(*lights)[at] | (*lights)[at + 1] << 8,
-                                  (*lights)[at + 2] | (*lights)[at + 3] << 8, (*lights)[at + 4],
-                                  (*lights)[at + 5]});
-    if (const auto* glow = blob("cockpit.glow_shades"))
-        for (std::size_t i = 0; i < g->glow_shades_.size() && 2 * i + 1 < glow->size(); ++i)
-            g->glow_shades_[i] = (*glow)[2 * i] | (*glow)[2 * i + 1] << 8;
-    if (const auto* blink = blob("cockpit.blink_tables")) {
-        const auto colour = [&](std::size_t at) {
-            return at + 3 <= blink->size()
-                       ? flight::palette_blink::colour{(*blink)[at], (*blink)[at + 1],
-                                                       (*blink)[at + 2]}
-                       : flight::palette_blink::colour{};
-        };
-        for (std::size_t i = 0; i < g->blink_tables_.pulse.size(); ++i)
-            g->blink_tables_.pulse[i] = colour(3 * i);
-        for (std::size_t i = 0; i < g->blink_tables_.amber.size(); ++i)
-            g->blink_tables_.amber[i] = colour(12 + 3 * i);
-        for (std::size_t i = 0; i < g->blink_tables_.blue.size(); ++i)
-            g->blink_tables_.blue[i] = colour(60 + 3 * i);
-    }
+    std::unique_ptr<const supply::content_source> own_source;
+    if (!campaign)
+        own_source = supply::make_original_content(*content);
+    const auto& cockpit = (campaign ? campaign->content_of_game() : *own_source).cockpit();
+    g->cockpit_name_ = cockpit.picture;
+    if (cockpit.stars)
+        g->star_tables_ = *cockpit.stars;
+    g->lights_ = cockpit.lights;
+    for (std::size_t i = 0; i < g->glow_shades_.size() && i < cockpit.glow_shades.size(); ++i)
+        g->glow_shades_[i] = cockpit.glow_shades[i];
+    if (cockpit.blink)
+        g->blink_tables_ = *cockpit.blink;
     if (const auto* fitting = blob("ship.new_fitting"))
         if (const auto* picks = blob("ship.damage_picks"))
             g->new_ship_ = combat::ship_systems(*fitting, *picks);
