@@ -118,6 +118,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     sources.game_module = detected_.build->module_id;
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
     loader_.register_kind(lua);
+    mod_states_ = lua;
 #endif
     ext::context context(services_, events_);
     std::vector<ext::mod_manifest> manifests;

@@ -21,6 +21,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
+#include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/screens/chart_screen.h"
@@ -286,6 +287,10 @@ public:
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
     /// The player's mods that are loaded: a saved game lists them, and loading one that lists others says so.
     void set_player_mods(std::vector<save::mod_record> mods) { player_mods_ = std::move(mods); }
+    /// What the loaded mods keep with a game, saved and loaded with it.
+    void set_mod_states(std::shared_ptr<hooks::mod_states> states) {
+        mod_states_ = std::move(states);
+    }
     /// The world's named integers, for a mod to read and write (null: no game is being played).
     std::map<std::string, std::int64_t>* mod_variables();
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
@@ -469,6 +474,12 @@ private:
     controls::flight_controls_factory flight_controls_;
     const controls::flight_layer_catalog* flight_layers_ = &controls::flight_layer_catalog::shipped();
     std::vector<save::mod_record> player_mods_;
+    std::shared_ptr<hooks::mod_states> mod_states_;
+    /// What the saved game being played holds for mods that are not loaded, to be saved with it
+    /// again.
+    nlohmann::json absent_mod_states_ = nlohmann::json::object();
+    /// The `mod_state` of the game as it is now.
+    nlohmann::json mod_state_now();
     std::shared_ptr<preferences> preferences_;
     int controls_serial_ = 0; ///< changes with the choice of control layer
     std::shared_ptr<controls::flight_tuning> flight_tuning_ = std::make_shared<controls::flight_tuning>();

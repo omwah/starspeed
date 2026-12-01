@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -639,6 +640,7 @@ TEST(game_host, runs_a_mod_written_in_lua) {
     std::ofstream(root / "main.lua") << R"(
         local ss = starspeed
         ss.on("game_started", function(e)
+            ss.store.games = (ss.store.games or 0) + 1
             ss.vars.set("cluster", e.cluster)
             ss.vars.set("draw", ss.random(100))
             for _, s in ipairs(ss.game.species_list) do
@@ -671,6 +673,39 @@ TEST(game_host, runs_a_mod_written_in_lua) {
     EXPECT_EQ(vars->at("mod.scripted.cluster"), 1);
     EXPECT_EQ(vars->at("mod.scripted.fourth"), 1);
     EXPECT_TRUE(vars->contains("mod.scripted.draw"));
+
+    // What the mod keeps is saved with the game and given back with it, and a mod that is not there
+    // keeps its own.
+    campaign->set_player_mods((*host)->player_mod_records());
+    campaign->set_mod_states((*host)->mod_states());
+    const auto file = root / "kept.json";
+    ASSERT_NE(campaign->start_new_game(1), nullptr);
+    ASSERT_TRUE(campaign->save_to(file));
+    const auto read = [&] {
+        std::ifstream in(file);
+        return nlohmann::json::parse(in);
+    };
+    auto doc = read();
+    EXPECT_EQ(doc["mod_state"]["scripted"]["store"], nlohmann::json({{"games", 1}}));
+    doc["mod_state"]["scripted"]["store"]["games"] = 7;
+    doc["mod_state"]["gone"] = {{"version", "1.0.0"}, {"store", {{"x", 1}}}};
+    std::ofstream(file) << doc.dump();
+    ASSERT_TRUE(campaign->load_from(file));
+    ASSERT_TRUE(campaign->save_to(file));
+    doc = read();
+    EXPECT_EQ(doc["mod_state"]["scripted"]["store"], nlohmann::json({{"games", 7}}));
+    EXPECT_EQ(doc["mod_state"]["gone"]["store"], nlohmann::json({{"x", 1}}));
+    // (A new game has neither.)
+    ASSERT_NE(campaign->start_new_game(1), nullptr);
+    ASSERT_TRUE(campaign->save_to(file));
+    doc = read();
+    EXPECT_EQ(doc["mod_state"].size(), 1u);
+    EXPECT_EQ(doc["mod_state"]["scripted"]["store"], nlohmann::json({{"games", 1}}));
+    // Without the mod's keeping, a saved game has no `mod_state` at all.
+    campaign->set_mod_states(nullptr);
+    ASSERT_NE(campaign->start_new_game(1), nullptr);
+    ASSERT_TRUE(campaign->save_to(file));
+    EXPECT_FALSE(read().contains("mod_state"));
     std::filesystem::remove_all(root);
 }
 #endif

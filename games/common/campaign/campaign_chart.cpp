@@ -144,6 +144,9 @@ void campaign::forget_game() {
     drive_frames_ = 0;
     drive_next_.reset();
     leaving_bay_ = false;
+    absent_mod_states_ = nlohmann::json::object();
+    if (mod_states_)
+        mod_states_->new_game();
 }
 
 std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {

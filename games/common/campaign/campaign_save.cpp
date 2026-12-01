@@ -58,6 +58,16 @@ std::filesystem::path campaign::save_file_named(const std::string& name) const {
 
 core::result<void> campaign::save_game() { return save_to(save_path()); }
 
+nlohmann::json campaign::mod_state_now() {
+    nlohmann::json out = absent_mod_states_;
+    if (mod_states_) {
+        const auto loaded = mod_states_->collect();
+        for (const auto& [id, record] : loaded.items())
+            out[id] = record;
+    }
+    return out;
+}
+
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     publish(hooks::before_save{});
     save::save_header header;
@@ -66,6 +76,9 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
     header.mods = player_mods_;
     auto doc = save::write_save(world_, serializers_, header);
     doc["cluster"] = current_cluster_;
+    if (auto kept = mod_state_now();
+        !kept.empty()) // (without mods a saved game is as it always was)
+        doc["mod_state"] = std::move(kept);
     // For tools that read a saved game without the game's files: what the cluster asks for, and the names of the
     // items (by item number) and of the species (from species 2). The program does not read these back.
     {
@@ -204,6 +217,10 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     using F = formats::original_save;
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
+    if (!mod_state_now().empty())
+        std::fprintf(
+            stderr,
+            "warning: a saved game of the original cannot hold what mods keep; it is left out\n");
     const bool hs = data().program.save_layout == 3;
     auto data = files_->read("clust" + std::to_string(current_cluster_) + ".bin");
     if (!data)
@@ -515,6 +532,8 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
         }
     for (auto [entity, held] : world_.view<variables>().each())
         drop_system_changes(held.values);
+    if (const auto it = doc->find("mod_state"); it != doc->end() && it->is_object())
+        absent_mod_states_ = mod_states_ ? mod_states_->restore(*it) : *it;
     publish(hooks::game_loaded{});
     return make_loaded_cockpit();
 }

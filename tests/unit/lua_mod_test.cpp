@@ -273,6 +273,101 @@ TEST_F(lua_mods, hear_nothing_when_their_loading_failed) {
     EXPECT_TRUE(log_.empty());
 }
 
+TEST_F(lua_mods, keep_a_store_with_a_saved_game) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        local store = ss.store
+        store.runs = 0
+        ss.on("leg_flown", function(e)
+            store.runs = store.runs + 1
+            store.legs = store.legs or {}
+            store.legs[#store.legs + 1] = e.time
+        end)
+        ss.on("game_loaded", function()
+            local keys = {}
+            for k, v in ss.sorted_pairs(store.odd) do keys[#keys + 1] = math.type(k) or type(k) end
+            print(store == ss.store, store.runs, table.concat(store.legs, ","), table.concat(keys, " "),
+                  store.odd[7], store.odd["7"], store.odd["#7"], math.type(store.odd.whole), store.odd.whole,
+                  math.type(store.odd.big), store.odd.yes, next(store.odd.none))
+        end)
+        ss.on("talk_closed", function()
+            store.odd = {[7] = "seven", ["7"] = "text", ["#7"] = "marked", whole = 2.0, big = math.mininteger,
+                         yes = false, none = {}}
+        end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    publish(hooks::leg_flown{30});
+    publish(hooks::leg_flown{12});
+    publish(hooks::talk_closed{});
+    const auto saved = loader_->collect();
+    EXPECT_EQ(saved.dump(),
+              R"({"m":{"store":{"legs":[30,12],"odd":{"##7":"marked","#7":"seven","7":"text",)"
+              R"("big":-9223372036854775808,"none":{},"whole":2.0,"yes":false},"runs":2},)"
+              R"("version":"0.0.0"}})");
+
+    // A new game has the store the mod loaded with.
+    loader_->new_game();
+    EXPECT_EQ(loader_->collect().dump(), R"({"m":{"store":{"runs":0},"version":"0.0.0"}})");
+    publish(hooks::leg_flown{1});
+    // (Through text, as a saved game goes.)
+    auto doc = nlohmann::json::parse(saved.dump());
+    doc["gone"] = {{"version", "2.0.0"}, {"store", {{"kept", 1}}}};
+    const auto others = loader_->restore(doc);
+    EXPECT_EQ(others.dump(), R"({"gone":{"store":{"kept":1},"version":"2.0.0"}})");
+    publish(hooks::game_loaded{});
+    ASSERT_FALSE(log_.empty());
+    EXPECT_EQ(
+        log_.back(),
+        "m: true\t2\t30,12\tinteger string string string string string string\tseven\ttext\tmarked"
+        "\tfloat\t2.0\tinteger\tfalse\tnil");
+    EXPECT_EQ(loader_->collect().dump(), saved.dump());
+    // A saved game that has nothing for the mod gives it the store it loaded with.
+    loader_->restore(nlohmann::json::object());
+    EXPECT_EQ(loader_->collect().dump(), R"({"m":{"store":{"runs":0},"version":"0.0.0"}})");
+}
+
+TEST_F(lua_mods, save_nothing_for_an_empty_store) {
+    const auto loaded = load_one("");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_TRUE(loader_->collect().empty());
+    EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_mods, are_switched_off_by_a_store_that_cannot_be_saved) {
+    for (const std::string bad :
+         {"ss.store.f = print", "ss.store.self = ss.store", "ss.store.n = 0/0",
+          "ss.store.n = math.huge", "ss.store.s = '\\255'", "ss.store[1.5] = 1",
+          "ss.store[true] = 1", "ss.store = 3",
+          "local t = ss.store for i = 1, 100 do t.in_ = {} t = t.in_ end",
+          "local t = {} for i = 1, 40 do t = {t, t} end ss.store.wide = t",
+          "local s = string.rep('x', 1000000) for i = 1, 20 do ss.store[i] = s end"}) {
+        SCOPED_TRACE(bad);
+        log_.clear();
+        modules_ = {};
+        const auto loaded =
+            load_one("local ss = starspeed ss.on('leg_flown', function() " + bad + " end) " +
+                     "ss.on('talk_closed', function() print('still called') end)");
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        publish(hooks::leg_flown{1});
+        EXPECT_TRUE(loader_->mod("m")->active()) << (log_.empty() ? "" : log_.front());
+        EXPECT_TRUE(loader_->collect().empty());
+        EXPECT_FALSE(loader_->mod("m")->active());
+        ASSERT_EQ(log_.size(), 2u);
+        EXPECT_NE(log_[1].find("left out of this saved game"), std::string::npos) << log_[1];
+        publish(hooks::talk_closed{});
+        EXPECT_EQ(log_.size(), 2u);
+        EXPECT_EQ(lua_gettop(loader_->mod("m")->state()), 0);
+    }
+}
+
+TEST_F(lua_mods, keep_the_store_of_a_mod_switched_off_for_another_reason) {
+    const auto loaded =
+        load_one("starspeed.on('leg_flown', function() starspeed.store.n = 1 error('lost') end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    publish(hooks::leg_flown{1});
+    EXPECT_FALSE(loader_->mod("m")->active());
+    EXPECT_EQ(loader_->collect().dump(), R"({"m":{"store":{"n":1},"version":"0.0.0"}})");
+}
+
 TEST_F(lua_mods, are_told_of_the_game) {
     const std::string tell = R"(
         local g = starspeed.game

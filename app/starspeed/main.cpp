@@ -348,6 +348,8 @@ int main(int argc, char** argv) {
     if (engine)
         engine->set_player_mods((*host)->player_mod_records());
     if (engine)
+        engine->set_mod_states((*host)->mod_states());
+    if (engine)
         engine->set_flight_layers((*host)->flight_layers());
     if (engine)
         engine->set_preferences(preferences);

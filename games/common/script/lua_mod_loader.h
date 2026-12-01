@@ -12,6 +12,14 @@
 /// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
 /// of each).
 ///
+/// - `ss.store`: a table of the mod's own, which a saved game keeps with the mod's version
+/// (lua_store.h says what it may
+///   hold). It is as it was when the mod had loaded in a new game, and as the saved game has it in
+///   a loaded one, from before `game_started` and `game_loaded` are told. Its tables are filled
+///   anew then: keep hold of `ss.store`, not of a table inside it. A store that cannot be written
+///   switches its mod off, and the game is saved without it. A mod switched off for another reason
+///   keeps its store, which is saved.
+///
 /// What registers (`ss.on`) is done by the main chunk. An error while it runs stops the loading; an
 /// error later switches the mod off.
 #include "core/rng.h"
@@ -20,6 +28,7 @@
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/mod_host.h"
+#include "games/common/hooks/mod_states.h"
 #include "script/lua_runtime.h"
 
 #include <filesystem>
@@ -45,7 +54,7 @@ struct lua_sources {
     std::function<void(std::string_view mod, std::string_view line)> log;
 };
 
-class lua_mod_loader final : public ext::code_loader {
+class lua_mod_loader final : public ext::code_loader, public hooks::mod_states {
 public:
     /// `mods` are where the mods' files are.
     lua_mod_loader(lua_sources sources, const std::vector<ext::found_mod>& mods);
@@ -54,6 +63,10 @@ public:
     core::result<void> load(const ext::mod_manifest& mod, ext::context& ctx) override;
     /// Gives every mod `ss.game` again, from the data as it now stands: once all of it is read.
     void finish();
+
+    void new_game() override;
+    nlohmann::json restore(const nlohmann::json& saved) override;
+    nlohmann::json collect() override;
 
     /// The state of a mod that was loaded (null: none).
     starspeed::script::lua_mod* mod(std::string_view id) { return runtime_.mod(id); }
@@ -65,7 +78,12 @@ private:
 
     lua_sources sources_;
     std::map<std::string, std::filesystem::path, std::less<>> directories_;
-    std::vector<std::string> loaded_;
+    /// A mod that has loaded.
+    struct loaded_mod {
+        std::string id, version;
+        nlohmann::json first_store; ///< its store as the main chunk left it
+    };
+    std::vector<loaded_mod> loaded_;
     hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
     starspeed::script::lua_runtime runtime_;
 };

@@ -8,6 +8,7 @@
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/host_view.h"
+#include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/species_handlers.h"
 #include "games/common/module/builtin_module.h"
 #include "import/detect.h"
@@ -48,6 +49,8 @@ public:
     core::result<void> load_modules(std::span<const builtin_module> table, const ext::player_mods& mods = {});
     /// The player's mods that have loaded, as a saved game lists them (never the built-in modules).
     const std::vector<save::mod_record>& player_mod_records() const { return records_; }
+    /// What the loaded mods keep with a game (null: none of them keeps anything).
+    const std::shared_ptr<hooks::mod_states>& mod_states() const { return mod_states_; }
     /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
     const std::vector<std::string>& player_loaded() const { return loader_.player_loaded(); }
     const std::vector<std::string>& skipped() const { return loader_.skipped(); }
@@ -94,6 +97,7 @@ private:
     std::shared_ptr<hooks::species_handlers> handlers_ =
         std::make_shared<hooks::species_handlers>();
     std::vector<save::mod_record> records_;
+    std::shared_ptr<hooks::mod_states> mod_states_;
     hooks::game_data data_;
     core::result<void> data_read_;
     core::shared_rng random_;

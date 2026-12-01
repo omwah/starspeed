@@ -3,8 +3,10 @@
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
+#include "games/common/script/lua_store.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -241,6 +243,88 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
     });
 }
 
+namespace {
+
+/// Pushes the mod's `ss.store` (whatever it has made of it), read raw.
+void push_store(lua_mod& mod) {
+    lua_State* const l = mod.state();
+    mod.push_program_table();
+    lua_pushliteral(l, "store");
+    lua_rawget(l, -2);
+    lua_remove(l, -2);
+}
+
+/// Fills the mod's store from `value`: the table it has, or a new one where it has put something
+/// else there.
+void set_store(lua_mod& mod, const nlohmann::json& value) {
+    lua_State* const l = mod.state();
+    push_store(mod);
+    if (!lua_istable(l, -1)) {
+        lua_pop(l, 1);
+        mod.push_program_table();
+        lua_pushliteral(l, "store");
+        lua_newtable(l);
+        lua_rawset(l, -3);
+        lua_pop(l, 1);
+        push_store(mod);
+    }
+    store_from_json(l, -1, value);
+    lua_pop(l, 1);
+}
+
+std::expected<nlohmann::json, std::string> read_store(lua_mod& mod) {
+    push_store(mod);
+    auto out = lua_istable(mod.state(), -1)
+                   ? store_to_json(mod.state(), -1)
+                   : std::unexpected(std::string("ss.store is not a table"));
+    lua_pop(mod.state(), 1);
+    return out;
+}
+
+} // namespace
+
+void lua_mod_loader::new_game() {
+    for (const auto& loaded : loaded_)
+        if (lua_mod* const mod = runtime_.mod(loaded.id))
+            set_store(*mod, loaded.first_store);
+}
+
+nlohmann::json lua_mod_loader::restore(const nlohmann::json& saved) {
+    new_game();
+    nlohmann::json others = nlohmann::json::object();
+    if (!saved.is_object())
+        return others;
+    for (const auto& [id, record] : saved.items()) {
+        const bool here =
+            std::any_of(loaded_.begin(), loaded_.end(), [&](const auto& m) { return m.id == id; });
+        if (!here)
+            others[id] = record;
+        else if (record.is_object() && record.contains("store"))
+            set_store(*runtime_.mod(id), record["store"]);
+    }
+    return others;
+}
+
+nlohmann::json lua_mod_loader::collect() {
+    nlohmann::json out = nlohmann::json::object();
+    for (const auto& loaded : loaded_) {
+        lua_mod* const mod = runtime_.mod(loaded.id);
+        if (!mod)
+            continue;
+        auto store = read_store(*mod);
+        if (!store) {
+            mod->switch_off({loaded.id,
+                             starspeed::script::script_error_kind::runtime,
+                             "its store cannot be saved: " + store.error(),
+                             {}});
+            runtime_.log(loaded.id, "its store is left out of this saved game: " + store.error());
+        } else if (!store->empty()) {
+            out[loaded.id] = {{"version", loaded.version}, {"store", std::move(*store)}};
+        }
+    }
+    return out;
+}
+
 void lua_mod_loader::give_game(lua_mod& mod) const {
     lua_State* const l = mod.state();
     mod.push_program_table();
@@ -279,6 +363,11 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     lua_mod& mod = runtime_.open(id);
     give_functions(mod);
     give_game(mod);
+    mod.push_program_table();
+    lua_pushliteral(mod.state(), "store");
+    lua_newtable(mod.state());
+    lua_rawset(mod.state(), -3);
+    lua_pop(mod.state(), 1);
     registering_ = host.get();
     const auto ran = runtime_.run_main(mod, entry);
     registering_ = nullptr;
@@ -287,13 +376,15 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
         mod.switch_off(ran.error());
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
-    loaded_.push_back(id);
+    auto first = read_store(mod);
+    loaded_.push_back({id, ext::to_string(manifest.ver),
+                       first ? std::move(*first) : nlohmann::json(nlohmann::json::object())});
     return {};
 }
 
 void lua_mod_loader::finish() {
-    for (const auto& id : loaded_)
-        if (lua_mod* const mod = runtime_.mod(id))
+    for (const auto& loaded : loaded_)
+        if (lua_mod* const mod = runtime_.mod(loaded.id))
             give_game(*mod);
 }
 
