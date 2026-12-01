@@ -65,6 +65,12 @@ struct file_layer {
     bytes data;
 };
 
+/// One time a file was asked for.
+struct file_read {
+    std::string path;   ///< as it is looked up (see `normalise_path`)
+    std::string origin; ///< the mount that provided it; empty if none has it
+};
+
 /// A stack of file sources. Sources mounted later take priority, so a mod's
 /// files shadow the game's, and the user's files shadow both.
 class vfs {
@@ -81,6 +87,10 @@ public:
     std::string origin(std::string_view path) const;
     /// All distinct paths across all mounts, sorted.
     std::vector<std::string> list() const;
+    /// Writes down in `log` every file asked for with `read` or `read_layers` from here on, found
+    /// or not: for tests and tools that must show what was used. Null stops it. `log` must last
+    /// as long as it is written to.
+    void log_reads(std::vector<file_read>* log) { log_ = log; }
 
 private:
     struct mount_entry {
@@ -88,6 +98,7 @@ private:
         std::unique_ptr<file_source> source;
     };
     std::vector<mount_entry> mounts_; // lowest priority first
+    std::vector<file_read>* log_ = nullptr;
 };
 
 } // namespace starspeed::vfs

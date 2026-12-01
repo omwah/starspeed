@@ -48,6 +48,33 @@ TEST(vfs, later_mounts_shadow_earlier_ones) {
     EXPECT_EQ(v.list(), (std::vector<std::string>{"a.txt", "b.txt"}));
 }
 
+TEST(vfs, writes_down_the_files_asked_for) {
+    auto game = std::make_unique<memory_source>();
+    game->add("a.txt", "game");
+    auto mod = std::make_unique<memory_source>();
+    mod->add("A.TXT", "mod");
+    vfs v;
+    v.mount("game", std::move(game));
+    v.mount("mod", std::move(mod));
+    std::vector<file_read> log;
+    EXPECT_TRUE(v.read("a.txt"));
+    v.log_reads(&log);
+    EXPECT_TRUE(v.read("A.txt"));
+    EXPECT_FALSE(v.read("none.pic"));
+    EXPECT_TRUE(v.read_layers("a.txt"));
+    EXPECT_TRUE(v.exists("a.txt")); // (asking whether it is there is no reading)
+    v.log_reads(nullptr);
+    EXPECT_TRUE(v.read("a.txt"));
+
+    ASSERT_EQ(log.size(), 4u);
+    EXPECT_EQ(log[0].path, "a.txt");
+    EXPECT_EQ(log[0].origin, "mod");
+    EXPECT_EQ(log[1].path, "none.pic");
+    EXPECT_EQ(log[1].origin, "");
+    EXPECT_EQ(log[2].origin, "game");
+    EXPECT_EQ(log[3].origin, "mod");
+}
+
 TEST(directory_source, reads_real_files_case_insensitively) {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "starspeed_vfs_test";
