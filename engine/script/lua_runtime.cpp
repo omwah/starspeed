@@ -1,0 +1,529 @@
+#include "script/lua_runtime.h"
+
+// (Lua is built here as C++: its headers are included as they are.)
+#include <cstdlib>
+#include <cstring>
+#include <exception>
+#include <lauxlib.h>
+#include <lua.h>
+#include <lualib.h>
+#include <starspeed_config.h>
+#include <utility>
+
+namespace starspeed::script {
+
+namespace {
+/// What the sandbox keeps in a state's registry, under these addresses.
+const char numbers_key = 'n'; ///< the numbers given to values, by value
+const char modules_key = 'm'; ///< what `require` has loaded, by name
+const char program_key = 'p'; ///< the `starspeed` table
+constexpr const char* too_long = "the call ran too long";
+
+/// Numbers in ascending order, then strings by their bytes; made before any code of a mod's runs.
+constexpr const char* sorted_pairs_source = R"(
+local type, next, error, rawget, sort, move = type, next, error, rawget, table.sort, table.move
+return function(t)
+    if type(t) ~= "table" then error("sorted_pairs takes a table", 2) end
+    local numbers, names = {}, {}
+    for k in next, t do
+        local kind = type(k)
+        if kind == "number" then numbers[#numbers + 1] = k
+        elseif kind == "string" then names[#names + 1] = k
+        else error("sorted_pairs takes keys that are numbers or strings, not " .. kind, 2) end
+    end
+    sort(numbers)
+    sort(names)
+    local keys = move(names, 1, #names, #numbers + 1, numbers)
+    local i = 0
+    return function()
+        i = i + 1
+        local k = keys[i]
+        if k ~= nil then return k, rawget(t, k) end
+    end
+end
+)";
+} // namespace
+
+struct lua_mod::internals {
+    static lua_mod& of(lua_State* l) { return **static_cast<lua_mod**>(lua_getextraspace(l)); }
+
+    static void* allocate(void* ud, void* block, std::size_t old_size, std::size_t new_size) {
+        auto& mod = *static_cast<lua_mod*>(ud);
+        const std::size_t had =
+            block ? old_size : 0; // (for a new block the old size says what it is for)
+        if (new_size == 0) {
+            std::free(block);
+            mod.memory_used_ -= had;
+            return nullptr;
+        }
+        // (Only growth in a call can be refused: outside one an error would have nowhere to go.)
+        if (mod.depth_ > 0 && new_size > had &&
+            mod.memory_used_ - had + new_size > mod.memory_limit_)
+            return nullptr;
+        void* const moved = std::realloc(block, new_size);
+        if (moved)
+            mod.memory_used_ += new_size - had;
+        return moved;
+    }
+
+    static void count(lua_State* l, lua_Debug*) {
+        auto& mod = of(l);
+        const auto& limits = mod.owner_.limits();
+        if (!mod.over_instructions_) {
+            mod.instructions_ += static_cast<std::uint64_t>(limits.hook_step);
+            if (mod.instructions_ < limits.instructions_per_call)
+                return;
+            mod.over_instructions_ = true;
+            // (From here every instruction fails, so that nothing the mod catches lets it go on.)
+            lua_sethook(l, &count, LUA_MASKCOUNT, 1);
+        }
+        luaL_error(l, too_long);
+    }
+
+    /// A function of the program's: no C++ exception goes through Lua.
+    static int run_host(lua_State* l) {
+        auto* const fn = static_cast<host_function*>(lua_touserdata(l, lua_upvalueindex(1)));
+        try {
+            return (*fn)(l);
+        } catch (const starspeed_lua_unwind&) {
+            throw; // (a Lua error the function raised: only Lua may catch it)
+        } catch (const std::exception& e) {
+            lua_pushstring(l, e.what());
+        } catch (...) {
+            lua_pushliteral(l, "the program failed");
+        }
+        of(l).host_failed_ = true;
+        return lua_error(l);
+    }
+
+    /// Pushes the text of a value as a mod may see it: a table, a function and the like is
+    /// numbered, never shown by where it is.
+    static const char* push_shown(lua_State* l, int index) {
+        index = lua_absindex(l, index);
+        const int type = lua_type(l, index);
+        if (!hidden(type))
+            return luaL_tolstring(l, index, nullptr);
+        if (luaL_getmetafield(l, index, "__tostring") != LUA_TNIL) {
+            lua_pop(l, 1);
+            return luaL_tolstring(l, index, nullptr);
+        }
+        lua_rawgetp(l, LUA_REGISTRYINDEX, &numbers_key);
+        lua_pushvalue(l, index);
+        lua_rawget(l, -2);
+        lua_Integer number = lua_tointeger(l, -1);
+        lua_pop(l, 1);
+        if (number == 0) {
+            number = static_cast<lua_Integer>(++of(l).values_numbered_);
+            lua_pushvalue(l, index);
+            lua_pushinteger(l, number);
+            lua_rawset(l, -3);
+        }
+        lua_pop(l, 1);
+        const int named = luaL_getmetafield(l, index, "__name");
+        const char* const name = named == LUA_TSTRING ? lua_tostring(l, -1) : lua_typename(l, type);
+        const char* const text = lua_pushfstring(l, "%s #%I", name, number);
+        if (named != LUA_TNIL)
+            lua_remove(l, -2);
+        return text;
+    }
+
+    static bool hidden(int type) {
+        return type == LUA_TTABLE || type == LUA_TFUNCTION || type == LUA_TUSERDATA ||
+               type == LUA_TLIGHTUSERDATA || type == LUA_TTHREAD;
+    }
+
+    /// Calls the function kept in the first upvalue with the arguments as they are.
+    static int pass_on(lua_State* l) {
+        lua_pushvalue(l, lua_upvalueindex(1));
+        lua_insert(l, 1);
+        lua_call(l, lua_gettop(l) - 1, LUA_MULTRET);
+        return lua_gettop(l);
+    }
+
+    static int load_text(lua_State* l) {
+        lua_settop(l, lua_gettop(l) < 4 ? 3 : 4);
+        if (lua_isnil(l, 2)) {
+            lua_pushliteral(l, "=(load)");
+            lua_replace(l, 2);
+        }
+        lua_pushliteral(l, "t"); // (never a compiled chunk)
+        lua_replace(l, 3);
+        return pass_on(l);
+    }
+
+    static int collect_garbage(lua_State* l) {
+        const char* const what = luaL_optstring(l, 1, "collect");
+        luaL_argcheck(l, std::strcmp(what, "count") == 0, 1, "only \"count\" may be asked");
+        const int kilobytes = lua_gc(l, LUA_GCCOUNT);
+        const int bytes = lua_gc(l, LUA_GCCOUNTB);
+        lua_pushnumber(l,
+                       static_cast<lua_Number>(kilobytes) + static_cast<lua_Number>(bytes) / 1024);
+        return 1;
+    }
+
+    static int set_metatable(lua_State* l) {
+        if (lua_istable(l, 2)) {
+            lua_pushliteral(l, "__gc");
+            // (When a finalizer would run depends on the machine.)
+            luaL_argcheck(l, lua_rawget(l, 2) == LUA_TNIL, 2, "a finalizer (__gc) is not allowed");
+            lua_pop(l, 1);
+        }
+        return pass_on(l);
+    }
+
+    static int to_string(lua_State* l) {
+        luaL_checkany(l, 1);
+        push_shown(l, 1);
+        return 1;
+    }
+
+    static int format_string(lua_State* l) {
+        std::size_t size = 0;
+        const char* const format = luaL_checklstring(l, 1, &size);
+        for (std::size_t i = 0; i < size; ++i) {
+            if (format[i] != '%')
+                continue;
+            ++i;
+            while (i < size && format[i] != '\0' && std::strchr("-+ #0123456789.", format[i]))
+                ++i;
+            luaL_argcheck(l, i >= size || format[i] != 'p', 1, "%p is not allowed");
+        }
+        for (int i = 2; i <= lua_gettop(l); ++i)
+            if (hidden(lua_type(l, i))) {
+                push_shown(l, i);
+                lua_replace(l, i);
+            }
+        return pass_on(l);
+    }
+
+    static int print(lua_State* l) {
+        auto& mod = of(l);
+        const int given = lua_gettop(l);
+        std::string line;
+        for (int i = 1; i <= given; ++i) {
+            if (i > 1)
+                line += '\t';
+            push_shown(l, i);
+            std::size_t size = 0;
+            const char* const text = lua_tolstring(l, -1, &size);
+            line.append(text, size);
+            lua_pop(l, 1);
+        }
+        mod.owner_.log(mod.id_, line);
+        return 0;
+    }
+
+    /// `pcall` and `xpcall`, which do not let a call that ran too long go on.
+    static int caught_call(lua_State* l) {
+        const int results = pass_on(l);
+        if (of(l).over_instructions_)
+            return luaL_error(l, too_long);
+        of(l).host_failed_ =
+            false; // (an error the mod caught is not why a later one ends the call)
+        return results;
+    }
+
+    /// A message handler of the mod's, as `xpcall` is given it here. An error that ends a call
+    /// which ran too long is raised where nothing is counted, so no code of the mod's may run for
+    /// it.
+    static int handle_error(lua_State* l) {
+        if (of(l).over_instructions_)
+            return 1; // (the error as it is)
+        lua_pushvalue(l, lua_upvalueindex(1));
+        lua_insert(l, 1);
+        lua_call(l, lua_gettop(l) - 1, 1);
+        return 1;
+    }
+
+    static int caught_call_handled(lua_State* l) {
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        lua_pushvalue(l, 2);
+        lua_pushcclosure(l, &handle_error, 1);
+        lua_replace(l, 2);
+        return caught_call(l);
+    }
+
+    static int require(lua_State* l) {
+        auto& mod = of(l);
+        const std::string name = luaL_checkstring(l, 1);
+        bool good = !name.empty() && name.front() != '.' && name.back() != '.' &&
+                    name.find("..") == std::string::npos;
+        for (const char c : name)
+            good = good && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                            (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.');
+        luaL_argcheck(l, good, 1, "not the name of a file of the mod's");
+        lua_settop(l, 1);
+        lua_rawgetp(l, LUA_REGISTRYINDEX, &modules_key);
+        if (lua_getfield(l, 2, name.c_str()) != LUA_TNIL)
+            return 1;
+        lua_pop(l, 1);
+        std::string path = name;
+        for (char& c : path)
+            if (c == '.')
+                c = '/';
+        path += ".lua";
+        {
+            const auto source = mod.owner_.services().read(mod.id_, path);
+            if (!source)
+                return luaL_error(l, "the mod has no file '%s'", path.c_str());
+            const std::string chunk = "@" + mod.id_ + "/" + path;
+            if (luaL_loadbufferx(l, source->data(), source->size(), chunk.c_str(), "t") != LUA_OK)
+                return lua_error(l);
+        }
+        lua_pushvalue(l, 1);
+        lua_call(l, 1, 1);
+        if (lua_isnil(l, -1)) {
+            lua_pop(l, 1);
+            lua_pushboolean(l, 1);
+        }
+        lua_pushvalue(l, -1);
+        lua_setfield(l, 2, name.c_str());
+        return 1;
+    }
+
+    /// What goes with an error out of a call: its words, and the calls that led to it.
+    static int explain(lua_State* l) {
+        if (!of(l).over_instructions_) // (as above: showing a value can run the mod's code)
+            push_shown(l, 1);
+        luaL_traceback(l, l, nullptr, 1);
+        of(l).traceback_ = lua_tostring(l, -1);
+        lua_pop(l, 1);
+        return 1;
+    }
+
+    /// Replaces `table[name]` with `fn`, which has the function that was there as its upvalue.
+    static void wrap(lua_State* l, int table, const char* name, lua_CFunction fn) {
+        table = lua_absindex(l, table);
+        lua_getfield(l, table, name);
+        lua_pushcclosure(l, fn, 1);
+        lua_setfield(l, table, name);
+    }
+
+    static void remove(lua_State* l, const char* table, std::initializer_list<const char*> names) {
+        lua_getglobal(l, table);
+        for (const char* name : names) {
+            lua_pushnil(l);
+            lua_setfield(l, -2, name);
+        }
+        lua_pop(l, 1);
+    }
+
+    /// Makes the sandbox in a new state.
+    static int set_up(lua_State* l) {
+        for (const auto& [name, open] :
+             {std::pair<const char*, lua_CFunction>{LUA_GNAME, luaopen_base},
+              {LUA_TABLIBNAME, luaopen_table},
+              {LUA_STRLIBNAME, luaopen_string},
+              {LUA_MATHLIBNAME, luaopen_math},
+              {LUA_UTF8LIBNAME, luaopen_utf8}}) {
+            luaL_requiref(l, name, open, 1);
+            lua_pop(l, 1);
+        }
+        lua_newtable(l); // (weak, so that a value's number does not keep it)
+        lua_newtable(l);
+        lua_pushliteral(l, "k");
+        lua_setfield(l, -2, "__mode");
+        lua_setmetatable(l, -2);
+        lua_rawsetp(l, LUA_REGISTRYINDEX, &numbers_key);
+        lua_newtable(l);
+        lua_rawsetp(l, LUA_REGISTRYINDEX, &modules_key);
+
+        remove(l, LUA_GNAME, {"dofile", "loadfile", "warn"});
+        remove(l, LUA_STRLIBNAME, {"dump"});
+        remove(l, LUA_MATHLIBNAME, {"random", "randomseed"});
+        lua_pushglobaltable(l);
+        wrap(l, -1, "load", &load_text);
+        wrap(l, -1, "setmetatable", &set_metatable);
+        wrap(l, -1, "pcall", &caught_call);
+        wrap(l, -1, "xpcall", &caught_call_handled);
+        for (const auto& [name, fn] :
+             {std::pair<const char*, lua_CFunction>{"collectgarbage", &collect_garbage},
+              {"tostring", &to_string},
+              {"print", &print},
+              {"require", &require}}) {
+            lua_pushcfunction(l, fn);
+            lua_setfield(l, -2, name);
+        }
+        lua_pop(l, 1);
+        lua_getglobal(l, LUA_STRLIBNAME);
+        wrap(l, -1, "format", &format_string);
+        lua_pop(l, 1);
+
+        lua_newtable(l);
+        if (luaL_loadbufferx(l, sorted_pairs_source, std::strlen(sorted_pairs_source), "=starspeed",
+                             "t") != LUA_OK)
+            return lua_error(l);
+        lua_call(l, 0, 1);
+        lua_setfield(l, -2, "sorted_pairs");
+        lua_pushvalue(l, -1);
+        lua_rawsetp(l, LUA_REGISTRYINDEX, &program_key);
+        lua_setglobal(l, "starspeed");
+        return 0;
+    }
+};
+
+lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::move(id)) {
+    memory_limit_ = owner.limits().memory_bytes;
+    state_ = lua_newstate(&internals::allocate, this);
+    if (!state_)
+        throw std::bad_alloc();
+    *static_cast<lua_mod**>(lua_getextraspace(state_)) = this;
+    lua_pushcfunction(state_, &internals::set_up);
+    if (lua_pcall(state_, 0, 0, 0) != LUA_OK) {
+        const std::string why = lua_tostring(state_, -1);
+        lua_close(state_);
+        throw std::runtime_error("the sandbox could not be made: " + why);
+    }
+
+    define("log", [](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        auto& mod = internals::of(l);
+        mod.owner_.log(mod.id_, {text, size});
+        return 0;
+    });
+    define("random15", [](lua_State* l) {
+        auto& mod = internals::of(l);
+        if (mod.loading_)
+            return luaL_error(l, "no random number is drawn while a mod loads");
+        lua_pushinteger(l, mod.owner_.stream().next15());
+        return 1;
+    });
+    define("random", [](lua_State* l) {
+        auto& mod = internals::of(l);
+        const lua_Integer below = luaL_checkinteger(l, 1);
+        luaL_argcheck(l, below > 0 && below <= 32767, 1, "a number from 1 to 32767");
+        if (mod.loading_)
+            return luaL_error(l, "no random number is drawn while a mod loads");
+        lua_pushinteger(l, mod.owner_.stream().below(static_cast<std::int16_t>(below)));
+        return 1;
+    });
+}
+
+lua_mod::~lua_mod() {
+    if (state_)
+        lua_close(state_);
+}
+
+void lua_mod::define(std::string_view path, host_function fn) {
+    lua_rawgetp(state_, LUA_REGISTRYINDEX, &program_key);
+    for (auto dot = path.find('.'); dot != std::string_view::npos; dot = path.find('.')) {
+        const std::string name(path.substr(0, dot));
+        lua_pushstring(state_, name.c_str());
+        if (lua_rawget(state_, -2) != LUA_TTABLE) {
+            lua_pop(state_, 1);
+            lua_newtable(state_);
+            lua_pushstring(state_, name.c_str());
+            lua_pushvalue(state_, -2);
+            lua_rawset(state_, -4);
+        }
+        lua_remove(state_, -2);
+        path.remove_prefix(dot + 1);
+    }
+    functions_.push_back(std::move(fn));
+    lua_pushlstring(state_, path.data(), path.size());
+    lua_pushlightuserdata(state_, &functions_.back());
+    lua_pushcclosure(state_, &internals::run_host, 1);
+    lua_rawset(state_, -3);
+    lua_pop(state_, 1);
+}
+
+std::expected<void, script_error> lua_mod::call(int arguments, int results) {
+    const int below = lua_gettop(state_) - arguments - 1;
+    if (!active_) {
+        lua_settop(state_, below);
+        return std::unexpected(
+            script_error{id_, script_error_kind::runtime, "the mod is switched off", {}});
+    }
+    if (depth_ == 0) {
+        instructions_ = 0;
+        over_instructions_ = host_failed_ = false;
+        traceback_.clear();
+        lua_sethook(state_, &internals::count, LUA_MASKCOUNT, owner_.limits().hook_step);
+    }
+    lua_pushcfunction(state_, &internals::explain);
+    lua_insert(state_, below + 1);
+    ++depth_;
+    const int status = lua_pcall(state_, arguments, results, below + 1);
+    --depth_;
+    if (status == LUA_OK && !over_instructions_) {
+        lua_remove(state_, below + 1);
+        return {};
+    }
+    script_error error{id_, script_error_kind::runtime, {}, traceback_};
+    if (over_instructions_) {
+        error.kind = script_error_kind::instruction_limit;
+        error.message = too_long;
+    } else if (status == LUA_ERRMEM) {
+        error.kind = script_error_kind::memory_limit;
+    } else if (host_failed_) {
+        error.kind = script_error_kind::host;
+    }
+    if (error.message.empty()) {
+        const char* const words =
+            lua_type(state_, -1) == LUA_TSTRING ? lua_tostring(state_, -1) : nullptr;
+        error.message = words ? words : "an error with no words";
+    }
+    lua_settop(state_, below);
+    return std::unexpected(std::move(error));
+}
+
+void lua_mod::switch_off(const script_error& why) {
+    if (!active_)
+        return;
+    active_ = false;
+    owner_.log(id_, "switched off: " + why.message);
+}
+
+lua_runtime::lua_runtime(runtime_services services, sandbox_limits limits)
+    : services_(std::move(services)), limits_(limits) {}
+
+lua_runtime::~lua_runtime() = default;
+
+void lua_runtime::log(std::string_view mod, std::string_view line) const {
+    if (services_.log)
+        services_.log(mod, line);
+}
+
+lua_mod& lua_runtime::open(std::string id) {
+    auto made = std::unique_ptr<lua_mod>(new lua_mod(*this, id));
+    auto& place = mods_[std::move(id)];
+    place = std::move(made);
+    return *place;
+}
+
+lua_mod* lua_runtime::mod(std::string_view id) {
+    const auto it = mods_.find(id);
+    return it == mods_.end() ? nullptr : it->second.get();
+}
+
+std::expected<void, script_error> lua_runtime::run_main(lua_mod& mod, std::string_view path) {
+    const std::string chunk = "@" + mod.id_ + "/" + std::string(path);
+    const auto source =
+        services_.read ? services_.read(mod.id_, path)
+                       : core::result<std::string>(core::fail(core::errc::not_found, "no files"));
+    if (!source)
+        return std::unexpected(script_error{mod.id_,
+                                            script_error_kind::runtime,
+                                            "the mod has no file '" + std::string(path) + "'",
+                                            {}});
+    ++mod.depth_; // (the memory a chunk takes to compile is the mod's)
+    const int status =
+        luaL_loadbufferx(mod.state_, source->data(), source->size(), chunk.c_str(), "t");
+    --mod.depth_;
+    if (status != LUA_OK) {
+        script_error error{mod.id_,
+                           status == LUA_ERRMEM ? script_error_kind::memory_limit
+                                                : script_error_kind::syntax,
+                           lua_tostring(mod.state_, -1),
+                           {}};
+        lua_pop(mod.state_, 1);
+        return std::unexpected(std::move(error));
+    }
+    mod.loading_ = true;
+    auto ran = mod.call(0, 0);
+    mod.loading_ = false;
+    return ran;
+}
+
+} // namespace starspeed::script

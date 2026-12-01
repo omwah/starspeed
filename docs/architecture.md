@@ -26,8 +26,11 @@ A layer uses only the layers above it in this list.
    optional, from the player's ROMs), and a switch over whichever of the two devices is in use; actions and their bindings; the settings file.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
    SDL, and the rest builds without it.
-9. `games/`: the games themselves.
-10. `app/starspeed`: the launcher.
+9. `engine/script`: the runtime of mods written in Lua (the vendored `third_party/lua`): one sandboxed state for
+   each mod, with its limits and errors, and nothing in it that differs from run to run. No mod is loaded with it
+   yet.
+10. `games/`: the games themselves.
+11. `app/starspeed`: the launcher.
 
 ## The games
 
