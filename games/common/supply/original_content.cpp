@@ -34,6 +34,16 @@ public:
             }
         return out;
     }
+    /// Each row of `id` as a NUL-ended string.
+    std::vector<std::string> texts(const char* id) const {
+        std::vector<std::string> out;
+        const auto it = program_.blobs.find(id);
+        if (it == program_.blobs.end())
+            return out;
+        for (const auto& row : it->second)
+            out.emplace_back(row.begin(), std::find(row.begin(), row.end(), std::uint8_t{0}));
+        return out;
+    }
     /// The first of the NUL-separated strings of `id`; empty when there is none.
     std::string first_string(const char* id) const {
         const auto* bytes = first(id);
@@ -235,21 +245,93 @@ screen_words read_screen_words(const blocks& from) {
     return w;
 }
 
+opening_content read_opening(const blocks& from, const content::game_content& program) {
+    opening_content c;
+    for (const auto& [id, out] :
+         {std::pair{"intro.pictures", &c.pictures}, std::pair{"intro.presents", &c.presents}})
+        for (auto& name : from.texts(id))
+            if (!name.empty())
+                out->push_back(std::move(name));
+    // The animations the opening plays: the fourth of the VGA names is the title's.
+    const auto string = [&](const char* id) {
+        const auto* found = program.strings.find(id);
+        return found ? *found : std::string();
+    };
+    c.briefing_animation = string("intro.animation.0");
+    c.walk_animation = string("intro.animation.1");
+    c.drop_animation = string("intro.animation.2");
+    c.title_animation = string("intro.animation.3");
+    c.backdrop_animation = from.text("title.backdrop_animation");
+    c.briefing_text = from.text("intro.text");
+    c.briefing_font = from.text("intro.font");
+    c.briefing_colours = from.text("intro.briefing_colours");
+    c.closing_colours = from.text("intro.end_colours");
+    // The ship pages. Each set names its model file, and a list of the models it shows and of
+    // their distances (the lists are shared between sets, as the program's are). How many models
+    // each set shows, the program's loops say.
+    constexpr std::size_t counts[5] = {4, 5, 4, 3, 3};
+    for (std::size_t i = 0; i < 5; ++i) {
+        const auto number = std::to_string(i);
+        const auto* file = from.first(("intro.ship_file." + number).c_str());
+        const auto* models = from.first(i == 0 ? "intro.ship_models.0" : "intro.ship_models.1");
+        const auto* distances = from.first(("intro.ship_distances." + number).c_str());
+        if (!file || !models || !distances || models->size() < counts[i])
+            break;
+        ship_page page;
+        page.file = from.text(("intro.ship_file." + number).c_str());
+        // (The names end in the original's extension; the files here are .ZDT.)
+        if (const auto dot = page.file.find('.'); dot != std::string::npos)
+            page.file = page.file.substr(0, dot) + ".ZDT";
+        for (std::size_t m = 0; m < counts[i]; ++m)
+            page.models.push_back((*models)[m]);
+        for (std::size_t m = 0; m + 1 < distances->size(); m += 2)
+            page.distances.push_back(word_at(*distances, m));
+        c.ship_pages.push_back(std::move(page));
+    }
+    return c;
+}
+
+ending_content read_ending(const blocks& from, const content::game_content& program) {
+    ending_content c;
+    if (const auto* bytes = from.first("ending.presence"))
+        c.presence = *bytes;
+    c.picture = from.text("ending.picture");
+    c.words = from.strings("ending.words");
+    if (const auto fades = program.blobs.find("ending.fades");
+        fades != program.blobs.end() && fades->second.size() >= c.fades.size())
+        for (std::size_t i = 0; i < c.fades.size(); ++i) {
+            const auto& bytes = fades->second[i];
+            if (bytes.size() < 16)
+                continue;
+            auto& group = c.fades[i];
+            group.from = {word_at(bytes, 0), word_at(bytes, 2), word_at(bytes, 4)};
+            group.to = {word_at(bytes, 6), word_at(bytes, 8), word_at(bytes, 10)};
+            group.first = word_at(bytes, 12), group.last = word_at(bytes, 14);
+        }
+    return c;
+}
+
 class original_content final : public content_source {
 public:
     explicit original_content(const content::game_content& program)
         : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
-          names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))) {}
+          names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))),
+          opening_(read_opening(blocks(program), program)),
+          ending_(read_ending(blocks(program), program)) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
     const world_names& names() const override { return names_; }
     const screen_words& screens() const override { return screens_; }
+    const opening_content& opening() const override { return opening_; }
+    const ending_content& ending() const override { return ending_; }
 
 private:
     cockpit_content cockpit_;
     fight_words fight_;
     world_names names_;
     screen_words screens_;
+    opening_content opening_;
+    ending_content ending_;
 };
 
 } // namespace

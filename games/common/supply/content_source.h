@@ -3,7 +3,9 @@
 // need not know which files an answer was read from.
 
 #include "games/common/supply/cockpit_content.h"
+#include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
+#include "games/common/supply/opening_content.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/supply/world_names.h"
 
@@ -16,6 +18,8 @@ public:
     virtual const fight_words& fight() const = 0;
     virtual const world_names& names() const = 0;
     virtual const screen_words& screens() const = 0;
+    virtual const opening_content& opening() const = 0;
+    virtual const ending_content& ending() const = 0;
 };
 
 } // namespace starspeed::games::supply

@@ -30,15 +30,6 @@ using core::fail;
 
 namespace {
 /// The NUL-ended name at the start of a table row.
-std::string name_of(const core::byte_vector& row) {
-    std::string name;
-    for (const auto c : row) {
-        if (c == 0)
-            break;
-        name.push_back(static_cast<char>(c));
-    }
-    return name;
-}
 } // namespace
 
 core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs& files,
@@ -61,35 +52,24 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         own = std::move(*read);
     }
     const content::game_content* const content = campaign ? &campaign->program_content() : &*own;
-    for (const char* id : {"intro.pictures", "intro.presents"})
-        if (const auto it = content->blobs.find(id); it != content->blobs.end())
-            for (const auto& row : it->second)
-                if (auto name = name_of(row); !name.empty())
-                    g->logos_.push_back(std::move(name));
+    std::unique_ptr<const supply::content_source> own_source;
+    if (!campaign)
+        own_source = supply::make_original_content(*content);
+    const auto& source = campaign ? campaign->content_of_game() : *own_source;
+    const auto& opening = source.opening();
+    g->logos_ = opening.pictures;
+    g->logos_.insert(g->logos_.end(), opening.presents.begin(), opening.presents.end());
+    g->title_animation_ = opening.title_animation;
+    g->briefing_animation_ = opening.briefing_animation;
+    g->briefing_text_ = opening.briefing_text;
+    g->briefing_font_file_ = opening.briefing_font;
+    g->briefing_colours_ = opening.briefing_colours;
+    g->end_colours_ = opening.closing_colours;
+    g->walk_animation_ = opening.walk_animation;
+    g->drop_animation_ = opening.drop_animation;
+    for (const auto& page : opening.ship_pages)
+        g->ship_plans_.push_back({page.file, page.models, page.distances});
 
-    // The animations the opening plays: the fourth of the VGA names is the title's.
-    if (const auto* name = content->strings.find("intro.animation.3"))
-        g->title_animation_ = *name;
-
-    if (const auto* name = content->strings.find("intro.animation.0"))
-        g->briefing_animation_ = *name;
-    auto first_name = [&](const char* id) {
-        if (const auto it = content->blobs.find(id);
-            it != content->blobs.end() && !it->second.empty())
-            return name_of(it->second.front());
-        return std::string{};
-    };
-    g->briefing_text_ = first_name("intro.text");
-    g->briefing_font_file_ = first_name("intro.font");
-    g->briefing_colours_ = first_name("intro.briefing_colours");
-    g->end_colours_ = first_name("intro.end_colours");
-    if (const auto* name = content->strings.find("intro.animation.1"))
-        g->walk_animation_ = *name;
-    if (const auto* name = content->strings.find("intro.animation.2"))
-        g->drop_animation_ = *name;
-
-    // The ship pages. Each set names its model file, and a list of the models it shows and of
-    // their distances (the lists are shared between sets, as the program's are).
     if (const auto tables = content->blobs.find("math.tables"),
         octants = content->blobs.find("math.octants");
         tables != content->blobs.end() && octants != content->blobs.end() &&
@@ -105,43 +85,12 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
             g->trig_ =
                 std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00), oct);
     }
-    {
-        // How many models each set shows (the program's loops say so).
-        constexpr std::size_t counts[5] = {4, 5, 4, 3, 3};
-        const auto row = [&](const std::string& id) -> const core::byte_vector* {
-            const auto it = content->blobs.find(id);
-            return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
-        };
-        for (std::size_t i = 0; i < 5; ++i) {
-            const auto* file = row("intro.ship_file." + std::to_string(i));
-            const auto* models = row(i == 0 ? "intro.ship_models.0" : "intro.ship_models.1");
-            const auto* distances = row("intro.ship_distances." + std::to_string(i));
-            if (!file || !models || !distances || models->size() < counts[i])
-                break;
-            ship_plan plan;
-            plan.file = name_of(*file);
-            // (The names end in the original's extension; the files here are .ZDT.)
-            if (const auto dot = plan.file.find('.'); dot != std::string::npos)
-                plan.file = plan.file.substr(0, dot) + ".ZDT";
-            for (std::size_t m = 0; m < counts[i]; ++m)
-                plan.order.push_back((*models)[m]);
-            for (std::size_t m = 0; m + 1 < distances->size(); m += 2)
-                plan.distances.push_back(
-                    static_cast<std::int16_t>((*distances)[m] | (*distances)[m + 1] << 8));
-            g->ship_plans_.push_back(std::move(plan));
-        }
-    }
-
     // The cockpit the credits and the menu are drawn in: its picture, tables and lights, and what
     // a new ship is fitted with.
     const auto blob = [&](const char* id) -> const core::byte_vector* {
         const auto it = content->blobs.find(id);
         return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
     };
-    std::unique_ptr<const supply::content_source> own_source;
-    if (!campaign)
-        own_source = supply::make_original_content(*content);
-    const auto& source = campaign ? campaign->content_of_game() : *own_source;
     const auto& cockpit = source.cockpit();
     g->cockpit_name_ = cockpit.picture;
     if (cockpit.stars)

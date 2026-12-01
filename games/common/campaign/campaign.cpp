@@ -395,24 +395,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty())
         from_game("moonchi", std::make_shared<const combat::moonchi>(
                                  (*counts)[0], combat::moonchi::standard_stats(ship_stats_)));
-    if (const auto* anim = blob("title.backdrop_animation"); anim && !anim->empty())
-        for (const auto c :
-             (*anim)[0]) { // the file's name: a NUL-ended string in the program's data
-            if (c == 0)
-                break;
-            backdrop_animation_.push_back(static_cast<char>(c));
-        }
-    if (const auto* names = blob("intro.pictures"))
-        for (const auto& row : *names) { // NUL-ended file names
-            std::string name;
-            for (const auto c : row) {
-                if (c == 0)
-                    break;
-                name.push_back(static_cast<char>(c));
-            }
-            if (!name.empty())
-                intro_pictures_.push_back(std::move(name));
-        }
+    backdrop_animation_ = content_->opening().backdrop_animation;
+    intro_pictures_ = content_->opening().pictures;
     const auto& names = content_->names();
     brood_colony_name_ = names.reclaimed_colony;
     second_names_ = names.second_cluster;
@@ -464,27 +448,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         emptied_.header_byte = *names.emptied.mark;
     didin_colony_name_ = names.settled_colony;
     talk_names_ = names.given_in_talks;
-    if (const auto* presence = blob("ending.presence"); presence && !presence->empty())
-        ending_presence_ = (*presence)[0];
-    if (const auto* name = blob("ending.picture"); name && !name->empty())
-        for (const auto c : (*name)[0]) {
-            if (c == 0)
-                break;
-            ending_picture_name_.push_back(static_cast<char>(c));
-        }
-    if (const auto* words = blob("ending.words"); words && !words->empty())
-        ending_program_words_ = split_strings((*words)[0]);
-    if (const auto* fades = blob("ending.fades"); fades && fades->size() >= ending_groups_.size())
-        for (std::size_t i = 0; i < ending_groups_.size(); ++i) {
-            const auto& b = (*fades)[i];
-            if (b.size() < 16)
-                continue;
-            const auto word = [&](std::size_t at) { return static_cast<std::int16_t>(b[at] | b[at + 1] << 8); };
-            auto& g = ending_groups_[i];
-            g.from = {word(0), word(2), word(4)};
-            g.to = {word(6), word(8), word(10)};
-            g.first = word(12), g.last = word(14);
-        }
+    const auto& ending = content_->ending();
+    ending_presence_ = ending.presence;
+    ending_picture_name_ = ending.picture;
+    ending_program_words_ = ending.words;
+    ending_groups_ = ending.fades;
     const auto& cockpit = content_->cockpit();
     cockpit_name_ = cockpit.picture;
     if (const auto* list = blob("viewer.ships"); list && !list->empty()) {
