@@ -5,6 +5,7 @@
 #include "core/error.h"
 #include "core/layout.h"
 #include "input/input.h"
+#include "render/gpu_surface.h"
 
 #include <cstdint>
 #include <memory>
@@ -22,6 +23,9 @@ struct platform_config {
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
+    /// Open a GPU for the mesh painter (Vulkan), and present on it where it can share the window.
+    /// Chosen before the window is made; without one the game goes on without (`gpu()` is null).
+    bool gpu = false;
 };
 
 /// The operating-system side of the game, on SDL3: one window showing the
@@ -69,6 +73,10 @@ public:
 
     /// The largest such scale whose window fits on the window's display (at least 1).
     int largest_scale() const;
+
+    /// The GPU, if one was asked for and could be had (null otherwise). Once the device is lost
+    /// it says so (`lost()`), and the window is presented without it.
+    render::gpu_surface* gpu() const;
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;

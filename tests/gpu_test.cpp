@@ -1,0 +1,188 @@
+// The GPU path: a Vulkan device through SDL, the mesh painter's shaders, and what it draws read
+// back. Without a device the tests are skipped with a message, unless STARSPEED_REQUIRE_GPU=1.
+//
+// On Linux they run on SDL's `offscreen` video driver (under `dummy` there is no device) and, if
+// VK_ICD_FILENAMES is not set already, on lavapipe where it is installed; on Windows on the
+// `windows` driver (it has no headless surface).
+#include "platform/gpu.h"
+#include "platform/sdl_platform.h"
+#include "unit/mesh_scenes.h"
+
+#include <cstdlib>
+#include <filesystem>
+#include <gtest/gtest.h>
+#include <string>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using test::rgba_canvas;
+
+namespace {
+
+void set_variable(const char* name, const char* value) {
+#ifdef _WIN32
+    _putenv_s(name, value);
+#else
+    setenv(name, value, 1);
+#endif
+}
+
+/// Sets the video driver (and on Linux the Vulkan driver) the GPU tests run on.
+void choose_drivers() {
+#ifdef _WIN32
+    set_variable("SDL_VIDEODRIVER", "windows");
+#else
+    set_variable("SDL_VIDEODRIVER", "offscreen");
+    const char* lavapipe = "/usr/share/vulkan/icd.d/lvp_icd.json";
+    if (!std::getenv("VK_ICD_FILENAMES") && std::filesystem::exists(lavapipe))
+        set_variable("VK_ICD_FILENAMES", lavapipe);
+#endif
+}
+
+bool gpu_required() {
+    const char* required = std::getenv("STARSPEED_REQUIRE_GPU");
+    return required && std::string(required) == "1";
+}
+
+/// A lookup that finds `model` for every name.
+present::mesh_source always(const present::mesh_model*& model) {
+    return [&model](const present::model_ref&) { return model; };
+}
+
+class gpu : public ::testing::Test {
+protected:
+    void SetUp() override {
+        choose_drivers();
+        auto opened = platform::open_gpu();
+        if (!opened) {
+            if (gpu_required())
+                FAIL() << "STARSPEED_REQUIRE_GPU=1 and no GPU: " << opened.error().message;
+            GTEST_SKIP() << "no GPU (" << opened.error().message
+                         << "); set STARSPEED_REQUIRE_GPU=1 to fail instead";
+        }
+        device = std::move(*opened);
+    }
+
+    /// Draws `model` at (dx, dy, dz), turned so, with the GPU painter (or, with `software`, the
+    /// software one) on `canvas`.
+    void paint(rgba_canvas& canvas, const present::mesh_model& model, const present::view3d& view,
+               std::int16_t dx, std::int16_t dy, std::int16_t dz, bool software = false) {
+        const present::mesh_model* shown = &model;
+        auto painter =
+            software ? present::make_software_painter(test::computed_trig(), always(shown))
+                     : present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+        painter->begin(view, canvas.target());
+        painter->draw(test::object_at(dx, dy, dz, test::identity_q15()));
+        painter->end();
+    }
+
+    std::unique_ptr<render::gpu_surface> device;
+};
+
+} // namespace
+
+TEST_F(gpu, opens_a_device_and_reads_back_a_clear_layer) {
+    EXPECT_FALSE(device->name().empty());
+    EXPECT_FALSE(device->lost());
+    const auto layer = device->draw_layer(40, 30, {0, 0, 40, 30}, {});
+    ASSERT_TRUE(layer) << layer.error().message;
+    EXPECT_EQ(layer->width, 40);
+    EXPECT_EQ(layer->height, 30);
+    ASSERT_EQ(layer->pixels.size(), 40u * 30u * 4u);
+    for (const auto byte : layer->pixels)
+        ASSERT_EQ(byte, 0);
+    EXPECT_FALSE(device->upload_mesh({}, {}));
+    EXPECT_FALSE(device->draw_layer(0, 10, {}, {}));
+}
+
+TEST_F(gpu, covers_the_same_pixels_as_the_software_painter) {
+    for (const int k : {1, 2}) {
+        const auto view = test::straight_view(64, 40);
+        const auto model = test::square(20.3f, {1, 0, 0, 1});
+        rgba_canvas soft(64, 40, k), hard(64, 40, k);
+        paint(soft, model, view, 7, 400, -5, true);
+        paint(hard, model, view, 7, 400, -5);
+        int drawn = 0;
+        for (int y = 0; y < soft.height; ++y)
+            for (int x = 0; x < soft.width; ++x) {
+                EXPECT_EQ(hard.drawn(x, y), soft.drawn(x, y))
+                    << "k " << k << " at " << x << "," << y;
+                drawn += hard.drawn(x, y);
+            }
+        EXPECT_GT(drawn, 20 * k * k);
+        EXPECT_EQ(hard.at(32 * k, 20 * k), (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+    }
+}
+
+TEST_F(gpu, the_targets_bracket_encloses_a_mesh_the_gpu_draws) {
+    const present::mesh_model* shown = nullptr;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+    test::expect_bracket_encloses_mesh(*painter, shown);
+    EXPECT_FALSE(device->lost());
+}
+
+TEST_F(gpu, keeps_the_nearer_surface_whichever_comes_first) {
+    const auto view = test::straight_view(64, 40);
+    const auto near_one = test::square(10, {1, 0, 0, 1}), far_one = test::square(30, {0, 1, 0, 1});
+    for (const bool near_first : {true, false}) {
+        rgba_canvas canvas(64, 40, 1);
+        const present::mesh_model* shown = nullptr;
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+        painter->begin(view, canvas.target());
+        for (int n = 0; n < 2; ++n) {
+            const bool near_now = (n == 0) == near_first;
+            shown = near_now ? &near_one : &far_one;
+            painter->draw(test::object_at(0, near_now ? 300 : 600, 0, test::identity_q15()));
+        }
+        painter->end();
+        EXPECT_EQ(canvas.at(32, 20), (std::array<std::uint8_t, 4>{255, 0, 0, 255})) << near_first;
+        EXPECT_EQ(canvas.at(37, 20), (std::array<std::uint8_t, 4>{0, 255, 0, 255})) << near_first;
+    }
+}
+
+TEST_F(gpu, paints_a_mesh_with_its_picture_and_the_games_light) {
+    auto view = test::straight_view(64, 40);
+    auto model = test::square(60, {1, 1, 1, 1});
+    content::image checks;
+    checks.width = checks.height = 2;
+    checks.format = content::pixel_format::rgba8;
+    checks.pixels = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    model.textures.push_back(checks);
+    model.parts[0].texture = 0;
+    rgba_canvas canvas(64, 40, 1);
+    paint(canvas, model, view, 0, 300, 0);
+    // The picture's top left is the square's top left, as the screen shows it.
+    EXPECT_EQ(canvas.at(20, 10), (std::array<std::uint8_t, 4>{255, 0, 0, 255}));
+    EXPECT_EQ(canvas.at(44, 10), (std::array<std::uint8_t, 4>{0, 255, 0, 255}));
+    EXPECT_EQ(canvas.at(20, 30), (std::array<std::uint8_t, 4>{0, 0, 255, 255}));
+    EXPECT_EQ(canvas.at(44, 30), (std::array<std::uint8_t, 4>{255, 255, 0, 255}));
+    // Lit across: only the light every face has.
+    view.shaded = true;
+    view.light = {100, 0, 0};
+    rgba_canvas dim(64, 40, 1);
+    paint(dim, test::square(20, {1, 1, 1, 1}), view, 0, 300, 0);
+    EXPECT_NEAR(dim.at(32, 20)[0], 0.35 * 255, 1.5);
+    view.light = {0, 0, 100};
+    rgba_canvas bright(64, 40, 1);
+    paint(bright, test::square(20, {1, 1, 1, 1}), view, 0, 300, 0);
+    EXPECT_EQ(bright.at(32, 20)[0], 255);
+}
+
+TEST_F(gpu, a_window_asking_for_the_gpu_gets_it_and_presents) {
+    device.reset(); // (the platform opens its own)
+    platform::platform_config config;
+    config.gpu = true;
+    config.sound = false;
+    auto window = platform::sdl_platform::create(config);
+    ASSERT_TRUE(window) << window.error().message;
+    ASSERT_NE((*window)->gpu(), nullptr);
+    EXPECT_FALSE((*window)->gpu()->lost());
+    content::image frame;
+    frame.width = 64;
+    frame.height = 40;
+    frame.format = content::pixel_format::rgba8;
+    frame.pixels.assign(64 * 40 * 4, 128);
+    EXPECT_TRUE((*window)->present(frame));
+    const auto layer = (*window)->gpu()->draw_layer(8, 8, {0, 0, 8, 8}, {});
+    EXPECT_TRUE(layer);
+}

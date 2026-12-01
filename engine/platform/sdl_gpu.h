@@ -1,0 +1,70 @@
+#pragma once
+/// The platform's GPU surface on an SDL GPU device (private to the platform: it names SDL).
+
+#include "render/gpu_surface.h"
+
+#include <SDL3/SDL.h>
+#include <map>
+#include <memory>
+
+namespace starspeed::platform {
+
+/// A GPU surface on its own SDL GPU device, which it owns. The video subsystem must be started
+/// before it is made and stopped after it is gone.
+class sdl_gpu_surface final : public render::gpu_surface {
+public:
+    /// A device made for SPIR-V on Vulkan, with the mesh painter's pipeline; or why not.
+    static core::result<std::unique_ptr<sdl_gpu_surface>> create();
+    ~sdl_gpu_surface() override;
+    sdl_gpu_surface(const sdl_gpu_surface&) = delete;
+    sdl_gpu_surface& operator=(const sdl_gpu_surface&) = delete;
+
+    /// The device, for a 2D renderer that shares it.
+    SDL_GPUDevice* device() const { return device_; }
+    /// Marks the device lost (the platform was told so): nothing more is drawn with it.
+    void mark_lost() { lost_ = true; }
+
+    std::string name() const override;
+    bool lost() const override { return lost_; }
+    core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
+                                  std::span<const std::uint32_t> indices) override;
+    core::result<int> upload_texture(const content::image& rgba) override;
+    void release_mesh(int mesh) override;
+    void release_texture(int texture) override;
+    core::result<content::image> draw_layer(int width, int height, const render::rect& scissor,
+                                            std::span<const render::gpu_draw> draws) override;
+
+private:
+    struct mesh_buffers {
+        SDL_GPUBuffer* points = nullptr;
+        SDL_GPUBuffer* indices = nullptr;
+        std::uint32_t index_count = 0;
+    };
+    sdl_gpu_surface() = default;
+    /// Copies `size` bytes from `data` to `buffer` (or, with `texture`, a w x h picture there),
+    /// waiting until it is done.
+    core::result<void> upload(const void* data, std::uint32_t size, SDL_GPUBuffer* buffer,
+                              SDL_GPUTexture* texture = nullptr, std::uint32_t w = 0,
+                              std::uint32_t h = 0);
+    /// Makes the layer's targets and read-back buffer for a size, keeping them for the next.
+    core::result<void> size_layer(int width, int height);
+    /// Says the device failed at `what`, and keeps it from being used again.
+    core::error failed(const char* what);
+    void release_layer();
+
+    SDL_GPUDevice* device_ = nullptr;
+    SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
+    SDL_GPUSampler* sampler_ = nullptr;
+    SDL_GPUTexture* white_ = nullptr;
+    SDL_GPUTextureFormat depth_format_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    SDL_GPUTexture* colour_ = nullptr;
+    SDL_GPUTexture* depth_ = nullptr;
+    SDL_GPUTransferBuffer* read_back_ = nullptr;
+    int layer_w_ = 0, layer_h_ = 0;
+    std::map<int, mesh_buffers> meshes_;
+    std::map<int, SDL_GPUTexture*> textures_;
+    int next_ = 1;
+    bool lost_ = false;
+};
+
+} // namespace starspeed::platform

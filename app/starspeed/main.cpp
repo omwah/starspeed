@@ -499,11 +499,13 @@ int main(int argc, char** argv) {
     pc.title = pack_manifest ? pack_manifest->name : "starspeed";
     pc.scale = prefs.video.scale;
     pc.fullscreen = prefs.video.fullscreen;
+    pc.gpu = drawing->wants_gpu(); // (the path is chosen before the window is made)
     auto plat = platform::sdl_platform::create(pc);
     if (!plat) {
         std::fprintf(stderr, "%s\n", plat.error().message.c_str());
         return 1;
     }
+    drawing->use_gpu((*plat)->gpu());
 
     (*plat)->set_audio_source(&mixed);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the

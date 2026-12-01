@@ -6,6 +6,7 @@
 #include "core/layout.h"
 #include "formats/original/model.h"
 #include "games/common/space3d/object_renderer.h"
+#include "render/gpu_surface.h"
 #include "render/renderer.h"
 
 #include <array>
@@ -44,8 +45,20 @@ struct view3d {
     const std::array<std::uint8_t, 256>* colours = nullptr;
 };
 
-/// Where a painter draws.
-using paint_target = space3d::frame_surface;
+/// Where a painter draws. The original models go on the indexed picture (`pixels`, `pitch` bytes
+/// to a row, a pixel to a unit); new models (meshes) on the RGBA one, if there is one: `rgba`, four
+/// bytes a pixel, `width` x `height` pixels, `per_unit` of them to a unit each way. The view's
+/// window and centre are told in units either way.
+struct paint_target {
+    std::uint8_t* pixels = nullptr;
+    int pitch = 320;
+    std::uint8_t* rgba = nullptr;
+    int width = 0, height = 0;
+    int per_unit = 1;
+
+    /// The indexed picture, as the original's renderer takes it.
+    space3d::frame_surface indexed() const { return {pixels, pitch}; }
+};
 
 /// One model to draw. What it points to (the model, the animation, the catalogue's name) is good
 /// for the `draw` call alone: a painter that draws later copies it. `original` may be a shape made
@@ -90,6 +103,11 @@ public:
     virtual int pixels_per_unit(const core::layout_space& space) const = 0;
     /// A painter, for a game whose 3D tables are `trig`, which outlives it.
     virtual std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) = 0;
+    /// Whether it draws with a GPU where there is one: asked before the window is made, which is
+    /// then made with one if it can be had. (The original games' presentation does not.)
+    virtual bool wants_gpu() const { return false; }
+    /// The GPU had for it (null: none), which outlives the painters it makes from here on.
+    virtual void use_gpu(render::gpu_surface* gpu) { (void)gpu; }
 };
 
 /// The original games' presentation.

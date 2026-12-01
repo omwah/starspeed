@@ -2,6 +2,9 @@
 
 #include "content/convert.h"
 #include "platform/codes.h"
+#ifdef STARSPEED_HAVE_GPU
+#include "platform/sdl_gpu.h"
+#endif
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -36,7 +39,43 @@ struct sdl_platform::impl {
     float pointer_x = 0, pointer_y = 0; ///< where the pointer is, in pixels of the picture
     int logical_w = 0, logical_h = 0;   ///< the game's own size
     int picture_w = 0, picture_h = 0;   ///< the size of what is shown
+<<<<<<< HEAD
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
+=======
+#ifdef STARSPEED_HAVE_GPU
+    std::unique_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
+#endif
+
+    /// Makes the window's renderer: on the GPU's device where there is one that can present to
+    /// the window, else SDL's own choice.
+    bool make_renderer() {
+#if defined(STARSPEED_HAVE_GPU) && SDL_VERSION_ATLEAST(3, 4, 0)
+        if (gpu && !gpu->lost())
+            renderer = SDL_CreateGPURenderer(gpu->device(), window);
+#endif
+        if (!renderer)
+            renderer = SDL_CreateRenderer(window, nullptr);
+        return renderer != nullptr;
+    }
+
+    /// The renderer's device went: the GPU is not drawn with again, and the window gets a renderer
+    /// of its own (with its picture made again at the next frame).
+    void renderer_lost() {
+#ifdef STARSPEED_HAVE_GPU
+        if (gpu)
+            gpu->mark_lost();
+#endif
+        if (texture)
+            SDL_DestroyTexture(texture);
+        texture = nullptr;
+        if (renderer)
+            SDL_DestroyRenderer(renderer);
+        renderer = nullptr;
+        if (make_renderer())
+            SDL_SetRenderLogicalPresentation(renderer, picture_w, picture_h,
+                                             SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    }
+>>>>>>> eea5c0f (Draw new models on the GPU through the platform, or in software without one)
 };
 
 namespace {
@@ -75,6 +114,9 @@ sdl_platform::~sdl_platform() {
         SDL_DestroyTexture(impl_->texture);
     if (impl_->renderer)
         SDL_DestroyRenderer(impl_->renderer);
+#ifdef STARSPEED_HAVE_GPU
+    impl_->gpu.reset(); // (after the renderer that may share its device)
+#endif
     if (impl_->window)
         SDL_DestroyWindow(impl_->window);
     SDL_Quit();
@@ -92,14 +134,27 @@ core::result<std::unique_ptr<sdl_platform>> sdl_platform::create(const platform_
     i.picture_w = c.logical_width;
     i.picture_h = c.logical_height;
 
+    // (The path is chosen before the window is made: a GPU first, if asked for.)
+#ifdef STARSPEED_HAVE_GPU
+    if (c.gpu) {
+        if (auto gpu = sdl_gpu_surface::create())
+            i.gpu = std::move(*gpu);
+        else
+            std::fprintf(stderr, "warning: %s; new models are drawn without it\n",
+                         gpu.error().message.c_str());
+    }
+#else
+    if (c.gpu)
+        std::fprintf(stderr,
+                     "warning: this build has no GPU path; new models are drawn without it\n");
+#endif
     SDL_WindowFlags flags = c.fullscreen ? SDL_WINDOW_FULLSCREEN : 0;
     flags |= SDL_WINDOW_RESIZABLE;
     i.window = SDL_CreateWindow(c.title.c_str(), c.logical_width * c.scale,
                                 c.logical_height * c.scale, flags);
     if (!i.window)
         return fail(errc::io, std::string("SDL_CreateWindow: ") + SDL_GetError());
-    i.renderer = SDL_CreateRenderer(i.window, nullptr);
-    if (!i.renderer)
+    if (!i.make_renderer())
         return fail(errc::io, std::string("SDL_CreateRenderer: ") + SDL_GetError());
     SDL_SetRenderLogicalPresentation(i.renderer, c.logical_width, c.logical_height,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
@@ -122,6 +177,8 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     if (!rgba)
         return std::unexpected(rgba.error());
     auto& i = *impl_;
+    if (!i.renderer)
+        return fail(errc::io, "no renderer for the window");
     if (!i.texture || i.texture_w != rgba->width || i.texture_h != rgba->height) {
         if (i.texture)
             SDL_DestroyTexture(i.texture);
@@ -151,6 +208,14 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     return {};
 }
 
+render::gpu_surface* sdl_platform::gpu() const {
+#ifdef STARSPEED_HAVE_GPU
+    return impl_->gpu.get();
+#else
+    return nullptr;
+#endif
+}
+
 bool sdl_platform::poll(std::vector<input::input_event>& out) {
     using input::input_event;
     auto& i = *impl_;
@@ -160,6 +225,15 @@ bool sdl_platform::poll(std::vector<input::input_event>& out) {
         switch (e.type) {
         case SDL_EVENT_QUIT:
             keep_running = false;
+            break;
+        case SDL_EVENT_RENDER_DEVICE_RESET:
+            // (What its textures held is gone: the picture's is made again at the next frame.)
+            if (i.texture)
+                SDL_DestroyTexture(i.texture);
+            i.texture = nullptr;
+            break;
+        case SDL_EVENT_RENDER_DEVICE_LOST:
+            i.renderer_lost();
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:

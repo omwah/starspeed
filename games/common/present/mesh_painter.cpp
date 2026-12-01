@@ -1,0 +1,532 @@
+#include "games/common/present/mesh_painter.h"
+
+#include "content/convert.h"
+#include "formats/modern/png_read.h"
+#include "games/common/space3d/matrix.h"
+#include "render/two_plane_renderer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <map>
+#include <optional>
+#include <utility>
+
+namespace starspeed::games::present {
+
+namespace {
+
+using i16 = std::int16_t;
+using u16 = std::uint16_t;
+
+/// The nearest depth the original draws (anything nearer is behind it), and the farthest a
+/// 32-bit depth reaches.
+constexpr double near_depth = 65536.0;
+constexpr double far_depth = 2147483648.0;
+/// The light every face has, and the part that comes from facing the light.
+constexpr float ambient = 0.35f, diffuse = 0.65f;
+
+/// `a * b` in Q15 as the original's renderer rounds it.
+i16 q15(i16 a, i16 b) {
+    return static_cast<i16>(
+        static_cast<u16>(static_cast<std::uint32_t>(std::int32_t{a} * b) << 1 >> 16));
+}
+
+/// The camera matrix as the original's renderer makes it from the view: the depth column scaled
+/// by the zoom, the others halved, and the vertical one turned over (with the correction for
+/// pixels taller than wide).
+space3d::mat3 view_matrix(const view3d& view) {
+    const auto zoom2 = static_cast<i16>(view.zoom * 2);
+    auto z = static_cast<u16>(zoom2 < 0 ? -zoom2 : zoom2);
+    if (z < 0x100)
+        z = 0x100;
+    const auto zoom_limit = static_cast<std::int32_t>(0x7FFF00u / z);
+    auto v = view.camera;
+    const auto k = static_cast<i16>(-static_cast<i16>(zoom_limit));
+    for (std::size_t r = 0; r < 3; ++r) {
+        v[r][2] = q15(k, v[r][2]);
+        v[r][0] = static_cast<i16>(v[r][0] >> 1);
+        v[r][1] = static_cast<i16>(v[r][1] >> 1);
+        auto up = static_cast<i16>(-v[r][1]);
+        if (!view.wide_pixels)
+            up = static_cast<i16>(up - (up >> 2));
+        v[r][1] = up;
+    }
+    return v;
+}
+
+/// The cross product of two vectors.
+std::array<double, 3> cross(const std::array<double, 3>& a, const std::array<double, 3>& b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
+/// The pixels of the picture the view's window covers.
+render::rect window_pixels(const view3d& view, const paint_target& target) {
+    const int k = std::max(1, target.per_unit);
+    const int left = std::max(0, view.window.left * k), top = std::max(0, view.window.top * k);
+    const int right = std::min(target.width, (view.window.right + 1) * k);
+    const int bottom = std::min(target.height, (view.window.bottom + 1) * k);
+    return {left, top, std::max(0, right - left), std::max(0, bottom - top)};
+}
+
+/// A point on the picture, with its depth as the GPU keeps it (0 near to 1 far).
+struct screen_point {
+    double x, y, depth;
+};
+
+/// Draws one triangle flat in `colour` (RGB) on `target`'s RGBA picture, inside `cut`, where it is
+/// nearer than `depth` has. A pixel is covered when its centre is inside, or on a top or left edge.
+void fill_triangle(screen_point a, screen_point b, screen_point c,
+                   const std::array<std::uint8_t, 3>& colour, const paint_target& target,
+                   const render::rect& cut, std::vector<float>& depth) {
+    auto edge = [](const screen_point& p, const screen_point& q, double x, double y) {
+        return (q.x - p.x) * (y - p.y) - (q.y - p.y) * (x - p.x);
+    };
+    double area = edge(a, b, c.x, c.y);
+    if (area == 0)
+        return;
+    if (area < 0) {
+        std::swap(b, c);
+        area = -area;
+    }
+    // (With y down and the area positive, an edge going up is a left edge, and one going left a
+    // top edge.)
+    const auto owns = [](const screen_point& p, const screen_point& q) {
+        return q.y < p.y || (q.y == p.y && q.x < p.x);
+    };
+    const bool own_ab = owns(a, b), own_bc = owns(b, c), own_ca = owns(c, a);
+    const int x0 = std::max(cut.x, static_cast<int>(std::floor(std::min({a.x, b.x, c.x}))));
+    const int x1 =
+        std::min(cut.x + cut.w - 1, static_cast<int>(std::ceil(std::max({a.x, b.x, c.x}))));
+    const int y0 = std::max(cut.y, static_cast<int>(std::floor(std::min({a.y, b.y, c.y}))));
+    const int y1 =
+        std::min(cut.y + cut.h - 1, static_cast<int>(std::ceil(std::max({a.y, b.y, c.y}))));
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            const double px = x + 0.5, py = y + 0.5;
+            const double wa = edge(b, c, px, py), wb = edge(c, a, px, py), wc = edge(a, b, px, py);
+            if (wa < 0 || wb < 0 || wc < 0)
+                continue;
+            if ((wa == 0 && !own_bc) || (wb == 0 && !own_ca) || (wc == 0 && !own_ab))
+                continue;
+            const double d = (wa * a.depth + wb * b.depth + wc * c.depth) / area;
+            const auto i = static_cast<std::size_t>(y) * static_cast<std::size_t>(target.width) +
+                           static_cast<std::size_t>(x);
+            if (d >= depth[i])
+                continue;
+            depth[i] = static_cast<float>(d);
+            auto* p = target.rgba + i * 4;
+            p[0] = colour[0], p[1] = colour[1], p[2] = colour[2], p[3] = 255;
+        }
+    }
+}
+
+/// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
+void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
+                const render::rect& cut, std::vector<float>& depth) {
+    const bool lit = place.light != std::array<float, 3>{};
+    for (const auto& part : model.parts) {
+        for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+            std::array<screen_point, 3> on{};
+            std::array<std::array<double, 3>, 3> at{};
+            std::array<double, 3> facing{};
+            bool seen = true;
+            for (std::size_t n = 0; n < 3 && seen; ++n) {
+                const auto& p = part.points[part.indices[t + n]];
+                const auto where = place.project({p.x, p.y, p.z});
+                if (!where) {
+                    seen = false;
+                    break;
+                }
+                const double z = (*where)[2];
+                on[n] = {(*where)[0], (*where)[1],
+                         (z - near_depth) * far_depth / ((far_depth - near_depth) * z)};
+                at[n] = {p.x, p.y, p.z};
+                facing = {facing[0] + p.nx, facing[1] + p.ny, facing[2] + p.nz};
+            }
+            if (!seen)
+                continue; // (a triangle reaching nearer than the original draws is left out)
+            float shade = 1.0f;
+            if (lit) {
+                auto normal =
+                    cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                          {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+                const double length = std::sqrt(normal[0] * normal[0] + normal[1] * normal[1] +
+                                                normal[2] * normal[2]);
+                if (length > 0) {
+                    // (Turned to face the way its points' normals do.)
+                    const double sense =
+                        normal[0] * facing[0] + normal[1] * facing[1] + normal[2] * facing[2];
+                    const double towards =
+                        (normal[0] * place.light[0] + normal[1] * place.light[1] +
+                         normal[2] * place.light[2]) /
+                        length * (sense < 0 ? -1 : 1);
+                    shade = std::min(
+                        1.0f, ambient + diffuse * static_cast<float>(std::max(0.0, towards)));
+                }
+            }
+            std::array<std::uint8_t, 3> colour{};
+            for (std::size_t ch = 0; ch < 3; ++ch)
+                colour[ch] = static_cast<std::uint8_t>(
+                    std::lround(std::clamp(part.colour[ch] * shade, 0.0f, 1.0f) * 255.0f));
+            fill_triangle(on[0], on[1], on[2], colour, target, cut, depth);
+        }
+    }
+}
+
+/// The original's renderer, for the objects that are original models.
+class original_models {
+public:
+    explicit original_models(const space3d::trig& trig) : renderer_(trig) {}
+
+    /// Takes the view, as the original's painter does.
+    void begin(const view3d& view, const paint_target& target) {
+        renderer_.set_view(view.camera, view.zoom, view.wide_pixels);
+        renderer_.set_window(view.window);
+        renderer_.set_light(view.light[0], view.light[1], view.light[2]);
+        renderer_.set_shading(view.shaded);
+        renderer_.set_later_rounding(view.later_rounding);
+        if (view.colours)
+            renderer_.set_colours(*view.colours);
+        target_ = target;
+    }
+    /// Draws an original model on the indexed picture.
+    void draw(const draw_object& object) {
+        if (!object.original || !target_.pixels)
+            return;
+        renderer_.set_lit(object.lit);
+        renderer_.set_plain(object.plain);
+        renderer_.draw(target_.indexed(), *object.original, object.x, object.y, object.z,
+                       object.orientation, object.animation);
+    }
+
+private:
+    space3d::object_renderer renderer_;
+    paint_target target_{};
+};
+
+/// Flat-shaded triangles in software.
+class software_painter final : public model_painter {
+public:
+    software_painter(const space3d::trig& trig, mesh_source meshes)
+        : originals_(trig), meshes_(std::move(meshes)) {}
+
+    void begin(const view3d& view, paint_target target) override {
+        originals_.begin(view, target);
+        view_ = view;
+        target_ = target;
+        depth_ready_ = false;
+    }
+
+    void draw(const draw_object& object) override {
+        if (object.original)
+            return originals_.draw(object);
+        const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
+            return;
+        if (!depth_ready_) {
+            depth_.assign(static_cast<std::size_t>(target_.width) *
+                              static_cast<std::size_t>(target_.height),
+                          std::numeric_limits<float>::infinity());
+            depth_ready_ = true;
+        }
+        paint_flat(*model,
+                   place_mesh(view_, object, target_.width, target_.height, target_.per_unit),
+                   target_, window_pixels(view_, target_), depth_);
+    }
+
+    void end() override { target_ = {}; }
+
+private:
+    original_models originals_;
+    mesh_source meshes_;
+    view3d view_{};
+    paint_target target_{};
+    std::vector<float> depth_;
+    bool depth_ready_ = false;
+};
+
+/// Meshes on the GPU.
+class gpu_painter final : public model_painter {
+public:
+    gpu_painter(const space3d::trig& trig, mesh_source meshes, render::gpu_surface& gpu)
+        : originals_(trig), meshes_(std::move(meshes)), gpu_(gpu) {}
+
+    ~gpu_painter() override {
+        if (gpu_.lost())
+            return;
+        for (auto& [model, kept] : uploaded_) {
+            for (const int mesh : kept.meshes)
+                gpu_.release_mesh(mesh);
+            for (const int texture : kept.textures)
+                gpu_.release_texture(texture);
+        }
+    }
+
+    void begin(const view3d& view, paint_target target) override {
+        originals_.begin(view, target);
+        view_ = view;
+        target_ = target;
+        draws_.clear();
+        placed_.clear();
+    }
+
+    void draw(const draw_object& object) override {
+        if (object.original)
+            return originals_.draw(object);
+        const mesh_model* model = meshes_ ? meshes_(object.model) : nullptr;
+        if (!model || !target_.rgba || target_.width <= 0 || target_.height <= 0)
+            return;
+        const auto place =
+            place_mesh(view_, object, target_.width, target_.height, target_.per_unit);
+        placed_.emplace_back(model, place);
+        const auto* kept = upload(*model);
+        if (!kept)
+            return;
+        std::array<float, 4> light{0, 0, 0, 1};
+        if (place.light != std::array<float, 3>{})
+            light = {place.light[0] * diffuse, place.light[1] * diffuse, place.light[2] * diffuse,
+                     ambient};
+        for (std::size_t p = 0; p < model->parts.size(); ++p) {
+            const auto& part = model->parts[p];
+            render::gpu_draw d;
+            d.mesh = kept->meshes[p];
+            d.texture =
+                part.texture >= 0 ? kept->textures[static_cast<std::size_t>(part.texture)] : -1;
+            d.clip = place.clip;
+            d.light = light;
+            d.colour = part.colour;
+            draws_.push_back(d);
+        }
+    }
+
+    void end() override {
+        if (!placed_.empty() && target_.rgba) {
+            const auto cut = window_pixels(view_, target_);
+            auto layer = gpu_.lost()
+                             ? core::result<content::image>(core::fail(core::errc::io, "lost"))
+                             : gpu_.draw_layer(target_.width, target_.height, cut, draws_);
+            if (layer) {
+                const auto count = static_cast<std::size_t>(target_.width) *
+                                   static_cast<std::size_t>(target_.height);
+                for (std::size_t i = 0; i < count; ++i) {
+                    const auto* from = &layer->pixels[i * 4];
+                    if (from[3] == 0)
+                        continue;
+                    auto* to = target_.rgba + i * 4;
+                    to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
+                }
+            } else {
+                // (The device went: the frame's meshes are drawn in software.)
+                std::vector<float> depth(static_cast<std::size_t>(target_.width) *
+                                             static_cast<std::size_t>(target_.height),
+                                         std::numeric_limits<float>::infinity());
+                for (const auto& [model, place] : placed_)
+                    paint_flat(*model, place, target_, cut, depth);
+            }
+        }
+        draws_.clear();
+        placed_.clear();
+        target_ = {};
+    }
+
+private:
+    struct kept_model {
+        std::vector<int> meshes, textures;
+    };
+
+    /// The model on the device, uploaded the first time it is drawn; null once the device fails.
+    const kept_model* upload(const mesh_model& model) {
+        if (gpu_.lost())
+            return nullptr;
+        if (const auto it = uploaded_.find(&model); it != uploaded_.end())
+            return &it->second;
+        kept_model kept;
+        for (const auto& texture : model.textures) {
+            const auto id = gpu_.upload_texture(texture);
+            kept.textures.push_back(id ? *id : -1);
+        }
+        for (const auto& part : model.parts) {
+            const auto id = gpu_.upload_mesh(part.points, part.indices);
+            kept.meshes.push_back(id ? *id : -1);
+        }
+        if (gpu_.lost())
+            return nullptr;
+        return &uploaded_.emplace(&model, std::move(kept)).first->second;
+    }
+
+    original_models originals_;
+    mesh_source meshes_;
+    render::gpu_surface& gpu_;
+    view3d view_{};
+    paint_target target_{};
+    std::vector<render::gpu_draw> draws_;
+    std::vector<std::pair<const mesh_model*, mesh_placement>> placed_;
+    std::map<const mesh_model*, kept_model> uploaded_;
+};
+
+/// The two-plane renderer and the mesh painters.
+class truecolour_presentation final : public presentation {
+public:
+    truecolour_presentation(int per_unit, mesh_source meshes, render::gpu_surface* gpu)
+        : per_unit_(std::max(1, per_unit)), meshes_(std::move(meshes)), gpu_(gpu) {}
+
+    std::unique_ptr<render::renderer> make_renderer() override {
+        return std::make_unique<render::two_plane_renderer>(per_unit_);
+    }
+    int pixels_per_unit(const core::layout_space&) const override { return per_unit_; }
+    std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
+        if (gpu_ && !gpu_->lost())
+            return make_gpu_painter(trig, meshes_, *gpu_);
+        return make_software_painter(trig, meshes_);
+    }
+    bool wants_gpu() const override { return true; }
+    void use_gpu(render::gpu_surface* gpu) override { gpu_ = gpu; }
+
+private:
+    int per_unit_;
+    mesh_source meshes_;
+    render::gpu_surface* gpu_;
+};
+
+} // namespace
+
+std::optional<std::array<double, 3>>
+mesh_placement::project(const std::array<float, 3>& point) const {
+    std::array<double, 3> c = centre;
+    for (std::size_t col = 0; col < 3; ++col)
+        for (std::size_t r = 0; r < 3; ++r)
+            c[col] += point[r] * axes[r][col];
+    if (c[2] < near_depth)
+        return std::nullopt;
+    return std::array<double, 3>{per_unit * (centre_x + 256.0 * c[0] / c[2]),
+                                 per_unit * (centre_y + 256.0 * c[1] / c[2]), c[2]};
+}
+
+mesh_placement place_mesh(const view3d& view, const draw_object& object, int width, int height,
+                          int per_unit) {
+    mesh_placement out;
+    out.per_unit = std::max(1, per_unit);
+    out.centre_x = view.window.centre_x;
+    out.centre_y = view.window.centre_y;
+    const auto v = view_matrix(view);
+    const auto axes = space3d::multiply(object.orientation, v);
+    const auto centre = space3d::products(space3d::vec3{object.x, object.y, object.z}, v);
+    for (std::size_t r = 0; r < 3; ++r)
+        for (std::size_t c = 0; c < 3; ++c)
+            out.axes[r][c] = axes[r][c];
+    for (std::size_t c = 0; c < 3; ++c)
+        out.centre[c] = centre[c];
+
+    // Clip space from the camera's: x = s(cx z + 256 x) - z, y = z - s(cy z + 256 y), the depth
+    // from 0 at the nearest the original draws to 1, and w = z.
+    const double sx = 2.0 * out.per_unit / std::max(1, width),
+                 sy = 2.0 * out.per_unit / std::max(1, height);
+    const double depth_scale = far_depth / (far_depth - near_depth);
+    const std::array<std::array<double, 4>, 4> rows = {{
+        {256.0 * sx, 0.0, sx * out.centre_x - 1.0, 0.0},
+        {0.0, -256.0 * sy, 1.0 - sy * out.centre_y, 0.0},
+        {0.0, 0.0, depth_scale, -near_depth * depth_scale},
+        {0.0, 0.0, 1.0, 0.0},
+    }};
+    for (std::size_t row = 0; row < 4; ++row) {
+        const auto& f = rows[row];
+        for (std::size_t r = 0; r < 3; ++r)
+            out.clip[r * 4 + row] = static_cast<float>(
+                f[0] * out.axes[r][0] + f[1] * out.axes[r][1] + f[2] * out.axes[r][2]);
+        out.clip[12 + row] = static_cast<float>(f[0] * out.centre[0] + f[1] * out.centre[1] +
+                                                f[2] * out.centre[2] + f[3]);
+    }
+
+    if (view.shaded) {
+        // The light through the object's own turn only, as the original lights a model's faces.
+        std::array<double, 3> l{};
+        for (std::size_t c = 0; c < 3; ++c)
+            for (std::size_t r = 0; r < 3; ++r)
+                l[c] += view.light[r] * static_cast<double>(object.orientation[c][r]);
+        const double length = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
+        if (length > 0)
+            for (std::size_t c = 0; c < 3; ++c)
+                out.light[c] = static_cast<float>(l[c] / length);
+    }
+    return out;
+}
+
+mesh_model make_mesh_model(const formats::gltf_model& model, float scale) {
+    mesh_model out;
+    std::vector<int> texture_of(model.images.size(), -1);
+    for (std::size_t i = 0; i < model.images.size(); ++i) {
+        auto picture = formats::decode_png(model.images[i]);
+        if (!picture)
+            continue;
+        auto rgba = content::to_rgba(*picture);
+        if (!rgba)
+            continue;
+        texture_of[i] = static_cast<int>(out.textures.size());
+        out.textures.push_back(std::move(*rgba));
+    }
+    for (const auto& mesh : model.meshes) {
+        mesh_model::part part;
+        part.colour = mesh.colour;
+        if (mesh.texture >= 0 && static_cast<std::size_t>(mesh.texture) < texture_of.size())
+            part.texture = texture_of[static_cast<std::size_t>(mesh.texture)];
+        part.indices = mesh.indices;
+        part.points.resize(mesh.positions.size());
+        for (std::size_t i = 0; i < mesh.positions.size(); ++i) {
+            auto& p = part.points[i];
+            p.x = mesh.positions[i][0] * scale;
+            p.y = mesh.positions[i][1] * scale;
+            p.z = mesh.positions[i][2] * scale;
+            if (i < mesh.uvs.size())
+                p.u = mesh.uvs[i][0], p.v = mesh.uvs[i][1];
+        }
+        if (mesh.normals.size() == mesh.positions.size()) {
+            for (std::size_t i = 0; i < mesh.normals.size(); ++i) {
+                auto& p = part.points[i];
+                p.nx = mesh.normals[i][0], p.ny = mesh.normals[i][1], p.nz = mesh.normals[i][2];
+            }
+        } else {
+            // (Without normals, each point faces the way its triangles do, on the whole.)
+            std::vector<std::array<double, 3>> sum(part.points.size());
+            for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
+                const auto& a = part.points[part.indices[t]];
+                const auto& b = part.points[part.indices[t + 1]];
+                const auto& c = part.points[part.indices[t + 2]];
+                const auto n =
+                    cross({b.x - a.x, b.y - a.y, b.z - a.z}, {c.x - a.x, c.y - a.y, c.z - a.z});
+                for (std::size_t k = 0; k < 3; ++k)
+                    for (std::size_t axis = 0; axis < 3; ++axis)
+                        sum[part.indices[t + k]][axis] += n[axis];
+            }
+            for (std::size_t i = 0; i < sum.size(); ++i) {
+                const double length = std::sqrt(sum[i][0] * sum[i][0] + sum[i][1] * sum[i][1] +
+                                                sum[i][2] * sum[i][2]);
+                if (length > 0) {
+                    part.points[i].nx = static_cast<float>(sum[i][0] / length);
+                    part.points[i].ny = static_cast<float>(sum[i][1] / length);
+                    part.points[i].nz = static_cast<float>(sum[i][2] / length);
+                }
+            }
+        }
+        out.parts.push_back(std::move(part));
+    }
+    return out;
+}
+
+std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig,
+                                                     mesh_source meshes) {
+    return std::make_unique<software_painter>(trig, std::move(meshes));
+}
+
+std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
+                                                render::gpu_surface& gpu) {
+    return std::make_unique<gpu_painter>(trig, std::move(meshes), gpu);
+}
+
+std::unique_ptr<presentation> make_truecolour_presentation(int per_unit, mesh_source meshes,
+                                                           render::gpu_surface* gpu) {
+    return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), gpu);
+}
+
+} // namespace starspeed::games::present

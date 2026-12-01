@@ -5,10 +5,10 @@ add_executable(starspeed_unit_tests
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
   unit/species_makers_test.cpp unit/world_fields_test.cpp unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/mt32_synth_test.cpp unit/sound_switch_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp unit/conversation_graphs_test.cpp unit/png_read_test.cpp unit/audio_read_test.cpp unit/gltf_read_test.cpp unit/midi_read_test.cpp
   unit/game_data_list_test.cpp unit/old_names_test.cpp unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
-  unit/hooks_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/pack_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/pack_front_end_test.cpp)
+  unit/hooks_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/pack_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp unit/mesh_painter_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed::game_sequence starspeed::game_modules starspeed::game_host starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
+target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_present starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/pack_front_end_test.cpp)
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
@@ -23,6 +23,15 @@ if(TARGET starspeed::platform)
   target_link_libraries(starspeed_platform_tests PRIVATE starspeed::platform GTest::gtest_main)
   starspeed_copy_runtime_dlls(starspeed_platform_tests)
   gtest_discover_tests(starspeed_platform_tests)
+  if(STARSPEED_GPU)
+    # (Skipped with a message where there is no GPU; STARSPEED_REQUIRE_GPU=1 makes that a failure.)
+    add_executable(starspeed_gpu_tests gpu_test.cpp)
+    target_include_directories(starspeed_gpu_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(starspeed_gpu_tests PRIVATE starspeed::platform starspeed::game_present
+                          starspeed::game_flight starspeed::game_space3d GTest::gtest_main)
+    starspeed_copy_runtime_dlls(starspeed_gpu_tests)
+    gtest_discover_tests(starspeed_gpu_tests)
+  endif()
 endif()
 
 add_executable(starspeed_asset_tests assets/asset_decode_test.cpp)

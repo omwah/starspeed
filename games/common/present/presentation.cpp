@@ -27,8 +27,8 @@ public:
             return;
         renderer_.set_lit(object.lit);
         renderer_.set_plain(object.plain);
-        renderer_.draw(target_, *object.original, object.x, object.y, object.z, object.orientation,
-                       object.animation);
+        renderer_.draw(target_.indexed(), *object.original, object.x, object.y, object.z,
+                       object.orientation, object.animation);
     }
 
     void end() override { target_ = {}; }

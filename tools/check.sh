@@ -3,10 +3,14 @@
 # format of the changed lines.
 #   tools/check.sh [<commit to compare the format against>]      (default: the branch's upstream)
 # Tests that need a game run when STARSPEED_DATA names it. The format check only reports, unless
-# STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs.
+# STARSPEED_FORMAT_STRICT=1. CHECK_JOBS sets the number of parallel jobs. STARSPEED_REQUIRE_GPU=0 lets the GPU
+# tests skip where there is no device.
 cd "$(dirname "$0")/.." || exit 2
 jobs=${CHECK_JOBS:-$(nproc)}
 export SDL_VIDEODRIVER=${SDL_VIDEODRIVER:-dummy} SDL_AUDIODRIVER=${SDL_AUDIODRIVER:-dummy}
+# (The GPU tests choose their own video driver, and lavapipe where it is installed; here a machine
+# without a GPU device fails them rather than skipping them.)
+export STARSPEED_REQUIRE_GPU=${STARSPEED_REQUIRE_GPU:-1}
 status=0
 
 echo "== lints"
