@@ -88,6 +88,19 @@ public:
     /// of random numbers the game draws from.
     static core::result<std::unique_ptr<campaign>>
     load(const vfs::vfs& files, const std::filesystem::path& save_dir, core::shared_rng chance = {});
+    /// What a game is started from, apart from the files its mods change.
+    struct start {
+        std::string build_id;  ///< what names the game in a save
+        hooks::game_data data; ///< the rules and species its module gives
+        std::unique_ptr<const supply::content_source> content; ///< its words, tables and pictures
+    };
+    /// Starts a game from its parts, found without detecting a release of an original: a game
+    /// whose content is in code or in its own files. `files` holds what the mods add and must
+    /// outlive the campaign.
+    static core::result<std::unique_ptr<campaign>> load_with(const vfs::vfs& files,
+                                                             const std::filesystem::path& save_dir,
+                                                             start from,
+                                                             core::shared_rng chance = {});
 
     const content::font& font() const { return font_; }
     /// The small lettering of the cockpit's messages.

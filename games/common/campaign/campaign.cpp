@@ -20,24 +20,29 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     if (detected->build->module_id.empty())
         return fail(errc::unsupported,
                     "the pack for " + detected->build->description + " is not written yet");
-
-    std::unique_ptr<campaign> g(new campaign);
-    g->rng_ = std::move(chance);
-    g->files_ = &files;
-    g->save_dir_ = save_dir;
-    g->build_id_ = detected->build->id;
     auto shipped = shipped_game_data(detected->build->module_id);
     if (!shipped)
         return std::unexpected(shipped.error());
-    g->own_data_ = std::move(*shipped);
-    g->hit_box_table_ = g->own_data_.program.hit_box_table;
-    const std::string conversations = g->own_data_.program.conversations;
-
     // The game's words and tables.
     auto made = supply::read_original_content(files, *detected);
     if (!made)
         return std::unexpected(made.error());
-    g->content_ = std::move(*made);
+    return load_with(files, save_dir, {detected->build->id, std::move(*shipped), std::move(*made)},
+                     std::move(chance));
+}
+
+core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& files,
+                                                            const std::filesystem::path& save_dir,
+                                                            start from, core::shared_rng chance) {
+    std::unique_ptr<campaign> g(new campaign);
+    g->rng_ = std::move(chance);
+    g->files_ = &files;
+    g->save_dir_ = save_dir;
+    g->build_id_ = std::move(from.build_id);
+    g->own_data_ = std::move(from.data);
+    g->hit_box_table_ = g->own_data_.program.hit_box_table;
+    const std::string conversations = g->own_data_.program.conversations;
+    g->content_ = std::move(from.content);
     g->strings_ = g->content_->strings();
 
     // Trade: each species' price row, and the ship's starting cargo.
@@ -57,9 +62,12 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
 
     // The species that can be talked to: each has a dialogue file and a state machine transcribed
     // from the original; `species.json` lists them.
-    const auto index = nlohmann::json::parse(dialog_text(files, conversations), nullptr, false);
+    const auto index =
+        conversations.empty()
+            ? nlohmann::json::array()
+            : nlohmann::json::parse(dialog_text(files, conversations), nullptr, false);
     if (!index.is_array())
-        return fail(errc::bad_format, "dialog/species.json is not a list");
+        return fail(errc::bad_format, "dialog/" + conversations + ".json is not a list");
     if (const auto old = old_names::used_in(index); !old.empty())
         return fail(errc::bad_format, std::string("dialog/") + conversations + ".json: '" + old +
                                           "' is now '" + old_names::renamed(old) + "'");
