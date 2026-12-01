@@ -1,0 +1,39 @@
+#pragma once
+// What a fight says, in the game's words, and what a beaten fleet leaves behind.
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::supply {
+
+/// The lines of the approach to a fleet: the warning, the opening of hostilities, the refusal for
+/// a treaty, the refusal of a species that never fights, and a second refusal (empty where there
+/// is none).
+struct approach_lines {
+    std::array<std::string, 4> lines;
+    std::string second_refusal;
+};
+
+/// The lines of a demand for goods: the refusal, the demand's two halves, and the demand met.
+struct demand_lines {
+    std::string refused, first_half, second_half, met;
+};
+
+/// Content a game does not have is empty.
+struct fight_words {
+    /// The approach as a game says it whose lines begin at the hail, and as one says it whose
+    /// lines begin at the warning (`rules.warning_first_refusals` chooses).
+    std::optional<approach_lines> from_the_hail, from_the_warning;
+    demand_lines demand;
+    std::string surrender, fleet_gone, fleet_destroyed;
+    std::string pod_needs_home; ///< what the pod key says when there is no home base to go to
+    std::string detail_level, frame_rate;
+    std::string probe_launched, probe_no_reply; ///< the probe key's lines
+    std::string former_name, new_name;          ///< the words of a taken system's name
+    std::vector<std::uint8_t> salvage;          ///< eight items for each species, from species 2
+};
+
+} // namespace starspeed::games::supply

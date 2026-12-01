@@ -3,6 +3,7 @@
 #include "games/common/campaign/ending_text.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -29,6 +30,22 @@ public:
                     break;
                 out.push_back(static_cast<char>(c));
             }
+        return out;
+    }
+    /// The first of the NUL-separated strings of `id`; empty when there is none.
+    std::string first_string(const char* id) const {
+        const auto* bytes = first(id);
+        if (!bytes || bytes->empty())
+            return {};
+        const auto parts = common::split_strings(*bytes);
+        return parts.empty() ? std::string() : parts.front();
+    }
+    /// The NUL-ended string at `at` of the block `id`; empty past its end.
+    std::string text_at(const char* id, std::size_t at) const {
+        std::string out;
+        if (const auto* bytes = first(id))
+            for (auto k = at; k < bytes->size() && (*bytes)[k] != 0; ++k)
+                out.push_back(static_cast<char>((*bytes)[k]));
         return out;
     }
 
@@ -93,14 +110,54 @@ cockpit_content read_cockpit(const blocks& from) {
     return c;
 }
 
+fight_words read_fight_words(const blocks& from) {
+    fight_words w;
+    // The approach's four lines sit at fixed places in one stretch of the program, which begins at
+    // the hail or, with a second refusal, at the warning.
+    if (const auto* bytes = from.first("combat.messages"); bytes && !bytes->empty()) {
+        const auto lines = [&](const std::array<std::size_t, 4>& at) {
+            approach_lines a;
+            for (std::size_t i = 0; i < at.size(); ++i)
+                a.lines[i] = from.text_at("combat.messages", at[i]);
+            return a;
+        };
+        w.from_the_hail = lines({0x42, 0x64, 0x0, 0x29});
+        w.from_the_warning = lines({0x0, 0x82, 0x22, 0x4c});
+        w.from_the_warning->second_refusal = from.text_at("combat.messages", 0x66);
+    }
+    w.demand = {from.text_at("combat.demand_text", 0x1D), from.text_at("combat.demand_text", 0x0),
+                from.text_at("combat.demand_text", 0xA), from.text_at("combat.demand_text", 0x36)};
+    // (The lines for a fleet gone and a fleet destroyed follow each other.)
+    w.fleet_gone = from.text_at("combat.scavenge_text", 0x0);
+    w.fleet_destroyed = from.text_at("combat.scavenge_text", 0x22);
+    w.surrender = from.text("combat.surrender_text");
+    w.pod_needs_home = from.first_string("combat.pod_needs_home");
+    w.detail_level = from.first_string("combat.detail_level");
+    w.frame_rate = from.first_string("combat.frame_rate");
+    w.probe_launched = from.first_string("combat.probe_launched");
+    w.probe_no_reply = from.first_string("combat.probe_no_reply");
+    if (const auto* bytes = from.first("combat.former_text"); bytes && !bytes->empty()) {
+        const auto parts = common::split_strings(*bytes);
+        if (!parts.empty())
+            w.former_name = parts[0];
+        if (parts.size() >= 2)
+            w.new_name = parts[1];
+    }
+    if (const auto* bytes = from.first("combat.salvage"))
+        w.salvage.assign(bytes->begin(), bytes->end());
+    return w;
+}
+
 class original_content final : public content_source {
 public:
     explicit original_content(const content::game_content& program)
-        : cockpit_(read_cockpit(blocks(program))) {}
+        : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
+    const fight_words& fight() const override { return fight_; }
 
 private:
     cockpit_content cockpit_;
+    fight_words fight_;
 };
 
 } // namespace

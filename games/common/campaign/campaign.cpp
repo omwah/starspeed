@@ -432,31 +432,12 @@ void campaign::load_ship_assets(const content::game_content& content) {
         fourth_names_ = split_strings((*words)[0]);
     if (const auto* words = blob("species.trajan_names"); words && !words->empty())
         trajan_names_ = split_strings((*words)[0]);
-    if (const auto* words = blob("combat.pod_needs_home"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            pod_home_text_ = parts[0];
-    }
-    if (const auto* words = blob("combat.detail_level"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            detail_text_ = parts[0];
-    }
-    if (const auto* words = blob("combat.frame_rate"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            frame_rate_text_ = parts[0];
-    }
-    if (const auto* words = blob("combat.probe_launched"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            probe_launched_text_ = parts[0];
-    }
-    if (const auto* words = blob("combat.probe_no_reply"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            probe_no_reply_text_ = parts[0];
-    }
+    const auto& fight = content_->fight();
+    pod_home_text_ = fight.pod_needs_home;
+    detail_text_ = fight.detail_level;
+    frame_rate_text_ = fight.frame_rate;
+    probe_launched_text_ = fight.probe_launched;
+    probe_no_reply_text_ = fight.probe_no_reply;
     if (const auto* words = blob("menu.cockpit"); words && !words->empty())
         for (auto& word : split_strings((*words)[0]))
             if (!word.empty())
@@ -509,13 +490,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
             teleported_words_ = parts[0];
     if (const auto* words = blob("travel.text"); words && !words->empty())
         travel_text_ = split_strings((*words)[0]);
-    if (const auto* words = blob("combat.former_text"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            former_text_ = parts[0];
-        if (parts.size() >= 2)
-            new_text_ = parts[1];
-    }
+    former_text_ = fight.former_name;
+    new_text_ = fight.new_name;
     if (const auto* name = blob("world.emptied_name"); name && !name->empty()) {
         const auto parts = split_strings((*name)[0]);
         if (!parts.empty())
@@ -619,35 +595,15 @@ void campaign::load_ship_assets(const content::game_content& content) {
                     break;
                 into->push_back(static_cast<char>(c));
             }
-    if (const auto* lines = blob("combat.messages"); lines && !lines->empty())
-        approach_text_ = (*lines)[0];
     read_approach_lines();
-    if (const auto* demand = blob("combat.demand_text"); demand && !demand->empty()) {
-        const auto& bytes = (*demand)[0];
-        const std::array<std::size_t, 4> at{0x1D, 0x0, 0xA,
-                                            0x36}; // the refusal, the demand's two halves, met
-        const std::array<std::size_t, 4> into{4, 5, 6, 7};
-        for (std::size_t i = 0; i < 4 && at[i] < bytes.size(); ++i)
-            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
-                combat_messages_[into[i]].push_back(static_cast<char>(bytes[k]));
-    }
-    if (const auto* text = blob("combat.scavenge_text"); text && !text->empty()) {
-        // The lines for a fleet gone and a fleet destroyed follow each other (NUL-separated), then the
-        // surrender line.
-        const auto& bytes = (*text)[0];
-        const std::array<std::size_t, 2> at{0x0, 0x22};
-        for (std::size_t i = 0; i < 2 && at[i] < bytes.size(); ++i)
-            for (auto k = at[i]; k < bytes.size() && bytes[k] != 0; ++k)
-                combat_messages_[9 + i].push_back(static_cast<char>(bytes[k]));
-    }
-    if (const auto* text = blob("combat.surrender_text"); text && !text->empty())
-        for (const auto c : (*text)[0]) {
-            if (c == 0)
-                break;
-            combat_messages_[8].push_back(static_cast<char>(c));
-        }
-    if (const auto* loot = blob("combat.salvage"); loot && !loot->empty())
-        salvage_table_.assign((*loot)[0].begin(), (*loot)[0].end());
+    combat_messages_[4] = fight.demand.refused;
+    combat_messages_[5] = fight.demand.first_half;
+    combat_messages_[6] = fight.demand.second_half;
+    combat_messages_[7] = fight.demand.met;
+    combat_messages_[8] = fight.surrender;
+    combat_messages_[9] = fight.fleet_gone;
+    combat_messages_[10] = fight.fleet_destroyed;
+    salvage_table_ = fight.salvage;
     {
         const auto* fitting = blob("ship.new_fitting");
         const auto* picks = blob("ship.damage_picks");
@@ -716,24 +672,16 @@ void campaign::set_preferences(std::shared_ptr<preferences> kept) {
 }
 
 void campaign::read_approach_lines() {
-    // The four lines sit at fixed places in the stretch; they are kept in the order of `world::message` (the
-    // warning, the opening of hostilities, the treaty refusal and the refusal of the species that never fights).
-    const auto& bytes = approach_text_;
-    if (bytes.empty())
+    // They are kept in the order of `world::message`; the second refusal, which only some games
+    // have, comes after the other messages.
+    const auto& fight = content_->fight();
+    const auto& approach =
+        data().rules.warning_first_refusals ? fight.from_the_warning : fight.from_the_hail;
+    if (!approach)
         return;
-    // (Where the stretch begins at the warning, it has a second refusal too.)
-    const bool later = data().rules.warning_first_refusals;
-    const std::array<std::size_t, 4> at = later ? std::array<std::size_t, 4>{0x0, 0x82, 0x22, 0x4c}
-                                                : std::array<std::size_t, 4>{0x42, 0x64, 0x0, 0x29};
-    const auto line = [&bytes](std::size_t from) {
-        std::string text;
-        for (auto k = from; k < bytes.size() && bytes[k] != 0; ++k)
-            text.push_back(static_cast<char>(bytes[k]));
-        return text;
-    };
-    for (std::size_t i = 0; i < 4; ++i)
-        combat_messages_[i] = line(at[i]);
-    combat_messages_[11] = later ? line(0x66) : std::string();
+    for (std::size_t i = 0; i < approach->lines.size(); ++i)
+        combat_messages_[i] = approach->lines[i];
+    combat_messages_[11] = approach->second_refusal;
 }
 
 void campaign::use_game_data(const hooks::game_data& data) {

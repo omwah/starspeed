@@ -542,7 +542,6 @@ private:
     combat::stats_book ship_stats_ = combat::stats_book::shipped();
     combat::species_makers game_species_; ///< the species built from the player's data files, by name
     std::array<std::string, 12> combat_messages_;
-    core::byte_vector approach_text_; ///< the program's stretch the approach's lines are in
     void read_approach_lines();
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each species, from species 2
     std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture

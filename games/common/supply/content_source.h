@@ -3,6 +3,7 @@
 // need not know which files an answer was read from.
 
 #include "games/common/supply/cockpit_content.h"
+#include "games/common/supply/fight_words.h"
 
 namespace starspeed::games::supply {
 
@@ -10,6 +11,7 @@ class content_source {
 public:
     virtual ~content_source() = default;
     virtual const cockpit_content& cockpit() const = 0;
+    virtual const fight_words& fight() const = 0;
 };
 
 } // namespace starspeed::games::supply
