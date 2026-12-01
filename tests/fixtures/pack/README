@@ -1,0 +1,2 @@
+A pack for the tests: the smallest game that reaches its chart, made of files. `fonts/body.png` is a font of patterns
+that depend on the character's code (nobody's lettering), made by `make_font.py` for the sizes in `body.json`.

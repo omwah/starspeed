@@ -1,0 +1,249 @@
+#include "games/common/pack/pack_content.h"
+
+#include "formats/modern/png_read.h"
+#include "games/common/pack/font_atlas.h"
+#include "games/common/supply/words_json.h"
+
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::pack {
+
+namespace {
+
+using nlohmann::json;
+
+core::error bad(const std::string& path, const std::string& why) {
+    return core::error{core::errc::invalid, path + ": " + why};
+}
+
+std::string text_of(const core::byte_vector& bytes) {
+    return {bytes.begin(), bytes.end()};
+}
+
+/// A system of a cluster from its JSON.
+core::result<content::star_system> read_system(const json& in, const std::string& where) {
+    static const char* const known[] = {"name",     "position", "species", "kind",
+                                        "surveyed", "visited",  "taken",   "deposits"};
+    if (!in.is_object())
+        return std::unexpected(bad(where, "a system must be an object"));
+    for (const auto& [key, value] : in.items()) {
+        if (std::ranges::none_of(known, [&](const char* k) { return key == k; }))
+            return std::unexpected(bad(where, "there is nothing called '" + key + "'"));
+    }
+    content::star_system system;
+    if (!in.contains("name") || !in.at("name").is_string() ||
+        in.at("name").get<std::string>().empty())
+        return std::unexpected(bad(where, "a system needs a 'name'"));
+    system.name = in.at("name").get<std::string>();
+    if (!in.contains("position") || !in.at("position").is_array() || in.at("position").size() != 3)
+        return std::unexpected(bad(where, "'position' must be three numbers"));
+    std::array<std::int16_t*, 3> into{&system.x, &system.y, &system.z};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto& v = in.at("position")[i];
+        if (!v.is_number_integer() || v.get<long long>() < -32768 || v.get<long long>() > 32767)
+            return std::unexpected(
+                bad(where, "'position' must be three whole numbers a signed 16-bit field holds"));
+        *into[i] = static_cast<std::int16_t>(v.get<int>());
+    }
+    if (in.contains("species")) {
+        const auto& v = in.at("species");
+        if (!v.is_number_integer() || v.get<long long>() < 0 || v.get<long long>() > 255)
+            return std::unexpected(bad(where, "'species' must be a whole number from 0 to 255"));
+        system.species = static_cast<std::uint8_t>(v.get<int>());
+    }
+    system.trailer[5] = 0xFF;
+    if (in.contains("kind")) {
+        const auto& v = in.at("kind");
+        const std::string kind = v.is_string() ? v.get<std::string>() : "";
+        if (kind == "home")
+            system.trailer[5] = 2;
+        else if (kind == "colony")
+            system.trailer[5] = 1;
+        else if (kind != "empty")
+            return std::unexpected(bad(where, "'kind' must be \"home\", \"colony\" or \"empty\""));
+    }
+    for (const auto& [key, at] :
+         {std::pair{"visited", 1}, std::pair{"surveyed", 2}, std::pair{"taken", 3}}) {
+        if (!in.contains(key))
+            continue;
+        if (!in.at(key).is_boolean())
+            return std::unexpected(bad(where, std::string("'") + key + "' must be true or false"));
+        system.trailer[static_cast<std::size_t>(at)] = in.at(key).get<bool>() ? 1 : 0;
+    }
+    system.deposits.fill(0xFF);
+    if (in.contains("deposits")) {
+        const auto& list = in.at("deposits");
+        if (!list.is_array() || list.size() != system.deposits.size())
+            return std::unexpected(bad(where, "'deposits' must have 11 items"));
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            if (list[i].is_null())
+                continue;
+            const auto& d = list[i];
+            if (!d.is_object() || !d.contains("type") || !d.at("type").is_number_integer() ||
+                d.at("type").get<long long>() < 0 || d.at("type").get<long long>() > 4)
+                return std::unexpected(bad(where, "a deposit needs a 'type' from 0 to 4"));
+            const bool mined =
+                d.contains("mined") && d.at("mined").is_boolean() && d.at("mined").get<bool>();
+            system.deposits[i] =
+                static_cast<std::uint8_t>(d.at("type").get<int>() + (mined ? 0x10 : 0));
+        }
+    }
+    return system;
+}
+
+/// A content source that answers from the files of a pack.
+class pack_content final : public supply::content_source {
+public:
+    explicit pack_content(const vfs::vfs& files) : files_(files) {}
+
+    core::result<void> read_words() {
+        if (auto ok = supply::apply_word_changes(files_, fight_); !ok)
+            return ok;
+        if (auto ok = supply::apply_word_changes(files_, names_); !ok)
+            return ok;
+        return supply::apply_word_changes(files_, screens_);
+    }
+
+    const content::string_table& strings() const override { return strings_; }
+    const supply::cockpit_content& cockpit() const override { return cockpit_; }
+    const supply::fight_words& fight() const override { return fight_; }
+    const supply::world_names& names() const override { return names_; }
+    const supply::screen_words& screens() const override { return screens_; }
+    const supply::opening_content& opening() const override { return opening_; }
+    const supply::ending_content& ending() const override { return ending_; }
+    const supply::ship_tables& ships() const override { return ships_; }
+    const supply::trade_content& trading() const override { return trade_; }
+    const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
+    const supply::translator_content& translator() const override { return translator_; }
+
+    std::shared_ptr<const content::image> picture(std::string_view name) const override {
+        if (!safe(name))
+            return nullptr;
+        const auto file = files_.read("pictures/" + std::string(name) + ".png");
+        if (!file)
+            return nullptr;
+        auto image = formats::decode_png(*file);
+        if (!image)
+            return nullptr;
+        return std::make_shared<const content::image>(std::move(*image));
+    }
+    std::shared_ptr<const formats::pan_file> animation(std::string_view) const override {
+        return nullptr;
+    }
+    std::shared_ptr<const formats::model_catalog> model_set(std::string_view) const override {
+        return nullptr;
+    }
+    bool has_models(std::string_view) const override { return false; }
+    std::optional<formats::palette_range> colours(std::string_view) const override {
+        return std::nullopt;
+    }
+
+    core::result<std::vector<content::font>> fonts(std::string_view name) const override {
+        const std::string path = "fonts/" + std::string(name) + ".json";
+        if (!safe(name))
+            return core::fail(core::errc::invalid, "a font's name must be plain");
+        const auto file = files_.read(path);
+        if (!file)
+            return std::unexpected(file.error());
+        const auto list = json::parse(text_of(*file), nullptr, false);
+        if (!list.is_array() || list.empty())
+            return core::fail(core::errc::invalid, path + ": must be a list of fonts");
+        std::vector<content::font> out;
+        for (const auto& measures : list) {
+            const std::string atlas = measures.is_object() && measures.contains("atlas") &&
+                                              measures.at("atlas").is_string()
+                                          ? measures.at("atlas").get<std::string>()
+                                          : "";
+            if (!safe(atlas))
+                return core::fail(core::errc::invalid,
+                                  path + ": a font needs the plain name of its 'atlas'");
+            const auto bytes = files_.read("fonts/" + atlas);
+            if (!bytes)
+                return std::unexpected(bytes.error());
+            const auto image = formats::decode_png(*bytes);
+            if (!image)
+                return core::fail(image.error().code,
+                                  "fonts/" + atlas + ": " + image.error().message);
+            auto font = read_font_atlas(*image, measures.dump());
+            if (!font)
+                return core::fail(font.error().code, path + ": " + font.error().message);
+            out.push_back(std::move(*font));
+        }
+        return out;
+    }
+
+    std::optional<core::result<content::cluster>> cluster(int number) const override {
+        const std::string path = "clusters/" + std::to_string(number) + ".json";
+        if (!files_.exists(path))
+            return std::nullopt;
+        const auto file = files_.read(path);
+        if (!file)
+            return core::result<content::cluster>(std::unexpected(file.error()));
+        const auto in = json::parse(text_of(*file), nullptr, false);
+        if (!in.is_object() || !in.contains("systems") || !in.at("systems").is_array() ||
+            in.size() != 1)
+            return core::result<content::cluster>(
+                std::unexpected(bad(path, "must be {\"systems\": [...]}")));
+        if (in.at("systems").size() > 256)
+            return core::result<content::cluster>(
+                std::unexpected(bad(path, "has more than 256 systems")));
+        content::cluster made;
+        for (std::size_t i = 0; i < in.at("systems").size(); ++i) {
+            auto system = read_system(in.at("systems")[i], path + " system " + std::to_string(i));
+            if (!system)
+                return core::result<content::cluster>(std::unexpected(system.error()));
+            made.systems.push_back(std::move(*system));
+        }
+        return core::result<content::cluster>(std::move(made));
+    }
+    bool has_cluster(int number) const override {
+        return files_.exists("clusters/" + std::to_string(number) + ".json");
+    }
+    std::optional<core::result<formats::dialog_bin>> dialogue(std::string_view) const override {
+        return std::nullopt;
+    }
+    std::optional<std::vector<std::string>> text_pages(std::string_view) const override {
+        return std::nullopt;
+    }
+    std::optional<std::vector<std::string>> ending_words() const override { return std::nullopt; }
+
+private:
+    /// A name that is one plain path part: letters, digits, '.', '-' and '_'.
+    static bool safe(std::string_view name) {
+        return !name.empty() && name.size() <= 64 && name.front() != '.' &&
+               std::ranges::all_of(name, [](char c) {
+                   return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' ||
+                          c == '_';
+               });
+    }
+
+    const vfs::vfs& files_;
+    content::string_table strings_;
+    supply::cockpit_content cockpit_;
+    supply::fight_words fight_;
+    supply::world_names names_;
+    supply::screen_words screens_;
+    supply::opening_content opening_;
+    supply::ending_content ending_;
+    supply::ship_tables ships_;
+    supply::trade_content trade_;
+    std::optional<supply::engine_room_content> room_;
+    supply::translator_content translator_;
+};
+
+} // namespace
+
+core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files) {
+    auto content = std::make_unique<pack_content>(files);
+    if (auto ok = content->read_words(); !ok)
+        return std::unexpected(ok.error());
+    return content;
+}
+
+} // namespace starspeed::games::pack

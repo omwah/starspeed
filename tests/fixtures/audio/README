@@ -1,0 +1,2 @@
+Four files of the same tone, a 440 Hz sine of 0.05 seconds at 22050 Hz, mono, made with ffmpeg's `sine` source for the
+tests of the audio readers. They are no one's recording: the tone is generated.

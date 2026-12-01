@@ -28,3 +28,24 @@ if(NOT STARSPEED_LUA STREQUAL "OFF")
     target_compile_options(starspeed_lua PRIVATE -w -include ${CMAKE_CURRENT_SOURCE_DIR}/lua/starspeed_config.h)
   endif()
 endif()
+
+# The readers of the open formats a pack's files come in, vendored, so that no build downloads them (licences in each
+# directory).
+add_library(starspeed_lodepng STATIC lodepng/lodepng.cpp)
+add_library(starspeed::lodepng ALIAS starspeed_lodepng)
+target_include_directories(starspeed_lodepng SYSTEM PUBLIC lodepng)
+if(MSVC)
+  target_compile_options(starspeed_lodepng PRIVATE /w)
+else()
+  target_compile_options(starspeed_lodepng PRIVATE -w)
+endif()
+
+# The headers of the audio readers (their code is compiled in engine/formats).
+add_library(starspeed_audio_readers INTERFACE)
+add_library(starspeed::audio_readers ALIAS starspeed_audio_readers)
+target_include_directories(starspeed_audio_readers SYSTEM INTERFACE dr_libs stb_vorbis)
+
+# The glTF reader (header only; its code is compiled in engine/formats).
+add_library(starspeed_cgltf INTERFACE)
+add_library(starspeed::cgltf ALIAS starspeed_cgltf)
+target_include_directories(starspeed_cgltf SYSTEM INTERFACE cgltf)

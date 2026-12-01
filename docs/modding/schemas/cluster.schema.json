@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cluster",
+  "description": "The systems of one cluster of a pack, in clusters/<n>.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "systems"
+  ],
+  "properties": {
+    "systems": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "position"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -32768,
+              "maximum": 32767
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "species": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "kind": {
+            "enum": [
+              "home",
+              "colony",
+              "empty"
+            ]
+          },
+          "surveyed": {
+            "type": "boolean"
+          },
+          "visited": {
+            "type": "boolean"
+          },
+          "taken": {
+            "type": "boolean"
+          },
+          "deposits": {
+            "type": "array",
+            "minItems": 11,
+            "maxItems": 11,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4
+                    },
+                    "mined": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

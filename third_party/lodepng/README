@@ -1,0 +1,1 @@
+lodepng, the PNG reader and writer. Source: github.com/lvandeve/lodepng, commit 7b2893e35891c0c85bee5595caafaf3c2044b409 (version 20261102). zlib licence: the notice is at the top of lodepng.h. The files are unchanged.

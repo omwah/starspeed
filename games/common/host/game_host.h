@@ -36,13 +36,19 @@ class game_host final : public hooks::host_view {
 public:
     /// Looks at `files` (the player's game directory, with any data mods over it), which must outlive the host.
     static core::result<std::unique_ptr<game_host>> open(const vfs::vfs& files);
+    /// The same for a pack in `files`, which runs on the module `game_module` (the common one is
+    /// run alone).
+    static std::unique_ptr<game_host> open_pack(const vfs::vfs& files, std::string game_module);
 
     game_host(const game_host&) = delete;
     game_host& operator=(const game_host&) = delete;
 
     const vfs::vfs& files() const override { return files_; }
     ext::registry& hooks() override { return services_; }
+    /// What was found in the files (nothing for a pack).
     const import::detection& detected() const { return detected_; }
+    /// The module the game runs on, besides the common one.
+    const std::string& game_module() const { return game_module_; }
     ext::registry& services() { return services_; }
     ext::event_bus& events() override { return events_; }
     /// Runs the common module and then the detected game's, out of `table`, then the player's mods. Draws no random
@@ -90,11 +96,13 @@ public:
     const std::string& why_no_campaign() const { return no_campaign_; }
 
 private:
-    game_host(const vfs::vfs& files, import::detection detected) : files_(files), detected_(std::move(detected)) {}
+    game_host(const vfs::vfs& files, std::string game_module, import::detection detected = {})
+        : files_(files), detected_(std::move(detected)), game_module_(std::move(game_module)) {}
     core::result<void> add_data_of(const ext::found_mod& mod);
 
     const vfs::vfs& files_;
     import::detection detected_;
+    std::string game_module_;
     ext::registry services_;
     ext::event_bus events_;
     ext::module_loader loader_;

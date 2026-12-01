@@ -76,7 +76,11 @@ core::result<std::unique_ptr<game_host>> game_host::open(const vfs::vfs& files) 
     auto detected = import::detect_game(files);
     if (!detected)
         return std::unexpected(detected.error());
-    return std::unique_ptr<game_host>(new game_host(files, std::move(*detected)));
+    return std::unique_ptr<game_host>(new game_host(files, detected->build->module_id, *detected));
+}
+
+std::unique_ptr<game_host> game_host::open_pack(const vfs::vfs& files, std::string game_module) {
+    return std::unique_ptr<game_host>(new game_host(files, std::move(game_module)));
 }
 
 core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
@@ -124,7 +128,7 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
     sources.data = &data_;
-    sources.game_module = detected_.build->module_id;
+    sources.game_module = game_module_;
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
     loader_.register_kind(lua);
     mod_states_ = lua;
@@ -133,10 +137,11 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
     std::vector<ext::mod_manifest> manifests;
     for (const auto& mod : mods.mods)
         manifests.push_back(mod.manifest);
+    std::vector<std::string> running{std::string(common_module_id)};
+    if (game_module_ != common_module_id)
+        running.push_back(game_module_);
     try {
-        if (auto loaded = loader_.load({std::string(common_module_id), detected_.build->module_id},
-                                       std::move(manifests), context);
-            !loaded)
+        if (auto loaded = loader_.load(running, std::move(manifests), context); !loaded)
             return loaded;
     } catch (const ext::registry_error& e) {
         return core::fail(core::errc::invalid, e.what());

@@ -19,6 +19,7 @@
 #include "games/common/hooks/sound_setup.h"
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
+#include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/session.h"
@@ -33,6 +34,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -284,12 +287,26 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
-    // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides which of them
-    // load, so it is asked of the game's own files first (files that hold no game are reported below).
+    // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides
+    // which of them load, so it is asked of the game's own files first (files that hold no game are
+    // reported below). A pack (a directory with a game.toml) is a game of its own; anything else is
+    // a game of an original.
+    std::optional<games::pack::pack_manifest> pack_manifest;
+    if (games::pack::holds_pack(files)) {
+        auto read = games::pack::read_manifest(files);
+        if (!read) {
+            std::fprintf(stderr, "%s\n", read.error().message.c_str());
+            return 1;
+        }
+        pack_manifest = std::move(*read);
+    }
     ext::builtin_names builtins;
     for (const auto& module : games::builtin_modules())
         builtins.known.emplace_back(module.id);
-    if (const auto game = import::detect_game(files))
+    if (pack_manifest)
+        builtins.running = {std::string(games::common_module_id),
+                            games::pack::module_of(*pack_manifest)};
+    else if (const auto game = import::detect_game(files))
         builtins.running = {std::string(games::common_module_id), game->build->module_id};
     else
         builtins.running = builtins.known;
@@ -308,11 +325,16 @@ int main(int argc, char** argv) {
     for (const auto& mod : mods->mods)
         std::fprintf(stderr, "mod: %s\n", mod.manifest.id.c_str());
     // Which game it is.
-    auto host = games::host::game_host::open(files);
-    if (!host) {
-        std::fprintf(stderr, "%s\n", host.error().message.c_str());
+    std::unique_ptr<games::host::game_host> game;
+    if (pack_manifest)
+        game = games::host::game_host::open_pack(files, games::pack::module_of(*pack_manifest));
+    else if (auto opened = games::host::game_host::open(files))
+        game = std::move(*opened);
+    else {
+        std::fprintf(stderr, "%s\n", opened.error().message.c_str());
         return 1;
     }
+    auto host = core::result<std::unique_ptr<games::host::game_host>>(std::move(game));
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
@@ -322,7 +344,13 @@ int main(int argc, char** argv) {
     for (const auto& id : (*host)->skipped())
         std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
                      id.c_str());
-    if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random()); loaded)
+    if (pack_manifest) {
+        if (auto loaded = games::pack::load_pack(files, o.save_dir, (*host)->random()); loaded)
+            (*host)->keep(std::move(loaded->campaign));
+        else
+            (*host)->no_campaign(loaded.error().message);
+    } else if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random());
+               loaded)
         (*host)->keep(std::move(*loaded));
     else
         (*host)->no_campaign(loaded.error().message);
@@ -431,7 +459,7 @@ int main(int argc, char** argv) {
     if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
         player.play(*cue);
 
-    pc.title = "starspeed";
+    pc.title = pack_manifest ? pack_manifest->name : "starspeed";
     pc.scale = prefs.video.scale;
     pc.fullscreen = prefs.video.fullscreen;
     auto plat = platform::sdl_platform::create(pc);

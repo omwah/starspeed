@@ -1,6 +1,9 @@
 // A game whose content is made in code starts and reaches its chart without asking for any file
 // of an original game.
 #include "games/common/campaign/campaign.h"
+#include "games/common/pack/font_atlas.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/pack/pack_manifest.h"
 #include "games/common/supply/content_source.h"
 #include "vfs/vfs.h"
 
@@ -8,6 +11,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
 
@@ -131,4 +135,189 @@ TEST(game_in_code, has_no_saved_game_of_an_original_unless_it_says_so) {
     EXPECT_FALSE(game.export_original_save(dir / "NEW.SAV"));
     EXPECT_FALSE(fs::exists(dir / "NEW.SAV"));
     EXPECT_FALSE(game.import_original_save(dir / "OLD.SAV"));
+}
+
+namespace {
+
+/// The pack the tests ship, mounted.
+struct test_pack {
+    vfs::vfs files;
+    std::vector<vfs::file_read> reads;
+    test_pack() {
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        if (source)
+            files.mount("pack", std::move(*source));
+        files.log_reads(&reads);
+    }
+};
+
+std::filesystem::path fresh_dir(const char* name) {
+    const auto dir = std::filesystem::temp_directory_path() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+} // namespace
+
+TEST(pack_manifest, reads_what_a_game_toml_says) {
+    const auto m = games::pack::read_pack_manifest(
+        "id = \"my-game\"\nname = \"My game\"\napi = 1\n[program]\nsave_layout = 0\n");
+    ASSERT_TRUE(m) << m.error().message;
+    EXPECT_EQ(m->id, "my-game");
+    EXPECT_EQ(m->name, "My game");
+    EXPECT_EQ(m->module, "starspeed.common");
+    EXPECT_EQ(m->build_id(), "pack:my-game");
+    EXPECT_NE(m->options.find("save_layout"), std::string::npos);
+}
+
+TEST(pack_manifest, refuses_what_is_missing_or_unknown) {
+    for (const char* text :
+         {"name = \"x\"\napi = 1\n", "id = \"x\"\napi = 1\n", "id = \"x\"\nname = \"x\"\n",
+          "id = \"x\"\nname = \"x\"\napi = 2\n", "id = \"X Y\"\nname = \"x\"\napi = 1\n",
+          "id = \"x\"\nname = \"x\"\napi = 1\nwho = \"me\"\n",
+          "id = ", "id = 5\nname = \"x\"\napi = 1\n"})
+        EXPECT_FALSE(games::pack::read_pack_manifest(text)) << text;
+}
+
+TEST(font_atlas, cuts_glyphs_from_a_picture_by_the_measures) {
+    content::image atlas;
+    atlas.width = 16;
+    atlas.height = 8;
+    atlas.pixels.assign(16 * 8, 0);
+    atlas.pixels[0] = 1;          // glyph 0: top left
+    atlas.pixels[8 + 7 * 16] = 1; // glyph 1: bottom row, left
+    const auto font = games::pack::read_font_atlas(
+        atlas,
+        R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "descender": 2, "fixed_width": 6})");
+    ASSERT_TRUE(font) << font.error().message;
+    EXPECT_EQ(font->first_char, 65);
+    EXPECT_EQ(font->rows(), 8);
+    EXPECT_EQ(font->glyphs[0][0], 0x80);
+    EXPECT_EQ(font->glyphs[0][7], 0);
+    EXPECT_EQ(font->glyphs[1][7], 0x80);
+    EXPECT_EQ(font->advance('A'), 6);
+}
+
+TEST(font_atlas, refuses_measures_that_do_not_fit_the_picture) {
+    content::image atlas;
+    atlas.width = 16;
+    atlas.height = 8;
+    atlas.pixels.assign(16 * 8, 0);
+    for (
+        const char* measures :
+        {R"({"first_char": 65, "glyphs": 3, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6})",
+         R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6})",
+         R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 9, "fixed_width": 6})",
+         R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6, "colour": 1})",
+         R"({"glyphs": 2})", "[]", "nonsense"})
+        EXPECT_FALSE(games::pack::read_font_atlas(atlas, measures)) << measures;
+}
+
+TEST(pack, a_game_of_files_reaches_its_chart_and_asks_for_nothing_else) {
+    test_pack pack;
+    ASSERT_TRUE(games::pack::holds_pack(pack.files));
+    auto loaded = games::pack::load_pack(pack.files, fresh_dir("starspeed_pack_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(loaded->manifest.id, "test-pack");
+    const auto screen = loaded->campaign->begin_new_game(1);
+    ASSERT_TRUE(screen);
+    EXPECT_EQ(screen->name(), "chart");
+    EXPECT_EQ(loaded->campaign->world().view<games::star_system_info>().size(), 3u);
+    // Every file asked for is of the pack's own layout, found there or not found at all.
+    for (const auto& read : pack.reads) {
+        EXPECT_TRUE(read.origin.empty() || read.origin == "pack")
+            << read.path << " was read from " << read.origin;
+        const bool own = read.path == "game.toml" || read.path.rfind("content/", 0) == 0 ||
+                         read.path.rfind("clusters/", 0) == 0 ||
+                         read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0;
+        EXPECT_TRUE(own) << "asked for " << read.path;
+    }
+    EXPECT_FALSE(pack.reads.empty());
+}
+
+TEST(pack, a_saved_game_names_the_pack_and_another_pack_refuses_it) {
+    test_pack pack;
+    const auto dir = fresh_dir("starspeed_pack_saves_test");
+    auto loaded = games::pack::load_pack(pack.files, dir);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_TRUE(loaded->campaign->begin_new_game(1));
+    ASSERT_TRUE(loaded->campaign->save_to(dir / "mine.json"));
+    {
+        std::ifstream in(dir / "mine.json");
+        const std::string text((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+        EXPECT_NE(text.find("pack:test-pack"), std::string::npos);
+    }
+    EXPECT_TRUE(loaded->campaign->load_from(dir / "mine.json"));
+
+    // The same files under another id.
+    vfs::vfs other;
+    auto base =
+        vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+    ASSERT_TRUE(base);
+    other.mount("pack", std::move(*base));
+    auto changed = std::make_unique<vfs::memory_source>();
+    changed->add("game.toml", "id = \"other-pack\"\nname = \"Another\"\napi = 1\n");
+    other.mount("mod:another", std::move(changed));
+    auto second = games::pack::load_pack(other, dir);
+    ASSERT_TRUE(second) << second.error().message;
+    EXPECT_EQ(second->manifest.id, "other-pack");
+    const auto refused = second->campaign->load_from(dir / "mine.json");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("pack:test-pack"), std::string::npos);
+}
+
+TEST(pack, a_mods_words_change_the_packs_and_a_bad_file_stops_it) {
+    test_pack pack;
+    auto mod = std::make_unique<vfs::memory_source>();
+    mod->add("content/fight_words.json", R"({"surrender": "We give up."})");
+    pack.files.mount("mod:words", std::move(mod));
+    auto loaded = games::pack::load_pack(pack.files, fresh_dir("starspeed_pack_words_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(loaded->campaign->content_of_game().fight().surrender, "We give up.");
+
+    test_pack bad;
+    auto broken = std::make_unique<vfs::memory_source>();
+    broken->add("content/fight_words.json", R"({"nothing_like_it": "x"})");
+    bad.files.mount("mod:broken", std::move(broken));
+    const auto result = games::pack::load_pack(bad.files, fresh_dir("starspeed_pack_bad_test"));
+    ASSERT_FALSE(result);
+    EXPECT_NE(result.error().message.find("mod:broken"), std::string::npos);
+}
+
+namespace {
+
+std::string read_text(const std::string& path) {
+    std::ifstream in(path);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+} // namespace
+
+TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
+    const std::string root = std::string(STARSPEED_SOURCE_DIR);
+    const auto cluster =
+        nlohmann::json::parse(read_text(root + "/docs/modding/schemas/cluster.schema.json"));
+    const auto systems = cluster.at("properties").at("systems").at("items").at("properties");
+    const auto file =
+        nlohmann::json::parse(read_text(root + "/tests/fixtures/pack/clusters/1.json"));
+    for (const auto& system : file.at("systems"))
+        for (const auto& [key, value] : system.items())
+            EXPECT_TRUE(systems.contains(key)) << key;
+    const auto fonts =
+        nlohmann::json::parse(read_text(root + "/docs/modding/schemas/fonts.schema.json"));
+    const auto font_keys = fonts.at("items").at("properties");
+    for (const auto& font :
+         nlohmann::json::parse(read_text(root + "/tests/fixtures/pack/fonts/body.json")))
+        for (const auto& [key, value] : font.items())
+            EXPECT_TRUE(font_keys.contains(key)) << key;
+    // And the other way: every key the readers know is in the schema.
+    for (const char* key :
+         {"name", "position", "species", "kind", "surveyed", "visited", "taken", "deposits"})
+        EXPECT_TRUE(systems.contains(key)) << key;
+    for (const char* key : {"atlas", "first_char", "glyphs", "cell_width", "cell_height", "height",
+                            "descender", "spacing", "fixed_width", "widths"})
+        EXPECT_TRUE(font_keys.contains(key)) << key;
 }

@@ -1,0 +1,147 @@
+#include "formats/modern/gltf_read.h"
+
+#define CGLTF_IMPLEMENTATION
+#include <algorithm>
+#include <cgltf.h>
+#include <cstring>
+#include <iterator>
+#include <memory>
+#include <string>
+
+namespace starspeed::formats {
+
+namespace {
+
+constexpr std::size_t most_triangles = 1000000;
+
+struct gltf_deleter {
+    void operator()(cgltf_data* data) const { cgltf_free(data); }
+};
+
+core::error bad(const std::string& why) {
+    return core::error{core::errc::bad_format, "bad glTF file: " + why};
+}
+
+/// Reads an accessor of `width` floats for each element.
+template <std::size_t N>
+bool read_floats(const cgltf_accessor* accessor, std::vector<std::array<float, N>>& out) {
+    out.resize(accessor->count);
+    for (cgltf_size i = 0; i < accessor->count; ++i)
+        if (!cgltf_accessor_read_float(accessor, i, out[i].data(), N))
+            return false;
+    return true;
+}
+
+} // namespace
+
+core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
+    cgltf_options options{};
+    cgltf_data* raw = nullptr;
+    if (const auto r = cgltf_parse(&options, file.data(), file.size(), &raw);
+        r != cgltf_result_success)
+        return std::unexpected(bad("cannot be read"));
+    std::unique_ptr<cgltf_data, gltf_deleter> data(raw);
+    // (no base path is given, so that only the file's own data and data URIs are read, never
+    // another file)
+    for (cgltf_size i = 0; i < data->buffers_count; ++i) {
+        const cgltf_buffer& buffer = data->buffers[i];
+        if (buffer.uri &&
+            std::strncmp(buffer.uri, "data:", 5) != 0) // (no name: the file's own chunk)
+            return std::unexpected(bad("it names another file"));
+    }
+    if (const auto r = cgltf_load_buffers(&options, data.get(), nullptr); r != cgltf_result_success)
+        return std::unexpected(bad("its data cannot be read"));
+    if (cgltf_validate(data.get()) != cgltf_result_success)
+        return std::unexpected(bad("its parts do not fit together"));
+
+    gltf_model model;
+    std::size_t triangles = 0;
+    for (cgltf_size n = 0; n < data->nodes_count; ++n) {
+        const cgltf_node& node = data->nodes[n];
+        if (!node.mesh)
+            continue;
+        float world[16];
+        cgltf_node_transform_world(&node, world);
+        for (cgltf_size p = 0; p < node.mesh->primitives_count; ++p) {
+            const cgltf_primitive& prim = node.mesh->primitives[p];
+            if (prim.type != cgltf_primitive_type_triangles)
+                continue;
+            gltf_mesh mesh;
+            mesh.name = node.mesh->name ? node.mesh->name : (node.name ? node.name : "");
+            for (cgltf_size a = 0; a < prim.attributes_count; ++a) {
+                const cgltf_attribute& attribute = prim.attributes[a];
+                if (attribute.index != 0)
+                    continue;
+                if (attribute.type == cgltf_attribute_type_position &&
+                    !read_floats<3>(attribute.data, mesh.positions))
+                    return std::unexpected(bad("a position cannot be read"));
+                if (attribute.type == cgltf_attribute_type_normal &&
+                    !read_floats<3>(attribute.data, mesh.normals))
+                    return std::unexpected(bad("a normal cannot be read"));
+                if (attribute.type == cgltf_attribute_type_texcoord &&
+                    !read_floats<2>(attribute.data, mesh.uvs))
+                    return std::unexpected(bad("a texture coordinate cannot be read"));
+            }
+            if (mesh.positions.empty())
+                continue;
+            if (!mesh.normals.empty() && mesh.normals.size() != mesh.positions.size())
+                return std::unexpected(bad("normals and positions differ in number"));
+            if (!mesh.uvs.empty() && mesh.uvs.size() != mesh.positions.size())
+                return std::unexpected(bad("texture coordinates and positions differ in number"));
+            if (prim.indices) {
+                mesh.indices.resize(prim.indices->count);
+                for (cgltf_size i = 0; i < prim.indices->count; ++i)
+                    mesh.indices[i] =
+                        static_cast<std::uint32_t>(cgltf_accessor_read_index(prim.indices, i));
+            } else {
+                mesh.indices.resize(mesh.positions.size());
+                for (std::size_t i = 0; i < mesh.indices.size(); ++i)
+                    mesh.indices[i] = static_cast<std::uint32_t>(i);
+            }
+            if (mesh.indices.size() % 3 != 0)
+                return std::unexpected(bad("a mesh's indices are not in threes"));
+            for (const auto index : mesh.indices)
+                if (index >= mesh.positions.size())
+                    return std::unexpected(bad("an index is beyond the mesh's points"));
+            triangles += mesh.indices.size() / 3;
+            if (triangles > most_triangles)
+                return std::unexpected(bad("more triangles than the game reads"));
+            // The node's place: points by the whole matrix, normals by its rotation part (as it is,
+            // for a transform that does not stretch).
+            for (auto& v : mesh.positions) {
+                const float x = v[0], y = v[1], z = v[2];
+                v = {world[0] * x + world[4] * y + world[8] * z + world[12],
+                     world[1] * x + world[5] * y + world[9] * z + world[13],
+                     world[2] * x + world[6] * y + world[10] * z + world[14]};
+            }
+            for (auto& v : mesh.normals) {
+                const float x = v[0], y = v[1], z = v[2];
+                v = {world[0] * x + world[4] * y + world[8] * z,
+                     world[1] * x + world[5] * y + world[9] * z,
+                     world[2] * x + world[6] * y + world[10] * z};
+            }
+            if (prim.material && prim.material->has_pbr_metallic_roughness) {
+                const auto& pbr = prim.material->pbr_metallic_roughness;
+                std::copy(std::begin(pbr.base_color_factor), std::end(pbr.base_color_factor),
+                          mesh.colour.begin());
+                if (pbr.base_color_texture.texture && pbr.base_color_texture.texture->image)
+                    mesh.texture =
+                        static_cast<int>(pbr.base_color_texture.texture->image - data->images);
+            }
+            model.meshes.push_back(std::move(mesh));
+        }
+    }
+    for (cgltf_size i = 0; i < data->images_count; ++i) {
+        const cgltf_image& image = data->images[i];
+        core::byte_vector bytes;
+        if (image.buffer_view && image.buffer_view->buffer->data) {
+            const auto* start = static_cast<const std::uint8_t*>(image.buffer_view->buffer->data) +
+                                image.buffer_view->offset;
+            bytes.assign(start, start + image.buffer_view->size);
+        }
+        model.images.push_back(std::move(bytes));
+    }
+    return model;
+}
+
+} // namespace starspeed::formats

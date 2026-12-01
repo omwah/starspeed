@@ -206,6 +206,8 @@ A game with no original to take its angle arithmetic from can use the tables the
 only, so they come out the same on every platform, and they stand for the originals' tables to within a thousandth or
 so.
 
+A game made wholly of files, with no original, is a [pack](packs.md).
+
 ## Changing a game's words
 
 A mod changes the words of a game by giving a file of the family under `content/`, holding only what it changes:

@@ -1,0 +1,3 @@
+id = "test-pack"
+name = "A pack for the tests"
+api = 1

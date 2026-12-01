@@ -1,0 +1,5 @@
+{"systems": [
+  {"name": "Alpha", "position": [100, 50, 10], "species": 1, "kind": "home"},
+  {"name": "Beta", "position": [220, 120, 30]},
+  {"name": "Gamma", "position": [40, 160, 20], "kind": "colony", "species": 1, "deposits": [{"type": 2}, null, null, null, null, null, null, null, null, null, {"type": 4, "mined": true}]}
+]}
