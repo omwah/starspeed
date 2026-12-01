@@ -1,0 +1,463 @@
+// The two-plane truecolour renderer: the same pictures as the indexed renderer at a pixel to a
+// unit, the same reduced at more, RGBA pictures over and under indexed drawing, and fonts finer
+// than a unit.
+#include "content/convert.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+
+#include <array>
+#include <cstdint>
+#include <gtest/gtest.h>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::render;
+
+namespace {
+
+content::image indexed_picture(int w, int h, std::initializer_list<int> px) {
+    content::image i;
+    i.width = w, i.height = h;
+    for (int p : px)
+        i.pixels.push_back(static_cast<std::uint8_t>(p));
+    return i;
+}
+
+content::image rgba_picture(int w, int h, std::array<std::uint8_t, 4> colour) {
+    content::image i;
+    i.width = w, i.height = h;
+    i.format = content::pixel_format::rgba8;
+    for (int n = 0; n < w * h; ++n)
+        i.pixels.insert(i.pixels.end(), colour.begin(), colour.end());
+    return i;
+}
+
+/// A font of four glyphs ('A'..'D'), three rows and a descender; glyph c is 0xE0 >> c on each row.
+content::font small_font(bool proportional) {
+    content::font f;
+    f.first_char = 'A';
+    f.glyph_count = 4;
+    f.height = 3;
+    f.descender = 1;
+    f.spacing = 1;
+    f.fixed_width = proportional ? 0 : 4;
+    if (proportional)
+        f.widths = {3, 4, 5, 6};
+    for (int c = 0; c < 4; ++c)
+        f.glyphs.push_back(std::vector<std::uint8_t>(4, static_cast<std::uint8_t>(0xE0 >> c)));
+    return f;
+}
+
+/// A palette where colour n is (n, 255 - n, n / 2).
+std::vector<content::rgb> ramp() {
+    std::vector<content::rgb> colours;
+    for (int n = 0; n < 256; ++n)
+        colours.push_back({static_cast<std::uint8_t>(n), static_cast<std::uint8_t>(255 - n),
+                           static_cast<std::uint8_t>(n / 2)});
+    return colours;
+}
+
+/// Everything a screen draws by index, on any renderer: pages, every pen operation, lines in all
+/// directions, spans, rectangles, colour swaps, overlapping copies, clipped and stretched and
+/// flipped sprites, and both kinds of font with every clipping.
+void draw_everything(renderer& r, bool stretched) {
+    r.set_palette(0, ramp());
+    const page_id back = r.create_page();
+    r.clear(back, 3);
+    r.clear(0, 1);
+    view inner;
+    inner.origin_x = 20, inner.origin_y = 10, inner.max_x = 100, inner.max_y = 60;
+    for (int n = 0; n < 40; ++n) {
+        const auto op = static_cast<color_op>(n % 4);
+        r.plot(inner, {static_cast<color_index>(n * 7), op}, n * 3 - 5, n * 2 - 3);
+        r.line({}, {static_cast<color_index>(n + 30), op}, 160, 100, 160 + (n - 20) * 9,
+               100 + ((n * 13) % 41 - 20) * 5);
+    }
+    std::vector<std::uint16_t> left(200), right(200);
+    for (int y = 0; y < 200; ++y) {
+        left[static_cast<std::size_t>(y)] = static_cast<std::uint16_t>((y * 3) % 50);
+        right[static_cast<std::size_t>(y)] = static_cast<std::uint16_t>(40 + (y * 7) % 60);
+    }
+    right[5] = left[5] = 0;
+    view spans;
+    spans.skip_x = 12;
+    right[6] = left[6] = 12;
+    r.fill_spans(spans, 77, 2, 150, left, right);
+    r.fill_rect(inner, {200, color_op::bit_xor}, {-5, -5, 30, 20});
+    r.fill_rect({}, {9, color_op::replace}, {300, 180, 40, 40});
+    r.replace_color({}, {0, 0, 160, 100}, 77, 78);
+    r.copy_rect({}, 10, 10, 31, 17, {}, 13, 11); // overlapping itself
+    r.copy_rect({}, 0, 0, 50, 50, {back}, 280, 170);
+    const auto sprite = indexed_picture(4, 3, {0, 5, 6, 0, 7, 0, 8, 9, 10, 11, 0, 12});
+    r.draw_sprite(inner, -2, -1, sprite);
+    r.draw_sprite(inner, 98, 59, sprite);
+    r.draw_sprite({}, 318, 198, sprite);
+    if (stretched) {
+        r.draw_sprite_scaled(inner, 5, 5, 11, 7, sprite);
+        r.draw_sprite_scaled(inner, 30, 5, -9, -13, sprite);
+        r.draw_sprite_scaled(inner, -3, 50, 17, 20, sprite);
+    }
+    text_style style;
+    style.fg = 14;
+    for (const bool proportional : {false, true}) {
+        const auto font = small_font(proportional);
+        for (const unsigned clipping :
+             {unsigned{clip_none}, unsigned{clip_right}, unsigned{clip_left},
+              unsigned{clip_vertical}, unsigned{clip_all}}) {
+            style.opaque = clipping == clip_left;
+            style.descender_rows = clipping == clip_vertical;
+            style.background = 33;
+            const int y = static_cast<int>(clipping) * 9 + (proportional ? 60 : 0) - 4;
+            r.draw_text(inner, font, style, -6, y,
+                        "AB\x85"
+                        "CDDA\x91"
+                        "BC",
+                        clipping);
+            r.draw_text(inner, font, style, 90, y + 2, "DCBAABCD", clipping);
+        }
+    }
+    r.swap_with_screen(back);
+    r.show(back);
+    r.destroy_page(back);
+}
+
+/// What `draw_everything` makes on the indexed renderer.
+content::image indexed_reference(bool stretched) {
+    indexed_renderer r;
+    draw_everything(r, stretched);
+    return r.screen_image();
+}
+
+/// A picture `k` times as large reduced to a pixel per block, checking every block is one colour.
+content::image reduced(const content::image& picture, int k) {
+    content::image out;
+    out.width = picture.width / k;
+    out.height = picture.height / k;
+    out.format = picture.format;
+    const int bytes = picture.bytes_per_pixel();
+    for (int y = 0; y < out.height; ++y)
+        for (int x = 0; x < out.width; ++x) {
+            const auto first = static_cast<std::size_t>((y * k * picture.width + x * k) * bytes);
+            for (int dy = 0; dy < k; ++dy)
+                for (int dx = 0; dx < k; ++dx)
+                    for (int b = 0; b < bytes; ++b) {
+                        const auto i = static_cast<std::size_t>(
+                            ((y * k + dy) * picture.width + x * k + dx) * bytes + b);
+                        EXPECT_EQ(picture.pixels[i],
+                                  picture.pixels[first + static_cast<std::size_t>(b)])
+                            << "block " << x << "," << y << " is not one colour";
+                    }
+            for (int b = 0; b < bytes; ++b)
+                out.pixels.push_back(picture.pixels[first + static_cast<std::size_t>(b)]);
+        }
+    return out;
+}
+
+const std::uint8_t* pixel_at(const content::image& rgba, int x, int y) {
+    return &rgba.pixels[static_cast<std::size_t>((y * rgba.width + x) * 4)];
+}
+
+void expect_colour(const content::image& rgba, int x, int y, content::rgb colour) {
+    const auto* p = pixel_at(rgba, x, y);
+    EXPECT_EQ((content::rgb{p[0], p[1], p[2]}), colour) << "at " << x << "," << y;
+}
+
+} // namespace
+
+TEST(two_plane, at_a_pixel_to_a_unit_its_index_plane_is_the_indexed_renderers_picture) {
+    const auto expected = indexed_reference(true);
+    two_plane_renderer r(1);
+    draw_everything(r, true);
+    const auto indices = r.indices(0);
+    ASSERT_EQ(indices.size(), expected.pixels.size());
+    EXPECT_TRUE(std::equal(indices.begin(), indices.end(), expected.pixels.begin()));
+    for (const auto mark : r.marks(0))
+        ASSERT_EQ(mark, 1);
+    const auto composite = r.screen_image();
+    const auto shown = content::to_rgba(expected);
+    ASSERT_TRUE(shown);
+    EXPECT_EQ(composite.pixels, shown->pixels);
+    const auto snap = r.snapshot();
+    EXPECT_EQ(snap.format, content::pixel_format::indexed8);
+    EXPECT_EQ(snap.pixels, expected.pixels);
+}
+
+TEST(two_plane, random_drawing_matches_the_indexed_renderer_pixel_for_pixel) {
+    std::mt19937 rng(19);
+    const auto any = [&](int lo, int hi) {
+        return std::uniform_int_distribution<int>(lo, hi)(rng);
+    };
+    for (int round = 0; round < 20; ++round) {
+        indexed_renderer a;
+        two_plane_renderer b(1);
+        std::array<renderer*, 2> both{&a, &b};
+        const auto sprite = indexed_picture(3, 2, {1, 0, 2, 3, 4, 0});
+        const auto font = small_font(round % 2 == 0);
+        for (int n = 0; n < 200; ++n) {
+            view v;
+            v.origin_x = any(-10, 40), v.origin_y = any(-10, 40);
+            v.max_x = any(-1, 300), v.max_y = any(-1, 190);
+            const pen p{static_cast<color_index>(any(0, 255)), static_cast<color_op>(any(0, 3))};
+            const int what = any(0, 7);
+            const int x = any(-20, 330), y = any(-20, 210), x1 = any(-20, 330), y1 = any(-20, 210);
+            for (auto* r : both) {
+                text_style style;
+                style.fg = p.color;
+                style.opaque = what == 7;
+                switch (what) {
+                case 0:
+                    r->plot(v, p, x, y);
+                    break;
+                case 1:
+                    r->line(v, p, x, y, x1, y1);
+                    break;
+                case 2:
+                    r->fill_rect(v, p, {x, y, any(0, 0) + 13, 9});
+                    break;
+                case 3:
+                    r->replace_color(v, {x, y, 40, 30}, p.color, 99);
+                    break;
+                case 4:
+                    r->copy_rect(v, x, y, 21, 15, {}, x1, y1);
+                    break;
+                case 5:
+                    r->draw_sprite(v, x, y, sprite);
+                    break;
+                case 6:
+                    r->draw_sprite_scaled(v, x, y, x1 / 8 - 20, y1 / 8 - 13, sprite);
+                    break;
+                default:
+                    r->draw_text(v, font, style, x, y,
+                                 "ABCD\x8A"
+                                 "DCBA",
+                                 p.color & 7u);
+                    break;
+                }
+            }
+        }
+        const auto& expected = a.screen_image().pixels;
+        const auto got = b.indices(0);
+        ASSERT_TRUE(std::equal(got.begin(), got.end(), expected.begin(), expected.end()))
+            << "round " << round;
+    }
+}
+
+TEST(two_plane, at_more_pixels_to_a_unit_the_picture_reduces_to_the_indexed_renderers) {
+    const auto expected = content::to_rgba(indexed_reference(false));
+    ASSERT_TRUE(expected);
+    for (const int k : {2, 3}) {
+        two_plane_renderer r(k);
+        draw_everything(r, false);
+        const auto& picture = r.screen_image();
+        ASSERT_EQ(picture.width, 320 * k);
+        ASSERT_EQ(picture.height, 200 * k);
+        EXPECT_EQ(reduced(picture, k).pixels, expected->pixels) << "k = " << k;
+        // A screen drawn again from the snapshot sees a pixel to a unit, as before.
+        const auto snap = r.snapshot();
+        EXPECT_EQ(snap.width, 320);
+        EXPECT_EQ(snap.pixels, indexed_reference(false).pixels);
+    }
+}
+
+TEST(two_plane, text_measures_and_places_in_units_whatever_the_pixels_to_a_unit) {
+    for (const bool proportional : {false, true}) {
+        const auto font = small_font(proportional);
+        indexed_renderer one;
+        text_style s1;
+        const int end1 = one.draw_text({}, font, s1, 7, 9, "ABCDDCBA");
+        for (const int k : {1, 2, 4}) {
+            two_plane_renderer r(k);
+            text_style s;
+            EXPECT_EQ(r.draw_text({}, font, s, 7, 9, "ABCDDCBA"), end1);
+            EXPECT_EQ(r.text_width(font, "AB\x81"
+                                         "CD"),
+                      one.text_width(font, "AB\x81"
+                                           "CD"));
+        }
+    }
+}
+
+TEST(two_plane, a_font_finer_than_a_unit_is_drawn_at_the_pictures_pixels) {
+    // One glyph, 'A': four pixels wide and high, a checkerboard, two pixels to a unit.
+    content::font fine;
+    fine.first_char = 'A';
+    fine.glyph_count = 1;
+    fine.height = 4;
+    fine.fixed_width = 4;
+    fine.spacing = 1;
+    fine.detail = 2;
+    fine.glyphs.push_back({0xA0, 0x50, 0xA0, 0x50});
+    // Five pixels of font a letter: two letters are ten, five units.
+    two_plane_renderer exact(2);
+    EXPECT_EQ(exact.text_width(fine, "AA"), 5);
+    text_style style;
+    style.fg = 9;
+    EXPECT_EQ(exact.draw_text({}, fine, style, 3, 4, "AA"), 8);
+    const auto idx = exact.indices(0);
+    const int w = 640;
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 10; ++x) {
+            const int col = x % 5;
+            const bool ink = col < 4 && ((col + y) % 2 == 0);
+            EXPECT_EQ(idx[static_cast<std::size_t>((8 + y) * w + 6 + x)], ink ? 9 : 0)
+                << x << "," << y;
+        }
+    // Half a unit of text is one unit; an odd measure rounds up.
+    EXPECT_EQ(exact.text_width(fine, "A"), 3);
+    // At four pixels to a unit each pixel of the font is a block of two.
+    two_plane_renderer coarse(4);
+    text_style s4;
+    s4.fg = 9;
+    EXPECT_EQ(coarse.draw_text({}, fine, s4, 3, 4, "AA"), 8);
+    const auto idx4 = coarse.indices(0);
+    EXPECT_EQ(idx4[static_cast<std::size_t>(16 * 1280 + 12)], 9);
+    EXPECT_EQ(idx4[static_cast<std::size_t>(17 * 1280 + 13)], 9);
+    EXPECT_EQ(idx4[static_cast<std::size_t>(16 * 1280 + 14)], 0);
+    // Cut to the view, in the picture's pixels.
+    two_plane_renderer cut(2);
+    view v;
+    v.max_x = 4, v.max_y = 0;
+    text_style sc;
+    sc.fg = 9;
+    cut.draw_text(v, fine, sc, 3, 0, "AA");
+    const auto idxc = cut.indices(0);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 20; ++x)
+            if (x >= 10 || y >= 2)
+                EXPECT_EQ(idxc[static_cast<std::size_t>(y * 640 + x)], 0) << x << "," << y;
+    // The indexed renderer draws it too, a pixel to a unit (every other pixel of the font).
+    indexed_renderer one;
+    text_style s1;
+    s1.fg = 9;
+    EXPECT_EQ(one.draw_text({}, fine, s1, 3, 4, "AA"), 8);
+    EXPECT_EQ(one.get_pixel(0, 3, 4), 9);
+}
+
+TEST(two_plane, a_mixed_frame_recolours_only_the_indexed_pixels_still_shown) {
+    // An RGBA background, indexed text over it, then an RGBA sprite over part of the text.
+    for (const int k : {1, 3}) {
+        two_plane_renderer r(k, {64, 32, core::layout_space::pixel_shape::square});
+        r.set_palette(0, ramp());
+        r.draw_sprite({}, 0, 0, rgba_picture(64, 32, {10, 20, 30, 255}));
+        // A bar of glyphs: 'D' is six columns wide, three rows, all ink in its first three.
+        auto font = small_font(true);
+        for (auto& g : font.glyphs)
+            g.assign(4, 0xFF);
+        text_style style;
+        style.fg = 40;
+        r.draw_text({}, font, style, 4, 4, "DDD");
+        r.draw_sprite({}, 8, 4, rgba_picture(6, 2, {200, 100, 50, 255}));
+        // The text's colour changes.
+        r.set_palette(40, std::vector<content::rgb>{{1, 2, 3}});
+        const auto& frame = r.screen_image();
+        ASSERT_EQ(frame.width, 64 * k);
+        const auto unit = [&](int ux, int uy, content::rgb c) {
+            for (int dy = 0; dy < k; ++dy)
+                for (int dx = 0; dx < k; ++dx)
+                    expect_colour(frame, ux * k + dx, uy * k + dy, c);
+        };
+        unit(4, 4, {1, 2, 3});       // text still shown: the new colour
+        unit(5, 6, {1, 2, 3});       // its last row, beside the sprite
+        unit(8, 4, {200, 100, 50});  // under the sprite: the sprite
+        unit(13, 5, {200, 100, 50}); // the sprite's last pixel
+        unit(14, 5, {1, 2, 3});      // text again beyond it
+        unit(8, 6, {1, 2, 3});       // the row under the sprite is text
+        unit(0, 0, {10, 20, 30});    // the background
+        unit(30, 20, {10, 20, 30});
+        // The marks say which plane each pixel shows.
+        const auto marks = r.marks(0);
+        EXPECT_EQ(marks[static_cast<std::size_t>(4 * k * 64 * k + 4 * k)], 1);
+        EXPECT_EQ(marks[static_cast<std::size_t>(4 * k * 64 * k + 8 * k)], 0);
+        // A snapshot of a mixed frame is the composite, a pixel to a unit.
+        const auto snap = r.snapshot();
+        EXPECT_EQ(snap.format, content::pixel_format::rgba8);
+        EXPECT_EQ(snap.width, 64);
+        expect_colour(snap, 4, 4, {1, 2, 3});
+        expect_colour(snap, 9, 5, {200, 100, 50});
+    }
+}
+
+TEST(two_plane, rgba_pictures_are_clear_at_alpha_zero_and_blended_between) {
+    two_plane_renderer r(2, {8, 8, core::layout_space::pixel_shape::square});
+    r.set_palette(0, ramp());
+    r.clear(0, 100);
+    content::image sprite = rgba_picture(2, 1, {255, 255, 255, 0});
+    sprite.pixels[4] = 0, sprite.pixels[5] = 0, sprite.pixels[6] = 0, sprite.pixels[7] = 128;
+    const auto drawn = r.draw_sprite({}, 1, 1, sprite);
+    ASSERT_TRUE(drawn);
+    EXPECT_EQ(*drawn, (rect{1, 1, 2, 1}));
+    const auto& frame = r.screen_image();
+    expect_colour(frame, 2, 2, {100, 155, 50}); // clear: the palette's colour 100
+    // Half of black over colour 100.
+    expect_colour(frame, 4, 2, {50, 77, 25});
+    EXPECT_EQ(r.get_pixel(0, 1, 1), 100);
+    EXPECT_EQ(r.get_pixel(0, 2, 1), 0); // shows its colour, not an index
+    // A blended pixel keeps its colour when the palette changes; a pen marks it indexed again.
+    r.set_palette(100, std::vector<content::rgb>{{0, 0, 0}});
+    expect_colour(r.screen_image(), 4, 2, {50, 77, 25});
+    r.plot({}, {7, color_op::replace}, 2, 1);
+    expect_colour(r.screen_image(), 4, 2, {7, 248, 3});
+    // A colour swap passes over pixels that show their colour.
+    r.draw_sprite({}, 0, 0, rgba_picture(1, 1, {9, 9, 9, 255}));
+    r.replace_color({}, {0, 0, 8, 8}, 0, 5);
+    expect_colour(r.screen_image(), 0, 0, {9, 9, 9});
+}
+
+TEST(two_plane, a_stretched_picture_is_sampled_at_the_pictures_pixels) {
+    // A 2 x 2 picture stretched into one unit at two pixels to a unit keeps all four.
+    two_plane_renderer r(2, {4, 4, core::layout_space::pixel_shape::square});
+    const auto drawn = r.draw_sprite_scaled({}, 1, 1, 1, 1, indexed_picture(2, 2, {1, 2, 3, 4}));
+    ASSERT_TRUE(drawn);
+    EXPECT_EQ(*drawn, (rect{1, 1, 1, 1}));
+    const auto idx = r.indices(0);
+    EXPECT_EQ(idx[2 * 8 + 2], 1);
+    EXPECT_EQ(idx[2 * 8 + 3], 2);
+    EXPECT_EQ(idx[3 * 8 + 2], 3);
+    EXPECT_EQ(idx[3 * 8 + 3], 4);
+    // An RGBA layer the size of its view, in the picture's pixels, lands pixel for pixel.
+    content::image layer = rgba_picture(4, 4, {0, 0, 0, 255});
+    for (int i = 0; i < 16; ++i)
+        layer.pixels[static_cast<std::size_t>(i * 4)] = static_cast<std::uint8_t>(i);
+    view v;
+    v.origin_x = 1, v.origin_y = 1, v.max_x = 1, v.max_y = 1;
+    r.draw_sprite_scaled(v, 0, 0, 2, 2, layer);
+    const auto& frame = r.screen_image();
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x)
+            EXPECT_EQ(pixel_at(frame, 2 + x, 2 + y)[0], y * 4 + x);
+}
+
+TEST(two_plane, copies_and_page_swaps_carry_both_planes_and_the_marks) {
+    two_plane_renderer r(2, {16, 8, core::layout_space::pixel_shape::square});
+    r.set_palette(0, ramp());
+    r.clear(0, 4);
+    r.draw_sprite({}, 0, 0, rgba_picture(2, 2, {50, 60, 70, 255}));
+    const page_id back = r.create_page();
+    r.copy_rect({}, 0, 0, 3, 2, {back}, 5, 3);
+    r.swap_with_screen(back);
+    const auto& frame = r.screen_image();
+    expect_colour(frame, 10, 6, {50, 60, 70});
+    expect_colour(frame, 13, 7, {50, 60, 70});
+    expect_colour(frame, 14, 6, {4, 251, 2});
+    expect_colour(frame, 0, 0, {0, 255, 0}); // the page made blank
+    // Planes kept and put back.
+    const auto kept = r.planes();
+    r.clear(0, 9);
+    r.restore(kept);
+    EXPECT_EQ(r.screen_image().pixels, kept.composite().pixels);
+}
+
+TEST(two_plane, a_new_space_starts_an_empty_screen_of_its_size_times_the_pixels_to_a_unit) {
+    two_plane_renderer r(3);
+    r.clear(0, 5);
+    r.begin_frame({1280, 720, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(r.width(), 1280);
+    EXPECT_EQ(r.screen_image().width, 3840);
+    EXPECT_EQ(r.screen_image().height, 2160);
+    EXPECT_EQ(r.get_pixel(0, 0, 0), 0);
+    r.plot({}, {6, color_op::replace}, 1279, 719);
+    EXPECT_EQ(r.get_pixel(0, 1279, 719), 6);
+    EXPECT_EQ(r.indices(0).back(), 6);
+}

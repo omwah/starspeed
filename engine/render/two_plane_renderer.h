@@ -1,0 +1,138 @@
+#pragma once
+
+#include "render/renderer.h"
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <vector>
+
+namespace starspeed::render {
+
+/// A frame's two planes and which one each pixel shows, at a renderer's pixels: what a screen
+/// keeps of a picture to put it back, or to dissolve another over it.
+struct frame_planes {
+    int width = 0, height = 0;         ///< in pixels
+    std::vector<std::uint8_t> index;   ///< a palette index for each pixel
+    std::vector<std::uint8_t> indexed; ///< 1 where the pixel shows its index, 0 its colour
+    std::vector<std::uint8_t> rgba;    ///< four bytes for each pixel: r, g, b, a
+    content::palette pal{};            ///< the palette in force when they were kept
+
+    /// Pixel `at` (row-major) of `from` copied here: its index, its colour and which it shows.
+    void copy_pixel(const frame_planes& from, std::size_t at) {
+        index[at] = from.index[at];
+        indexed[at] = from.indexed[at];
+        for (std::size_t c = 0; c < 4; ++c)
+            rgba[at * 4 + c] = from.rgba[at * 4 + c];
+    }
+    /// The frame as it is shown: each pixel in its palette colour or its own, fully opaque.
+    content::image composite() const;
+};
+
+/// The truecolour renderer: pictures of any size, `pixels_per_unit` pixels to a unit of the
+/// screen's space each way, each page with two planes.
+///
+/// - The **index plane** takes everything drawn by palette index (pens, lines, spans, text,
+///   indexed pictures). It is shown through the current palette when the frame is composited, so
+///   every palette effect (cycles, fades, `set_palette`, `replace_color`) works as it does on the
+///   indexed renderer.
+/// - The **RGBA plane** takes RGBA pictures (and the 3D layer a mesh painter draws).
+///
+/// Each pixel shows the plane that drew it last: drawing by index marks it indexed, drawing an
+/// RGBA picture over it clears the mark. Index 0 of an indexed picture and alpha 0 of an RGBA one
+/// are transparent; an RGBA pixel partly transparent is blended with what is shown there then,
+/// and so no longer follows the palette.
+///
+/// What is drawn in units is drawn a block of pixels to a unit, so the picture reduced by
+/// `pixels_per_unit` is the indexed renderer's: at 1 the index plane is the indexed renderer's
+/// picture exactly. Finer than a unit are pictures drawn stretched (sampled at the picture's
+/// pixels), fonts whose `detail` is above 1, and an RGBA layer drawn stretched to its view.
+class two_plane_renderer final : public renderer {
+public:
+    explicit two_plane_renderer(int pixels_per_unit = 1, const core::layout_space& space = {});
+
+    /// Pixels of the picture to a unit, each way.
+    int pixels_per_unit() const { return k_; }
+    /// The screen's size in units.
+    int width() const { return width_; }
+    int height() const { return height_; }
+
+    void begin_frame(const core::layout_space& space) override;
+
+    page_id create_page() override;
+    void destroy_page(page_id page) override;
+    void clear(page_id page, color_index color) override;
+    void show(page_id page) override;
+    void swap_with_screen(page_id page) override;
+
+    void set_palette(int first, std::span<const content::rgb> colors) override;
+    const content::palette& palette() const override { return palette_; }
+
+    color_index get_pixel(page_id page, int x, int y) const override;
+    void plot(const view& v, const pen& p, int x, int y) override;
+    void line(const view& v, const pen& p, int x0, int y0, int x1, int y1) override;
+    void fill_spans(const view& v, color_index color, int y0, int y1,
+                    std::span<const std::uint16_t> left,
+                    std::span<const std::uint16_t> right) override;
+    void fill_rect(const view& v, const pen& p, const rect& r) override;
+    void replace_color(const view& v, const rect& r, color_index from, color_index to) override;
+    void copy_rect(const view& src, int sx, int sy, int w, int h, const view& dst, int dx,
+                   int dy) override;
+
+    std::optional<rect> draw_sprite(const view& v, int x, int y,
+                                    const content::image& sprite) override;
+    std::optional<rect> draw_sprite_scaled(const view& v, int x, int y, int w, int h,
+                                           const content::image& sprite) override;
+
+    int draw_text(const view& v, const content::font& font, text_style& style, int x, int y,
+                  std::string_view text, unsigned clipping = clip_all) override;
+    int text_width(const content::font& font, std::string_view text) const override;
+
+    /// The screen composited: an RGBA picture of the space times `pixels_per_unit`.
+    const content::image& screen_image() override;
+    /// The screen a pixel to a unit (each unit's top-left pixel): an indexed picture with the
+    /// palette while every pixel shows its index, else the composite as RGBA.
+    content::image snapshot() override;
+
+    /// Both planes of a page and its marks, at the picture's pixels.
+    frame_planes planes(page_id page = 0) const;
+    /// Puts `planes` back on a page of their size (its palette is not loaded).
+    void restore(const frame_planes& planes, page_id page = 0);
+
+    /// A page's index plane, a byte a pixel, row-major (the page's width in pixels to a row).
+    std::span<const std::uint8_t> indices(page_id page) const;
+    /// A page's marks: 1 where a pixel shows its index.
+    std::span<const std::uint8_t> marks(page_id page) const;
+    /// A page's RGBA plane, four bytes a pixel.
+    std::span<const std::uint8_t> colours(page_id page) const;
+
+private:
+    struct page_data {
+        int units_w = 0, units_h = 0; ///< in units
+        int width = 0, height = 0;    ///< in pixels
+        std::vector<std::uint8_t> index, indexed, rgba;
+    };
+    page_data& page(page_id id);
+    const page_data& page(page_id id) const;
+    std::unique_ptr<page_data> blank() const;
+    static void copy_page(const page_data& from, page_data& to);
+    view sized(view v) const;
+
+    /// Applies `p` to every pixel of unit (ux, uy) of `pg` (page coordinates), marking them.
+    void put_unit(page_data& pg, int ux, int uy, const pen& p);
+    /// Applies `p` to pixel (x, y) of `pg`, marking it.
+    static void put_pixel(page_data& pg, int x, int y, const pen& p);
+    /// Lays colour `c` (r, g, b, a) over pixel (x, y) of `pg`: a clear one leaves it, an opaque
+    /// one replaces it, one between blends with what the pixel shows now.
+    void blend_pixel(page_data& pg, int x, int y, const std::uint8_t* c);
+    /// A view told in pixels: its origin and extents times `k_`.
+    view fine(const view& units) const;
+
+    int k_ = 1;
+    int width_, height_;
+    std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
+    content::palette palette_{};
+    content::image screen_image_;
+};
+
+} // namespace starspeed::render
