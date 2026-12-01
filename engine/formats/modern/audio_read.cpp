@@ -7,37 +7,25 @@
 #define STB_VORBIS_HEADER_ONLY
 #define STB_VORBIS_NO_STDIO
 #define STB_VORBIS_NO_PUSHDATA_API
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <stb_vorbis.c>
 #include <string>
+#include <vector>
 
 namespace starspeed::formats {
 
 namespace {
 
 constexpr std::uint64_t most_frames = 600ull * 48000ull;
+constexpr std::size_t chunk_frames = 4096;
 
-/// Takes the samples of a decoder that gave them in a buffer of its own.
-template <class Sample>
-core::result<audio_clip> take(Sample* data, std::uint64_t frames, unsigned channels, unsigned rate,
-                              void (*release)(void*), const char* what) {
-    if (!data)
-        return core::fail(core::errc::bad_format, std::string("bad ") + what + " file");
-    audio_clip clip;
-    const bool fits =
-        channels >= 1 && channels <= 8 && rate > 0 && frames > 0 && frames <= most_frames;
-    if (fits) {
-        clip.rate = static_cast<int>(rate);
-        clip.channels = static_cast<int>(channels);
-        clip.samples.assign(data, data + frames * channels);
-    }
-    release(data);
-    if (!fits)
-        return core::fail(core::errc::bad_format,
-                          std::string("a ") + what +
-                              " file of a size or kind the game does not read");
-    return clip;
+core::error refused(const char* what) {
+    return core::error{core::errc::bad_format,
+                       std::string("a ") + what + " file of a size or kind the game does not read"};
 }
 
 bool starts_with(std::span<const std::uint8_t> file, const char* tag, std::size_t at = 0) {
@@ -45,48 +33,93 @@ bool starts_with(std::span<const std::uint8_t> file, const char* tag, std::size_
     return file.size() >= at + n && std::memcmp(file.data() + at, tag, n) == 0;
 }
 
+/// Reads a decoder's frames a chunk at a time, so that no more than `most_frames` are ever held:
+/// `read(buffer, n)` gives how many frames it put in the buffer (0 at the end).
+template <class Read>
+core::result<audio_clip> collect(int channels, int rate, const char* what, Read read) {
+    if (channels < 1 || channels > 8 || rate < 1000 || rate > 400000)
+        return std::unexpected(refused(what));
+    audio_clip clip;
+    clip.rate = rate;
+    clip.channels = channels;
+    std::vector<std::int16_t> buffer(chunk_frames * static_cast<std::size_t>(channels));
+    for (;;) {
+        const std::uint64_t got = read(buffer.data(), chunk_frames);
+        if (got == 0)
+            break;
+        if (clip.frames() + got > most_frames)
+            return std::unexpected(refused(what));
+        clip.samples.insert(clip.samples.end(), buffer.begin(),
+                            buffer.begin() + static_cast<std::ptrdiff_t>(got) * channels);
+    }
+    if (clip.samples.empty())
+        return core::fail(core::errc::bad_format, std::string("bad ") + what + " file");
+    return clip;
+}
+
 } // namespace
 
 core::result<audio_clip> decode_audio(std::span<const std::uint8_t> file) {
-    if (file.size() > 256u * 1024u * 1024u)
+    if (file.size() > 256u * 1024u * 1024u ||
+        file.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
         return core::fail(core::errc::bad_format, "an audio file of a size the game does not read");
     if (starts_with(file, "RIFF") && starts_with(file, "WAVE", 8)) {
-        unsigned channels = 0, rate = 0;
-        drwav_uint64 frames = 0;
-        auto* data = drwav_open_memory_and_read_pcm_frames_s16(file.data(), file.size(), &channels,
-                                                               &rate, &frames, nullptr);
-        return take(data, frames, channels, rate, [](void* p) { drwav_free(p, nullptr); }, "WAV");
+        drwav wav;
+        if (!drwav_init_memory(&wav, file.data(), file.size(), nullptr))
+            return core::fail(core::errc::bad_format, "bad WAV file");
+        if (wav.totalPCMFrameCount > most_frames) {
+            drwav_uninit(&wav);
+            return std::unexpected(refused("WAV"));
+        }
+        auto clip = collect(static_cast<int>(wav.channels), static_cast<int>(wav.sampleRate), "WAV",
+                            [&](std::int16_t* out, std::size_t n) {
+                                return drwav_read_pcm_frames_s16(&wav, n, out);
+                            });
+        drwav_uninit(&wav);
+        return clip;
     }
     if (starts_with(file, "OggS")) {
-        int channels = 0, rate = 0;
-        short* data = nullptr;
-        if (file.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
-            return core::fail(core::errc::bad_format,
-                              "an audio file of a size the game does not read");
-        const int frames = stb_vorbis_decode_memory(file.data(), static_cast<int>(file.size()),
-                                                    &channels, &rate, &data);
-        return take(
-            data, frames > 0 ? static_cast<std::uint64_t>(frames) : 0,
-            static_cast<unsigned>(channels), static_cast<unsigned>(rate),
-            [](void* p) { std::free(p); }, "Ogg");
+        int error = 0;
+        stb_vorbis* const ogg =
+            stb_vorbis_open_memory(file.data(), static_cast<int>(file.size()), &error, nullptr);
+        if (!ogg)
+            return core::fail(core::errc::bad_format, "bad Ogg file");
+        const stb_vorbis_info info = stb_vorbis_get_info(ogg);
+        auto clip =
+            collect(info.channels, static_cast<int>(info.sample_rate), "Ogg",
+                    [&](std::int16_t* out, std::size_t n) {
+                        return static_cast<std::uint64_t>(std::max(
+                            0, stb_vorbis_get_samples_short_interleaved(
+                                   ogg, info.channels, out, static_cast<int>(n) * info.channels)));
+                    });
+        stb_vorbis_close(ogg);
+        return clip;
     }
     if (starts_with(file, "fLaC")) {
-        unsigned channels = 0, rate = 0;
-        drflac_uint64 frames = 0;
-        auto* data = drflac_open_memory_and_read_pcm_frames_s16(file.data(), file.size(), &channels,
-                                                                &rate, &frames, nullptr);
-        return take(data, frames, channels, rate, [](void* p) { drflac_free(p, nullptr); }, "FLAC");
+        drflac* const flac = drflac_open_memory(file.data(), file.size(), nullptr);
+        if (!flac)
+            return core::fail(core::errc::bad_format, "bad FLAC file");
+        core::result<audio_clip> clip = std::unexpected(refused("FLAC"));
+        if (flac->totalPCMFrameCount <= most_frames)
+            clip = collect(static_cast<int>(flac->channels), static_cast<int>(flac->sampleRate),
+                           "FLAC", [&](std::int16_t* out, std::size_t n) {
+                               return drflac_read_pcm_frames_s16(flac, n, out);
+                           });
+        drflac_close(flac);
+        return clip;
     }
     // An MP3 file starts with a tag or a frame's sync bits.
     if (starts_with(file, "ID3") ||
         (file.size() > 2 && file[0] == 0xFF && (file[1] & 0xE0) == 0xE0)) {
-        drmp3_config config{};
-        drmp3_uint64 frames = 0;
-        auto* data = drmp3_open_memory_and_read_pcm_frames_s16(file.data(), file.size(), &config,
-                                                               &frames, nullptr);
-        return take(
-            data, frames, config.channels, config.sampleRate,
-            [](void* p) { drmp3_free(p, nullptr); }, "MP3");
+        drmp3 mp3;
+        if (!drmp3_init_memory(&mp3, file.data(), file.size(), nullptr))
+            return core::fail(core::errc::bad_format, "bad MP3 file");
+        auto clip = collect(static_cast<int>(mp3.channels), static_cast<int>(mp3.sampleRate), "MP3",
+                            [&](std::int16_t* out, std::size_t n) {
+                                return drmp3_read_pcm_frames_s16(&mp3, n, out);
+                            });
+        drmp3_uninit(&mp3);
+        return clip;
     }
     return core::fail(core::errc::bad_format, "not a WAV, Ogg, FLAC or MP3 file");
 }

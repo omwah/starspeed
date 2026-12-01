@@ -15,7 +15,7 @@ tools/lint.sh || status=1
 echo "== format of the changed lines"
 base=${1:-$(git rev-parse --verify -q '@{upstream}' || echo HEAD)}
 # (C++ only: the data files keep their own layout.)
-changes=$(git clang-format --extensions c,cc,cpp,h,hpp --diff "$base" 2>&1)
+changes=$(git clang-format --extensions c,cc,cpp,h,hpp --diff "$base" -- . ':!third_party' 2>&1)
 case $changes in
     "" | "no modified files to format" | "clang-format did not modify any files") echo "as configured" ;;
     "diff "*)

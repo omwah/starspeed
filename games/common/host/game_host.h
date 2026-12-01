@@ -36,8 +36,8 @@ class game_host final : public hooks::host_view {
 public:
     /// Looks at `files` (the player's game directory, with any data mods over it), which must outlive the host.
     static core::result<std::unique_ptr<game_host>> open(const vfs::vfs& files);
-    /// The same for a pack in `files`, which runs on the module `game_module` (the common one is
-    /// run alone).
+    /// The same for a pack in `files`, which runs on the module `game_module`, besides the common
+    /// one.
     static std::unique_ptr<game_host> open_pack(const vfs::vfs& files, std::string game_module);
 
     game_host(const game_host&) = delete;
@@ -47,8 +47,8 @@ public:
     ext::registry& hooks() override { return services_; }
     /// What was found in the files (nothing for a pack).
     const import::detection& detected() const { return detected_; }
-    /// The module the game runs on, besides the common one.
-    const std::string& game_module() const { return game_module_; }
+    /// The game's data, for what sets it before the modules load (a pack's options).
+    hooks::game_data& data_to_set() { return data_; }
     ext::registry& services() { return services_; }
     ext::event_bus& events() override { return events_; }
     /// Runs the common module and then the detected game's, out of `table`, then the player's mods. Draws no random

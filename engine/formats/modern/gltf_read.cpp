@@ -6,6 +6,8 @@
 #include <cstring>
 #include <iterator>
 #include <memory>
+#include <new>
+#include <stdexcept>
 #include <string>
 
 namespace starspeed::formats {
@@ -13,6 +15,8 @@ namespace starspeed::formats {
 namespace {
 
 constexpr std::size_t most_triangles = 1000000;
+constexpr std::size_t most_points = 4000000;         ///< points in all the meshes together
+constexpr std::size_t most_image_bytes = 256u << 20; ///< bytes of all the pictures together
 
 struct gltf_deleter {
     void operator()(cgltf_data* data) const { cgltf_free(data); }
@@ -25,6 +29,9 @@ core::error bad(const std::string& why) {
 /// Reads an accessor of `width` floats for each element.
 template <std::size_t N>
 bool read_floats(const cgltf_accessor* accessor, std::vector<std::array<float, N>>& out) {
+    // (An accessor with no data behind it reads as zeros: nothing a file may make us fill in.)
+    if (!accessor->buffer_view || accessor->count > most_points)
+        return false;
     out.resize(accessor->count);
     for (cgltf_size i = 0; i < accessor->count; ++i)
         if (!cgltf_accessor_read_float(accessor, i, out[i].data(), N))
@@ -34,7 +41,23 @@ bool read_floats(const cgltf_accessor* accessor, std::vector<std::array<float, N
 
 } // namespace
 
+namespace {
+core::result<gltf_model> read_model(std::span<const std::uint8_t> file);
+}
+
 core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
+    try {
+        return read_model(file);
+    } catch (const std::bad_alloc&) {
+        return std::unexpected(bad("it needs more memory than the game allows"));
+    } catch (const std::length_error&) {
+        return std::unexpected(bad("it needs more memory than the game allows"));
+    }
+}
+
+namespace {
+
+core::result<gltf_model> read_model(std::span<const std::uint8_t> file) {
     cgltf_options options{};
     cgltf_data* raw = nullptr;
     if (const auto r = cgltf_parse(&options, file.data(), file.size(), &raw);
@@ -55,7 +78,7 @@ core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
         return std::unexpected(bad("its parts do not fit together"));
 
     gltf_model model;
-    std::size_t triangles = 0;
+    std::size_t triangles = 0, points = 0, image_bytes = 0;
     for (cgltf_size n = 0; n < data->nodes_count; ++n) {
         const cgltf_node& node = data->nodes[n];
         if (!node.mesh)
@@ -88,7 +111,12 @@ core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
                 return std::unexpected(bad("normals and positions differ in number"));
             if (!mesh.uvs.empty() && mesh.uvs.size() != mesh.positions.size())
                 return std::unexpected(bad("texture coordinates and positions differ in number"));
+            points += mesh.positions.size();
+            if (points > most_points)
+                return std::unexpected(bad("more points than the game reads"));
             if (prim.indices) {
+                if (!prim.indices->buffer_view || prim.indices->count > 3 * most_triangles)
+                    return std::unexpected(bad("a mesh's indices cannot be read"));
                 mesh.indices.resize(prim.indices->count);
                 for (cgltf_size i = 0; i < prim.indices->count; ++i)
                     mesh.indices[i] =
@@ -137,11 +165,16 @@ core::result<gltf_model> decode_gltf(std::span<const std::uint8_t> file) {
         if (image.buffer_view && image.buffer_view->buffer->data) {
             const auto* start = static_cast<const std::uint8_t*>(image.buffer_view->buffer->data) +
                                 image.buffer_view->offset;
+            image_bytes += image.buffer_view->size;
+            if (image_bytes > most_image_bytes)
+                return std::unexpected(bad("more picture data than the game reads"));
             bytes.assign(start, start + image.buffer_view->size);
         }
         model.images.push_back(std::move(bytes));
     }
     return model;
 }
+
+} // namespace
 
 } // namespace starspeed::formats

@@ -1,5 +1,6 @@
 // A game whose content is made in code starts and reaches its chart without asking for any file
 // of an original game.
+#include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/pack_game.h"
@@ -177,6 +178,7 @@ TEST(pack_manifest, refuses_what_is_missing_or_unknown) {
          {"name = \"x\"\napi = 1\n", "id = \"x\"\napi = 1\n", "id = \"x\"\nname = \"x\"\n",
           "id = \"x\"\nname = \"x\"\napi = 2\n", "id = \"X Y\"\nname = \"x\"\napi = 1\n",
           "id = \"x\"\nname = \"x\"\napi = 1\nwho = \"me\"\n",
+          "id = \"x\"\nname = \"x\"\napi = 1\nmodule = \"starspeed.other\"\n",
           "id = ", "id = 5\nname = \"x\"\napi = 1\n"})
         EXPECT_FALSE(games::pack::read_pack_manifest(text)) << text;
 }
@@ -320,4 +322,66 @@ TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
     for (const char* key : {"atlas", "first_char", "glyphs", "cell_width", "cell_height", "height",
                             "descender", "spacing", "fixed_width", "widths"})
         EXPECT_TRUE(font_keys.contains(key)) << key;
+}
+
+TEST(pack, a_picture_keeps_its_indices_so_that_one_palette_entry_changes_only_its_own_pixels) {
+    // Entries 1 and 2 are the same colour, as a pack's art may have them (two parts that are one
+    // colour until a game recolours one).
+    content::image art;
+    art.width = 4;
+    art.height = 1;
+    art.pixels = {0, 1, 2, 1};
+    content::palette pal;
+    pal.colors[0] = {0, 0, 0};
+    pal.colors[1] = {250, 40, 40};
+    pal.colors[2] = {250, 40, 40};
+    art.pal = pal;
+    const auto png = formats::encode_png(art);
+    ASSERT_TRUE(png);
+    test_pack pack;
+    auto mod = std::make_unique<vfs::memory_source>();
+    mod->add("pictures/two.png", vfs::bytes(png->begin(), png->end()));
+    pack.files.mount("mod:art", std::move(mod));
+    auto loaded = games::pack::load_pack(pack.files, fresh_dir("starspeed_pack_art_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto picture = loaded->campaign->content_of_game().picture("two");
+    ASSERT_TRUE(picture);
+    ASSERT_TRUE(picture->pal);
+    EXPECT_EQ(picture->pixels, art.pixels);
+    auto changed = *picture->pal;
+    changed.colors[1] = {0, 255, 0};
+    const auto shown = [&](const content::palette& p, int x) {
+        return p.colors[picture->pixels[static_cast<std::size_t>(x)]];
+    };
+    EXPECT_NE(shown(changed, 1), shown(*picture->pal, 1));
+    EXPECT_NE(shown(changed, 3), shown(*picture->pal, 3));
+    EXPECT_EQ(shown(changed, 2),
+              shown(*picture->pal, 2)); // (entry 2 was the same colour, and stays)
+    EXPECT_EQ(shown(changed, 0), shown(*picture->pal, 0));
+}
+
+TEST(pack, its_options_set_the_data_a_host_gives_the_game) {
+    const auto manifest = games::pack::read_pack_manifest(
+        "id = \"p\"\nname = \"P\"\napi = 1\n[program]\nstock_taken_everywhere = true\n");
+    ASSERT_TRUE(manifest) << manifest.error().message;
+    starspeed::games::hooks::game_data
+        data; // (what a host starts from: an original's layout and conversations)
+    ASSERT_TRUE(games::pack::apply_pack_options(data, *manifest));
+    EXPECT_EQ(data.program.save_layout, 0);
+    EXPECT_TRUE(data.program.conversations.empty());
+    EXPECT_TRUE(data.program.stock_taken_everywhere);
+}
+
+TEST(pack, a_cluster_with_something_a_deposit_does_not_have_is_refused) {
+    test_pack pack;
+    auto mod = std::make_unique<vfs::memory_source>();
+    mod->add(
+        "clusters/1.json",
+        R"({"systems":[{"name":"A","position":[1,2,3],"deposits":[{"type":1,"colour":2},null,null,null,null,null,null,null,null,null,null]}]})");
+    pack.files.mount("mod:cluster", std::move(mod));
+    auto loaded = games::pack::load_pack(pack.files, fresh_dir("starspeed_pack_deposit_test"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto cluster = loaded->campaign->content_of_game().cluster(1);
+    ASSERT_TRUE(cluster);
+    EXPECT_FALSE(*cluster);
 }

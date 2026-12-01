@@ -60,9 +60,11 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
         return std::unexpected(bad("no header"));
     const auto format = big(file.subspan(8, 2), 2);
     const auto count = big(file.subspan(10, 2), 2);
+    if (big(file.subspan(4, 4), 4) > file.size())
+        return std::unexpected(bad("a header longer than the file"));
     midi_file out;
     out.division = static_cast<std::uint16_t>(big(file.subspan(12, 2), 2));
-    if (format > 1)
+    if (format > 1 || (format == 0 && count != 1))
         return std::unexpected(bad("a format the game does not read"));
     if (out.division == 0 || (out.division & 0x8000))
         return std::unexpected(bad("a time the game does not read"));
@@ -89,6 +91,8 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
             std::uint32_t delta = 0;
             if (!in.quantity(delta))
                 return std::unexpected(bad("a time is cut short"));
+            if (delta > 0xFFFFFFFFu - now)
+                return std::unexpected(bad("a time beyond what the game reads"));
             now += delta;
             if (++events > most_events)
                 return std::unexpected(bad("more events than the game reads"));
@@ -103,6 +107,7 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
                 return std::unexpected(bad("a message has no status"));
             midi_event event{now, {static_cast<std::uint8_t>(status)}};
             if (status == 0xFF) {
+                running = 0; // (a meta event ends running status)
                 if (in.done())
                     return std::unexpected(bad("a meta event is cut short"));
                 const auto type = in.byte();
@@ -128,6 +133,7 @@ core::result<midi_file> decode_midi(std::span<const std::uint8_t> file) {
                 event.data.insert(event.data.end(), q.begin(), q.end());
                 event.data.insert(event.data.end(), data.begin(), data.end());
             } else if (status == 0xF0 || status == 0xF7) {
+                running = 0;
                 std::uint32_t length = 0;
                 if (!in.quantity(length) || !in.has(length))
                     return std::unexpected(bad("a system message is cut short"));

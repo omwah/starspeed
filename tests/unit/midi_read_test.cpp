@@ -61,3 +61,22 @@ TEST(midi_read, refuses_what_is_cut_short_or_of_a_kind_it_does_not_read) {
     frames[12] = 0xE7; // (a time in frames to the second)
     EXPECT_FALSE(formats::decode_midi(frames));
 }
+
+TEST(midi_read, a_meta_event_ends_running_status_and_a_time_that_does_not_fit_is_refused) {
+    // A note-on, a text event, then data bytes with no status: refused, as running status ended.
+    const core::byte_vector after_meta{'M', 'T', 'h', 'd',  0,    0,   0, 6,  0,   0,  0,   1,
+                                       0,   96,  'M', 'T',  'r',  'k', 0, 0,  0,   13, 0,   0x90,
+                                       60,  100, 0,   0xFF, 0x01, 0,   0, 62, 100, 0,  0xFF};
+    EXPECT_FALSE(formats::decode_midi(after_meta));
+    // Two delays of 0x0FFFFFFF (the most a quantity holds) four times over do fit; a sum past 32
+    // bits does not.
+    core::byte_vector long_track{'M', 'T', 'h', 'd', 0,   0,   0,   6, 0, 0, 0,
+                                 1,   0,   96,  'M', 'T', 'r', 'k', 0, 0, 0, 0};
+    for (int i = 0; i < 17; ++i)
+        long_track.insert(long_track.end(), {0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0x01, 0x00});
+    long_track[21] = static_cast<std::uint8_t>(long_track.size() - 22);
+    EXPECT_FALSE(formats::decode_midi(long_track));
+    // Format 0 holds one track.
+    core::byte_vector two_tracks{'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 2, 0, 96};
+    EXPECT_FALSE(formats::decode_midi(two_tracks));
+}

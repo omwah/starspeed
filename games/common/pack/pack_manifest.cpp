@@ -44,6 +44,10 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text) {
         return std::unexpected(ok.error());
     if (auto ok = text_of("module", out.module); !ok)
         return std::unexpected(ok.error());
+    if (out.module != common_module_id)
+        return core::fail(
+            core::errc::invalid,
+            "game.toml: 'module' must be \"starspeed.common\" (a pack runs on the common module)");
     if (!good_id(out.id))
         return core::fail(core::errc::invalid,
                           "game.toml: 'id' must be 1 to 40 lower-case letters, digits, '-' or '_'");

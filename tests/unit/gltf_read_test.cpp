@@ -87,3 +87,13 @@ TEST(gltf_read, refuses_a_file_that_names_another_file) {
     ASSERT_FALSE(result);
     EXPECT_NE(result.error().message.find("another file"), std::string::npos);
 }
+
+TEST(gltf_read, refuses_an_accessor_with_nothing_behind_it_or_too_many_points) {
+    // A position accessor with no buffer view reads as zeros: a file must not make the game fill in
+    // billions.
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
+        R"("meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],)"
+        R"("accessors":[{"componentType":5126,"count":4000000000,"type":"VEC3"}]})";
+    EXPECT_FALSE(formats::decode_gltf(std::vector<std::uint8_t>(json.begin(), json.end())));
+}

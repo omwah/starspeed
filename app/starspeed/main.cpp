@@ -252,6 +252,7 @@ int main(int argc, char** argv) {
     options o;
     if (!parse_args(argc, argv, o))
         return usage();
+    const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
 
@@ -299,6 +300,10 @@ int main(int argc, char** argv) {
             return 1;
         }
         pack_manifest = std::move(*read);
+        // (A pack keeps its saved games in a folder of its own, apart from the originals' and other
+        // packs'.)
+        if (!save_dir_given)
+            o.save_dir = o.save_dir / "packs" / pack_manifest->id;
     }
     ext::builtin_names builtins;
     for (const auto& module : games::builtin_modules())
@@ -334,7 +339,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", opened.error().message.c_str());
         return 1;
     }
-    auto host = core::result<std::unique_ptr<games::host::game_host>>(std::move(game));
+    const auto host = &game;
+    if (pack_manifest)
+        if (auto applied = games::pack::apply_pack_options((*host)->data_to_set(), *pack_manifest);
+            !applied) {
+            std::fprintf(stderr, "%s\n", applied.error().message.c_str());
+            return 1;
+        }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
@@ -345,7 +356,9 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
                      id.c_str());
     if (pack_manifest) {
-        if (auto loaded = games::pack::load_pack(files, o.save_dir, (*host)->random()); loaded)
+        if (auto loaded =
+                games::pack::load_pack(files, *pack_manifest, o.save_dir, (*host)->random());
+            loaded)
             (*host)->keep(std::move(loaded->campaign));
         else
             (*host)->no_campaign(loaded.error().message);

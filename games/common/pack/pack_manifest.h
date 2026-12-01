@@ -13,7 +13,8 @@ struct pack_manifest {
     std::string
         id; ///< the pack's name for saves and files: lower-case letters, digits, '-' and '_'
     std::string name;   ///< what the player is shown
-    std::string module; ///< the module the game runs on (the common one if the file does not say)
+    std::string
+        module; ///< the module the game runs on: the common one (the only one a pack may name)
     /// The options of the game (the tables of the file other than the reserved ones), as the JSON
     /// of a `game.json`.
     std::string options;

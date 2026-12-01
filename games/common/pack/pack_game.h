@@ -2,6 +2,7 @@
 // Starting a game from a pack.
 
 #include "games/common/campaign/campaign.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_manifest.h"
 
 #include <filesystem>
@@ -25,9 +26,17 @@ struct loaded_pack {
     std::unique_ptr<common::campaign> campaign;
 };
 
+/// Gives `data` what the manifest says of the game's options: no conversations of an original's, no
+/// saved game of one, and the tables of `game.toml`.
+core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
+                                    core::shared_rng chance = {});
+/// The same for a manifest already read (so that one place decides what the pack is).
+core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifest,
+                                    const std::filesystem::path& save_dir,
                                     core::shared_rng chance = {});
 
 } // namespace starspeed::games::pack

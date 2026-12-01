@@ -5,6 +5,10 @@
 #include "games/common/host/game_host.h"
 #include "games/common/module/front_end_requests.h"
 
+#include <memory>
+#include <string>
+#include <vector>
+
 namespace starspeed::games::pack {
 
 namespace {

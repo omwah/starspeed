@@ -120,3 +120,13 @@ TEST(png_read, refuses_what_is_no_png_or_cut_short) {
     cut.resize(cut.size() / 2);
     EXPECT_FALSE(formats::decode_png(cut));
 }
+
+TEST(png_read, refuses_a_picture_larger_than_the_game_reads_before_making_its_pixels) {
+    // A file that is only a header, claiming 16384 by 16384 (more than 64 million pixels).
+    std::vector<std::uint8_t> file = {0x89, 'P', 'N',  'G', 0x0D, 0x0A, 0x1A, 0x0A, 0,    0,
+                                      0,    13,  'I',  'H', 'D',  'R',  0,    0,    0x40, 0,
+                                      0,    0,   0x40, 0,   8,    6,    0,    0,    0};
+    file.insert(file.end(), {0, 0, 0, 0}); // (the checksum is not looked at before the size)
+    const auto result = formats::decode_png(file);
+    ASSERT_FALSE(result);
+}

@@ -3,10 +3,16 @@
 #include <cstdint>
 #include <cstdlib>
 #include <lodepng.h>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace starspeed::formats {
+
+namespace {
+constexpr std::uint64_t most_pixels = 64ull * 1024 * 1024; ///< (a picture of 8192 by 8192)
+}
 
 core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
     lodepng::State state;
@@ -18,30 +24,30 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
         if (error)
             return core::fail(core::errc::bad_format,
                               std::string("not a PNG file: ") + lodepng_error_text(error));
-        if (width == 0 || height == 0 || width > 16384 || height > 16384)
+        if (width == 0 || height == 0 || width > 16384 || height > 16384 ||
+            static_cast<std::uint64_t>(width) * height > most_pixels)
             return core::fail(core::errc::bad_format,
                               "a PNG file of a size the game does not read");
     }
-    std::vector<unsigned char> raw;
-    {
+    const LodePNGColorMode& mode =
+        state.info_png.color; // (its palette is read after the decode, which makes it)
+    const bool palette = mode.colortype == LCT_PALETTE;
+    const bool grey = mode.colortype == LCT_GREY && mode.bitdepth <= 8;
+    // (what inflating may give is what the picture needs, with a byte for each row's filter, and no
+    // more)
+    state.decoder.zlibsettings.max_output_size =
+        static_cast<std::size_t>(width) * height * 8 + height + 64;
+    content::image out;
+    out.width = static_cast<int>(width);
+    out.height = static_cast<int>(height);
+    if (palette || grey) {
         unsigned char* data = nullptr;
         const unsigned error =
             lodepng_decode(&data, &width, &height, &state, file.data(), file.size());
         if (error)
             return core::fail(core::errc::bad_format,
                               std::string("bad PNG file: ") + lodepng_error_text(error));
-        // (the size is that of the file's own mode: the conversion was switched off)
-        raw.assign(data, data + lodepng_get_raw_size(width, height, &state.info_png.color));
-        std::free(data);
-    }
-
-    const LodePNGColorMode& mode = state.info_png.color;
-    const bool palette = mode.colortype == LCT_PALETTE;
-    const bool grey = mode.colortype == LCT_GREY && mode.bitdepth <= 8;
-    content::image out;
-    out.width = static_cast<int>(width);
-    out.height = static_cast<int>(height);
-    if (palette || grey) {
+        std::unique_ptr<unsigned char, void (*)(void*)> raw(data, [](void* p) { std::free(p); });
         out.format = content::pixel_format::indexed8;
         out.pixels.resize(static_cast<std::size_t>(width) * height);
         const unsigned depth = mode.bitdepth;
@@ -49,7 +55,7 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
         // not padded)
         for (std::size_t i = 0; i < out.pixels.size(); ++i) {
             const std::size_t bit = i * depth;
-            const std::uint8_t byte = raw[bit / 8];
+            const std::uint8_t byte = raw.get()[bit / 8];
             const unsigned value =
                 depth == 8 ? byte : (byte >> (8 - depth - bit % 8)) & ((1u << depth) - 1u);
             // (a grey of fewer bits is spread over the range, as a grey picture is seen)
@@ -67,14 +73,17 @@ core::result<content::image> decode_png(std::span<const std::uint8_t> file) {
         }
         return out;
     }
-    // Anything else is read as 8-bit RGBA.
+    // Anything else is read as 8-bit RGBA, in one go.
+    lodepng::State colour;
+    colour.decoder.zlibsettings.max_output_size = state.decoder.zlibsettings.max_output_size;
     std::vector<unsigned char> rgba;
-    if (const unsigned error = lodepng::decode(rgba, width, height, file.data(), file.size());
+    if (const unsigned error =
+            lodepng::decode(rgba, width, height, colour, file.data(), file.size());
         error)
         return core::fail(core::errc::bad_format,
                           std::string("bad PNG file: ") + lodepng_error_text(error));
     out.format = content::pixel_format::rgba8;
-    out.pixels.assign(rgba.begin(), rgba.end());
+    out.pixels = std::move(rgba);
     return out;
 }
 

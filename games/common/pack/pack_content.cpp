@@ -6,10 +6,14 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <cstdint>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::pack {
@@ -85,6 +89,11 @@ core::result<content::star_system> read_system(const json& in, const std::string
             if (list[i].is_null())
                 continue;
             const auto& d = list[i];
+            if (d.is_object())
+                for (const auto& [key, value] : d.items())
+                    if (key != "type" && !(key == "mined" && value.is_boolean()))
+                        return std::unexpected(
+                            bad(where, "a deposit has only 'type' and 'mined' (true or false)"));
             if (!d.is_object() || !d.contains("type") || !d.at("type").is_number_integer() ||
                 d.at("type").get<long long>() < 0 || d.at("type").get<long long>() > 4)
                 return std::unexpected(bad(where, "a deposit needs a 'type' from 0 to 4"));
@@ -163,6 +172,13 @@ public:
             if (!safe(atlas))
                 return core::fail(core::errc::invalid,
                                   path + ": a font needs the plain name of its 'atlas'");
+            // (the measures are numbers and a flat list of them: nothing nested)
+            for (const auto& [key, value] : measures.items())
+                for (const auto& item : value)
+                    if (item.is_structured())
+                        return core::fail(core::errc::invalid,
+                                          path + ": '" + key +
+                                              "' is nested more than a font's measures are");
             const auto bytes = files_.read("fonts/" + atlas);
             if (!bytes)
                 return std::unexpected(bytes.error());

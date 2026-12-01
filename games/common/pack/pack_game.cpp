@@ -22,20 +22,30 @@ std::string module_of(const pack_manifest& manifest) {
     return manifest.module == common_module_id ? std::string(pack_module_id) : manifest.module;
 }
 
+core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest) {
+    data.program.conversations.clear();
+    data.program.save_layout = 0;
+    if (!manifest.options.empty() && manifest.options != "{}")
+        if (auto added = common::add_game_data(data, "game.json", manifest.options); !added)
+            return core::fail(added.error().code, "game.toml: " + added.error().message);
+    return {};
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
     if (!manifest)
         return std::unexpected(manifest.error());
+    return load_pack(files, std::move(*manifest), save_dir, std::move(chance));
+}
+
+core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifest,
+                                    const std::filesystem::path& save_dir,
+                                    core::shared_rng chance) {
     common::campaign::start from;
-    from.build_id = manifest->build_id();
-    // A pack has no conversations of an original's unless its options name some, and no saved game
-    // of one.
-    from.data.program.conversations.clear();
-    from.data.program.save_layout = 0;
-    if (!manifest->options.empty() && manifest->options != "{}")
-        if (auto added = common::add_game_data(from.data, "game.json", manifest->options); !added)
-            return core::fail(added.error().code, "game.toml: " + added.error().message);
+    from.build_id = manifest.build_id();
+    if (auto applied = apply_pack_options(from.data, manifest); !applied)
+        return std::unexpected(applied.error());
     auto content = read_pack_content(files);
     if (!content)
         return std::unexpected(content.error());
@@ -44,7 +54,7 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));
     if (!campaign)
         return std::unexpected(campaign.error());
-    return loaded_pack{std::move(*manifest), std::move(*campaign)};
+    return loaded_pack{std::move(manifest), std::move(*campaign)};
 }
 
 } // namespace starspeed::games::pack
