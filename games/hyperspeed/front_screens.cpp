@@ -70,27 +70,10 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     for (const auto& page : opening.ship_pages)
         g->ship_plans_.push_back({page.file, page.models, page.distances});
 
-    if (const auto tables = content->blobs.find("math.tables"),
-        octants = content->blobs.find("math.octants");
-        tables != content->blobs.end() && octants != content->blobs.end() &&
-        !octants->second.empty() && octants->second[0].size() >= 32) {
-        core::byte_vector bytes;
-        for (const auto& part : tables->second)
-            bytes.insert(bytes.end(), part.begin(), part.end());
-        std::array<std::uint16_t, 16> oct{};
-        for (std::size_t i = 0; i < 16; ++i)
-            oct[i] = static_cast<std::uint16_t>(octants->second[0][2 * i] |
-                                                octants->second[0][2 * i + 1] << 8);
-        if (bytes.size() >= 0x3C00)
-            g->trig_ =
-                std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00), oct);
-    }
+    if (const auto& angles = source.ships().angles)
+        g->trig_ = angles->trig;
     // The cockpit the credits and the menu are drawn in: its picture, tables and lights, and what
     // a new ship is fitted with.
-    const auto blob = [&](const char* id) -> const core::byte_vector* {
-        const auto it = content->blobs.find(id);
-        return it == content->blobs.end() || it->second.empty() ? nullptr : &it->second.front();
-    };
     const auto& cockpit = source.cockpit();
     g->cockpit_name_ = cockpit.picture;
     if (cockpit.stars)
@@ -100,9 +83,8 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         g->glow_shades_[i] = cockpit.glow_shades[i];
     if (cockpit.blink)
         g->blink_tables_ = *cockpit.blink;
-    if (const auto* fitting = blob("ship.new_fitting"))
-        if (const auto* picks = blob("ship.damage_picks"))
-            g->new_ship_ = combat::ship_systems(*fitting, *picks);
+    if (const auto& new_ship = source.ships().new_ship)
+        g->new_ship_ = *new_ship;
     // The pages' words.
     g->pages_ = source.screens().menus.pages;
 

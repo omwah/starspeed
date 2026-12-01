@@ -2,6 +2,7 @@
 
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/world/species_ids.h"
 
 #include <algorithm>
 #include <array>
@@ -311,19 +312,93 @@ ending_content read_ending(const blocks& from, const content::game_content& prog
     return c;
 }
 
+ship_tables read_ship_tables(const blocks& from, const content::game_content& program) {
+    ship_tables t;
+    const auto angles = program.blobs.find("math.tables");
+    const auto* octants = from.first("math.octants");
+    if (angles != program.blobs.end() && octants) {
+        auto& made = t.angles.emplace();
+        core::byte_vector bytes;
+        for (const auto& part : angles->second)
+            bytes.insert(bytes.end(), part.begin(), part.end());
+        if (bytes.size() >= 0x3C00 && octants->size() >= 32) {
+            std::array<std::uint16_t, 16> octant_table{};
+            for (std::size_t i = 0; i < 16; ++i)
+                octant_table[i] = static_cast<std::uint16_t>(word_at(*octants, 2 * i));
+            made.trig = std::make_shared<const space3d::trig>(core::byte_view(bytes.data(), 0x3C00),
+                                                              octant_table);
+        }
+    }
+    if (const auto* sine = from.first("flight.sine");
+        sine && sine->size() >= flight::flight_math::table_bytes)
+        t.flight_math = std::make_shared<const flight::flight_math>(*sine);
+    if (const auto* box = from.first("fight.shield_box"))
+        if (auto catalog = formats::parse_model_catalog(*box);
+            catalog && !catalog->objects.empty()) {
+            catalog->name = "fight.shield_box";
+            t.shield_box = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        }
+    if (const auto* boxes = from.first("combat.hit_boxes")) {
+        const auto at = program.blob_offsets.find("combat.hit_boxes");
+        t.hit_boxes = {*boxes, at == program.blob_offsets.end() ? std::uint16_t{0} : at->second};
+    }
+    if (const auto* weapons = from.first("combat.player_weapons");
+        weapons && weapons->size() >= combat::weapon_stats::bytes)
+        t.weapons = std::make_shared<const combat::weapon_stats>(*weapons);
+    const auto kept = [&](const char* id) -> std::optional<core::byte_vector> {
+        const auto* bytes = from.first(id);
+        return bytes ? std::optional(*bytes) : std::nullopt;
+    };
+    t.species.brood = kept("combat.brood_stats");
+    t.species.drones = kept("combat.drone_species_stats");
+    t.species.delivery = kept("combat.trajan_stats");
+    t.species.lights = kept("combat.vitagen_lights");
+    t.species.counts = kept("combat.moonchi_counts");
+    if (const auto *fitting = from.first("ship.new_fitting"),
+        *picks = from.first("ship.damage_picks");
+        fitting && picks)
+        t.new_ship = combat::ship_systems(*fitting, *picks);
+    if (const auto* list = from.first("viewer.ships")) {
+        // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say
+        // where each species' list starts (counted from where the lowest is), then the angle.
+        const auto& bytes = *list;
+        constexpr std::size_t species_count = first_game_aliens + 1, table = 2 * species_count + 2;
+        const auto word = [&](std::size_t at) {
+            return at + 1 < bytes.size()
+                       ? static_cast<std::uint16_t>(bytes[at] | bytes[at + 1] << 8)
+                       : std::uint16_t{0xFFFF};
+        };
+        if (bytes.size() >= table) {
+            const std::size_t starts = bytes.size() - table;
+            std::uint16_t base = 0xFFFF;
+            for (std::size_t r = 0; r < species_count; ++r)
+                base = std::min(base, word(starts + 2 * r));
+            t.viewer.species.assign(species_count, {});
+            for (std::size_t r = 0; r < species_count; ++r)
+                for (std::size_t at = word(starts + 2 * r) - base;
+                     at + 3 < starts && word(at) != 0xFFFF; at += 4)
+                    t.viewer.species[r].push_back({word(at), word(at + 2)});
+            t.viewer.pitch = word(bytes.size() - 2);
+        }
+    }
+    return t;
+}
+
 class original_content final : public content_source {
 public:
     explicit original_content(const content::game_content& program)
         : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
           names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))),
           opening_(read_opening(blocks(program), program)),
-          ending_(read_ending(blocks(program), program)) {}
+          ending_(read_ending(blocks(program), program)),
+          ships_(read_ship_tables(blocks(program), program)) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
     const world_names& names() const override { return names_; }
     const screen_words& screens() const override { return screens_; }
     const opening_content& opening() const override { return opening_; }
     const ending_content& ending() const override { return ending_; }
+    const ship_tables& ships() const override { return ships_; }
 
 private:
     cockpit_content cockpit_;
@@ -332,6 +407,7 @@ private:
     screen_words screens_;
     opening_content opening_;
     ending_content ending_;
+    ship_tables ships_;
 };
 
 } // namespace

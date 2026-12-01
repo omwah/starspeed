@@ -7,6 +7,7 @@
 #include "games/common/supply/fight_words.h"
 #include "games/common/supply/opening_content.h"
 #include "games/common/supply/screen_words.h"
+#include "games/common/supply/ship_tables.h"
 #include "games/common/supply/world_names.h"
 
 namespace starspeed::games::supply {
@@ -20,6 +21,7 @@ public:
     virtual const screen_words& screens() const = 0;
     virtual const opening_content& opening() const = 0;
     virtual const ending_content& ending() const = 0;
+    virtual const ship_tables& ships() const = 0;
 };
 
 } // namespace starspeed::games::supply

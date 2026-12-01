@@ -350,30 +350,21 @@ void campaign::load_ship_assets(const content::game_content& content) {
         const auto it = content.blobs.find(id);
         return it == content.blobs.end() ? nullptr : &it->second;
     };
-    const auto* tables = blob("math.tables");
-    const auto* octants = blob("math.octants");
-    if (!tables || !octants || octants->empty())
+    const auto& tables = content_->ships();
+    if (!tables.angles)
         return;
-    if (const auto* sine = blob("flight.sine");
-        sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
-        flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
-    if (const auto* box = blob("fight.shield_box"); box && !box->empty())
-        if (auto catalog = formats::parse_model_catalog((*box)[0]);
-            catalog && !catalog->objects.empty()) {
-            catalog->name = "fight.shield_box";
-            shield_box_ = std::make_shared<const formats::model_catalog>(std::move(*catalog));
-        }
-    if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty()) {
-        const auto at = content.blob_offsets.find("combat.hit_boxes");
-        const std::uint16_t base = at == content.blob_offsets.end() ? std::uint16_t{0} : at->second;
-        hit_boxes_ = std::make_shared<const combat::hit_boxes>((*boxes)[0], base,
-                                                               static_cast<std::uint16_t>(base + hit_box_table_));
-    }
-    if (const auto* weapons = blob("combat.player_weapons");
-        weapons && !weapons->empty() && (*weapons)[0].size() >= combat::weapon_stats::bytes)
-        weapon_stats_ = std::make_shared<const combat::weapon_stats>((*weapons)[0]);
-    if (const auto* stats = blob("combat.brood_stats"); stats && !stats->empty())
-        brood_ = std::make_shared<const combat::brood>((*stats)[0]);
+    if (tables.flight_math)
+        flight_math_ = tables.flight_math;
+    if (tables.shield_box)
+        shield_box_ = tables.shield_box;
+    if (const auto& boxes = tables.hit_boxes)
+        hit_boxes_ = std::make_shared<const combat::hit_boxes>(
+            boxes->bytes, boxes->base, static_cast<std::uint16_t>(boxes->base + hit_box_table_));
+    if (tables.weapons)
+        weapon_stats_ = tables.weapons;
+    const auto& fought = tables.species;
+    if (fought.brood)
+        brood_ = std::make_shared<const combat::brood>(*fought.brood);
     // The species built from the player's data files, by name.
     game_species_ = {};
     const auto from_game = [this](const char* name,
@@ -383,18 +374,18 @@ void campaign::load_ship_assets(const content::game_content& content) {
     };
     if (brood_)
         from_game("brood", brood_);
-    if (const auto* drones = blob("combat.drone_species_stats"); drones && !drones->empty())
-        drone_species_ = std::make_shared<const combat::automata>((*drones)[0]);
+    if (fought.drones)
+        drone_species_ = std::make_shared<const combat::automata>(*fought.drones);
     if (drone_species_)
         from_game("automata", drone_species_);
-    if (const auto* stats = blob("combat.trajan_stats"); stats && !stats->empty())
-        from_game("trajan", std::make_shared<const combat::trajan>((*stats)[0]));
-    if (const auto* lights = blob("combat.vitagen_lights"); lights && !lights->empty())
+    if (fought.delivery)
+        from_game("trajan", std::make_shared<const combat::trajan>(*fought.delivery));
+    if (fought.lights)
         from_game("vitagen", std::make_shared<const combat::vitagen>(
-                                 (*lights)[0], combat::vitagen::standard_stats(ship_stats_)));
-    if (const auto* counts = blob("combat.moonchi_counts"); counts && !counts->empty())
+                                 *fought.lights, combat::vitagen::standard_stats(ship_stats_)));
+    if (fought.counts)
         from_game("moonchi", std::make_shared<const combat::moonchi>(
-                                 (*counts)[0], combat::moonchi::standard_stats(ship_stats_)));
+                                 *fought.counts, combat::moonchi::standard_stats(ship_stats_)));
     backdrop_animation_ = content_->opening().backdrop_animation;
     intro_pictures_ = content_->opening().pictures;
     const auto& names = content_->names();
@@ -455,27 +446,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
     ending_groups_ = ending.fades;
     const auto& cockpit = content_->cockpit();
     cockpit_name_ = cockpit.picture;
-    if (const auto* list = blob("viewer.ships"); list && !list->empty()) {
-        // The lists of (model, distance) pairs, each ended by -1, then a table of 18 words that say where each
-        // species' list starts (counted from where the lowest is), then the angle.
-        const auto& bytes = (*list)[0];
-        constexpr std::size_t species_count = first_game_aliens + 1, table = 2 * species_count + 2;
-        const auto word = [&](std::size_t at) {
-            return at + 1 < bytes.size() ? static_cast<std::uint16_t>(bytes[at] | bytes[at + 1] << 8)
-                                         : std::uint16_t{0xFFFF};
-        };
-        if (bytes.size() >= table) {
-            const std::size_t starts = bytes.size() - table;
-            std::uint16_t base = 0xFFFF;
-            for (std::size_t r = 0; r < species_count; ++r)
-                base = std::min(base, word(starts + 2 * r));
-            viewer_species_.assign(species_count, {});
-            for (std::size_t r = 0; r < species_count; ++r)
-                for (std::size_t at = word(starts + 2 * r) - base; at + 3 < starts && word(at) != 0xFFFF; at += 4)
-                    viewer_species_[r].push_back({word(at), word(at + 2)});
-            viewer_pitch_ = word(bytes.size() - 2);
-        }
-    }
+    viewer_species_ = tables.viewer.species;
+    viewer_pitch_ = tables.viewer.pitch;
     if (cockpit.stars)
         star_tables_ = *cockpit.stars;
     lights_ = cockpit.lights;
@@ -501,22 +473,10 @@ void campaign::load_ship_assets(const content::game_content& content) {
     combat_messages_[9] = fight.fleet_gone;
     combat_messages_[10] = fight.fleet_destroyed;
     salvage_table_ = fight.salvage;
-    {
-        const auto* fitting = blob("ship.new_fitting");
-        const auto* picks = blob("ship.damage_picks");
-        if (fitting && picks && !fitting->empty() && !picks->empty())
-            player_ship_ = new_ship_ = combat::ship_systems((*fitting)[0], (*picks)[0]);
-    }
-    core::byte_vector table_bytes;
-    for (const auto& part : *tables)
-        table_bytes.insert(table_bytes.end(), part.begin(), part.end());
-    if (table_bytes.size() < 0x3C00 || (*octants)[0].size() < 32)
+    if (tables.new_ship)
+        player_ship_ = new_ship_ = *tables.new_ship;
+    if (!tables.angles->trig)
         return;
-    std::array<std::uint16_t, 16> octant_table{};
-    for (std::size_t i = 0; i < 16; ++i)
-        octant_table[i] =
-            static_cast<std::uint16_t>((*octants)[0][i * 2] | (*octants)[0][i * 2 + 1] << 8);
-
     auto models_file = files_->read("us3d.zdt");
     auto palettes_file = files_->read("pal3d.cat");
     if (!models_file || !palettes_file)
@@ -540,8 +500,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         screens::ship_view_screen::assets a;
         catalog->name = "us3d.zdt";
         a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
-        a.trig = std::make_shared<const space3d::trig>(core::byte_view(table_bytes.data(), 0x3C00),
-                                                       octant_table);
+        a.trig = tables.angles->trig;
         a.palette = pic->palette->colors;
         // In the 256-colour mode a model's colour numbers are palette numbers as they are (the
         // original's tables that remap them are for its CGA and EGA modes).
