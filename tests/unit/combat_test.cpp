@@ -1,6 +1,7 @@
 #include "games/common/campaign/ship_mirror.h"
 #include "games/common/combat/acari.h"
 #include "games/common/combat/athdal.h"
+#include "games/common/combat/automata.h"
 #include "games/common/combat/balath.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/dacian.h"
@@ -1061,10 +1062,11 @@ TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_ther
     for (const auto& name : species_makers::shipped().names())
         all.push_back(species_makers::shipped().make(name));
     all.push_back(std::make_shared<brood>(brood_stats()));
+    all.push_back(std::make_shared<automata>(std::vector<std::uint8_t>(0x100, 0)));
     for (const auto& rules : all) {
         ASSERT_TRUE(rules);
         for (const int index : {world::capacity - 2, world::capacity - 1})
-            for (const int category : {3, 5, 6})
+            for (const int category : {3, 4, 5, 6, 7})
                 for (const int phase : {1, 2}) {
                     SCOPED_TRACE(std::to_string(rules->number()) + " at " + std::to_string(index) +
                                  ", category " + std::to_string(category));

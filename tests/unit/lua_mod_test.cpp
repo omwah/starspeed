@@ -745,9 +745,9 @@ TEST_F(lua_travel, keeps_a_nested_calls_lack_of_memory_inside_the_mod) {
         end))"));
     int fuel = 0;
     EXPECT_NO_THROW(fuel = rules().fuel_for(3, 1));
-    EXPECT_GT(fuel, 0);
-    // (The memory did run out under the nested call.)
-    EXPECT_NE(std::find(log_.begin(), log_.end(), "m: base\tfalse\tnot enough memory"), log_.end());
+    // What is underneath ran, once, and its answer is had, whatever the mod then ran out of.
+    EXPECT_EQ(fuel, 6);
+    EXPECT_EQ(asked_, std::vector<std::string>{"fuel 3 1"});
 }
 
 TEST_F(lua_travel, refuses_a_journey_of_no_stretches) {
@@ -1763,6 +1763,7 @@ TEST_F(lua_species, keep_a_nested_calls_lack_of_memory_inside_the_mod) {
         end}))"));
     const auto made = species(2);
     EXPECT_NO_THROW(made->think(world_, 1, {}));
+    EXPECT_EQ(asked_, std::vector<std::string>{"think 1"});
 }
 
 TEST_F(lua_species, keep_fight_and_base_for_the_call_they_are_given_to) {

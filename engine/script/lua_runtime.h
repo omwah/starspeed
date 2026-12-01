@@ -92,6 +92,24 @@ public:
     std::size_t memory_used() const { return memory_used_; }
     lua_State* state() { return state_; }
 
+    /// While one lives, the program is at work for a call of this mod's (answering its `base`): the
+    /// memory the program takes in the state is not refused, as outside a call, since an error
+    /// raised there would have the program's own work to unwind through. A call made into the mod
+    /// meanwhile is limited as ever.
+    class program_work {
+    public:
+        explicit program_work(lua_mod& mod) : mod_(mod), before_(mod.program_works_) {
+            mod.program_works_ = true;
+        }
+        ~program_work() { mod_.program_works_ = before_; }
+        program_work(const program_work&) = delete;
+        program_work& operator=(const program_work&) = delete;
+
+    private:
+        lua_mod& mod_;
+        bool before_;
+    };
+
     /// Puts a function into the mod's `starspeed` table, under a name that may have dots
     /// (`vars.add`).
     void define(std::string_view path, host_function fn);
@@ -127,6 +145,7 @@ private:
     bool loading_ = false;
     bool over_instructions_ = false;
     bool host_failed_ = false;
+    bool program_works_ = false; ///< (see `program_work`)
     std::uint64_t values_numbered_ = 0;
     std::string traceback_;
 };

@@ -361,6 +361,7 @@ void binding::run(combat::world& w, int function, const std::function<int(lua_St
         const auto beneath = asked(s); // (what will not do is the mod's error, and nothing has run)
         ran = true;
         try {
+            const lua_mod::program_work at_work(mod);
             beneath();
         } catch (const starspeed_lua_unwind&) {
             throw; // (a Lua error from a call into this mod made below: only Lua may catch it)

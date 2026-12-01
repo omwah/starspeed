@@ -73,6 +73,7 @@ public:
                     return luaL_error(l, "%s", ("base's argument: " + wrong).c_str());
             ran = true;
             try {
+                const lua_mod::program_work at_work(mod_);
                 from_base = below(given);
             } catch (const starspeed_lua_unwind&) {
                 throw; // (a Lua error from a call into this mod made below: only Lua may catch it)

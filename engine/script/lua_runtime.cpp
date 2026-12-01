@@ -61,7 +61,7 @@ struct lua_mod::internals {
             return nullptr;
         }
         // (Only growth in a call can be refused: outside one an error would have nowhere to go.)
-        if (mod.depth_ > 0 && new_size > had &&
+        if (mod.depth_ > 0 && !mod.program_works_ && new_size > had &&
             mod.memory_used_ - had + new_size > mod.memory_limit_)
             return nullptr;
         void* const moved = std::realloc(block, new_size);
@@ -573,7 +573,9 @@ std::expected<void, script_error> lua_mod::call(int arguments, int results) {
     lua_pushcfunction(state_, &internals::explain);
     lua_insert(state_, below + 1);
     ++depth_;
+    const bool program_worked = std::exchange(program_works_, false);
     const int status = lua_pcall(state_, arguments, results, below + 1);
+    program_works_ = program_worked;
     --depth_;
     if (status == LUA_OK && !over_instructions_) {
         lua_remove(state_, below + 1);
