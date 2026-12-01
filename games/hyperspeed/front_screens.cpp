@@ -165,9 +165,8 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
     if (!assets.figure || !assets.figure->background)
         return nullptr;
 
-    // The colours: named like the files but for their extension.
-    const auto colours_named = [&](const std::string& file) -> std::optional<content::palette> {
-        const auto named = content_->colours(file.substr(0, file.find('.')) + ".PAL");
+    const auto colours_named = [&](const std::string& name) -> std::optional<content::palette> {
+        const auto named = content_->colours(name);
         return named ? std::optional(named->colors) : std::nullopt;
     };
     auto colours = colours_named(briefing_colours_);

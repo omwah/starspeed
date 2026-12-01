@@ -274,8 +274,15 @@ opening_content read_opening(const blocks& from, const content::game_content& pr
     c.backdrop_animation = from.text("title.backdrop_animation");
     c.briefing_text = from.text("intro.text");
     c.briefing_font = from.text("intro.font");
-    c.briefing_colours = from.text("intro.briefing_colours");
-    c.closing_colours = from.text("intro.end_colours");
+    // (The colours are members of the catalogue of palettes, named like the files they go with.)
+    const auto colours_of = [&](const std::string& file) {
+        std::string name = file.substr(0, file.find('.')) + ".PAL";
+        for (auto& ch : name)
+            ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        return file.empty() ? std::string{} : name;
+    };
+    c.briefing_colours = colours_of(from.text("intro.briefing_colours"));
+    c.closing_colours = colours_of(from.text("intro.end_colours"));
     // The ship pages. Each set names its model file, and a list of the models it shows and of
     // their distances (the lists are shared between sets, as the program's are). How many models
     // each set shows, the program's loops say.
