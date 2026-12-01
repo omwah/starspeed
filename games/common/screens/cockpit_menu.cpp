@@ -25,6 +25,8 @@ cockpit_menu_screen::cockpit_menu_screen(std::string name, assets a, std::string
 
 void cockpit_menu_screen::add_line(item line, std::function<screen_action()> on_choose) {
     items_.push_back(std::move(line));
+    if (items_.size() == lines_a_page + 1)
+        set_seven_lines();
     added_.push_back(std::move(on_choose));
 }
 

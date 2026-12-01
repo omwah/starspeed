@@ -16,6 +16,7 @@ class campaign;
 
 class campaign_view_adapter final : public hooks::campaign_view {
 public:
+    std::function<std::unique_ptr<ui::screen>(screens::page_source)> page_maker() override;
     explicit campaign_view_adapter(campaign& game) : game_(game) {}
 
     entt::registry& world() override;

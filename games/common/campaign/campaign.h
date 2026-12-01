@@ -298,6 +298,10 @@ public:
     }
     /// The world's named integers, for a mod to read and write (null: no game is being played).
     std::map<std::string, std::int64_t>* mod_variables();
+    /// A mod's page over the game being played (null if it cannot be drawn).
+    std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
+    /// The page this tick's keys ask for, over a cockpit or a chart (null: none).
+    std::unique_ptr<ui::screen> page_for_keys(const input::input_state& in);
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
     /// keys change of them.
     void set_preferences(std::shared_ptr<preferences> kept);

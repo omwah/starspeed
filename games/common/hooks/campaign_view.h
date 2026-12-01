@@ -1,18 +1,25 @@
 #pragma once
-#include "games/common/hooks/ids.h"
-
 #include "content/tables.h"
 #include "core/rng.h"
 #include "games/common/combat/ship_systems.h"
+#include "games/common/hooks/ids.h"
 #include "games/common/trade/trade.h"
 
-#include <entt/entt.hpp>
-
 #include <cstdint>
+#include <entt/entt.hpp>
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace starspeed::games::ui {
+class screen;
+}
+namespace starspeed::games::screens {
+struct page_source;
+}
 
 namespace starspeed::games::hooks {
 
@@ -52,6 +59,12 @@ public:
     /// What is known of a species (null for one the game does not have).
     virtual const species_traits* traits(species_number species) const = 0;
     virtual const game_data& data() const = 0;
+
+    /// What puts a mod's page up in the cockpit's dark view (empty: the game cannot). Unlike the
+    /// view, it is good for as long as the campaign is.
+    virtual std::function<std::unique_ptr<ui::screen>(screens::page_source)> page_maker() {
+        return {};
+    }
 };
 
 } // namespace starspeed::games::hooks

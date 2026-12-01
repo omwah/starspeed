@@ -46,9 +46,10 @@ public:
     /// The handlers registered, for whoever looks them up: what is registered later is in it too.
     virtual std::shared_ptr<const species_handlers> species_handler_catalog() const = 0;
 
-    /// Adds a data file (`species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json`) to the game's data: a
-    /// species or cluster entry changes the fields it gives, a table of encounters or prices replaces the one before.
-    /// A file that cannot be read stops the loading of the modules.
+    /// Adds a data file (`species.json`, `clusters.json`, `encounters.json`, `prices.json`,
+    /// `game.json`) to the game's data: a species or cluster entry changes the fields it gives, as
+    /// a cluster's table of encounters the game has does; a table of prices replaces the one
+    /// before. A file that cannot be read stops the loading of the modules.
     virtual core::result<void> add_data(std::string_view file, std::string_view json_text) = 0;
 
     /// Installs a behaviour's default.

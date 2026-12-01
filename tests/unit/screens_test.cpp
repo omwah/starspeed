@@ -1,12 +1,14 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
 #include "games/common/screens/animation_screen.h"
-#include "games/common/screens/intro_screen.h"
-#include "games/common/screens/slide_screen.h"
 #include "games/common/screens/chart_screen.h"
+#include "games/common/screens/intro_screen.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/screens/screens.h"
+#include "games/common/screens/slide_screen.h"
 #include "games/common/session.h"
 #include "games/common/survey/survey.h"
+#include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 
 #include <gtest/gtest.h>
@@ -827,4 +829,215 @@ TEST(session, alt_v_switches_the_sound_off_and_on) {
     f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
     f.s.tap("key:v");
     EXPECT_TRUE(f.s.sound_on());
+}
+
+namespace {
+
+/// A screen with nothing on it.
+class plain_screen final : public ui::screen {
+public:
+    std::string_view name() const override { return "plain"; }
+    ui::screen_action update(ui::screen_context& ctx) override {
+        return ctx.input.pressed("ui.select") ? ui::screen_action::pop()
+                                              : ui::screen_action::none();
+    }
+    void draw(ui::screen_context&) override {}
+};
+
+/// A mod's page on a blank cockpit, driven as the program drives it.
+struct shown_page {
+    session s{make_font(), ui::default_bindings()};
+    combat::ship_systems ship;
+    screens::mod_page_screen* page = nullptr;
+
+    explicit shown_page(screens::page_source source) {
+        screens::cockpit_menu_screen::assets a;
+        auto picture = std::make_shared<content::image>();
+        picture->width = 320, picture->height = 200;
+        picture->pixels.assign(320 * 200, 0);
+        a.cockpit.picture = picture;
+        a.font = make_font();
+        a.instruments.ship = &ship;
+        auto made = std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source));
+        page = made.get();
+        s.screens().push(std::make_unique<plain_screen>());
+        s.screens().push(std::move(made));
+        s.tick();
+    }
+    bool up() const { return s_top() == page; }
+    ui::screen* s_top() const { return const_cast<session&>(s).screens().top(); }
+    std::string row(std::size_t i) const {
+        std::string out;
+        for (const auto& piece : page->laid_out().at(i).pieces)
+            out += (out.empty() ? "" : "|") + piece.words.text;
+        return out;
+    }
+};
+
+screens::page_source fixed_page(screens::page_content content) {
+    screens::page_source source;
+    source.name = "mod.m.page";
+    source.show = [content] { return std::optional(content); };
+    return source;
+}
+
+} // namespace
+
+TEST(mod_page, wraps_words_to_the_view_and_scrolls_them) {
+    screens::page_content content;
+    content.title = "LOG";
+    // (Each letter of the font takes five pixels, and the view 240: 48 letters a row.)
+    content.lines.push_back(
+        {std::string(30, 'a') + " " + std::string(30, 'b'), false, screens::page_colour::green});
+    content.lines.push_back({std::string(100, 'c'), true, screens::page_colour::red});
+    for (int i = 0; i < 12; ++i)
+        content.lines.push_back({"line " + std::to_string(i), false, screens::page_colour::green});
+    shown_page shown(fixed_page(content));
+    ASSERT_TRUE(shown.up());
+    EXPECT_EQ(shown.page->name(), "mod.m.page");
+    EXPECT_EQ(shown.row(0), std::string(30, 'a') + " ");
+    EXPECT_EQ(shown.row(1), std::string(30, 'b'));
+    // A word wider than the view is broken within it, a bold one a pixel sooner.
+    EXPECT_EQ(shown.row(2), std::string(47, 'c'));
+    EXPECT_TRUE(shown.page->laid_out()[3].pieces[0].words.bold);
+    ASSERT_EQ(shown.page->laid_out().size(), 17u);
+    EXPECT_EQ(shown.page->first_row(), 0u);
+    shown.s.tap("key:down"), shown.s.tick();
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    shown.s.tap("key:pagedown"), shown.s.tick();
+    EXPECT_EQ(shown.page->first_row(), 8u) << "the last row stays at the bottom";
+    shown.s.tap("key:up"), shown.s.tick();
+    EXPECT_EQ(shown.page->first_row(), 7u);
+    shown.s.draw();
+    shown.s.tap("key:escape");
+    EXPECT_FALSE(shown.up());
+    EXPECT_EQ(shown.s.screens().size(), 1u);
+}
+
+TEST(mod_page, takes_the_line_chosen_of_a_list_and_is_made_anew) {
+    int shows = 0;
+    std::vector<std::size_t> taken;
+    screens::page_source source;
+    source.show = [&] {
+        screens::page_content content;
+        content.what = screens::page_content::kind::list;
+        ++shows;
+        for (int i = 0; i < 20; ++i)
+            content.lines.push_back(
+                {"entry " + std::to_string(i), false, screens::page_colour::green});
+        return std::optional(content);
+    };
+    source.choose = [&](std::size_t i) {
+        taken.push_back(i);
+        screens::page_answer answer;
+        if (i == 12)
+            answer.then = screens::page_answer::what::close;
+        if (i == 2)
+            answer = {screens::page_answer::what::open, std::make_unique<plain_screen>()};
+        return answer;
+    };
+    shown_page shown(std::move(source));
+    shown.s.tap("key:down"), shown.s.tick();
+    EXPECT_EQ(shown.page->selected(), 1u);
+    shown.s.tap("key:return"), shown.s.tick();
+    EXPECT_EQ(taken, std::vector<std::size_t>{1});
+    EXPECT_EQ(shows, 2);
+    EXPECT_EQ(shown.page->selected(), 1u);
+    // The pointer takes the line it is over (the third row, from 36 pixels down).
+    shown.s.feed({input::input_event::kind::pointer, {}, false, 60, 20});
+    shown.s.tick();
+    shown.s.feed({input::input_event::kind::pointer, {}, false, 60, 40});
+    shown.s.tick();
+    EXPECT_EQ(shown.page->selected(), 2u);
+    shown.s.tap("mouse:left");
+    EXPECT_EQ(shown.s.screens().top()->name(), "plain");
+    shown.s.tap("key:return"), shown.s.tick();
+    ASSERT_TRUE(shown.up());
+    // The view follows the line chosen.
+    shown.s.tap("key:pagedown"), shown.s.tick();
+    EXPECT_EQ(shown.page->selected(), 11u);
+    EXPECT_EQ(shown.page->first_row(), 3u);
+    shown.s.tap("key:down"), shown.s.tick();
+    shown.s.tap("key:return");
+    EXPECT_EQ(taken.back(), 12u);
+    EXPECT_FALSE(shown.up());
+}
+
+TEST(mod_page, lays_out_a_table_under_headings_that_stay_and_cuts_what_does_not_fit) {
+    screens::page_content content;
+    content.what = screens::page_content::kind::table;
+    content.columns = {{"WHEN", 6}, {"WHERE", 12}};
+    for (int i = 0; i < 12; ++i)
+        content.rows.push_back({{std::to_string(i), false, screens::page_colour::green},
+                                {"A VERY LONG NAME INDEED", false, screens::page_colour::yellow}});
+    shown_page shown(fixed_page(content));
+    ASSERT_EQ(shown.page->laid_out().size(), 12u);
+    const auto& cells = shown.page->laid_out()[0].pieces;
+    ASSERT_EQ(cells.size(), 2u);
+    EXPECT_EQ(cells[1].x, 36);
+    // (Eleven cells of room, 66 pixels: thirteen letters, two of them the mark.)
+    EXPECT_EQ(cells[1].words.text, "A VERY LONG..");
+    shown.s.tap("key:pagedown"), shown.s.tick();
+    EXPECT_EQ(shown.page->first_row(), 4u) << "the headings take one of the rows";
+    shown.s.draw();
+}
+
+TEST(mod_page, places_words_by_row_and_column) {
+    screens::page_content content;
+    content.what = screens::page_content::kind::free;
+    content.cells = {{0, 0, {"TOP", false, screens::page_colour::white}},
+                     {2, 10, {"THERE", true, screens::page_colour::blue}},
+                     {2, 36, {"EDGES", false, screens::page_colour::grey}},
+                     {1, 40, {"OUTSIDE", false, screens::page_colour::green}}};
+    shown_page shown(fixed_page(content));
+    ASSERT_EQ(shown.page->laid_out().size(), 3u);
+    EXPECT_TRUE(shown.page->laid_out()[1].pieces.empty());
+    EXPECT_EQ(shown.page->laid_out()[2].pieces[0].x, 60);
+    EXPECT_EQ(shown.row(2), "THERE|ED..");
+    shown.s.draw();
+}
+
+TEST(mod_page, closes_when_there_is_nothing_to_show) {
+    screens::page_source source;
+    source.show = [] { return std::optional<screens::page_content>(); };
+    shown_page shown(std::move(source));
+    EXPECT_EQ(shown.s.screens().size(), 1u);
+}
+
+namespace {
+/// A screen that takes pages, and counts the keys it sees.
+class taking_screen final : public ui::screen {
+public:
+    explicit taking_screen(int& seen) : seen_(seen) {}
+    std::string_view name() const override { return "taking"; }
+    bool takes_pages() const override { return true; }
+    ui::screen_action update(ui::screen_context& ctx) override {
+        seen_ += ctx.input.code_pressed("key:l") ? 1 : 0;
+        return ui::screen_action::none();
+    }
+    void draw(ui::screen_context&) override {}
+
+private:
+    int& seen_;
+};
+} // namespace
+
+TEST(session_pages, a_key_opens_a_page_only_over_a_screen_that_takes_one) {
+    session s(make_font(), ui::default_bindings());
+    int asked = 0;
+    s.set_page_keys([&](const input::input_state& in) -> std::unique_ptr<ui::screen> {
+        ++asked;
+        return in.code_pressed("key:l") ? std::make_unique<plain_screen>() : nullptr;
+    });
+    s.screens().push(std::make_unique<plain_screen>());
+    s.tick();
+    s.tap("key:l");
+    EXPECT_EQ(asked, 0);
+    int seen = 0;
+    s.screens().push(std::make_unique<taking_screen>(seen));
+    s.tick();
+    s.tap("key:l");
+    ASSERT_EQ(s.screens().size(), 3u);
+    EXPECT_EQ(s.screens().top()->name(), "plain");
+    EXPECT_EQ(seen, 0) << "the screen under the page does not see the key";
 }

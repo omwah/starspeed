@@ -11,8 +11,12 @@
 ///   `e.cancelled`;
 /// - `ss.override(rule, fn)`: lays `fn(base, args)` over one of the game's rules (lua_hooks.h,
 ///   hooks/hook_points.h);
-/// - `ss.register_action(name, codes, group)`: adds `mod.<id>.<name>` to the actions the player's
-/// keys can be bound to,
+/// - `ss.page(name, fn)`, `ss.menu_line(menu, {label=, opens=})` and a fourth argument of
+/// `ss.register_action`
+///   naming a page: pages of the mod's own, which the player opens from the `"main_menu"` or
+///   `"pause_menu"` or by the action's key (lua_pages.h; not settled yet);
+/// - `ss.register_action(name, codes, group, opens)`: adds `mod.<id>.<name>` to the actions the
+/// player's keys can be bound to,
 ///   with codes such as `"key:z"`, used in a `"fight"`, in `"menus"`, in `"both"` or on the
 ///   `"chart"`;
 /// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
@@ -47,6 +51,8 @@
 
 namespace starspeed::games::script {
 
+struct lua_pages;
+
 /// What the loader needs of the program.
 struct lua_sources {
     core::shared_rng stream; ///< the game's one stream
@@ -80,7 +86,7 @@ public:
 
 private:
     core::result<std::string> read(std::string_view mod, std::string_view path) const;
-    void give_functions(starspeed::script::lua_mod& mod);
+    void give_functions(starspeed::script::lua_mod& mod, const std::shared_ptr<lua_pages>& pages);
     void give_game(starspeed::script::lua_mod& mod) const;
 
     lua_sources sources_;

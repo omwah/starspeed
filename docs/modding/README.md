@@ -258,7 +258,9 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `store` | a table kept with the saved game |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
-| `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
+| `register_action(name, codes, where, page)` | adds an action to the player's keys; in the main script only, at most 32 |
+| `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
+| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
 
@@ -269,8 +271,55 @@ mod whose store cannot be saved is switched off. Original saved games (`.SAV`) c
 `store` or in variables, not in locals: those are not saved.
 
 `register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
-settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot
-yet read whether it is pressed.
+settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A fourth
+argument names a page the key opens (see below); otherwise a mod cannot yet read whether it is pressed.
+
+### Pages
+
+Pages, and the menu lines and keys that open them, are not settled yet: they may change.
+
+A mod can show pages of its own in the cockpit's dark view. `page(name, fn)` registers one, under the name
+`mod.<id>.<name>`. `fn(arg)` runs each time the page is shown and returns a table that says what is on it:
+
+```lua
+local ss = starspeed
+
+ss.page("log", function()
+  return {
+    title = "Log",
+    kind = "list",
+    lines = {
+      { text = "Count one", choose = function() ss.vars.add("counted", 1) end },
+      { text = "Details", colour = "yellow", choose = function() return { open = "details", arg = 3 } end },
+    },
+  }
+end)
+ss.page("details", function(arg) return { title = "Details", lines = { "You asked for " .. arg } } end)
+
+ss.menu_line("pause_menu", { label = "Log", opens = "log" })
+ss.register_action("mod.my-mod.log", { "key:l" }, "fight", "log")
+```
+
+| `kind` | The page's fields |
+|---|---|
+| `"text"` (the default) | `lines`: words, which wrap and scroll |
+| `"list"` | `lines`: words the player chooses among; a line's `choose` function runs when it is taken |
+| `"table"` | `columns`, each `{title, width}` (at most 8, the width in letter cells), and `rows`, each a list of words; what does not fit its column is cut and marked `..` |
+| `"free"` | `cells`: words with a `row` and a `column`, counted from 1; the view holds 40 columns, and 9 rows at a time below the title |
+
+Words are a string, a whole number, or `{text, bold, colour}`; the colours are `"green"`, `"white"`, `"red"`,
+`"yellow"`, `"blue"` and `"grey"`. The lettering has plain ASCII only: other characters show as `?`.
+
+A `choose` function returns nothing (the page is made anew), `"close"`, or `{open = <page>, arg = <value>}`, which
+puts another of the mod's pages over this one. Up and down (and Page Up and Page Down) move, Return or a click takes a
+line, and Escape goes back.
+
+Only the player opens a page: from a line under the `"main_menu"` or the `"pause_menu"`, or with the key of an action,
+which works over the cockpit and the chart. The game waits while a page is up, in a battle too. A key that opens a
+page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L).
+Before a game is being played (a main menu), a page cannot read the game's variables.
+
+A page that fails, or returns something that is not one, switches its mod off like any other error.
 
 ### Overriding rules
 

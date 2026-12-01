@@ -53,6 +53,10 @@ public:
     /// Whether Escape does something here. On a screen that holds the mouse and has no use for Escape,
     /// Escape lets the mouse go.
     virtual bool uses_escape() const { return true; }
+    /// Whether a mod's page may be opened over the screen by a key now.
+    virtual bool takes_pages() const { return false; }
+    /// Opens such a page over the screen, which waits until it is left.
+    virtual screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page);
 
 private:
     static std::uint64_t next_serial() {
@@ -85,6 +89,10 @@ struct screen_action {
     }
 };
 
+inline screen_action screen::open_page(screen_context&, std::unique_ptr<screen> page) {
+    return screen_action::push(std::move(page));
+}
+
 /// The screens on display, topmost first to receive input. Only the top screen is updated and
 /// drawn.
 class screen_stack {
@@ -99,6 +107,8 @@ public:
     /// Updates the top screen and applies its request. @return false once the game should quit
     /// (a screen asked, or the last screen was popped).
     bool update(screen_context& ctx);
+    /// Does what the top screen asked (as `update` does with what its update answers).
+    bool apply(screen_action action);
     void draw(screen_context& ctx);
 
 private:

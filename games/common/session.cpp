@@ -108,6 +108,14 @@ bool session::tick() {
     ui::screen_context ctx{renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
+    // A key may open a page over the screen, which does not see the key then.
+    if (auto* const top = stack_.top(); page_keys_ && top && top->takes_pages())
+        if (auto page = page_keys_(state_)) {
+            const bool running = stack_.apply(top->open_page(ctx, std::move(page)));
+            state_.end_tick();
+            note_screen(before);
+            return running;
+        }
     const bool running = stack_.update(ctx);
     state_.end_tick();
     note_screen(before);

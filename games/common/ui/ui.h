@@ -37,6 +37,9 @@ struct binding_entry {
     std::vector<input::input_code> codes;
     std::string what;
     int where;
+    /// The action opens a mod's page: it does nothing with Alt held, and may be used in a fight and
+    /// on the chart at once (`where` 5).
+    bool opens_page = false;
 };
 const std::vector<binding_entry>& binding_table();
 

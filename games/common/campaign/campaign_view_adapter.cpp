@@ -1,8 +1,16 @@
 #include "games/common/campaign/campaign_view_adapter.h"
 
 #include "games/common/campaign/game_internal.h"
+#include "games/common/screens/mod_page.h"
 
 namespace starspeed::games::common {
+
+std::function<std::unique_ptr<ui::screen>(screens::page_source)>
+campaign_view_adapter::page_maker() {
+    return [campaign = &game_](screens::page_source source) {
+        return campaign->make_mod_page(std::move(source));
+    };
+}
 
 ending_outcome campaign_view_adapter::original_ending_outcome() {
     return outcome_of(game_.ending_state_of_world(), static_cast<int>(game_.ticks_));

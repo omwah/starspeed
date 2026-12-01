@@ -379,6 +379,9 @@ int main(int argc, char** argv) {
     session.set_preferences(preferences);
     session.set_quit_prompt(
         [&](bool holds_mouse) { return front->quit_prompt(**host, holds_mouse); });
+    if (engine)
+        session.set_page_keys(
+            [engine](const input::input_state& in) { return engine->page_for_keys(in); });
     games::hooks::launch_request request;
     request.intro = o.intro && (o.shot.empty() || o.intro_asked);
     request.import_file = o.import_sav;

@@ -87,7 +87,7 @@ core::result<void> action_registry::add(std::string_view owner, binding_entry en
     for (const auto& e : table_)
         if (e.action == entry.action)
             return refused("is one of the program's own");
-    if (entry.where < 1 || entry.where > 4)
+    if (entry.opens_page ? entry.where != 5 : entry.where < 1 || entry.where > 4)
         return refused("is not said to be used anywhere");
     for (const auto& code : entry.codes) {
         const auto colon = code.find(':');
@@ -118,8 +118,19 @@ input::bindings default_bindings() {
 
 namespace {
 
-/// Two actions meant to share a code: a Shift held makes Escape the pod's instead of the pause's.
-bool meant_to_share(const std::string& a, const std::string& b) {
+/// Two actions meant to share a code: a Shift held makes Escape the pod's instead of the pause's,
+/// and a key that opens a mod's page does so only without the Alt that the program's action wants.
+bool meant_to_share(const std::string& a, const std::string& b,
+                    const std::vector<binding_entry>& table) {
+    const auto with_alt = [](const std::string& action) {
+        return action == "flight.load" || action == "flight.airplane" || action == "flight.detail";
+    };
+    const auto opens_page = [&](const std::string& action) {
+        return std::any_of(table.begin(), table.end(),
+                           [&](const auto& e) { return e.opens_page && e.action == action; });
+    };
+    if ((with_alt(a) && opens_page(b)) || (with_alt(b) && opens_page(a)))
+        return true;
     return (a == "flight.pause" && b == "flight.escape_pod") || (b == "flight.pause" && a == "flight.escape_pod");
 }
 
@@ -137,7 +148,7 @@ std::vector<std::string> binding_conflicts(const input::bindings& b,
             // (An action the table does not know is taken to be used everywhere.)
             const int wa = where.count(a->first) ? where[a->first] : 3;
             const int wc = where.count(c->first) ? where[c->first] : 3;
-            if ((wa & wc) == 0 || meant_to_share(a->first, c->first))
+            if ((wa & wc) == 0 || meant_to_share(a->first, c->first, table))
                 continue;
             for (const auto& code : a->second)
                 if (std::find(c->second.begin(), c->second.end(), code) != c->second.end())
@@ -208,7 +219,8 @@ std::vector<std::string> actions_sharing(const input::bindings& b, const std::st
         where[e.action] = e.where;
     std::vector<std::string> out;
     for (const auto& e : table) {
-        if (e.action == action || (e.where & where[action]) == 0 || meant_to_share(action, e.action))
+        if (e.action == action || (e.where & where[action]) == 0 ||
+            meant_to_share(action, e.action, table))
             continue;
         const auto& theirs = b.codes(e.action);
         const auto& mine = b.codes(action);

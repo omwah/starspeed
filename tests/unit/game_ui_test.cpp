@@ -200,6 +200,21 @@ TEST(controls, two_fight_actions_on_one_key_are_a_clash_but_a_menu_and_a_fight_a
     EXPECT_EQ(binding_conflicts(c).size(), 1u) << "only the fire key shares it with a fight action";
 }
 
+TEST(controls, a_key_that_opens_a_page_may_be_one_the_program_takes_only_with_alt) {
+    starspeed::games::ui::action_registry actions;
+    ASSERT_TRUE(actions.add("m", {"mod.m.log", {"key:l"}, "m: log", 5, true}));
+    EXPECT_TRUE(binding_conflicts(actions.defaults(), actions.table()).empty())
+        << "Alt-L still loads";
+    EXPECT_TRUE(actions_sharing(actions.defaults(), "mod.m.log", actions.table()).empty());
+    // A key the program takes by itself is a clash, over a fight and over the chart.
+    auto b = actions.defaults();
+    b.set("mod.m.log", {"key:m"});
+    EXPECT_EQ(binding_conflicts(b, actions.table()).size(), 2u);
+    // Only an action that opens a page may be said to be used in both.
+    EXPECT_FALSE(actions.add("m", {"mod.m.other", {"key:o"}, "m: other", 5}));
+    EXPECT_FALSE(actions.add("m", {"mod.m.third", {"key:o"}, "m: third", 1, true}));
+}
+
 TEST(controls, the_controls_page_lists_what_the_program_does) {
     std::ifstream in(std::string(STARSPEED_SOURCE_DIR) + "/docs/controls.md");
     ASSERT_TRUE(in.good()) << "docs/controls.md is missing";

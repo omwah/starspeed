@@ -4,6 +4,7 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/old_names.h"
 #include "games/common/script/lua_hooks.h"
+#include "games/common/script/lua_pages.h"
 #include "games/common/script/lua_store.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
@@ -26,6 +27,8 @@ using starspeed::script::lua_mod;
 
 constexpr int most_actions = 32;  ///< a mod's
 constexpr int most_handlers = 16; ///< a mod's, for one event or one rule
+constexpr int most_pages = 32;    ///< a mod's
+constexpr int most_lines = 8;     ///< a mod's, in the menus
 
 /// Whether `path` names a file inside a directory it is joined to.
 bool stays_inside(std::string_view path) {
@@ -237,7 +240,7 @@ core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-void lua_mod_loader::give_functions(lua_mod& mod) {
+void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_pages>& pages) {
     // How many handlers (by event) and actions the mod has registered: each handler has a call's
     // whole count to itself, so their number is bounded too.
     const auto registered = std::make_shared<std::map<std::string, int, std::less<>>>();
@@ -279,7 +282,7 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         lua_pushinteger(l, value);
         return 1;
     });
-    mod.define("register_action", [this, &mod, registered](lua_State* l) {
+    mod.define("register_action", [this, &mod, registered, pages](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         ui::binding_entry action;
@@ -295,6 +298,12 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         }
         static constexpr const char* groups[] = {"fight", "menus", "both", "chart", nullptr};
         action.where = luaL_checkoption(l, 3, nullptr, groups) + 1;
+        const std::string opens = lua_isnoneornil(l, 4) ? std::string() : own_page(l, mod.id(), 4);
+        if (!opens.empty()) {
+            // (A page opens over a cockpit and over the chart, whatever else the action is for.)
+            action.opens_page = true;
+            action.where = 1 | 4;
+        }
         if (!mod.loading() || !registering_)
             return luaL_error(l, "ss.register_action is for the mod's main chunk");
         const std::string own = "mod." + mod.id() + ".";
@@ -304,9 +313,48 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         int& actions = (*registered)["action"];
         if (actions >= most_actions)
             return luaL_error(l, "a mod has at most %d actions", most_actions);
+        const std::string name = action.action;
         if (const auto added = registering_->register_action(std::move(action)); !added)
             return luaL_error(l, "%s", added.error().message.c_str());
+        if (!opens.empty()) {
+            pages->opened.push_back(opens);
+            lay_page_key(*registering_, pages, name, opens);
+        }
         ++actions;
+        return 0;
+    });
+    mod.define("page", [this, &mod, pages](lua_State* l) {
+        const std::string name = own_page(l, mod.id(), 1);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.page is for the mod's main chunk");
+        if (pages->functions.contains(name))
+            return luaL_error(l, "the page '%s' is registered already", name.c_str());
+        if (pages->functions.size() >= most_pages)
+            return luaL_error(l, "a mod has at most %d pages", most_pages);
+        lua_pushvalue(l, 2);
+        pages->functions[name] = luaL_ref(l, LUA_REGISTRYINDEX);
+        return 0;
+    });
+    mod.define("menu_line", [this, &mod, registered, pages](lua_State* l) {
+        static constexpr const char* menus[] = {"main_menu", "pause_menu", nullptr};
+        const std::string menu = menus[luaL_checkoption(l, 1, nullptr, menus)];
+        luaL_checktype(l, 2, LUA_TTABLE);
+        lua_pushliteral(l, "label");
+        luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2, "'label' is the line's words");
+        const std::string label = lua_tostring(l, -1);
+        luaL_argcheck(l, !label.empty() && label.size() <= 32, 2, "a label has 1 to 32 letters");
+        lua_pushliteral(l, "opens");
+        luaL_argcheck(l, lua_rawget(l, 2) == LUA_TSTRING, 2, "'opens' names a page of the mod's");
+        const std::string opens = own_page(l, mod.id(), lua_gettop(l));
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.menu_line is for the mod's main chunk");
+        int& lines = (*registered)["menu line"];
+        if (lines >= most_lines)
+            return luaL_error(l, "a mod has at most %d menu lines", most_lines);
+        pages->opened.push_back(opens);
+        lay_menu_line(*registering_, pages, menu, label, opens);
+        ++lines;
         return 0;
     });
     mod.define("override", [this, &mod, registered](lua_State* l) {
@@ -473,7 +521,10 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
                           "mod '" + id + "': its entry '" + entry + "' is not a file of its own");
     const auto host = sources_.make_host ? sources_.make_host(ctx) : nullptr;
     lua_mod& mod = runtime_.open(id);
-    give_functions(mod);
+    const auto pages = std::make_shared<lua_pages>();
+    pages->mod = &mod;
+    pages->there = there_;
+    give_functions(mod, pages);
     give_game(mod);
     mod.push_program_table();
     lua_pushliteral(mod.state(), "store");
@@ -488,6 +539,12 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
         mod.switch_off(ran.error());
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
+    for (const auto& opened : pages->opened)
+        if (!pages->functions.contains(opened)) {
+            const std::string why = "it opens the page '" + opened + "', which it never registered";
+            mod.switch_off({id, starspeed::script::script_error_kind::host, why, {}});
+            return core::fail(core::errc::invalid, "mod '" + id + "': " + why);
+        }
     auto first = read_store(mod);
     if (!first) {
         mod.switch_off({id,

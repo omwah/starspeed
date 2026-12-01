@@ -37,6 +37,12 @@ public:
         quit_prompt_ = std::move(make);
     }
 
+    /// What this tick's keys open over a screen that takes pages (see `ui::screen::takes_pages`).
+    /// Without it, nothing.
+    void set_page_keys(std::function<std::unique_ptr<ui::screen>(const input::input_state&)> keys) {
+        page_keys_ = std::move(keys);
+    }
+
     /// Where the screens start sounds (not owned; null for silence).
     void set_sound(audio::sound_driver* sound) { sound_ = sound; }
 
@@ -79,6 +85,7 @@ private:
     bool sound_on_ = true;
     std::shared_ptr<preferences> preferences_;
     std::function<std::unique_ptr<ui::screen>(bool holds_mouse)> quit_prompt_;
+    std::function<std::unique_ptr<ui::screen>(const input::input_state&)> page_keys_;
 
     void switch_sound(bool on);
     bool mouse_let_go_ = false;

@@ -1,0 +1,109 @@
+#pragma once
+
+#include "games/common/screens/cockpit_menu.h"
+
+#include <array>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The colours the words of a mod's page may have.
+enum class page_colour { green, white, red, yellow, blue, grey };
+
+struct page_words {
+    std::string text;
+    bool bold = false;
+    page_colour colour = page_colour::green;
+};
+
+/// What a mod's page shows, as plain data: the program draws it in the cockpit's dark view.
+struct page_content {
+    enum class kind { text, list, table, free };
+    kind what = kind::text;
+    std::string title;
+    std::vector<page_words> lines; ///< `text` and `list`
+    struct column {
+        std::string title;
+        int width = 8; ///< in cells of the lettering
+    };
+    std::vector<column> columns;               ///< `table`
+    std::vector<std::vector<page_words>> rows; ///< `table`
+    struct placed {
+        int row = 0, column = 0; ///< cells, from the top left of the view below the title
+        page_words words;
+    };
+    std::vector<placed> cells; ///< `free`
+};
+
+/// What a choice on a list asks for.
+struct page_answer {
+    enum class what { stay, close, open };
+    what then = what::stay;
+    std::unique_ptr<screen> next; ///< for `open`
+};
+
+/// Where a page gets what it shows.
+struct page_source {
+    /// The screen's name: a mod's page is `mod.<id>.<page>`.
+    std::string name;
+    /// What to show now (nothing: the page closes). Asked as the page opens, and again after a
+    /// choice that stays.
+    std::function<std::optional<page_content>()> show;
+    /// Line `index` of a list has been chosen.
+    std::function<page_answer(std::size_t index)> choose;
+};
+
+/// A page a mod has made: words, a list of choices, a table, or words placed on a grid of cells.
+/// Words wrap, and the page scrolls up and down. Escape leaves it.
+class mod_page_screen final : public screen {
+public:
+    /// The width of a cell and the height of a row of the grid, in the picture's pixels.
+    static constexpr int cell_width = 6, row_height = 9;
+    /// How many cells fit across the view, and how many rows below the title.
+    static constexpr int columns = 40, rows = 9;
+    /// What stands at the end of a table's cell that did not fit.
+    static constexpr std::string_view cut_mark = "..";
+
+    mod_page_screen(cockpit_menu_screen::assets a, page_source source);
+
+    std::string_view name() const override { return source_.name; }
+    screen_action update(screen_context& ctx) override;
+    void draw(screen_context& ctx) override;
+
+    /// Words on one row of the laid-out page.
+    struct piece {
+        int x = 0; ///< pixels from the view's left edge
+        page_words words;
+    };
+    struct row {
+        std::vector<piece> pieces;
+        int choice = -1; ///< the line of a list it belongs to
+    };
+    /// The page as it is laid out, every row of it (for tests).
+    const std::vector<row>& laid_out() const { return laid_; }
+    std::size_t first_row() const { return first_; }
+    std::size_t selected() const { return selected_; }
+    const std::string& title() const { return content_.title; }
+
+private:
+    void lay_out(render::renderer& r);
+    bool refresh(render::renderer& r);
+    void follow_selection();
+    std::size_t last_first() const { return laid_.size() > rows ? laid_.size() - rows : 0; }
+
+    cockpit_menu_screen::assets assets_;
+    page_source source_;
+    page_content content_;
+    std::unique_ptr<cockpit_panel> panel_;
+    std::vector<row> laid_;
+    std::optional<row> heading_; ///< a table's column titles, which do not scroll
+    std::size_t first_ = 0, selected_ = 0;
+    bool shown_ = false;
+};
+
+} // namespace starspeed::games::screens

@@ -1,5 +1,7 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/world/species_ids.h"
 
@@ -623,6 +625,20 @@ void campaign::add_menu_lines(screens::cockpit_menu_screen& menu) {
     auto seen = view();
     for (auto& line : menu_lines_service().below(seen, menu.name()))
         menu.add_line(std::move(line.item), std::move(line.choose));
+}
+
+std::unique_ptr<ui::screen> campaign::make_mod_page(screens::page_source source) {
+    screens::cockpit_menu_screen::assets a;
+    if (!menu_assets(a))
+        return nullptr;
+    if (mod_variables())
+        a.instruments = instruments();
+    return std::make_unique<screens::mod_page_screen>(std::move(a), std::move(source));
+}
+
+std::unique_ptr<ui::screen> campaign::page_for_keys(const input::input_state& in) {
+    auto seen = view();
+    return ext::service_ref<hooks::page_keys>(*services_)->pressed(seen, in);
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {

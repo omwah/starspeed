@@ -652,6 +652,9 @@ public:
     bool captures_mouse() const override { return true; }
     /// (With Shift Escape is the pod's key: see the session.)
     bool uses_escape() const override { return practice_ || can_pause(); }
+    /// (A page waits for the same moments as the pause does.)
+    bool takes_pages() const override { return can_pause(); }
+    screen_action open_page(screen_context& ctx, std::unique_ptr<screen> page) override;
 
     /// The instruments as they read now, but for the fuel (which is the ship's cargo's to say).
     instrument_readings instruments() const;

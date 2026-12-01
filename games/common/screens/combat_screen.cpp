@@ -1361,6 +1361,12 @@ int combat_screen::view_height() const {
     return world_.viewpoint == 1 ? screen_h : missile_view_h;
 }
 
+screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
+    palette_.restore(ctx.renderer);
+    ctx.play(0);
+    return open_over(std::move(page));
+}
+
 screen_action combat_screen::open_over(std::unique_ptr<ui::screen> page) {
     // A key still down as the page closes (Enter, which is also fire) must not be a shot.
     fire_ready_ = false;

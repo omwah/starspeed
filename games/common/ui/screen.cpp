@@ -5,7 +5,12 @@ namespace starspeed::games::ui {
 bool screen_stack::update(screen_context& ctx) {
     if (screens_.empty())
         return false;
-    auto action = screens_.back()->update(ctx);
+    return apply(screens_.back()->update(ctx));
+}
+
+bool screen_stack::apply(screen_action action) {
+    if (screens_.empty())
+        return false;
     switch (action.what) {
     case screen_action::kind::none:
         break;

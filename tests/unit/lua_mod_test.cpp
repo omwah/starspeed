@@ -1,7 +1,10 @@
 // Loading mods written in Lua, and what they are given of the game.
 #include "games/common/hooks/events.h"
+#include "games/common/hooks/menu_lines.h"
+#include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/hooks/travel_rules.h"
+#include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_mod_loader.h"
 
 #include <filesystem>
@@ -17,6 +20,8 @@ namespace fs = std::filesystem;
 namespace ext = starspeed::ext;
 namespace core = starspeed::core;
 namespace hooks = starspeed::games::hooks;
+namespace screens = starspeed::games::screens;
+namespace games_ui = starspeed::games::ui;
 using starspeed::games::script::lua_mod_loader;
 using starspeed::games::script::lua_sources;
 
@@ -776,6 +781,270 @@ TEST_F(lua_travel, keeps_base_for_the_call_it_was_given_to) {
     ASSERT_EQ(log_.size(), 1u);
     EXPECT_NE(log_[0].find("base is for the call it was given to"), std::string::npos) << log_[0];
     EXPECT_EQ(asked_.size(), 1u);
+}
+
+/// A game that only puts pages up: what each was given to show is kept.
+class paging_view final : public hooks::campaign_view {
+public:
+    explicit paging_view(std::vector<screens::page_source>& pages) : pages_(pages) {}
+    std::function<std::unique_ptr<games_ui::screen>(screens::page_source)> page_maker() override {
+        return [pages = &pages_](screens::page_source source) -> std::unique_ptr<games_ui::screen> {
+            pages->push_back(std::move(source));
+            return std::make_unique<blank_screen>();
+        };
+    }
+    entt::registry& world() override { return world_; }
+    hooks::variable_map& vars() override { return vars_; }
+    int cluster() const override { return 1; }
+    std::vector<entt::entity> systems() const override { return {}; }
+    int live_worlds(hooks::species_number) const override { return 0; }
+    bool treaty_with(hooks::species_number) const override { return false; }
+    starspeed::games::combat::ship_systems& player_ship() override { return ship_; }
+    starspeed::games::trade::holdings& cargo() override { return cargo_; }
+    core::rng& random() override { return random_; }
+    const starspeed::content::string_table& strings() const override { return strings_; }
+    std::uint64_t ticks() const override { return 0; }
+    int resource_goal() override { return 0; }
+    hooks::species_number species_of(std::string_view) const override {
+        return hooks::species_number{0};
+    }
+    const hooks::species_traits* traits(hooks::species_number) const override { return nullptr; }
+    const hooks::game_data& data() const override { return data_; }
+
+private:
+    class blank_screen final : public games_ui::screen {
+    public:
+        std::string_view name() const override { return "blank"; }
+        games_ui::screen_action update(games_ui::screen_context&) override { return {}; }
+        void draw(games_ui::screen_context&) override {}
+    };
+    std::vector<screens::page_source>& pages_;
+    entt::registry world_;
+    hooks::variable_map vars_;
+    starspeed::games::combat::ship_systems ship_;
+    starspeed::games::trade::holdings cargo_;
+    core::msc_lcg random_{1};
+    starspeed::content::string_table strings_;
+    hooks::game_data data_;
+};
+
+class no_lines final : public hooks::menu_lines {
+public:
+    std::vector<hooks::menu_line> below(hooks::campaign_view&, std::string_view) override {
+        return {};
+    }
+};
+class no_keys final : public hooks::page_keys {
+public:
+    std::unique_ptr<games_ui::screen> pressed(hooks::campaign_view&,
+                                              const starspeed::input::input_state&) override {
+        return nullptr;
+    }
+};
+
+class lua_page : public lua_mods {
+protected:
+    void SetUp() override {
+        lua_mods::SetUp();
+        services_.provide<hooks::menu_lines>("game", std::make_unique<no_lines>());
+        services_.provide<hooks::page_keys>("game", std::make_unique<no_keys>());
+    }
+    std::vector<hooks::menu_line> lines(const std::string& menu) {
+        return ext::service_ref<hooks::menu_lines>(services_)->below(view_, menu);
+    }
+    /// Takes the `at`th line under the pause menu, and returns what the page it opens was given.
+    screens::page_source& opened(std::size_t at = 0) {
+        auto under = lines("pause_menu");
+        under.at(at).choose();
+        return pages_.back();
+    }
+    bool logged(const std::string& what) const {
+        return std::any_of(log_.begin(), log_.end(), [&](const std::string& line) {
+            return line.find(what) != std::string::npos;
+        });
+    }
+
+    std::vector<screens::page_source> pages_;
+    paging_view view_{pages_};
+};
+
+TEST_F(lua_page, is_opened_by_a_menu_line_and_shows_what_its_function_returns) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        local count = 0
+        ss.page("words", function(arg)
+            count = count + 1
+            assert(arg == nil)
+            return {title = "Words " .. count, lines = {"plain", {text = "loud", bold = true, colour = "red"}, 7,
+                    "caf\195\169\ttab"}}
+        end)
+        ss.page("mod.m.grid", function()
+            return {kind = "table", columns = {{title = "A", width = 4}, {title = "B"}}, rows = {{1, {text = "two"}}, {}}}
+        end)
+        ss.page("spots", function()
+            return {kind = "free", cells = {{row = 2, column = 3, text = "here", colour = "blue"}}}
+        end)
+        ss.menu_line("pause_menu", {label = "Words", opens = "words"})
+        ss.menu_line("pause_menu", {label = "Grid", opens = "grid"})
+        ss.menu_line("main_menu", {label = "Spots", opens = "spots"}))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    const auto under = lines("pause_menu");
+    ASSERT_EQ(under.size(), 2u);
+    EXPECT_EQ(under[0].item.label, "Words");
+    EXPECT_EQ(under[1].item.label, "Grid");
+    ASSERT_EQ(lines("main_menu").size(), 1u);
+    EXPECT_TRUE(lines("alien_menu").empty());
+
+    EXPECT_EQ(under[0].choose().what, games_ui::screen_action::kind::push);
+    ASSERT_EQ(pages_.size(), 1u);
+    EXPECT_EQ(pages_[0].name, "mod.m.words");
+    const auto words = pages_[0].show();
+    ASSERT_TRUE(words);
+    EXPECT_EQ(words->title, "Words 1");
+    EXPECT_EQ(words->what, screens::page_content::kind::text);
+    ASSERT_EQ(words->lines.size(), 4u);
+    EXPECT_EQ(words->lines[0].text, "plain");
+    EXPECT_FALSE(words->lines[0].bold);
+    EXPECT_TRUE(words->lines[1].bold);
+    EXPECT_EQ(words->lines[1].colour, screens::page_colour::red);
+    EXPECT_EQ(words->lines[2].text, "7");
+    EXPECT_EQ(words->lines[3].text, "caf? tab");
+    EXPECT_EQ(pages_[0].show()->title, "Words 2") << "it is asked each time";
+
+    under[1].choose();
+    const auto grid = pages_[1].show();
+    ASSERT_TRUE(grid);
+    EXPECT_EQ(grid->what, screens::page_content::kind::table);
+    ASSERT_EQ(grid->columns.size(), 2u);
+    EXPECT_EQ(grid->columns[0].width, 4);
+    EXPECT_EQ(grid->columns[1].width, 8);
+    ASSERT_EQ(grid->rows.size(), 2u);
+    EXPECT_EQ(grid->rows[0][0].text, "1");
+    EXPECT_EQ(grid->rows[0][1].text, "two");
+    EXPECT_EQ(grid->rows[1][1].text, "");
+
+    lines("main_menu")[0].choose();
+    const auto spots = pages_[2].show();
+    ASSERT_TRUE(spots);
+    ASSERT_EQ(spots->cells.size(), 1u);
+    EXPECT_EQ(spots->cells[0].row, 1);
+    EXPECT_EQ(spots->cells[0].column, 2);
+    EXPECT_EQ(spots->cells[0].words.colour, screens::page_colour::blue);
+    EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_page, of_a_list_runs_the_choice_and_opens_what_it_names) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.page("menu", function()
+            return {kind = "list", lines = {
+                {text = "count", choose = function() ss.vars.add("taken", 1) end},
+                {text = "leave", choose = function() return "close" end},
+                {text = "on", choose = function() return {open = "detail", arg = {n = 4}} end},
+                "just words",
+            }}
+        end)
+        ss.page("detail", function(arg) return {title = "n " .. arg.n} end)
+        ss.menu_line("pause_menu", {label = "Menu", opens = "menu"}))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& page = opened();
+    ASSERT_TRUE(page.show());
+    using what = screens::page_answer::what;
+    EXPECT_EQ(page.choose(0).then, what::stay);
+    EXPECT_EQ(vars_["mod.m.taken"], 1);
+    EXPECT_EQ(page.choose(1).then, what::close);
+    EXPECT_EQ(page.choose(3).then, what::stay);
+    const auto on = page.choose(2);
+    EXPECT_EQ(on.then, what::open);
+    ASSERT_TRUE(on.next);
+    ASSERT_EQ(pages_.size(), 2u);
+    EXPECT_EQ(pages_[1].name, "mod.m.detail");
+    EXPECT_EQ(pages_[1].show()->title, "n 4");
+    EXPECT_FALSE(logged("switched off"));
+}
+
+TEST_F(lua_page, is_opened_by_the_key_of_an_action_but_not_with_alt_held) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.register_action("mod.m.log", {"key:l"}, "fight", "log")
+        ss.page("log", function() return {title = "Log"} end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_TRUE(
+        starspeed::games::ui::binding_conflicts(actions_.defaults(), actions_.table()).empty());
+    const auto pressed = [&](std::vector<std::string> codes) {
+        auto bindings = actions_.defaults();
+        starspeed::input::input_state in(bindings);
+        for (const auto& code : codes)
+            in.handle({starspeed::input::input_event::kind::button, code, true, 0, 0});
+        return ext::service_ref<hooks::page_keys>(services_)->pressed(view_, in);
+    };
+    EXPECT_FALSE(pressed({"key:k"}));
+    EXPECT_FALSE(pressed({"key:left_alt", "key:l"}));
+    EXPECT_FALSE(pressed({"key:right_alt", "key:l"}));
+    EXPECT_TRUE(pressed({"key:l"}));
+    ASSERT_EQ(pages_.size(), 1u);
+    EXPECT_EQ(pages_[0].show()->title, "Log");
+}
+
+TEST_F(lua_page, that_fails_or_returns_nonsense_switches_its_mod_off_and_closes) {
+    const std::pair<const char*, const char*> cases[] = {
+        {"error('broken page')", "broken page"},
+        {"return 4", "did not return a table"},
+        {"return {kind = 'poster'}", "no kind of page"},
+        {"return {lines = {{text = 'x', colour = 'mauve'}}}", "no colour"},
+        {"return {lines = 'x'}", "is not a list"},
+        {"return {kind = 'free', cells = {{row = 0, text = 'x'}}}", "counted from 1"},
+        {"return {kind = 'list', lines = {{text = 'x', choose = 3}}}", "is not a function"},
+        {"while true do end", "ran too long"},
+    };
+    std::vector<ext::found_mod> mods;
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const std::string id = "m" + std::to_string(i);
+        file(id, "main.lua",
+             std::string("starspeed.page('p', function() ") + cases[i].first +
+                 " end)\nstarspeed.menu_line('pause_menu', {label = '" + id + "', opens = 'p'})");
+        mods.push_back(found(id));
+    }
+    const auto loaded = load(mods);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    for (std::size_t left = std::size(cases); left > 0; --left) {
+        const std::size_t i = std::size(cases) - left;
+        ASSERT_EQ(lines("pause_menu").size(), left) << "a mod switched off has no line";
+        auto& page = opened();
+        EXPECT_FALSE(page.show()) << cases[i].first;
+        EXPECT_TRUE(logged(cases[i].second)) << cases[i].second;
+    }
+    EXPECT_TRUE(lines("pause_menu").empty());
+}
+
+TEST_F(lua_page, whose_choice_fails_closes_it) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.page("p", function()
+            return {kind = "list", lines = {{text = "x", choose = function() return {open = "nowhere"} end}}}
+        end)
+        ss.menu_line("pause_menu", {label = "P", opens = "p"}))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& page = opened();
+    ASSERT_TRUE(page.show());
+    EXPECT_EQ(page.choose(0).then, screens::page_answer::what::close);
+    EXPECT_TRUE(logged("no page of the mod's"));
+    EXPECT_FALSE(page.show());
+}
+
+TEST_F(lua_page, is_registered_by_the_main_chunk_and_every_page_opened_must_be_there) {
+    for (const std::string source : {
+             "starspeed.menu_line('pause_menu', {label = 'P', opens = 'gone'})",
+             "starspeed.register_action('mod.m.a', {'key:o'}, 'fight', 'gone')",
+             "starspeed.menu_line('trade', {label = 'P', opens = 'p'})",
+             "starspeed.menu_line('pause_menu', {opens = 'p'})",
+             "starspeed.page('mod.other.p', function() end)",
+             "starspeed.page('p', function() end) starspeed.page('p', function() end)",
+         }) {
+        SCOPED_TRACE(source);
+        EXPECT_FALSE(load_one(source));
+        modules_ = {};
+    }
 }
 
 } // namespace

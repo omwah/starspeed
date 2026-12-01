@@ -23,6 +23,7 @@ namespace starspeed::games::screens {
 class starmap_screen final : public screen {
 public:
     /// (A system's information is a page of its own, shown by the chart.)
+    bool takes_pages() const override { return true; }
     std::string_view name() const override { return informing_ ? "system_page" : "chart"; }
     using open_system = std::function<std::unique_ptr<screen>(entt::entity)>;
     starmap_screen(environment env, std::vector<entt::entity> systems, open_system open);

@@ -10,6 +10,7 @@
 #include "games/common/hooks/game_data.h"
 #include "games/common/hooks/game_pages.h"
 #include "games/common/hooks/menu_lines.h"
+#include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/world/components.h"
@@ -219,6 +220,13 @@ public:
     }
 };
 
+class original_page_keys final : public hooks::page_keys {
+public:
+    std::unique_ptr<ui::screen> pressed(hooks::campaign_view&, const input::input_state&) override {
+        return nullptr;
+    }
+};
+
 class original_port_pages final : public hooks::port_pages {
 public:
     std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
@@ -277,6 +285,7 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::game_pages>(std::make_unique<original_game_pages>());
     context.provide<hooks::port_pages>(std::make_unique<original_port_pages>());
     context.provide<hooks::menu_lines>(std::make_unique<original_menu_lines>());
+    context.provide<hooks::page_keys>(std::make_unique<original_page_keys>());
     context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
     context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
     context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>());
