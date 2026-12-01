@@ -57,7 +57,8 @@ public:
     bool play_effect(std::shared_ptr<const sample_clip> clip, const voice_settings& how);
     /// Stops the tune.
     void stop_music();
-    /// Lowers the tune to nothing over `seconds`, then stops it.
+    /// Lowers the tune to nothing over `seconds`, then stops it. While a fade is under way, another
+    /// changes nothing.
     void fade_music(double seconds);
     /// Stops everything.
     void stop_all();

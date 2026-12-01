@@ -129,7 +129,9 @@ TEST(mixer, fades_a_tune_out_to_nothing) {
     looped.loop = true;
     mixed.play_music(clip_of({1000}), looped);
     mixed.fade_music(0.04); // (four frames at 100 a second)
-    EXPECT_EQ(left(pull(mixed, 6)), (std::vector<std::int16_t>{1000, 750, 500, 250, 0, 0}));
+    EXPECT_EQ(left(pull(mixed, 2)), (std::vector<std::int16_t>{1000, 750}));
+    mixed.fade_music(1.0); // (it goes on as it was)
+    EXPECT_EQ(left(pull(mixed, 4)), (std::vector<std::int16_t>{500, 250, 0, 0}));
     EXPECT_FALSE(mixed.music_playing());
 }
 

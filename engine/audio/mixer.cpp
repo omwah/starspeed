@@ -70,6 +70,8 @@ void mixer::fade_music(double seconds) {
         music_ = {};
         return;
     }
+    if (music_.fade_seconds > 0)
+        return; // (a fade under way goes on as it was: it does not start again from full)
     music_.fade_seconds = seconds;
     music_.fade_left = -1;
 }
