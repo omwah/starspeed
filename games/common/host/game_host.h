@@ -49,12 +49,15 @@ public:
     /// number.
     core::result<void> load_modules(std::span<const builtin_module> table, const ext::player_mods& mods = {});
     /// The player's mods that have loaded, as a saved game lists them (never the built-in modules).
+    std::vector<std::string> notices_;
     const std::vector<save::mod_record>& player_mod_records() const { return records_; }
     /// What the loaded mods keep with a game (null: none of them keeps anything).
     const std::shared_ptr<hooks::mod_states>& mod_states() const { return mod_states_; }
     /// The ids of the player's mods that have loaded, and of those among them whose code was not run.
     const std::vector<std::string>& player_loaded() const { return loader_.player_loaded(); }
     const std::vector<std::string>& skipped() const { return loader_.skipped(); }
+    /// What the makers of the loaded mods are to be told, a line each.
+    const std::vector<std::string>& notices() const { return notices_; }
     /// The ids of what has loaded, in load order.
     const std::vector<std::string>& loaded() const { return loader_.loaded(); }
     /// The flight control layers the modules have registered.

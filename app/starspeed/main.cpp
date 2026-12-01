@@ -316,6 +316,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
     }
+    for (const auto& line : (*host)->notices())
+        std::fprintf(stderr, "%s\n", line.c_str());
     for (const auto& id : (*host)->skipped())
         std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
                      id.c_str());

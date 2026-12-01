@@ -6,7 +6,9 @@
 #include "games/common/hooks/species_handlers.h"
 
 #include <array>
+#include <string>
 #include <string_view>
+#include <vector>
 
 /// A game's data files: `species.json`, `clusters.json`, `encounters.json` and `game.json`.
 namespace starspeed::games::common {
@@ -23,6 +25,10 @@ inline constexpr std::array<std::string_view, 4> shipped_game_data_files{"specie
 /// number; a cluster's encounters and a species' prices are replaced whole; `game.json` changes the rules it names. Fails, changing
 /// nothing, on a name that is no data file, text that is not of the file's form, or a field that is not read.
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
+
+/// The parts of a mod's data file whose form is not settled yet, as words for the mod's maker
+/// (none: a settled file, or text that cannot be read).
+std::vector<std::string> experimental_parts(std::string_view file, std::string_view json_text);
 
 /// The same for a file out of a player's mod, which may change only what the game reads from it so far, for the
 /// species and clusters the game has.

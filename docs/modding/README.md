@@ -322,10 +322,15 @@ additions; a mod written to it goes on working:
 - the sandbox's limits, which may only grow;
 - `encounters.json`, `prices.json`, `ship_stats.json`, the `rules` of `game.json`, and the form of a conversation's
   graph;
-- the names of the game's variables: one that is renamed goes on being known by its earlier name.
+- the names of the game's variables, as they are now: one renamed in a later release will still answer to the name it
+  has today. (This does not cover the [old names](#old-names) from before version 1.)
+
+Modules in C++, which are built into the program, have the same promise for the rules they implement through the
+`*_forward` helpers, for what the rules see of the campaign (`campaign_view`, and the components of the world) and for
+the options of `game_data::rules`. A mod directory cannot carry C++ yet.
 
 Everything else may change: all that is [experimental](experimental/README.md), how the sounds are described, which
-files of the game a mod can replace, and the modules in C++.
+files of the game a mod can replace, and the rest of the C++.
 
 ## Saved games
 
@@ -351,5 +356,6 @@ names holding the word, such as `insert_race`), and `second_race` in `ship_stats
 
 ## What a mod cannot change
 
-The rules themselves (what a species does in a fight, what an event does to the world) are code. The import manifests
-and the names of the world's variables are compiled into the program and are not read from a mod.
+A mod changes the rules only where there is an [override](#overriding-rules), an action or a species' function for it.
+What these do not reach is code. A mod cannot add a species or a cluster yet. The import manifests and the names of the
+world's variables are compiled into the program and are not read from a mod.

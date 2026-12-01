@@ -1,9 +1,10 @@
 # Experimental parts
 
 What is on this page is not settled: a later version may change it, and it is not covered by
-[what stays the same](../README.md#what-stays-the-same). A mod written in Lua that uses `species_traits`, `page`,
-`menu_line`, `talk_said` or `talk_chose` says so with `experimental = true` in its `mod.toml`; one that does not is told
-in the terminal.
+[what stays the same](../README.md#what-stays-the-same). A mod that uses a part of it says so with
+`experimental = true` in its `mod.toml`: one that gives `species.json`, `clusters.json` or more of `game.json` than its
+`rules`, or whose script uses `species_traits`, `page`, `menu_line`, `talk_said` or `talk_chose`. One that does not is
+told in the terminal.
 
 ## Functions
 

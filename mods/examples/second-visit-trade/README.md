@@ -41,7 +41,8 @@ again and choose to trade: the table opens.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It names no game, so it loads with both.
+- `mod.toml`: the mod's id, version, kind (`lua`) and `api`, the mod interface it is written for. It names no game,
+  so it loads with both.
 - `main.lua`: the script. Its override of `talk.action` holds back the first trade of each species.
 
 [Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) lists everything a script can use.

@@ -616,9 +616,12 @@ TEST(game_host, reads_the_data_files_of_a_mod_of_any_kind) {
         mine.mods.back().dir = root;
         const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);
         ASSERT_EQ(static_cast<bool>(loaded), good) << (good ? loaded.error().message : "");
-        if (good)
+        if (good) {
             EXPECT_TRUE((*host)->data().traits(4)->never_met_on_journeys);
-        else
+            // (The mod does not say it uses what is experimental, so its maker is told.)
+            ASSERT_EQ((*host)->notices().size(), 1u);
+            EXPECT_NE((*host)->notices().front().find("species.json"), std::string::npos);
+        } else
             EXPECT_NE(loaded.error().message.find("mod scripted: clusters.json"), std::string::npos)
                 << loaded.error().message;
     }

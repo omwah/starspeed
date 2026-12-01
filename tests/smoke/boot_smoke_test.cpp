@@ -113,6 +113,7 @@ TEST(mod_loader, loads_the_builtins_first_in_the_order_named) {
     ext::mod_manifest mine;
     mine.id = "mine";
     mine.kind = ext::mod_kind::static_module;
+    mine.api = ext::api_version;
     ASSERT_TRUE(loader.load({"starspeed.first", "starspeed.second"}, {mine}, ctx));
     const std::vector<std::string> order{"starspeed.first", "starspeed.second", "mine"};
     EXPECT_EQ(ran, order);
@@ -132,9 +133,11 @@ TEST(mod_loader, reports_problems) {
     ext::mod_manifest m;
     m.id = "x";
     m.kind = ext::mod_kind::static_module; // (not compiled in)
+    m.api = ext::api_version;
     ext::mod_manifest scripted;
     scripted.id = "y";
     scripted.kind = ext::mod_kind::lua;
+    scripted.api = ext::api_version;
     ASSERT_TRUE(loader.load({m, scripted}, ctx));
     EXPECT_EQ(loader.skipped(), (std::vector<std::string>{"x", "y"}));
     EXPECT_EQ(loader.player_loaded(), (std::vector<std::string>{"x", "y"}));

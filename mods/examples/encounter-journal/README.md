@@ -54,12 +54,13 @@ The mod changes nothing in the game.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It is marked `experimental`, because the conversation events,
-  the pages and the menu line it uses are not settled yet.
+- `mod.toml`: the mod's id, version, kind (`lua`) and `api`, the mod interface it is written for. It is marked
+  `experimental`, because the conversation events, the pages and the menu line it uses are not settled yet.
 - `main.lua`: the script. It hears `talk_opened`, `talk_said`, `talk_chose` and `talk_closed`, keeps the visits in
   `starspeed.store`, makes three pages with `starspeed.page`, and opens the first with `starspeed.register_action` and
   `starspeed.menu_line`.
 
-[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) lists everything a script can use.
+[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) and the
+[experimental parts](../../../docs/modding/experimental/README.md) list everything a script can use.
 
 A build made without Lua loads the mod's files but does not run its script.

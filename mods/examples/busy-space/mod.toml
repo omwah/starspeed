@@ -3,4 +3,5 @@ name = "Busy space"
 version = "1.0.0"
 kind = "data"
 api = 1
+experimental = true
 depends = ["starspeed.lightspeed"]

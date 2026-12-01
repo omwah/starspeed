@@ -41,11 +41,12 @@ differs.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It is marked `experimental`, because the conversation events it
-  hears are not settled yet.
+- `mod.toml`: the mod's id, version, kind (`lua`) and `api`, the mod interface it is written for. It is marked
+  `experimental`, because the conversation events it hears are not settled yet.
 - `main.lua`: the script.
 
-[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) lists everything a script can use.
+[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) and the
+[experimental parts](../../../docs/modding/experimental/README.md) list everything a script can use.
 
 ## Notes
 

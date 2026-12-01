@@ -570,6 +570,20 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
 
 } // namespace
 
+std::vector<std::string> experimental_parts(std::string_view file, std::string_view json_text) {
+    if (file == "species.json" || file == "clusters.json")
+        return {std::string(file)};
+    std::vector<std::string> parts;
+    if (file != "game.json")
+        return parts;
+    const json parsed = json::parse(json_text, nullptr, false);
+    if (parsed.is_object())
+        for (const auto& [key, value] : parsed.items())
+            if (key != "rules")
+                parts.push_back("\"" + key + "\" in game.json");
+    return parts;
+}
+
 core::result<void> add_mod_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
     try {
         check_mod_entries(data, file, json::parse(json_text));

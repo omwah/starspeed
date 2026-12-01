@@ -41,7 +41,8 @@ chance, so it takes several journeys to tell.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It names no game, so it loads with both.
+- `mod.toml`: the mod's id, version, kind (`lua`) and `api`, the mod interface it is written for. It names no game,
+  so it loads with both.
 - `main.lua`: the script. Its override of `travel.roll_encounter` calls off meetings; its `fight_ended` handler counts
   won fights in `mod.quiet-space.wins`, which nothing else reads.
 

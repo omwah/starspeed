@@ -107,10 +107,10 @@ core::result<player_mods> find_player_mods(const std::filesystem::path& mods_dir
                                      [&](const found_mod& m) { return m.manifest.id == manifest.id; });
         // (Asked of the mods to be loaded: one not enabled, or for another game, stops nothing.)
         if (manifest.api != api_version) {
-            const std::string says =
-                manifest.api == 0 ? "does not say which mod interface it is written for"
-                                  : "is written for mod interface " + std::to_string(manifest.api) +
-                                        ", which this program does not have";
+            const std::string says = manifest.api == 0 ? "names no mod interface it is written for"
+                                                       : "is written for mod interface " +
+                                                             std::to_string(manifest.api) +
+                                                             ", which this program does not have";
             return core::fail(core::errc::bad_format,
                               "mod '" + manifest.id + "' " + says + ": its mod.toml (" +
                                   (at->dir / "mod.toml").string() +

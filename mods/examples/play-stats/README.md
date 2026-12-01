@@ -51,8 +51,8 @@ Saving before anything has happened writes only the deposits line.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It names no game, so it loads with both. It is marked
-  `experimental`, because the page and menu line it uses are not settled yet.
+- `mod.toml`: the mod's id, version, kind (`lua`) and `api`, the mod interface it is written for. It names no game,
+  so it loads with both. It is marked `experimental`, because the page and menu line it uses are not settled yet.
 - `main.lua`: the script. It runs once as the mod loads. It asks to hear four events with `starspeed.on`:
   `fight_ended`, `trade_completed`, `deposit_mined` and `before_save`. It keeps the counts in `starspeed.store`,
   which is saved with the game and put back when the game is loaded. It adds each win to its own game variable,
@@ -60,7 +60,8 @@ Saving before anything has happened writes only the deposits line.
   `print` writes to the log, which is the terminal. `starspeed.page` makes the table's page and
   `starspeed.menu_line` puts the line that opens it in the Pause menu.
 
-[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) lists everything a script can use.
+[Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) and the
+[experimental parts](../../../docs/modding/experimental/README.md) list everything a script can use.
 
 ## Notes
 

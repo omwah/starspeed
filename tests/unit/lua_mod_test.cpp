@@ -1,4 +1,5 @@
 // Loading mods written in Lua, and what they are given of the game.
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/combat/world.h"
@@ -1955,6 +1956,19 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
         guide::both(guide::table(stable, "### Events"), guide::table(unsettled, "### Events")),
         guide::set_of(starspeed::games::script::event_names()));
 
+    // Which of them are experimental is told apart.
+    EXPECT_EQ(guide::table(unsettled, "### Events"),
+              (std::set<std::string>{"talk_chose", "talk_said"}));
+    EXPECT_EQ(guide::table(unsettled, "## Functions"),
+              (std::set<std::string>{"menu_line", "page", "species_traits"}));
+    // Every rule a game's `game.json` turns on or off is named.
+    std::set<std::string> written;
+    guide::names_in(guide::part(stable, "**`game.json`**", "**`prices.json`**"), written);
+    const auto shipped = nlohmann::json::parse(
+        starspeed::games::common::shipped_game_data_file("starspeed.hyperspeed", "game.json"));
+    for (const auto& [rule, value] : shipped.at("rules").items())
+        EXPECT_TRUE(written.contains(rule)) << rule;
+
     std::set<std::string> fight;
     for (const auto& name : guide::table(stable, "### How ships fight"))
         if (name.starts_with("fight."))
@@ -1968,6 +1982,7 @@ TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_
 
 TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) {
     ASSERT_TRUE(load_one(R"(
+        for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1})[name], name) end
         for name, value in pairs(starspeed) do
             if name == "vars" then
                 for inner in pairs(value) do print("vars." .. inner) end
@@ -1982,4 +1997,14 @@ TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) 
         guide::both(guide::table(guide::text("README.md"), "### What `starspeed` holds"),
                     guide::table(guide::text("experimental/README.md"), "## Functions"));
     EXPECT_EQ(given, listed);
+}
+
+TEST(mod_data, names_the_experimental_parts_of_a_data_file) {
+    using starspeed::games::common::experimental_parts;
+    EXPECT_EQ(experimental_parts("species.json", "{}"), std::vector<std::string>{"species.json"});
+    EXPECT_EQ(experimental_parts("clusters.json", "{}"), std::vector<std::string>{"clusters.json"});
+    EXPECT_EQ(experimental_parts("game.json", R"({"rules": {}, "cues": {}})"),
+              std::vector<std::string>{"\"cues\" in game.json"});
+    for (const char* file : {"encounters.json", "prices.json", "game.json"})
+        EXPECT_TRUE(experimental_parts(file, R"({"rules": {}})").empty()) << file;
 }

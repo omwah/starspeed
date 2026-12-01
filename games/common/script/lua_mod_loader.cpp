@@ -578,7 +578,7 @@ void lua_mod_loader::give_game(lua_mod& mod) const {
     lua_pushliteral(l, "game");
     lua_newtable(l);
     set(l, "module", std::string_view(sources_.game_module));
-    set(l, "api", lua_Integer{1});
+    set(l, "api", lua_Integer{ext::api_version});
     std::vector<int> clusters;
     if (sources_.data)
         for (const auto& cluster : sources_.data->clusters)

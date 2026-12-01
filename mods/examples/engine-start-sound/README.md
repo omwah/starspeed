@@ -40,7 +40,7 @@ the mod to compare. The engines are quieter than the guns.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`data`).
+- `mod.toml`: the mod's id, version, kind (`data`) and `api`, the mod interface it is written for.
 - `sound.json`: the change for the AdLib sound, the default. Effect 7, the ship's engines starting, uses instrument
   46 in the game; here it uses 47, the instrument of effect 14, a flown craft's engines starting.
 - `mt32.json`: the same change for the MT-32, where the instruments are 18 and 45.
