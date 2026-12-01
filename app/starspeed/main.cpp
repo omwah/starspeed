@@ -304,12 +304,8 @@ int main(int argc, char** argv) {
     }
     for (const auto& mod : mods->left_out)
         std::fprintf(stderr, "mod left out: %s %s\n", mod.id.c_str(), mod.reason.c_str());
-    for (const auto& mod : mods->mods) {
+    for (const auto& mod : mods->mods)
         std::fprintf(stderr, "mod: %s\n", mod.manifest.id.c_str());
-        if (mod.manifest.api != 1)
-            std::fprintf(stderr, "warning: mod %s: its mod.toml should say 'api = 1', which will be required\n",
-                         mod.manifest.id.c_str());
-    }
     // Which game it is.
     auto host = games::host::game_host::open(files);
     if (!host) {

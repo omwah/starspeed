@@ -66,6 +66,9 @@ struct lua_sources {
     std::function<void(std::string_view mod, std::string_view line)> log;
 };
 
+/// The names of the events a mod can hear (`ss.on`).
+std::vector<std::string_view> event_names();
+
 class lua_mod_loader final : public ext::code_loader, public hooks::mod_states {
 public:
     /// `mods` are where the mods' files are.

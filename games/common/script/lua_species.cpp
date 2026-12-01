@@ -195,6 +195,121 @@ void push_proxy(lua_State* l, int read, int write) {
     lua_setmetatable(l, -2);
 }
 
+/// A value of `fight`'s.
+struct fight_value {
+    const char* name;
+    int (*of)(const combat::world& w);
+};
+const fight_value fight_values[] = {
+    {"count", [](const combat::world& w) -> int { return w.count; }},
+    {"phase", [](const combat::world& w) -> int { return w.phase; }},
+    {"level", [](const combat::world& w) -> int { return w.level; }},
+};
+
+/// A function of `fight`'s. `objects` is where the table of the objects' proxies is.
+struct fight_function {
+    const char* name;
+    int (*call)(lua_State* s, const std::weak_ptr<binding>& weak, int objects);
+};
+const fight_function fight_functions[] = {
+    {"object",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         world_of(s, weak);
+         const int i = index_at(s, 1);
+         lua_rawgeti(s, LUA_REGISTRYINDEX, objects);
+         lua_rawgeti(s, -1, i + 1);
+         return 1;
+     }},
+    {"aim_at",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         const auto& w = world_of(s, weak);
+         const auto a = combat::aim_at(w.objects[static_cast<std::size_t>(index_at(s, 1))],
+                                       w.objects[static_cast<std::size_t>(index_at(s, 2))]);
+         lua_createtable(s, 0, 6);
+         const std::pair<const char*, int> values[] = {{"dx", a.dx},
+                                                       {"dy", a.dy},
+                                                       {"dz", a.dz},
+                                                       {"yaw_error", a.yaw_error},
+                                                       {"pitch_error", a.pitch_error},
+                                                       {"gap", a.gap}};
+         for (const auto& [name, value] : values) {
+             lua_pushinteger(s, value);
+             lua_setfield(s, -2, name);
+         }
+         return 1;
+     }},
+    {"gap_to_player",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         const auto& w = world_of(s, weak);
+         lua_pushinteger(s, combat::gap_between(w.objects[static_cast<std::size_t>(index_at(s, 1))],
+                                                w.objects[0]));
+         return 1;
+     }},
+    {"paths_cross",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         const auto& w = world_of(s, weak);
+         lua_pushboolean(s,
+                         combat::paths_cross(w.objects[static_cast<std::size_t>(index_at(s, 1))],
+                                             w.objects[static_cast<std::size_t>(index_at(s, 2))]));
+         return 1;
+     }},
+    // (The player's two objects are not taken from the fight by a species.)
+    {"flee",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         const int i = index_at(s, 1, 2);
+         w.flee(i, word_at(s, 2, "the gap"));
+         return 0;
+     }},
+    {"retarget_nearest",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         const int i = index_at(s, 1);
+         w.retarget_nearest(i, word_at(s, 2, "the gap"));
+         return 0;
+     }},
+    {"fire_bolt",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         if (!w.env().math)
+             return luaL_error(s, "nothing can be fired here");
+         const int i = index_at(s, 1);
+         const int side = number_in(s, 2, 0, 3, "the side");
+         const int range = number_in(s, 3, 0, 0x7FFF, "the range");
+         const auto damage = word_at(s, 4, "the damage");
+         const auto life = word_at(s, 5, "the life");
+         lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
+         return 1;
+     }},
+    {"allocate",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         lua_pushinteger(s, world_of(s, weak).allocate());
+         return 1;
+     }},
+    {"remove",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         w.remove(index_at(s, 1, 2));
+         return 0;
+     }},
+    {"sound",
+     []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
+        [[maybe_unused]] int objects) -> int {
+         auto& w = world_of(s, weak);
+         w.emit(combat::event::kind::sound, number_in(s, 1, 0, 255, "a sound"));
+         return 0;
+     }},
+};
+
 void binding::make(const std::shared_ptr<binding>& self) {
     lua_mod& mod = self->mod;
     lua_State* const l = mod.state();
@@ -229,107 +344,30 @@ void binding::make(const std::shared_ptr<binding>& self) {
     }
     const int objects_ref = luaL_ref(l, LUA_REGISTRYINDEX);
 
-    lua_createtable(l, 0, 12);
+    lua_createtable(l, 0, static_cast<int>(std::size(fight_functions)));
     const int functions = lua_gettop(l);
-    const auto give = [&](const char* name, starspeed::script::host_function fn) {
-        const int ref = mod.make_function(std::move(fn));
+    for (const auto& function : fight_functions) {
+        const int ref = mod.make_function([weak, call = function.call, objects_ref](lua_State* s) {
+            return call(s, weak, objects_ref);
+        });
         lua_rawgeti(l, LUA_REGISTRYINDEX, ref);
-        lua_setfield(l, functions, name);
+        lua_setfield(l, functions, function.name);
         luaL_unref(l, LUA_REGISTRYINDEX, ref);
-    };
-    give("object", [weak, objects_ref](lua_State* s) {
-        world_of(s, weak);
-        const int i = index_at(s, 1);
-        lua_rawgeti(s, LUA_REGISTRYINDEX, objects_ref);
-        lua_rawgeti(s, -1, i + 1);
-        return 1;
-    });
-    give("aim_at", [weak](lua_State* s) {
-        const auto& w = world_of(s, weak);
-        const auto a = combat::aim_at(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                      w.objects[static_cast<std::size_t>(index_at(s, 2))]);
-        lua_createtable(s, 0, 6);
-        const std::pair<const char*, int> values[] = {{"dx", a.dx},
-                                                      {"dy", a.dy},
-                                                      {"dz", a.dz},
-                                                      {"yaw_error", a.yaw_error},
-                                                      {"pitch_error", a.pitch_error},
-                                                      {"gap", a.gap}};
-        for (const auto& [name, value] : values) {
-            lua_pushinteger(s, value);
-            lua_setfield(s, -2, name);
-        }
-        return 1;
-    });
-    give("gap_to_player", [weak](lua_State* s) {
-        const auto& w = world_of(s, weak);
-        lua_pushinteger(s, combat::gap_between(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                               w.objects[0]));
-        return 1;
-    });
-    give("paths_cross", [weak](lua_State* s) {
-        const auto& w = world_of(s, weak);
-        lua_pushboolean(s,
-                        combat::paths_cross(w.objects[static_cast<std::size_t>(index_at(s, 1))],
-                                            w.objects[static_cast<std::size_t>(index_at(s, 2))]));
-        return 1;
-    });
-    // (The player's two objects are not taken from the fight by a species.)
-    give("flee", [weak](lua_State* s) {
-        auto& w = world_of(s, weak);
-        const int i = index_at(s, 1, 2);
-        w.flee(i, word_at(s, 2, "the gap"));
-        return 0;
-    });
-    give("retarget_nearest", [weak](lua_State* s) {
-        auto& w = world_of(s, weak);
-        const int i = index_at(s, 1);
-        w.retarget_nearest(i, word_at(s, 2, "the gap"));
-        return 0;
-    });
-    give("fire_bolt", [weak](lua_State* s) {
-        auto& w = world_of(s, weak);
-        if (!w.env().math)
-            return luaL_error(s, "nothing can be fired here");
-        const int i = index_at(s, 1);
-        const int side = number_in(s, 2, 0, 3, "the side");
-        const int range = number_in(s, 3, 0, 0x7FFF, "the range");
-        const auto damage = word_at(s, 4, "the damage");
-        const auto life = word_at(s, 5, "the life");
-        lua_pushinteger(s, w.fire_bolt(i, side, range, damage, life));
-        return 1;
-    });
-    give("allocate", [weak](lua_State* s) {
-        lua_pushinteger(s, world_of(s, weak).allocate());
-        return 1;
-    });
-    give("remove", [weak](lua_State* s) {
-        auto& w = world_of(s, weak);
-        w.remove(index_at(s, 1, 2));
-        return 0;
-    });
-    give("sound", [weak](lua_State* s) {
-        auto& w = world_of(s, weak);
-        w.emit(combat::event::kind::sound, number_in(s, 1, 0, 255, "a sound"));
-        return 0;
-    });
+    }
     const int functions_ref = luaL_ref(l, LUA_REGISTRYINDEX);
 
     const int read = mod.make_function([weak, functions_ref](lua_State* s) {
         const auto& w = world_of(s, weak);
         const char* const name = luaL_checkstring(s, 2);
-        if (std::strcmp(name, "count") == 0)
-            lua_pushinteger(s, w.count);
-        else if (std::strcmp(name, "phase") == 0)
-            lua_pushinteger(s, w.phase);
-        else if (std::strcmp(name, "level") == 0)
-            lua_pushinteger(s, w.level);
-        else {
-            lua_rawgeti(s, LUA_REGISTRYINDEX, functions_ref);
-            lua_pushvalue(s, 2);
-            if (lua_rawget(s, -2) == LUA_TNIL)
-                return luaL_error(s, "'fight' has no '%s'", name);
-        }
+        for (const auto& value : fight_values)
+            if (std::strcmp(name, value.name) == 0) {
+                lua_pushinteger(s, value.of(w));
+                return 1;
+            }
+        lua_rawgeti(s, LUA_REGISTRYINDEX, functions_ref);
+        lua_pushvalue(s, 2);
+        if (lua_rawget(s, -2) == LUA_TNIL)
+            return luaL_error(s, "'fight' has no '%s'", name);
         return 1;
     });
     const int write = mod.make_function(
@@ -518,6 +556,22 @@ private:
 };
 
 } // namespace
+
+std::vector<std::string_view> fight_names() {
+    std::vector<std::string_view> names;
+    for (const auto& value : fight_values)
+        names.push_back(value.name);
+    for (const auto& function : fight_functions)
+        names.push_back(function.name);
+    return names;
+}
+
+std::vector<std::string_view> object_field_names() {
+    std::vector<std::string_view> names;
+    for (const auto& field : object_fields)
+        names.push_back(field.name);
+    return names;
+}
 
 void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
                  lua_species_key key, int table) {

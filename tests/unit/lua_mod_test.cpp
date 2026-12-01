@@ -16,14 +16,20 @@
 #include "games/common/hooks/travel_rules.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/screens/mod_page.h"
+#include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_mod_loader.h"
+#include "games/common/script/lua_species.h"
 #include "games/common/world/components.h"
 
 #include <deque>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iterator>
 #include <lua.h>
+#include <regex>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -1887,3 +1893,93 @@ TEST_F(lua_species, the_wary_fel_example_turns_a_near_ship_away) {
 }
 
 } // namespace
+
+namespace guide {
+
+/// The text of a page of the modding guide.
+std::string text(const std::string& path) {
+    std::ifstream in(std::filesystem::path(STARSPEED_SOURCE_DIR) / "docs/modding" / path,
+                     std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+/// The part of a page from `start` up to `end` (empty: there is no such part).
+std::string part(const std::string& page, const std::string& start, const std::string& end) {
+    const auto from = page.find(start);
+    if (from == std::string::npos)
+        return {};
+    const auto to = page.find(end, from + start.size());
+    return page.substr(from, to == std::string::npos ? to : to - from);
+}
+
+/// The names written as code in `words`, each without what follows it in brackets.
+void names_in(const std::string& words, std::set<std::string>& names) {
+    static const std::regex code("`([a-z][a-z0-9_.]*)[^`]*`");
+    for (std::sregex_iterator it(words.begin(), words.end(), code), none; it != none; ++it)
+        names.insert((*it)[1].str());
+}
+
+/// The names in the first column of the first table under `heading`.
+std::set<std::string> table(const std::string& page, const std::string& heading) {
+    std::set<std::string> names;
+    std::istringstream lines(part(page, heading, "\n## "));
+    bool in_table = false;
+    for (std::string line; std::getline(lines, line);) {
+        if (!line.starts_with("|")) {
+            if (in_table)
+                break;
+            continue;
+        }
+        in_table = true;
+        names_in(line.substr(1, line.find('|', 1) - 1), names);
+    }
+    return names;
+}
+
+std::set<std::string> both(std::set<std::string> a, const std::set<std::string>& b) {
+    a.insert(b.begin(), b.end());
+    return a;
+}
+
+std::set<std::string> set_of(const std::vector<std::string_view>& names) {
+    return {names.begin(), names.end()};
+}
+
+} // namespace guide
+
+TEST(modding_guide, lists_the_rules_the_events_and_the_fight_as_the_program_has_them) {
+    const auto stable = guide::text("README.md"), unsettled = guide::text("experimental/README.md");
+    EXPECT_EQ(guide::table(stable, "### Overriding rules"),
+              guide::set_of(starspeed::games::script::override_names()));
+    EXPECT_EQ(
+        guide::both(guide::table(stable, "### Events"), guide::table(unsettled, "### Events")),
+        guide::set_of(starspeed::games::script::event_names()));
+
+    std::set<std::string> fight;
+    for (const auto& name : guide::table(stable, "### How ships fight"))
+        if (name.starts_with("fight."))
+            fight.insert(name.substr(6));
+    EXPECT_EQ(fight, guide::set_of(starspeed::games::script::fight_names()));
+
+    std::set<std::string> fields;
+    guide::names_in(guide::part(stable, "An object has the fields", "A ship turns by"), fields);
+    EXPECT_EQ(fields, guide::set_of(starspeed::games::script::object_field_names()));
+}
+
+TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) {
+    ASSERT_TRUE(load_one(R"(
+        for name, value in pairs(starspeed) do
+            if name == "vars" then
+                for inner in pairs(value) do print("vars." .. inner) end
+            else
+                print(name)
+            end
+        end)"));
+    std::set<std::string> given;
+    for (const auto& line : log_)
+        given.insert(line.substr(line.find(": ") + 2));
+    const auto listed =
+        guide::both(guide::table(guide::text("README.md"), "### What `starspeed` holds"),
+                    guide::table(guide::text("experimental/README.md"), "## Functions"));
+    EXPECT_EQ(given, listed);
+}

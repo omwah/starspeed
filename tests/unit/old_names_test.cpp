@@ -72,7 +72,8 @@ TEST(old_names, a_mod_holding_a_renamed_file_is_refused) {
     const auto dir = fs::temp_directory_path() / "starspeed_old_names_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "old" / "dialog");
-    std::ofstream(dir / "old" / "mod.toml") << "id = \"old\"\nversion = \"1\"\nkind = \"data\"\n";
+    std::ofstream(dir / "old" / "mod.toml")
+        << "id = \"old\"\nversion = \"1\"\nkind = \"data\"\napi = 1\n";
     std::ofstream(dir / "old" / "dialog" / "races.json") << "[]";
     const auto mounted = ext::find_player_mods(dir, std::nullopt, old_names::files);
     ASSERT_FALSE(mounted);

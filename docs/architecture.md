@@ -87,14 +87,17 @@ step. A fight's frame is four of the original's 60 Hz ticks, so 15 frames a seco
 
 ## Extending
 
-Behaviour is changed by substitution, not by editing the core. Two things can be substituted now:
+Behaviour is changed by substitution, not by editing the core. Three things can be substituted:
 
 - files, by a data mod layered over the game's ([modding](modding/README.md));
+- rules, species' ships and what happens at events, by a mod of the kind `lua`, whose script
+  (`games/common/script`) lays its functions over the program's;
 - the flight control layer ([flight](subsystems/flight.md#control-layers)).
 
-A mod of the kind `lua` also runs its script (`games/common/script`). A manifest can name the kinds `plugin` and
-`static` too: the files of such a mod are layered like a data mod's; the program does not run their code, and says
-so.
+Mods are written for a version of the mod interface, which each names (`api`); the
+[modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
+the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run
+their code, and says so.
 
 ## Tools and tests
 

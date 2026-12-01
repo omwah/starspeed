@@ -12,8 +12,12 @@
 
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::script {
+
+/// The names of the rules a mod can override.
+std::vector<std::string_view> override_names();
 
 /// Lays the function at `function` of the mod's stack over the rule named `hook`. `there` is gone
 /// when the mods' states are: the rules may outlive them. False: there is no such rule. Throws what

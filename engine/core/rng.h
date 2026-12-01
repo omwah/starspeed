@@ -7,9 +7,9 @@ namespace starspeed::core {
 
 /// Source of the game's random numbers.
 ///
-/// This is an overridable service: mods can substitute or decorate it. All
-/// game rules draw randomness through this interface so that runs are
-/// reproducible from a seed.
+/// All game rules draw randomness through this interface so that runs are
+/// reproducible from a seed. A mod draws from the game's stream; it cannot
+/// take its place.
 class rng {
 public:
     virtual ~rng() = default;

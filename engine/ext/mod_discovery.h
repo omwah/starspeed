@@ -38,13 +38,16 @@ struct player_mods {
     std::vector<left_out_mod> left_out;   ///< ids of those not for this game, with why
 };
 
-/// Finds the mods in `mods_dir`, each `<name>/mod.toml` of any kind, and puts them in load order (dependencies
-/// first, otherwise by id). A missing directory is no mods. A malformed manifest, a missing dependency or a conflict
-/// is an error naming it. With `enabled`, only the mods it names are loaded, and a name that is not there is an
-/// error. A mod holding a file of `renamed` (the old path, then the new one) is an error that names both.
+/// Finds the mods in `mods_dir`, each `<name>/mod.toml` of any kind, and puts them in load order
+/// (dependencies first, otherwise by id). A missing directory is no mods. A malformed manifest, a
+/// missing dependency or a conflict is an error naming it. So is a mod to be loaded whose `api` is
+/// not `api_version`. With `enabled`, only the mods it names are loaded, and a name that is not
+/// there is an error. A mod holding a file of `renamed` (the old path, then the new one) is an
+/// error that names both.
 ///
-/// A mod that depends on a built-in module that is not running, or conflicts with one that is, is left out, and so is
-/// every mod that depends on a mod left out. Naming a built-in module the program does not have is an error.
+/// A mod that depends on a built-in module that is not running, or conflicts with one that is, is
+/// left out, and so is every mod that depends on a mod left out. Naming a built-in module the
+/// program does not have is an error.
 core::result<player_mods> find_player_mods(
     const std::filesystem::path& mods_dir, const std::optional<std::vector<std::string>>& enabled = std::nullopt,
     std::span<const std::pair<std::string_view, std::string_view>> renamed = {}, const builtin_names& builtins = {});

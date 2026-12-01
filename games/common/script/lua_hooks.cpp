@@ -21,6 +21,7 @@
 #include <starspeed_config.h>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::script {
 
@@ -705,51 +706,65 @@ void lay_action(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> t
         std::ref(mod), std::move(there), std::move(name), luaL_ref(l, LUA_REGISTRYINDEX));
 }
 
+namespace {
+
+using using_layer = void (*)(hooks::mod_host&, layer_ref, const hooks::game_data*);
+
+template <class Override, class Rules>
+void plain(hooks::mod_host& host, layer_ref of, const hooks::game_data*) {
+    host.decorate<Override, Rules>(std::move(of));
+}
+/// For the overrides that also look things up in the game's data.
+template <class Override, class Rules>
+void with_data(hooks::mod_host& host, layer_ref of, const hooks::game_data* data) {
+    host.decorate<Override, Rules>(std::move(of), data);
+}
+
+struct rule_name {
+    std::string_view name;
+    using_layer lay;
+};
+constexpr rule_name rules[] = {
+    {"travel.fuel_for", &plain<fuel_override, hooks::travel_rules>},
+    {"travel.legs", &plain<legs_override, hooks::travel_rules>},
+    {"travel.roll_encounter", &with_data<encounter_override, hooks::travel_rules>},
+    {"travel.attacks", &plain<attacks_override, hooks::travel_rules>},
+    {"trade.prices", &plain<prices_override, hooks::trade_rules>},
+    {"trade.acceptable", &plain<acceptable_override, hooks::trade_rules>},
+    {"combat.damage_unit", &plain<damage_unit_override, hooks::combat_rules>},
+    {"combat.hit_amount", &plain<hit_amount_override, hooks::combat_rules>},
+    {"mining.mine", &plain<mine_override, hooks::mining_rules>},
+    {"ending.ends_at", &plain<ends_at_override, hooks::ending_rules>},
+    {"talk.action", &plain<talk_action_override, hooks::talk_actions>},
+    {"talk.insert", &plain<talk_insert_override, hooks::talk_actions>},
+    {"world.leg_flown", &plain<leg_flown_override, hooks::world_events>},
+    {"world.arrived", &plain<arrived_override, hooks::world_events>},
+    {"world.fight_won", &with_data<fight_won_override, hooks::world_events>},
+    {"species.take_stock", &plain<take_stock_override, hooks::species_rules>},
+    {"species.settle_tally", &with_data<settle_tally_override, hooks::species_rules>},
+};
+
+} // namespace
+
+std::vector<std::string_view> override_names() {
+    std::vector<std::string_view> names;
+    for (const auto& rule : rules)
+        names.push_back(rule.name);
+    return names;
+}
+
 bool lay_override(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
                   const hooks::game_data* data, std::string_view hook, int function) {
-    const auto of = [&] {
+    for (const auto& rule : rules) {
+        if (rule.name != hook)
+            continue;
         lua_State* const l = mod.state();
         lua_pushvalue(l, function);
-        return layer::make(mod, std::move(there), hook, luaL_ref(l, LUA_REGISTRYINDEX));
-    };
-    using hooks::travel_rules;
-    if (hook == "travel.fuel_for")
-        host.decorate<fuel_override, travel_rules>(of());
-    else if (hook == "travel.legs")
-        host.decorate<legs_override, travel_rules>(of());
-    else if (hook == "travel.roll_encounter")
-        host.decorate<encounter_override, travel_rules>(of(), data);
-    else if (hook == "travel.attacks")
-        host.decorate<attacks_override, travel_rules>(of());
-    else if (hook == "trade.prices")
-        host.decorate<prices_override, hooks::trade_rules>(of());
-    else if (hook == "trade.acceptable")
-        host.decorate<acceptable_override, hooks::trade_rules>(of());
-    else if (hook == "combat.damage_unit")
-        host.decorate<damage_unit_override, hooks::combat_rules>(of());
-    else if (hook == "combat.hit_amount")
-        host.decorate<hit_amount_override, hooks::combat_rules>(of());
-    else if (hook == "mining.mine")
-        host.decorate<mine_override, hooks::mining_rules>(of());
-    else if (hook == "ending.ends_at")
-        host.decorate<ends_at_override, hooks::ending_rules>(of());
-    else if (hook == "talk.action")
-        host.decorate<talk_action_override, hooks::talk_actions>(of());
-    else if (hook == "talk.insert")
-        host.decorate<talk_insert_override, hooks::talk_actions>(of());
-    else if (hook == "world.leg_flown")
-        host.decorate<leg_flown_override, hooks::world_events>(of());
-    else if (hook == "world.arrived")
-        host.decorate<arrived_override, hooks::world_events>(of());
-    else if (hook == "world.fight_won")
-        host.decorate<fight_won_override, hooks::world_events>(of(), data);
-    else if (hook == "species.take_stock")
-        host.decorate<take_stock_override, hooks::species_rules>(of());
-    else if (hook == "species.settle_tally")
-        host.decorate<settle_tally_override, hooks::species_rules>(of(), data);
-    else
-        return false;
-    return true;
+        rule.lay(host, layer::make(mod, std::move(there), hook, luaL_ref(l, LUA_REGISTRYINDEX)),
+                 data);
+        return true;
+    }
+    return false;
 }
 
 } // namespace starspeed::games::script

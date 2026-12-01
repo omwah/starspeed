@@ -207,6 +207,13 @@ std::string own_variable(lua_State* l, const std::string& mod, std::string_view 
 
 } // namespace
 
+std::vector<std::string_view> event_names() {
+    std::vector<std::string_view> names;
+    for (const auto& event : events)
+        names.push_back(event.name);
+    return names;
+}
+
 lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found_mod>& mods)
     : sources_(std::move(sources)),
       runtime_({sources_.stream,

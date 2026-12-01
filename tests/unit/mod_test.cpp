@@ -175,11 +175,12 @@ TEST(player_mods, are_found_ordered_and_layered_whatever_their_kind) {
     };
     write("a/mod.toml", "id = \"a\"\nversion = \"1\"\nkind = \"data\"\nload_after = [\"b\"]\napi = 1\n");
     write("a/file.txt", "from a");
-    write("b/mod.toml", "id = \"b\"\nversion = \"1\"\nkind = \"data\"\n");
+    write("b/mod.toml", "id = \"b\"\nversion = \"1\"\nkind = \"data\"\napi = 1\n");
     write("b/file.txt", "from b");
     write("b/only_b.txt", "b");
     // (The folder's name has no say in the order: this one sorts by its id, between the other two.)
-    write("0/mod.toml", "id = \"aa\"\nversion = \"1\"\nkind = \"lua\"\nexperimental = true\n");
+    write("0/mod.toml",
+          "id = \"aa\"\nversion = \"1\"\nkind = \"lua\"\nexperimental = true\napi = 1\n");
     write("0/scripted.txt", "s");
 
     auto found = ext::find_player_mods(dir);
@@ -193,7 +194,6 @@ TEST(player_mods, are_found_ordered_and_layered_whatever_their_kind) {
     EXPECT_EQ(ids(*found), (std::vector<std::string>{"aa", "b", "a"}));
     EXPECT_TRUE(found->not_enabled.empty());
     EXPECT_TRUE(found->mods[0].manifest.experimental);
-    EXPECT_EQ(found->mods[0].manifest.api, 0);
     EXPECT_EQ(found->mods[2].manifest.api, 1);
     starspeed::vfs::vfs files;
     ASSERT_TRUE(ext::mount_player_mods(files, *found));
@@ -228,6 +228,38 @@ TEST(mod_manifest, refuses_an_api_or_experimental_of_the_wrong_kind) {
         EXPECT_FALSE(starspeed::ext::parse_manifest(start + line)) << line;
 }
 
+TEST(mod_discovery, refuses_a_mod_to_be_loaded_that_names_no_interface_the_program_has) {
+    namespace fs = std::filesystem;
+    namespace ext = starspeed::ext;
+    const auto dir = fs::temp_directory_path() / "starspeed_mod_api_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "old");
+    const auto write = [&](const std::string& lines) {
+        std::ofstream(dir / "old" / "mod.toml")
+            << "id = \"old\"\nversion = \"1\"\nkind = \"data\"\n"
+            << lines;
+    };
+    for (const char* lines : {"", "api = 0\n", "api = 2\n"}) {
+        write(lines);
+        const auto found = ext::find_player_mods(dir);
+        ASSERT_FALSE(found) << lines;
+        EXPECT_NE(found.error().message.find("mod 'old'"), std::string::npos)
+            << found.error().message;
+        EXPECT_NE(found.error().message.find("'api = 1'"), std::string::npos)
+            << found.error().message;
+    }
+    // (One not to be loaded stops nothing.)
+    write("");
+    EXPECT_TRUE(ext::find_player_mods(dir, std::vector<std::string>{}));
+    write("depends = [\"starspeed.hyperspeed\"]\n");
+    EXPECT_TRUE(ext::find_player_mods(
+        dir, std::nullopt, {},
+        {{"starspeed.common", "starspeed.hyperspeed"}, {"starspeed.common"}}));
+    write("api = 1\n");
+    EXPECT_TRUE(ext::find_player_mods(dir));
+    fs::remove_all(dir);
+}
+
 TEST(built_in_names, are_read_where_a_mod_names_what_it_needs) {
     const std::string start = "id = \"a\"\nversion = \"1\"\nkind = \"data\"\n";
     const auto m = parse_manifest(start + "depends = [\"starspeed.hyperspeed\"]");
@@ -246,7 +278,9 @@ TEST(built_in_names, leave_out_the_mods_that_are_for_another_game) {
     fs::remove_all(dir);
     const auto write = [&](const std::string& id, const std::string& lines) {
         fs::create_directories(dir / id);
-        std::ofstream(dir / id / "mod.toml") << "id = \"" << id << "\"\nversion = \"1\"\nkind = \"data\"\n" << lines;
+        std::ofstream(dir / id / "mod.toml")
+            << "id = \"" << id << "\"\nversion = \"1\"\nkind = \"data\"\napi = 1\n"
+            << lines;
     };
     write("both", "depends = [\"starspeed.common\"]\nload_after = [\"starspeed.hyperspeed\"]\n");
     write("second", "depends = [\"starspeed.hyperspeed\"]\n");

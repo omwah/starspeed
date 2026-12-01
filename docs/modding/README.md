@@ -22,10 +22,13 @@ another directory.
     name = "Engine start sound"     # optional
     version = "1.0.0"               # required
     kind = "data"                   # required
-    api = 1                         # will be required: without it the mod loads with a warning
+    api = 1                         # required: the mod interface the mod is written for
     depends = ["other-mod >= 1.0"]  # optional: must be present and loads first
     load_after = ["other-mod"]      # optional: loads after it if it is present
     conflicts = ["old-mod"]         # optional: must not be present together
+
+`api` is the version of the program's mod interface, now 1. A mod to be loaded without it, or naming another, stops
+the launcher, which names the mod and the line it needs.
 
 The mods are layered in load order (dependencies first, otherwise by id), and a later mod's file shadows an earlier
 mod's and the game's. A file is replaced by giving the same path.
@@ -50,7 +53,7 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
-| `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json` | parts of the game's data: see [Game data](#game-data). These are added to the game's rather than replacing it |
+| `encounters.json`, `prices.json`, `game.json`, `species.json`, `clusters.json` | parts of the game's data: see [Game data](#game-data) (the last two are [experimental](experimental/README.md)). These are added to the game's rather than replacing it |
 
 ## Sounds
 
@@ -69,7 +72,8 @@ that is beneath it, so it suits only the game it was made for.
 
 ## Game data
 
-A mod (of any kind) may give these files at its top level. Each is read over the program's, and over the mods loaded before.
+A mod (of any kind) may give these files at its top level, and `species.json` and `clusters.json`, which are
+[experimental](experimental/README.md). Each is read over the program's, and over the mods loaded before.
 A file that cannot be read, or that names something the game does not have, stops the launcher with the mod and the
 file named. Species and clusters are numbered as in `games/<game>/species.json` and `clusters.json`; mods cannot add
 one yet. Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
@@ -86,101 +90,16 @@ Another number from 0 to `pick_modulus` less 1 is the pick. The species is that 
 range holds it. A pick of `near_from` or more instead meets the species of the nearest system, if it is within
 `near_radius`. A species with no system left, or with a treaty with the player, is not met.
 
-**`species.json`**: of each species it names, the fields it gives.
-
-    {"species": [{"number": 5, "never_met_on_journeys": false,
-                  "attacks": {"1": {"what": "chance", "chance": {"mask": 1, "accept": [1]}}}}]}
-
-The game's own file also has `fight`, which names the maker of a species' fight rules, and `stats`, which names the
-entry of `ship_stats.json` its ships take their numbers from (it must have every role the maker's own entry has). A
-mod cannot change these two yet.
-
-A fight asks these of a species:
-
-| Field | Value | Meaning |
-|---|---|---|
-| `refuses_combat` | `no`, `forbids`, `forbids_second` | it forbids opening fire, with the first or the second message |
-| `holds_target` | true or false | the player's choice of target stays where it is |
-| `fought_unseen` | true or false | choosing a weapon starts the fight with no ship picked out, and the sight shows no box |
-| `fading_ships_hold_target` | true or false | the choice of target stays while the third object is one of its fading ships |
-| `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |
-
-`starting_record` gives the bytes of a species' record that a new game sets, by their offset from 0 to 28 (offset 1 is
-the standing): `{"starting_record": {"1": 12}}`. It is replaced as a whole.
-
-`stock` names a rule the species take stock by, run in the order of their numbers: `brood`, `cicisbeo` and `fel` in
-Lightspeed, `event_brood`, `event_cicisbeo` and `event_fel` in Hyperspeed. A rule works on the species it is named
-for, whichever entry names it, and only one entry may name it. An empty string in `stock`, `aftermath` or
-`spared_base` removes it.
-
-`aftermath` names what a fight won against the species does to the species' records (Hyperspeed's sheets go by the
-species' short names; `aftermath` of another species' entry gives it that species' sheet), and `spared_base` names when
-its beaten base keeps its system (`while_the_tenth_may_choose`, `unmarked_outside_the_fourth`). Only Hyperspeed has
-either.
-
-`rating` gives what a species is worth in the performance rating, by cluster: `{"1": {"destroyed": 20, "treaty": 25}}`
-adds the first once none of its systems stands and the second for a treaty with it. It replaces the species' whole
-list, and each weight is from -200 to 200.
-
-A conversation asks these of a species:
-
-| Field | Value | Meaning |
-|---|---|---|
-| `flagless_in_clusters` | a list of clusters | where its conversation always offers a fight |
-| `contact_count` | `by_score` | a contact is counted when the score has moved on by more than 50 since the last talk (the first talk counts if the species had this as the game was started; in a game already under way, once the score is past 50) |
-| `talk_insert` | `named_species`, `alliance_end`, `touched_species`, `worlds_ahead`, `title_and_world`, `sought` | which of the originals' words are set into its conversation's text |
-
-`revised_ai` has a species' ships fly and fire by the revised form of their rules, where the species has two (brood,
-fel, athdal, automata, dacian and dignee).
-
-`presentation` says how a species' fleet is shown: `fleet_files`, the names of its fleet's files by level (the last
-serves the levels past it; without them one file named for the species' short name serves them all); `models_file`,
-another file its ships' models come from; `cloak_palette`, the colours of its fading ships; `centred_translator`, true
-for a translator placed in the middle; `translator_shows_standing`, true for one coloured by the standing (the first two
-clusters); and `talk_tune`, the number of its conversation's tune. Each field given replaces what was there.
-
-`attacks` says, by cluster, whether the species attacks when met (otherwise it passes by, and may be attacked). It is
-replaced as a whole. `what` is one of:
-
-| `what` | Attacks | Other fields |
-|---|---|---|
-| `always` | always | none |
-| `never` | never | none |
-| `chance` | when `chance` passes | `chance` |
-| `standing` | when a byte of the species' record, read from -128 to 127, passes the test, and then `chance` passes | `value`; `test` (`at_least`, the default, `above`, `equals`, `not_equals`); `offset` (the byte, 1 by default: the standing); `chance` |
-
-`chance` is `{"mask": 3, "accept": [0]}`: a random number is drawn, and passes when its bits under `mask` make one of
-the numbers in `accept` (here, one time in four). A mask of 0 draws nothing and passes.
-
-**`clusters.json`**: `unlisted_attacks`, the rule for species with none of their own in the cluster; and `events`,
-the story events the cluster runs on each leg of a journey, by name, replacing the list: `first_cluster`,
-`second_cluster` and, in Hyperspeed, `third_cluster` and `fourth_cluster`.
-
-    {"clusters": [{"number": 2, "unlisted_attacks": {"what": "always"}}]}
-
-**`game.json`**: rules turned on or off, each `true` or `false`; the ones it names change. `parts_score_nothing`,
+**`game.json`**: its `rules` object turns rules on or off, each `true` or `false`; the ones it names change, e.g.
+`{"rules": {"one_probe_at_a_time": true}}`. `parts_score_nothing`,
 `one_probe_at_a_time`, `turned_cannon_bolts`, `heavy_cannon_from_fitting`, `later_rounding` and
 `warning_first_refusals` (where the approach's lines are in the program's text) are on in Hyperspeed and off in
 Lightspeed; `contact_makes_colony` and `refusal_halts_throttle` (a refused shot also brings the throttle to nothing) are on in
 Lightspeed alone; `taken_worlds_keep_their_mark` (a world that was taken is shown as no species', visited or not) is
 on in Hyperspeed alone. `new_name_for_taken_worlds` is on in Lightspeed alone; `status_words_rotated`,
 `resource_goals_by_cluster` and `signed_ending_colours` are on in Hyperspeed alone (these four say how a game's own
-files are read and shown, and changing them is rarely of use). `talk` may give `panels_mended_var`, the variable a conversation reads once the panels have been
-mended.
-
-`cues` (the sounds some screens ask for, by number from 0 to 255:
-`ending`, `opening_next`, `menu_departure`, `ship_hum`, `craft_hum`, `bay`, `bay_turn`, `doors`, `doors_open`) and
-`front` (`own_door_colours`, `silent_viewer_end`, `menu_star_rush`) are read too; neither is settled. A game's
-own `game.json` also has `program`, which says what is read from its files and how its conversations and saved games
-keep the world; a mod cannot change that.
-
-`fights` names the species of the fights a game sets up itself: `cockpit` (whose ships the empty cockpit is made
-with), `opening` (`{"species": "monad", "level": 3}`, the fight a new game begins in, which needs both; levels 0 to 3) and `development`
-(the species of the development title's fights). In `species.json`, a species' `presentation.viewer_models` lists its
-ships' models for the ship viewer where the game's data has none.
-
-`takes_no_system` (in `species.json`) marks a species whose beaten base takes no system. In `presentation`,
-`viewer_pitch`, `viewer_lights` and `viewer_model_lights` (by model number) say how the ship viewer shows its ships.
+files are read and shown, and changing them is rarely of use). What else the file may give is
+[experimental](experimental/README.md#game-data).
 
 **`prices.json`**: what a species charges and pays, by its name in `species.json`. Each list has 23 prices from 0 to
 127 (0: not traded): 18 components, then fuel, then four resources. A talk may still change a row as the game goes.
@@ -220,7 +139,7 @@ launcher).
 
 A mod of the kind `lua` is a directory with a `mod.toml` and a script (`main.lua`, or the manifest's `entry`). The
 script runs once, as the mod loads; there it says what it wants to hear of. Its files are layered over the game's as a
-data mod's are. This interface may still change.
+data mod's are.
 
     id = "my-mod"
     name = "My mod"
@@ -267,13 +186,10 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
 | `species(number, functions)`, `species_maker(name, functions)` | how a species' ships think and set up a fight; in the main script only |
-| `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil; experimental |
 | `action(name, function)` | handles a conversation's action of the mod's own; in the main script only |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
-| `register_action(name, codes, where, page)` | adds an action to the player's keys; in the main script only, at most 32 |
-| `page(name, function)` | registers a page of the mod's own (see below); in the main script only, at most 32 |
-| `menu_line(menu, {label, opens})` | puts a line that opens a page under a menu; in the main script only, at most 8 |
+| `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
 
@@ -284,56 +200,8 @@ mod whose store cannot be saved is switched off. Original saved games (`.SAV`) c
 `store` or in variables, not in locals: those are not saved.
 
 `register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
-settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A fourth
-argument names a page the key opens (see below); otherwise a mod cannot yet read whether it is pressed.
-
-### Pages
-
-Pages, and the menu lines and keys that open them, are not settled yet: they may change.
-
-A mod can show pages of its own in the cockpit's dark view. `page(name, fn)` registers one, under the name
-`mod.<id>.<name>`. `fn(arg)` runs each time the page is shown (coming back to it from a page it
-opened included) and returns a table that says what is on it:
-
-```lua
-local ss = starspeed
-
-ss.page("log", function()
-  return {
-    title = "Log",
-    kind = "list",
-    lines = {
-      { text = "Count one", choose = function() ss.vars.add("counted", 1) end },
-      { text = "Details", colour = "yellow", choose = function() return { open = "details", arg = 3 } end },
-    },
-  }
-end)
-ss.page("details", function(arg) return { title = "Details", lines = { "You asked for " .. arg } } end)
-
-ss.menu_line("pause_menu", { label = "Log", opens = "log" })
-ss.register_action("mod.my-mod.log", { "key:l" }, "fight", "log")
-```
-
-| `kind` | The page's fields |
-|---|---|
-| `"text"` (the default) | `lines`: words, which wrap and scroll |
-| `"list"` | `lines`: words the player chooses among; a line's `choose` function runs when it is taken |
-| `"table"` | `columns`, each `{title, width}` (at most 8, the width in letter cells), and `rows`, each a list of words; what does not fit its column is cut and marked `..` |
-| `"free"` | `cells`: words with a `row` and a `column`, counted from 1; the view holds 40 columns, and 9 rows at a time below the title |
-
-Words are a string, a whole number, or `{text, bold, colour}`; the colours are `"green"`, `"white"`, `"red"`,
-`"yellow"`, `"blue"` and `"grey"`. The lettering has plain ASCII only: other characters show as `?`.
-
-A `choose` function returns nothing (the page is made anew), `"close"`, or `{open = <page>, arg = <value>}`, which
-puts another of the mod's pages over this one. Up and down (and Page Up and Page Down) move, Return or a click takes a
-line, and Escape goes back.
-
-Only the player opens a page: from a line under the `"main_menu"` or the `"pause_menu"`, or with the key of an action,
-which works over the cockpit and the chart. The game waits while a page is up, in a battle too. A key that opens a
-page does nothing with Alt held, so it may share a key with an action that needs Alt, such as loading a game (Alt-L).
-Before a game is being played (a main menu), a page cannot read the game's variables.
-
-A page that fails, or returns something that is not one, switches its mod off like any other error.
+settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot
+yet read whether it is pressed; a key can open a [page](experimental/README.md#pages).
 
 ### Overriding rules
 
@@ -418,12 +286,6 @@ round. `target` is an object's index or -1; `fight.remove` and `fight.flee` take
 A species' functions that raise an error, go over a limit or give a value out of range switch the mod off, and the
 species underneath flies on.
 
-### Experimental parts
-
-`species_traits`, `page`, `menu_line` and the events `talk_said` and `talk_chose` are not settled yet: a later version
-may change them. A mod that uses one says so with `experimental = true` in its `mod.toml`; one that does not is told in
-the terminal.
-
 ### Events
 
 A handler is given a table of what happened. Species are numbers, as in `species.json`.
@@ -435,9 +297,7 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `leg_flown` | `time`: what the leg added to the expedition's time |
 | `system_reached` | `system` |
 | `before_encounter` | `species`, `level`, `cancelled`: set it to make the leg quiet |
-| `talk_opened` | `species`, `cluster`, `system`, `graph`: the conversation's name, `time`: the expedition's time, `species_name`, `system_name` |
-| `talk_said` | `species`, `graph`, `state`, `node`, `text`: what is shown, as one line, `words`: the inserted word, if any, then each figure |
-| `talk_chose` | `species`, `graph`, `state`, `option`: its place among those shown, from 0, `text_id`, `text`: its label |
+| `talk_opened` | `species`, `cluster` ([more](experimental/README.md#conversations)) |
 | `talk_action` | `name`, `arg` |
 | `talk_closed` | `species` |
 | `fight_started` | `species`, `level` |
@@ -445,13 +305,27 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
 | `deposit_mined` | `system`, `type` (0 to 4) |
 
-A conversation tells of `talk_opened`, then `talk_said`; then for each choice `talk_chose`, its `talk_action`s and
-the next `talk_said`; and `talk_closed` if it is talked to its end. Actions that run as it opens come before the first
-`talk_said`. The new fields of `talk_opened`, and `talk_said` and `talk_chose`, may still change. Their words are the
-game's own: keep them in the saved game (`starspeed.store`), not in a mod's files.
+A conversation tells of `talk_opened`, then its `talk_action`s as they come, and `talk_closed` if it is talked to its
+end. Events of what is said and chosen are [experimental](experimental/README.md#conversations).
 
 `mods/examples/play-stats` uses several of these to keep statistics of a game, and `mods/examples/encounter-journal`
 keeps the conversations of a game to be read back on pages of its own, each for either game.
+
+## What stays the same
+
+This is version 1 of the mod interface, the one a manifest's `api = 1` names. Through version 1, what follows only gains
+additions; a mod written to it goes on working:
+
+- the rules a mod can [override](#overriding-rules), with what they are given and answer;
+- the functions of `starspeed` in the [table above](#what-starspeed-holds), `fight` and its objects, and the
+  [events](#events) with the fields listed;
+- the sandbox's limits, which may only grow;
+- `encounters.json`, `prices.json`, `ship_stats.json`, the `rules` of `game.json`, and the form of a conversation's
+  graph;
+- the names of the game's variables: one that is renamed goes on being known by its earlier name.
+
+Everything else may change: all that is [experimental](experimental/README.md), how the sounds are described, which
+files of the game a mod can replace, and the modules in C++.
 
 ## Saved games
 

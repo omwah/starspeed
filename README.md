@@ -191,7 +191,8 @@ own format it also needs the same program files.
 ## Mods
 
 Files in a mod's directory are layered over the game's, so a mod can replace a picture, a model, a conversation, the
-ships' statistics or the description of the sound driver. See [docs/modding/README.md](docs/modding/README.md).
+ships' statistics or the description of the sound driver. A mod can also hold a script in Lua that changes the game's
+rules, flies a species' ships or shows pages of its own. See [docs/modding/README.md](docs/modding/README.md).
 `starspeed-import` converts your copy of a game into a pack of PNG, OBJ, TOML, WAV and MIDI files to start from, and
 `starspeed-inspect` looks inside the program files:
 
@@ -221,7 +222,7 @@ CM-32L, which are not part of this program.
 | [docs/differences.md](docs/differences.md) | how the program differs from the original games |
 | [docs/controls.md](docs/controls.md) | actions, keys, the mouse, gamepads, the control layers |
 | [docs/importing.md](docs/importing.md) | supported games, import manifests, the content pack |
-| [docs/modding/README.md](docs/modding/README.md) | data mods |
+| [docs/modding/README.md](docs/modding/README.md) | mods: data and Lua |
 | [docs/architecture.md](docs/architecture.md) | how the source is laid out |
 | [docs/formats/original-formats.md](docs/formats/original-formats.md) | the original games' file formats |
 | [docs/subsystems/](docs/subsystems) | flight, combat, 3D, conversations, trade, survey and mining |

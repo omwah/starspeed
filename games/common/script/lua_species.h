@@ -3,6 +3,8 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 struct lua_State;
 
@@ -22,6 +24,10 @@ struct lua_species_key {
     int number = 0;    ///< the species' number (0: it is the maker's name that says)
     std::string maker; ///< the name its data's `fight` selects
 };
+
+/// The names a species' functions find in `fight`, and the fields of one of its objects.
+std::vector<std::string_view> fight_names();
+std::vector<std::string_view> object_field_names();
 
 /// Lays a mod's functions over the species' rules. The table at `table` on the mod's stack has
 /// `think`, `spawn` or both. Raises a Lua error for a table that will not do.

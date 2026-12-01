@@ -20,6 +20,9 @@ struct version {
 core::result<version> parse_version(std::string_view text);
 std::string to_string(const version& v);
 
+/// The major version of the program's mod interface, which every mod's `api` must name.
+inline constexpr int api_version = 1;
+
 /// How a mod is delivered; see docs/modding.
 enum class mod_kind {
     static_module, ///< C++ code linked into the program
@@ -49,9 +52,9 @@ inline bool names_builtin(std::string_view id) { return id.starts_with("starspee
 ///     load_after = ["other-mod"]        # soft: load after it if it is present
 ///     conflicts = ["old-trade"]         # must not be present together
 ///
-/// `depends` and `conflicts` may name a built-in module (`starspeed.hyperspeed`, without a version): such a mod is
-/// for the games that run, or do not run, that module.
-///     api = 1                           # will be required; a mod without it is loaded with a warning
+/// `depends` and `conflicts` may name a built-in module (`starspeed.hyperspeed`, without a
+/// version): such a mod is for the games that run, or do not run, that module.
+///     api = 1                           # required: the mod interface written for (`api_version`)
 ///     experimental = true               # optional
 struct mod_manifest {
     std::string id;
@@ -62,7 +65,7 @@ struct mod_manifest {
     std::vector<mod_dependency> depends;
     std::vector<std::string> load_after;
     std::vector<std::string> conflicts;
-    int api = 0;               ///< `api`: the version of the program's mod interface written for; 0 when not said
+    int api = 0; ///< `api`: the version of the mod interface written for; 0 when not said
     bool experimental = false; ///< `experimental`: the mod uses parts that may still change
 };
 
