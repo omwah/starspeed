@@ -15,7 +15,9 @@ namespace starspeed::games::pack {
 ///     "descender": 2,
 ///      "spacing": 1, "fixed_width": 0, "widths": [..]}
 ///
-/// `first_char`, `glyphs`, `cell_width`, `cell_height` and `height` are needed. `height` and
+/// `first_char`, `glyphs`, `cell_width`, `cell_height` and `height` are needed. `detail` (1 to
+/// 16, default 1) is how many of the font's pixels make a unit of the screen's space each way: a
+/// font finer than a unit, whose measures are all in its own pixels. `height` and
 /// `descender` (default 0) together are at most `cell_height`; `widths` (one for each glyph, each
 /// at most `cell_width`) is needed when `fixed_width` (default 0, which says each glyph has its
 /// own) is not. A pixel of the picture is ink when its index is not 0 (a palette picture), its

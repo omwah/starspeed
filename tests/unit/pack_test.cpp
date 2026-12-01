@@ -204,6 +204,13 @@ TEST(font_atlas, cuts_glyphs_from_a_picture_by_the_measures) {
     EXPECT_EQ(font->glyphs[0][7], 0);
     EXPECT_EQ(font->glyphs[1][7], 0x80);
     EXPECT_EQ(font->advance('A'), 6);
+    EXPECT_EQ(font->detail, 1);
+    // A finer font says how many of its pixels make a unit.
+    const auto fine = games::pack::read_font_atlas(
+        atlas,
+        R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6, "detail": 3})");
+    ASSERT_TRUE(fine) << fine.error().message;
+    EXPECT_EQ(fine->detail, 3);
 }
 
 TEST(font_atlas, refuses_measures_that_do_not_fit_the_picture) {
@@ -217,6 +224,7 @@ TEST(font_atlas, refuses_measures_that_do_not_fit_the_picture) {
          R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6})",
          R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 9, "fixed_width": 6})",
          R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6, "colour": 1})",
+         R"({"first_char": 65, "glyphs": 2, "cell_width": 8, "cell_height": 8, "height": 6, "fixed_width": 6, "detail": 0})",
          R"({"glyphs": 2})", "[]", "nonsense"})
         EXPECT_FALSE(games::pack::read_font_atlas(atlas, measures)) << measures;
 }

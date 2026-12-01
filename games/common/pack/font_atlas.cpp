@@ -24,7 +24,7 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
         return std::unexpected(bad("the measures are not a JSON object"));
     static const char* const known[] = {"first_char", "glyphs",    "cell_width", "cell_height",
                                         "height",     "descender", "spacing",    "fixed_width",
-                                        "widths",     "atlas"};
+                                        "widths",     "atlas",     "detail"};
     for (const auto& [key, value] : parsed.items()) {
         bool found = false;
         for (const char* name : known)
@@ -54,7 +54,9 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
     const auto descender = number("descender", 0, 64, false, 0);
     const auto spacing = number("spacing", 0, 64, false, 0);
     const auto fixed = number("fixed_width", 0, 64, false, 0);
-    for (const auto* r : {&first, &glyphs, &cell_w, &cell_h, &height, &descender, &spacing, &fixed})
+    const auto detail = number("detail", 1, 16, false, 1);
+    for (const auto* r :
+         {&first, &glyphs, &cell_w, &cell_h, &height, &descender, &spacing, &fixed, &detail})
         if (!*r)
             return std::unexpected(r->error());
     if (*height + *descender > *cell_h)
@@ -75,6 +77,7 @@ core::result<content::font> read_font_atlas(const content::image& atlas,
     font.descender = *descender;
     font.spacing = *spacing;
     font.fixed_width = *fixed;
+    font.detail = *detail;
     font.row_bytes = (*cell_w + 7) / 8;
     if (!*fixed) {
         const auto it = parsed.find("widths");

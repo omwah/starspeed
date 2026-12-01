@@ -24,7 +24,7 @@ folder of its own (`packs/<id>` in the saves directory).
 |---|---|---|
 | `content/fight_words.json`, `content/world_names.json`, `content/screen_words.json` | the game's words, in the forms [mods change them](README.md#changing-a-games-words) | [schemas](../schemas) |
 | `clusters/<n>.json` | the systems of cluster `n`: name, position, species, kind (`home`, `colony`, `empty`), `surveyed`, `visited`, `taken`, and 11 `deposits` (null or a `type` from 0 to 4 and `mined`) | [cluster](../schemas/cluster.schema.json) |
-| `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`. A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
+| `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
@@ -130,4 +130,5 @@ kind it does not know, or larger than it will read.
   a SoundFont 2 bank (`.sf2`) by TinySoundFont.
 
 The recordings and MIDI files a pack's `cues.json` names are played, mixed, as [sounds by name](sound.md) says.
-Nothing draws the models yet; what a pack gives of them is read and checked when the screens that use them arrive.
+How models and pictures are drawn is on [drawing](drawing.md); no screen draws a pack's models yet. What a pack gives
+of them is read and checked when the screens that use them arrive.

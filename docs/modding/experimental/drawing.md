@@ -1,0 +1,64 @@
+# Drawing in true colour
+
+*Experimental.* The original games are drawn as they always were: pictures of palette indices, a pixel to a unit of
+their 320 x 200 space, and their own software renderer for their models. A game that draws with the truecolour
+presentation (a pack, later HD) is drawn as this page says. No screen uses it yet: the screens learn their layouts
+from data first.
+
+## Two planes
+
+A frame of the truecolour renderer has its screen's space times a whole number of pixels to a unit, the same each way
+(`pixels_per_unit`). It keeps two planes:
+
+- the **index plane**, for everything drawn by palette index: pens, lines, filled shapes, text and indexed
+  pictures. It is shown through the current palette, so palette effects (cycles, fades, colour swaps, a changed
+  entry) work on it as on the original games' screens;
+- the **RGBA plane**, for RGBA pictures and the models the mesh painters draw.
+
+Each pixel shows the plane that drew it last. Drawing by index over an RGBA pixel shows the index there again; an RGBA
+picture over an indexed pixel hides it, and a palette change no longer touches it. Index 0 of an indexed picture and
+alpha 0 of an RGBA one are clear. A pixel partly clear is blended with what is shown under it then, and keeps that
+colour. A picture of a pack in a palette PNG is indexed and takes part in palette effects; an RGBA PNG does not, so a
+screen that needs an effect on RGBA art (a blinked button, a faded backdrop) names a picture for each state.
+
+What is drawn in units (a pen, a line, an unstretched picture, an original's font) is drawn a block of pixels to a
+unit: the frame reduced by `pixels_per_unit` is what the original games' renderer draws. A picture drawn stretched
+to a size is sampled at the frame's pixels, so a picture with more pixels than its size in units shows them all.
+Places, sizes and text widths are in units whatever `pixels_per_unit` is.
+
+## Fonts
+
+A font's `detail` (1 by default) is how many of its own pixels make a unit, each way. A font of 1 is drawn as the
+original games' fonts are. A finer font has every measure (`height`, `descender`, `spacing`, `fixed_width`, `widths`)
+in its own pixels; it is drawn that fine where the frame has as many pixels to a unit (coarser where it has fewer),
+and a text in it measures the units it reaches: a text 10 of its pixels wide in a font of `detail` 4 is 3 units.
+
+## Transitions
+
+A dissolve over the original's 320 x 200 picture keeps its order and pace exactly. Over any other number of pixels it
+visits each pixel once, in a scattered order of the same kind, and takes the same number of frames (141).
+
+## Models
+
+A pack's models are glTF meshes (see [packs](packs.md#formats-the-game-reads)). A mesh is placed as the original games
+place their models: its coordinates are in the units of their model space (x across; y and z as an original model's),
+turned by the thing's orientation and drawn from the game's camera, zoom, window and pixel shape. What the game works
+out in whole numbers about a thing (the target's bracket) falls on what is drawn of it.
+
+The meshes are drawn by the **GPU** (Vulkan) where the game has one: with their pictures, their base colours and the
+game's light. Where it has none, or the device is lost while the game runs, the **software painter** draws them:
+flat-shaded triangles in their base colours, without their pictures, nearest in front. The two do not look the same,
+though they cover nearly the same pixels. A scene is all original models or all meshes.
+
+The path is chosen before the window is made: the original games never open a GPU. A build made with
+`-DSTARSPEED_GPU=OFF` has no GPU path and always uses the software painter.
+
+## For those who build the game
+
+The mesh painter's shaders are GLSL (`engine/platform/shaders/mesh.vert` and `mesh.frag`), compiled to SPIR-V with
+glslang 15.1.0 by `tools/shaders/compile_mesh_shaders.sh`; the result, `mesh_shaders.h`, is committed, so no build
+needs a shader compiler. `tools/shaders/assemble_mesh_shaders.py` writes the same programs without glslang.
+
+The GPU tests (`starspeed_gpu_tests`) run on SDL's `offscreen` video driver on Linux, with lavapipe if
+`VK_ICD_FILENAMES` names no driver and it is installed, and on the `windows` driver on Windows. Without a device they
+are skipped with a message; with `STARSPEED_REQUIRE_GPU=1` (as `tools/check.sh` sets) that is a failure.
