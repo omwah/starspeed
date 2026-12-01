@@ -45,15 +45,27 @@ out and the launcher prints `mod left out: <id> <why>`. So is every mod that dep
 
 | Path in the mod | What it replaces |
 |---|---|
-| `sound.json` | the game's sound description: where the AdLib driver's tables are, and what each effect and beat callback does. It must match the player's `ASOUND.LT`. Start from `games/<game>/sound.json`. |
-| `mt32.json` | the same for the MT-32 driver. It must match the player's `RSOUND.LT`. Start from `games/<game>/mt32.json`. |
+| `sound.json` | effects and beat callbacks of the AdLib sound: see [Sounds](#sounds). These are added to the game's rather than replacing it |
+| `mt32.json` | the same for the MT-32 |
 | `ship_stats.json` | the species' ships: for each species and role, the fields to change (`model`, `state`, `hull`, `top_speed`, `starts_at_top_speed`, `turn_rate`, `radius`, `light`), e.g. `{"didin": {"ship": {"hull": 500}}}`. The names are those of `games/common/combat/ship_stats.json`. Three species (the first, the drones and the Trajan) take theirs from the player's data files |
 | `dialog/<name>.json` | a species' conversation graph (`dialog/species.json` lists Lightspeed's, `dialog/hs_species.json` Hyperspeed's; start from that game's `games/<game>/dialog/`) |
 | any file the game reads by name (pictures, text, models) | the player's own copy of it |
 | `species.json`, `clusters.json`, `encounters.json`, `prices.json`, `game.json` | parts of the game's data: see [Game data](#game-data). These are added to the game's rather than replacing it |
 
-Each line of `sound.json` is one effect or beat callback; an op is `{"op": "...", ...}` with the fields of
-`audio::script_op` (`voice`, `seq`, `loop`, `a`, `value`, ...). `mt32.json` has the same form.
+## Sounds
+
+A mod's `sound.json` gives only the effects and beat callbacks it changes, each by its number:
+
+    {"effects": {"7": [{"op": "laser", "a": 47}]}, "callbacks": {}}
+
+Each is a list of ops, `{"op": "...", ...}` with the fields of `audio::script_op` (`voice`, `seq`, `loop`, `a`,
+`value`, ...), and takes the place of the game's effect of that number. `games/<game>/sound.json` shows the game's
+numbers and ops. The mods' files are read over one another in the order the mods load. `mt32.json` does the same for
+the MT-32; a mod that is to be heard with either gives both files.
+
+A file with a `"layout"` is a whole description, with every effect and callback in a list and the places of the
+driver's tables, which must match the player's `ASOUND.LT` (`RSOUND.LT` for the MT-32). It takes the place of all
+that is beneath it, so it suits only the game it was made for.
 
 ## Game data
 
@@ -62,8 +74,8 @@ A file that cannot be read, or that names something the game does not have, stop
 file named. Species and clusters are numbered as in `games/<game>/species.json` and `clusters.json`; mods cannot add
 one yet. Most mods of this kind are for one game (see [A mod for one game](#a-mod-for-one-game)).
 
-**`encounters.json`**: who is met on a journey. It gives whole tables, one for each cluster it names; start from
-`games/<game>/encounters.json`.
+**`encounters.json`**: who is met on a journey, by cluster. For a cluster the game has a table for, it gives the
+fields it changes; a list it gives (`ranges`) replaces the game's. `games/<game>/encounters.json` shows them all.
 
     {"clusters": {"1": {"meet_one_in": 4, "pick_modulus": 63, "near_from": 32, "near_radius": 60,
                         "ranges": [{"low": 0, "high": 5, "species": 2}]}}}
@@ -177,12 +189,13 @@ ships' models for the ship viewer where the game's data has none.
 
 ## Example
 
-Each example has a README in its directory that says how to try it. Two are data mods for Lightspeed and are left out
-of a game of Hyperspeed; `play-stats` is a [mod written in Lua](#mods-written-in-lua) for either game. From the top of
+Each example has a README in its directory that says how to try it. `busy-space` is for Lightspeed and is left out
+of a game of Hyperspeed; the others run with either game. `play-stats` is a
+[mod written in Lua](#mods-written-in-lua). From the top of
 the source tree, `build/linux-debug/app/starspeed --data /path/to/your/Lightspeed --mods mods/examples` loads all
 three.
 
-`mods/examples/engine-start-sound` replaces Lightspeed's `sound.json` with a copy in which the ship's engines start
+`mods/examples/engine-start-sound` changes one effect, for the AdLib sound and the MT-32: the ship's engines start
 with the instrument of a flown craft's. `tests/assets/shipped_data_test.cpp` loads it and checks the change.
 
 `mods/examples/busy-space` is a mod of game data for Lightspeed: a leg of a journey meets someone one time in two

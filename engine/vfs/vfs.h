@@ -59,6 +59,12 @@ private:
     std::map<std::string, std::filesystem::path> files_;
 };
 
+/// One mount's copy of a file.
+struct file_layer {
+    std::string origin; ///< the mount's name
+    bytes data;
+};
+
 /// A stack of file sources. Sources mounted later take priority, so a mod's
 /// files shadow the game's, and the user's files shadow both.
 class vfs {
@@ -68,6 +74,9 @@ public:
 
     bool exists(std::string_view path) const;
     core::result<bytes> read(std::string_view path) const;
+    /// Every mount's copy of `path`, lowest priority first: for a file whose copies add to one
+    /// another.
+    core::result<std::vector<file_layer>> read_layers(std::string_view path) const;
     /// The name of the mount that currently provides `path`, or empty.
     std::string origin(std::string_view path) const;
     /// All distinct paths across all mounts, sorted.

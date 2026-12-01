@@ -42,9 +42,8 @@ first cluster, they attack about half the time. When you trade with the Didin, t
 
 - `mod.toml`: the mod's id, version and kind (`data`). `depends = ["starspeed.lightspeed"]` makes it a mod for
   Lightspeed only.
-- `encounters.json`: who is met on a journey. A cluster's table is given whole, so this file is a copy of the
-  game's (`games/lightspeed/encounters.json`) for both clusters, with `meet_one_in` changed from 4 to 2. A leg now
-  meets someone one time in two, not one in four.
+- `encounters.json`: who is met on a journey. It gives only what it changes: `meet_one_in` for each cluster, 2 in
+  place of 4. A leg now meets someone one time in two, not one in four.
 - `species.json`: only the fields it changes. The Fel (species 5) never attack in the first cluster in the game. Here
   they attack when a random number is odd.
 - `prices.json`: the Didin's rows of what they sell and buy, by the name the game's `species.json` gives them.

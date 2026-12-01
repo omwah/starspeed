@@ -83,19 +83,77 @@ bool scripts_from_json(const json& doc, audio::sound_scripts& scripts, std::stri
     return true;
 }
 
-/// A shipped or layered description file: `name` from the files when a mod gives it, else the shipped one.
+/// A script's place in a list, from a key of an object of changes.
+bool place_of(const std::string& key, std::size_t count, std::size_t& at) {
+    if (key.empty() || key.size() > 5 || (key.size() > 1 && key.front() == '0') ||
+        key.find_first_not_of("0123456789") != std::string::npos)
+        return false;
+    at = static_cast<std::size_t>(std::stoul(key));
+    return at < count;
+}
+
+/// A file without a layout: only the effects and callbacks it changes, each by its number.
+bool apply_changes(const json& doc, audio::sound_scripts& scripts, std::string& why) {
+    std::size_t changed = 0;
+    for (const auto& [key, value] : doc.items()) {
+        if (key != "effects" && key != "callbacks") {
+            why = "a file without \"layout\" gives only changed effects and callbacks, not \"" +
+                  key + "\"";
+            return false;
+        }
+        if (!value.is_object()) {
+            why = "without \"layout\", \"" + key + "\" must be an object of changes by number";
+            return false;
+        }
+        auto& into = key == "effects" ? scripts.effects : scripts.callbacks;
+        for (const auto& [number, script_json] : value.items()) {
+            std::size_t at = 0;
+            if (!place_of(number, into.size(), at)) {
+                why = "the game's " + key + " have no number \"" + number + "\"";
+                return false;
+            }
+            audio::script script;
+            if (!script_from_json(script_json, script, why))
+                return false;
+            into[at] = std::move(script);
+            ++changed;
+        }
+    }
+    if (changed == 0)
+        why = "the file changes nothing";
+    return changed != 0;
+}
+
+/// A game's description with each layer's `name` read over it, lowest first: a whole description
+/// replaces what is beneath it, and a file of changes alters it.
 template <class D>
-core::result<D> layered(const vfs::vfs& files, const char* name, const D& otherwise,
+core::result<D> layered(const vfs::vfs& files, const char* name, const D& shipped,
                         core::result<D> (*parse_it)(std::string_view)) {
-    if (!files.exists(name))
-        return otherwise;
-    auto bytes = files.read(name);
-    if (!bytes)
-        return std::unexpected(bytes.error());
-    auto parsed = parse_it(std::string_view(reinterpret_cast<const char*>(bytes->data()), bytes->size()));
-    if (!parsed)
-        return core::fail(parsed.error().code, std::string(name) + ": " + parsed.error().message);
-    return parsed;
+    const auto layers = files.read_layers(name);
+    if (!layers)
+        return std::unexpected(layers.error());
+    D now = shipped;
+    for (const auto& layer : *layers) {
+        const std::string_view text(reinterpret_cast<const char*>(layer.data.data()),
+                                    layer.data.size());
+        const std::string from = std::string(name) + " of " + layer.origin + ": ";
+        const json doc = json::parse(text, nullptr, false);
+        if (!doc.is_discarded() && doc.is_object() && !doc.contains("layout")) {
+            std::string why;
+            try {
+                if (!apply_changes(doc, now.scripts, why))
+                    return core::fail(core::errc::bad_format, from + why);
+            } catch (const json::exception& e) {
+                return core::fail(core::errc::bad_format, from + e.what());
+            }
+            continue;
+        }
+        auto parsed = parse_it(text);
+        if (!parsed)
+            return core::fail(parsed.error().code, from + parsed.error().message);
+        now = std::move(*parsed);
+    }
+    return now;
 }
 
 const char* layout_keys[] = {"data_paragraph", "instruments", "channel_operators", "operator_registers", "note_frequencies",
@@ -108,7 +166,7 @@ std::uint16_t* layout_field(audio::sequencer_layout& l, int i) {
 }
 } // namespace
 
-core::result<description> parse(std::string_view text) {
+core::result<description> parse(std::string_view text) try {
     json doc = json::parse(text, nullptr, false);
     if (doc.is_discarded() || !doc.is_object()) return core::fail(core::errc::bad_format, "sound data is not JSON");
     description d;
@@ -122,13 +180,15 @@ core::result<description> parse(std::string_view text) {
         return core::fail(core::errc::bad_format, why);
     d.layout.effects = static_cast<int>(d.scripts.effects.size());
     return d;
+} catch (const json::exception& e) { // (a value of the wrong kind)
+    return core::fail(core::errc::bad_format, e.what());
 }
 
 core::result<description> for_game(const vfs::vfs& files, const description& shipped) {
     return layered<description>(files, "sound.json", shipped, parse);
 }
 
-core::result<mt32_description> parse_mt32(std::string_view text) {
+core::result<mt32_description> parse_mt32(std::string_view text) try {
     const json doc = json::parse(text, nullptr, false);
     if (doc.is_discarded() || !doc.is_object() || !doc.contains("layout") || !doc["layout"].is_object())
         return core::fail(core::errc::bad_format, "MT-32 sound data is not JSON with a layout");
@@ -169,6 +229,8 @@ core::result<mt32_description> parse_mt32(std::string_view text) {
         return core::fail(core::errc::bad_format, why);
     d.layout.effects = static_cast<int>(d.scripts.effects.size());
     return d;
+} catch (const json::exception& e) {
+    return core::fail(core::errc::bad_format, e.what());
 }
 
 core::result<mt32_description> mt32_for_game(const vfs::vfs& files,

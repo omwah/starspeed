@@ -1,17 +1,17 @@
 // The data the build ships: the sound scripts read back as written, and the conversations name the world's bytes as it does.
-#include <gtest/gtest.h>
-
+#include "audio/mt32_synth.h"
 #include "game_data.h"
 #include "games/common/audio/embedded_sound.h"
 #include "games/common/audio/sound_data.h"
+#include "games/common/world/world_fields.h"
 #include "games/hyperspeed/hyperspeed_sound.h"
 #include "games/lightspeed/lightspeed_sound.h"
-#include "audio/mt32_synth.h"
-#include "games/common/world/world_fields.h"
 
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
+#include <tuple>
 
 using namespace starspeed;
 namespace fs = std::filesystem;
@@ -267,27 +267,95 @@ TEST(sound_data, a_bad_file_is_refused) {
 
 #include "ext/mod_discovery.h"
 
-TEST(data_mods, the_example_mod_changes_a_sound_effect) {
+TEST(data_mods, the_example_mod_changes_one_sound_effect_of_either_game_and_device) {
     using namespace starspeed;
+    for (const bool later : {false, true}) {
+        vfs::vfs files;
+        files.mount("game", std::make_unique<vfs::memory_source>());
+        const auto adlib =
+            later ? games::hyperspeed::shipped_sound() : games::lightspeed::shipped_sound();
+        const auto mt32 = later ? games::hyperspeed::shipped_mt32_sound()
+                                : games::lightspeed::shipped_mt32_sound();
+        const std::string module = later ? "starspeed.hyperspeed" : "starspeed.lightspeed";
+        const auto found = ext::find_player_mods(
+            std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples",
+            std::vector<std::string>{"engine-start-sound"}, {}, {{module}, {module}});
+        ASSERT_TRUE(found) << found.error().message;
+        ASSERT_EQ(found->mods.size(), 1u) << module;
+        ASSERT_TRUE(ext::mount_player_mods(files, *found));
+        const auto changed = games::sound_data::for_game(files, adlib);
+        const auto changed_mt32 = games::sound_data::mt32_for_game(files, mt32);
+        ASSERT_TRUE(changed) << changed.error().message;
+        ASSERT_TRUE(changed_mt32) << changed_mt32.error().message;
+        for (const auto& [now, shipped, was, is] :
+             {std::tuple{&changed->scripts, &adlib.scripts, 46, 47},
+              std::tuple{&changed_mt32->scripts, &mt32.scripts, 18, 45}}) {
+            ASSERT_EQ(shipped->effects[7].size(), 1u);
+            EXPECT_EQ(shipped->effects[7][0].a, was);
+            ASSERT_EQ(now->effects[7].size(), 1u);
+            EXPECT_EQ(now->effects[7][0].a, is);
+            // Everything else is the game's.
+            auto expected = games::sound_data::description{adlib.layout, *shipped};
+            expected.scripts.effects[7][0].a = is;
+            EXPECT_EQ(games::sound_data::write({adlib.layout, *now}),
+                      games::sound_data::write(expected));
+        }
+    }
+}
+
+TEST(sound_data, a_mods_changes_are_read_over_the_game_and_over_one_another) {
+    using namespace starspeed;
+    const auto shipped = games::lightspeed::shipped_sound();
     vfs::vfs files;
     files.mount("game", std::make_unique<vfs::memory_source>());
-    const auto shipped = games::sound_data::for_game(files, games::lightspeed::shipped_sound());
-    ASSERT_TRUE(shipped);
-    ASSERT_EQ(shipped->scripts.effects[7].size(), 1u);
-    EXPECT_EQ(shipped->scripts.effects[7][0].a, 0x2E);
+    const auto mod = [&](const char* name, std::string_view text) {
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("sound.json", text);
+        files.mount(name, std::move(source));
+    };
+    mod("first", R"({"effects": {"7": [{"op": "laser", "a": 1}], "8": []}})");
+    mod("second", R"({"effects": {"7": [{"op": "laser", "a": 2}]}, "callbacks": {"0": []}})");
+    const auto both = games::sound_data::for_game(files, shipped);
+    ASSERT_TRUE(both) << both.error().message;
+    EXPECT_EQ(both->scripts.effects[7].at(0).a, 2);
+    EXPECT_TRUE(both->scripts.effects[8].empty());
+    EXPECT_TRUE(both->scripts.callbacks.at(0).empty());
+    EXPECT_EQ(both->scripts.effects.size(), shipped.scripts.effects.size());
+    // A whole description takes the place of what is beneath it, and changes go on top of it.
+    auto whole = shipped;
+    whole.scripts.effects[9].clear();
+    mod("whole", games::sound_data::write(whole));
+    mod("last", R"({"effects": {"10": []}})");
+    const auto after = games::sound_data::for_game(files, shipped);
+    ASSERT_TRUE(after) << after.error().message;
+    EXPECT_EQ(after->scripts.effects[7].at(0).a, shipped.scripts.effects[7].at(0).a);
+    EXPECT_TRUE(after->scripts.effects[9].empty());
+    EXPECT_TRUE(after->scripts.effects[10].empty());
+}
 
-    const auto found =
-        ext::find_player_mods(std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples",
-                              std::vector<std::string>{"engine-start-sound"}, {},
-                              {{"starspeed.lightspeed"}, {"starspeed.lightspeed"}});
-    ASSERT_TRUE(found) << found.error().message;
-    ASSERT_EQ(found->mods.size(), 1u);
-    EXPECT_EQ(found->mods[0].manifest.id, "engine-start-sound");
-    ASSERT_TRUE(ext::mount_player_mods(files, *found));
-    const auto changed = games::sound_data::for_game(files, games::lightspeed::shipped_sound());
-    ASSERT_TRUE(changed) << changed.error().message;
-    EXPECT_EQ(changed->scripts.effects[7][0].a, 0x2F);
-    EXPECT_EQ(changed->scripts.effects[8].size(), shipped->scripts.effects[8].size());   // (everything else is the game's)
+TEST(sound_data, bad_changes_are_refused_and_name_the_mod) {
+    using namespace starspeed;
+    const auto shipped = games::lightspeed::shipped_sound();
+    for (const char* bad :
+         {"{}", "[]", "x", R"({"effects": []})", R"({"effects": {}})", R"({"effect": {"7": []}})",
+          R"({"effects": {"07": []}})", R"({"effects": {"-1": []}})",
+          R"({"effects": {"62000": []}})", R"({"effects": {"7": {}}})",
+          R"({"effects": {"7": [{"op": "nothing"}]}})",
+          R"({"effects": {"7": [{"op": "laser", "a": "x"}]}})",
+          R"({"effects": {"7": [{"op": "laser", "require_playing": 3}]}})", R"({"layout": 1})",
+          R"({"layout": {"data_paragraph": "x"}, "effects": [], "callbacks": []})"}) {
+        vfs::vfs files;
+        auto source = std::make_unique<vfs::memory_source>();
+        source->add("sound.json", bad);
+        source->add("mt32.json", bad);
+        files.mount("my-mod", std::move(source));
+        const auto read = games::sound_data::for_game(files, shipped);
+        ASSERT_FALSE(read) << bad;
+        EXPECT_NE(read.error().message.find("my-mod"), std::string::npos) << read.error().message;
+        EXPECT_FALSE(
+            games::sound_data::mt32_for_game(files, games::lightspeed::shipped_mt32_sound()))
+            << bad;
+    }
 }
 
 TEST(data_mods, no_mods_directory_is_no_mods) {

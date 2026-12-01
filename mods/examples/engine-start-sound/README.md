@@ -1,10 +1,10 @@
 # Engine start sound
 
-A mod for Lightspeed that changes one sound. When your ship's engines start, they sound like those of a missile or
-fighter you fly.
+A mod that changes one sound, for Lightspeed or Hyperspeed. When your ship's engines start, they sound like those of
+a missile or fighter you fly.
 
-As an example, it shows the simplest kind of mod: a file with the same name as one of the game's replaces it. Here
-the file is the table of sound effects, copied from the program and changed in one value.
+As an example, it shows how a mod changes a single sound: it gives only the effect it changes, and the game's other
+sounds stay as they are.
 
 ## Try it
 
@@ -34,24 +34,16 @@ Start the program from a terminal. It prints a line for each mod it loads:
 
     mod: engine-start-sound
 
-To hear the change, start a practice fight, for example with `--fight 2` added to the command above. Press `-` until
-the ship stops, then `+`. The sound as the engines start is the changed one. Run once without the mod to compare.
-
-The change is heard only with the AdLib sound, the default. With `device = "mt32"` in the settings, the program plays
-`mt32.json` instead, which this mod does not change.
+To hear the change, start a practice fight, for example with `--fight 2` added to the command above. Your ship begins
+at a standstill: press `=` to give it throttle. The sound as the engines start is the changed one. Run once without
+the mod to compare. The engines are quieter than the guns.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`data`). `depends = ["starspeed.lightspeed"]` makes it a mod for
-  Lightspeed only.
-- `sound.json`: a copy of `games/lightspeed/sound.json`. Effect 7, the ship's engines starting, uses instrument 46
-  in the game; here it uses 47, the instrument of effect 14, a flown craft's engines starting. Everything else is as
-  in the game.
+- `mod.toml`: the mod's id, version and kind (`data`).
+- `sound.json`: the change for the AdLib sound, the default. Effect 7, the ship's engines starting, uses instrument
+  46 in the game; here it uses 47, the instrument of effect 14, a flown craft's engines starting.
+- `mt32.json`: the same change for the MT-32, where the instruments are 18 and 45.
 
-To make a mod like this, copy the game's file and change only what you need. [Modding](../../../docs/modding/README.md)
-explains the format of `sound.json`.
-
-## Notes
-
-With Hyperspeed the mod is left out, and the program prints
-`mod left out: engine-start-sound needs starspeed.lightspeed`.
+A file without a `"layout"` gives only what it changes, by the effect's number.
+[Modding](../../../docs/modding/README.md) explains the format.

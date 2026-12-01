@@ -399,18 +399,36 @@ int cluster_key(const std::string& key) {
     return std::stoi(key);
 }
 
-encounter_table read_encounters(const json& entry) {
+/// A cluster's table: `entry`'s fields over those of `beneath`. A cluster with no table must be
+/// given every one.
+encounter_table read_encounters(const json& entry, const encounter_table* beneath) {
     constexpr int most = 0x7fff; // (the numbers drawn are of 15 bits)
-    fields_of(entry, "a cluster's encounters", {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius"},
-              {"default_species"});
-    encounter_table t;
-    t.meet_one_in = whole(entry.at("meet_one_in"), "meet_one_in", 1, most);
-    t.pick_modulus = whole(entry.at("pick_modulus"), "pick_modulus", 1, most);
-    t.near_from = whole(entry.at("near_from"), "near_from", 0, most);
-    t.near_radius = whole(entry.at("near_radius"), "near_radius", 0, most);
-    if (!entry.at("ranges").is_array())
+    if (beneath)
+        fields_of(entry, "a cluster's encounters", {},
+                  {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius",
+                   "default_species"});
+    else
+        fields_of(entry, "a cluster's encounters",
+                  {"meet_one_in", "pick_modulus", "ranges", "near_from", "near_radius"},
+                  {"default_species"});
+    if (entry.empty())
+        throw std::runtime_error("a cluster's encounters give nothing");
+    encounter_table t = beneath ? *beneath : encounter_table{};
+    const auto number = [&](const char* key, int low, int& into) {
+        if (entry.contains(key))
+            into = whole(entry.at(key), key, low, most);
+    };
+    number("meet_one_in", 1, t.meet_one_in);
+    number("pick_modulus", 1, t.pick_modulus);
+    number("near_from", 0, t.near_from);
+    number("near_radius", 0, t.near_radius);
+    const json none = json::array();
+    const json& ranges = entry.contains("ranges") ? entry.at("ranges") : none;
+    if (!ranges.is_array())
         throw std::runtime_error("\"ranges\" must be a list");
-    for (const auto& r : entry.at("ranges")) {
+    if (entry.contains("ranges"))
+        t.ranges.clear();
+    for (const auto& r : ranges) {
         fields_of(r, "a range", {"low", "high", "species"});
         t.ranges.push_back({whole(r.at("low"), "low", 0, most), whole(r.at("high"), "high", 1, most),
                             whole(r.at("species"), "species", hooks::player_species + 1, last_record_species)});
@@ -492,7 +510,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             return;
         for (const auto& [key, value] : parsed.at(list).items()) {
             must_have_cluster(key);
-            const auto table = read_encounters(value);
+            const auto table = read_encounters(value, data.encounters_of(cluster_key(key)));
             std::vector<int> met;
             for (const auto& r : table.ranges)
                 met.push_back(r.species);
@@ -555,8 +573,11 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             fields_of(parsed, "the file", {"clusters"});
             if (!parsed.at("clusters").is_object())
                 throw std::runtime_error("\"clusters\" must be an object");
-            for (const auto& [key, value] : parsed.at("clusters").items())
-                changed.encounters[cluster_key(key)] = read_encounters(value);
+            for (const auto& [key, value] : parsed.at("clusters").items()) {
+                const int cluster = cluster_key(key);
+                auto table = read_encounters(value, changed.encounters_of(cluster));
+                changed.encounters[cluster] = std::move(table);
+            }
         } else if (file == "prices.json") {
             fields_of(parsed, "the file", {"species"});
             if (!parsed.at("species").is_object())

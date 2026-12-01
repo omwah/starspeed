@@ -193,7 +193,26 @@ TEST(game_data, the_fights_a_game_sets_up_name_its_species) {
     EXPECT_NE(checked.error().message.find("nobody"), std::string::npos);
 }
 
-TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
+TEST(game_data, a_mod_gives_only_the_fields_of_a_clusters_encounters_it_changes) {
+    auto data = common::shipped_game_data("starspeed.lightspeed").value();
+    const auto shipped = *data.encounters_of(1);
+    ASSERT_TRUE(common::add_mod_data(data, "encounters.json",
+                                     R"({"clusters": {"1": {"meet_one_in": 2}}})"));
+    const auto* now = data.encounters_of(1);
+    EXPECT_EQ(now->meet_one_in, 2);
+    EXPECT_EQ(now->pick_modulus, shipped.pick_modulus);
+    EXPECT_EQ(now->near_from, shipped.near_from);
+    EXPECT_EQ(now->near_radius, shipped.near_radius);
+    EXPECT_EQ(now->ranges.size(), shipped.ranges.size());
+    // A list given replaces the one beneath.
+    ASSERT_TRUE(common::add_mod_data(
+        data, "encounters.json",
+        R"({"clusters": {"1": {"ranges": [{"low": 0, "high": 9, "species": 4}]}}})"));
+    EXPECT_EQ(data.encounters_of(1)->ranges.size(), 1u);
+    EXPECT_EQ(data.encounters_of(1)->meet_one_in, 2);
+}
+
+TEST(game_data, a_clusters_encounters_are_checked) {
     auto data = common::shipped_game_data("starspeed.lightspeed").value();
     const std::string table = R"({"meet_one_in": 2, "pick_modulus": 10, "near_from": 10, "near_radius": 0,
                                   "ranges": [{"low": 0, "high": 10, "species": 4}]})";
@@ -202,13 +221,17 @@ TEST(game_data, a_clusters_encounters_are_replaced_whole_and_checked) {
     EXPECT_EQ(data.encounters_of(2)->ranges.size(), 1u);
     EXPECT_EQ(data.encounters_of(1)->ranges.size(), 6u);
     EXPECT_EQ(data.encounters_of(3), nullptr);
-    for (const char* bad :
-         {R"({"clusters": []})", R"({})", R"({"clusters": {"01": {}}})", R"({"clusters": {"1": {}}})",
-          R"({"clusters": {"1": {"meet_one_in": 0, "pick_modulus": 1, "near_from": 0, "near_radius": 0, "ranges": []}}})",
-          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 0, "near_from": 0, "near_radius": 0, "ranges": []}}})",
-          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+    for (
+        const char* bad :
+        {R"({"clusters": []})", R"({})", R"({"clusters": {"01": {}}})",
+         R"({"clusters": {"1": {}}})",
+         R"({"clusters": {"3": {"meet_one_in": 2}}})", // (a cluster with no table must be given all
+                                                       // of one)
+         R"({"clusters": {"1": {"meet_one_in": 0, "pick_modulus": 1, "near_from": 0, "near_radius": 0, "ranges": []}}})",
+         R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 0, "near_from": 0, "near_radius": 0, "ranges": []}}})",
+         R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
               "ranges": [{"low": 0, "high": 1, "species": 31}]}}})",
-          R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
+         R"({"clusters": {"1": {"meet_one_in": 1, "pick_modulus": 1, "near_from": 0, "near_radius": 0,
               "ranges": [], "colour": 1}}})"})
         EXPECT_FALSE(add_game_data(data, "encounters.json", bad)) << bad;
     // A species the game does not have is found when everything is loaded.

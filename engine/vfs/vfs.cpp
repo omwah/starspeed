@@ -110,6 +110,20 @@ core::result<bytes> vfs::read(std::string_view path) const {
     return fail(errc::not_found, "no such file: " + p);
 }
 
+core::result<std::vector<file_layer>> vfs::read_layers(std::string_view path) const {
+    const auto p = normalise_path(path);
+    std::vector<file_layer> layers;
+    for (const auto& mount : mounts_) {
+        if (!mount.source->exists(p))
+            continue;
+        auto data = mount.source->read(p);
+        if (!data)
+            return std::unexpected(data.error());
+        layers.push_back({mount.name, std::move(*data)});
+    }
+    return layers;
+}
+
 std::string vfs::origin(std::string_view path) const {
     const auto p = normalise_path(path);
     for (auto it = mounts_.rbegin(); it != mounts_.rend(); ++it) {
