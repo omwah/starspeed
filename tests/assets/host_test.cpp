@@ -856,3 +856,92 @@ TEST(game_host, keeps_a_journal_of_the_second_games_talks) {
     keeps_a_journal("HYPER.EXE");
 }
 #endif
+
+namespace {
+
+namespace present = starspeed::games::present;
+
+/// What a painter was asked to draw.
+struct drawn {
+    std::string catalog;
+    int object;
+};
+
+class noting_painter final : public present::model_painter {
+public:
+    noting_painter(std::unique_ptr<present::model_painter> below, std::vector<drawn>& seen)
+        : below_(std::move(below)), seen_(seen) {}
+    void begin(const present::view3d& view, present::paint_target target) override {
+        below_->begin(view, target);
+    }
+    void draw(const present::draw_object& object) override {
+        seen_.push_back({std::string(object.model.catalog), object.model.object});
+        below_->draw(object);
+    }
+    void end() override { below_->end(); }
+
+private:
+    std::unique_ptr<present::model_painter> below_;
+    std::vector<drawn>& seen_;
+};
+
+/// The presentation underneath, noting the models it is asked for.
+class noting_presentation final : public present::presentation {
+public:
+    noting_presentation(std::unique_ptr<present::presentation> below, std::vector<drawn>& seen)
+        : below_(std::move(below)), seen_(seen) {}
+    std::unique_ptr<starspeed::render::renderer> make_renderer() override {
+        return below_->make_renderer();
+    }
+    std::unique_ptr<present::model_painter>
+    make_painter(const starspeed::games::space3d::trig& trig) override {
+        return std::make_unique<noting_painter>(below_->make_painter(trig), seen_);
+    }
+
+private:
+    std::unique_ptr<present::presentation> below_;
+    std::vector<drawn>& seen_;
+};
+
+} // namespace
+
+// The models of the game's screens are drawn by the painter of whatever presentation is in force,
+// each by name, and the picture is the same when that presentation passes them on.
+TEST(game_host, draws_models_through_the_presentation_in_force) {
+    const auto dir = starspeed::test::find_game_dir("lightspd.exe");
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with lightspd.exe";
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_presentation_test";
+    std::vector<drawn> seen;
+    const auto picture = [&](bool noted) {
+        auto host = games::host::game_host::open(files);
+        EXPECT_TRUE(host) << host.error().message;
+        EXPECT_TRUE((*host)->load_modules(games::builtin_modules(), {}));
+        if (noted)
+            (*host)->services().decorate<present::presentation>(
+                "test",
+                [&](std::unique_ptr<present::presentation> below)
+                    -> std::unique_ptr<present::presentation> {
+                    return std::make_unique<noting_presentation>(std::move(below), seen);
+                });
+        (*host)->random().seed(5);
+        auto made = games::common::campaign::load(files, saves, (*host)->random());
+        EXPECT_TRUE(made) << made.error().message;
+        auto* const campaign = (*host)->keep(std::move(*made));
+        campaign->use_services((*host)->services());
+        games::session session(campaign->font(), games::ui::default_bindings());
+        session.screens().push(campaign->make_ship_view());
+        for (int i = 0; i < 200; ++i)
+            session.tick();
+        return session.draw().pixels;
+    };
+    const auto plain = picture(false);
+    EXPECT_TRUE(seen.empty());
+    EXPECT_EQ(picture(true), plain);
+    ASSERT_FALSE(seen.empty());
+    EXPECT_EQ(seen.back().catalog, "us3d.zdt");
+}

@@ -3,7 +3,7 @@
 #include "content/content.h"
 #include "formats/original/model.h"
 #include "games/common/opening/space_scene.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/present/presentation.h"
 
 #include <cstdint>
 #include <span>
@@ -16,9 +16,10 @@ namespace starspeed::games::opening {
 /// looking straight ahead).
 class space_view {
 public:
-    explicit space_view(const space3d::trig& trig);
+    /// `from` draws the bodies (not owned; null: the original presentation).
+    explicit space_view(const space3d::trig& trig, present::presentation* from = nullptr);
     /// Draws the models with the rounding of the later game's build.
-    void set_later_rounding(bool on) { renderer_.set_later_rounding(on); }
+    void set_later_rounding(bool on) { view3d_.later_rounding = on; }
 
     /// A picture with holes: colour 0 at the start and end of a row is see-through (what lies in
     /// between is drawn as it is), as the original's sprites are.
@@ -56,7 +57,8 @@ public:
 
 private:
     const space3d::trig* trig_;
-    space3d::object_renderer renderer_;
+    present::view3d view3d_;
+    std::unique_ptr<present::model_painter> painter_;
 };
 
 } // namespace starspeed::games::opening

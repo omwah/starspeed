@@ -1,20 +1,19 @@
 #pragma once
 
-#include <array>
 #include "content/content.h"
-#include "games/common/screens/dissolve.h"
 #include "core/rng.h"
 #include "formats/original/model.h"
+#include "formats/original/pan.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/opening/space_scene.h"
-#include "formats/original/pan.h"
 #include "games/common/opening/space_view.h"
 #include "games/common/screens/animated_scene.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/screens/dissolve.h"
 #include "games/common/ui/screen.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -36,6 +35,8 @@ public:
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
         bool later_rounding = false; ///< the later game's models are rounded its own way
+        present::presentation* presentation =
+            nullptr;              ///< what draws the models (not owned; null: the original)
         content::palette palette; ///< the logo picture's
         opening::space_view::sprite logo; ///< the title, cut from the logo picture
         /// The animation that draws the title in (ces7.pan); null: none.

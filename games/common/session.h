@@ -4,7 +4,7 @@
 #include "games/common/ui/screen.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
-#include "render/indexed_renderer.h"
+#include "render/renderer.h"
 
 #include <functional>
 #include <memory>
@@ -20,10 +20,12 @@ class preferences;
 class session {
 public:
     /// `cockpit_font` is the small lettering of the cockpit's messages (empty: `font` serves).
-    session(content::font font, input::bindings bindings, content::font cockpit_font = {});
+    /// `renderer` is what the screens draw with (null: the original games' pictures).
+    session(content::font font, input::bindings bindings, content::font cockpit_font = {},
+            std::unique_ptr<render::renderer> renderer = nullptr);
 
     ui::screen_stack& screens() { return stack_; }
-    render::indexed_renderer& renderer() { return renderer_; }
+    render::renderer& renderer() { return *renderer_; }
     input::bindings& bindings() { return bindings_; }
     /// The actions of the run, whose codes the settings are laid over when they change (without
     /// this, the program's own).
@@ -79,7 +81,7 @@ private:
     std::shared_ptr<const ui::action_registry> actions_ = std::make_shared<ui::action_registry>();
     input::input_state state_;
     ui::theme theme_;
-    render::indexed_renderer renderer_;
+    std::unique_ptr<render::renderer> renderer_;
     ui::screen_stack stack_;
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;

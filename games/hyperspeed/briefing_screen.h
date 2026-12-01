@@ -2,9 +2,9 @@
 
 #include "content/content.h"
 #include "formats/original/pan.h"
+#include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/dissolve.h"
-#include "games/common/space3d/object_renderer.h"
 #include "games/common/ui/screen.h"
 
 #include <array>
@@ -33,6 +33,8 @@ struct briefing_assets {
     std::vector<std::string> pages;                  ///< the commander's words, a page at a time
     content::font font;                              ///< the font they are written in
     std::shared_ptr<const space3d::trig> trig;       ///< the 3D routines' tables
+    present::presentation* presentation =
+        nullptr; ///< what draws the models (not owned; null: the original)
     std::vector<ship_set> ships;                     ///< the ship pages, in order
     /// What follows: the colours the officer's walk-out leaves the screen with, and the two
     /// animations after it (a figure walking, a ship being dropped).

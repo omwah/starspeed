@@ -364,6 +364,8 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
     // The ships: where a set has no models to show, the briefing goes without them.
     if (trig_ && ship_plans_.size() == 5) {
         assets.trig = trig_;
+        if (campaign_)
+            assets.presentation = &campaign_->presentation_service();
         // (Each set's captions follow the last's; the first set's end with a long look at a model.)
         constexpr int first_text[5] = {5, 0x11, 0x1b, 0x23, 0x29};
         constexpr int labels[5] = {-1, 0x30, 0x31, 0x32, 0x33};
@@ -379,6 +381,7 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
                 break;
             }
             ship_set set;
+            catalog->name = ship_plans_[i].file;
             set.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
             set.order = ship_plans_[i].order;
             set.distances = ship_plans_[i].distances;

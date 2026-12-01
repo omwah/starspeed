@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace starspeed::formats {
@@ -88,6 +89,7 @@ struct model_object {
 
 struct model_catalog {
     std::vector<model_object> objects;
+    std::string name; ///< the name it is known by as content (its file's), set by who loads it
 };
 
 /// Decodes an unpacked catalog.

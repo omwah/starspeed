@@ -922,14 +922,13 @@ constexpr int view_width = 320, view_height = 200;
 } // namespace
 
 ship_view_screen::ship_view_screen(parade p, core::shared_rng chance)
-    : parade_(std::move(p)), rng_(std::move(chance)), renderer_(*parade_.trig),
+    : parade_(std::move(p)), rng_(std::move(chance)),
+      painter_(present::make_painter(parade_.presentation, *parade_.trig)),
       picture_(static_cast<std::size_t>(view_width) * view_height) {
-    std::array<std::uint8_t, 256> colours{};
-    for (int i = 0; i < 256; ++i)
-        colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    renderer_.set_colours(colours);
-    renderer_.set_window({0, 0, view_width - 1, view_height - 1, (view_width - 1) / 2, (view_height - 1) / 2});
-    renderer_.set_view(space3d::rotation_zyx(*parade_.trig, 0, parade_.pitch, 0), 0x80, false);
+    view3d_.colours = &present::own_colours;
+    view3d_.window = {
+        0, 0, view_width - 1, view_height - 1, (view_width - 1) / 2, (view_height - 1) / 2};
+    view3d_.camera = space3d::rotation_zyx(*parade_.trig, 0, parade_.pitch, 0);
 }
 
 bool ship_view_screen::muster() {
@@ -1059,10 +1058,16 @@ void ship_view_screen::draw(screen_context& ctx) {
     }
     const auto shown = posed();
     if (shown.model >= 0 && static_cast<std::size_t>(shown.model) < fleet_.models->objects.size() &&
-        !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty())
-        renderer_.draw({picture_.data(), view_width}, fleet_.models->objects[static_cast<std::size_t>(shown.model)], 0,
-                       shown.y, shown.z,
-                       space3d::object_orientation(*parade_.trig, shown.heading, shown.pitch, 0), shown.animation);
+        !fleet_.models->objects[static_cast<std::size_t>(shown.model)].detail.empty()) {
+        auto model = present::object_of(*fleet_.models, static_cast<std::size_t>(shown.model));
+        model.y = shown.y, model.z = shown.z;
+        model.orientation =
+            space3d::object_orientation(*parade_.trig, shown.heading, shown.pitch, 0);
+        model.animation = shown.animation;
+        painter_->begin(view3d_, {picture_.data(), view_width});
+        painter_->draw(model);
+        painter_->end();
+    }
     content::image shot_image;
     shot_image.width = view_width;
     shot_image.height = view_height;
@@ -1085,10 +1090,11 @@ constexpr std::int16_t stand_in_top_speed = 100;
 } // namespace
 
 flight_screen::flight_screen(assets a)
-    : assets_(std::move(a)), renderer_(*assets_.view.trig),
+    : assets_(std::move(a)),
+      painter_(present::make_painter(assets_.view.presentation, *assets_.view.trig)),
       picture_(static_cast<std::size_t>(view_width) * view_height) {
-    renderer_.set_colours(assets_.view.colours);
-    renderer_.set_window({0, 0, view_width - 1, view_height - 1, view_width / 2, view_height / 2});
+    view3d_.colours = &assets_.view.colours;
+    view3d_.window = {0, 0, view_width - 1, view_height - 1, view_width / 2, view_height / 2};
     ship_.top_speed = stand_in_top_speed;
     attitude_.orientation = flight::identity();
     // A scattering of the catalog's objects around the start, deterministic so runs repeat.
@@ -1157,9 +1163,8 @@ void flight_screen::draw(screen_context& ctx) {
     // The camera turns as the ship does; objects are placed relative to the ship (x right, depth
     // as a negative z), far ones first so near ones cover them.
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    renderer_.set_view(
-        space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch), attitude_.roll), 0x80,
-        false);
+    view3d_.camera =
+        space3d::rotation_zyx(t, attitude_.heading, neg(attitude_.pitch), attitude_.roll);
     const auto objects_orientation = space3d::rotation_zyx(t, 0, 0, 0);
     struct placed {
         const body* b;
@@ -1177,9 +1182,15 @@ void flight_screen::draw(screen_context& ctx) {
     std::sort(order.begin(), order.end(),
               [](const placed& a, const placed& b) { return a.distance > b.distance; });
     const std::array<std::int16_t, 32> animation{};
-    for (const auto& p : order)
-        renderer_.draw({picture_.data(), view_width}, assets_.view.models->objects[p.b->model], p.x,
-                       p.y, p.z, objects_orientation, animation);
+    painter_->begin(view3d_, {picture_.data(), view_width});
+    for (const auto& p : order) {
+        auto model = present::object_of(*assets_.view.models, p.b->model);
+        model.x = p.x, model.y = p.y, model.z = p.z;
+        model.orientation = objects_orientation;
+        model.animation = animation;
+        painter_->draw(model);
+    }
+    painter_->end();
     content::image shot;
     shot.width = view_width;
     shot.height = view_height;

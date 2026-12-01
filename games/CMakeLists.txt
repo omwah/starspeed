@@ -39,12 +39,12 @@ add_library(starspeed_game_screens STATIC common/screens/screens.cpp common/scre
   common/screens/fight_view.cpp common/screens/combat_screen.cpp common/screens/animated_scene.cpp common/screens/intro_screen.cpp common/screens/opening_screen.cpp common/screens/slide_screen.cpp common/screens/animation_screen.cpp common/screens/trade_page.cpp common/screens/engine_room.cpp common/screens/translator_view.cpp)
 add_library(starspeed::game_screens ALIAS starspeed_game_screens)
 target_include_directories(starspeed_game_screens PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::formats)
+target_link_libraries(starspeed_game_screens PUBLIC starspeed::game_ui starspeed::game_world starspeed::game_dialog starspeed::game_trade starspeed::game_survey starspeed::game_animation starspeed::game_present starspeed::game_space3d starspeed::game_flight starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::formats)
 
 add_library(starspeed_game_session STATIC common/session.cpp common/preferences.cpp)
 add_library(starspeed::game_session ALIAS starspeed_game_session)
 target_include_directories(starspeed_game_session PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::render starspeed::input starspeed::settings)
+target_link_libraries(starspeed_game_session PUBLIC starspeed::game_ui starspeed::game_present starspeed::render starspeed::input starspeed::settings)
 
 include(embed_text)
 # The conversation graphs the build ships, from each game's folder.
@@ -131,6 +131,12 @@ add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)
 target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)
 
+# How the games are drawn: the renderer and the painter of 3D models.
+add_library(starspeed_game_present STATIC common/present/presentation.cpp)
+add_library(starspeed::game_present ALIAS starspeed_game_present)
+target_include_directories(starspeed_game_present PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_present PUBLIC starspeed::game_space3d starspeed::formats starspeed::render)
+
 add_library(starspeed_game_flight STATIC common/flight/flight_math.cpp common/flight/attitude.cpp common/flight/motion.cpp common/flight/projection.cpp common/flight/starfield.cpp common/flight/radar.cpp common/flight/palette_cycle.cpp)
 add_library(starspeed::game_flight ALIAS starspeed_game_flight)
 target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
@@ -150,7 +156,7 @@ target_link_libraries(starspeed_game_combat PRIVATE nlohmann_json::nlohmann_json
 add_library(starspeed_game_opening STATIC common/opening/space_scene.cpp common/opening/space_view.cpp)
 add_library(starspeed::game_opening ALIAS starspeed_game_opening)
 target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat starspeed::game_space3d starspeed::formats)
+target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat starspeed::game_present starspeed::formats)
 
 # Hyperspeed (1991): only its opening so far.
 add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)

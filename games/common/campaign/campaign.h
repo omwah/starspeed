@@ -24,6 +24,7 @@
 #include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/screen_catalog.h"
+#include "games/common/present/presentation.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/credits_screen.h"
@@ -311,6 +312,11 @@ public:
     /// What the status page of any game is drawn from (nothing if the game's pictures for it cannot
     /// be read).
     std::optional<screens::status_screen::assets> status_assets();
+
+    /// What draws the game's screens.
+    present::presentation& presentation_service() const {
+        return *ext::service_ref<present::presentation>(*services_);
+    }
 
 private:
     campaign() = default;

@@ -20,6 +20,7 @@
 #include "games/common/host/game_host.h"
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
+#include "games/common/present/presentation.h"
 #include "games/common/session.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
@@ -372,7 +373,9 @@ int main(int argc, char** argv) {
     }
     for (const auto& clash : games::ui::binding_conflicts(bindings, actions->table()))
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
-    games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host));
+    const ext::service_ref<games::present::presentation> drawing((*host)->services());
+    games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
+                           drawing->make_renderer());
     session.set_actions(actions);
     session.set_preferences(preferences);
     session.set_quit_prompt(

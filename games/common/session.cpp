@@ -1,14 +1,18 @@
 #include "games/common/session.h"
 
 #include "games/common/preferences.h"
+#include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
 
 namespace starspeed::games {
 
-session::session(content::font font, input::bindings bindings, content::font cockpit_font)
-    : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)), bindings_(std::move(bindings)),
-      state_(bindings_) {
-    ui::install_ui_palette(renderer_);
+session::session(content::font font, input::bindings bindings, content::font cockpit_font,
+                 std::unique_ptr<render::renderer> renderer)
+    : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)),
+      bindings_(std::move(bindings)), state_(bindings_),
+      renderer_(renderer ? std::move(renderer)
+                         : present::make_original_presentation()->make_renderer()) {
+    ui::install_ui_palette(*renderer_);
 }
 
 void session::set_preferences(std::shared_ptr<preferences> kept) {
@@ -105,7 +109,7 @@ bool session::tick() {
             return true;
         }
     }
-    ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     // A key may open a page over the screen, which does not see the key then.
@@ -128,11 +132,11 @@ void session::note_screen(std::uint64_t before) {
 }
 
 const content::image& session::draw() {
-    ui::screen_context ctx{renderer_, state_, font_, theme_};
+    ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
     stack_.draw(ctx);
-    return renderer_.screen_image();
+    return renderer_->screen_image();
 }
 
 } // namespace starspeed::games

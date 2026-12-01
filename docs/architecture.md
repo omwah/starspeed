@@ -94,6 +94,10 @@ Behaviour is changed by substitution, not by editing the core. Three things can 
   (`games/common/script`) lays its functions over the program's;
 - the flight control layer ([flight](subsystems/flight.md#control-layers)).
 
+How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the
+renderer the screens draw with and the painters of their 3D models. The program's own is the originals' 320x200 picture
+of palette indices and their software renderer.
+
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name
 the kinds `plugin` and `static` too: the files of such a mod are layered like a data mod's; the program does not run

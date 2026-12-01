@@ -95,7 +95,8 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
       world_({assets_.math.get(), assets_.player.trig.get(), assets_.boxes.get(), &rng_,
               assets_.empty ? 0 : assets_.species->number(), timing.rate, timing.ticks,
               assets_.weapons.get(), assets_.traits.revised_ai, assets_.options}),
-      renderer_(*assets_.player.trig), target_renderer_(*assets_.player.trig),
+      painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
+      target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
     if (assets_.approach_rules_given)
@@ -114,22 +115,27 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     }
     for (int i = 0; i < 256; ++i)
         assets_.player.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    renderer_.set_colours(assets_.player.colours);
-    target_renderer_.set_colours(assets_.player.colours);
+    scene_view_.colours = target_view_.colours = &assets_.player.colours;
     if (assets_.cockpit) {
         // The display looks down on the target from a slant.
         const auto& t = *assets_.player.trig;
-        target_renderer_.set_view(space3d::rotation_zyx(t, 0, 0x1000, 0), 0x80, false);
-        target_renderer_.set_window({display_x, display_y, display_x + display_w - 1,
-                                     display_y + display_h - 1, display_x + (display_w - 1) / 2,
-                                     display_y + display_h / 2});
+        target_view_.camera = space3d::rotation_zyx(t, 0, 0x1000, 0);
+        target_view_.window = {display_x,
+                               display_y,
+                               display_x + display_w - 1,
+                               display_y + display_h - 1,
+                               display_x + (display_w - 1) / 2,
+                               display_y + display_h / 2};
     }
     if (assets_.cockpit)
-        renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
+        scene_view_.window = {window_x,
+                              window_y,
+                              window_x + window_w - 1,
+                              window_y + window_h - 1,
                               (window_x + window_x + window_w - 1) / 2,
-                              (window_y + window_y + window_h - 1) / 2});
+                              (window_y + window_y + window_h - 1) / 2};
     else
-        renderer_.set_window({0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2});
+        scene_view_.window = {0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2};
     attitude_.orientation = flight::identity();
     radar_ = flight::radar(assets_.radar_tables);
     if (assets_.cockpit) {
@@ -1106,10 +1112,15 @@ void combat_screen::draw_target_model() {
         return;
     const auto orientation =
         space3d::object_orientation(*assets_.player.trig, shown.heading, 0, 0);
-    target_renderer_.set_lit(shown.lit);
-    target_renderer_.set_plain(detail() < 2);
-    target_renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], 0, shown.y,
-                          shown.z, orientation, shown.animation);
+    auto model = present::object_of(catalog, object);
+    model.y = shown.y, model.z = shown.z;
+    model.orientation = orientation;
+    model.animation = shown.animation;
+    model.lit = shown.lit;
+    model.plain = detail() < 2;
+    target_painter_->begin(target_view_, {picture_.data(), screen_w});
+    target_painter_->draw(model);
+    target_painter_->end();
 }
 
 void combat_screen::draw_target_hull(render::renderer& r) {
@@ -1240,8 +1251,8 @@ void combat_screen::settle_view() {
 
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
     const auto& t = *assets_.player.trig;
-    renderer_.set_view(view_of(t, look), 0x80, false);
-    renderer_.set_plain(detail() < 2);
+    scene_view_.camera = view_of(t, look);
+    const bool plain = detail() < 2;
 
     // (A screen drawn before its frame has been settled is shown from a copy of the world, without a ray.)
     view_of_frame unsettled;
@@ -1253,19 +1264,27 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
+    painter_->begin(scene_view_, {picture_.data(), screen_w});
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
         const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
         if (item.how == seen_object::as::explosion)
             shrink_explosion(item);
-        const auto orientation = space3d::object_orientation(t, item.heading, item.pitch, item.roll);
-        renderer_.set_lit(item.lit);
+        const auto orientation =
+            space3d::object_orientation(t, item.heading, item.pitch, item.roll);
         if (item.how == seen_object::as::shield) {
             if (!assets_.shield_box || !assets_.boxes)
                 continue;
-            for (const auto& box : assets_.boxes->boxes_for(o.model, assets_.species ? assets_.species->number() : 0))
-                renderer_.draw({picture_.data(), screen_w}, box_shape(assets_.shield_box->objects[0], box), item.x,
-                               item.z, w16(-item.y), orientation, {});
+            for (const auto& box : assets_.boxes->boxes_for(
+                     o.model, assets_.species ? assets_.species->number() : 0)) {
+                const auto shape = box_shape(assets_.shield_box->objects[0], box);
+                auto model = present::object_of(*assets_.shield_box, 0);
+                model.original = &shape;
+                model.x = item.x, model.y = item.z, model.z = w16(-item.y);
+                model.orientation = orientation;
+                model.lit = item.lit, model.plain = plain;
+                painter_->draw(model);
+            }
             continue;
         }
         const formats::model_catalog& catalog =
@@ -1277,10 +1296,14 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
         if (item.parts_shown)
             for (int bit = 0; bit < 8; ++bit)
                 animation[static_cast<std::size_t>(1 + bit)] = (item.light >> bit) & 1;
-        renderer_.draw({picture_.data(), screen_w}, catalog.objects[object], item.x, item.z, w16(-item.y),
-                       orientation, animation);
+        auto model = present::object_of(catalog, object);
+        model.x = item.x, model.y = item.z, model.z = w16(-item.y);
+        model.orientation = orientation;
+        model.animation = animation;
+        model.lit = item.lit, model.plain = plain;
+        painter_->draw(model);
     }
-    renderer_.set_lit(false);
+    painter_->end();
     // The beams go over everything in view, and a ray on what is flown over them.
     auto* corner = picture_.data() + window.top * screen_w + window.left;
     const int max_x = window.right - window.left, max_y = window.bottom - window.top;
@@ -1491,11 +1514,9 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
                     static_cast<std::uint8_t>(s.colour);
         }
         const space3d::view_window whole{0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2};
-        renderer_.set_window(whole);
+        const auto cockpit_window = std::exchange(scene_view_.window, whole);
         draw_objects(world_.viewpoint, missile_attitude_, whole);
-        renderer_.set_window({window_x, window_y, window_x + window_w - 1, window_y + window_h - 1,
-                              (window_x + window_x + window_w - 1) / 2,
-                              (window_y + window_y + window_h - 1) / 2});
+        scene_view_.window = cockpit_window;
     }
     if (!turret)
         draw_missile_gauges();

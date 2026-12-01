@@ -356,8 +356,11 @@ void campaign::load_ship_assets(const content::game_content& content) {
         sine && !sine->empty() && (*sine)[0].size() >= flight::flight_math::table_bytes)
         flight_math_ = std::make_shared<const flight::flight_math>((*sine)[0]);
     if (const auto* box = blob("fight.shield_box"); box && !box->empty())
-        if (auto catalog = formats::parse_model_catalog((*box)[0]); catalog && !catalog->objects.empty())
+        if (auto catalog = formats::parse_model_catalog((*box)[0]);
+            catalog && !catalog->objects.empty()) {
+            catalog->name = "fight.shield_box";
             shield_box_ = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        }
     if (const auto* boxes = blob("combat.hit_boxes"); boxes && !boxes->empty()) {
         const auto at = content.blob_offsets.find("combat.hit_boxes");
         const std::uint16_t base = at == content.blob_offsets.end() ? std::uint16_t{0} : at->second;
@@ -736,6 +739,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
         if (!pic || !pic->palette)
             return;
         screens::ship_view_screen::assets a;
+        catalog->name = "us3d.zdt";
         a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
         a.trig = std::make_shared<const space3d::trig>(core::byte_view(table_bytes.data(), 0x3C00),
                                                        octant_table);

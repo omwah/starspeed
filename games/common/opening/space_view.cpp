@@ -163,14 +163,16 @@ content::palette space_view::movie_palette(const content::palette& logo) {
     return p;
 }
 
-space_view::space_view(const space3d::trig& trig) : trig_(&trig), renderer_(trig) {
-    // A model's colour numbers are palette numbers as they are.
-    std::array<std::uint8_t, 256> identity{};
-    for (int i = 0; i < 256; ++i)
-        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    renderer_.set_colours(identity);
-    renderer_.set_window({0, 0, space_scene::screen_width - 1, space_scene::screen_height - 1,
-                          space_scene::centre_x, space_scene::centre_y});
+space_view::space_view(const space3d::trig& trig, present::presentation* from)
+    : trig_(&trig), painter_(present::make_painter(from, trig)) {
+    view3d_.colours =
+        &present::own_colours; // (a model's colour numbers are palette numbers as they are)
+    view3d_.window = {0,
+                      0,
+                      space_scene::screen_width - 1,
+                      space_scene::screen_height - 1,
+                      space_scene::centre_x,
+                      space_scene::centre_y};
 }
 
 void space_view::blit(std::span<std::uint8_t> pixels, const sprite& image, int x, int y,
@@ -235,7 +237,8 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
     for (const auto& l : behind)
         blit(pixels, *l.image, l.x, l.y, l.clear_zero);
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
-    renderer_.set_view(space3d::rotation_zyx(*trig_, 0, 0, 0), 0x80, false);
+    view3d_.camera = space3d::rotation_zyx(*trig_, 0, 0, 0);
+    painter_->begin(view3d_, {pixels.data(), width});
     for (const int i : draw_order) {
         const auto& o = scene.objects.objects[static_cast<std::size_t>(i)];
         if (o.state() == 0 || o.damage_taken != 0)
@@ -245,9 +248,13 @@ void space_view::draw(const space_scene& scene, const formats::model_catalog& mo
             continue;
         const auto animation = scene.animation();
         const auto orientation = space3d::object_orientation(*trig_, neg(o.heading), o.pitch, o.roll);
-        renderer_.draw({pixels.data(), width}, models.objects[object], o.x, o.z,
-                       static_cast<std::int16_t>(-o.y), orientation, animation);
+        auto model = present::object_of(models, object);
+        model.x = o.x, model.y = o.z, model.z = static_cast<std::int16_t>(-o.y);
+        model.orientation = orientation;
+        model.animation = animation;
+        painter_->draw(model);
     }
+    painter_->end();
 }
 
 } // namespace starspeed::games::opening

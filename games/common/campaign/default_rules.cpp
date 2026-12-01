@@ -13,6 +13,7 @@
 #include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/port_pages.h"
 #include "games/common/hooks/traits.h"
+#include "games/common/present/presentation.h"
 #include "games/common/world/components.h"
 
 #include <algorithm>
@@ -274,6 +275,7 @@ void add_story_events(hooks::species_handlers& handlers) {
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers) {
+    context.provide<present::presentation>(present::make_original_presentation());
     context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
     context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
     context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());

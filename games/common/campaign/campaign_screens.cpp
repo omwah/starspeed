@@ -113,6 +113,7 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
     auto palette = fleet_palette(fleet_stem(species, level));
     if (!catalog || !palette)
         return std::nullopt;
+    catalog->name = models_stem(species, level) + ".zdt";
     return screens::ship_view_screen::fleet{std::make_shared<const formats::model_catalog>(std::move(*catalog)),
                                             *palette};
 }
@@ -134,6 +135,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     screens::combat_screen::assets a;
     a.stars = std::exchange(carried_stars_, nullptr);
     a.player = *ship_assets_;
+    a.player.presentation = &presentation_service();
     a.ship_hum = data().cues.ship_hum, a.craft_hum = data().cues.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
@@ -444,8 +446,10 @@ void campaign::take_system(entt::entity system, int species) {
 std::unique_ptr<ui::screen> campaign::make_flight() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
+    auto view = *ship_assets_;
+    view.presentation = &presentation_service();
     return std::make_unique<screens::flight_screen>(
-        screens::flight_screen::assets{*ship_assets_,
+        screens::flight_screen::assets{std::move(view),
                                        flight_math_,
                                        // The player's people's ships (0, 1, 2) as the original's
                                        // ship gallery lists them (the other entries are shots,
@@ -464,6 +468,7 @@ bool campaign::ship_parade(screens::ship_view_screen::parade& p) {
     if (!ship_assets_ || !flight_math_ || viewer_species_.empty())
         return false;
     p.trig = ship_assets_->trig;
+    p.presentation = &presentation_service();
     p.math = flight_math_;
     p.star_tables = star_tables_;
     p.species_list = viewer_species_;
@@ -808,8 +813,10 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     if (!catalog || !logo || !logo->pal)
         return nullptr;
     screens::opening_screen::assets a;
+    catalog->name = "title3d1.zdt";
     a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
     a.trig = ship_assets_->trig;
+    a.presentation = &presentation_service();
     a.math = flight_math_;
     a.star_tables = star_tables_;
     a.palette = *logo->pal;
@@ -922,8 +929,10 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     if (!catalog)
         return nullptr;
     screens::opening_screen::assets a;
+    catalog->name = "title3d1.zdt";
     a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
     a.trig = ship_assets_->trig;
+    a.presentation = &presentation_service();
     a.later_rounding = data().rules.fight.later_rounding;
     a.math = flight_math_;
     a.star_tables = star_tables_;

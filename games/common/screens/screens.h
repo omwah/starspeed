@@ -4,8 +4,6 @@
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
-#include "games/common/screens/fight_view.h"
-#include "games/common/screens/instruments.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_systems.h"
@@ -17,8 +15,10 @@
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/radar.h"
 #include "games/common/flight/starfield.h"
+#include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
-#include "games/common/space3d/object_renderer.h"
+#include "games/common/screens/fight_view.h"
+#include "games/common/screens/instruments.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -330,6 +330,8 @@ public:
         content::palette palette; ///< the whole 256-colour palette the ships are drawn with
         std::array<std::uint8_t, 256> colours{}; ///< a model's colour number -> palette index
         std::string title;
+        present::presentation* presentation =
+            nullptr; ///< what draws the ships (not owned; null: the original)
     };
     struct shot {
         int model = 0, distance = 0;
@@ -347,6 +349,8 @@ public:
         std::map<int, int> model_lights; ///< ... for these models
     };
     struct parade {
+        present::presentation* presentation =
+            nullptr; ///< what draws the ships (not owned; null: the original)
         std::shared_ptr<const space3d::trig> trig;
         std::shared_ptr<const flight::flight_math> math;
         flight::starfield::tables star_tables;
@@ -393,7 +397,8 @@ private:
     bool begun_ = false, new_colours_ = false, first_of_species_ = true;
     flight::starfield stars_;
     ship_palette palette_;
-    space3d::object_renderer renderer_;
+    present::view3d view3d_;
+    std::unique_ptr<present::model_painter> painter_;
     std::vector<std::uint8_t> picture_;
 };
 
@@ -431,7 +436,8 @@ private:
     std::vector<body> bodies_;
     int frame_clock_ = 0;
     ship_palette palette_;
-    space3d::object_renderer renderer_;
+    present::view3d view3d_;
+    std::unique_ptr<present::model_painter> painter_;
     std::vector<std::uint8_t> picture_;
 };
 
@@ -850,8 +856,10 @@ private:
     void launch(int type);
     content::palette palette_colours_;
     ship_palette palette_;
-    space3d::object_renderer renderer_;
-    space3d::object_renderer target_renderer_; ///< draws the chosen target in the display
+    present::view3d scene_view_; ///< how the scene is looked at
+    std::unique_ptr<present::model_painter> painter_;
+    present::view3d target_view_; ///< how the chosen target is looked at in the display
+    std::unique_ptr<present::model_painter> target_painter_;
     std::vector<std::uint8_t> picture_;
     std::vector<flight::turn_rates> pending_;
 };

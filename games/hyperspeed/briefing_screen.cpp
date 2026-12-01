@@ -460,28 +460,31 @@ void briefing_screen::draw_ship_windows(const ship_set& set, int model) {
     const auto& t = *assets_.trig;
     const auto& object = set.models->objects[static_cast<std::size_t>(model)];
     const auto d = static_cast<std::int16_t>(set.distances[static_cast<std::size_t>(model)]);
-    std::array<std::uint8_t, 256> identity;
-    for (int i = 0; i < 256; ++i)
-        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    space3d::object_renderer r(t);
-    r.set_colours(identity);
-    r.set_shading(true);
-    r.set_later_rounding(true);
-    const space3d::frame_surface target{shown_.pixels.data(), 320};
-    const auto look = [&](const window& w, std::uint16_t tilt) {
-        r.set_window(view_of(w));
-        r.set_view(space3d::rotation_zyx(t, 0, negated(tilt), 0), 0x80, false);
+    const auto painter = present::make_painter(assets_.presentation, t);
+    present::view3d view;
+    view.colours = &present::own_colours;
+    view.later_rounding = true;
+    const auto look = [&](const window& w, std::uint16_t tilt, std::int16_t y, std::int16_t z,
+                          const space3d::mat3& orientation) {
+        view.window = view_of(w);
+        view.camera = space3d::rotation_zyx(t, 0, negated(tilt), 0);
+        auto shape = present::object_of(*set.models, static_cast<std::size_t>(model));
+        shape.y = y, shape.z = z;
+        shape.orientation = orientation;
+        painter->begin(view, {shown_.pixels.data(), 320});
+        painter->draw(shape);
+        painter->end();
     };
     // From the front, from the side and from the back, and then a turning view from above.
-    look(ship_windows[0], 0xC000);
-    r.draw(target, object, 0, static_cast<std::int16_t>(-d), 0, space3d::object_orientation(t, 0, 0, 0), {});
-    look(ship_windows[1], 0);
-    r.draw(target, object, 0, 0, static_cast<std::int16_t>(-d), space3d::object_orientation(t, 0x8000, 0, 0), {});
-    look(ship_windows[2], 0);
-    r.draw(target, object, 0, 0, static_cast<std::int16_t>(-d), space3d::object_orientation(t, 0x4000, 0, 0), {});
-    look(ship_windows[3], 0xF000);
-    r.draw(target, object, 0, static_cast<std::int16_t>(-t.scaled_sin(d, 0x1000)),
-           static_cast<std::int16_t>(-t.scaled_cos(d, 0x1000)), space3d::object_orientation(t, angle_, 0, 0), {});
+    look(ship_windows[0], 0xC000, static_cast<std::int16_t>(-d), 0,
+         space3d::object_orientation(t, 0, 0, 0));
+    look(ship_windows[1], 0, 0, static_cast<std::int16_t>(-d),
+         space3d::object_orientation(t, 0x8000, 0, 0));
+    look(ship_windows[2], 0, 0, static_cast<std::int16_t>(-d),
+         space3d::object_orientation(t, 0x4000, 0, 0));
+    look(ship_windows[3], 0xF000, static_cast<std::int16_t>(-t.scaled_sin(d, 0x1000)),
+         static_cast<std::int16_t>(-t.scaled_cos(d, 0x1000)),
+         space3d::object_orientation(t, angle_, 0, 0));
 }
 
 void briefing_screen::draw_big_view() {
@@ -489,19 +492,19 @@ void briefing_screen::draw_big_view() {
     if (!set.models || set.models->objects.size() < 4)
         return;
     const auto& t = *assets_.trig;
-    std::array<std::uint8_t, 256> identity;
-    for (int i = 0; i < 256; ++i)
-        identity[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
-    space3d::object_renderer r(t);
-    r.set_colours(identity);
-    r.set_shading(true);
-    r.set_later_rounding(true);
-    r.set_window(view_of(big_window));
-    r.set_view(space3d::rotation_zyx(t, 0, negated(0xEC00), 0), 0x80, false);
-    r.draw({shown_.pixels.data(), 320}, set.models->objects[3], 0,
-           static_cast<std::int16_t>(-t.scaled_sin(big_view_distance, 0x1400)),
-           static_cast<std::int16_t>(-t.scaled_cos(big_view_distance, 0x1400)),
-           space3d::object_orientation(t, angle_, 0, 0), {});
+    const auto painter = present::make_painter(assets_.presentation, t);
+    present::view3d view;
+    view.colours = &present::own_colours;
+    view.later_rounding = true;
+    view.window = view_of(big_window);
+    view.camera = space3d::rotation_zyx(t, 0, negated(0xEC00), 0);
+    auto shape = present::object_of(*set.models, 3);
+    shape.y = static_cast<std::int16_t>(-t.scaled_sin(big_view_distance, 0x1400));
+    shape.z = static_cast<std::int16_t>(-t.scaled_cos(big_view_distance, 0x1400));
+    shape.orientation = space3d::object_orientation(t, angle_, 0, 0);
+    painter->begin(view, {shown_.pixels.data(), 320});
+    painter->draw(shape);
+    painter->end();
 }
 
 void briefing_screen::draw(ui::screen_context& ctx) {

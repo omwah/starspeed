@@ -23,10 +23,9 @@ constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
 } // namespace
 
 opening_screen::opening_screen(assets a, core::shared_rng chance, bool arrival)
-    : assets_(std::move(a)),
-      rng_(std::move(chance)),
+    : assets_(std::move(a)), rng_(std::move(chance)),
       scene_({assets_.math.get(), &assets_.star_tables, &rng_, 15, ticks_per_frame}),
-      view_(*assets_.trig),
+      view_(*assets_.trig, assets_.presentation),
       palette_(opening::space_view::movie_palette(assets_.palette)),
       picture_(static_cast<std::size_t>(opening::space_scene::screen_width *
                                         opening::space_scene::screen_height)),
