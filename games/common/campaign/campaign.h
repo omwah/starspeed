@@ -458,7 +458,7 @@ private:
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home world).
     std::unique_ptr<ui::screen> make_conversation(int species, int kind = 1);
     std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
-    void load_ship_assets(const content::game_content& content);
+    void load_ship_assets();
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
@@ -525,15 +525,15 @@ private:
     std::shared_ptr<int> detail_ = std::make_shared<int>(3); ///< the graphics detail chosen in a cockpit
     std::string detail_text_;
     std::string frame_rate_text_;
-    void load_trade_page(const content::game_content& content);
-    void load_engine_room(const content::game_content& content);
+    void load_trade_page();
+    void load_engine_room();
     /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.
     std::unique_ptr<ui::screen> make_engine_room(combat::ship_systems& ship, std::function<void()> on_leave);
     /// The components in the hold and the engine room's spares of those items are one thing (in the original,
     /// the same words): whichever of the two has just changed is copied to the other.
     void hold_into_spares();
     void spares_into_hold();
-    void load_talk_tables(const content::game_content& content);
+    void load_talk_tables();
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const formats::model_catalog> shield_box_;

@@ -384,14 +384,203 @@ ship_tables read_ship_tables(const blocks& from, const content::game_content& pr
     return t;
 }
 
+trade_content read_trade(const blocks& from, const content::game_content& program,
+                         std::vector<trade::price_row> prices) {
+    trade_content t;
+    t.prices = std::move(prices);
+    if (const auto* grid = from.first("trade.start_grid")) {
+        const auto& bytes = *grid;
+        const auto found = program.tables.find("trade.item_slot");
+        const content::data_table none;
+        const auto& slots = found == program.tables.end() ? none : found->second;
+        for (std::size_t item = 0;
+             item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size();
+             ++item) {
+            const auto group = static_cast<std::size_t>(slots.integer(item, "group")),
+                       slot = static_cast<std::size_t>(slots.integer(item, "slot"));
+            t.spare_cells[item] = group * 11 + slot;
+            const std::size_t at = group * 22 + slot * 2;
+            if (at + 1 < bytes.size())
+                t.starting_goods.components[item] = bytes[at] | bytes[at + 1] << 8;
+        }
+    }
+    for (const std::string name : {"special.athdal", "special.dacian", "special.collector",
+                                   "reshuffle.items", "reshuffle.prices"})
+        if (const auto* table = from.first(("trade." + name).c_str()))
+            t.talk_tables[name].assign(table->begin(), table->end());
+    if (!from.first("trade.ui.sprites") || !from.first("trade.ui.buttons") ||
+        !from.first("trade.ui.left_slots"))
+        return t;
+    auto blob = [&](const char* id) { return from.first(id); };
+    auto words = [&](const char* id) {
+        std::vector<int> out;
+        if (const auto* b = blob(id))
+            for (std::size_t i = 0; i + 1 < b->size(); i += 2)
+                out.push_back(static_cast<std::int16_t>((*b)[i] | (*b)[i + 1] << 8));
+        return out;
+    };
+    auto text = [&](const char* id) {
+        std::string out;
+        if (const auto* b = blob(id))
+            for (const auto c : *b) {
+                if (c == 0)
+                    break;
+                out.push_back(static_cast<char>(c));
+            }
+        return out;
+    };
+    auto cuts = [&](const char* id) {
+        std::vector<screens::trade_page::cut> out;
+        const auto w = words(id);
+        for (std::size_t i = 0; i + 3 < w.size(); i += 4)
+            out.push_back({w[i], w[i + 1], w[i + 2], w[i + 3]});
+        return out;
+    };
+    auto places = [&](const char* id) {
+        std::vector<screens::trade_page::place> out;
+        const auto w = words(id);
+        for (std::size_t i = 0; i + 1 < w.size(); i += 2)
+            out.push_back({w[i], w[i + 1]});
+        return out;
+    };
+    auto& page = t.page.emplace();
+    page.sheet = text("trade.ui.sheet");
+    page.backdrop = text("trade.ui.backdrop");
+    auto& a = page.page;
+    a.item_cuts = cuts("trade.ui.sprites");
+    if (const auto* b = blob("trade.ui.item_picture"))
+        for (const auto c : *b)
+            a.item_picture.push_back(c);
+    const auto buttons = words("trade.ui.buttons");
+    for (std::size_t i = 0; i + 4 < buttons.size(); i += 5)
+        a.buttons.push_back(
+            {{buttons[i], buttons[i + 1], buttons[i + 2], buttons[i + 3]}, buttons[i + 4]});
+    if (const auto* b = blob("trade.ui.button_moves"))
+        for (const auto c : *b)
+            a.button_moves.push_back(static_cast<std::uint8_t>(c));
+    const auto hits = words("trade.ui.resource_hits");
+    for (std::size_t i = 0; i + 4 < hits.size(); i += 5)
+        a.resource_hits.push_back({{hits[i], hits[i + 1], hits[i + 2], hits[i + 3]}, hits[i + 4]});
+    a.left_slots = cuts("trade.ui.left_slots");
+    a.right_slots = cuts("trade.ui.right_slots");
+    a.offer_slots = places("trade.ui.offer_slots");
+    a.request_slots = places("trade.ui.request_slots");
+    a.left_resource_slots = places("trade.ui.left_resource_slots");
+    a.right_resource_slots = places("trade.ui.right_resource_slots");
+    a.offer_resource_slots = places("trade.ui.offer_resource_slots");
+    a.request_resource_slots = places("trade.ui.request_resource_slots");
+    a.marker_places = words("trade.ui.marker_places");
+    for (int i = 0; i < 12; ++i)
+        if (const auto* label = program.strings.find("trade.ui.label." + std::to_string(i)))
+            a.labels.push_back(*label);
+    for (int i = 0; i < 4; ++i)
+        if (const auto* label =
+                program.strings.find("trade.ui.resource_label." + std::to_string(i)))
+            a.resource_labels.push_back(*label);
+    for (int i = 0; i < 4; ++i)
+        if (const auto* label = program.strings.find("trade.ui.value_label." + std::to_string(i)))
+            a.value_labels.push_back(*label);
+    a.value_resource_slots = places("trade.ui.value_resource_slots");
+    a.value_trade_words = text("trade.ui.value_trade_words");
+    a.value_other = text("trade.ui.value_other");
+    a.value_resource_words = text("trade.ui.value_resource_words");
+    a.value_valued = text("trade.ui.value_valued");
+    a.value_offered = text("trade.ui.value_offered");
+    a.title = text("trade.ui.title");
+    a.resource_title = text("trade.ui.resource_title");
+    a.count_format = text("trade.ui.count_format");
+    a.price_format = text("trade.ui.price_format");
+    a.resource_count_format = text("trade.ui.resource_count_format");
+    for (int i = 0; i < 23; ++i)
+        if (const auto* name = program.strings.find("item.name." + std::to_string(i)))
+            a.item_names.push_back(*name);
+    return t;
+}
+
+std::optional<engine_room_content> read_engine_room(const blocks& from,
+                                                    const content::game_content& program) {
+    auto blob = [&](const char* id) { return from.first(id); };
+    for (const auto* id : {"engine.ui.rects_a", "engine.ui.rects_b", "engine.ui.frames",
+                           "engine.ui.cells", "engine.ui.places"})
+        if (!blob(id))
+            return std::nullopt;
+    engine_room_content made;
+    made.backdrop = from.text("engine.ui.backdrop");
+    made.sheet_a = from.text("engine.ui.sheet_a");
+    made.sheet_b = from.text("engine.ui.sheet_b");
+    auto& a = made.room;
+    const auto cuts = [&](const char* id) {
+        std::vector<screens::engine_room::cut> out;
+        const auto& b = *blob(id);
+        for (std::size_t i = 0; i + 7 < b.size(); i += 8) {
+            const auto w = [&](std::size_t k) {
+                return static_cast<std::int16_t>(b[i + k] | b[i + k + 1] << 8);
+            };
+            out.push_back({w(0), w(2), w(4), w(6)});
+        }
+        return out;
+    };
+    a.rects_a = cuts("engine.ui.rects_a");
+    a.rects_b = cuts("engine.ui.rects_b");
+    a.frames.assign(blob("engine.ui.frames")->begin(), blob("engine.ui.frames")->end());
+    a.cells.assign(blob("engine.ui.cells")->begin(), blob("engine.ui.cells")->end());
+    a.places.assign(blob("engine.ui.places")->begin(), blob("engine.ui.places")->end());
+    const std::array<const char*, 5> hit_ids{"engine.ui.hits_0", "engine.ui.hits_1",
+                                             "engine.ui.hits_2", "engine.ui.hits_3",
+                                             "engine.ui.hits_4"};
+    for (std::size_t g = 0; g < hit_ids.size(); ++g) {
+        const auto* b = blob(hit_ids[g]);
+        if (!b)
+            return std::nullopt;
+        for (std::size_t i = 0; i + 15 < b->size(); i += 16) {
+            const auto w = [&](std::size_t k) {
+                return static_cast<std::int16_t>((*b)[i + k] | (*b)[i + k + 1] << 8);
+            };
+            a.picks[g].push_back({{w(0), w(2), w(4), w(6)}, (*b)[i + 14]});
+        }
+    }
+    if (const auto* z = blob("engine.ui.zones"))
+        for (std::size_t i = 0; i + 9 < z->size(); i += 10) {
+            const auto w = [&](std::size_t k) {
+                return static_cast<std::int16_t>((*z)[i + k] | (*z)[i + k + 1] << 8);
+            };
+            a.zones.push_back({w(0), w(2), w(4), w(6)});
+        }
+    for (int i = 0; i < 7; ++i)
+        if (const auto* t = program.strings.find("engine.ui.zone_text." + std::to_string(i)))
+            a.zone_text.push_back(*t);
+    if (const auto* w = blob("engine.ui.words")) {
+        std::string word;
+        for (const auto c : *w) {
+            if (c == 0)
+                a.words.push_back(std::move(word)), word.clear();
+            else
+                word.push_back(static_cast<char>(c));
+        }
+    }
+    return made;
+}
+
+translator_content read_translator(const blocks& from) {
+    const auto kept = [&](const char* id) {
+        const auto* bytes = from.first(id);
+        return bytes ? *bytes : core::byte_vector{};
+    };
+    return {kept("talk.regions"), kept("talk.places"), kept("talk.classes"),
+            kept("talk.navigation")};
+}
+
 class original_content final : public content_source {
 public:
-    explicit original_content(const content::game_content& program)
+    original_content(const content::game_content& program, std::vector<trade::price_row> prices)
         : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
           names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))),
           opening_(read_opening(blocks(program), program)),
           ending_(read_ending(blocks(program), program)),
-          ships_(read_ship_tables(blocks(program), program)) {}
+          ships_(read_ship_tables(blocks(program), program)),
+          trade_(read_trade(blocks(program), program, std::move(prices))),
+          engine_room_(read_engine_room(blocks(program), program)),
+          translator_(read_translator(blocks(program))) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
     const world_names& names() const override { return names_; }
@@ -399,6 +588,9 @@ public:
     const opening_content& opening() const override { return opening_; }
     const ending_content& ending() const override { return ending_; }
     const ship_tables& ships() const override { return ships_; }
+    const trade_content& trading() const override { return trade_; }
+    const std::optional<engine_room_content>& engine_room() const override { return engine_room_; }
+    const translator_content& translator() const override { return translator_; }
 
 private:
     cockpit_content cockpit_;
@@ -408,12 +600,24 @@ private:
     opening_content opening_;
     ending_content ending_;
     ship_tables ships_;
+    trade_content trade_;
+    std::optional<engine_room_content> engine_room_;
+    translator_content translator_;
 };
 
 } // namespace
 
-std::unique_ptr<content_source> make_original_content(const content::game_content& program) {
-    return std::make_unique<original_content>(program);
+core::result<std::unique_ptr<content_source>>
+make_original_content(const content::game_content& program) {
+    std::vector<trade::price_row> prices;
+    if (const auto rows = program.blobs.find("trade.price"); rows != program.blobs.end())
+        for (const auto& row : rows->second) {
+            auto parsed = trade::price_row::from_bytes(row);
+            if (!parsed)
+                return std::unexpected(parsed.error());
+            prices.push_back(*parsed);
+        }
+    return std::make_unique<original_content>(program, std::move(prices));
 }
 
 } // namespace starspeed::games::supply

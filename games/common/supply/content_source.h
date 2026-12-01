@@ -6,9 +6,13 @@
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
 #include "games/common/supply/opening_content.h"
+#include "games/common/supply/room_content.h"
 #include "games/common/supply/screen_words.h"
 #include "games/common/supply/ship_tables.h"
+#include "games/common/supply/trade_content.h"
 #include "games/common/supply/world_names.h"
+
+#include <optional>
 
 namespace starspeed::games::supply {
 
@@ -22,6 +26,9 @@ public:
     virtual const opening_content& opening() const = 0;
     virtual const ending_content& ending() const = 0;
     virtual const ship_tables& ships() const = 0;
+    virtual const trade_content& trading() const = 0;
+    virtual const std::optional<engine_room_content>& engine_room() const = 0;
+    virtual const translator_content& translator() const = 0;
 };
 
 } // namespace starspeed::games::supply

@@ -53,8 +53,12 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     }
     const content::game_content* const content = campaign ? &campaign->program_content() : &*own;
     std::unique_ptr<const supply::content_source> own_source;
-    if (!campaign)
-        own_source = supply::make_original_content(*content);
+    if (!campaign) {
+        auto made = supply::make_original_content(*content);
+        if (!made)
+            return std::unexpected(made.error());
+        own_source = std::move(*made);
+    }
     const auto& source = campaign ? campaign->content_of_game() : *own_source;
     const auto& opening = source.opening();
     g->logos_ = opening.pictures;

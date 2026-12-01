@@ -41,34 +41,16 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->program_content_ = std::make_shared<const content::game_content>(std::move(*read));
     const content::game_content* const content = g->program_content_.get();
     g->strings_ = content->strings;
-    g->content_ = supply::make_original_content(*content);
+    auto made = supply::make_original_content(*content);
+    if (!made)
+        return std::unexpected(made.error());
+    g->content_ = std::move(*made);
 
-    // Trade: each species' price row, and the ship's starting cargo from the program's initial grid.
-    if (auto it = content->blobs.find("trade.price"); it != content->blobs.end()) {
-        for (const auto& row : it->second) {
-            auto parsed = trade::price_row::from_bytes(row);
-            if (!parsed)
-                return std::unexpected(parsed.error());
-            g->prices_.push_back(*parsed);
-        }
-    }
-    if (auto grid = content->blobs.find("trade.start_grid");
-        grid != content->blobs.end() && !grid->second.empty()) {
-        const auto& bytes = grid->second[0];
-        const auto found = content->tables.find("trade.item_slot");
-        const content::data_table none;
-        const auto& slots = found == content->tables.end() ? none : found->second;
-        for (std::size_t item = 0;
-             item < static_cast<std::size_t>(trade::component_count) && item < slots.rows.size();
-             ++item) {
-            const auto group = static_cast<std::size_t>(slots.integer(item, "group")),
-                       slot = static_cast<std::size_t>(slots.integer(item, "slot"));
-            g->spare_cell_[item] = group * 11 + slot;
-            const std::size_t at = group * 22 + slot * 2;
-            if (at + 1 < bytes.size())
-                g->starting_goods_.components[item] = bytes[at] | bytes[at + 1] << 8;
-        }
-    }
+    // Trade: each species' price row, and the ship's starting cargo.
+    const auto& trading = g->content_->trading();
+    g->prices_ = trading.prices;
+    g->starting_goods_ = trading.starting_goods;
+    g->spare_cell_ = trading.spare_cells;
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = read_file(files, "space.fnt");
@@ -122,10 +104,10 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
             return std::unexpected(changed.error());
         g->ship_stats_ = std::move(*changed);
     }
-    g->load_ship_assets(*content);
-    g->load_trade_page(*content);
-    g->load_engine_room(*content);
-    g->load_talk_tables(*content);
+    g->load_ship_assets();
+    g->load_trade_page();
+    g->load_engine_room();
+    g->load_talk_tables();
     g->serializers_ = world_serializers();
     trade::add_cargo_serializer(g->serializers_);
     survey::add_mining_serializer(g->serializers_);
@@ -133,33 +115,10 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
 }
 
 /// The original's trading page: its picture and sheet, the places it puts things at and its words.
-void campaign::load_trade_page(const content::game_content& content) {
-    auto blob = [&](const char* id) -> const core::byte_vector* {
-        const auto it = content.blobs.find(id);
-        return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
-    };
-    auto words = [&](const char* id) {
-        std::vector<int> out;
-        if (const auto* b = blob(id))
-            for (std::size_t i = 0; i + 1 < b->size(); i += 2)
-                out.push_back(static_cast<std::int16_t>((*b)[i] | (*b)[i + 1] << 8));
-        return out;
-    };
-    auto text = [&](const char* id) {
-        std::string out;
-        if (const auto* b = blob(id))
-            for (const auto c : *b) {
-                if (c == 0)
-                    break;
-                out.push_back(static_cast<char>(c));
-            }
-        return out;
-    };
-    screens::trade_page::assets a;
-    for (const auto* id : {"trade.ui.sprites", "trade.ui.buttons", "trade.ui.left_slots"})
-        if (!blob(id))
-            return;
-    const auto sheet_name = text("trade.ui.sheet"), backdrop_name = text("trade.ui.backdrop");
+void campaign::load_trade_page() {
+    const auto& from = content_->trading().page;
+    if (!from)
+        return;
     auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
         if (name.empty())
             return nullptr;
@@ -169,6 +128,8 @@ void campaign::load_trade_page(const content::game_content& content) {
         auto image = formats::load_pic_image(*bytes);
         return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
     };
+    auto a = from->page;
+    const auto &sheet_name = from->sheet, &backdrop_name = from->backdrop;
     a.sheet = load_picture(sheet_name);
     a.backdrop = load_picture(backdrop_name);
     if (!a.sheet || !a.backdrop || !a.backdrop->pal) {
@@ -181,65 +142,6 @@ void campaign::load_trade_page(const content::game_content& content) {
         a.palette.colors[static_cast<std::size_t>(i)] = a.backdrop->pal->colors[static_cast<std::size_t>(i)];
     a.label_font = message_font_;
     a.button_font = font_;
-    auto cuts = [&](const char* id) {
-        std::vector<screens::trade_page::cut> out;
-        const auto w = words(id);
-        for (std::size_t i = 0; i + 3 < w.size(); i += 4)
-            out.push_back({w[i], w[i + 1], w[i + 2], w[i + 3]});
-        return out;
-    };
-    auto places = [&](const char* id) {
-        std::vector<screens::trade_page::place> out;
-        const auto w = words(id);
-        for (std::size_t i = 0; i + 1 < w.size(); i += 2)
-            out.push_back({w[i], w[i + 1]});
-        return out;
-    };
-    a.item_cuts = cuts("trade.ui.sprites");
-    if (const auto* b = blob("trade.ui.item_picture"))
-        for (const auto c : *b)
-            a.item_picture.push_back(c);
-    const auto buttons = words("trade.ui.buttons");
-    for (std::size_t i = 0; i + 4 < buttons.size(); i += 5)
-        a.buttons.push_back({{buttons[i], buttons[i + 1], buttons[i + 2], buttons[i + 3]}, buttons[i + 4]});
-    if (const auto* b = blob("trade.ui.button_moves"))
-        for (const auto c : *b)
-            a.button_moves.push_back(static_cast<std::uint8_t>(c));
-    const auto hits = words("trade.ui.resource_hits");
-    for (std::size_t i = 0; i + 4 < hits.size(); i += 5)
-        a.resource_hits.push_back({{hits[i], hits[i + 1], hits[i + 2], hits[i + 3]}, hits[i + 4]});
-    a.left_slots = cuts("trade.ui.left_slots");
-    a.right_slots = cuts("trade.ui.right_slots");
-    a.offer_slots = places("trade.ui.offer_slots");
-    a.request_slots = places("trade.ui.request_slots");
-    a.left_resource_slots = places("trade.ui.left_resource_slots");
-    a.right_resource_slots = places("trade.ui.right_resource_slots");
-    a.offer_resource_slots = places("trade.ui.offer_resource_slots");
-    a.request_resource_slots = places("trade.ui.request_resource_slots");
-    a.marker_places = words("trade.ui.marker_places");
-    for (int i = 0; i < 12; ++i)
-        if (const auto* label = strings_.find("trade.ui.label." + std::to_string(i)))
-            a.labels.push_back(*label);
-    for (int i = 0; i < 4; ++i)
-        if (const auto* label = strings_.find("trade.ui.resource_label." + std::to_string(i)))
-            a.resource_labels.push_back(*label);
-    for (int i = 0; i < 4; ++i)
-        if (const auto* label = strings_.find("trade.ui.value_label." + std::to_string(i)))
-            a.value_labels.push_back(*label);
-    a.value_resource_slots = places("trade.ui.value_resource_slots");
-    a.value_trade_words = text("trade.ui.value_trade_words");
-    a.value_other = text("trade.ui.value_other");
-    a.value_resource_words = text("trade.ui.value_resource_words");
-    a.value_valued = text("trade.ui.value_valued");
-    a.value_offered = text("trade.ui.value_offered");
-    a.title = text("trade.ui.title");
-    a.resource_title = text("trade.ui.resource_title");
-    a.count_format = text("trade.ui.count_format");
-    a.price_format = text("trade.ui.price_format");
-    a.resource_count_format = text("trade.ui.resource_count_format");
-    for (int i = 0; i < 23; ++i)
-        if (const auto* name = strings_.find("item.name." + std::to_string(i)))
-            a.item_names.push_back(*name);
     if (a.labels.size() < 12 || a.marker_places.size() < 13 || a.value_labels.size() < 4) {
         if (std::getenv("STARSPEED_DEBUG"))
             std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(), a.marker_places.size());
@@ -249,36 +151,19 @@ void campaign::load_trade_page(const content::game_content& content) {
 }
 
 /// The tables of the translator display's panel (its places, the key moves between them).
-void campaign::load_talk_tables(const content::game_content& content) {
-    auto blob = [&](const char* id) {
-        const auto it = content.blobs.find(id);
-        return it == content.blobs.end() || it->second.empty() ? core::byte_vector{} : it->second[0];
-    };
-    talk_regions_ = blob("talk.regions");
-    talk_places_ = blob("talk.places");
-    talk_classes_ = blob("talk.classes");
-    talk_navigation_ = blob("talk.navigation");
+void campaign::load_talk_tables() {
+    const auto& from = content_->translator();
+    talk_regions_ = from.regions;
+    talk_places_ = from.places;
+    talk_classes_ = from.classes;
+    talk_navigation_ = from.navigation;
 }
 
 /// The original's engine room: its picture and sheets, where each piece is cut from, and the lists of frames.
-void campaign::load_engine_room(const content::game_content& content) {
-    auto blob = [&](const char* id) -> const core::byte_vector* {
-        const auto it = content.blobs.find(id);
-        return it == content.blobs.end() || it->second.empty() ? nullptr : &it->second[0];
-    };
-    auto text = [&](const char* id) {
-        std::string out;
-        if (const auto* b = blob(id))
-            for (const auto c : *b) {
-                if (c == 0)
-                    break;
-                out.push_back(static_cast<char>(c));
-            }
-        return out;
-    };
-    for (const auto* id : {"engine.ui.rects_a", "engine.ui.rects_b", "engine.ui.frames", "engine.ui.cells", "engine.ui.places"})
-        if (!blob(id))
-            return;
+void campaign::load_engine_room() {
+    const auto& from = content_->engine_room();
+    if (!from)
+        return;
     auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
         if (name.empty())
             return nullptr;
@@ -288,68 +173,23 @@ void campaign::load_engine_room(const content::game_content& content) {
         auto image = formats::load_pic_image(*bytes);
         return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
     };
-    screens::engine_room::assets a;
-    a.backdrop = load_picture(text("engine.ui.backdrop"));
-    a.sheet_a = load_picture(text("engine.ui.sheet_a"));
-    a.sheet_b = load_picture(text("engine.ui.sheet_b"));
+    auto a = from->room;
+    a.backdrop = load_picture(from->backdrop);
+    a.sheet_a = load_picture(from->sheet_a);
+    a.sheet_b = load_picture(from->sheet_b);
     if (!a.backdrop || !a.sheet_a || !a.sheet_b || !a.backdrop->pal)
         return;
     a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
     for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
-        a.palette.colors[static_cast<std::size_t>(i)] = a.backdrop->pal->colors[static_cast<std::size_t>(i)];
-    const auto cuts = [&](const char* id) {
-        std::vector<screens::engine_room::cut> out;
-        const auto& b = *blob(id);
-        for (std::size_t i = 0; i + 7 < b.size(); i += 8) {
-            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>(b[i + k] | b[i + k + 1] << 8); };
-            out.push_back({w(0), w(2), w(4), w(6)});
-        }
-        return out;
-    };
-    a.rects_a = cuts("engine.ui.rects_a");
-    a.rects_b = cuts("engine.ui.rects_b");
-    a.frames.assign(blob("engine.ui.frames")->begin(), blob("engine.ui.frames")->end());
-    a.cells.assign(blob("engine.ui.cells")->begin(), blob("engine.ui.cells")->end());
-    a.places.assign(blob("engine.ui.places")->begin(), blob("engine.ui.places")->end());
-    const std::array<const char*, 5> hit_ids{"engine.ui.hits_0", "engine.ui.hits_1", "engine.ui.hits_2", "engine.ui.hits_3",
-                                             "engine.ui.hits_4"};
-    for (std::size_t g = 0; g < hit_ids.size(); ++g) {
-        const auto* b = blob(hit_ids[g]);
-        if (!b)
-            return;
-        for (std::size_t i = 0; i + 15 < b->size(); i += 16) {
-            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>((*b)[i + k] | (*b)[i + k + 1] << 8); };
-            a.picks[g].push_back({{w(0), w(2), w(4), w(6)}, (*b)[i + 14]});
-        }
-    }
-    if (const auto* z = blob("engine.ui.zones"))
-        for (std::size_t i = 0; i + 9 < z->size(); i += 10) {
-            const auto w = [&](std::size_t k) { return static_cast<std::int16_t>((*z)[i + k] | (*z)[i + k + 1] << 8); };
-            a.zones.push_back({w(0), w(2), w(4), w(6)});
-        }
-    for (int i = 0; i < 7; ++i)
-        if (const auto* t = strings_.find("engine.ui.zone_text." + std::to_string(i)))
-            a.zone_text.push_back(*t);
-    if (const auto* w = blob("engine.ui.words")) {
-        std::string word;
-        for (const auto c : *w) {
-            if (c == 0)
-                a.words.push_back(std::move(word)), word.clear();
-            else
-                word.push_back(static_cast<char>(c));
-        }
-    }
+        a.palette.colors[static_cast<std::size_t>(i)] =
+            a.backdrop->pal->colors[static_cast<std::size_t>(i)];
     a.font = message_font_;
     engine_ui_ = std::move(a);
 }
 
 /// The 3D ship models, their palette and colour table, and the trigonometry the renderer needs.
 /// Missing pieces just leave the ship viewer out.
-void campaign::load_ship_assets(const content::game_content& content) {
-    auto blob = [&](const char* id) -> const std::vector<core::byte_vector>* {
-        const auto it = content.blobs.find(id);
-        return it == content.blobs.end() ? nullptr : &it->second;
-    };
+void campaign::load_ship_assets() {
     const auto& tables = content_->ships();
     if (!tables.angles)
         return;
@@ -422,9 +262,7 @@ void campaign::load_ship_assets(const content::game_content& content) {
     travel_text_ = screen_words.journey.lines;
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
-    for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
-        if (const auto* table = blob(("trade." + name).c_str()); table && !table->empty())
-            trade_tables_[name].assign((*table)[0].begin(), (*table)[0].end());
+    trade_tables_ = content_->trading().talk_tables;
     for (const auto& [naming, system] :
          {std::pair<const supply::system_naming*, founded_system*>{&names.founded, &founded_},
           {&names.gift_base, &gift_base_}}) {
