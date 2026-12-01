@@ -39,7 +39,7 @@ public:
         if (target_.pixels.empty()) {
             // (What the next screen shows first: draw it once and keep the picture.)
             next_->draw(ctx);
-            target_ = ctx.renderer.screen_image();
+            target_ = ctx.renderer.snapshot();
         }
         if (!dissolve_.done()) {
             dissolve_.step(shown_.pixels, target_.pixels);

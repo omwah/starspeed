@@ -23,6 +23,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "hyperspeed_pack.h"
+#include "test_presentations.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -72,8 +73,27 @@ struct transition {
     std::string name;
 };
 
-void pointer(games::session& session, int x, int y) {
-    session.feed({input::input_event::kind::pointer, "", false, x, y});
+/// Puts the pointer at a unit of the screen, where `per_unit` pixels of the picture make one: at
+/// the last of them.
+void pointer(games::session& session, int x, int y, int per_unit) {
+    session.feed({input::input_event::kind::pointer, "", false, x * per_unit + per_unit - 1,
+                  y * per_unit + per_unit - 1});
+}
+
+/// A picture of `per_unit` pixels to a unit brought down to one.
+content::image reduced(const content::image& shown, int per_unit) {
+    content::image out = shown;
+    out.width = shown.width / per_unit;
+    out.height = shown.height / per_unit;
+    out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height));
+    for (int y = 0; y < out.height; ++y)
+        for (int x = 0; x < out.width; ++x)
+            out.pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(out.width) +
+                       static_cast<std::size_t>(x)] =
+                shown.pixels[static_cast<std::size_t>(y * per_unit) *
+                                 static_cast<std::size_t>(shown.width) +
+                             static_cast<std::size_t>(x * per_unit)];
+    return out;
 }
 
 /// What a picture on show looked like: a fingerprint of its pixels and colours.
@@ -90,14 +110,18 @@ std::uint64_t fingerprint(const content::image& shown) {
 
 constexpr int ticks_a_picture = 50;
 
-/// @param pictures one line for a picture in every `ticks_a_picture` ticks: when, its fingerprint, the screen
+/// @param pictures one line for a picture in every `ticks_a_picture` ticks: when, its fingerprint,
+/// the screen
 /// @param probe_first whether the walk begins by sending the probe and waiting for what answers
 /// @param ticks how many ticks the walk ran
 /// @param draws how often the picture is drawn after each tick (empty: once)
 /// @param after called after each tick and its drawing
-void walk(games::session& session, std::uint32_t seed, bool probe_first, std::vector<transition>& seen,
-          std::vector<std::string>& pictures, int& ticks, const std::function<int()>& draws = {},
-          const std::function<void(int)>& after = {}) {
+/// @param per_unit the pixels of the picture to a unit of the screen, as the session's presentation
+/// has it
+void walk(games::session& session, std::uint32_t seed, bool probe_first,
+          std::vector<transition>& seen, std::vector<std::string>& pictures, int& ticks,
+          const std::function<int()>& draws = {}, const std::function<void(int)>& after = {},
+          int per_unit = 1) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     std::vector<std::pair<int, std::string>> held;    // (when each is let go)
@@ -167,7 +191,7 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first, std::ve
             else
                 x = std::clamp(x + static_cast<int>(below(65)) - 32, 0, 319),
                 y = std::clamp(y + static_cast<int>(below(65)) - 32, 0, 199);
-            pointer(session, x, y);
+            pointer(session, x, y, per_unit);
         } else if (below(60) == 0) {
             const std::string click = below(4) == 0 ? "mouse:right" : "mouse:left";
             session.feed({input::input_event::kind::button, click, true, 0, 0});
@@ -187,7 +211,9 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first, std::ve
             shown = &session.draw();
         if (shown && t % ticks_a_picture == 0) {
             std::ostringstream line;
-            line << t << ' ' << std::hex << fingerprint(*shown) << ' ' << session.screens().top()->name();
+            line << t << ' ' << std::hex
+                 << fingerprint(per_unit > 1 ? reduced(*shown, per_unit) : *shown) << ' '
+                 << session.screens().top()->name();
             pictures.push_back(line.str());
         }
         if (after)
@@ -209,7 +235,22 @@ struct started {
     games::common::campaign* engine = nullptr;
 };
 
-void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_dir, std::uint32_t seed) {
+std::unique_ptr<games::session> session_of(games::common::campaign& engine,
+                                           const content::font& font,
+                                           const std::function<void(ext::registry&)>& drawing) {
+    games::present::presentation* presentation = nullptr;
+    if (drawing) {
+        drawing(engine.services());
+        presentation = &engine.presentation_service();
+    }
+    return std::make_unique<games::session>(font, games::ui::default_bindings(), content::font{},
+                                            presentation);
+}
+
+/// @param drawing where the session and the game take their presentation from, in place of the
+/// program's own: what it gives is put over the game's
+void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_dir,
+           std::uint32_t seed, const std::function<void(ext::registry&)>& drawing = {}) {
     // As the program starts it: with settings, so the menus it adds are there. (No file: nothing is written.)
     const auto kept = std::make_shared<games::preferences>(settings::settings{});
     if (hyperspeed) {
@@ -219,7 +260,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine = out.second->engine();
         out.engine->seed_random(seed);
         out.engine->set_preferences(kept);
-        out.session = std::make_unique<games::session>(out.second->font(), games::ui::default_bindings());
+        out.session = session_of(*out.engine, out.second->font(), drawing);
         out.session->set_preferences(kept);
         out.session->screens().push(out.second->make_title_screen());
         if (auto menu = out.second->make_options_menu())
@@ -231,7 +272,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine = out.first.get();
         out.engine->seed_random(seed);
         out.engine->set_preferences(kept);
-        out.session = std::make_unique<games::session>(out.first->font(), games::ui::default_bindings());
+        out.session = session_of(*out.engine, out.first->font(), drawing);
         out.session->set_preferences(kept);
         out.session->screens().push(out.first->make_title_screen());
     }
@@ -336,6 +377,94 @@ void note(std::ostringstream& out, int tick, const started& game) {
         }
     }
     out << '\n';
+}
+
+/// Walks twice with the same keys from the first menu, a fight and the ending: once as the program
+/// draws, and once with two pixels of the picture to a unit and the pointer told in those. The
+/// screens, the ticks, the random stream, the models asked for, the game as saved, and the picture
+/// brought down to a pixel a unit must come out the same.
+void drawn_larger(const char* marker, bool hyperspeed) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves =
+        fs::temp_directory_path() / (std::string("starspeed_larger_") + (hyperspeed ? "2" : "1"));
+    const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 2);
+    enum class from { menu, fight, ending };
+    std::size_t models = 0;
+    for (const auto start_at : {from::menu, from::fight, from::ending}) {
+        for (int n = 0; n < count; ++n) {
+            const auto seed = static_cast<std::uint32_t>(first + n);
+            std::array<std::string, 2> went;
+            for (int run = 0; run < 2; ++run) {
+                const int per_unit = run + 1;
+                fs::remove_all(saves);
+                std::vector<std::string> drawn;
+                started game;
+                ASSERT_NO_FATAL_FAILURE(
+                    start(game, files, hyperspeed, saves, seed, [&](ext::registry& services) {
+                        services.decorate<games::present::presentation>(
+                            "test",
+                            [&](std::unique_ptr<games::present::presentation> below)
+                                -> std::unique_ptr<games::present::presentation> {
+                                return std::make_unique<starspeed::test::test_presentation>(
+                                    std::move(below), per_unit, drawn);
+                            });
+                    }));
+                if (start_at == from::fight) {
+                    auto fight = game.engine->make_combat(2, 2);
+                    ASSERT_TRUE(fight);
+                    game.session->screens().push(std::move(fight));
+                } else if (start_at == from::ending) {
+                    auto screen = game.engine->make_ending();
+                    ASSERT_TRUE(screen);
+                    game.session->screens().push(std::move(screen));
+                }
+                std::vector<transition> transitions;
+                std::vector<std::string> pictures;
+                std::ostringstream out;
+                int ticks = 0;
+                walk(
+                    *game.session, seed, false, transitions, pictures, ticks, {},
+                    [&](int t) {
+                        if (t % 10 == 0)
+                            note(out, t, game);
+                    },
+                    per_unit);
+                ASSERT_FALSE(::testing::Test::HasFailure()) << "seed " << seed;
+                const auto& shown = game.session->draw();
+                const auto space = game.session->screens().layout();
+                EXPECT_EQ(shown.width, space.width * per_unit);
+                EXPECT_EQ(shown.height, space.height * per_unit);
+                for (const auto& t : transitions)
+                    out << t.tick << ' ' << t.name << '\n';
+                for (const auto& line : pictures)
+                    out << "picture " << line << '\n';
+                for (const auto& line : drawn)
+                    out << "model " << line << '\n';
+                out << "ticks " << ticks + 1 << '\n';
+                const auto file = saves / "walked.json";
+                fs::create_directories(saves);
+                if (game.engine->save_to(file)) {
+                    std::ifstream in(file);
+                    out << in.rdbuf();
+                }
+                models += drawn.size();
+                went[static_cast<std::size_t>(run)] = out.str();
+            }
+            std::istringstream once(went[0]), larger(went[1]);
+            std::string a, b;
+            while (std::getline(once, a) && std::getline(larger, b) && a == b) {
+            }
+            ASSERT_TRUE(went[0] == went[1]) << "start " << static_cast<int>(start_at) << ", seed "
+                                            << seed << "\nas drawn: " << a << "\nlarger:   " << b;
+        }
+    }
+    EXPECT_GT(models, 0u) << "no walk drew a model";
 }
 
 /// Walks twice with the same keys from the first menu, from fights and from the status page with a planet settled,
@@ -757,7 +886,7 @@ void fitted_without_drawing(const char* marker, bool hyperspeed) {
             };
             for (int n = 0; n < 200; ++n) {
                 const auto [x, y] = places[random() % places.size()];
-                pointer(session, x, y);
+                pointer(session, x, y, 1);
                 tick();
                 session.feed({input::input_event::kind::button, "mouse:left", true, 0, 0});
                 tick();
@@ -907,6 +1036,12 @@ TEST(walks, the_second_games_fight_chosen_in_a_talk_starts) {
 }
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }
+TEST(walks, the_first_game_goes_the_same_with_a_larger_picture) {
+    drawn_larger("lightspd.exe", false);
+}
+TEST(walks, the_second_game_goes_the_same_with_a_larger_picture) {
+    drawn_larger("HYPER.EXE", true);
+}
 #ifdef STARSPEED_HAVE_LUA
 TEST(walks, the_first_game_goes_the_same_with_the_pass_through_example) {
     passed_through("lightspd.exe");

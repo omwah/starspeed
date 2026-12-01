@@ -125,8 +125,11 @@ public:
     virtual int text_width(const content::font& font, std::string_view text) const = 0;
 
     // --- output ---
-    /// The screen as an indexed image with the current palette attached.
+    /// The screen as an indexed image with the current palette attached: the picture to be shown,
+    /// of as many pixels to a unit as the renderer draws.
     virtual const content::image& screen_image() = 0;
+    /// The screen as a picture of a pixel to a unit, for a screen that draws it again.
+    virtual content::image snapshot() = 0;
 };
 
 } // namespace starspeed::render

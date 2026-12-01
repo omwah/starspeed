@@ -266,6 +266,8 @@ public:
     /// Where the campaign's rules are asked for (it must outlive the campaign and hold every one of them); without
     /// this, the program's own.
     void use_services(ext::registry& services) { services_ = &services; }
+    /// Where they are asked for now.
+    ext::registry& services() const { return *services_; }
     /// As `use_services`, with a registry the campaign keeps: what a game built on it adds, when no
     /// modules run.
     void use_own_services(std::shared_ptr<ext::registry> services) {

@@ -48,6 +48,7 @@ public:
     int text_width(const content::font& font, std::string_view text) const override;
 
     const content::image& screen_image() override;
+    content::image snapshot() override { return screen_image(); }
 
     /// Direct access to a page's pixels (row-major, the page's width to a row), for tests and the
     /// presenter.
