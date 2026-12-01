@@ -152,6 +152,39 @@ TEST(cue_map, a_layer_goes_over_the_cues_of_their_names_and_tells_of_names_it_do
         map.add_layer("mod y", R"({"cues": {}, "numbers": {"4": "effect.none"}})", warnings));
 }
 
+TEST(cue_map, a_layer_keeps_what_it_does_not_name_of_the_cue_beneath) {
+    auto map = audio::cue_map::parse(R"({"cues": {
+        "music.ending.won": {"closing": true, "priority": 4, "volume": 0.5,
+            "sources": [{"recording": "won.ogg", "length_ticks": 700}]},
+        "control.next": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 3}]}}})")
+                   .value();
+    std::vector<std::string> warnings;
+    const auto added = map.add_layer("mod x", R"({"cues": {
+        "music.ending.won": {"sources": [{"recording": "louder.flac", "length_ticks": 800}]},
+        "control.next": {"sources": [{"recording": "next.wav"}]}}})",
+                                     warnings);
+    ASSERT_TRUE(added) << added.error().message;
+    const auto* won = map.find("music.ending.won");
+    EXPECT_TRUE(won->closing);
+    EXPECT_EQ(won->priority, 4);
+    EXPECT_EQ(won->volume, 0.5);
+    EXPECT_EQ(map.find("control.next")->when_recorded, audio::cue::follow::fade_out);
+    // What it names replaces what is beneath.
+    ASSERT_TRUE(map.add_layer("mod y",
+                              R"({"cues": {"music.ending.won": {"closing": false, "volume": 1,
+        "sources": [{"recording": "quiet.wav"}]}}})",
+                              warnings));
+    EXPECT_FALSE(map.find("music.ending.won")->closing);
+    EXPECT_EQ(map.find("music.ending.won")->volume, 1.0);
+    // A recording over a tune the game waits for must say how long the game waits.
+    auto again = audio::cue_map::parse(R"({"cues": {"music.ending.won": {"closing": true,
+        "sources": [{"driver": "any", "effect": 9}]}}})")
+                     .value();
+    EXPECT_FALSE(again.add_layer("mod z", R"({"cues": {"music.ending.won": {
+        "sources": [{"recording": "won.ogg"}]}}})",
+                                 warnings));
+}
+
 TEST(cue_player, plays_names_and_numbers_on_the_driver) {
     const auto map = audio::cue_map::parse(two);
     ASSERT_TRUE(map);

@@ -327,9 +327,23 @@ core::result<void> cue_map::add_layer(std::string_view owner, std::string_view j
                     "; say \"new\": true to add one");
                 continue;
             }
-            if (lower != out.cues_.end() && read.keep_lower)
-                read.c.sources.insert(read.c.sources.end(), lower->second.sources.begin(),
-                                      lower->second.sources.end());
+            if (lower != out.cues_.end()) {
+                // (What the entry does not name, it keeps of the lower cue.)
+                const cue& under = lower->second;
+                if (!entry.contains("class"))
+                    read.c.kind = under.kind;
+                if (!entry.contains("priority"))
+                    read.c.priority = under.priority;
+                if (!entry.contains("volume"))
+                    read.c.volume = under.volume;
+                if (!entry.contains("when_recorded"))
+                    read.c.when_recorded = under.when_recorded;
+                if (!entry.contains("closing"))
+                    read.c.closing = under.closing;
+                if (read.keep_lower)
+                    read.c.sources.insert(read.c.sources.end(), under.sources.begin(),
+                                          under.sources.end());
+            }
             settle(read.c);
             out.cues_.insert_or_assign(name, std::move(read.c));
         }
