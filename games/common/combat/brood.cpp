@@ -156,7 +156,7 @@ void brood::think(world& w, int index, const senses& s) const {
         return;
     const auto& frame = w.env().frame_ticks;
     // A part that has gone leaves the ship's light flag cleared.
-    if (w.objects[static_cast<std::size_t>(index + 1)].state() != 0x207)
+    if (w.beside(index + 1).state() != 0x207)
         self.light &= 0xFE;
     const auto a = aim_at(self, w.objects[static_cast<std::size_t>(std::max<int>(self.target, 0))]);
     if (self.mode == 0) {

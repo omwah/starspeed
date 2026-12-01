@@ -118,6 +118,16 @@ public:
     environment& env() { return env_; }
     const environment& env() const { return env_; }
 
+    /// The object at `index`, a ship's part say. Beyond the table, where a ship stands too near its
+    /// end for the part to be there, a free object that belongs to nothing: what is written to it
+    /// is lost.
+    object& beside(int index) {
+        if (index >= 0 && index < capacity)
+            return objects[static_cast<std::size_t>(index)];
+        beyond_ = object{};
+        return beyond_;
+    }
+
     /// A free object, cleared. When the table is full it is the last slot again, uncleared (as in
     /// the original), so callers need not check for failure.
     int allocate();
@@ -393,6 +403,7 @@ public:
     void emit(event::kind what, int value = 0) { events.push_back({what, value}); }
 
 private:
+    object beyond_{}; ///< (see `beside`)
     environment env_;
     void part_follows(int index, int parent);
 };

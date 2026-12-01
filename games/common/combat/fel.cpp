@@ -218,7 +218,7 @@ void fel::think_escort(world& w, int index, const senses& s) const {
 void fel::think_carrier(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    auto& part = w.objects[static_cast<std::size_t>(index + 1)];
+    auto& part = w.beside(index + 1);
     part.heading = static_cast<u16>(-w.spin[5]);
     self.damage_taken = w16(self.damage_taken + part.damage_taken);
     part.damage_taken = 0;

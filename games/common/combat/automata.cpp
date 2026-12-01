@@ -243,7 +243,7 @@ void automata::think_heavy(world& w, int index) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
     if (index + 2 >= world::capacity ||
         w.objects[static_cast<std::size_t>(index + 2)].state() != 0xA07) {
-        w.objects[static_cast<std::size_t>(index + 1)].owner |= 0x80;
+        w.beside(index + 1).owner |= 0x80;
         self.light &= 0xFE;
         self.weapons = 0;
     }
@@ -267,7 +267,7 @@ void automata::think_carrier(world& w, int index) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
     if (index + 2 >= world::capacity ||
         w.objects[static_cast<std::size_t>(index + 2)].state() != 0xA07) {
-        w.objects[static_cast<std::size_t>(index + 1)].owner |= 0x80;
+        w.beside(index + 1).owner |= 0x80;
         self.light &= 0xFE;
         self.weapons = 0;
     }

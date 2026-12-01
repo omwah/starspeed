@@ -18,6 +18,7 @@
 #include <lauxlib.h>
 #include <lua.h>
 #include <optional>
+#include <starspeed_config.h>
 #include <string>
 #include <utility>
 
@@ -73,6 +74,8 @@ public:
             ran = true;
             try {
                 from_base = below(given);
+            } catch (const starspeed_lua_unwind&) {
+                throw; // (a Lua error from a call into this mod made below: only Lua may catch it)
             } catch (...) {
                 failed_below = std::current_exception();
                 throw;
@@ -553,12 +556,15 @@ public:
                                            hooks::species_number species) override {
         // (Asked of the layer below now, once, as the talk opens: it may draw as it is made.)
         auto below = base().insert(view, species);
+        // (A talk with no word to insert keeps its text as it is.)
+        if (!below)
+            return below;
         return [layer = layer_, below = std::move(below), species](int node) {
             return layer
                 ->template ask<points::talk_insert_result, points::talk_insert_args>(
                     {species, node},
                     [&](const points::talk_insert_args& a) {
-                        return points::talk_insert_result{below ? below(a.node) : std::string()};
+                        return points::talk_insert_result{below(a.node)};
                     },
                     {},
                     [&](const points::talk_insert_args& a) {

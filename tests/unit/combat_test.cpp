@@ -1053,3 +1053,31 @@ TEST(species_makers, a_species_with_several_kinds_of_ship_takes_each_kinds_stats
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(carrier)].radius, 1234);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(small)].speed, 0xDC);
 }
+
+// (A mod can put a ship that has parts in the last places of the table, where the parts would be
+// beyond its end.)
+TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_there_is_no_room_for) {
+    std::vector<std::shared_ptr<const enemy_species>> all;
+    for (const auto& name : species_makers::shipped().names())
+        all.push_back(species_makers::shipped().make(name));
+    all.push_back(std::make_shared<brood>(brood_stats()));
+    for (const auto& rules : all) {
+        ASSERT_TRUE(rules);
+        for (const int index : {world::capacity - 2, world::capacity - 1})
+            for (const int category : {3, 5, 6})
+                for (const int phase : {1, 2}) {
+                    SCOPED_TRACE(std::to_string(rules->number()) + " at " + std::to_string(index) +
+                                 ", category " + std::to_string(category));
+                    fixture f;
+                    f.w.env().species = rules->number();
+                    f.w.count = world::capacity;
+                    f.w.phase = phase;
+                    auto& ship = f.w.objects[static_cast<std::size_t>(index)];
+                    ship.set_state(static_cast<std::uint16_t>(rules->number() << 8 | category));
+                    ship.y = 900;
+                    ship.hull = 100, ship.top_speed = 50, ship.turn_rate = 0x1000;
+                    rules->think(f.w, index, {true, true});
+                    rules->before_remove(f.w, index);
+                }
+    }
+}

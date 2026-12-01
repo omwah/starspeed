@@ -1,7 +1,7 @@
 # Quiet space
 
 A mod for Lightspeed and Hyperspeed that makes journeys quieter: half of the meetings out in deep space do not
-happen. Meetings near a base are as ever.
+happen. Meetings near a base are as ever, and so is a species that has set out to find you.
 
 As an example, it shows how a script changes one of the game's rules with `starspeed.override`: it asks the game's own
 rule for its answer, then changes that answer.

@@ -19,6 +19,7 @@
 #include <limits>
 #include <lua.h>
 #include <optional>
+#include <starspeed_config.h>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -361,6 +362,8 @@ void binding::run(combat::world& w, int function, const std::function<int(lua_St
         ran = true;
         try {
             beneath();
+        } catch (const starspeed_lua_unwind&) {
+            throw; // (a Lua error from a call into this mod made below: only Lua may catch it)
         } catch (...) {
             failed_below = std::current_exception();
             throw;

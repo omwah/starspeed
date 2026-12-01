@@ -358,7 +358,7 @@ override, with the same tables.
 | `mining.mine` | `deposit` (the chosen deposit's byte, 255 none), `pods`, `stock` (5, by kind), `cargo` (the 4 resources in the hold), `in_view`, `is_current`, `minable` | `result` (`"mined"`, `"not_in_view"`, `"not_here"`, `"no_pods"`, `"not_minable"`, `"no_deposit"`, `"already_mined"`), `deposit`, `pods`, `stock`, `cargo` |
 | `ending.ends_at` | `system` (its place in the cluster's file) | `ends` |
 | `talk.action` | `species`, `name`, `arg` | `handled`, `follow_up` (`""`, `"trade"`, `"trade_special:<table>"` or `"ending"`) |
-| `talk.insert` | `species`, `node` | `text`: what stands for `%s` in the node's words |
+| `talk.insert` | `species`, `node` | `text`: what stands for `%s` in the node's words; asked only where the game has a word to put there |
 | `world.leg_flown` | `time`: what the leg added | nothing |
 | `world.arrived` | `system` | nothing |
 | `world.fight_won` | `species`, `level` | `mend`: whether broken panels are mended |

@@ -232,7 +232,7 @@ void acari::think_carrier(world& w, int index) const {
     const int frame = w.env().frame_ticks;
     auto& self = w.objects[static_cast<std::size_t>(index)];
     for (int i = 1; i <= 2; ++i) {
-        auto& part = w.objects[static_cast<std::size_t>(index + i)];
+        auto& part = w.beside(index + i);
         part.heading = static_cast<u16>(i == 1 ? -w.spin[2] : w.spin[2]);
         self.damage_taken = w16(self.damage_taken + part.damage_taken);
         part.damage_taken = 0;

@@ -721,6 +721,35 @@ TEST_F(lua_travel, asks_underneath_once_for_a_mod_that_fails_before_it_does) {
     EXPECT_TRUE(switched_off());
 }
 
+// A call into a mod made from inside another of the same mod (here a rule it overrides twice) is
+// refused memory past the mod's limit; that error is Lua's, and goes back through the program to
+// the mod.
+TEST_F(lua_travel, keeps_a_nested_calls_lack_of_memory_inside_the_mod) {
+    ASSERT_TRUE(load_one(R"(
+        local ss = starspeed
+        ss.override("travel.fuel_for", function(base, a) return base(a) end)
+        ss.override("travel.fuel_for", function(base, a)
+            local held = {}
+            for i = 1, 4096 do held[i] = false end
+            local n, size = 0, 1 << 25
+            while size >= 1 do
+                local ok, more = pcall(function() return string.rep("x", size) .. n end)
+                if ok then n = n + 1 held[n] = more else size = size // 2 end
+            end
+            local head
+            pcall(function() while true do head = {head} end end)
+            print("used KB", collectgarbage("count"), n)
+            local ok, r = pcall(base, a)
+            print("base", ok, ok and r.fuel or r)
+            return ok and r or {fuel = 1}
+        end))"));
+    int fuel = 0;
+    EXPECT_NO_THROW(fuel = rules().fuel_for(3, 1));
+    EXPECT_GT(fuel, 0);
+    // (The memory did run out under the nested call.)
+    EXPECT_NE(std::find(log_.begin(), log_.end(), "m: base\tfalse\tnot enough memory"), log_.end());
+}
+
 TEST_F(lua_travel, refuses_a_journey_of_no_stretches) {
     ASSERT_TRUE(load_one("starspeed.override('travel.legs', function() return {legs = {}} end)"));
     EXPECT_EQ(rules().legs(5), (std::vector<int>{5, 1}));
@@ -1187,6 +1216,7 @@ using starspeed::games::star_system_info;
 struct asked_rules {
     std::vector<std::string> log;
     int words_made = 0;
+    bool wordless = false; ///< whether the talk has no word to insert
 };
 
 class plain_trade final : public hooks::trade_rules {
@@ -1263,6 +1293,8 @@ public:
     void opened(hooks::campaign_view&, hooks::species_number) override {}
     std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
         ++a_.words_made;
+        if (a_.wordless)
+            return {};
         return [](int node) { return "word " + std::to_string(node); };
     }
 
@@ -1502,6 +1534,15 @@ TEST_F(lua_rules, are_asked_underneath_when_the_answer_will_not_do) {
         EXPECT_NE(log_[i].find(cases[i].second), std::string::npos) << log_[i];
 }
 
+TEST_F(lua_rules, give_no_word_to_a_talk_that_has_none_to_insert) {
+    ASSERT_TRUE(
+        load_one("starspeed.override('talk.insert', function() return {text = 'mine'} end)"));
+    auto& talk = rule<hooks::talk_actions>();
+    EXPECT_EQ(talk.insert(view_, hooks::species_number{2})(4), "mine");
+    asked_.wordless = true;
+    EXPECT_FALSE(talk.insert(view_, hooks::species_number{2}));
+}
+
 TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {
     playing_ = true;
     ASSERT_TRUE(load_one(R"(
@@ -1702,6 +1743,28 @@ TEST_F(lua_species, ask_underneath_once_for_a_mod_that_fails_before_it_does) {
     EXPECT_EQ(log_.size(), std::size(cases));
 }
 
+TEST_F(lua_species, keep_a_nested_calls_lack_of_memory_inside_the_mod) {
+    ASSERT_TRUE(load_one(R"(
+        local ss = starspeed
+        ss.species(2, {think = function(base) base() end})
+        ss.species(2, {think = function(base, i)
+            local held = {}
+            for n = 1, 4096 do held[n] = false end
+            local n, size = 0, 1 << 25
+            while size >= 1 do
+                local ok, more = pcall(function() return string.rep("x", size) .. n end)
+                if ok then n = n + 1 held[n] = more else size = size // 2 end
+            end
+            local head
+            pcall(function() while true do head = {head} end end)
+            print("used KB", collectgarbage("count"), n)
+            local ok, why = pcall(base)
+            print("base", ok, why)
+        end}))"));
+    const auto made = species(2);
+    EXPECT_NO_THROW(made->think(world_, 1, {}));
+}
+
 TEST_F(lua_species, keep_fight_and_base_for_the_call_they_are_given_to) {
     ASSERT_TRUE(load_one(R"(
         local kept, ship, base_of
@@ -1779,14 +1842,25 @@ TEST_F(lua_rules, the_trade_example_holds_back_each_species_first_trade) {
 }
 
 TEST_F(lua_travel, the_quiet_space_example_calls_off_meetings_in_deep_space) {
-    ASSERT_TRUE(load(example(root_, "quiet-space")));
+    // (Under it, a mod that has every meeting found out in deep space.)
+    file("deep", "main.lua",
+         "starspeed.override('travel.roll_encounter', function(base, w) local met = base(w) "
+         "met.level = 3 return met end)");
+    auto mods = example(root_, "quiet-space");
+    mods.insert(mods.begin(), found("deep"));
+    ASSERT_TRUE(load(mods));
     int met = 0;
     for (int i = 0; i < 40; ++i) {
-        forced_ = 2;
+        forced_ = 0;
         met += meet().species == 2;
     }
     EXPECT_GT(met, 0);
     EXPECT_LT(met, 40);
+    // A species that has set out to find the ship finds it: called off, it would be forgotten.
+    for (int i = 0; i < 40; ++i) {
+        forced_ = 2;
+        EXPECT_EQ(meet().species, 2);
+    }
     EXPECT_TRUE(log_.empty()) << log_.back();
 }
 

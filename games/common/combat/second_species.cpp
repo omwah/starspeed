@@ -104,8 +104,8 @@ void second_species::think(world& w, int index, const senses& s) const {
 
 void second_species::think_mothership(world& w, int index) const {
     auto& self = w.objects[static_cast<std::size_t>(index)];
-    const auto first = w.objects[static_cast<std::size_t>(index + 1)].state();
-    const auto second = w.objects[static_cast<std::size_t>(index + 2)].state();
+    const auto first = w.beside(index + 1).state();
+    const auto second = w.beside(index + 2).state();
     if (first != 0x307)
         self.light &= 0xFE;
     if (second != 0x307)
