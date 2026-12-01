@@ -29,11 +29,78 @@ folder of its own (`packs/<id>` in the saves directory).
 | `pictures/<name>.png` | a picture | |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
+| `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
+| `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
 
 What a pack does not give is left out, and so are the screens that need it: see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens). The smallest pack that
-starts is a cluster and a `body` font, which gives a plain chart. Mods' `content/*.json` files go over a pack's, as they
-go over an original game's.
+starts is a cluster and a `body` font, which gives a plain chart: with no `menus.json`, a new game starts at once.
+Mods' `content/*.json` files go over a pack's, as they go over an original game's, and a mod's `menus.json` or
+sequence takes the place of the pack's.
+
+## The front end: a title, menus and sequences
+
+A pack's game starts with its sequence `title` (if it has `sequences/title.json`) over the first page of its menus.
+Every page and sequence is laid out in a space of its own (`"space": [across, down]`, from 16 to 4096 each, with
+`"shape": "tall"` or `"square"` for the shape of a unit; 320 by 200 and tall unless it says otherwise), so a page is
+laid out for whatever size it is shown at, and the pointer and the places on it are in its units. Words are drawn in
+the `body` font; colours are palette entries, where 240 to 255 are always the toolkit's own (250 is its text, 241 its
+dark background): a picture's colours take the other entries.
+
+    {"first": "main_menu",
+     "pages": {
+       "main_menu": {
+         "background": "title",
+         "words": [{"text": "MY GAME", "x": 160, "y": 30, "align": "centre"}],
+         "lines": {"x": 120, "y": 80, "width": 80, "step": 12},
+         "choices": [
+           {"label": "New game", "action": "new_game", "cluster": 1},
+           {"label": "Load game", "action": "load_game"},
+           {"label": "Settings", "action": "settings"},
+           {"label": "Story", "action": "sequence", "sequence": "story"},
+           {"label": "Quit", "action": "quit"}]}}}
+
+A page has `choices` (1 to 32 lines), and may have a `background` picture drawn at its corner with its colours, a
+colour to `clear` to, `words` to show, where its `lines` go and their `colours`, and what backing out (Escape) does:
+`quit` (the question whether to end the game; the first page's way out unless it says otherwise), `back` (the
+others') or `none`. `first` names the page the game starts at (`main_menu` unless it says otherwise). The screen of a
+page reports the page's name, as the screen of a sequence reports `sequence.<name>`.
+
+| Action | What choosing the line does |
+|---|---|
+| `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
+| `load_game` | the list of saved games (laid out as the page), one of which is loaded; the line cannot be chosen while there are none |
+| `settings` | the program's settings, where the game's content draws them |
+| `menu` | the page named `page`, over this one |
+| `back` | back to the page under this one |
+| `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
+| `screen` | the game's screen named `screen`, as the catalogue of screens makes it |
+| `quit` | the question whether to end the game |
+
+A game left from its pause menu goes back to the first page. Mods may add lines under a pack's pages (the program
+adds none of its own there: a pack's lines are its own). A sequence's steps are objects of one kind each:
+
+| Step | What it does |
+|---|---|
+| `{"label": "top"}` | a place a jump goes to |
+| `{"clear": 0}` | everything shown goes, and the page is of that colour |
+| `{"picture": "logo", "x": 10, "y": 20, "colours": true}` | shows a picture, putting up its colours (unless `colours` is false) |
+| `{"text": "WORDS", "x": 160, "y": 90, "colour": 250, "align": "centre"}` | shows words, their top at `y` and their left, middle or right at `x` |
+| `{"sound": "music.title"}` | starts the sound of that name |
+| `{"wait": 60}` | holds what is shown for that many ticks |
+| `{"input": 300, "then": "top"}` | waits for a key, a pad's button or a click, then goes on at the label `then` (or at the next step); after that many ticks (0: never) it goes on without one |
+| `{"jump": "top"}` | goes on at a label |
+
+When its steps are over, a sequence goes and the screen under it is back. The files are checked as the game starts: a
+key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
+picture or sequence that is not there, or a screen the game cannot show, stops the launcher, which names the file and
+the place in it.
+
+### Screens a pack cannot show
+
+A pack's catalogue of screens (what a line's `screen` opens) lists only the screens its content can make: today the
+chart and the system page, since a pack has no cockpit, conversations, trade page, engine room, ending or opening
+scenes yet. Asking for another gives nothing, and asks for none of its files.
 
 ## Formats the game reads
 

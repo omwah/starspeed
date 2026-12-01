@@ -1,0 +1,81 @@
+#pragma once
+// A game's menus as its files describe them (`menus.json`): pages, the words and pictures on
+// them, where their lines go, and what choosing each line does.
+
+#include "core/error.h"
+#include "core/layout.h"
+#include "games/common/sequence/front_json.h"
+#include "games/common/ui/ui.h"
+
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::sequence {
+
+/// Words put on a page.
+struct page_words {
+    std::string words;
+    int x = 0, y = 0;
+    int colour = 250;
+    align place = align::left;
+};
+
+/// A line of a menu and what choosing it does.
+struct menu_choice {
+    enum class action {
+        new_game,  ///< a new game, in cluster `cluster`
+        load_game, ///< the list of saved games, one of which is loaded
+        settings,  ///< the settings
+        menu,      ///< the page `target`, over this one
+        back,      ///< back to the page under this one
+        sequence,  ///< the sequence `target`, over this page
+        screen,    ///< the game's screen called `target` (see `hooks::screen_catalog`)
+        quit,      ///< the question whether the game is to end
+    };
+    std::string label;
+    action what = action::back;
+    int cluster = 1;
+    std::string target;
+};
+
+/// One page of the menus.
+struct menu_page {
+    std::string name; ///< what the page's screen reports
+    core::layout_space space;
+    int clear = 0; ///< the colour of the page under everything
+    /// A picture drawn at the page's corner, with its colours (empty: none).
+    std::string background;
+    std::vector<page_words> words;
+    /// Where the lines go: the first's corner, their width and the step from one to the next.
+    int x = 100, y = 80, width = 120, step = 10;
+    ui::theme colours;
+    std::vector<menu_choice> choices;
+    /// What backing out (Escape) does: ask whether to quit, go back to the page under, or nothing.
+    enum class backing { quit, back, none };
+    backing back = backing::back;
+};
+
+/// The menus of a game.
+struct menus {
+    std::string first = "main_menu"; ///< the page the game starts at, and comes back to
+    std::map<std::string, menu_page, std::less<>> pages;
+
+    const menu_page* page(std::string_view name) const {
+        const auto at = pages.find(name);
+        return at == pages.end() ? nullptr : &at->second;
+    }
+    /// The names the lines give of what the action `what` opens, once each.
+    std::vector<std::string> targets(menu_choice::action what) const;
+    /// The pictures the pages are drawn on, once each.
+    std::vector<std::string> pictures() const;
+};
+
+/// Reads the menus from their JSON. `file` names it in errors, with the page and the line: a key
+/// that is not known, a value of the wrong kind or out of range, a first page or a line's page that
+/// is not there is refused.
+core::result<menus> read_menus(std::string_view text, const std::string& file);
+
+} // namespace starspeed::games::sequence

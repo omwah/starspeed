@@ -16,6 +16,13 @@ add_library(starspeed::game_ui ALIAS starspeed_game_ui)
 target_include_directories(starspeed_game_ui PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_ui PUBLIC starspeed::render starspeed::input starspeed::content starspeed::audio)
 
+# Sequences and menus a game's files describe.
+add_library(starspeed_game_sequence STATIC common/sequence/front_json.cpp common/sequence/sequence.cpp
+  common/sequence/sequence_screen.cpp common/sequence/menus.cpp common/sequence/menu_screen.cpp)
+add_library(starspeed::game_sequence ALIAS starspeed_game_sequence)
+target_include_directories(starspeed_game_sequence PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_sequence PUBLIC starspeed::game_ui starspeed::core nlohmann_json::nlohmann_json)
+
 include(embed_text)
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_sound.cpp "games/common/audio/embedded_sound.h"
   starspeed::games::sound_data::embedded lightspeed=${CMAKE_CURRENT_SOURCE_DIR}/lightspeed/sound.json hyperspeed=${CMAKE_CURRENT_SOURCE_DIR}/hyperspeed/sound.json
@@ -80,7 +87,6 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/supply/words_json.cpp
     common/pack/pack_manifest.cpp
     common/pack/pack_game.cpp
-    common/pack/pack_module.cpp
     common/pack/pack_content.cpp
     common/pack/font_atlas.cpp
     common/campaign/pause_menu.cpp
@@ -181,7 +187,8 @@ target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens s
 # The built-in modules: the common one and each game's.
 add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/common_module.cpp common/module/front_end_requests.cpp
   common/module/campaign_catalog.cpp
+  common/pack/pack_module.cpp common/pack/pack_front_end.cpp common/pack/withheld_screens.cpp
   lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_lightspeed starspeed::game_hyperspeed)
+target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_lightspeed starspeed::game_hyperspeed)

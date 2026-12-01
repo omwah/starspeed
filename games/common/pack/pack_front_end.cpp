@@ -1,0 +1,325 @@
+#include "games/common/pack/pack_front_end.h"
+
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/host/game_host.h"
+#include "games/common/module/front_end_requests.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/sequence/menu_screen.h"
+#include "games/common/ui/quit_prompt.h"
+
+#include <algorithm>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::pack {
+
+namespace {
+
+using sequence::menu_choice;
+
+/// What the parts of the front end share: the run they serve (known once the front end is first
+/// asked anything) and what was read of the pack's files.
+struct front_state {
+    host::game_host* host = nullptr;
+    std::optional<core::result<front_files>> read;
+
+    common::campaign* campaign() const { return host ? host->campaign() : nullptr; }
+    /// The files read, if they have been and are good.
+    const front_files* files() const { return read && *read ? &**read : nullptr; }
+    /// The menus, if the pack has them.
+    const sequence::menus* menus() const {
+        const auto* const f = files();
+        return f && f->menus ? &*f->menus : nullptr;
+    }
+};
+
+std::string text_of(const vfs::bytes& bytes) {
+    return {bytes.begin(), bytes.end()};
+}
+
+sequence::picture_source pictures_of(common::campaign& game) {
+    return [&game](std::string_view name) { return game.content_of_game().picture(name); };
+}
+
+/// Notes the run and reads the pack's files, once; false with `why` said if they cannot be.
+bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
+    if (!state.host)
+        state.host = dynamic_cast<host::game_host*>(&view);
+    auto* const game = state.campaign();
+    if (!game) {
+        why = state.host && !state.host->why_no_campaign().empty() ? state.host->why_no_campaign()
+                                                                   : "the pack's game did not load";
+        return false;
+    }
+    if (!state.read) {
+        const auto screens =
+            ext::service_ref<hooks::screen_catalog>(state.host->services())->names();
+        state.read = read_front_files(state.host->files(), pictures_of(*game), screens);
+    }
+    if (!*state.read) {
+        why = state.read->error().message;
+        return false;
+    }
+    return true;
+}
+
+std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
+                                      const sequence::menu_page& page);
+
+/// The list of saved games, laid out as `page`, of which the one chosen is loaded in its place.
+std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::menu_page page) {
+    page.name = "load_game";
+    page.back = sequence::menu_page::backing::back;
+    auto lines = [&game] {
+        std::vector<sequence::live_line> out;
+        for (const auto& name : game.saved_names())
+            out.push_back({{name, true}, [&game, name] {
+                               auto loaded = game.load_from(game.save_file_named(name));
+                               return loaded && *loaded
+                                          ? ui::screen_action::replace(std::move(*loaded))
+                                          : ui::screen_action::none();
+                           }});
+        return out;
+    };
+    return std::make_unique<sequence::menu_screen>(std::move(page), std::move(lines),
+                                                   pictures_of(game));
+}
+
+/// What choosing a line of a page does.
+std::function<ui::screen_action()> choice_does(const std::shared_ptr<front_state>& state,
+                                               const sequence::menu_page& page,
+                                               const menu_choice& choice) {
+    auto& game = *state->campaign();
+    switch (choice.what) {
+    case menu_choice::action::new_game:
+        return [&game, cluster = choice.cluster] {
+            auto chart = game.begin_new_game(cluster);
+            return chart ? ui::screen_action::push(std::move(chart)) : ui::screen_action::none();
+        };
+    case menu_choice::action::load_game:
+        return [&game, page] {
+            common::campaign_view_adapter view(game);
+            // (The program's own dialog where the game's content draws it; else a list.)
+            if (auto dialog = ext::service_ref<hooks::port_pages>(game.services())
+                                  ->file_dialog(view, false, nullptr))
+                return ui::screen_action::push(std::move(dialog));
+            return ui::screen_action::push(make_load_list(game, page));
+        };
+    case menu_choice::action::settings:
+        return [&game] {
+            common::campaign_view_adapter view(game);
+            auto settings = ext::service_ref<hooks::port_pages>(game.services())->settings(view);
+            return settings ? ui::screen_action::push(std::move(settings))
+                            : ui::screen_action::none();
+        };
+    case menu_choice::action::menu:
+        return [state, target = choice.target] {
+            const auto* const to = state->menus() ? state->menus()->page(target) : nullptr;
+            return to ? ui::screen_action::push(make_page(state, *to)) : ui::screen_action::none();
+        };
+    case menu_choice::action::back:
+        return [] { return ui::screen_action::pop(); };
+    case menu_choice::action::sequence:
+        return [state, target = choice.target]() -> ui::screen_action {
+            const auto* const files = state->files();
+            if (!files || !files->sequences.contains(target))
+                return ui::screen_action::none();
+            const auto at = files->sequences.find(target);
+            return ui::screen_action::push(std::make_unique<sequence::sequence_screen>(
+                "sequence." + target, at->second, pictures_of(*state->campaign())));
+        };
+    case menu_choice::action::screen:
+        return [state, target = choice.target] {
+            auto screen = ext::service_ref<hooks::screen_catalog>(state->host->services())
+                              ->make(*state->host, target, {});
+            return screen ? ui::screen_action::push(std::move(screen)) : ui::screen_action::none();
+        };
+    case menu_choice::action::quit:
+        return [] { return ui::ask_to_quit(); };
+    }
+    return {};
+}
+
+/// The lines of a page as they are now: its own, then those mods put under it.
+std::vector<sequence::live_line> lines_of(const std::shared_ptr<front_state>& state,
+                                          const sequence::menu_page& page) {
+    auto& game = *state->campaign();
+    std::vector<sequence::live_line> out;
+    for (const auto& choice : page.choices) {
+        bool enabled = true;
+        if (choice.what == menu_choice::action::new_game)
+            enabled = game.content_of_game().has_cluster(choice.cluster);
+        else if (choice.what == menu_choice::action::load_game)
+            enabled = !game.saved_names().empty();
+        out.push_back({{choice.label, enabled}, choice_does(state, page, choice)});
+    }
+    common::campaign_view_adapter view(game);
+    for (auto& line : ext::service_ref<hooks::menu_lines>(game.services())->below(view, page.name))
+        out.push_back({{line.item.label, line.item.enabled}, std::move(line.choose)});
+    return out;
+}
+
+std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
+                                      const sequence::menu_page& page) {
+    return std::make_unique<sequence::menu_screen>(
+        page, [state, page] { return lines_of(state, page); }, pictures_of(*state->campaign()));
+}
+
+class pack_front_end final : public common::port_front_end {
+public:
+    explicit pack_front_end(std::shared_ptr<front_state> state) : state_(std::move(state)) {}
+
+    bool ready(hooks::host_view& view, std::string& why) override {
+        return read_once(*state_, view, why);
+    }
+    const content::font& font(hooks::host_view& view) override {
+        (void)read_once(*state_, view, ignored_);
+        return state_->campaign()->font();
+    }
+    const content::font& cockpit_font(hooks::host_view& view) override {
+        (void)read_once(*state_, view, ignored_);
+        return state_->campaign()->cockpit_font();
+    }
+    core::result<std::vector<std::unique_ptr<ui::screen>>>
+    start(hooks::host_view& view, const hooks::launch_request& request) override {
+        if (std::string why; !read_once(*state_, view, why))
+            return core::fail(core::errc::invalid, why);
+        auto& game = *state_->campaign();
+        const auto& files = *state_->files();
+        std::vector<std::unique_ptr<ui::screen>> screens;
+        if (const auto* const menus = state_->menus())
+            screens.push_back(make_page(state_, *menus->page(menus->first)));
+        else if (request.plays()) { // (with no menus, a new game at once)
+            auto chart = game.begin_new_game(1);
+            if (!chart)
+                return core::fail(core::errc::invalid,
+                                  "the pack has no first cluster (clusters/1.json)");
+            screens.push_back(std::move(chart));
+        }
+        if (request.plays() && request.intro && files.has_title())
+            screens.push_back(std::make_unique<sequence::sequence_screen>(
+                "sequence." + std::string(title_sequence),
+                files.sequences.find(title_sequence)->second, pictures_of(game)));
+        if (auto asked = common::add_requested_screens(&game, request, screens); !asked)
+            return std::unexpected(asked.error());
+        return screens;
+    }
+
+private:
+    std::shared_ptr<front_state> state_;
+    std::string ignored_;
+};
+
+/// The title a game goes back to: the first page of the pack's menus.
+class pack_pages final : public hooks::port_pages_forward {
+public:
+    pack_pages(std::unique_ptr<hooks::port_pages> next, std::shared_ptr<front_state> state)
+        : port_pages_forward(std::move(next)), state_(std::move(state)) {}
+
+    std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
+        const auto* const menus = state_->campaign() ? state_->menus() : nullptr;
+        return menus ? make_page(state_, *menus->page(menus->first)) : base().title(view);
+    }
+
+private:
+    std::shared_ptr<front_state> state_;
+};
+
+/// The lines under the pack's own pages are only those mods add (the program's, such as its
+/// settings and its way out, are lines a pack gives itself if it wants them).
+class pack_lines final : public hooks::menu_lines_forward {
+public:
+    pack_lines(std::unique_ptr<hooks::menu_lines> next, std::shared_ptr<front_state> state)
+        : menu_lines_forward(std::move(next)), state_(std::move(state)) {}
+
+    std::vector<hooks::menu_line> below(hooks::campaign_view& view,
+                                        std::string_view menu) override {
+        const auto* const menus = state_->menus();
+        return menus && menus->page(menu) ? std::vector<hooks::menu_line>{}
+                                          : base().below(view, menu);
+    }
+
+private:
+    std::shared_ptr<front_state> state_;
+};
+
+} // namespace
+
+std::string sequence_file(std::string_view name) {
+    return "sequences/" + std::string(name) + ".json";
+}
+
+core::result<front_files> read_front_files(const vfs::vfs& files,
+                                           const sequence::picture_source& pictures,
+                                           const std::vector<std::string>& screens) {
+    front_files out;
+    std::vector<std::string> wanted;
+    const std::string menus_path(menus_file);
+    if (files.exists(menus_path)) {
+        const auto text = files.read(menus_path);
+        if (!text)
+            return core::fail(text.error().code, menus_path + ": " + text.error().message);
+        auto menus = sequence::read_menus(text_of(*text), menus_path);
+        if (!menus)
+            return std::unexpected(menus.error());
+        for (const auto& name : menus->pictures())
+            if (!pictures || !pictures(name))
+                return core::fail(core::errc::invalid, menus_path + ": there is no picture '" +
+                                                           name + "' (pictures/" + name + ".png)");
+        for (const auto& name : menus->targets(menu_choice::action::screen))
+            if (std::ranges::find(screens, name) == screens.end())
+                return core::fail(core::errc::invalid, menus_path + ": a line opens the screen '" +
+                                                           name + "', which this game cannot show");
+        wanted = menus->targets(menu_choice::action::sequence);
+        out.menus = std::move(*menus);
+    }
+    if (files.exists(sequence_file(title_sequence)))
+        wanted.emplace_back(title_sequence);
+    for (const auto& name : wanted) {
+        if (out.sequences.contains(name))
+            continue;
+        const auto path = sequence_file(name);
+        if (!files.exists(path))
+            return core::fail(core::errc::invalid, menus_path + ": a line plays the sequence '" +
+                                                       name + "', and there is no " + path);
+        const auto text = files.read(path);
+        if (!text)
+            return core::fail(text.error().code, path + ": " + text.error().message);
+        auto steps = sequence::read_sequence(text_of(*text), path);
+        if (!steps)
+            return std::unexpected(steps.error());
+        for (const auto& picture : steps->pictures())
+            if (!pictures || !pictures(picture))
+                return core::fail(core::errc::invalid, path + ": there is no picture '" + picture +
+                                                           "' (pictures/" + picture + ".png)");
+        out.sequences.emplace(name, std::move(*steps));
+    }
+    return out;
+}
+
+front_parts make_front_parts(std::function<std::unique_ptr<hooks::screen_catalog>()> catalog) {
+    auto state = std::make_shared<front_state>();
+    front_parts parts;
+    parts.front = std::make_unique<pack_front_end>(state);
+    parts.pages = [state](std::unique_ptr<hooks::port_pages> next) {
+        return std::unique_ptr<hooks::port_pages>(
+            std::make_unique<pack_pages>(std::move(next), state));
+    };
+    parts.catalog = [state, catalog](std::unique_ptr<hooks::screen_catalog>) {
+        return withhold_screens(catalog(), [state]() -> const supply::content_source* {
+            auto* const game = state->campaign();
+            return game ? &game->content_of_game() : nullptr;
+        });
+    };
+    parts.lines = [state](std::unique_ptr<hooks::menu_lines> next) {
+        return std::unique_ptr<hooks::menu_lines>(
+            std::make_unique<pack_lines>(std::move(next), state));
+    };
+    return parts;
+}
+
+} // namespace starspeed::games::pack

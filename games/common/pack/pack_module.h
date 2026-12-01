@@ -9,8 +9,8 @@ namespace starspeed::games::pack {
 
 inline constexpr std::string_view pack_module_id = "starspeed.pack";
 
-/// Gives the game its front end: a new game, at its chart. (Replaced by one a pack describes in
-/// data.)
+/// Gives the game the front end its files describe (see `pack_front_end.h`): its title, its menus,
+/// the title a game goes back to, and a catalogue of screens without those it cannot make.
 void load_module(hooks::mod_host& host);
 
 } // namespace starspeed::games::pack

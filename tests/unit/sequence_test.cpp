@@ -1,0 +1,422 @@
+// Sequences and menus a game's files describe: their readers, and the screens that play and show
+// them.
+#include "games/common/sequence/menu_screen.h"
+#include "games/common/sequence/menus.h"
+#include "games/common/sequence/sequence.h"
+#include "games/common/sequence/sequence_screen.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
+
+#include <fstream>
+#include <gtest/gtest.h>
+#include <iterator>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace starspeed;
+using games::sequence::align;
+using games::sequence::step;
+
+/// A font of one-pixel-wide glyphs for every printable character.
+content::font small_font() {
+    content::font font;
+    font.first_char = 32;
+    font.glyph_count = 95;
+    font.height = 1;
+    font.fixed_width = 1;
+    font.glyphs.assign(95, std::vector<std::uint8_t>{0x80});
+    return font;
+}
+
+/// A session with nothing on display, whose keys are the toolkit's.
+games::session new_session() {
+    return games::session(small_font(), games::ui::default_bindings());
+}
+
+/// A picture of 2x1 in colour 7, whose colours make 7 red.
+std::shared_ptr<const content::image> red_picture() {
+    auto image = std::make_shared<content::image>();
+    image->width = 2;
+    image->height = 1;
+    image->pixels = {7, 7};
+    content::palette pal;
+    pal.colors[7] = {255, 0, 0};
+    image->pal = pal;
+    return image;
+}
+
+games::sequence::sequence read(const char* text) {
+    auto made = games::sequence::read_sequence(text, "sequences/test.json");
+    EXPECT_TRUE(made) << (made ? "" : made.error().message);
+    return made ? *made : games::sequence::sequence{};
+}
+
+std::string read_text(const std::string& path) {
+    std::ifstream in(path);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+} // namespace
+
+TEST(sequence, reads_every_kind_of_step_and_its_space) {
+    const auto s = read(R"({"space": [640, 360], "shape": "square", "steps": [
+        {"label": "top"}, {"clear": 3}, {"picture": "logo", "x": 10, "y": -2, "colours": false},
+        {"text": "HELLO", "x": 320, "y": 20, "colour": 9, "align": "centre"},
+        {"sound": "music.title"}, {"wait": 60}, {"input": 0, "then": "top"}, {"jump": "top"}]})");
+    EXPECT_EQ(s.space.width, 640);
+    EXPECT_EQ(s.space.height, 360);
+    EXPECT_EQ(s.space.shape, core::layout_space::pixel_shape::square);
+    ASSERT_EQ(s.steps.size(), 8u);
+    EXPECT_EQ(s.steps[1].what, step::kind::clear);
+    EXPECT_EQ(s.steps[1].number, 3);
+    EXPECT_EQ(s.steps[2].name, "logo");
+    EXPECT_EQ(s.steps[2].y, -2);
+    EXPECT_FALSE(s.steps[2].colours);
+    EXPECT_EQ(s.steps[3].place, align::centre);
+    EXPECT_EQ(s.steps[3].number, 9);
+    EXPECT_EQ(s.steps[4].name, "music.title");
+    EXPECT_EQ(s.steps[5].number, 60);
+    EXPECT_EQ(s.steps[6].then, "top");
+    EXPECT_EQ(s.label_at("top"), 0u);
+    EXPECT_EQ(s.pictures(), std::vector<std::string>{"logo"});
+    // (Without a space, the original games' own.)
+    EXPECT_EQ(read(R"({"steps": []})").space, core::layout_space{});
+}
+
+TEST(sequence, refuses_what_it_does_not_know_naming_the_file_and_the_step) {
+    struct bad_case {
+        const char* text;
+        const char* said;
+    };
+    for (const auto& [text, said] : std::vector<bad_case>{
+             {R"({"steps": [{"wait": 1, "colour": 2}]})",
+              "step 1: there is nothing called 'colour'"},
+             {R"({"steps": [{"wait": 1}, {"wait": 1, "text": "x"}]})",
+              "step 2: a step must have one"},
+             {R"({"steps": [{"jump": "nowhere"}]})", "step 1: there is no label 'nowhere'"},
+             {R"({"steps": [{"input": 0, "then": "x"}]})", "there is no label 'x'"},
+             {R"({"steps": [{"label": "a"}, {"label": "a"}]})", "there is already a label 'a'"},
+             {R"({"steps": [{"wait": -1}]})", "'wait' must be a whole number"},
+             {R"({"steps": [{"clear": 256}]})", "'clear' must be a whole number from 0 to 255"},
+             {R"({"steps": [{"picture": "../x"}]})", "'picture' must be a plain name"},
+             {R"({"steps": [{"text": "x", "align": "middle"}]})", "'align' must be"},
+             {R"({"space": [8, 200], "steps": []})", "'space' must be two whole numbers"},
+             {R"({"shape": "round", "steps": []})", "'shape' must be"},
+             {R"({"steps": [], "music": 1})", "there is nothing called 'music'"},
+             {R"({"steps": {}})", "'steps' must be a list"},
+             {"not json", "is not JSON"}}) {
+        const auto made = games::sequence::read_sequence(text, "sequences/test.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_NE(made.error().message.find("sequences/test.json: "), std::string::npos)
+            << made.error().message;
+        EXPECT_NE(made.error().message.find(said), std::string::npos) << made.error().message;
+    }
+}
+
+TEST(sequence_screen, holds_a_wait_for_its_ticks_and_ends_after_its_last_step) {
+    auto session = new_session();
+    auto screen = std::make_unique<games::sequence::sequence_screen>(
+        "sequence.test",
+        read(R"({"steps": [{"text": "A", "x": 1, "y": 2}, {"wait": 3}, {"clear": 5}]})"), nullptr);
+    auto* const playing = screen.get();
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "under", read(R"({"steps": [{"input": 0}]})"), nullptr));
+    session.screens().push(std::move(screen));
+    for (int tick = 0; tick < 3; ++tick) {
+        session.tick();
+        ASSERT_EQ(session.screens().top(), playing) << tick;
+        ASSERT_EQ(playing->shown().size(), 1u);
+        EXPECT_EQ(playing->shown()[0].words, "A");
+    }
+    session.tick(); // (the wait is over: the page is cleared, and the steps are over)
+    ASSERT_EQ(session.screens().size(), 1u);
+    EXPECT_EQ(session.screens().top()->name(), "under");
+}
+
+TEST(sequence_screen, a_key_goes_where_the_step_says_and_time_running_out_goes_on) {
+    const char* steps = R"({"steps": [
+        {"input": 2, "then": "pressed"}, {"text": "TIMED OUT"}, {"input": 0, "then": "end"},
+        {"label": "pressed"}, {"text": "PRESSED"}, {"input": 0}, {"label": "end"}]})";
+    {
+        auto session = new_session();
+        session.screens().push(
+            std::make_unique<games::sequence::sequence_screen>("s", read(steps), nullptr));
+        auto* const s = static_cast<games::sequence::sequence_screen*>(session.screens().top());
+        session.tick();
+        session.tap("key:x");
+        ASSERT_EQ(s->shown().size(), 1u);
+        EXPECT_EQ(s->shown()[0].words, "PRESSED");
+    }
+    {
+        auto session = new_session();
+        session.screens().push(
+            std::make_unique<games::sequence::sequence_screen>("s", read(steps), nullptr));
+        auto* const s = static_cast<games::sequence::sequence_screen*>(session.screens().top());
+        for (int tick = 0; tick < 3; ++tick)
+            session.tick();
+        ASSERT_EQ(s->shown().size(), 1u);
+        EXPECT_EQ(s->shown()[0].words, "TIMED OUT");
+        session.tap("key:x"); // (a step that waits for a key with no time goes where it says)
+        EXPECT_TRUE(session.screens().empty());
+    }
+}
+
+TEST(sequence_screen, a_loop_with_no_wait_does_not_hold_the_program) {
+    auto session = new_session();
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "s", read(R"({"steps": [{"label": "a"}, {"clear": 1}, {"jump": "a"}]})"), nullptr));
+    EXPECT_TRUE(session.tick());
+    EXPECT_FALSE(session.screens().empty());
+}
+
+TEST(sequence_screen, draws_its_pictures_in_their_colours_and_its_words_in_its_space) {
+    auto session = new_session();
+    const auto red = red_picture();
+    games::sequence::picture_source pictures = [&](std::string_view name) {
+        return name == "red" ? red : nullptr;
+    };
+    session.screens().push(std::make_unique<games::sequence::sequence_screen>(
+        "s",
+        read(
+            R"({"space": [640, 360], "steps": [{"clear": 4}, {"picture": "red", "x": 600, "y": 300},
+              {"picture": "missing"}, {"text": "AB", "x": 320, "y": 10, "colour": 9, "align": "right"},
+              {"input": 0}]})"),
+        pictures));
+    session.tick();
+    EXPECT_EQ(session.screens().layout().width, 640);
+    const auto& frame = session.draw();
+    ASSERT_EQ(frame.width, 640);
+    ASSERT_EQ(frame.height, 360);
+    const auto at = [&](int x, int y) {
+        return frame.pixels[static_cast<std::size_t>(y * frame.width + x)];
+    };
+    EXPECT_EQ(at(0, 0), 4);
+    EXPECT_EQ(at(600, 300), 7);
+    EXPECT_EQ(at(601, 300), 7);
+    ASSERT_TRUE(frame.pal);
+    EXPECT_EQ(frame.pal->colors[7].r, 255); // (the picture's colours are up)
+    EXPECT_NE(frame.pal->colors[250], content::rgb{}) << "the toolkit's text stays visible";
+    // (Two letters of one pixel and their spacing end at the x the words are put against.)
+    EXPECT_EQ(at(318, 10), 9);
+    EXPECT_EQ(at(319, 10), 9);
+    EXPECT_EQ(at(320, 10), 4);
+}
+
+namespace {
+
+games::sequence::menus read_menus(const char* text) {
+    auto made = games::sequence::read_menus(text, "menus.json");
+    EXPECT_TRUE(made) << (made ? "" : made.error().message);
+    return made ? *made : games::sequence::menus{};
+}
+
+} // namespace
+
+TEST(menus, reads_pages_their_places_and_what_each_line_does) {
+    const auto m = read_menus(R"({"first": "top", "pages": {
+        "top": {"space": [1280, 720], "clear": 2, "background": "back",
+                "words": [{"text": "TITLE", "x": 640, "y": 40, "align": "centre"}],
+                "lines": {"x": 600, "y": 300, "width": 200, "step": 30},
+                "colours": {"text": 1, "dim": 2, "highlight": 3, "highlight_text": 4},
+                "choices": [{"label": "New", "action": "new_game", "cluster": 2},
+                            {"label": "Load", "action": "load_game"},
+                            {"label": "Settings", "action": "settings"},
+                            {"label": "More", "action": "menu", "page": "more"},
+                            {"label": "Story", "action": "sequence", "sequence": "story"},
+                            {"label": "Chart", "action": "screen", "screen": "chart"},
+                            {"label": "Quit", "action": "quit"}]},
+        "more": {"choices": [{"label": "Back", "action": "back"}], "back": "none"}}})");
+    ASSERT_EQ(m.pages.size(), 2u);
+    const auto* const top = m.page("top");
+    ASSERT_TRUE(top);
+    EXPECT_EQ(top->space.width, 1280);
+    EXPECT_EQ(top->background, "back");
+    EXPECT_EQ(top->words.at(0).place, align::centre);
+    EXPECT_EQ(top->step, 30);
+    EXPECT_EQ(top->colours.highlight_text, 4);
+    ASSERT_EQ(top->choices.size(), 7u);
+    EXPECT_EQ(top->choices[0].cluster, 2);
+    EXPECT_EQ(top->choices[3].target, "more");
+    EXPECT_EQ(top->back, games::sequence::menu_page::backing::quit); // (the first page's way out)
+    EXPECT_EQ(m.page("more")->back, games::sequence::menu_page::backing::none);
+    using action = games::sequence::menu_choice::action;
+    EXPECT_EQ(m.targets(action::sequence), std::vector<std::string>{"story"});
+    EXPECT_EQ(m.targets(action::screen), std::vector<std::string>{"chart"});
+    EXPECT_EQ(m.pictures(), std::vector<std::string>{"back"});
+}
+
+TEST(menus, refuse_what_they_do_not_know_naming_the_file_and_the_page) {
+    struct bad_case {
+        const char* text;
+        const char* said;
+    };
+    const auto page = [](const char* choices) {
+        return std::string(R"({"pages": {"main_menu": {"choices": [)") + choices + "]}}}";
+    };
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {page(R"({"label": "x", "action": "fly"})"), "'action' must be one of"},
+        {page(R"({"label": "x", "action": "quit", "page": "y"})"),
+         "page 'main_menu', choice 1: the action 'quit' takes no 'page'"},
+        {page(R"({"label": "x", "action": "menu", "page": "nowhere"})"),
+         "there is no page 'nowhere'"},
+        {page(R"({"label": "x", "action": "menu"})"), "'page' is needed"},
+        {page(R"({"label": "x", "action": "quit", "colour": 1})"),
+         "there is nothing called 'colour'"},
+        {page(R"({"action": "quit"})"), "'label' is needed"},
+        {page(""), "'choices' must be a list of 1 to"},
+        {R"({"pages": {"other": {"choices": [{"label": "x", "action": "quit"}]}}})",
+         "there is no page 'main_menu' to start at"},
+        {R"({"pages": {"main_menu": {"choices": [{"label": "x", "action": "quit"}], "back": "x"}}})",
+         "'back' must be"},
+        {R"({"pages": {"main_menu": {"lines": {"x": 1, "gap": 2}, "choices": []}}})",
+         "page 'main_menu', lines: there is nothing called 'gap'"},
+        {R"({"pages": {}, "music": 1})", "there is nothing called 'music'"},
+        {R"({"pages": {"a b": {}}})", "a page's name must be a plain name"},
+    };
+    for (const auto& [text, said] : cases) {
+        const auto made = games::sequence::read_menus(text, "menus.json");
+        ASSERT_FALSE(made) << text;
+        EXPECT_EQ(made.error().message.rfind("menus.json: ", 0), 0u) << made.error().message;
+        EXPECT_NE(made.error().message.find(said), std::string::npos) << made.error().message;
+    }
+}
+
+namespace {
+
+/// A page of three lines, the second of which cannot be chosen, at (100, 50), 12 apart.
+games::sequence::menu_page three_lines(games::sequence::menu_page::backing back) {
+    games::sequence::menu_page page;
+    page.name = "test_menu";
+    page.space = {640, 360, core::layout_space::pixel_shape::square};
+    page.x = 100;
+    page.y = 50;
+    page.width = 80;
+    page.step = 12;
+    page.back = back;
+    return page;
+}
+
+} // namespace
+
+TEST(menu_screen, the_keys_pass_over_a_line_that_cannot_be_chosen_and_choose_another) {
+    auto session = new_session();
+    std::vector<int> chosen;
+    int asked = 0;
+    auto lines = [&] {
+        ++asked;
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 3; ++i)
+            out.push_back({{"LINE", i != 1}, [&chosen, i] {
+                               chosen.push_back(i);
+                               return games::ui::screen_action::none();
+                           }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(
+        three_lines(games::sequence::menu_page::backing::back), lines, nullptr));
+    EXPECT_EQ(session.screens().top()->name(), "test_menu");
+    EXPECT_EQ(session.screens().top()->layout().width, 640);
+    session.tap("key:down");
+    session.tap("key:return");
+    EXPECT_EQ(chosen, std::vector<int>{2});
+    EXPECT_EQ(asked, 1);
+    session.tap("key:escape"); // (backing out of a page that goes back)
+    EXPECT_TRUE(session.screens().empty());
+}
+
+TEST(menu_screen, a_page_asked_again_after_what_it_opened_has_gone) {
+    auto session = new_session();
+    int asked = 0;
+    auto lines = [&] {
+        ++asked;
+        return std::vector<games::sequence::live_line>{
+            {{"OPEN", true}, [] {
+                 return games::ui::screen_action::push(
+                     std::make_unique<games::sequence::sequence_screen>(
+                         "over", games::sequence::sequence{}, nullptr));
+             }}};
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(
+        three_lines(games::sequence::menu_page::backing::none), lines, nullptr));
+    session.tap("key:return");
+    EXPECT_EQ(session.screens().top()->name(), "over");
+    session.tick(); // (the sequence has no steps: it goes)
+    EXPECT_EQ(session.screens().top()->name(), "test_menu");
+    session.tick(); // (and the page asks for its lines again)
+    EXPECT_EQ(asked, 2);
+    session.tap("key:escape"); // (a page whose backing out does nothing)
+    EXPECT_EQ(session.screens().size(), 1u);
+}
+
+TEST(menu_screen, backing_out_of_the_first_page_asks_whether_to_quit) {
+    auto session = new_session();
+    auto lines = [] { return std::vector<games::sequence::live_line>{{{"X", true}, nullptr}}; };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(
+        three_lines(games::sequence::menu_page::backing::quit), lines, nullptr));
+    session.tap("key:escape");
+    EXPECT_EQ(session.screens().top()->name(), "quit_prompt");
+}
+
+TEST(menu_screen, the_pointer_picks_the_line_it_is_on_in_the_pages_space) {
+    auto session = new_session();
+    std::vector<int> chosen;
+    auto lines = [&] {
+        std::vector<games::sequence::live_line> out;
+        for (int i = 0; i < 3; ++i)
+            out.push_back({{"LINE", i != 1}, [&chosen, i] {
+                               chosen.push_back(i);
+                               return games::ui::screen_action::none();
+                           }});
+        return out;
+    };
+    session.screens().push(std::make_unique<games::sequence::menu_screen>(
+        three_lines(games::sequence::menu_page::backing::back), lines, nullptr));
+    auto* const page = static_cast<games::sequence::menu_screen*>(session.screens().top());
+    EXPECT_EQ(page->line_at(100, 50), 0);
+    EXPECT_EQ(page->line_at(100, 74), 2);
+    EXPECT_FALSE(page->line_at(100, 90));
+    EXPECT_FALSE(page->line_at(300, 50));
+    session.draw(); // (the session takes the page's space)
+    const auto click = [&](int x, int y) {
+        using starspeed::input::input_event;
+        session.feed({input_event::kind::pointer, {}, false, x, y});
+        session.feed({input_event::kind::button, "mouse:left", true, 0, 0});
+        session.feed({input_event::kind::button, "mouse:left", false, 0, 0});
+        session.tick();
+    };
+    click(110, 75); // (the third line)
+    click(110, 63); // (the second, which cannot be chosen)
+    click(400, 75); // (no line)
+    EXPECT_EQ(chosen, std::vector<int>{2});
+}
+
+TEST(menus, the_schemas_name_every_key_the_readers_know) {
+    const std::string root = std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/";
+    const auto seq = nlohmann::json::parse(read_text(root + "sequence.schema.json"));
+    for (const char* key : {"space", "shape", "steps"})
+        EXPECT_TRUE(seq.at("properties").contains(key)) << key;
+    std::string all_steps = seq.at("$defs").dump();
+    for (const char* key : {"label", "clear", "picture", "x", "y", "colours", "text", "colour",
+                            "align", "sound", "wait", "input", "then", "jump"})
+        EXPECT_NE(all_steps.find(std::string("\"") + key + "\""), std::string::npos) << key;
+    const auto menus = nlohmann::json::parse(read_text(root + "menus.schema.json"));
+    for (const char* key : {"first", "pages"})
+        EXPECT_TRUE(menus.at("properties").contains(key)) << key;
+    const auto page = menus.at("$defs").at("page").at("properties");
+    for (const char* key :
+         {"space", "shape", "clear", "background", "words", "lines", "colours", "choices", "back"})
+        EXPECT_TRUE(page.contains(key)) << key;
+    const auto choice = menus.at("$defs").at("choice").at("properties");
+    for (const char* key : {"label", "action", "cluster", "page", "sequence", "screen"})
+        EXPECT_TRUE(choice.contains(key)) << key;
+    // And the test pack's files are of the keys the schemas name.
+    const auto pack = nlohmann::json::parse(
+        read_text(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack/menus.json"));
+    for (const auto& [name, each] : pack.at("pages").items())
+        for (const auto& [key, value] : each.items())
+            EXPECT_TRUE(page.contains(key)) << key;
+}

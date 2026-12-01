@@ -1,0 +1,51 @@
+#pragma once
+// A sequence: timed steps of pictures, words, sounds, waits and keys, which a game's files
+// describe (`sequences/<name>.json`) and a screen plays.
+
+#include "core/error.h"
+#include "core/layout.h"
+#include "games/common/sequence/front_json.h"
+
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::sequence {
+
+/// One step of a sequence. Each kind uses only some of the fields.
+struct step {
+    enum class kind {
+        label,   ///< a place a jump goes to (`name`)
+        clear,   ///< everything shown goes, and the page is of colour `number`
+        picture, ///< the picture `name` is shown at (`x`, `y`), its colours put up if `colours`
+        text,    ///< the words `name` are shown at (`x`, `y`) in colour `number`, as `place` says
+        sound,   ///< the sound `name` starts
+        wait,    ///< what is shown stays for `number` ticks
+        input,   ///< waits for a key, then goes to `then` (or on); on after `number` ticks (0: no)
+        jump,    ///< goes on at the label `name`
+    };
+    kind what = kind::label;
+    std::string name;
+    int x = 0, y = 0;
+    int number = 0;
+    align place = align::left;
+    std::string then;
+    bool colours = true;
+};
+
+/// A whole sequence: the space its places are in, and its steps. It ends after its last step.
+struct sequence {
+    core::layout_space space;
+    std::vector<step> steps;
+    /// The step a label stands at (the number of steps if there is no such label).
+    std::size_t label_at(std::string_view label) const;
+    /// The pictures the steps show, in order (once each).
+    std::vector<std::string> pictures() const;
+};
+
+/// Reads a sequence from its JSON. `file` names it in errors, as do the steps' numbers: a key that
+/// is not known, a value of the wrong kind or out of range, a label given twice or a jump to none
+/// is refused.
+core::result<sequence> read_sequence(std::string_view text, const std::string& file);
+
+} // namespace starspeed::games::sequence

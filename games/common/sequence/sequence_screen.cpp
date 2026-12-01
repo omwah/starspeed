@@ -1,0 +1,105 @@
+#include "games/common/sequence/sequence_screen.h"
+
+#include "games/common/ui/ui.h"
+
+#include <utility>
+
+namespace starspeed::games::sequence {
+
+void draw_item(ui::screen_context& ctx, const page_item& item) {
+    auto& r = ctx.renderer;
+    if (item.picture) {
+        if (item.colours)
+            ui::install_image_palette(r, *item.picture);
+        r.draw_sprite({}, item.x, item.y, *item.picture);
+        return;
+    }
+    render::text_style style;
+    style.fg = static_cast<render::color_index>(item.colour);
+    int x = item.x;
+    if (item.place != align::left) {
+        const int width = r.text_width(ctx.font, item.words);
+        x -= item.place == align::centre ? width / 2 : width;
+    }
+    r.draw_text({}, ctx.font, style, x, item.y, item.words, render::clip_all);
+}
+
+sequence_screen::sequence_screen(std::string name, sequence steps, picture_source pictures)
+    : name_(std::move(name)), steps_(std::move(steps)), pictures_(std::move(pictures)) {}
+
+ui::screen_action sequence_screen::update(ui::screen_context& ctx) {
+    // (A key, or a click that chooses, answers one step only.)
+    bool key = ctx.input.any_pressed() || ctx.input.pressed("ui.select");
+    for (int ran = 0; ran < steps_a_tick && !finished(); ++ran) {
+        const step& s = steps_.steps[at_];
+        switch (s.what) {
+        case step::kind::label:
+            ++at_;
+            break;
+        case step::kind::clear:
+            shown_.clear();
+            background_ = s.number;
+            ++at_;
+            break;
+        case step::kind::picture: {
+            auto at = loaded_.find(s.name);
+            if (at == loaded_.end())
+                at = loaded_.emplace(s.name, pictures_ ? pictures_(s.name) : nullptr).first;
+            if (at->second) // (a picture the game lacks is left out)
+                shown_.push_back({at->second, s.colours, {}, s.x, s.y, 0, align::left});
+            ++at_;
+            break;
+        }
+        case step::kind::text:
+            shown_.push_back({nullptr, false, s.name, s.x, s.y, s.number, s.place});
+            ++at_;
+            break;
+        case step::kind::sound:
+            ctx.play(s.name);
+            ++at_;
+            break;
+        case step::kind::jump:
+            at_ = steps_.label_at(s.name);
+            break;
+        case step::kind::wait:
+            if (held_ < 0)
+                held_ = s.number;
+            if (held_ > 0) {
+                --held_;
+                return ui::screen_action::none();
+            }
+            held_ = -1;
+            ++at_;
+            break;
+        case step::kind::input:
+            if (key) {
+                key = false;
+                held_ = -1;
+                at_ = s.then.empty() ? at_ + 1 : steps_.label_at(s.then);
+                break;
+            }
+            if (s.number == 0)
+                return ui::screen_action::none();
+            if (held_ < 0)
+                held_ = s.number;
+            if (held_ > 0) {
+                --held_;
+                return ui::screen_action::none();
+            }
+            held_ = -1;
+            ++at_;
+            break;
+        }
+    }
+    return finished() ? ui::screen_action::pop() : ui::screen_action::none();
+}
+
+void sequence_screen::draw(ui::screen_context& ctx) {
+    auto& r = ctx.renderer;
+    r.clear(0, static_cast<render::color_index>(background_));
+    for (const auto& item : shown_)
+        draw_item(ctx, item);
+    ui::install_ui_palette(r); // (entries 240-255 stay the toolkit's, whatever a picture brings)
+}
+
+} // namespace starspeed::games::sequence

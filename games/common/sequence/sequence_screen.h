@@ -1,0 +1,70 @@
+#pragma once
+// The screen that plays a sequence, and what it and a menu page draw.
+
+#include "content/content.h"
+#include "games/common/sequence/sequence.h"
+#include "games/common/ui/screen.h"
+
+#include <cstddef>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::sequence {
+
+/// Where a game's pictures come from, by name (null: there is none of that name).
+using picture_source = std::function<std::shared_ptr<const content::image>(std::string_view)>;
+
+/// A picture or words on a page.
+struct page_item {
+    std::shared_ptr<const content::image> picture; ///< (null: the item is words)
+    bool colours = true;                           ///< whether a picture's colours are put up
+    std::string words;
+    int x = 0, y = 0;
+    int colour = 250;
+    align place = align::left;
+};
+
+/// Draws an item in `ctx`'s font (a picture's colours first, when it brings them).
+void draw_item(ui::screen_context& ctx, const page_item& item);
+
+/// Plays a sequence. Its steps run, as many as take no time, at each tick; a wait holds what is
+/// shown, a step that asks for a key waits for one (a key or pad button, or a click; one press
+/// answers one step). When the steps are over the screen goes, and
+/// the one under it is back.
+class sequence_screen final : public ui::screen {
+public:
+    /// `name` is what the screen reports; `pictures` gives the pictures the steps name.
+    sequence_screen(std::string name, sequence steps, picture_source pictures);
+
+    std::string_view name() const override { return name_; }
+    core::layout_space layout() const override { return steps_.space; }
+    ui::screen_action update(ui::screen_context& ctx) override;
+    void draw(ui::screen_context& ctx) override;
+
+    /// Whether the steps are over.
+    bool finished() const { return at_ >= steps_.steps.size(); }
+    /// What is shown now, oldest first.
+    const std::vector<page_item>& shown() const { return shown_; }
+    /// The colour the page is cleared to.
+    int background() const { return background_; }
+
+private:
+    /// The most steps that run in one tick (so that a loop with no wait in it cannot hold the
+    /// program).
+    static constexpr int steps_a_tick = 1000;
+
+    std::string name_;
+    sequence steps_;
+    picture_source pictures_;
+    std::map<std::string, std::shared_ptr<const content::image>, std::less<>> loaded_;
+    std::size_t at_ = 0; ///< the step running
+    int held_ = -1;      ///< ticks left of the wait running (-1: none has started)
+    std::vector<page_item> shown_;
+    int background_ = 0;
+};
+
+} // namespace starspeed::games::sequence

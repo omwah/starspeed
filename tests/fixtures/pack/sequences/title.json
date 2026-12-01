@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {"clear": 0},
+    {"picture": "title", "x": 144, "y": 60},
+    {"text": "A PACK FOR THE TESTS", "x": 160, "y": 100, "align": "centre"},
+    {"input": 120, "then": "done"},
+    {"text": "PRESS A KEY", "x": 160, "y": 120, "align": "centre"},
+    {"input": 0},
+    {"label": "done"}
+  ]
+}

@@ -1,0 +1,312 @@
+// A pack's front end, from its files: it starts with its title, takes a choice of its menus to a
+// new game's chart, loads a saved game, and reads nothing of an original game.
+#include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/hooks/front_end.h"
+#include "games/common/hooks/menu_lines.h"
+#include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/screen_catalog.h"
+#include "games/common/host/game_host.h"
+#include "games/common/module/builtin_module.h"
+#include "games/common/pack/pack_front_end.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/pack/pack_module.h"
+#include "games/common/pack/withheld_screens.h"
+#include "games/common/sequence/menu_screen.h"
+#include "games/common/session.h"
+#include "games/common/ui/ui.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <gtest/gtest.h>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::common {
+void load_module(hooks::mod_host& host);
+}
+
+namespace {
+
+using namespace starspeed;
+
+/// The test pack, run as the launcher runs a pack: its host with the common module and the pack's,
+/// its game kept there, and a session with the front end's first screens.
+struct pack_run {
+    vfs::vfs files;
+    std::vector<vfs::file_read> reads;
+    std::unique_ptr<games::host::game_host> host;
+    std::unique_ptr<games::session> session;
+    games::common::campaign* game = nullptr;
+
+    /// Saves go to `saves`; `more` is mounted over the pack (null: nothing). With `only`, the
+    /// pack is no more than those of its files.
+    explicit pack_run(std::filesystem::path saves,
+                      std::unique_ptr<vfs::memory_source> more = nullptr,
+                      const std::vector<std::string>& only = {})
+        : saves_(std::move(saves)) {
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        if (source && only.empty())
+            files.mount("pack", std::move(*source));
+        else if (source) {
+            auto some = std::make_unique<vfs::memory_source>();
+            for (const auto& path : only)
+                if (auto bytes = (*source)->read(path))
+                    some->add(path, std::move(*bytes));
+            files.mount("pack", std::move(some));
+        }
+        if (more)
+            files.mount("mod:more", std::move(more));
+        files.log_reads(&reads);
+    }
+    pack_run(const pack_run&) = delete;
+    pack_run& operator=(const pack_run&) = delete;
+
+    /// Starts the game; false (with the failure said) if it does not.
+    ::testing::AssertionResult start(games::hooks::launch_request request = {}) {
+        const auto manifest = games::pack::read_manifest(files);
+        if (!manifest)
+            return ::testing::AssertionFailure() << manifest.error().message;
+        host = games::host::game_host::open_pack(files, games::pack::module_of(*manifest));
+        if (auto applied = games::pack::apply_pack_options(host->data_to_set(), *manifest);
+            !applied)
+            return ::testing::AssertionFailure() << applied.error().message;
+        const games::builtin_module table[] = {
+            {games::common_module_id, games::common::load_module},
+            {games::pack::pack_module_id, games::pack::load_module}};
+        if (auto loaded = host->load_modules(table); !loaded)
+            return ::testing::AssertionFailure() << loaded.error().message;
+        auto loaded = games::pack::load_pack(files, *manifest, saves_, host->random());
+        if (!loaded)
+            return ::testing::AssertionFailure() << loaded.error().message;
+        game = host->keep(std::move(loaded->campaign));
+        game->use_services(host->services());
+        game->use_events(host->events());
+        game->use_game_data(host->data());
+        auto& front = *ext::service_ref<games::hooks::front_end>(host->services());
+        if (std::string why; !front.ready(*host, why))
+            return ::testing::AssertionFailure() << why;
+        session = std::make_unique<games::session>(front.font(*host), host->actions()->defaults(),
+                                                   front.cockpit_font(*host));
+        session->set_quit_prompt([this](bool holds) {
+            return ext::service_ref<games::hooks::front_end>(host->services())
+                ->quit_prompt(*host, holds);
+        });
+        auto screens = front.start(*host, request);
+        if (!screens)
+            return ::testing::AssertionFailure() << screens.error().message;
+        for (auto& screen : *screens)
+            session->screens().push(std::move(screen));
+        return ::testing::AssertionSuccess();
+    }
+    /// The name of the screen on display.
+    std::string on_display() const {
+        const auto* const top = session->screens().top();
+        return top ? std::string(top->name()) : std::string();
+    }
+    /// Presses a key for a tick, and draws what is then on display.
+    void press(const char* code) {
+        session->tap(code);
+        session->draw();
+    }
+    /// Every file asked for is of the pack's own layout.
+    void expect_only_the_packs_files() const {
+        for (const auto& read : reads) {
+            EXPECT_TRUE(read.origin.empty() || read.origin == "pack" || read.origin == "mod:more")
+                << read.path << " was read from " << read.origin;
+            const bool own =
+                read.path == "game.toml" || read.path == "menus.json" ||
+                read.path.rfind("content/", 0) == 0 || read.path.rfind("clusters/", 0) == 0 ||
+                read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0 ||
+                read.path.rfind("sequences/", 0) == 0;
+            EXPECT_TRUE(own) << "asked for " << read.path;
+        }
+    }
+
+    std::filesystem::path saves_;
+};
+
+std::filesystem::path fresh_dir(const char* name) {
+    const auto dir = std::filesystem::temp_directory_path() / name;
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    return dir;
+}
+
+} // namespace
+
+TEST(pack_front_end, shows_its_title_then_its_menu_and_a_choice_starts_a_new_game_at_the_chart) {
+    pack_run run(fresh_dir("starspeed_pack_front_test"));
+    ASSERT_TRUE(run.start());
+    EXPECT_EQ(run.on_display(), "sequence.title");
+    run.session->tick();
+    const auto& frame = run.session->draw();
+    // (The title's picture is up, at its place, in its own colours.)
+    ASSERT_EQ(frame.width, 320);
+    EXPECT_EQ(frame.pixels[static_cast<std::size_t>(60 * 320 + 144)], 1);
+    ASSERT_TRUE(frame.pal);
+    EXPECT_EQ(frame.pal->colors[1].r, 200);
+    run.press("key:space"); // (a key ends the title)
+    EXPECT_EQ(run.on_display(), "main_menu");
+    run.press("key:return"); // (its first line: a new game)
+    EXPECT_EQ(run.on_display(), "chart");
+    EXPECT_EQ(run.game->world().view<games::star_system_info>().size(), 3u);
+    EXPECT_FALSE(run.reads.empty());
+    run.expect_only_the_packs_files();
+}
+
+TEST(pack_front_end, loads_a_saved_game_from_its_menu) {
+    const auto dir = fresh_dir("starspeed_pack_front_load_test");
+    {
+        pack_run first(dir);
+        ASSERT_TRUE(first.start());
+        first.press("key:space");
+        auto* const menu = first.session->screens().top();
+        ASSERT_EQ(menu->name(), "main_menu");
+        first.press(
+            "key:down"); // (with no saved game, loading cannot be chosen: it is passed over)
+        auto* const page = dynamic_cast<games::sequence::menu_screen*>(menu);
+        ASSERT_TRUE(page);
+        EXPECT_EQ(page->items()[static_cast<std::size_t>(page->selected())].label, "Settings");
+        EXPECT_FALSE(page->items()[1].enabled);
+        // A game is begun and saved, as a journey's pause menu would save it.
+        ASSERT_TRUE(first.game->begin_new_game(1));
+        ASSERT_TRUE(first.game->save_to(first.game->save_file_named("first")));
+    }
+    pack_run second(dir);
+    ASSERT_TRUE(second.start());
+    second.press("key:space");
+    ASSERT_EQ(second.on_display(), "main_menu");
+    second.press("key:down");
+    second.press("key:return"); // (loading, which can now be chosen)
+    ASSERT_EQ(second.on_display(), "load_game");
+    second.press("key:return"); // (the one saved game)
+    EXPECT_EQ(second.on_display(), "chart");
+    EXPECT_EQ(second.game->world().view<games::star_system_info>().size(), 3u);
+    second.expect_only_the_packs_files();
+}
+
+TEST(pack_front_end, a_page_of_another_size_plays_a_sequence_and_goes_back) {
+    pack_run run(fresh_dir("starspeed_pack_front_about_test"));
+    ASSERT_TRUE(run.start({.intro = false})); // (without the title)
+    ASSERT_EQ(run.on_display(), "main_menu");
+    run.press("key:down"); // (to the settings: loading, with no saved game, is passed over)
+    run.press("key:down");
+    run.press("key:return");
+    ASSERT_EQ(run.on_display(), "about");
+    EXPECT_EQ(run.session->screens().layout().width, 640);
+    EXPECT_EQ(run.session->draw().width, 640);
+    run.press("key:return"); // (the credits)
+    EXPECT_EQ(run.on_display(), "sequence.credits");
+    for (int i = 0; i < 40; ++i)
+        run.session->tick();
+    EXPECT_EQ(run.on_display(), "about");
+    run.press("key:escape");
+    EXPECT_EQ(run.on_display(), "main_menu");
+    run.press("key:escape"); // (backing out of the first page asks whether to quit)
+    EXPECT_EQ(run.on_display(), "quit_prompt");
+    run.press("key:n");
+    run.session->tick(); // (the question is answered as the key is let up)
+    EXPECT_EQ(run.on_display(), "main_menu");
+}
+
+TEST(pack_front_end, a_game_left_goes_back_to_the_first_page) {
+    pack_run run(fresh_dir("starspeed_pack_front_title_test"));
+    ASSERT_TRUE(run.start());
+    games::common::campaign_view_adapter view(*run.game);
+    const auto title =
+        ext::service_ref<games::hooks::port_pages>(run.host->services())->title(view);
+    ASSERT_TRUE(title);
+    EXPECT_EQ(title->name(), "main_menu");
+}
+
+TEST(pack_front_end, its_catalogue_withholds_the_screens_its_content_cannot_make) {
+    pack_run run(fresh_dir("starspeed_pack_front_catalog_test"));
+    ASSERT_TRUE(run.start());
+    auto& catalog = *ext::service_ref<games::hooks::screen_catalog>(run.host->services());
+    EXPECT_EQ(catalog.names(), (std::vector<std::string>{"chart", "system_page"}));
+    ASSERT_TRUE(run.game->begin_new_game(1));
+    const auto before = run.reads.size();
+    for (const char* name : {"cockpit", "practice_fight", "talk", "trade", "engine_room", "ending",
+                             "intro", "opening", "main_menu", "status_page"})
+        EXPECT_FALSE(catalog.make(*run.host, name, {})) << name;
+    EXPECT_EQ(run.reads.size(), before) << "a withheld screen asks for nothing";
+    const auto chart = catalog.make(*run.host, "chart", {});
+    ASSERT_TRUE(chart);
+    EXPECT_EQ(chart->name(), "chart");
+}
+
+TEST(pack_front_end, content_makes_a_screen_only_with_what_it_is_made_from) {
+    pack_run run(fresh_dir("starspeed_pack_front_content_test"));
+    ASSERT_TRUE(run.start());
+    const auto& content = run.game->content_of_game();
+    EXPECT_TRUE(games::pack::content_makes(content, "chart"));
+    EXPECT_FALSE(games::pack::content_makes(content, "cockpit"));
+    EXPECT_FALSE(games::pack::content_makes(content, "trade"));
+    EXPECT_TRUE(games::pack::content_makes(content, "mod.someone.page")); // (not the catalogue's)
+}
+
+TEST(pack_front_end, a_menu_line_may_open_a_screen_of_the_catalogue_but_not_a_withheld_one) {
+    const auto menus = [](const char* screen) {
+        auto more = std::make_unique<vfs::memory_source>();
+        more->add(
+            "menus.json",
+            std::string(
+                R"({"pages": {"main_menu": {"choices": [{"label": "Go", "action": "screen", "screen": ")") +
+                screen + R"("}]}}})");
+        return more;
+    };
+    {
+        pack_run run(fresh_dir("starspeed_pack_front_screen_test"), menus("cockpit"));
+        const auto started = run.start();
+        ASSERT_FALSE(started);
+        EXPECT_NE(
+            std::string(started.message()).find("menus.json: a line opens the screen 'cockpit'"),
+            std::string::npos)
+            << started.message();
+    }
+    pack_run run(fresh_dir("starspeed_pack_front_screen_test"), menus("chart"));
+    ASSERT_TRUE(run.start({.intro = false}));
+    ASSERT_TRUE(run.game->begin_new_game(1));
+    run.press("key:return");
+    EXPECT_EQ(run.on_display(), "chart");
+}
+
+TEST(pack_front_end, a_bad_file_stops_the_game_naming_it) {
+    struct bad_case {
+        const char* path;
+        const char* text;
+        const char* said;
+    };
+    for (
+        const auto& [path, text, said] : std::vector<bad_case>{
+            {"menus.json", R"({"pages": {"main_menu": {"choices": [], "size": 1}}})",
+             "menus.json: page 'main_menu': there is nothing called 'size'"},
+            {"sequences/title.json", R"({"steps": [{"wait": 1, "for": 2}]})",
+             "sequences/title.json: step 1: there is nothing called 'for'"},
+            {"sequences/title.json", R"({"steps": [{"picture": "none_such"}]})",
+             "sequences/title.json: there is no picture 'none_such'"},
+            {"sequences/credits.json", "[]", "sequences/credits.json: must be an object"},
+            {"menus.json",
+             R"({"pages": {"main_menu": {"choices": [{"label": "x", "action": "sequence", "sequence": "nothing"}]}}})",
+             "there is no sequences/nothing.json"}}) {
+        auto more = std::make_unique<vfs::memory_source>();
+        more->add(path, text);
+        pack_run run(fresh_dir("starspeed_pack_front_bad_test"), std::move(more));
+        const auto started = run.start();
+        ASSERT_FALSE(started) << path;
+        EXPECT_NE(std::string(started.message()).find(said), std::string::npos)
+            << started.message();
+    }
+}
+
+TEST(pack_front_end, a_pack_with_no_menus_starts_a_new_game_at_once) {
+    pack_run run(fresh_dir("starspeed_pack_front_bare_test"), nullptr,
+                 {"game.toml", "clusters/1.json", "fonts/body.json", "fonts/body.png",
+                  "content/screen_words.json"});
+    ASSERT_TRUE(run.start());
+    EXPECT_EQ(run.on_display(), "chart");
+}

@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "sequence",
+  "description": "A sequence of a pack, in sequences/<name>.json: timed steps of pictures, words, sounds, waits and keys. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["steps"],
+  "properties": {
+    "space": {"$ref": "#/$defs/space"},
+    "shape": {"$ref": "#/$defs/shape"},
+    "steps": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "oneOf": [
+          {"$ref": "#/$defs/label"},
+          {"$ref": "#/$defs/clear"},
+          {"$ref": "#/$defs/picture"},
+          {"$ref": "#/$defs/text"},
+          {"$ref": "#/$defs/sound"},
+          {"$ref": "#/$defs/wait"},
+          {"$ref": "#/$defs/input"},
+          {"$ref": "#/$defs/jump"}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "space": {
+      "description": "Units across and down that the places are in (default 320 by 200).",
+      "type": "array",
+      "items": {"type": "integer", "minimum": 16, "maximum": 4096},
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+    "place": {"type": "integer", "minimum": -4096, "maximum": 4096},
+    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "ticks": {"type": "integer", "minimum": 0, "maximum": 100000},
+    "label": {
+      "description": "A place a jump goes to.",
+      "type": "object", "additionalProperties": false, "required": ["label"],
+      "properties": {"label": {"$ref": "#/$defs/name"}}
+    },
+    "clear": {
+      "description": "Everything shown goes; the page is of this colour.",
+      "type": "object", "additionalProperties": false, "required": ["clear"],
+      "properties": {"clear": {"$ref": "#/$defs/colour"}}
+    },
+    "picture": {
+      "description": "Shows pictures/<picture>.png at (x, y), putting up its colours unless colours is false.",
+      "type": "object", "additionalProperties": false, "required": ["picture"],
+      "properties": {
+        "picture": {"$ref": "#/$defs/name"},
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "colours": {"type": "boolean"}
+      }
+    },
+    "text": {
+      "description": "Shows words in the body font, their top at y and their left, middle or right at x.",
+      "type": "object", "additionalProperties": false, "required": ["text"],
+      "properties": {
+        "text": {"type": "string", "maxLength": 1000},
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "align": {"enum": ["left", "centre", "right"]}
+      }
+    },
+    "sound": {
+      "description": "Starts the sound of this name.",
+      "type": "object", "additionalProperties": false, "required": ["sound"],
+      "properties": {"sound": {"$ref": "#/$defs/name"}}
+    },
+    "wait": {
+      "description": "Holds what is shown for this many ticks.",
+      "type": "object", "additionalProperties": false, "required": ["wait"],
+      "properties": {"wait": {"$ref": "#/$defs/ticks"}}
+    },
+    "input": {
+      "description": "Waits for a key or a click: then goes on at the label 'then' (or at the next step). After this many ticks (0: never) it goes on without one.",
+      "type": "object", "additionalProperties": false, "required": ["input"],
+      "properties": {
+        "input": {"$ref": "#/$defs/ticks"},
+        "then": {"$ref": "#/$defs/name"}
+      }
+    },
+    "jump": {
+      "description": "Goes on at a label.",
+      "type": "object", "additionalProperties": false, "required": ["jump"],
+      "properties": {"jump": {"$ref": "#/$defs/name"}}
+    }
+  }
+}
