@@ -40,17 +40,16 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         return fail(errc::unsupported, "this is not Hyperspeed");
 
     std::unique_ptr<front_screens> g(new front_screens);
-    g->files_ = &files;
 
     // (The campaign has the game's content already; without one it is read here.)
-    std::unique_ptr<const supply::content_source> own_source;
     if (!campaign) {
         auto made = supply::read_original_content(files, *detected);
         if (!made)
             return std::unexpected(made.error());
-        own_source = std::move(*made);
+        g->own_content_ = std::move(*made);
     }
-    const auto& source = campaign ? campaign->content_of_game() : *own_source;
+    g->content_ = campaign ? &campaign->content_of_game() : g->own_content_.get();
+    const auto& source = *g->content_;
     const auto& opening = source.opening();
     g->logos_ = opening.pictures;
     g->logos_.insert(g->logos_.end(), opening.presents.begin(), opening.presents.end());
@@ -84,10 +83,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     g->pages_ = source.screens().menus.pages;
 
     // The body font: the second font of SPACE.FNT.
-    auto fnt_bytes = files.read("space.fnt");
-    if (!fnt_bytes)
-        return std::unexpected(fnt_bytes.error());
-    auto fonts = formats::parse_fnt(*fnt_bytes);
+    auto fonts = source.fonts("space.fnt");
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
@@ -138,13 +134,10 @@ std::unique_ptr<ui::screen> front_screens::make_intro() {
         return nullptr;
     std::vector<std::shared_ptr<const content::image>> pictures;
     for (const auto& name : logos_) {
-        auto bytes = files_->read(name);
-        if (!bytes)
+        auto picture = content_->picture(name);
+        if (!picture)
             return nullptr;
-        auto img = formats::load_pic_image(*bytes);
-        if (!img)
-            return nullptr;
-        pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
+        pictures.push_back(std::move(picture));
     }
     auto show =
         std::make_unique<screens::slide_screen>(std::move(pictures), screens::slide_screen::hold);
@@ -156,14 +149,10 @@ std::unique_ptr<ui::screen> front_screens::make_intro() {
 std::unique_ptr<ui::screen> front_screens::make_title_animation() {
     if (title_animation_.empty())
         return nullptr;
-    auto bytes = files_->read(title_animation_);
-    if (!bytes)
-        return nullptr;
-    auto pan = formats::parse_pan(*bytes);
+    auto pan = content_->animation(title_animation_);
     if (!pan || !pan->background)
         return nullptr;
-    return std::make_unique<screens::animation_screen>(
-        std::make_shared<const formats::pan_file>(std::move(*pan)));
+    return std::make_unique<screens::animation_screen>(std::move(pan));
 }
 
 std::unique_ptr<ui::screen> front_screens::make_briefing() {
@@ -172,37 +161,14 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
         return nullptr;
     briefing_assets assets;
 
-    auto pan_bytes = files_->read(briefing_animation_);
-    if (!pan_bytes)
+    assets.figure = content_->animation(briefing_animation_);
+    if (!assets.figure || !assets.figure->background)
         return nullptr;
-    auto pan = formats::parse_pan(*pan_bytes);
-    if (!pan || !pan->background)
-        return nullptr;
-    assets.figure = std::make_shared<const formats::pan_file>(std::move(*pan));
 
-    // The colours: members of the catalog of palettes, named like the files but for their
-    // extension.
-    auto catalog_bytes = files_->read("pal3d.cat");
-    if (!catalog_bytes)
-        return nullptr;
-    auto members = formats::parse_cat(*catalog_bytes);
-    if (!members)
-        return nullptr;
+    // The colours: named like the files but for their extension.
     const auto colours_named = [&](const std::string& file) -> std::optional<content::palette> {
-        std::string member = file.substr(0, file.find('.')) + ".PAL";
-        for (auto& c : member)
-            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        for (const auto& m : *members) {
-            std::string name = m.name;
-            for (auto& c : name)
-                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            if (name != member)
-                continue;
-            auto pic = formats::parse_pic(formats::cat_member(*catalog_bytes, m));
-            if (pic && pic->palette)
-                return pic->palette->colors;
-        }
-        return std::nullopt;
+        const auto named = content_->colours(file.substr(0, file.find('.')) + ".PAL");
+        return named ? std::optional(named->colors) : std::nullopt;
     };
     auto colours = colours_named(briefing_colours_);
     if (!colours)
@@ -214,42 +180,19 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
     const auto load_pan = [&](const std::string& file) -> std::shared_ptr<const formats::pan_file> {
         if (file.empty())
             return nullptr;
-        auto bytes = files_->read(file);
-        if (!bytes)
-            return nullptr;
-        auto parsed = formats::parse_pan(*bytes);
-        if (!parsed || !parsed->background)
-            return nullptr;
-        return std::make_shared<const formats::pan_file>(std::move(*parsed));
+        auto pan = content_->animation(file);
+        return pan && pan->background ? pan : nullptr;
     };
     assets.walk = load_pan(walk_animation_);
     assets.drop = load_pan(drop_animation_);
 
-    // The words: a count, that many offsets, the size of the text, and the text (pages end in
-    // NUL, lines in a carriage return).
-    auto text = files_->read(briefing_text_);
-    if (!text || text->size() < 4)
+    auto pages = content_->text_pages(briefing_text_);
+    if (!pages)
         return nullptr;
-    auto word = [&](std::size_t at) {
-        return static_cast<std::size_t>((*text)[at] | (*text)[at + 1] << 8);
-    };
-    const std::size_t count = word(0);
-    if (text->size() < 2 * count + 4)
-        return nullptr;
-    const std::size_t size = word(2 + 2 * count), base = 4 + 2 * count;
-    for (std::size_t i = 0; i < count; ++i) {
-        std::size_t from = base + word(2 + 2 * i);
-        std::string page;
-        while (from < text->size() && from < base + size && (*text)[from] != 0)
-            page.push_back(static_cast<char>((*text)[from++]));
-        assets.pages.push_back(std::move(page));
-    }
+    assets.pages.assign(pages->begin(), pages->end());
 
     // The font: the file's fonts are numbered from one, and the original loads the ninth.
-    auto fnt_bytes = files_->read(briefing_font_file_);
-    if (!fnt_bytes)
-        return nullptr;
-    auto fonts = formats::parse_fnt(*fnt_bytes);
+    const auto fonts = content_->fonts(briefing_font_file_);
     if (!fonts || fonts->size() < 9)
         return nullptr;
     assets.font = (*fonts)[8];
@@ -263,19 +206,14 @@ std::unique_ptr<ui::screen> front_screens::make_briefing() {
         constexpr int first_text[5] = {5, 0x11, 0x1b, 0x23, 0x29};
         constexpr int labels[5] = {-1, 0x30, 0x31, 0x32, 0x33};
         for (std::size_t i = 0; i < ship_plans_.size(); ++i) {
-            auto bytes = files_->read(ship_plans_[i].file);
-            auto unpacked = bytes ? formats::unpack_data_file(*bytes) : bytes;
-            auto catalog =
-                unpacked ? formats::parse_model_catalog(*unpacked)
-                         : core::result<formats::model_catalog>(std::unexpected(unpacked.error()));
-            if (!catalog) {
+            auto models = content_->model_set(ship_plans_[i].file);
+            if (!models) {
                 assets.ships.clear();
                 assets.trig = nullptr;
                 break;
             }
             ship_set set;
-            catalog->name = ship_plans_[i].file;
-            set.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+            set.models = std::move(models);
             set.order = ship_plans_[i].order;
             set.distances = ship_plans_[i].distances;
             set.first_text = first_text[i];
@@ -292,33 +230,14 @@ bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
     if (cockpit_name_.empty() || pages_.size() < 6)
         return false;
     if (!cockpit_) {
-        auto bytes = files_->read(cockpit_name_);
-        if (!bytes)
+        cockpit_ = content_->picture(cockpit_name_);
+        if (!cockpit_)
             return false;
-        auto img = formats::load_pic_image(*bytes);
-        if (!img)
-            return false;
-        cockpit_ = std::make_shared<const content::image>(std::move(*img));
     }
     if (!ship_palette_) {
         // The colours the ships are drawn in (the catalog's US3D), under the cockpit's own.
-        auto catalog = files_->read("pal3d.cat");
-        auto members =
-            catalog
-                ? formats::parse_cat(*catalog)
-                : core::result<std::vector<formats::cat_entry>>(std::unexpected(catalog.error()));
-        if (!members)
-            return false;
-        for (const auto& m : *members) {
-            std::string name = m.name;
-            for (auto& c : name)
-                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            if (name != "US3D.PAL")
-                continue;
-            auto pic = formats::parse_pic(formats::cat_member(*catalog, m));
-            if (pic && pic->palette)
-                ship_palette_ = pic->palette->colors;
-        }
+        if (const auto named = content_->colours("US3D.PAL"))
+            ship_palette_ = named->colors;
         if (!ship_palette_)
             return false;
     }
@@ -422,7 +341,7 @@ std::unique_ptr<ui::screen> front_screens::make_options_menu() {
         return nullptr;
     const auto& words = pages_[5];
     std::vector<screens::cockpit_menu_screen::item> items;
-    const bool ships = trig_ && files_->exists("us3d.zdt");
+    const bool ships = trig_ && content_->has_models("us3d.zdt");
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, false}); // (nothing behind most of them yet)
     if (items.size() >= 4)

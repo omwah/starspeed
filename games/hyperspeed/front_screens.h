@@ -1,5 +1,4 @@
 #pragma once
-
 #include "content/content.h"
 #include "core/error.h"
 #include "games/common/campaign/campaign.h"
@@ -7,6 +6,7 @@
 #include "games/common/hooks/port_pages.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/space3d/trig.h"
+#include "games/common/supply/content_source.h"
 #include "games/common/ui/screen.h"
 #include "vfs/vfs.h"
 
@@ -62,7 +62,8 @@ public:
 private:
     front_screens() = default;
 
-    const vfs::vfs* files_ = nullptr;
+    std::unique_ptr<const supply::content_source> own_content_; ///< without a campaign
+    const supply::content_source* content_ = nullptr;
     common::campaign* campaign_ = nullptr; ///< (not owned)
     content::font font_;
     std::vector<std::string> logos_;              ///< the pictures the game opens with

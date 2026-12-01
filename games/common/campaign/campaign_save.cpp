@@ -222,10 +222,10 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
             stderr,
             "warning: a saved game of the original cannot hold what mods keep; it is left out\n");
     const bool hs = data().program.save_layout == 3;
-    auto data = files_->read("clust" + std::to_string(current_cluster_) + ".bin");
-    if (!data)
+    auto found = content_->cluster(current_cluster_);
+    if (!found)
         return fail(errc::not_found, "no cluster to save");
-    auto cluster = formats::parse_cluster(*data);
+    auto& cluster = *found;
     if (!cluster)
         return std::unexpected(cluster.error());
     auto saved = formats::blank_sav(hs ? 3 : 1);
@@ -364,15 +364,12 @@ campaign::import_original_save(const std::filesystem::path& file) {
     int cluster_index = 0;
     std::size_t most = saved->cluster.systems.size() / 2; // (over half of them, to be that cluster)
     for (const int candidate : {1, 2, 3, 4}) {
-        auto data = files_->read("clust" + std::to_string(candidate) + ".bin");
-        if (!data)
-            continue;
-        auto cluster = formats::parse_cluster(*data);
-        if (!cluster || cluster->systems.size() != saved->cluster.systems.size())
+        const auto found = content_->cluster(candidate);
+        if (!found || !*found || (*found)->systems.size() != saved->cluster.systems.size())
             continue;
         std::size_t same = 0;
-        for (std::size_t i = 0; i < cluster->systems.size(); ++i) {
-            const auto& a = cluster->systems[i];
+        for (std::size_t i = 0; i < (*found)->systems.size(); ++i) {
+            const auto& a = (*found)->systems[i];
             const auto& b = saved->cluster.systems[i];
             same += a.x == b.x && a.y == b.y && a.z == b.z;
         }

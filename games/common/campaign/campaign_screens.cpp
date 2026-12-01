@@ -17,13 +17,7 @@ std::shared_ptr<const content::image> campaign::load_cockpit() {
         name = cockpit_name_;
     else
         return nullptr;
-    auto bytes = files_->read(name);
-    if (!bytes)
-        return nullptr;
-    auto img = formats::load_pic_image(*bytes);
-    if (!img)
-        return nullptr;
-    return std::make_shared<const content::image>(std::move(*img));
+    return content_->picture(name);
 }
 
 std::shared_ptr<const content::image> campaign::load_bracket() {
@@ -31,10 +25,7 @@ std::shared_ptr<const content::image> campaign::load_bracket() {
     constexpr int left = 0x74, top = 0x93, width = 0x11, height = 0x0B;
     if (bracket_picture_name_.empty())
         return nullptr;
-    auto bytes = files_->read(bracket_picture_name_);
-    if (!bytes)
-        return nullptr;
-    auto picture = formats::load_pic_image(*bytes);
+    const auto picture = content_->picture(bracket_picture_name_);
     if (!picture || picture->width < left + width || picture->height < top + height)
         return nullptr;
     content::image piece;
@@ -73,27 +64,8 @@ std::string campaign::models_stem(int species, int level) const {
 }
 
 std::optional<content::palette> campaign::fleet_palette(std::string_view stem) const {
-    auto file = files_->read("pal3d.cat");
-    if (!file)
-        return std::nullopt;
-    auto members = formats::parse_cat(*file);
-    if (!members)
-        return std::nullopt;
-    const auto upper = [](std::string name) {
-        for (auto& c : name)
-            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        return name;
-    };
-    const auto wanted = upper(std::string(stem) + ".pal");
-    for (const auto& member : *members) {
-        if (upper(member.name) != wanted)
-            continue;
-        auto pic = formats::parse_pic(formats::cat_member(*file, member));
-        if (!pic || !pic->palette)
-            return std::nullopt;
-        return pic->palette->colors;
-    }
-    return std::nullopt;
+    const auto colours = content_->colours(std::string(stem) + ".pal");
+    return colours ? std::optional(colours->colors) : std::nullopt;
 }
 
 std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species, int level) const {
@@ -104,19 +76,13 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
     }
     if (fleet_stem(species, level).empty())
         return std::nullopt;
-    auto models_file = files_->read(models_stem(species, level) + ".zdt");
-    if (!models_file)
+    const auto models = content_->model_set(models_stem(species, level) + ".zdt");
+    if (!models)
         return std::nullopt;
-    auto unpacked = formats::unpack_data_file(*models_file);
-    if (!unpacked)
-        return std::nullopt;
-    auto catalog = formats::parse_model_catalog(*unpacked);
     auto palette = fleet_palette(fleet_stem(species, level));
-    if (!catalog || !palette)
+    if (!palette)
         return std::nullopt;
-    catalog->name = models_stem(species, level) + ".zdt";
-    return screens::ship_view_screen::fleet{std::make_shared<const formats::model_catalog>(std::move(*catalog)),
-                                            *palette};
+    return screens::ship_view_screen::fleet{models, *palette};
 }
 
 std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
@@ -180,10 +146,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         bracket_ = load_bracket();
     a.bracket = bracket_;
     if (!missile_panel_ && !bracket_picture_name_.empty())
-        if (auto bytes = files_->read(bracket_picture_name_))
-            if (auto picture = formats::load_pic_image(*bytes))
-                missile_panel_ =
-                    std::make_shared<const content::image>(std::move(*picture));
+        missile_panel_ = content_->picture(bracket_picture_name_);
     a.missile_panel = missile_panel_;
     a.gauge_bars = gauge_bars_;
     a.system_names = system_names_;
@@ -504,19 +467,12 @@ std::shared_ptr<screens::animated_scene> campaign::title_scene() {
         const auto* name = strings_.find("terrain.picture.1");
         if (!name)
             return nullptr;
-        auto bytes = files_->read(*name);
-        if (!bytes)
+        auto picture = content_->picture(*name);
+        if (!picture)
             return nullptr;
-        auto img = formats::load_pic_image(*bytes);
-        if (!img)
-            return nullptr;
-        backdrop_picture_ = std::make_shared<const content::image>(std::move(*img));
-        if (!backdrop_animation_.empty()) {
-            if (auto pan_bytes = files_->read(backdrop_animation_)) {
-                if (auto pan = formats::parse_pan(*pan_bytes))
-                    backdrop_pan_ = std::make_shared<const formats::pan_file>(std::move(*pan));
-            }
-        }
+        backdrop_picture_ = std::move(picture);
+        if (!backdrop_animation_.empty())
+            backdrop_pan_ = content_->animation(backdrop_animation_);
     }
     if (!backdrop_pan_)
         return nullptr;
@@ -578,7 +534,7 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     std::vector<screens::cockpit_menu_screen::item> items;
     const bool fights = hit_boxes_ && brood_ && ship_assets_ && weapon_stats_;
     items.push_back({(*words)[1], true});
-    items.push_back({(*words)[2], files_->exists("clust2.bin")});
+    items.push_back({(*words)[2], content_->has_cluster(2)});
     items.push_back({(*words)[3], true});
     items.push_back({has_port_menus() ? "Practice Combat" : (*words)[4], fights});
     items.push_back({has_port_menus() ? "View Ships" : (*words)[5], ship_assets_.has_value()});
@@ -736,7 +692,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     auto label = [&](int i) { return strings_.get("menu.title." + std::to_string(i)); };
     entries.push_back(
         {label(0), true, [this] { return ui::screen_action::push(begin_new_game(1)); }});
-    entries.push_back({label(1), files_->exists("clust2.bin"),
+    entries.push_back({label(1), content_->has_cluster(2),
                        [this] { return ui::screen_action::push(begin_new_game(2)); }});
     entries.push_back({label(2), has_save(), [this]() -> ui::screen_action {
                            auto loaded = load_game();
@@ -786,13 +742,10 @@ std::unique_ptr<ui::screen> campaign::make_intro() {
         return nullptr;
     std::vector<std::shared_ptr<const content::image>> pictures;
     for (const auto& name : intro_pictures_) {
-        auto bytes = files_->read(name);
-        if (!bytes)
+        auto picture = content_->picture(name);
+        if (!picture)
             return nullptr;
-        auto img = formats::load_pic_image(*bytes);
-        if (!img)
-            return nullptr;
-        pictures.push_back(std::make_shared<const content::image>(std::move(*img)));
+        pictures.push_back(std::move(picture));
     }
     return std::make_unique<screens::intro_screen>(std::move(pictures));
 }
@@ -800,43 +753,23 @@ std::unique_ptr<ui::screen> campaign::make_intro() {
 std::unique_ptr<ui::screen> campaign::make_opening() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
-    auto models_file = files_->read("title3d1.zdt");
-    auto logo_file = files_->read("lspdlogo.pic");
-    if (!models_file || !logo_file)
-        return nullptr;
-    auto unpacked = formats::unpack_data_file(*models_file);
-    if (!unpacked)
-        return nullptr;
-    auto catalog = formats::parse_model_catalog(*unpacked);
-    auto logo = formats::load_pic_image(*logo_file);
-    if (!catalog || !logo || !logo->pal)
+    const auto models = content_->model_set("title3d1.zdt");
+    const auto logo = content_->picture("lspdlogo.pic");
+    if (!models || !logo || !logo->pal)
         return nullptr;
     screens::opening_screen::assets a;
-    catalog->name = "title3d1.zdt";
-    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.models = models;
     a.trig = ship_assets_->trig;
     a.presentation = &presentation_service();
     a.math = flight_math_;
     a.star_tables = star_tables_;
     a.palette = *logo->pal;
-    if (auto pan_bytes = files_->read("ces7.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            a.title_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
-    if (auto pan_bytes = files_->read("refit.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            if (pan->background)
-                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
+    a.title_animation = content_->animation("ces7.pan");
+    if (auto pan = content_->animation("refit.pan"); pan && pan->background)
+        a.bay_animation = std::move(pan);
     a.cockpit = load_cockpit();
-    if (auto pan_bytes = files_->read("out1.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            a.doors_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
-    if (auto pan_bytes = files_->read("out2.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            a.credits_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
+    a.doors_animation = content_->animation("out1.pan");
+    a.credits_animation = content_->animation("out2.pan");
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
     // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
@@ -887,15 +820,13 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
 std::shared_ptr<content::image> campaign::load_bay_doors() {
     if (doors_picture_name_.empty())
         return nullptr;
-    auto bytes = files_->read(doors_picture_name_);
-    if (!bytes)
+    const auto loaded = content_->picture(doors_picture_name_);
+    if (!loaded)
         return nullptr;
-    auto picture = formats::load_pic_image(*bytes);
-    if (!picture)
-        return nullptr;
+    auto picture = std::make_shared<content::image>(*loaded);
     if (!data().front.own_door_colours) // (drawn in the colours on show)
         picture->pal.reset();
-    return std::make_shared<content::image>(std::move(*picture));
+    return picture;
 }
 
 // The whole arrival: the docking movie, then the cockpit the ship leaves the bay into.
@@ -916,19 +847,12 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
 std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> chance) {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
-    auto models_file = files_->read("title3d1.zdt");
+    const auto models = content_->model_set("title3d1.zdt");
     auto cockpit = load_cockpit();
-    if (!models_file || !cockpit || !cockpit->pal)
-        return nullptr;
-    auto unpacked = formats::unpack_data_file(*models_file);
-    if (!unpacked)
-        return nullptr;
-    auto catalog = formats::parse_model_catalog(*unpacked);
-    if (!catalog)
+    if (!models || !cockpit || !cockpit->pal)
         return nullptr;
     screens::opening_screen::assets a;
-    catalog->name = "title3d1.zdt";
-    a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    a.models = models;
     a.trig = ship_assets_->trig;
     a.presentation = &presentation_service();
     a.later_rounding = data().rules.fight.later_rounding;
@@ -938,11 +862,8 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.palette = ship_assets_->palette;
     for (std::size_t i = 0; i < 192; ++i)
         a.palette.colors[i] = cockpit->pal->colors[i];
-    if (auto pan_bytes = files_->read("refit.pan")) {
-        if (auto pan = formats::parse_pan(*pan_bytes))
-            if (pan->background)
-                a.bay_animation = std::make_shared<const formats::pan_file>(std::move(*pan));
-    }
+    if (auto pan = content_->animation("refit.pan"); pan && pan->background)
+        a.bay_animation = std::move(pan);
     a.cockpit = cockpit;
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;

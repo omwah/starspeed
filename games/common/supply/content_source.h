@@ -2,7 +2,13 @@
 // What a game is made of, asked for by what it is. The program's screens and rules ask here, and
 // need not know which files an answer was read from.
 
+#include "content/cluster.h"
 #include "content/content.h"
+#include "core/error.h"
+#include "formats/original/dialog_bin.h"
+#include "formats/original/model.h"
+#include "formats/original/pan.h"
+#include "formats/original/pic.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -13,7 +19,11 @@
 #include "games/common/supply/trade_content.h"
 #include "games/common/supply/world_names.h"
 
+#include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace starspeed::games::supply {
 
@@ -31,6 +41,31 @@ public:
     virtual const trade_content& trading() const = 0;
     virtual const std::optional<engine_room_content>& engine_room() const = 0;
     virtual const translator_content& translator() const = 0;
+
+    // The game's larger pieces, by name. Each request reads and decodes afresh.
+
+    /// A picture with its own colours; null if the game has none or it cannot be read.
+    virtual std::shared_ptr<const content::image> picture(std::string_view name) const = 0;
+    /// An animated scene; null likewise.
+    virtual std::shared_ptr<const formats::pan_file> animation(std::string_view name) const = 0;
+    /// A catalogue of models, named as asked for; null likewise.
+    virtual std::shared_ptr<const formats::model_catalog>
+    model_set(std::string_view name) const = 0;
+    virtual bool has_models(std::string_view name) const = 0;
+    /// A named set of colours (the name's letters may be of either case).
+    virtual std::optional<formats::palette_range> colours(std::string_view name) const = 0;
+    /// The fonts kept under one name, or why they cannot be had.
+    virtual core::result<std::vector<content::font>> fonts(std::string_view name) const = 0;
+    /// A cluster's systems: nothing if the game has no such cluster, an error if it is bad.
+    virtual std::optional<core::result<content::cluster>> cluster(int number) const = 0;
+    virtual bool has_cluster(int number) const = 0;
+    /// What a species says: nothing if the game has no such file, an error if it is bad.
+    virtual std::optional<core::result<formats::dialog_bin>>
+    dialogue(std::string_view name) const = 0;
+    /// The pages of a text kept under one name.
+    virtual std::optional<std::vector<std::string>> text_pages(std::string_view name) const = 0;
+    /// The words of the endings that are kept apart from the others.
+    virtual std::optional<std::vector<std::string>> ending_words() const = 0;
 };
 
 } // namespace starspeed::games::supply

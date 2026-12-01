@@ -50,12 +50,11 @@ hyperspeed_ending_state ending_state_of_world(const campaign& g) {
 
 std::unique_ptr<ui::screen> ending_screen_for(campaign& g, const hyperspeed_ending_state& state,
                                               const ending_outcome& outcome) {
-    auto strings_file = g.files().read("ending.bin");
-    if (!strings_file)
+    auto file = g.content_of_game().ending_words();
+    if (!file)
         return nullptr;
     hyperspeed_ending_words words;
-    words.file =
-        parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
+    words.file = std::move(*file);
     words.program = g.ending_program_words();
     if (!words.complete())
         return nullptr;

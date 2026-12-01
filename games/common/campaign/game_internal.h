@@ -108,10 +108,6 @@ private:
     std::function<std::unique_ptr<ui::screen>()> next_;
 };
 
-inline core::result<core::byte_vector> read_file(const vfs::vfs& files, const std::string& name) {
-    return files.read(name);
-}
-
 class handoff_screen final : public ui::screen {
 public:
     std::string_view name() const override { return "handoff"; }

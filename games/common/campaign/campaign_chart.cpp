@@ -65,11 +65,11 @@ std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
 
 std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state,
                                                        const ending_outcome& outcome) {
-    auto strings_file = files_->read("ending.bin");
-    if (!strings_file)
+    auto file = content_->ending_words();
+    if (!file)
         return nullptr;
     ending_words words;
-    words.file = parse_ending_strings(std::vector<std::uint8_t>(strings_file->begin(), strings_file->end()));
+    words.file = std::move(*file);
     words.program = ending_program_words_;
     if (!words.complete())
         return nullptr;
@@ -79,26 +79,22 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
     if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
         return nullptr;
-    auto pan_file = files_->read("ending.pan");
-    auto pic_file = files_->read(ending_picture_name_);
-    auto font_file = files_->read("aliens.fnt");
-    if (!pan_file || !pic_file || !font_file)
+    const auto pan = content_->animation("ending.pan");
+    const auto pic = content_->picture(ending_picture_name_);
+    const auto fonts = content_->fonts("aliens.fnt");
+    if (!pan || !pic || !fonts || fonts->size() < 9)
         return nullptr;
-    auto pan = formats::parse_pan(*pan_file);
-    auto pic_parsed = formats::parse_pic(*pic_file);
-    auto fonts = formats::parse_fnt(*font_file);
-    if (!pan || !pic_parsed || !pic_parsed->image || !fonts || fonts->size() < 9)
-        return nullptr;
-    auto pic = &*pic_parsed->image;
     ending_screen::assets a;
-    a.scene = std::make_shared<const formats::pan_file>(std::move(*pan));
+    a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)
     a.palette_picture = *pic;
     a.palette_picture.pal = content::palette{};
-    if (pic_parsed->palette)
-        for (int i = pic_parsed->palette->first; i <= pic_parsed->palette->last && i < 256; ++i)
+    a.palette_picture.pal_first = content::image{}.pal_first;
+    a.palette_picture.pal_last = content::image{}.pal_last;
+    if (pic->pal)
+        for (int i = pic->pal_first; i <= pic->pal_last && i < 256; ++i)
             a.palette_picture.pal->colors[static_cast<std::size_t>(i)] =
-                pic_parsed->palette->colors.colors[static_cast<std::size_t>(i)];
+                pic->pal->colors[static_cast<std::size_t>(i)];
     a.planet.width = 0xEE, a.planet.height = 0xC6;
     a.planet.pixels.resize(static_cast<std::size_t>(a.planet.width * a.planet.height));
     for (int y = 0; y < a.planet.height; ++y)
@@ -108,9 +104,7 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.font = (*fonts)[8]; // (the ninth font: the program asks for number 9 of the file)
     a.title_font = (*fonts)[3]; // (and number 4 for the closing title)
     if (!page.closing_scene.empty())
-        if (auto bytes = files_->read(page.closing_scene))
-            if (auto last = formats::parse_pan(*bytes))
-                a.closing_scene = std::make_shared<const formats::pan_file>(std::move(*last));
+        a.closing_scene = content_->animation(page.closing_scene);
     a.page = std::move(page);
     a.title = [this] { return title_page(); };
     a.variant = variant;
@@ -147,16 +141,12 @@ void campaign::forget_game() {
 }
 
 std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
-    const std::string file = "clust" + std::to_string(cluster_index) + ".bin";
-    auto bytes = files_->read(file);
-    if (!bytes)
-        return nullptr;
-    auto cluster = formats::parse_cluster(*bytes);
-    if (!cluster)
+    const auto found = content_->cluster(cluster_index);
+    if (!found || !*found)
         return nullptr;
     forget_game();
     world_.clear();
-    const auto systems = spawn_cluster(world_, *cluster);
+    const auto systems = spawn_cluster(world_, **found);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(
         player, trade::ship_cargo{starting_goods_, trade::full_fuel});
@@ -313,10 +303,7 @@ screens::starmap_screen::assets::information campaign::load_chart_information() 
     if (from.picture.empty() || from.frames.empty())
         return info;
     const auto& name = from.picture;
-    auto bytes = files_->read(name);
-    if (!bytes)
-        return info;
-    auto picture = formats::load_pic_image(*bytes);
+    const auto picture = content_->picture(name);
     if (!picture)
         return info;
     // Each picture is what its frame holds.
@@ -343,33 +330,21 @@ void campaign::load_chart_palette() {
 }
 
 std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
-    auto palettes_file = files_->read("pal3d.cat");
-    if (!palettes_file || !ship_assets_ || !cockpit_)
+    if (!ship_assets_ || !cockpit_)
         return std::nullopt;
-    auto members = formats::parse_cat(*palettes_file);
-    if (!members)
+    const auto named = content_->colours(wanted);
+    if (!named)
         return std::nullopt;
     content::palette colours = ship_assets_->palette;
     if (cockpit_->pal)
         for (std::size_t i = 0; i < 192; ++i)
             colours.colors[i] = cockpit_->pal->colors[i];
-    for (const auto& member : *members) {
-        std::string name = member.name;
-        for (auto& c : name)
-            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (name != wanted)
-            continue;
-        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
-        if (!pic || !pic->palette)
-            return std::nullopt;
-        for (int i = pic->palette->first; i <= pic->palette->last && i < 256; ++i)
-            colours.colors[static_cast<std::size_t>(i)] = pic->palette->colors.colors[static_cast<std::size_t>(i)];
-        return colours;
-    }
-    return std::nullopt;
+    for (int i = named->first; i <= named->last && i < 256; ++i)
+        colours.colors[static_cast<std::size_t>(i)] =
+            named->colors.colors[static_cast<std::size_t>(i)];
+    return colours;
 }
 
-// The ship's place: where its system is, or where the last leg left it in space.
 std::array<std::int16_t, 3> campaign::ship_position() const {
     if (ship_adrift_)
         return space_position_;
@@ -455,20 +430,21 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     a.font = message_font_;
     a.words = status_words();
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
-    if (auto bytes = files_->read(status_picture_name_))
-        if (auto picture = formats::load_pic_image(*bytes)) {
-            constexpr std::array<std::array<int, 2>, 4> at{{{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
-            for (std::size_t i = 0; i < 4; ++i) {
-                auto& icon = a.icons[i];
-                icon.width = 0x13, icon.height = 0x11;
-                if (at[i][0] + icon.width > picture->width || at[i][1] + icon.height > picture->height)
-                    continue;
-                for (int y = 0; y < icon.height; ++y) {
-                    const auto row = picture->pixels.begin() + (at[i][1] + y) * picture->width + at[i][0];
-                    icon.pixels.insert(icon.pixels.end(), row, row + icon.width);
-                }
+    if (const auto picture = content_->picture(status_picture_name_)) {
+        constexpr std::array<std::array<int, 2>, 4> at{
+            {{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
+        for (std::size_t i = 0; i < 4; ++i) {
+            auto& icon = a.icons[i];
+            icon.width = 0x13, icon.height = 0x11;
+            if (at[i][0] + icon.width > picture->width || at[i][1] + icon.height > picture->height)
+                continue;
+            for (int y = 0; y < icon.height; ++y) {
+                const auto row =
+                    picture->pixels.begin() + (at[i][1] + y) * picture->width + at[i][0];
+                icon.pixels.insert(icon.pixels.end(), row, row + icon.width);
             }
         }
+    }
     return a;
 }
 

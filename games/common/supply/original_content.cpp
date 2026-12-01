@@ -1,7 +1,11 @@
 #include "games/common/supply/original_content.h"
 
 #include "content/tables.h"
+#include "formats/original/cat.h"
+#include "formats/original/cluster.h"
 #include "formats/original/exe.h"
+#include "formats/original/fnt.h"
+#include "formats/original/packed.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
 #include "games/common/world/species_ids.h"
@@ -9,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -575,8 +580,9 @@ translator_content read_translator(const blocks& from) {
 
 class original_content final : public content_source {
 public:
-    original_content(const content::game_content& program, std::vector<trade::price_row> prices)
-        : strings_(program.strings), cockpit_(read_cockpit(blocks(program))),
+    original_content(const vfs::vfs& files, const content::game_content& program,
+                     std::vector<trade::price_row> prices)
+        : files_(&files), strings_(program.strings), cockpit_(read_cockpit(blocks(program))),
           fight_(read_fight_words(blocks(program))), names_(read_world_names(blocks(program))),
           screens_(read_screen_words(blocks(program))),
           opening_(read_opening(blocks(program), program)),
@@ -597,7 +603,120 @@ public:
     const std::optional<engine_room_content>& engine_room() const override { return engine_room_; }
     const translator_content& translator() const override { return translator_; }
 
+    std::shared_ptr<const content::image> picture(std::string_view name) const override {
+        const auto bytes = read(name);
+        if (!bytes)
+            return nullptr;
+        auto image = formats::load_pic_image(*bytes);
+        return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
+    }
+    std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
+        const auto bytes = read(name);
+        if (!bytes)
+            return nullptr;
+        auto pan = formats::parse_pan(*bytes);
+        return pan ? std::make_shared<const formats::pan_file>(std::move(*pan)) : nullptr;
+    }
+    std::shared_ptr<const formats::model_catalog> model_set(std::string_view name) const override {
+        const auto bytes = read(name);
+        if (!bytes)
+            return nullptr;
+        const auto unpacked = formats::unpack_data_file(*bytes);
+        if (!unpacked)
+            return nullptr;
+        auto catalog = formats::parse_model_catalog(*unpacked);
+        if (!catalog)
+            return nullptr;
+        catalog->name = name;
+        return std::make_shared<const formats::model_catalog>(std::move(*catalog));
+    }
+    bool has_models(std::string_view name) const override {
+        return files_->exists(std::string(name));
+    }
+    std::optional<formats::palette_range> colours(std::string_view name) const override {
+        const auto file = read("pal3d.cat");
+        if (!file)
+            return std::nullopt;
+        const auto members = formats::parse_cat(*file);
+        if (!members)
+            return std::nullopt;
+        const auto upper = [](std::string_view text) {
+            std::string made(text);
+            for (auto& c : made)
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            return made;
+        };
+        const auto wanted = upper(name);
+        for (const auto& member : *members) {
+            if (upper(member.name) != wanted)
+                continue;
+            const auto pic = formats::parse_pic(formats::cat_member(*file, member));
+            if (pic && pic->palette)
+                return *pic->palette;
+        }
+        return std::nullopt;
+    }
+    core::result<std::vector<content::font>> fonts(std::string_view name) const override {
+        const auto bytes = files_->read(std::string(name));
+        if (!bytes)
+            return std::unexpected(bytes.error());
+        return formats::parse_fnt(*bytes);
+    }
+    std::optional<core::result<content::cluster>> cluster(int number) const override {
+        const auto bytes = read(cluster_file(number));
+        if (!bytes)
+            return std::nullopt;
+        return formats::parse_cluster(*bytes);
+    }
+    bool has_cluster(int number) const override { return files_->exists(cluster_file(number)); }
+    std::optional<core::result<formats::dialog_bin>>
+    dialogue(std::string_view name) const override {
+        const auto bytes = read(name);
+        if (!bytes)
+            return std::nullopt;
+        return formats::parse_dialog_bin(*bytes);
+    }
+    std::optional<std::vector<std::string>> text_pages(std::string_view name) const override {
+        // A count, that many offsets, the size of the text, and the text (pages end in NUL, lines
+        // in a carriage return).
+        const auto text = read(name);
+        if (!text || text->size() < 4)
+            return std::nullopt;
+        const auto word = [&](std::size_t at) {
+            return static_cast<std::size_t>((*text)[at] | (*text)[at + 1] << 8);
+        };
+        const std::size_t count = word(0);
+        if (text->size() < 2 * count + 4)
+            return std::nullopt;
+        const std::size_t size = word(2 + 2 * count), base = 4 + 2 * count;
+        std::vector<std::string> pages;
+        for (std::size_t i = 0; i < count; ++i) {
+            std::size_t from = base + word(2 + 2 * i);
+            std::string page;
+            while (from < text->size() && from < base + size && (*text)[from] != 0)
+                page.push_back(static_cast<char>((*text)[from++]));
+            pages.push_back(std::move(page));
+        }
+        return pages;
+    }
+    std::optional<std::vector<std::string>> ending_words() const override {
+        const auto bytes = read("ending.bin");
+        if (!bytes)
+            return std::nullopt;
+        return common::parse_ending_strings(
+            std::vector<std::uint8_t>(bytes->begin(), bytes->end()));
+    }
+
 private:
+    static std::string cluster_file(int number) {
+        return "clust" + std::to_string(number) + ".bin";
+    }
+    std::optional<core::byte_vector> read(std::string_view name) const {
+        auto bytes = files_->read(std::string(name));
+        return bytes ? std::optional(std::move(*bytes)) : std::nullopt;
+    }
+
+    const vfs::vfs* files_; ///< where the game's files are found (it outlives this)
     content::string_table strings_;
     cockpit_content cockpit_;
     fight_words fight_;
@@ -636,7 +755,7 @@ read_original_content(const vfs::vfs& files, const import::detection& detected) 
                 return std::unexpected(parsed.error());
             prices.push_back(*parsed);
         }
-    return std::make_unique<original_content>(program, std::move(prices));
+    return std::make_unique<original_content>(files, program, std::move(prices));
 }
 
 } // namespace starspeed::games::supply

@@ -47,10 +47,7 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->spare_cell_ = trading.spare_cells;
 
     // The body font: the second font of SPACE.FNT.
-    auto fnt_bytes = read_file(files, "space.fnt");
-    if (!fnt_bytes)
-        return std::unexpected(fnt_bytes.error());
-    auto fonts = formats::parse_fnt(*fnt_bytes);
+    auto fonts = g->content_->fonts("space.fnt");
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
@@ -70,10 +67,10 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
         const int species = entry.value("cluster", 1) * 100 + entry.value("species", 0);
         const std::string file = entry.value("bin", "");
         const std::string graph = entry.value("graph", "");
-        auto bin = files.read(file);
-        if (!bin)
+        auto said = g->content_->dialogue(file);
+        if (!said)
             continue; // this copy of the game does not have the species' dialogue file
-        auto parsed = formats::parse_dialog_bin(*bin);
+        auto& parsed = *said;
         if (!parsed)
             return fail(parsed.error().code, file + ": " + parsed.error().message);
         auto conversation = dialog::parse_conversation(
@@ -113,14 +110,8 @@ void campaign::load_trade_page() {
     const auto& from = content_->trading().page;
     if (!from)
         return;
-    auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
-        if (name.empty())
-            return nullptr;
-        auto bytes = files_->read(name);
-        if (!bytes)
-            return nullptr;
-        auto image = formats::load_pic_image(*bytes);
-        return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
+    const auto load_picture = [&](const std::string& name) {
+        return name.empty() ? nullptr : content_->picture(name);
     };
     auto a = from->page;
     const auto &sheet_name = from->sheet, &backdrop_name = from->backdrop;
@@ -158,14 +149,8 @@ void campaign::load_engine_room() {
     const auto& from = content_->engine_room();
     if (!from)
         return;
-    auto load_picture = [&](const std::string& name) -> std::shared_ptr<const content::image> {
-        if (name.empty())
-            return nullptr;
-        auto bytes = files_->read(name);
-        if (!bytes)
-            return nullptr;
-        auto image = formats::load_pic_image(*bytes);
-        return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
+    const auto load_picture = [&](const std::string& name) {
+        return name.empty() ? nullptr : content_->picture(name);
     };
     auto a = from->room;
     a.backdrop = load_picture(from->backdrop);
@@ -309,38 +294,20 @@ void campaign::load_ship_assets() {
         player_ship_ = new_ship_ = *tables.new_ship;
     if (!tables.angles->trig)
         return;
-    auto models_file = files_->read("us3d.zdt");
-    auto palettes_file = files_->read("pal3d.cat");
-    if (!models_file || !palettes_file)
+    const auto models = content_->model_set("us3d.zdt");
+    if (!models)
         return;
-    auto unpacked = formats::unpack_data_file(*models_file);
-    if (!unpacked)
-        return;
-    auto catalog = formats::parse_model_catalog(*unpacked);
-    auto members = formats::parse_cat(*palettes_file);
-    if (!catalog || !members)
-        return;
-    for (const auto& member : *members) {
-        std::string name = member.name;
-        for (auto& c : name)
-            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        if (name != "US3D.PAL")
-            continue;
-        auto pic = formats::parse_pic(formats::cat_member(*palettes_file, member));
-        if (!pic || !pic->palette)
-            return;
+    if (const auto colours = content_->colours("US3D.PAL")) {
         screens::ship_view_screen::assets a;
-        catalog->name = "us3d.zdt";
-        a.models = std::make_shared<const formats::model_catalog>(std::move(*catalog));
+        a.models = models;
         a.trig = tables.angles->trig;
-        a.palette = pic->palette->colors;
+        a.palette = colours->colors;
         // In the 256-colour mode a model's colour numbers are palette numbers as they are (the
         // original's tables that remap them are for its CGA and EGA modes).
         for (int i = 0; i < 256; ++i)
             a.colours[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(i);
         a.title = "SHIP";
         ship_assets_ = std::move(a);
-        return;
     }
 }
 

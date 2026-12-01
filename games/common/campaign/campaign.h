@@ -96,7 +96,6 @@ public:
     entt::registry& world() { return world_; }
     const entt::registry& world() const { return world_; }
     // What a game's pages read of the campaign's state.
-    const vfs::vfs& files() const { return *files_; }
     const std::vector<std::string>& ending_program_words() const { return ending_program_words_; }
     std::uint64_t ticks() const { return ticks_; }
     /// Builds the ending's screen for a page (the game's pages decide the page).
@@ -124,6 +123,7 @@ public:
 
     /// What was read from the program file, for a game's own screens to take theirs from.
     /// What the game is made of.
+    const vfs::vfs& files() const { return *files_; }
     const supply::content_source& content_of_game() const { return *content_; }
     /// The names of the screens `make_named` knows, and the screen of one of them (see
     /// `hooks::screen_catalog`).

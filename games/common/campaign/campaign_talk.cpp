@@ -171,16 +171,12 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     if (!terrain)
         return std::nullopt;
     if (!talk_view_) {
-        auto fonts_bytes = files_->read("aliens.fnt");
-        auto buttons_bytes = files_->read("buttons.pic");
-        if (!fonts_bytes || !buttons_bytes)
-            return std::nullopt;
-        auto fonts = formats::parse_fnt(*fonts_bytes);
-        auto buttons = formats::load_pic_image(*buttons_bytes);
+        auto fonts = content_->fonts("aliens.fnt");
+        const auto buttons = content_->picture("buttons.pic");
         if (!fonts || fonts->size() < 4 || !buttons)
             return std::nullopt;
         screens::conversation_screen::translator t;
-        t.buttons = std::make_shared<const content::image>(std::move(*buttons));
+        t.buttons = buttons;
         talk_fonts_ = std::move(*fonts);
         t.text_font = talk_fonts_[0];
         t.label_font = message_font_;
@@ -189,22 +185,19 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
             return std::nullopt;
         talk_view_ = std::move(t);
     }
-    auto pic_bytes = files_->read(*terrain);
-    auto pan_bytes = files_->read(scene->second);
-    if (!pic_bytes || !pan_bytes)
+    auto pic = content_->picture(*terrain);
+    const auto loaded = content_->animation(scene->second);
+    if (!pic || !loaded)
         return std::nullopt;
-    auto pic = formats::load_pic_image(*pic_bytes);
-    auto pan = formats::parse_pan(*pan_bytes);
-    if (!pic || !pan)
-        return std::nullopt;
+    auto pan = std::make_shared<formats::pan_file>(*loaded);
     // (The original keeps only the animation's first 128 colours: the others stay the terrain picture's.)
     if (pan->palette && pic->pal && pan->palette->last > 127)
         pan->palette->last = 127;
     auto t = *talk_view_;
     const auto font_at = talk_font_.find(key);
     t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];
-    t.backdrop = std::make_shared<const content::image>(std::move(*pic));
-    t.pan = std::make_shared<const formats::pan_file>(std::move(*pan));
+    t.backdrop = std::move(pic);
+    t.pan = std::move(pan);
     return t;
 }
 
