@@ -1,0 +1,1 @@
+TinySoundFont, the SoundFont 2 synthesiser that plays a pack's MIDI files. Source: github.com/schellingb/TinySoundFont, commit a3621a19c6504885cd9583e6e26c35bc954fc8ec (tsf.h only; tml.h is not used, the game reads MIDI files itself). MIT licence (LICENSE). SHA-256 of tsf.h: 70d55963c98f60ebb81518eaa1f25d46888d5180eb5f5289fd6b74ffc177d197. The file is unchanged.

@@ -49,3 +49,8 @@ target_include_directories(starspeed_audio_readers SYSTEM INTERFACE dr_libs stb_
 add_library(starspeed_cgltf INTERFACE)
 add_library(starspeed::cgltf ALIAS starspeed_cgltf)
 target_include_directories(starspeed_cgltf SYSTEM INTERFACE cgltf)
+
+# The SoundFont synthesiser MIDI cues play on (header only; its code is compiled in engine/audio).
+add_library(starspeed_tinysoundfont INTERFACE)
+add_library(starspeed::tinysoundfont ALIAS starspeed_tinysoundfont)
+target_include_directories(starspeed_tinysoundfont SYSTEM INTERFACE tinysoundfont)
