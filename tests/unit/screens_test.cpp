@@ -629,9 +629,11 @@ TEST(slide_screen, each_picture_comes_a_frame_after_its_colours_and_the_show_end
     tick_to(1);
     EXPECT_EQ(&show->shown(), c.get());
     EXPECT_FALSE(show->finished());
-    tick_to(120);
-    EXPECT_TRUE(show->finished());
-    EXPECT_NE(s.screens().top(), show); // popped
+    tick_to(119);
+    ASSERT_EQ(s.screens().top(), show);
+    EXPECT_FALSE(show->finished());
+    tick_to(1);
+    EXPECT_NE(s.screens().top(), show); // finished, and popped: it is gone
 }
 
 TEST(slide_screen, a_key_ends_the_show) {
@@ -674,10 +676,10 @@ TEST(animation_screen, steps_land_on_every_second_tick_of_the_pc_clock_and_the_e
     tick_to(1);
     EXPECT_EQ(show->steps(), 3);
     tick_to(7);
+    ASSERT_EQ(s.screens().top(), show);
     EXPECT_FALSE(show->finished());
     tick_to(1);
-    EXPECT_TRUE(show->finished());
-    EXPECT_NE(s.screens().top(), show); // popped
+    EXPECT_NE(s.screens().top(), show); // the script ended: the screen is popped, and gone
 }
 
 TEST(animation_screen, a_key_ends_it) {

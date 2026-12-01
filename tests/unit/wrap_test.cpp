@@ -15,6 +15,13 @@ TEST(wrap, multiplies_modulo_width) {
     EXPECT_EQ((wrap_u16(0xFFFF) * wrap_u16(0xFFFF)).value(), 1);
 }
 
+// (A constant expression admits no undefined behaviour: these do not compile where the product
+// overflows.)
+static_assert((wrap_u16(0xFFFF) * wrap_u16(0xFFFF)).value() == 1);
+static_assert((wrap_i16(-1) * wrap_i16(-1)).value() == 1);
+static_assert((wrap_i16(-32768) * wrap_i16(-32768)).value() == 0);
+static_assert((wrap_i32(std::int32_t{-2147483647 - 1}) * wrap_i32(-1)).value() == -2147483647 - 1);
+
 TEST(wrap, converts_by_truncation) {
     EXPECT_EQ(wrap_i16(0x12345).value(), 0x2345);
     EXPECT_EQ(wrap_u16(-1).value(), 0xFFFF);

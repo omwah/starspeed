@@ -28,7 +28,11 @@ public:
 
     friend constexpr wrap operator+(wrap a, wrap b) noexcept { return wrap(u(a) + u(b)); }
     friend constexpr wrap operator-(wrap a, wrap b) noexcept { return wrap(u(a) - u(b)); }
-    friend constexpr wrap operator*(wrap a, wrap b) noexcept { return wrap(u(a) * u(b)); }
+    // (Two 16-bit values would be multiplied as `int`, which 0xFFFF times itself overflows.)
+    friend constexpr wrap operator*(wrap a, wrap b) noexcept {
+        using wide = std::common_type_t<unsigned_type, unsigned>;
+        return wrap(static_cast<wide>(u(a)) * static_cast<wide>(u(b)));
+    }
     constexpr wrap operator-() const noexcept { return wrap(unsigned_type(0) - u(*this)); }
 
     constexpr wrap& operator+=(wrap o) noexcept { return *this = *this + o; }

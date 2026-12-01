@@ -1794,7 +1794,9 @@ TEST(lightspeed_slice, the_ending_plays_its_scene_its_page_the_planet_and_the_fa
     ASSERT_TRUE(run_until(phase::hold, 2000));
     ASSERT_TRUE(run_until(phase::planet_out, 2000));
     shot(session, "ending_3_held");
-    ASSERT_TRUE(run_until(phase::done, 2000) || session.screens().size() == 1u);
+    // (The screen is gone once the ending leaves: it is not asked anything more.)
+    for (int i = 0; i < 2000 && session.screens().size() > 1u; ++i)
+        session.tick();
     EXPECT_EQ(session.screens().size(), 1u) << "the ending leaves when the planet is gone";
     EXPECT_NE(dynamic_cast<games::screens::cockpit_menu_screen*>(session.screens().top()), nullptr)
         << "the game is back at its first menu";
