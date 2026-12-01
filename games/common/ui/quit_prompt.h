@@ -21,6 +21,7 @@ public:
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
     bool captures_mouse() const override { return captures_; }
+    bool keeps_layout() const override { return true; }
 
 private:
     std::string question_, below_;

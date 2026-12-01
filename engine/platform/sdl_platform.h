@@ -3,6 +3,7 @@
 #include "audio/audio_source.h"
 #include "content/content.h"
 #include "core/error.h"
+#include "core/layout.h"
 #include "input/input.h"
 
 #include <cstdint>
@@ -14,9 +15,10 @@ namespace starspeed::platform {
 
 struct platform_config {
     std::string title = "starspeed";
-    int logical_width = 320; ///< the coordinate space the game draws in
-    int logical_height = 200;
-    int scale = 3; ///< initial window size as a multiple of the logical size
+    int logical_width =
+        core::layout_space::default_width; ///< the game's own size, which windows are multiples of
+    int logical_height = core::layout_space::default_height;
+    int scale = 3; ///< initial window size as a multiple of the game's size
     bool fullscreen = false;
     int sample_rate = 44100;
     bool sound = true; ///< open an audio device (without one, or if none can be had, the game is silent)
@@ -26,8 +28,8 @@ struct platform_config {
 /// game's picture, keyboard / mouse / gamepad input, and an audio output.
 ///
 /// This is the only code in the engine that includes SDL headers. The picture
-/// is scaled to fit the window with the logical aspect ratio preserved and
-/// nearest-neighbour sampling, so the 320x200 look stays crisp.
+/// is scaled to fit the window with its aspect ratio preserved and
+/// nearest-neighbour sampling, so the pixels stay crisp.
 class sdl_platform {
 public:
     /// Initialises SDL and opens the window and, if asked for, the audio device. An audio device that cannot
@@ -38,19 +40,22 @@ public:
     sdl_platform(const sdl_platform&) = delete;
     sdl_platform& operator=(const sdl_platform&) = delete;
 
-    /// Shows an image (any size; indexed images must carry a palette).
+    /// Shows an image (any size; indexed images must carry a palette). From here on pointer
+    /// positions are told in its pixels.
     core::result<void> present(const content::image& frame);
 
-    /// Collects pending input into `out` (appending). Pointer positions are
-    /// in logical coordinates. @return false once the user asked to quit.
+    /// Collects pending input into `out` (appending). Pointer positions are in pixels of the
+    /// picture shown (the game's size, before one has been). @return false once the user asked to
+    /// quit.
     bool poll(std::vector<input::input_event>& out);
 
     /// Holds the mouse in the window (hidden, reporting only how far it moves) or lets it go.
-    /// Pointer events keep coming in logical coordinates either way.
+    /// Pointer events keep coming in pixels of the picture either way.
     void set_mouse_captured(bool captured);
 
-    /// Lets the mouse go (if held) and puts the pointer at a place of the picture, in logical coordinates. No
-    /// pointer event tells of the move. (Some window systems move a pointer only as it is let go.)
+    /// Lets the mouse go (if held) and puts the pointer at a place of the picture, in its pixels.
+    /// No pointer event tells of the move. (Some window systems move a pointer only as it is let
+    /// go.)
     void place_pointer(int x, int y);
 
     /// Sets (or, with nullptr, clears) the audio source. The source must

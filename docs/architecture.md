@@ -21,7 +21,7 @@ A layer uses only the layers above it in this list.
 6. `engine/sim`, `engine/save`: the EnTT world, the schedule, the fixed-step simulation; versioned JSON saves with a
    serializer per component.
 7. `engine/render`, `engine/audio`, `engine/input`, `engine/settings`: the `renderer` interface and its indexed
-   320x200 implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
+   implementation; an OPL2 synthesiser (the vendored ymfm) and the AdLib sequencer behind the `sound_driver`
    interface, with beside them the MT-32 driver, which sends MIDI, and the synthesiser that plays it (libmt32emu,
    optional, from the player's ROMs), and a switch over whichever of the two devices is in use; actions and their bindings; the settings file.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
@@ -97,6 +97,10 @@ Behaviour is changed by substitution, not by editing the core. Three things can 
 How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the
 renderer the screens draw with and the painters of their 3D models. The program's own is the originals' 320x200 picture
 of palette indices and their software renderer.
+
+Each screen lays itself out in a space of its own (`ui::screen::layout`, 320x200 where it says nothing). The renderer
+draws pictures for that space, of as many pixels to a unit as the presentation says; the session tells the pointer in
+its units and counts steering as if every space were as wide as the default one.
 
 Mods are written for a version of the mod interface, which each names (`api`); the
 [modding guide](modding/README.md#what-stays-the-same) says what stays the same through a version. A manifest can name

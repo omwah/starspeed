@@ -7,12 +7,19 @@
 namespace starspeed::games {
 
 session::session(content::font font, input::bindings bindings, content::font cockpit_font,
-                 std::unique_ptr<render::renderer> renderer)
+                 present::presentation* drawing)
     : font_(std::move(font)), cockpit_font_(std::move(cockpit_font)),
-      bindings_(std::move(bindings)), state_(bindings_),
-      renderer_(renderer ? std::move(renderer)
-                         : present::make_original_presentation()->make_renderer()) {
+      bindings_(std::move(bindings)), state_(bindings_), drawing_(drawing),
+      renderer_(drawing ? drawing->make_renderer()
+                        : present::make_original_presentation()->make_renderer()) {
     ui::install_ui_palette(*renderer_);
+}
+
+void session::fit_space() {
+    layout_ = stack_.layout();
+    per_unit_ = drawing_ ? drawing_->pixels_per_unit(layout_) : 1;
+    renderer_->begin_frame(layout_);
+    state_.set_space({layout_.width, layout_.height, per_unit_});
 }
 
 void session::set_preferences(std::shared_ptr<preferences> kept) {
@@ -44,6 +51,7 @@ void session::switch_sound(bool on) {
 }
 
 void session::feed(const input::input_event& e) {
+    fit_space();
     using kind = input::input_event::kind;
     const bool button = e.type == kind::button;
     if (button && !taking_back_.empty() && e.code == taking_back_) {
@@ -71,8 +79,10 @@ void session::feed(const input::input_event& e) {
 
 std::optional<std::pair<int, int>> session::take_pointer_place() {
     auto* top = stack_.top();
-    const auto place = top ? top->take_pointer_place() : std::nullopt;
+    auto place = top ? top->take_pointer_place() : std::nullopt;
     if (place) {
+        fit_space();
+        place = std::pair{place->first * per_unit_, place->second * per_unit_};
         state_.forget_pointer();
         state_.handle({input::input_event::kind::pointer, {}, false, place->first, place->second});
     }
@@ -87,6 +97,7 @@ void session::tap(const std::string& code) {
 }
 
 bool session::tick() {
+    fit_space();
     const std::uint64_t before = on_display();
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
     // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
@@ -112,6 +123,7 @@ bool session::tick() {
     ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
+    ctx.layout = layout_;
     // A key may open a page over the screen, which does not see the key then.
     if (auto* const top = stack_.top(); page_keys_ && top && top->takes_pages())
         if (auto page = page_keys_(state_)) {
@@ -132,9 +144,11 @@ void session::note_screen(std::uint64_t before) {
 }
 
 const content::image& session::draw() {
+    fit_space();
     ui::screen_context ctx{*renderer_, state_, font_, theme_};
     ctx.cockpit_font = cockpit_font_.glyphs.empty() ? &font_ : &cockpit_font_;
     ctx.sound = sound_on_ ? sound_ : nullptr;
+    ctx.layout = layout_;
     stack_.draw(ctx);
     return renderer_->screen_image();
 }

@@ -39,6 +39,13 @@ bool screen_stack::apply(screen_action action) {
     return !screens_.empty();
 }
 
+core::layout_space screen_stack::layout() const {
+    for (auto it = screens_.rbegin(); it != screens_.rend(); ++it)
+        if (!(*it)->keeps_layout())
+            return (*it)->layout();
+    return {};
+}
+
 void screen_stack::draw(screen_context& ctx) {
     if (!screens_.empty())
         screens_.back()->draw(ctx);

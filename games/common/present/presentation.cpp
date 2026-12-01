@@ -43,6 +43,7 @@ public:
     std::unique_ptr<render::renderer> make_renderer() override {
         return std::make_unique<render::indexed_renderer>();
     }
+    int pixels_per_unit(const core::layout_space&) const override { return 1; }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         return std::make_unique<original_painter>(trig);
     }

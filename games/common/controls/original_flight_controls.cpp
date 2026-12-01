@@ -86,8 +86,8 @@ throttle_orders original_flight_controls::fly(const input::input_state& in, cons
     take_steering_key(in, keys_, key_taken_);
     const auto t = original_throttle(in, key_taken_);
     // (The joystick also moves the pointer, for the menus: that movement does not steer here.)
-    mouse_dx_ += in.pointer_dx() - in.stick_pointer_dx();
-    mouse_dy_ += in.pointer_dy() - in.stick_pointer_dy();
+    mouse_dx_ += in.mouse_steer_dx();
+    mouse_dy_ += in.mouse_steer_dy();
     mouse_rolls_ = in.down("flight.mouse_roll");
     stick_x_ = in.stick_x();
     stick_y_ = in.stick_y();

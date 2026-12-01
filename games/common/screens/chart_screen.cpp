@@ -232,8 +232,8 @@ screen_action starmap_screen::update(screen_context& ctx) {
     if (status_ticks_ > 0 && --status_ticks_ == 0)
         status_.clear();
     const auto& in = ctx.input;
-    motion_x_ += in.pointer_dx();
-    motion_y_ += in.pointer_dy();
+    motion_x_ += in.steer_dx();
+    motion_y_ += in.steer_dy();
     if (blink_ > 0)
         --blink_;
     if (in.pressed("chart.leave")) {

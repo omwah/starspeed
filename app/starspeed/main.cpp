@@ -375,7 +375,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: %s\n", clash.c_str());
     const ext::service_ref<games::present::presentation> drawing((*host)->services());
     games::session session(front->font(**host), std::move(bindings), front->cockpit_font(**host),
-                           drawing->make_renderer());
+                           &*drawing);
     session.set_actions(actions);
     session.set_preferences(preferences);
     session.set_quit_prompt(

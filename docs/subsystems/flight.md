@@ -35,8 +35,9 @@ What a ship can turn is counted by the second: each of the fight's frames (15 a 
 the most (`limit_turn`). The escape pod's flight and the sight of a fleet passed on a journey are timed in seconds
 the same way.
 
-The mouse's movement comes from the input layer (`pointer_dx`, `pointer_dy`, in the 320x200 logical space), and
-each pixel asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
+The mouse's movement comes from the input layer (`mouse_steer_dx`, `mouse_steer_dy`, counted as if the screen were
+320 units wide, whatever its size), and
+each such unit asks for a 1/256 of a turn. This is only as good as the pointer: unless the window holds it, it stops at
 the window's edge, where the original reads raw motion.
 
 A joystick (a gamepad's left stick) asks in proportion once it is more than 16 of 127 from the middle

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "content/content.h"
+#include "core/layout.h"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -25,11 +27,14 @@ struct pen {
 /// relative to the origin; sprites and copies are clipped to
 /// `0..max_x`, `0..max_y` (relative to the origin).
 struct view {
+    /// As `max_x` or `max_y`: as far as the page is wide or high.
+    static constexpr int whole_page = std::numeric_limits<int>::max();
+
     page_id page = 0;
     int origin_x = 0;
     int origin_y = 0;
-    int max_x = 319;
-    int max_y = 199;
+    int max_x = whole_page;
+    int max_y = whole_page;
     /// Spans of one pixel at x == 0 or x == skip_x are not filled (the
     /// original's polygon scan converter leaves them out).
     int skip_x = -1;
@@ -60,7 +65,7 @@ enum text_clip : unsigned {
 };
 
 /// What the game draws with. The default implementation is an indexed
-/// 320x200 framebuffer with a 256-colour palette; a mod may substitute
+/// framebuffer, 320x200 with a 256-colour palette; a mod may substitute
 /// another (higher resolution, true colour) as long as it honours this
 /// interface.
 ///
@@ -69,6 +74,10 @@ enum text_clip : unsigned {
 class renderer {
 public:
     virtual ~renderer() = default;
+
+    /// What is drawn from here on lies in `space`. A renderer whose pages are of another size makes
+    /// them of this one, empty.
+    virtual void begin_frame(const core::layout_space& space) { (void)space; }
 
     // --- pages: page 0 is the screen ---
     virtual page_id create_page() = 0;

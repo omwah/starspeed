@@ -187,3 +187,79 @@ TEST(input_state, a_key_held_when_the_screen_changes_counts_again_only_once_pres
     EXPECT_TRUE(s.pressed("fire"));
     EXPECT_TRUE(s.down("fire"));
 }
+
+TEST(input_space, tells_the_pointer_in_units_of_a_space_of_another_size) {
+    using namespace starspeed::input;
+    bindings b;
+    input_state in(b);
+    in.set_space({640, 360, 2}); // a picture of 1280 by 720
+    in.handle({input_event::kind::pointer, {}, false, 601, 401});
+    EXPECT_EQ(in.pointer_x(), 300);
+    EXPECT_EQ(in.pointer_y(), 200);
+    in.handle({input_event::kind::pointer, {}, false, 5000, 5000});
+    EXPECT_EQ(in.pointer_x(), 639); // (kept inside the space)
+    EXPECT_EQ(in.pointer_y(), 359);
+}
+
+TEST(input_space, counts_parts_of_a_unit_in_later_ticks) {
+    using namespace starspeed::input;
+    bindings b;
+    input_state in(b);
+    in.set_space({640, 360, 4});
+    in.handle({input_event::kind::pointer, {}, false, 100, 100});
+    in.end_tick();
+    int units = 0, steered = 0;
+    // Eighty pixels of the picture to the right and back, three at a time: twenty units, steering
+    // as ten.
+    for (int x = 103; x <= 181; x += 3) {
+        in.handle({input_event::kind::pointer, {}, false, std::min(x, 180), 100});
+        units += in.pointer_dx();
+        steered += in.mouse_steer_dx();
+        in.end_tick();
+    }
+    EXPECT_EQ(units, 20);
+    EXPECT_EQ(steered, 10);
+    for (int x = 177; x >= 99; x -= 3) {
+        in.handle({input_event::kind::pointer, {}, false, std::max(x, 100), 100});
+        units += in.pointer_dx();
+        steered += in.mouse_steer_dx();
+        in.end_tick();
+    }
+    EXPECT_EQ(units, 0);
+    EXPECT_EQ(steered, 0);
+}
+
+TEST(input_space, scales_a_sticks_steps_and_steers_alike_in_any_space) {
+    using namespace starspeed::input;
+    bindings b;
+    input_state in(b);
+    in.set_space({640, 400, 2});
+    in.handle({input_event::kind::stick, {}, false, 50, -50}); // four units of the default space
+    in.end_tick();
+    EXPECT_EQ(in.pointer_dx(), 8);
+    EXPECT_EQ(in.pointer_dy(), -0); // (at the top edge already)
+    EXPECT_EQ(in.stick_steer_dx(), 4);
+    EXPECT_EQ(in.steer_dx(), 4);
+    EXPECT_EQ(in.mouse_steer_dx(), 0);
+    // In a small space a step is never lost.
+    in.set_space({160, 100, 1});
+    in.handle({input_event::kind::stick, {}, false, 20, 0});
+    in.end_tick();
+    EXPECT_EQ(in.stick_pointer_dx(), 1);
+}
+
+TEST(input_space, keeps_the_pointers_place_and_drops_movement_when_the_space_changes) {
+    using namespace starspeed::input;
+    bindings b;
+    input_state in(b);
+    in.handle({input_event::kind::pointer, {}, false, 300, 150});
+    in.handle({input_event::kind::pointer, {}, false, 310, 160});
+    in.set_space({640, 360, 2});
+    EXPECT_EQ(in.pointer_x(), 310);
+    EXPECT_EQ(in.pointer_y(), 160);
+    EXPECT_EQ(in.pointer_dx(), 0);
+    in.handle({input_event::kind::pointer, {}, false, 0, 0});
+    EXPECT_EQ(in.pointer_dx(), 0) << "the first position in a new space is not a move";
+    in.set_space({});
+    EXPECT_EQ(in.pointer_x(), 0);
+}

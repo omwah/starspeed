@@ -3,6 +3,7 @@
 /// program's own is the original games': 320x200 pictures of palette indices, and their software
 /// renderer.
 
+#include "core/layout.h"
 #include "formats/original/model.h"
 #include "games/common/space3d/object_renderer.h"
 #include "render/renderer.h"
@@ -84,6 +85,8 @@ public:
     virtual ~presentation() = default;
     /// What the screens draw with.
     virtual std::unique_ptr<render::renderer> make_renderer() = 0;
+    /// How many pixels of that renderer's picture a unit of `space` is, each way (at least 1).
+    virtual int pixels_per_unit(const core::layout_space& space) const = 0;
     /// A painter, for a game whose 3D tables are `trig`, which outlives it.
     virtual std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) = 0;
 };

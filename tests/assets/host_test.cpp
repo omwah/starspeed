@@ -893,6 +893,9 @@ public:
     std::unique_ptr<starspeed::render::renderer> make_renderer() override {
         return below_->make_renderer();
     }
+    int pixels_per_unit(const starspeed::core::layout_space& space) const override {
+        return below_->pixels_per_unit(space);
+    }
     std::unique_ptr<present::model_painter>
     make_painter(const starspeed::games::space3d::trig& trig) override {
         return std::make_unique<noting_painter>(below_->make_painter(trig), seen_);

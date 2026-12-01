@@ -323,3 +323,25 @@ TEST(renderer_text, empty_input_draws_nothing) {
     EXPECT_EQ(r.draw_text({}, make_font(true), st, 7, 7, ""), 7);
     EXPECT_EQ(r.draw_text({}, content::font{}, st, 7, 7, "A"), 7);
 }
+
+TEST(renderer, has_the_size_of_the_space_it_draws_for_and_views_reach_the_whole_page) {
+    indexed_renderer r({640, 360});
+    EXPECT_EQ(r.screen_image().width, 640);
+    EXPECT_EQ(r.screen_image().height, 360);
+    r.draw_sprite({}, 638, 358,
+                  make_sprite(4, 4, {7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7}));
+    EXPECT_EQ(r.get_pixel(0, 639, 359), 7);
+    const auto page = r.create_page();
+    r.fill_rect({page}, {9}, {0, 0, 1000, 1000});
+    EXPECT_EQ(r.get_pixel(page, 639, 359), 9);
+
+    r.begin_frame({640, 360});
+    EXPECT_EQ(r.get_pixel(0, 639, 359), 7) << "the same space changes nothing";
+    r.begin_frame({});
+    EXPECT_EQ(r.screen_image().width, 320);
+    EXPECT_EQ(r.screen_image().height, 200);
+    EXPECT_EQ(r.screen_image().pixels.size(), 64000u);
+    EXPECT_EQ(r.get_pixel(page, 100, 100), 0);
+    EXPECT_FALSE(r.draw_sprite({}, 320, 0, make_sprite(1, 1, {7})));
+    EXPECT_FALSE(r.draw_sprite({}, 0, 200, make_sprite(1, 1, {7})));
+}

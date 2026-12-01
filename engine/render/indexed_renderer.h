@@ -7,13 +7,16 @@
 
 namespace starspeed::render {
 
-/// The default renderer: 320x200 pages of palette indices, 256 colours.
+/// The default renderer: pages of palette indices, 256 colours, a pixel to a unit of the screen's
+/// space.
 class indexed_renderer final : public renderer {
 public:
-    static constexpr int width = 320;
-    static constexpr int height = 200;
+    explicit indexed_renderer(const core::layout_space& space = {});
 
-    indexed_renderer();
+    int width() const { return width_; }
+    int height() const { return height_; }
+
+    void begin_frame(const core::layout_space& space) override;
 
     page_id create_page() override;
     void destroy_page(page_id page) override;
@@ -46,7 +49,8 @@ public:
 
     const content::image& screen_image() override;
 
-    /// Direct access to a page's pixels (row-major, 320 per row), for tests and the presenter.
+    /// Direct access to a page's pixels (row-major, `width()` per row), for tests and the
+    /// presenter.
     std::span<std::uint8_t> pixels(page_id page);
     std::span<const std::uint8_t> pixels(page_id page) const;
 
@@ -56,6 +60,13 @@ private:
     const page_data& page(page_id id) const;
     static void apply(std::uint8_t& dst, const pen& p);
     void put(page_data& pg, int x, int y, const pen& p);
+    std::size_t page_size() const {
+        return static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_);
+    }
+    /// `v` with its extents told in pixels.
+    view sized(view v) const;
+
+    int width_, height_;
 
     std::vector<std::unique_ptr<page_data>> pages_; // null = destroyed; index 0 is the screen
     content::palette palette_{};

@@ -8,8 +8,6 @@ namespace starspeed::render {
 
 namespace {
 
-constexpr int page_size = indexed_renderer::width * indexed_renderer::height;
-
 /// Division rounding toward negative infinity.
 constexpr int floor_div(int a, int b) {
     return a / b - ((a % b != 0) && ((a < 0) != (b < 0)));
@@ -17,9 +15,28 @@ constexpr int floor_div(int a, int b) {
 
 } // namespace
 
-indexed_renderer::indexed_renderer() {
-    pages_.push_back(std::make_unique<page_data>(page_size, 0));
+indexed_renderer::indexed_renderer(const core::layout_space& space)
+    : width_(space.width), height_(space.height) {
+    pages_.push_back(std::make_unique<page_data>(page_size(), 0));
     // The power-on palette: all black. Games load their own.
+}
+
+void indexed_renderer::begin_frame(const core::layout_space& space) {
+    if (space.width == width_ && space.height == height_)
+        return;
+    width_ = space.width;
+    height_ = space.height;
+    for (auto& pg : pages_)
+        if (pg)
+            pg->assign(page_size(), 0);
+}
+
+view indexed_renderer::sized(view v) const {
+    if (v.max_x == view::whole_page)
+        v.max_x = width_ - 1;
+    if (v.max_y == view::whole_page)
+        v.max_y = height_ - 1;
+    return v;
 }
 
 indexed_renderer::page_data& indexed_renderer::page(page_id id) {
@@ -43,11 +60,11 @@ std::span<const std::uint8_t> indexed_renderer::pixels(page_id id) const {
 page_id indexed_renderer::create_page() {
     for (std::size_t i = 1; i < pages_.size(); ++i) {
         if (!pages_[i]) {
-            pages_[i] = std::make_unique<page_data>(page_size, 0);
+            pages_[i] = std::make_unique<page_data>(page_size(), 0);
             return static_cast<page_id>(i);
         }
     }
-    pages_.push_back(std::make_unique<page_data>(page_size, 0));
+    pages_.push_back(std::make_unique<page_data>(page_size(), 0));
     return static_cast<page_id>(pages_.size() - 1);
 }
 
@@ -82,9 +99,9 @@ void indexed_renderer::set_palette(int first, std::span<const content::rgb> colo
 }
 
 color_index indexed_renderer::get_pixel(page_id id, int x, int y) const {
-    if (x < 0 || x >= width || y < 0 || y >= height)
+    if (x < 0 || x >= width_ || y < 0 || y >= height_)
         return 0;
-    return page(id)[static_cast<std::size_t>(y * width + x)];
+    return page(id)[static_cast<std::size_t>(y * width_ + x)];
 }
 
 void indexed_renderer::apply(std::uint8_t& dst, const pen& p) {
@@ -105,9 +122,9 @@ void indexed_renderer::apply(std::uint8_t& dst, const pen& p) {
 }
 
 void indexed_renderer::put(page_data& pg, int x, int y, const pen& p) {
-    if (x < 0 || x >= width || y < 0 || y >= height)
+    if (x < 0 || x >= width_ || y < 0 || y >= height_)
         return;
-    apply(pg[static_cast<std::size_t>(y * width + x)], p);
+    apply(pg[static_cast<std::size_t>(y * width_ + x)], p);
 }
 
 void indexed_renderer::plot(const view& v, const pen& p, int x, int y) {
@@ -180,10 +197,10 @@ void indexed_renderer::fill_spans(const view& v, color_index color, int y0, int 
             continue;
         if (r == l && (l == 0 || l == v.skip_x))
             continue;
-        if (y >= height)
+        if (y >= height_)
             continue;
-        for (int x = std::max(l, 0); x <= std::min(r, width - 1); ++x) {
-            pg[static_cast<std::size_t>(y * width + x)] = color;
+        for (int x = std::max(l, 0); x <= std::min(r, width_ - 1); ++x) {
+            pg[static_cast<std::size_t>(y * width_ + x)] = color;
         }
     }
 }
@@ -202,9 +219,9 @@ void indexed_renderer::replace_color(const view& v, const rect& r, color_index f
     for (int y = 0; y < r.h; ++y) {
         for (int x = 0; x < r.w; ++x) {
             const int px = v.origin_x + r.x + x, py = v.origin_y + r.y + y;
-            if (px < 0 || px >= width || py < 0 || py >= height)
+            if (px < 0 || px >= width_ || py < 0 || py >= height_)
                 continue;
-            auto& d = pg[static_cast<std::size_t>(py * width + px)];
+            auto& d = pg[static_cast<std::size_t>(py * width_ + px)];
             if (d == from)
                 d = to;
         }
@@ -216,7 +233,7 @@ void indexed_renderer::copy_rect(const view& src, int sx, int sy, int w, int h, 
     const auto& s = page(src.page);
     auto& d = page(dst.page);
     sx += src.origin_x, sy += src.origin_y, dx += dst.origin_x, dy += dst.origin_y;
-    auto inside = [](int x, int y) { return x >= 0 && x < width && y >= 0 && y < height; };
+    auto inside = [this](int x, int y) { return x >= 0 && x < width_ && y >= 0 && y < height_; };
     // Rows go top to bottom. Within a row the original moves whole 16-bit words
     // (reading both bytes before writing both), then a last single byte for an odd
     // width, so a copy that overlaps itself within a page comes out exactly as it did.
@@ -227,20 +244,21 @@ void indexed_renderer::copy_rect(const view& src, int sx, int sy, int w, int h, 
             bool readable[2] = {false, false};
             for (int k = 0; k < n; ++k) {
                 if ((readable[k] = inside(sx + x + k, sy + y))) {
-                    value[k] = s[static_cast<std::size_t>((sy + y) * width + sx + x + k)];
+                    value[k] = s[static_cast<std::size_t>((sy + y) * width_ + sx + x + k)];
                 }
             }
             for (int k = 0; k < n; ++k) {
                 if (readable[k] && inside(dx + x + k, dy + y)) {
-                    d[static_cast<std::size_t>((dy + y) * width + dx + x + k)] = value[k];
+                    d[static_cast<std::size_t>((dy + y) * width_ + dx + x + k)] = value[k];
                 }
             }
         }
     }
 }
 
-std::optional<rect> indexed_renderer::draw_sprite(const view& v, int x, int y,
+std::optional<rect> indexed_renderer::draw_sprite(const view& given, int x, int y,
                                                   const content::image& sprite) {
+    const view v = sized(given);
     if (sprite.width <= 0 || sprite.height <= 0 || sprite.format != content::pixel_format::indexed8)
         return {};
     // Clip against 0..max in window coordinates.
@@ -277,8 +295,9 @@ std::optional<rect> indexed_renderer::draw_sprite(const view& v, int x, int y,
     return drawn;
 }
 
-std::optional<rect> indexed_renderer::draw_sprite_scaled(const view& v, int x, int y, int w, int h,
-                                                         const content::image& sprite) {
+std::optional<rect> indexed_renderer::draw_sprite_scaled(const view& given, int x, int y, int w,
+                                                         int h, const content::image& sprite) {
+    const view v = sized(given);
     const bool flip_x = w < 0, flip_y = h < 0;
     const int dst_w = std::abs(w), dst_h = std::abs(h);
     if (sprite.width <= 0 || sprite.height <= 0 || dst_w == 0 || dst_h == 0)
@@ -409,8 +428,9 @@ int indexed_renderer::text_width(const content::font& font, std::string_view tex
     return w;
 }
 
-int indexed_renderer::draw_text(const view& v, const content::font& font, text_style& style, int x,
-                                int y, std::string_view text, unsigned clipping) {
+int indexed_renderer::draw_text(const view& given, const content::font& font, text_style& style,
+                                int x, int y, std::string_view text, unsigned clipping) {
+    const view v = sized(given);
     // Mirrors the driver's text routine step by step: setup, optional
     // truncation at the right edge, optional left and vertical clipping,
     // then rendering. The return value is the end x relative to the origin.
@@ -535,8 +555,8 @@ int indexed_renderer::draw_text(const view& v, const content::font& font, text_s
 }
 
 const content::image& indexed_renderer::screen_image() {
-    screen_image_.width = width;
-    screen_image_.height = height;
+    screen_image_.width = width_;
+    screen_image_.height = height_;
     screen_image_.format = content::pixel_format::indexed8;
     screen_image_.pixels = page(0);
     screen_image_.pal = palette_;

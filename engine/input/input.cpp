@@ -37,7 +37,7 @@ void input_state::handle(const input_event& e) {
         return;
     }
     if (e.type == input_event::kind::pointer) {
-        // The pointer stays inside the 320 by 200 screen; its movement counts wherever it goes.
+        // The pointer stays inside the space; its movement counts wherever it goes.
         if (seen_pointer_) {
             dx_ += e.x - raw_x_;
             dy_ += e.y - raw_y_;
@@ -45,8 +45,8 @@ void input_state::handle(const input_event& e) {
         seen_pointer_ = true;
         raw_x_ = e.x;
         raw_y_ = e.y;
-        x_ = std::clamp(e.x, 0, 319);
-        y_ = std::clamp(e.y, 0, 199);
+        x_ = std::clamp(e.x, 0, space_.width * space_.per_unit - 1);
+        y_ = std::clamp(e.y, 0, space_.height * space_.per_unit - 1);
         return;
     }
     if (e.repeat) {
@@ -94,19 +94,51 @@ void input_state::end_tick() {
     released_.clear();
     repeated_.clear();
     pressed_codes_.clear();
+    const auto rest = [](int value, int by) { return value - divided(value, by) * by; };
+    unit_part_x_ = rest(unit_part_x_ + dx_, space_.per_unit);
+    unit_part_y_ = rest(unit_part_y_ + dy_, space_.per_unit);
+    steer_part_x_ =
+        rest(steer_part_x_ + (dx_ - stick_dx_) * core::layout_space::default_width, steer_units());
+    steer_part_y_ =
+        rest(steer_part_y_ + (dy_ - stick_dy_) * core::layout_space::default_width, steer_units());
     dx_ = dy_ = 0;
     stick_dx_ = stick_dy_ = 0;
     any_pressed_ = false;
     // A stick moves the pointer a step each tick (the next tick sees it as a move of the pointer).
     const int sx = stick_step(stick_x_), sy = stick_step(stick_y_);
     if (sx != 0 || sy != 0) {
-        const int nx = std::clamp(x_ + sx, 0, 319), ny = std::clamp(y_ + sy, 0, 199);
+        // (A step is of the default space's size, scaled to this one, and never lost altogether.)
+        const auto scaled = [this](int step, int extent, int of) {
+            const int s = step * extent * space_.per_unit / of;
+            return s != 0 || step == 0 ? s : step < 0 ? -1 : 1;
+        };
+        const int nx = std::clamp(x_ + scaled(sx, space_.width, core::layout_space::default_width),
+                                  0, space_.width * space_.per_unit - 1);
+        const int ny =
+            std::clamp(y_ + scaled(sy, space_.height, core::layout_space::default_height), 0,
+                       space_.height * space_.per_unit - 1);
         stick_dx_ = dx_ = nx - x_;
         stick_dy_ = dy_ = ny - y_;
         x_ = raw_x_ = nx;
         y_ = raw_y_ = ny;
         seen_pointer_ = true;
     }
+}
+
+void input_state::set_space(const pointer_space& space) {
+    if (space == space_)
+        return;
+    const auto moved = [](int at, int per_unit, int to_per_unit, int extent) {
+        return std::clamp(at / per_unit, 0, extent - 1) * to_per_unit;
+    };
+    x_ = moved(x_, space_.per_unit, space.per_unit, space.width);
+    y_ = moved(y_, space_.per_unit, space.per_unit, space.height);
+    raw_x_ = x_;
+    raw_y_ = y_;
+    dx_ = dy_ = stick_dx_ = stick_dy_ = 0;
+    unit_part_x_ = unit_part_y_ = steer_part_x_ = steer_part_y_ = 0;
+    seen_pointer_ = false;
+    space_ = space;
 }
 
 bool input_state::down(const std::string& action) const {

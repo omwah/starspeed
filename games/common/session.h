@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/content.h"
+#include "core/layout.h"
 #include "games/common/ui/screen.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
@@ -9,6 +10,10 @@
 #include <functional>
 #include <memory>
 #include <vector>
+
+namespace starspeed::games::present {
+class presentation;
+}
 
 namespace starspeed::games {
 
@@ -20,9 +25,10 @@ class preferences;
 class session {
 public:
     /// `cockpit_font` is the small lettering of the cockpit's messages (empty: `font` serves).
-    /// `renderer` is what the screens draw with (null: the original games' pictures).
+    /// `drawing` makes what the screens draw with, and outlives the session (null: the original
+    /// games' pictures).
     session(content::font font, input::bindings bindings, content::font cockpit_font = {},
-            std::unique_ptr<render::renderer> renderer = nullptr);
+            present::presentation* drawing = nullptr);
 
     ui::screen_stack& screens() { return stack_; }
     render::renderer& renderer() { return *renderer_; }
@@ -67,8 +73,8 @@ public:
     /// Whether the window should hold the mouse: the screen on top wants it, and Escape has not let it go.
     /// While it is let go the mouse's movement is not seen, and a click takes it back (and does nothing else).
     bool captures_mouse() const { return !mouse_let_go_ && screen_holds_mouse(); }
-    /// Where the window should put the pointer now, if anywhere (a screen asks as it opens). The pointer then
-    /// counts as there, without having moved.
+    /// Where the window should put the pointer now (in pixels of the picture), if anywhere (a
+    /// screen asks as it opens). The pointer then counts as there, without having moved.
     std::optional<std::pair<int, int>> take_pointer_place();
 
     /// Draws the current screen and returns the frame.
@@ -81,7 +87,10 @@ private:
     std::shared_ptr<const ui::action_registry> actions_ = std::make_shared<ui::action_registry>();
     input::input_state state_;
     ui::theme theme_;
+    present::presentation* drawing_ = nullptr;
     std::unique_ptr<render::renderer> renderer_;
+    core::layout_space layout_; ///< of what is on display, as last fitted
+    int per_unit_ = 1;          ///< pixels of the picture to a unit of it
     ui::screen_stack stack_;
     audio::sound_driver* sound_ = nullptr;
     bool sound_on_ = true;
@@ -97,6 +106,8 @@ private:
     std::uint64_t on_display() const { return stack_.top() ? stack_.top()->screen_serial() : 0; }
     /// A key or button held as the screen changes from `before` does nothing on the new one until pressed again.
     void note_screen(std::uint64_t before);
+    /// Tells the renderer and the pointer the space of what is on display.
+    void fit_space();
 
     bool screen_holds_mouse() const { return stack_.top() && stack_.top()->captures_mouse(); }
 };

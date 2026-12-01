@@ -65,7 +65,8 @@ void confirm_prompt::draw(screen_context& ctx) {
                                       : ctx.line_height + inked_rows(font, below_).second;
     constexpr int margin = 7; // (the frame's line and six clear)
     const int height = bottom - top + 2 * margin;
-    const render::rect box{(320 - width) / 2 - 8, 100 - height / 2, width + 16, height};
+    const render::rect box{(ctx.layout.width - width) / 2 - 8, ctx.layout.height / 2 - height / 2,
+                           width + 16, height};
     const auto dark = extreme(r.palette(), false), light = extreme(r.palette(), true);
     r.fill_rect({}, {dark, render::color_op::replace}, box);
     draw_frame(r, {}, box, light);

@@ -1,15 +1,16 @@
 #pragma once
 
 #include "audio/sound_driver.h"
+#include "core/layout.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
 #include "render/renderer.h"
 
-#include <optional>
-#include <utility>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace starspeed::games::ui {
@@ -27,6 +28,7 @@ struct screen_context {
     int line_height = 9;
     audio::sound_driver* sound = nullptr; ///< where a screen starts sounds (null: none)
     const content::font* cockpit_font = nullptr; ///< the small lettering of the cockpit's messages (null: `font`)
+    core::layout_space layout{};                 ///< the space of what is on display
 
     /// Starts sound effect `n` of the original, if there is a driver.
     void play(int n) const {
@@ -45,6 +47,10 @@ public:
     virtual std::string_view name() const = 0;
     /// A number no other screen has had: of this screen, or of the one it is showing in its place.
     virtual std::uint64_t screen_serial() const { return serial_; }
+    /// The space the screen lays itself out in.
+    virtual core::layout_space layout() const { return {}; }
+    /// Whether the screen is drawn over the one under it, in that one's space.
+    virtual bool keeps_layout() const { return false; }
     virtual screen_action update(screen_context& ctx) = 0;
     virtual void draw(screen_context& ctx) = 0;
     /// Whether the window should keep the mouse to itself while this screen is up (the pointer
@@ -66,7 +72,8 @@ private:
     std::uint64_t serial_ = next_serial();
 
 public:
-    /// Where the screen, newly open, wants the freed pointer put (in the picture's places); told once.
+    /// Where the screen, newly open, wants the freed pointer put (in units of its space); told
+    /// once.
     virtual std::optional<std::pair<int, int>> take_pointer_place() { return std::nullopt; }
 };
 
@@ -110,6 +117,8 @@ public:
     /// Does what the top screen asked (as `update` does with what its update answers).
     bool apply(screen_action action);
     void draw(screen_context& ctx);
+    /// The space of what is on display: the top screen's, or of the one it is drawn over.
+    core::layout_space layout() const;
 
 private:
     std::vector<std::unique_ptr<screen>> screens_;

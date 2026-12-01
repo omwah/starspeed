@@ -1,5 +1,6 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
+#include "games/common/present/presentation.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/chart_screen.h"
 #include "games/common/screens/intro_screen.h"
@@ -8,8 +9,10 @@
 #include "games/common/screens/slide_screen.h"
 #include "games/common/session.h"
 #include "games/common/survey/survey.h"
+#include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
+#include "render/indexed_renderer.h"
 
 #include <gtest/gtest.h>
 
@@ -1060,4 +1063,65 @@ TEST(session_pages, a_key_opens_a_page_only_over_a_screen_that_takes_one) {
     ASSERT_EQ(s.screens().size(), 3u);
     EXPECT_EQ(s.screens().top()->name(), "plain");
     EXPECT_EQ(seen, 0) << "the screen under the page does not see the key";
+}
+
+namespace {
+/// A screen of its own size, that notes where it sees the pointer.
+class wide_screen final : public ui::screen {
+public:
+    explicit wide_screen(std::pair<int, int>& seen) : seen_(seen) {}
+    std::string_view name() const override { return "wide"; }
+    core::layout_space layout() const override {
+        return {640, 360, core::layout_space::pixel_shape::square};
+    }
+    std::optional<std::pair<int, int>> take_pointer_place() override { return std::pair{400, 300}; }
+    ui::screen_action update(ui::screen_context& ctx) override {
+        seen_ = {ctx.input.pointer_x(), ctx.input.pointer_y()};
+        return ui::screen_action::none();
+    }
+    void draw(ui::screen_context& ctx) override {
+        ctx.renderer.fill_rect({}, {7}, {639, 359, 1, 1});
+    }
+
+private:
+    std::pair<int, int>& seen_;
+};
+
+/// Two pixels to a unit, to see the session's part (the pictures stay a pixel to a unit).
+class doubled_presentation final : public present::presentation {
+public:
+    std::unique_ptr<render::renderer> make_renderer() override {
+        return std::make_unique<render::indexed_renderer>();
+    }
+    int pixels_per_unit(const core::layout_space&) const override { return 2; }
+    std::unique_ptr<present::model_painter> make_painter(const space3d::trig&) override {
+        return nullptr;
+    }
+};
+} // namespace
+
+TEST(session_layout, gives_the_pointer_and_the_picture_the_space_of_the_screen_on_display) {
+    doubled_presentation drawing;
+    session s(make_font(), ui::default_bindings(), {}, &drawing);
+    std::pair<int, int> seen{};
+    s.screens().push(std::make_unique<wide_screen>(seen));
+    // The place a screen asks for is told in its units; the window is given pixels of the picture.
+    EXPECT_EQ(s.take_pointer_place(), (std::pair{800, 600}));
+    s.tick();
+    EXPECT_EQ(seen, (std::pair{400, 300}));
+    s.feed({input::input_event::kind::pointer, {}, false, 1201, 701});
+    s.tick();
+    EXPECT_EQ(seen, (std::pair{600, 350}));
+    EXPECT_EQ(s.draw().width, 640);
+    EXPECT_EQ(s.draw().height, 360);
+    // The quit prompt is drawn over the screen, in its space and about its middle.
+    s.screens().push(std::make_unique<ui::quit_prompt>());
+    const auto& asked = s.draw();
+    EXPECT_EQ(asked.width, 640);
+    EXPECT_EQ(asked.pixels[359 * 640 + 639], 7) << "the screen under the prompt is still there";
+    EXPECT_NE(asked.pixels[180 * 640 + 320], 0);
+    // A screen that says nothing has the default space.
+    s.screens().push(std::make_unique<plain_screen>());
+    EXPECT_EQ(s.draw().width, 320);
+    EXPECT_EQ(s.draw().height, 200);
 }
