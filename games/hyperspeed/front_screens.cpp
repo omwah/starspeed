@@ -27,10 +27,6 @@ namespace starspeed::games::hyperspeed {
 using core::errc;
 using core::fail;
 
-namespace {
-/// The NUL-ended name at the start of a table row.
-} // namespace
-
 core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs& files,
                                                                  common::campaign* campaign) {
     auto detected = import::detect_game(files);

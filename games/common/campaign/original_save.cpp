@@ -1,6 +1,9 @@
 // The saved game of the original, read and written: the codec of the `.SAV` file.
 #include "games/common/campaign/game_internal.h"
 
+#include <array>
+#include <span>
+
 namespace starspeed::games::common {
 
 // The engine room's slots as a new game of the first game has them (16 bytes a slot: the slot's

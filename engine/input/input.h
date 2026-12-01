@@ -84,6 +84,9 @@ public:
     void ignore_held();
     /// Call once at the end of each simulation tick.
     void end_tick();
+    /// Forgets what went down since the last `end_tick`, so that nothing after it sees those
+    /// presses (a key the game took for itself goes no further).
+    void swallow_presses();
 
     bool down(const std::string& action) const;
     bool pressed(const std::string& action) const;

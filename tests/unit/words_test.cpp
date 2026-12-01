@@ -64,11 +64,11 @@ TEST(game_words, a_mod_changes_what_it_names_and_nothing_else) {
 
 TEST(game_words, later_mods_change_what_earlier_ones_did_and_a_list_is_given_whole) {
     auto files = with_mods({{"first", R"({"surrender": "A", "salvage": [1, 2, 3]})"},
-                            {"second", R"({"surrender": "B", "salvage": [9]})"}});
+                            {"second", R"({"surrender": "B", "salvage": [9, 8, 7, 6]})"}});
     games::supply::fight_words words;
     ASSERT_TRUE(games::supply::apply_word_changes(files, words));
     EXPECT_EQ(words.surrender, "B");
-    EXPECT_EQ(words.salvage, (std::vector<std::uint8_t>{9}));
+    EXPECT_EQ(words.salvage, (std::vector<std::uint8_t>{9, 8, 7, 6}));
 }
 
 TEST(game_words, a_game_without_mods_keeps_its_words) {
@@ -122,4 +122,38 @@ TEST(game_words, the_schemas_name_what_the_forms_have) {
                       json::parse(read_schema("world_names")), "world_names");
     expect_same_names(games::supply::words_to_json(games::supply::screen_words{}),
                       json::parse(read_schema("screen_words")), "screen_words");
+}
+
+TEST(game_words, a_list_may_not_be_shorter_and_its_items_are_of_the_kind_and_size_the_table_has) {
+    for (const char* text :
+         {R"({"salvage": []})", R"({"salvage": [300, 1, 2, 3, 4, 5, 6, 7]})",
+          R"({"salvage": [-1, 1, 2, 3, 4, 5, 6, 7]})", R"({"salvage": [1.5, 1, 2, 3, 4, 5, 6, 7]})",
+          R"({"salvage": [1e30, 1, 2, 3, 4, 5, 6, 7]})"}) {
+        auto files = with_mods({{"words", text}});
+        games::supply::fight_words words;
+        words.salvage = {1, 2, 3, 4, 5, 6, 7, 8};
+        const auto result = games::supply::apply_word_changes(files, words);
+        EXPECT_FALSE(result) << text;
+        if (!result)
+            EXPECT_NE(result.error().message.find("mod:words"), std::string::npos) << text;
+    }
+    auto files = with_mods({{"words", R"({"salvage": [9, 1, 2, 3, 4, 5, 6, 7, 8, 9]})"}});
+    games::supply::fight_words words;
+    words.salvage = {1, 2, 3, 4, 5, 6, 7, 8};
+    ASSERT_TRUE(games::supply::apply_word_changes(files, words));
+    EXPECT_EQ(words.salvage.size(), 10u);
+}
+
+TEST(game_words, a_wrong_item_in_a_list_or_under_an_absent_line_is_refused_naming_the_mod) {
+    {
+        auto files = with_mods({{"words", R"({"former_name": "x"})"}});
+        games::supply::fight_words words;
+        EXPECT_TRUE(games::supply::apply_word_changes(files, words));
+    }
+    auto files = with_mods(
+        {{"words", R"({"from_the_hail": {"lines": [1, 2, 3, 4], "second_refusal": "e"}})"}});
+    games::supply::fight_words words;
+    const auto result = games::supply::apply_word_changes(files, words);
+    ASSERT_FALSE(result);
+    EXPECT_NE(result.error().message.find("mod:words"), std::string::npos);
 }

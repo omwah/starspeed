@@ -323,3 +323,19 @@ TEST(input_space, steers_a_stick_alike_either_way_in_a_space_of_any_width) {
         }
     }
 }
+
+TEST(input_state, a_key_the_game_takes_for_itself_goes_no_further) {
+    bindings b;
+    b.set("fire", {"key:space"});
+    input_state in(b);
+    in.handle(key("key:left_alt", true));
+    in.handle(key("key:v", true));
+    in.handle(key("key:space", true));
+    EXPECT_TRUE(in.any_pressed());
+    in.swallow_presses();
+    EXPECT_FALSE(in.any_pressed());
+    EXPECT_FALSE(in.code_pressed("key:v"));
+    EXPECT_FALSE(in.pressed("fire"));
+    EXPECT_TRUE(in.code_down("key:left_alt")); // (what is held stays held)
+    EXPECT_TRUE(in.down("fire"));
+}

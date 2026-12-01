@@ -180,7 +180,7 @@ same things). A game started from its parts, with nothing mounted but its own fi
 file of an original being asked for: the file system can write down every file asked for, and a test checks the log is
 empty.
 
-Content a game does not give is left out, and so is what needs it. Each screen asks for:
+Content a game does not give is left out, and so is what needs it, except the body font and the title's lettering, without which the game does not start. Each screen asks for:
 
 | Screen | What it asks for | Without it |
 |---|---|---|
@@ -191,7 +191,7 @@ Content a game does not give is left out, and so is what needs it. Each screen a
 | A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
 | The engine room | its pictures, places and words | no engine room |
-| The status page | the status words, goals and divisors; the resources' picture; the ship's colours | no status page |
+| The status page | the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
 | The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
 | The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
 | The ship viewer | the ship models and colours; the lists of ships to show | no viewer |
@@ -199,7 +199,7 @@ Content a game does not give is left out, and so is what needs it. Each screen a
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
 `ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,
-`ending`, `talk.buttons`, and `fleet.<name>` for a species' own models and colours.
+`ending`, `talk.buttons`, and `fleet.<name>` for a fleet's own models and colours (`<name>` is the fleet's file name, as the game's content gives it).
 
 A game with no original to take its angle arithmetic from can use the tables the program works out in code
 (`computed_trig_tables` and `computed_sine_table`). They are worked out with additions, products, quotients and roots
@@ -218,7 +218,7 @@ A mod changes the words of a game by giving a file of the family under `content/
 
     {"surrender": "We yield.", "demand": {"met": "Then we are done."}}
 
-Only what is named changes; a list is given whole. Mods are read in load order, each over the one before. A name the
-family does not have, a value of another kind, or a null stops the launcher, which names the mod and the word. The
+Only what is named changes; a list is given whole, and may not be shorter than the game's. Numbers are whole and as small as the table they fill (0-255 for a byte). Text is UTF-8, which the game draws byte by byte, so keep to plain letters. Mods are read in load order, each over the one before. A name the
+family does not have, a value of another kind or out of range, a list too short, or a null stops the launcher, which names the mod and the word. The
 families hold each game's own words, so a mod that changes them is for one game
 ([a mod for one game](../README.md#a-mod-for-one-game)).

@@ -1,5 +1,6 @@
 #include "games/common/supply/words_json.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -79,24 +80,60 @@ bool same_kind(const json& a, const json& b) {
            (a.is_number() && b.is_number());
 }
 
+/// The numbers a name stands for are whole, and as small as the table they fill.
+bool number_fits(const std::string& name, const json& value) {
+    if (!value.is_number_integer())
+        return false;
+    const auto n = value.is_number_unsigned() ? static_cast<long double>(value.get<std::uint64_t>())
+                                              : static_cast<long double>(value.get<std::int64_t>());
+    if (name == "salvage" || name == "symbols" || name == "mark")
+        return n >= 0 && n <= 255;
+    if (name == "planet_pictures" || name == "frames")
+        return n >= 0 && n <= 65535;
+    return n >= -2147483648.0L && n <= 2147483647.0L;
+}
+
 core::result<void> check(const json& base, const json& patch, const std::string& where,
-                         const std::string& path) {
+                         const std::string& path, const std::string& name) {
+    const auto bad = [&](const std::string& why) {
+        return core::fail(core::errc::invalid, where + ": '" + path + "' " + why);
+    };
     if (patch.is_null())
-        return core::fail(core::errc::invalid,
-                          where + ": '" + path +
-                              "' is null; a word is changed by giving its new value");
-    if (base.is_null())
-        return {}; // (absent: whatever it is may be given, and is checked when it is read)
+        return bad("is null; a word is changed by giving its new value");
+    if (base.is_null()) { // (absent: whatever it is may be given, and is checked when it is read)
+        if (patch.is_number() && !number_fits(name, patch))
+            return bad("must be a whole number in the range the game's table has");
+        return {};
+    }
     if (!same_kind(base, patch))
-        return core::fail(core::errc::invalid, where + ": '" + path + "' must be " + kind_of(base) +
-                                                   ", not " + kind_of(patch));
+        return bad(std::string("must be ") + kind_of(base) + ", not " + kind_of(patch));
+    if (patch.is_number() && !number_fits(name, patch))
+        return bad("must be a whole number in the range the game's table has");
+    if (patch.is_array()) {
+        // A list is given whole, and may not be shorter than the game's, which the screens count
+        // on.
+        if (patch.size() < base.size())
+            return bad("must have at least " + std::to_string(base.size()) + " items");
+        for (std::size_t i = 0; i < patch.size(); ++i) {
+            const auto at = path + "[" + std::to_string(i) + "]";
+            if (i < base.size()) {
+                if (auto ok = check(base[i], patch[i], where, at, name); !ok)
+                    return ok;
+            } else if (!base.empty()) {
+                if (auto ok = check(base[0], patch[i], where, at, name); !ok)
+                    return ok;
+                // (an item past the game's list is of the kind of its first, and as long as
+                // nothing)
+            }
+        }
+    }
     if (patch.is_object())
         for (const auto& [key, value] : patch.items()) {
             const auto at = path.empty() ? key : path + "." + key;
             if (!base.contains(key))
                 return core::fail(core::errc::invalid,
                                   where + ": there is nothing called '" + at + "'");
-            if (auto ok = check(base.at(key), value, where, at); !ok)
+            if (auto ok = check(base.at(key), value, where, at, key); !ok)
                 return ok;
         }
     return {};
@@ -107,7 +144,7 @@ core::result<void> check(const json& base, const json& patch, const std::string&
 core::result<void> patch_words(json& base, const json& patch, const std::string& where) {
     if (!patch.is_object())
         return core::fail(core::errc::invalid, where + ": must be an object");
-    if (auto ok = check(base, patch, where, {}); !ok)
+    if (auto ok = check(base, patch, where, {}, {}); !ok)
         return ok;
     base.merge_patch(patch);
     return {};
@@ -124,7 +161,9 @@ core::result<void> apply(const vfs::vfs& files, const std::string& family, T& wo
     if (layers->empty())
         return {};
     json form = words_to_json(words);
+    std::string origins;
     for (const auto& layer : *layers) {
+        origins += (origins.empty() ? "" : ", ") + layer.origin;
         const std::string where = layer.origin + ": " + path;
         const auto patch = json::parse(layer.data.begin(), layer.data.end(), nullptr, false);
         if (patch.is_discarded())
@@ -135,7 +174,7 @@ core::result<void> apply(const vfs::vfs& files, const std::string& family, T& wo
     try {
         words = form.get<T>();
     } catch (const nlohmann::json::exception& e) {
-        return core::fail(core::errc::bad_format, path + ": " + e.what());
+        return core::fail(core::errc::bad_format, origins + ": " + path + ": " + e.what());
     }
     return {};
 }

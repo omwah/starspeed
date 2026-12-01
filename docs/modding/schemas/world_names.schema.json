@@ -11,16 +11,9 @@
           "type": "string"
         },
         "mark": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 255
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
         }
       },
       "additionalProperties": false
@@ -32,16 +25,9 @@
           "type": "string"
         },
         "mark": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 255
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
         }
       },
       "additionalProperties": false
@@ -53,16 +39,9 @@
           "type": "string"
         },
         "mark": {
-          "oneOf": [
-            {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 255
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
         }
       },
       "additionalProperties": false

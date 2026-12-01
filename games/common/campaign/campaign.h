@@ -134,8 +134,7 @@ public:
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
 
-    /// What was read from the program file, for a game's own screens to take theirs from.
-    /// What the game is made of.
+    /// The files the game was started from.
     const vfs::vfs& files() const { return *files_; }
     const supply::content_source& content_of_game() const { return *content_; }
     /// The names of the screens `make_named` knows, and the screen of one of them (see

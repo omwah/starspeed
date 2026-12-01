@@ -129,6 +129,12 @@ target_include_directories(starspeed_game_survey PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_survey PUBLIC starspeed::core starspeed::save starspeed::game_trade)
 
 add_library(starspeed_game_space3d STATIC common/space3d/computed_tables.cpp common/space3d/trig.cpp common/space3d/matrix.cpp common/space3d/object_renderer.cpp)
+# The tables are the same on every platform only if no product and sum is fused into one rounding.
+if(NOT MSVC)
+    set_source_files_properties(common/space3d/computed_tables.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+else()
+    set_source_files_properties(common/space3d/computed_tables.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+endif()
 add_library(starspeed::game_space3d ALIAS starspeed_game_space3d)
 target_include_directories(starspeed_game_space3d PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_space3d PUBLIC starspeed::core starspeed::formats)

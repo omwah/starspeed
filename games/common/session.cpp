@@ -101,7 +101,8 @@ bool session::tick() {
     fit_space();
     const std::uint64_t before = on_display();
     // Alt-V turns the sound off and on (the original's keyboard poll does it wherever keys are
-    // read, and the key goes no further); turning it on plays effect 0x1A, turning it off stops.
+    // read, and the key goes no further); turning it on plays the confirming sound, turning it off
+    // stops.
     if (state_.code_pressed("key:v") &&
         (state_.code_down("key:left_alt") || state_.code_down("key:right_alt"))) {
         if (preferences_) {
@@ -109,6 +110,7 @@ bool session::tick() {
             preferences_->save();
         } else
             switch_sound(!sound_on_);
+        state_.swallow_presses();
     }
     // Alt-Q asks, wherever the game is, whether to end it (the original's key for leaving).
     if (quit_prompt_ && state_.code_pressed("key:q") &&

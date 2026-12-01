@@ -8,6 +8,7 @@
 #include "vfs/vfs.h"
 
 #include <nlohmann/json.hpp>
+#include <string>
 
 namespace starspeed::games::supply {
 

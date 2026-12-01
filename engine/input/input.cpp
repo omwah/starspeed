@@ -97,6 +97,12 @@ void input_state::ignore_held() {
     std::erase_if(ignored_, is_modifier);
 }
 
+void input_state::swallow_presses() {
+    pressed_.clear();
+    pressed_codes_.clear();
+    any_pressed_ = false;
+}
+
 void input_state::end_tick() {
     pressed_.clear();
     released_.clear();
