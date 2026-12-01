@@ -190,8 +190,7 @@ ships' models for the ship viewer where the game's data has none.
 ## Example
 
 Each example has a README in its directory that says how to try it. `busy-space` is for Lightspeed and is left out
-of a game of Hyperspeed; the others run with either game. `play-stats` and `encounter-journal` are
-[mods written in Lua](#mods-written-in-lua). From the top of
+of a game of Hyperspeed; the others run with either game. From the top of
 the source tree, `build/linux-debug/app/starspeed --data /path/to/your/Lightspeed --mods mods/examples` loads all
 of them.
 
@@ -201,6 +200,17 @@ with the instrument of a flown craft's. `tests/assets/shipped_data_test.cpp` loa
 `mods/examples/busy-space` is a mod of game data for Lightspeed: a leg of a journey meets someone one time in two
 instead of one in four, the Fel attack half the time in the first cluster, where they never did, and the Didin have
 prices of their own.
+
+The others are [mods written in Lua](#mods-written-in-lua):
+
+| Example | What it does | What it shows |
+|---|---|---|
+| `play-stats` | keeps statistics of a game and shows them from the Pause menu | events, the saved store, a page |
+| `encounter-journal` | keeps what each species said and what was answered | the conversation events, pages, a key |
+| `quiet-space` | calls off half of the meetings in deep space | a rule overridden |
+| `second-visit-trade` | a species trades only from the second asking | a conversation's action changed |
+| `wary-fel` | the Fel's ships turn away from a near ship | a species' ships flown |
+| `pass-through` | nothing | the shape of every override and handler |
 
 The launcher prints `mod: <id>` for each mod it layers. Every mod found in the directory is loaded unless the
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
@@ -257,6 +267,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
 | `species(number, functions)`, `species_maker(name, functions)` | how a species' ships think and set up a fight; in the main script only |
+| `species_traits(number)` | what the data files say of a species: a copy of its entry in `species.json`, or nil; experimental |
 | `action(name, function)` | handles a conversation's action of the mod's own; in the main script only |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
@@ -406,6 +417,12 @@ round. `target` is an object's index or -1; `fight.remove` and `fight.flee` take
 
 A species' functions that raise an error, go over a limit or give a value out of range switch the mod off, and the
 species underneath flies on.
+
+### Experimental parts
+
+`species_traits`, `page`, `menu_line` and the events `talk_said` and `talk_chose` are not settled yet: a later version
+may change them. A mod that uses one says so with `experimental = true` in its `mod.toml`; one that does not is told in
+the terminal.
 
 ### Events
 

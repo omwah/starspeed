@@ -10,10 +10,14 @@
 // in order with their ticks, fingerprints of the picture now and then, where the random stream ended, and the game
 // as saved at the end.
 // STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
+#include "ext/mod_manifest.h"
 #include "game_data.h"
+#include "games/builtin_modules.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/combat/combat.h"
+#include "games/common/hooks/front_end.h"
+#include "games/common/host/game_host.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
@@ -29,6 +33,7 @@
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <random>
 #include <set>
 #include <sstream>
@@ -767,6 +772,115 @@ void fitted_without_drawing(const char* marker, bool hyperspeed) {
     EXPECT_GT(changed, 0) << "nothing was fitted";
 }
 
+#ifdef STARSPEED_HAVE_LUA
+/// What a walk through the program's own set-up came to, with the player's mods of `names` from the
+/// examples.
+void hosted_walk(vfs::vfs& files, const std::vector<std::string>& names, const fs::path& save_dir,
+                 std::uint32_t seed, std::string& out, std::set<std::string>& screens) {
+    fs::remove_all(save_dir);
+    fs::create_directories(save_dir);
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    ext::player_mods mods;
+    for (const auto& name : names) {
+        const auto dir = fs::path(STARSPEED_SOURCE_DIR) / "mods/examples" / name;
+        std::ifstream toml(dir / "mod.toml", std::ios::binary);
+        const auto manifest =
+            ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
+        ASSERT_TRUE(manifest) << manifest.error().message;
+        mods.mods.push_back({*manifest, dir});
+    }
+    const auto loaded = (*host)->load_modules(games::builtin_modules(), mods);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    if (auto made = games::common::campaign::load(files, save_dir, (*host)->random()))
+        (*host)->keep(std::move(*made));
+    else
+        (*host)->no_campaign(made.error().message);
+    auto* const engine = (*host)->campaign();
+    ASSERT_NE(engine, nullptr) << (*host)->why_no_campaign();
+    const ext::service_ref<games::hooks::front_end> front((*host)->services());
+    std::string why;
+    ASSERT_TRUE(front->ready(**host, why)) << why;
+    const auto kept = std::make_shared<games::preferences>(settings::settings{});
+    engine->use_services((*host)->services());
+    engine->use_events((*host)->events());
+    engine->use_game_data((*host)->data());
+    engine->set_player_mods((*host)->player_mod_records());
+    engine->set_mod_states((*host)->mod_states());
+    engine->set_actions((*host)->actions());
+    engine->set_flight_layers((*host)->flight_layers());
+    engine->set_preferences(kept);
+    (*host)->random().seed(seed);
+    games::session session(front->font(**host), (*host)->actions()->defaults(),
+                           front->cockpit_font(**host));
+    session.set_actions((*host)->actions());
+    session.set_preferences(kept);
+    session.set_page_keys(
+        [engine](const input::input_state& in) { return engine->page_for_keys(in); });
+    auto first = front->start(**host, {});
+    ASSERT_TRUE(first) << first.error().message;
+    for (auto& screen : *first)
+        session.screens().push(std::move(screen));
+
+    std::vector<transition> transitions;
+    std::vector<std::string> pictures;
+    int ticks = 0;
+    walk(session, seed, false, transitions, pictures, ticks);
+    std::ostringstream told;
+    for (const auto& t : transitions) {
+        told << t.tick << ' ' << t.name << '\n';
+        screens.insert(t.name);
+    }
+    for (const auto& line : pictures)
+        told << "picture " << line << '\n';
+    told << "ticks " << ticks << "\nrandom " << engine->chance().state() << '\n';
+    // The saved game, but for the record of the mods it was played with.
+    const auto saved = engine->save_to(save_dir / "walk.json");
+    if (saved) {
+        std::ifstream in(save_dir / "walk.json", std::ios::binary);
+        auto document = nlohmann::json::parse(in);
+        document.erase("mods");
+        told << "save " << document.dump() << '\n';
+    } else {
+        told << "no save: " << saved.error().message << '\n';
+    }
+    for (const auto& record : (*host)->player_mod_records())
+        EXPECT_TRUE(std::find(names.begin(), names.end(), record.id) != names.end());
+    out = told.str();
+}
+
+/// A mod that takes part in everything and changes nothing: the game goes the same with it as
+/// without.
+void passed_through(const char* marker) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto saves = fs::temp_directory_path() / (std::string("starspeed_through_") + marker);
+    const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 12);
+    std::set<std::string> screens;
+    for (int n = 0; n < count && !::testing::Test::HasFailure(); ++n) {
+        const auto seed = static_cast<std::uint32_t>(first + n);
+        std::string without, with;
+        testing::internal::CaptureStderr();
+        hosted_walk(files, {}, saves, seed, without, screens);
+        hosted_walk(files, {"pass-through"}, saves, seed, with, screens);
+        const std::string log = testing::internal::GetCapturedStderr();
+        EXPECT_EQ(log.find("switched off"), std::string::npos) << log;
+        ASSERT_EQ(with, without) << "seed " << seed;
+    }
+    std::string all;
+    for (const auto& name : screens)
+        all += " " + name;
+    ::testing::Test::RecordProperty("screens", all);
+    if (std::getenv("STARSPEED_WALK_LOG"))
+        std::printf("%zu kinds of screen:%s\n", screens.size(), all.c_str());
+}
+#endif
+
 } // namespace
 
 TEST(walks, talks_of_the_first_game_go_the_same_hardly_drawn) { talked_hardly_drawn("lightspd.exe", false); }
@@ -793,3 +907,11 @@ TEST(walks, the_second_games_fight_chosen_in_a_talk_starts) {
 }
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }
+#ifdef STARSPEED_HAVE_LUA
+TEST(walks, the_first_game_goes_the_same_with_the_pass_through_example) {
+    passed_through("lightspd.exe");
+}
+TEST(walks, the_second_game_goes_the_same_with_the_pass_through_example) {
+    passed_through("HYPER.EXE");
+}
+#endif

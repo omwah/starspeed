@@ -86,7 +86,9 @@ public:
 
 private:
     core::result<std::string> read(std::string_view mod, std::string_view path) const;
-    void give_functions(starspeed::script::lua_mod& mod, const std::shared_ptr<lua_pages>& pages);
+    /// `says_experimental`: the mod's manifest says it uses parts that are not settled.
+    void give_functions(starspeed::script::lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
+                        bool says_experimental);
     void give_game(starspeed::script::lua_mod& mod) const;
 
     lua_sources sources_;

@@ -475,6 +475,24 @@ void merge(std::vector<T>& into, const json& file, const char* list, Read read) 
     }
 }
 
+/// Keeps what the file gives of each species beside what was kept before.
+void keep_entries(hooks::game_data& data, const json& entries) {
+    for (const auto& entry : entries) {
+        auto& kept = data.species_entries[number_of(entry)];
+        json merged = kept.empty() ? json::object() : json::parse(kept);
+        for (const auto& [key, value] : entry.items()) {
+            // (How a species is shown is changed field by field; any other field is replaced
+            // whole.)
+            if (key == "presentation" && merged.contains(key) && merged.at(key).is_object() &&
+                value.is_object())
+                merged.at(key).update(value);
+            else
+                merged[key] = value;
+        }
+        kept = merged.dump();
+    }
+}
+
 /// A mod's entry may give only what the game reads from it so far, and only for what the game has.
 void check_mod_entries(const hooks::game_data& data, std::string_view file, const json& parsed) {
     const auto only = [](const json& entry, std::initializer_list<const char*> fields) {
@@ -565,9 +583,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
     try {
         hooks::game_data changed = data;
         const json parsed = json::parse(json_text);
-        if (file == "species.json")
+        if (file == "species.json") {
             merge(changed.species_list, parsed, "species", read_species);
-        else if (file == "clusters.json")
+            keep_entries(changed, parsed.at("species"));
+        } else if (file == "clusters.json")
             merge(changed.clusters, parsed, "clusters", read_cluster);
         else if (file == "encounters.json") {
             fields_of(parsed, "the file", {"clusters"});

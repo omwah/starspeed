@@ -18,6 +18,7 @@
 #include <lua.h>
 #include <map>
 #include <memory>
+#include <set>
 #include <system_error>
 #include <utility>
 
@@ -243,7 +244,17 @@ core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
-void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_pages>& pages) {
+void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_pages>& pages,
+                                    bool says_experimental) {
+    // A mod that uses a part that is not settled, and does not say so, is told of it, once a part.
+    const auto unsettled = [this, id = mod.id(), says_experimental,
+                            told = std::make_shared<std::set<std::string, std::less<>>>()](
+                               std::string_view part) {
+        if (!says_experimental && told->emplace(part).second && sources_.log)
+            sources_.log(
+                id, "it uses " + std::string(part) +
+                        ", which is experimental: its mod.toml should say 'experimental = true'");
+    };
     // How many handlers (by event) and actions the mod has registered: each handler has a call's
     // whole count to itself, so their number is bounded too.
     const auto registered = std::make_shared<std::map<std::string, int, std::less<>>>();
@@ -326,7 +337,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         ++actions;
         return 0;
     });
-    mod.define("page", [this, &mod, pages](lua_State* l) {
+    mod.define("page", [this, &mod, pages, unsettled](lua_State* l) {
+        unsettled("page");
         const std::string name = own_page(l, mod.id(), 1);
         luaL_checktype(l, 2, LUA_TFUNCTION);
         if (!mod.loading() || !registering_)
@@ -339,7 +351,8 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         pages->functions[name] = luaL_ref(l, LUA_REGISTRYINDEX);
         return 0;
     });
-    mod.define("menu_line", [this, &mod, registered, pages](lua_State* l) {
+    mod.define("menu_line", [this, &mod, registered, pages, unsettled](lua_State* l) {
+        unsettled("menu_line");
         static constexpr const char* menus[] = {"main_menu", "pause_menu", nullptr};
         const std::string menu = menus[luaL_checkoption(l, 1, nullptr, menus)];
         luaL_checktype(l, 2, LUA_TTABLE);
@@ -389,6 +402,18 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         luaL_argcheck(l, size > 0 && size <= 64, 1, "a name of at most 64 letters");
         return lay_ships(l, {0, std::string(name, size)});
     });
+    mod.define("species_traits", [data = sources_.data, unsettled](lua_State* l) {
+        unsettled("species_traits");
+        const lua_Integer number = luaL_checkinteger(l, 1);
+        if (data)
+            for (const auto& [species, entry] : data->species_entries)
+                if (species == number) {
+                    push_json(l, nlohmann::json::parse(entry));
+                    return 1;
+                }
+        lua_pushnil(l);
+        return 1;
+    });
     mod.define("action", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
@@ -423,7 +448,11 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         ++layers;
         return 0;
     });
-    mod.define("on", [this, &mod, registered](lua_State* l) {
+    mod.define("on", [this, &mod, registered, unsettled](lua_State* l) {
+        if (lua_type(l, 1) == LUA_TSTRING)
+            if (const std::string_view event = lua_tostring(l, 1);
+                event == "talk_said" || event == "talk_chose")
+                unsettled(event);
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
@@ -575,7 +604,7 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
     const auto pages = std::make_shared<lua_pages>();
     pages->mod = &mod;
     pages->there = there_;
-    give_functions(mod, pages);
+    give_functions(mod, pages, manifest.experimental);
     give_game(mod);
     mod.push_program_table();
     lua_pushliteral(mod.state(), "store");

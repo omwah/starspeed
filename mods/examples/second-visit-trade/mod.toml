@@ -1,0 +1,5 @@
+id = "second-visit-trade"
+name = "Trade from the second asking"
+version = "1.0.0"
+kind = "lua"
+api = 1

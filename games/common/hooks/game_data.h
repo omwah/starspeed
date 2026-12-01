@@ -92,6 +92,9 @@ struct program_data {
 /// A game's data, as its module gives it. Not settled; it will hold more.
 struct game_data {
     std::vector<species_traits> species_list; ///< the game's species, by ascending number
+    /// Each species' entry as the data files give it (JSON), a later file's fields over an earlier
+    /// one's; what a mod written in Lua is shown of a species.
+    std::map<species_number, std::string> species_entries;
     std::vector<cluster_data> clusters;       ///< the game's clusters, by ascending number
     std::map<int, common::encounter_table> encounters; ///< who is met on journeys, by cluster
     rule_options rules;                                ///< the rules turned on or off

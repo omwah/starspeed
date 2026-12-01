@@ -1,0 +1,5 @@
+id = "wary-fel"
+name = "Wary Fel"
+version = "1.0.0"
+kind = "lua"
+api = 1

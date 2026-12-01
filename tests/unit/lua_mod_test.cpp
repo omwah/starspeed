@@ -125,6 +125,12 @@ protected:
         file("m", "main.lua", source);
         return load({found("m")});
     }
+    core::result<void> load_experimental(const std::string& source) {
+        file("m", "main.lua", source);
+        auto mod = found("m");
+        mod.manifest.experimental = true;
+        return load({mod});
+    }
     template <class Event> bool publish(Event e) { return events_.publish(e); }
 
     fs::path root_;
@@ -211,7 +217,8 @@ TEST_F(lua_mods, have_no_variables_without_a_game) {
 }
 
 TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
-    const auto loaded = load_one(R"(
+    // (The talk events are experimental: the mod says so.)
+    const auto loaded = load_experimental(R"(
         local ss = starspeed
         local function show(name)
             ss.on(name, function(e)
@@ -1720,6 +1727,88 @@ TEST_F(lua_species, are_registered_with_what_a_species_has) {
     EXPECT_FALSE(load_one("starspeed.species(1, {think = function() end})"));
     modules_ = {};
     EXPECT_FALSE(load_one("starspeed.species_maker('', {think = function() end})"));
+}
+
+TEST_F(lua_mods, are_shown_a_species_as_the_data_files_give_it) {
+    data_.species_entries[2] =
+        R"({"number": 2, "name": "one", "clusters": [1, 3], "rating": {"1": {"destroyed": 5}}})";
+    file("m", "main.lua", R"(
+        local ss = starspeed
+        local two = ss.species_traits(2)
+        print(two.name, two.clusters[2], two.rating["1"].destroyed)
+        two.name = "changed"
+        print(ss.species_traits(2).name, ss.species_traits(9)))");
+    ASSERT_TRUE(load({found("m")}));
+    EXPECT_EQ(log_, (std::vector<std::string>{
+                        "m: it uses species_traits, which is experimental: its mod.toml should say "
+                        "'experimental = true'",
+                        "m: one\t3\t5", "m: one\tnil"}));
+}
+
+TEST_F(lua_mods, are_not_told_of_experimental_parts_they_declare) {
+    file("m", "main.lua", "starspeed.species_traits(2) starspeed.on('talk_said', function() end)");
+    auto mod = found("m");
+    mod.manifest.experimental = true;
+    ASSERT_TRUE(load({mod}));
+    EXPECT_TRUE(log_.empty());
+}
+
+// The examples that change a rule or the ships, as a player would copy them.
+std::vector<ext::found_mod> example(const fs::path& root, const std::string& id) {
+    fs::create_directories(root);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples" / id, root / id,
+             fs::copy_options::recursive);
+    std::ifstream toml(root / id / "mod.toml", std::ios::binary);
+    const auto manifest =
+        ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
+    EXPECT_TRUE(manifest) << manifest.error().message;
+    return {{manifest ? *manifest : ext::mod_manifest{}, root / id}};
+}
+
+TEST_F(lua_rules, the_trade_example_holds_back_each_species_first_trade) {
+    playing_ = true;
+    ASSERT_TRUE(load(example(root_, "second-visit-trade")));
+    EXPECT_EQ(act("trade").follow_up, "");
+    EXPECT_TRUE(asked_.log.empty());
+    act("trade");
+    act("known");
+    EXPECT_EQ(asked_.log, (std::vector<std::string>{"action trade ", "action known "}));
+    EXPECT_EQ(vars_["mod.second-visit-trade.asked.2"], 2);
+    EXPECT_FALSE(switched_off()) << log_.back();
+    EXPECT_TRUE(log_.empty());
+}
+
+TEST_F(lua_travel, the_quiet_space_example_calls_off_meetings_in_deep_space) {
+    ASSERT_TRUE(load(example(root_, "quiet-space")));
+    int met = 0;
+    for (int i = 0; i < 40; ++i) {
+        forced_ = 2;
+        met += meet().species == 2;
+    }
+    EXPECT_GT(met, 0);
+    EXPECT_LT(met, 40);
+    EXPECT_TRUE(log_.empty()) << log_.back();
+}
+
+TEST_F(lua_species, the_wary_fel_example_turns_a_near_ship_away) {
+    traits_.fight = "fel";
+    ASSERT_TRUE(load(example(root_, "wary-fel")));
+    const auto made = species(3);
+    ASSERT_TRUE(made);
+    const int n = world_.allocate();
+    auto& ship = world_.objects[static_cast<std::size_t>(n)];
+    ship.set_state(0x205);
+    ship.y = 200;
+    ship.heading = 0x8000; // (facing the player's ship)
+    ship.top_speed = 90;
+    made->think(world_, n, {});
+    EXPECT_EQ(ship.want_yaw, -0x8000);
+    EXPECT_EQ(ship.speed, 90);
+    ship.y = 5000, ship.want_yaw = 7, ship.speed = 1;
+    made->think(world_, n, {});
+    EXPECT_EQ(ship.want_yaw, 7);
+    EXPECT_EQ(ship.speed, 1);
+    EXPECT_FALSE(switched_off()) << log_.back();
 }
 
 } // namespace

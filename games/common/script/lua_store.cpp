@@ -197,6 +197,11 @@ std::expected<json, std::string> store_to_json(lua_State* l, int index) {
     return out;
 }
 
+void push_json(lua_State* l, const json& value) {
+    luaL_checkstack(l, 8, nullptr);
+    push(l, value, 0);
+}
+
 void store_from_json(lua_State* l, int index, const json& value) {
     index = lua_absindex(l, index);
     // (A field that is there may be cleared while the table is walked.)

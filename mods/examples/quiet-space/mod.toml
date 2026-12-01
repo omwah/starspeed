@@ -1,0 +1,5 @@
+id = "quiet-space"
+name = "Quiet space"
+version = "1.0.0"
+kind = "lua"
+api = 1
