@@ -75,7 +75,12 @@ struct font {
     /// a unit. Text is still measured and placed in units.
     int detail = 1;
 
+    /// Rows above the baseline and below it, in the font's own pixels.
     int rows() const { return height + descender; }
+    /// The units `pixels` of the font take up (all of the last unit touched counts).
+    int units(int pixels) const { return detail <= 1 ? pixels : (pixels + detail - 1) / detail; }
+    /// The rows in units of the screen's space: what a line of it takes.
+    int rows_in_units() const { return units(rows()); }
     bool has(int ch) const { return ch >= first_char && ch < first_char + glyph_count; }
     /// Horizontal advance of `ch` including spacing; 0 for characters not in the font.
     int advance(int ch) const {

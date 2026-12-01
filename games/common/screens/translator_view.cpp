@@ -190,7 +190,7 @@ int conversation_screen::lines_of_text() const {
 bool conversation_screen::words_below(std::size_t node, int first_line, int y) const {
     const auto text = said(node);
     const int lines = 1 + static_cast<int>(std::count(text.begin(), text.end(), '\r'));
-    return lines > first_line && y + (lines - first_line) * tr_->text_font.rows() > 0x3c;
+    return lines > first_line && y + (lines - first_line) * tr_->text_font.rows_in_units() > 0x3c;
 }
 
 void conversation_screen::draw_translator(screen_context& ctx) {
@@ -233,7 +233,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         window.origin_y = window_y;
         window.max_x = window_x + window_w - 1;
         window.max_y = window_h - 1;
-        const int pitch = tr_->text_font.rows();
+        const int pitch = tr_->text_font.rows_in_units();
         const int k = pitch / 3;
         const int moved = elapsed - scroll_from_;
         // (a scroll down shows the old first line moving up, a scroll up the new one coming down)

@@ -1,5 +1,7 @@
 #include "games/common/ui/quit_prompt.h"
 
+#include "render/raster.h"
+
 #include <algorithm>
 #include <string_view>
 
@@ -21,7 +23,8 @@ render::color_index extreme(const content::palette& p, bool brightest) {
     return static_cast<render::color_index>(best);
 }
 
-// The first row and the row past the last that the letters of `text` mark, from where the text is drawn.
+// The first row and the row past the last that the letters of `text` mark, from where the text is
+// drawn, in units (all of a unit any of the font's own rows of ink reach).
 std::pair<int, int> inked_rows(const content::font& font, std::string_view text) {
     int first = font.rows(), past = 0;
     for (const char ch : text) {
@@ -35,7 +38,9 @@ std::pair<int, int> inked_rows(const content::font& font, std::string_view text)
                 past = std::max(past, row + 1);
             }
     }
-    return first < past ? std::pair{first, past} : std::pair{0, font.rows()};
+    const int detail = std::max(1, font.detail);
+    return first < past ? std::pair{first / detail, font.units(past)}
+                        : std::pair{0, font.rows_in_units()};
 }
 
 } // namespace
@@ -58,7 +63,11 @@ void confirm_prompt::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
     const auto& font = ctx.cockpit_font ? *ctx.cockpit_font : ctx.font;
     // As much room on each side of the letters: what they mark, not the spacing after the last or rows left blank.
-    const auto inked = [&](const std::string& line) { return r.text_width(font, line) - font.spacing; };
+    const auto inked = [&](const std::string& line) {
+        if (font.detail > 1)
+            return font.units(render::raster::glyph_pixels(font, line) - font.spacing);
+        return r.text_width(font, line) - font.spacing;
+    };
     const int width = std::max(inked(question_), below_.empty() ? 0 : inked(below_));
     const int top = inked_rows(font, question_).first;
     const int bottom = below_.empty() ? inked_rows(font, question_).second

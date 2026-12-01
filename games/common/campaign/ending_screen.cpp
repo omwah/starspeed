@@ -54,7 +54,9 @@ std::array<int, 3> ending_screen::colour(int entry) const {
 void ending_screen::layout_page() {
     // The original adds the words to a line and breaks it at the last space before it is full.
     const auto& font = assets_.font;
-    const int line_step = font.rows();
+    const int line_step = font.rows_in_units();
+    // (A line is measured in the font's own pixels: the page's width is that many of them.)
+    const int room = width * std::max(1, font.detail);
     int y = 0;
     auto put = [&](const std::string& line) {
         lines_.push_back(line);
@@ -66,13 +68,13 @@ void ending_screen::layout_page() {
         for (;;) {
             int run = 0;
             std::size_t at = 0, last_space = 0;
-            while (at < rest.size() && run < width) {
+            while (at < rest.size() && run < room) {
                 run += font.advance(static_cast<unsigned char>(rest[at]));
                 if (rest[at] == ' ')
                     last_space = at;
                 ++at;
             }
-            if (run < width)
+            if (run < room)
                 break;
             put(rest.substr(0, last_space));
             rest = rest.substr(std::min(last_space + 1, rest.size()));
