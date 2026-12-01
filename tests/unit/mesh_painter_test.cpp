@@ -4,7 +4,9 @@
 #include "render/two_plane_renderer.h"
 #include "unit/mesh_scenes.h"
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <string>
 

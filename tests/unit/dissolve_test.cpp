@@ -3,6 +3,7 @@
 #include "games/common/screens/dissolve.h"
 #include "render/two_plane_renderer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <vector>

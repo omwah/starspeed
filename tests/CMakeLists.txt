@@ -28,7 +28,7 @@ if(TARGET starspeed::platform)
     add_executable(starspeed_gpu_tests gpu_test.cpp)
     target_include_directories(starspeed_gpu_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(starspeed_gpu_tests PRIVATE starspeed::platform starspeed::game_present
-                          starspeed::game_flight starspeed::game_space3d GTest::gtest_main)
+                          starspeed::game_flight starspeed::game_space3d SDL3::SDL3 GTest::gtest_main)
     starspeed_copy_runtime_dlls(starspeed_gpu_tests)
     gtest_discover_tests(starspeed_gpu_tests)
   endif()

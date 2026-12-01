@@ -6,12 +6,14 @@
 #include "render/two_plane_renderer.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
 #include <map>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace starspeed::games::present {
 

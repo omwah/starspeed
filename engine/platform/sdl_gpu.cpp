@@ -3,8 +3,11 @@
 #include "platform/gpu.h"
 #include "platform/shaders/mesh_shaders.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <memory>
+#include <span>
 #include <string>
 #include <utility>
 

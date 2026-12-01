@@ -8,10 +8,15 @@
 #include "platform/sdl_platform.h"
 #include "unit/mesh_scenes.h"
 
+#include <SDL3/SDL.h>
+#include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <memory>
 #include <string>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -185,4 +190,41 @@ TEST_F(gpu, a_window_asking_for_the_gpu_gets_it_and_presents) {
     EXPECT_TRUE((*window)->present(frame));
     const auto layer = (*window)->gpu()->draw_layer(8, 8, {0, 0, 8, 8}, {});
     EXPECT_TRUE(layer);
+}
+
+TEST_F(gpu, a_lost_device_leaves_the_window_presenting_and_the_meshes_to_software) {
+    device.reset(); // (the platform opens its own)
+    platform::platform_config config;
+    config.gpu = true;
+    config.sound = false;
+    auto window = platform::sdl_platform::create(config);
+    ASSERT_TRUE(window) << window.error().message;
+    auto* had = (*window)->gpu();
+    ASSERT_NE(had, nullptr);
+    // The window's renderer is told its device is gone.
+    SDL_Event lost{};
+    lost.type = SDL_EVENT_RENDER_DEVICE_LOST;
+    ASSERT_TRUE(SDL_PushEvent(&lost));
+    std::vector<input::input_event> events;
+    EXPECT_TRUE((*window)->poll(events));
+    EXPECT_TRUE(had->lost());
+    EXPECT_FALSE(had->draw_layer(8, 8, {0, 0, 8, 8}, {}));
+    content::image frame;
+    frame.width = 64;
+    frame.height = 40;
+    frame.format = content::pixel_format::rgba8;
+    frame.pixels.assign(64 * 40 * 4, 128);
+    EXPECT_TRUE((*window)->present(frame));
+    // A presentation given that GPU paints in software, as the software painter does.
+    const auto model = test::square(20.3f, {1, 0, 0, 1});
+    const present::mesh_model* shown = &model;
+    auto drawing = present::make_truecolour_presentation(1, always(shown));
+    drawing->use_gpu(had);
+    auto painter = drawing->make_painter(test::computed_trig());
+    rgba_canvas canvas(64, 40, 1), soft(64, 40, 1);
+    painter->begin(test::straight_view(64, 40), canvas.target());
+    painter->draw(test::object_at(7, 400, -5, test::identity_q15()));
+    painter->end();
+    paint(soft, model, test::straight_view(64, 40), 7, 400, -5, true);
+    EXPECT_EQ(canvas.rgba, soft.rgba);
 }
