@@ -1,9 +1,10 @@
 -- Statistics of a game being played. For each species met it counts the fights and the trades, and
--- it counts the deposits mined; keeps the counts with the saved game; and writes them to the log at
--- each save.
+-- it counts the deposits mined; keeps the counts with the saved game; shows them on a page opened
+-- from the Pause menu; and writes them to the log at each save.
 --
--- This file runs once, when the program loads the mod. It makes two helper functions and asks to
--- hear four events; from then on the program calls the handlers as those things happen.
+-- This file runs once, when the program loads the mod. It makes two helper functions, asks to hear
+-- four events, and registers a page and its menu line; from then on the program calls these
+-- functions as those things happen.
 --
 -- What it keeps in the saved game:
 --   ss.store.species[name]   a table of counts for each species fought or traded with
@@ -73,3 +74,33 @@ ss.on("before_save", function()
     end
     print("deposits mined: " .. (ss.store.deposits or 0))
 end)
+
+-- The page of the statistics, made each time it is shown: a table with a row for each species met, in
+-- the order of their names, and under them the deposits mined. `kind = "table"` has the program lay
+-- out `rows` under the headings of `columns`, whose widths are in letters.
+ss.page("statistics", function()
+    local rows = {}
+    for name, entry in ss.sorted_pairs(ss.store.species or {}) do
+        rows[#rows + 1] = { name, entry.fights, entry.won, entry.trades }
+    end
+    if #rows == 0 then
+        rows[1] = { { text = "Nothing yet", colour = "grey" } }
+    end
+    rows[#rows + 1] = {}
+    rows[#rows + 1] = { { text = "Deposits mined", colour = "yellow" }, ss.store.deposits or 0 }
+    return {
+        title = "Play statistics",
+        kind = "table",
+        columns = {
+            { title = "Species", width = 18 },
+            { title = "Fights", width = 8 },
+            { title = "Won", width = 6 },
+            { title = "Trades", width = 8 },
+        },
+        rows = rows,
+    }
+end)
+
+-- The line under the Pause menu that opens the page.
+ss.menu_line("pause_menu", { label = "Statistics", opens = "statistics" })
+

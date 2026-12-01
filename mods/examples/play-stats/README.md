@@ -1,11 +1,11 @@
 # Play statistics
 
 A mod for Lightspeed and Hyperspeed that keeps statistics of your game. For each species, it counts the fights
-(and how many you won) and the trades. It also counts the deposits mined. The counts are kept with the saved game, and
-each time you save, the mod writes them to the terminal.
+(and how many you won) and the trades. It also counts the deposits mined. You can read the counts in the game, from the
+Pause menu. They are kept with the saved game, and each time you save, the mod writes them to the terminal too.
 
 As an example, it shows a mod written in Lua: how a script hears the game's events, keeps data in the saved game,
-sets a variable of the game, and reads the species' names.
+sets a variable of the game, reads the species' names, and shows a page of its own from a menu line.
 
 ## Try it
 
@@ -37,7 +37,11 @@ Start the program from a terminal, since that is where the statistics appear. It
 
     mod: play-stats
 
-Start or load a game. Fight, trade or mine, then save: press Escape and choose Save game, or press Alt-G outside a
+Start or load a game and fight, trade or mine. Press Escape in the cockpit and choose Statistics: a table shows each
+species met with its fights, wins and trades, and under it the deposits mined. (With other mods loaded, the Pause menu
+may continue on a second page; keep pressing the down key.) Escape goes back.
+
+To see what is written to the terminal, save: press Escape and choose Save game, or press Alt-G outside a
 battle. Each save writes the statistics, one line for each species met, then the deposits:
 
     mod play-stats: fel: fights 2 (won 1), trades 1 (given 3, received 1)
@@ -47,12 +51,14 @@ Saving before anything has happened writes only the deposits line.
 
 ## The files
 
-- `mod.toml`: the mod's id, version and kind (`lua`). It names no game, so it loads with both.
+- `mod.toml`: the mod's id, version and kind (`lua`). It names no game, so it loads with both. It is marked
+  `experimental`, because the page and menu line it uses are not settled yet.
 - `main.lua`: the script. It runs once as the mod loads. It asks to hear four events with `starspeed.on`:
   `fight_ended`, `trade_completed`, `deposit_mined` and `before_save`. It keeps the counts in `starspeed.store`,
   which is saved with the game and put back when the game is loaded. It adds each win to its own game variable,
   `mod.play-stats.fights_won`, with `starspeed.vars.add`. It finds a species' name in `starspeed.game.species_list`.
-  `print` writes to the log, which is the terminal.
+  `print` writes to the log, which is the terminal. `starspeed.page` makes the table's page and
+  `starspeed.menu_line` puts the line that opens it in the Pause menu.
 
 [Mods written in Lua](../../../docs/modding/README.md#mods-written-in-lua) lists everything a script can use.
 

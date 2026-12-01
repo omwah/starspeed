@@ -469,42 +469,6 @@ TEST_F(lua_mods, are_told_of_the_game) {
 }
 
 // The example in mods/examples, as a player would copy it.
-TEST_F(lua_mods, the_play_statistics_example_counts_a_game_and_keeps_the_counts) {
-    fs::create_directories(root_);
-    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples/play-stats", root_ / "play-stats",
-             fs::copy_options::recursive);
-    std::ifstream toml(root_ / "play-stats" / "mod.toml", std::ios::binary);
-    const auto manifest =
-        ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
-    ASSERT_TRUE(manifest) << manifest.error().message;
-    EXPECT_EQ(manifest->kind, ext::mod_kind::lua);
-    const auto loaded = load({{*manifest, root_ / "play-stats"}});
-    ASSERT_TRUE(loaded) << loaded.error().message;
-    loader_->new_game();
-    publish(hooks::fight_ended{2, 2, true});
-    publish(hooks::fight_ended{2, 3, false});
-    publish(hooks::trade_completed{2, {1, 1, 4}, {7}});
-    publish(hooks::trade_completed{9, {}, {3}});
-    publish(hooks::deposit_mined{});
-    publish(hooks::before_save{});
-    EXPECT_EQ(vars_.at("mod.play-stats.fights_won"), 1);
-    const std::vector<std::string> written{
-        "play-stats: fel: fights 2 (won 1), trades 1 (given 3, received 1)",
-        "play-stats: species 9: fights 0 (won 0), trades 1 (given 0, received 1)",
-        "play-stats: deposits mined: 1"};
-    EXPECT_EQ(log_, written);
-    // What it keeps comes back with the saved game, and a new game begins it again.
-    const auto saved = loader_->collect();
-    loader_->new_game();
-    log_.clear();
-    publish(hooks::before_save{});
-    EXPECT_EQ(log_, (std::vector<std::string>{"play-stats: deposits mined: 0"}));
-    loader_->restore(saved);
-    log_.clear();
-    publish(hooks::before_save{});
-    EXPECT_EQ(log_, written);
-}
-
 TEST_F(lua_mods, may_not_follow_a_link_out_of_their_directory) {
     file("m", "main.lua", "print(pcall(require, 'away') == false, require('near'))");
     file("m", "inside/near.lua", "return 'near'");
@@ -1134,6 +1098,62 @@ TEST_F(lua_page, the_encounter_journal_example_keeps_talks_and_shows_them) {
               (std::vector<std::string>{"Species: all", "System: all", "Nothing yet."}));
     EXPECT_TRUE(vars_.empty());
     EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_page, the_play_statistics_example_counts_a_game_and_keeps_the_counts) {
+    fs::create_directories(root_);
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples/play-stats", root_ / "play-stats",
+             fs::copy_options::recursive);
+    std::ifstream toml(root_ / "play-stats" / "mod.toml", std::ios::binary);
+    const auto manifest =
+        ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
+    ASSERT_TRUE(manifest) << manifest.error().message;
+    EXPECT_EQ(manifest->kind, ext::mod_kind::lua);
+    const auto loaded = load({{*manifest, root_ / "play-stats"}});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    loader_->new_game();
+    publish(hooks::fight_ended{2, 2, true});
+    publish(hooks::fight_ended{2, 3, false});
+    publish(hooks::trade_completed{2, {1, 1, 4}, {7}});
+    publish(hooks::trade_completed{9, {}, {3}});
+    publish(hooks::deposit_mined{});
+    publish(hooks::before_save{});
+    EXPECT_EQ(vars_.at("mod.play-stats.fights_won"), 1);
+    const std::vector<std::string> written{
+        "play-stats: fel: fights 2 (won 1), trades 1 (given 3, received 1)",
+        "play-stats: species 9: fights 0 (won 0), trades 1 (given 0, received 1)",
+        "play-stats: deposits mined: 1"};
+    EXPECT_EQ(log_, written);
+    // The Pause menu's line shows them.
+    ASSERT_EQ(lines("pause_menu").size(), 1u);
+    EXPECT_EQ(lines("pause_menu")[0].item.label, "Statistics");
+    auto page = opened();
+    const auto table = [&] {
+        std::vector<std::string> out;
+        const auto content = page.show();
+        if (content)
+            for (const auto& row : content->rows) {
+                std::string line;
+                for (const auto& cell : row)
+                    line += cell.text + "|";
+                out.push_back(line);
+            }
+        return out;
+    };
+    EXPECT_EQ(table(), (std::vector<std::string>{"fel|2|1|1|", "species 9|0|0|1|", "||||",
+                                                 "Deposits mined|1|||"}));
+    // What it keeps comes back with the saved game, and a new game begins it again.
+    const auto saved = loader_->collect();
+    loader_->new_game();
+    log_.clear();
+    publish(hooks::before_save{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"play-stats: deposits mined: 0"}));
+    EXPECT_EQ(table(),
+              (std::vector<std::string>{"Nothing yet||||", "||||", "Deposits mined|0|||"}));
+    loader_->restore(saved);
+    log_.clear();
+    publish(hooks::before_save{});
+    EXPECT_EQ(log_, written);
 }
 
 } // namespace
