@@ -341,7 +341,14 @@ TEST(renderer, has_the_size_of_the_space_it_draws_for_and_views_reach_the_whole_
     EXPECT_EQ(r.screen_image().width, 320);
     EXPECT_EQ(r.screen_image().height, 200);
     EXPECT_EQ(r.screen_image().pixels.size(), 64000u);
-    EXPECT_EQ(r.get_pixel(page, 100, 100), 0);
+    // A page made before keeps its size and what is on it; showing it puts on the screen what fits.
+    EXPECT_EQ(r.get_pixel(page, 639, 359), 9);
+    EXPECT_EQ(r.pixels(page).size(), 640u * 360u);
+    r.show(page);
+    EXPECT_EQ(r.get_pixel(0, 319, 199), 9);
+    EXPECT_EQ(r.screen_image().pixels.size(), 64000u);
+    const auto small = r.create_page();
+    EXPECT_EQ(r.pixels(small).size(), 64000u);
     EXPECT_FALSE(r.draw_sprite({}, 320, 0, make_sprite(1, 1, {7})));
     EXPECT_FALSE(r.draw_sprite({}, 0, 200, make_sprite(1, 1, {7})));
 }

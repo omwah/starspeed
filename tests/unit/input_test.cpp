@@ -248,18 +248,56 @@ TEST(input_space, scales_a_sticks_steps_and_steers_alike_in_any_space) {
     EXPECT_EQ(in.stick_pointer_dx(), 1);
 }
 
-TEST(input_space, keeps_the_pointers_place_and_drops_movement_when_the_space_changes) {
+TEST(input_space,
+     keeps_the_pointers_place_in_the_picture_and_drops_movement_when_the_space_changes) {
     using namespace starspeed::input;
     bindings b;
     input_state in(b);
     in.handle({input_event::kind::pointer, {}, false, 300, 150});
     in.handle({input_event::kind::pointer, {}, false, 310, 160});
-    in.set_space({640, 360, 2});
-    EXPECT_EQ(in.pointer_x(), 310);
-    EXPECT_EQ(in.pointer_y(), 160);
+    in.set_space({640, 360, 2}); // a picture of 1280 by 720
+    EXPECT_EQ(in.pointer_x(), 620);
+    EXPECT_EQ(in.pointer_y(), 288);
     EXPECT_EQ(in.pointer_dx(), 0);
     in.handle({input_event::kind::pointer, {}, false, 0, 0});
     EXPECT_EQ(in.pointer_dx(), 0) << "the first position in a new space is not a move";
     in.set_space({});
     EXPECT_EQ(in.pointer_x(), 0);
+}
+
+TEST(input_space, tells_movement_whenever_the_pointer_passes_to_another_unit) {
+    using namespace starspeed::input;
+    bindings b;
+    input_state in(b);
+    in.set_space({320, 200, 2});
+    in.handle({input_event::kind::pointer, {}, false, 1, 10});
+    in.end_tick();
+    for (const int x : {2, 3, 4, 3, 2, 1, 0, 3, 5}) {
+        const int before = in.pointer_x();
+        in.handle({input_event::kind::pointer, {}, false, x, 10});
+        EXPECT_EQ(in.pointer_dx(), in.pointer_x() - before) << x;
+        in.end_tick();
+    }
+}
+
+TEST(input_space, steers_a_stick_alike_either_way_in_a_space_of_any_width) {
+    using namespace starspeed::input;
+    bindings b;
+    for (const int width : {160, 330, 500, 640}) {
+        input_state in(b);
+        in.set_space({width, 200, 1});
+        in.handle({input_event::kind::pointer, {}, false, width / 2, 100});
+        in.end_tick();
+        for (const int push : {20, -20}) {
+            in.handle({input_event::kind::stick, {}, false, push, 0});
+            int steered = 0;
+            for (int i = 0; i < 10; ++i) {
+                in.end_tick();
+                steered += in.steer_dx();
+            }
+            EXPECT_EQ(steered, push > 0 ? 10 : -10) << width;
+            in.handle({input_event::kind::stick, {}, false, 0, 0});
+            in.end_tick();
+        }
+    }
 }

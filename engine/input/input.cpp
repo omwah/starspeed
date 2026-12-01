@@ -95,14 +95,13 @@ void input_state::end_tick() {
     repeated_.clear();
     pressed_codes_.clear();
     const auto rest = [](int value, int by) { return value - divided(value, by) * by; };
-    unit_part_x_ = rest(unit_part_x_ + dx_, space_.per_unit);
-    unit_part_y_ = rest(unit_part_y_ + dy_, space_.per_unit);
     steer_part_x_ =
         rest(steer_part_x_ + (dx_ - stick_dx_) * core::layout_space::default_width, steer_units());
     steer_part_y_ =
         rest(steer_part_y_ + (dy_ - stick_dy_) * core::layout_space::default_width, steer_units());
     dx_ = dy_ = 0;
     stick_dx_ = stick_dy_ = 0;
+    stick_steer_x_ = stick_steer_y_ = 0;
     any_pressed_ = false;
     // A stick moves the pointer a step each tick (the next tick sees it as a move of the pointer).
     const int sx = stick_step(stick_x_), sy = stick_step(stick_y_);
@@ -119,6 +118,14 @@ void input_state::end_tick() {
                        space_.height * space_.per_unit - 1);
         stick_dx_ = dx_ = nx - x_;
         stick_dy_ = dy_ = ny - y_;
+        // (A step that was not cut short steers as it does in the default space, whatever this
+        // one's size.)
+        const int full_x = scaled(sx, space_.width, core::layout_space::default_width);
+        const int full_y = scaled(sy, space_.height, core::layout_space::default_height);
+        stick_steer_x_ =
+            nx - x_ == full_x ? sx : (nx - x_) * core::layout_space::default_width / steer_units();
+        stick_steer_y_ =
+            ny - y_ == full_y ? sy : (ny - y_) * core::layout_space::default_width / steer_units();
         x_ = raw_x_ = nx;
         y_ = raw_y_ = ny;
         seen_pointer_ = true;
@@ -128,15 +135,17 @@ void input_state::end_tick() {
 void input_state::set_space(const pointer_space& space) {
     if (space == space_)
         return;
-    const auto moved = [](int at, int per_unit, int to_per_unit, int extent) {
-        return std::clamp(at / per_unit, 0, extent - 1) * to_per_unit;
+    // (The same place of the picture, in proportion, which is where the window keeps a held
+    // pointer.)
+    const auto moved = [](int at, int from, int to) {
+        return std::clamp(static_cast<int>(static_cast<long long>(at) * to / from), 0, to - 1);
     };
-    x_ = moved(x_, space_.per_unit, space.per_unit, space.width);
-    y_ = moved(y_, space_.per_unit, space.per_unit, space.height);
+    x_ = moved(x_, space_.width * space_.per_unit, space.width * space.per_unit);
+    y_ = moved(y_, space_.height * space_.per_unit, space.height * space.per_unit);
     raw_x_ = x_;
     raw_y_ = y_;
     dx_ = dy_ = stick_dx_ = stick_dy_ = 0;
-    unit_part_x_ = unit_part_y_ = steer_part_x_ = steer_part_y_ = 0;
+    stick_steer_x_ = stick_steer_y_ = steer_part_x_ = steer_part_y_ = 0;
     seen_pointer_ = false;
     space_ = space;
 }

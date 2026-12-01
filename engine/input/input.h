@@ -96,16 +96,21 @@ public:
     const std::set<input_code>& codes_pressed() const { return pressed_codes_; }
     /// Whether the input named `code` is held now, whatever it is bound to.
     bool code_down(const input_code& code) const { return held_.contains(code) && !ignored_.contains(code); }
-    /// The space the pointer is told in. Where it is stays the same place of the space; movement
-    /// not yet counted is dropped when the space changes.
+    /// The space the pointer is told in. When it changes the pointer stays at the same place of the
+    /// picture, in proportion, and movement not yet counted is dropped.
     void set_space(const pointer_space& space);
     /// Where the pointer is, in units of the space.
     int pointer_x() const { return x_ / space_.per_unit; }
     int pointer_y() const { return y_ / space_.per_unit; }
     /// How many units the pointer moved since the last `end_tick` (the first position seen is not a
-    /// move). Parts of a unit count in a later tick.
-    int pointer_dx() const { return divided(unit_part_x_ + dx_, space_.per_unit); }
-    int pointer_dy() const { return divided(unit_part_y_ + dy_, space_.per_unit); }
+    /// move): the units it passed from one to the next, so parts of a unit count once they make up
+    /// the step to the next.
+    int pointer_dx() const {
+        return divided(raw_x_, space_.per_unit) - divided(raw_x_ - dx_, space_.per_unit);
+    }
+    int pointer_dy() const {
+        return divided(raw_y_, space_.per_unit) - divided(raw_y_ - dy_, space_.per_unit);
+    }
     /// The same movement as steering counts it: as if the space were the default one's width, so
     /// that crossing the picture steers alike in any space.
     int steer_dx() const { return mouse_steer_dx() + stick_steer_dx(); }
@@ -118,8 +123,8 @@ public:
     int stick_y() const { return stick_y_; }
     int stick_pointer_dx() const { return stick_dx_ / space_.per_unit; }
     int stick_pointer_dy() const { return stick_dy_ / space_.per_unit; }
-    int stick_steer_dx() const { return steered(0, stick_dx_); }
-    int stick_steer_dy() const { return steered(0, stick_dy_); }
+    int stick_steer_dx() const { return stick_steer_x_; }
+    int stick_steer_dy() const { return stick_steer_y_; }
     // (A stick pushed over moves the pointer by `stick_step` at the end of each tick, scaled to the
     // space and kept inside it.)
 
@@ -142,11 +147,12 @@ private:
     pointer_space space_;
     // (Positions and movements are kept in pixels of the picture.)
     int x_ = 0, y_ = 0, dx_ = 0, dy_ = 0;
-    int unit_part_x_ = 0, unit_part_y_ = 0;   ///< movement of less than a unit, not yet told
-    int steer_part_x_ = 0, steer_part_y_ = 0; ///< the same for the mouse's steering
+    int steer_part_x_ = 0,
+        steer_part_y_ = 0;      ///< the mouse's steering of less than a step, not yet told
     int raw_x_ = 0, raw_y_ = 0; ///< where the device last said the pointer is
     int stick_x_ = 0, stick_y_ = 0;
     int stick_dx_ = 0, stick_dy_ = 0; ///< the part of this tick's pointer movement that a stick made
+    int stick_steer_x_ = 0, stick_steer_y_ = 0; ///< and as steering counts it
     bool seen_pointer_ = false;
     bool any_pressed_ = false;
 };

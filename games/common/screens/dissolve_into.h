@@ -24,6 +24,11 @@ public:
         dissolve_.begin();
     }
 
+    /// The next screen's space, in which its first picture is drawn.
+    core::layout_space layout() const override {
+        return next_ ? next_->layout() : core::layout_space{};
+    }
+
     ui::screen_action update(ui::screen_context& ctx) override {
         if (ctx.input.any_pressed() || !next_)
             return ui::screen_action::replace(std::move(next_));

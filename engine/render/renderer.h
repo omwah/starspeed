@@ -75,8 +75,9 @@ class renderer {
 public:
     virtual ~renderer() = default;
 
-    /// What is drawn from here on lies in `space`. A renderer whose pages are of another size makes
-    /// them of this one, empty.
+    /// What is drawn from here on lies in `space`. The screen (page 0) and pages made from now on
+    /// are of its size (a screen of another size starts empty); a page made before keeps its own
+    /// size and what is on it.
     virtual void begin_frame(const core::layout_space& space) { (void)space; }
 
     // --- pages: page 0 is the screen ---
