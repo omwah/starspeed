@@ -105,9 +105,11 @@ void fill(lua_State* l, const hooks::deposit_mined& e) {
     set(l, "type", lua_Integer{e.type});
 }
 
-template <class Event> void hear(hooks::mod_host& host, lua_mod& mod, int function) {
-    host.on<Event>([&mod, function](Event& e) {
-        if (!mod.active())
+template <class Event>
+void hear(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there, int function) {
+    // (The events may outlive the loader, and its mods with it.)
+    host.on<Event>([&mod, there = std::move(there), function](Event& e) {
+        if (there.expired() || !mod.active())
             return;
         lua_State* const l = mod.state();
         lua_newtable(l);
@@ -128,7 +130,7 @@ template <class Event> void hear(hooks::mod_host& host, lua_mod& mod, int functi
 
 struct event_name {
     std::string_view name;
-    void (*hear)(hooks::mod_host&, lua_mod&, int);
+    void (*hear)(hooks::mod_host&, lua_mod&, std::weak_ptr<const void>, int);
 };
 constexpr event_name events[] = {
     {"game_started", &hear<hooks::game_started>},
@@ -236,7 +238,7 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         for (const auto& event : events)
             if (event.name == std::string_view(text, size)) {
                 lua_pushvalue(l, 2);
-                event.hear(*registering_, mod, luaL_ref(l, LUA_REGISTRYINDEX));
+                event.hear(*registering_, mod, there_, luaL_ref(l, LUA_REGISTRYINDEX));
                 return 0;
             }
         return luaL_error(l, "there is no event '%s'", text);

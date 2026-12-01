@@ -359,6 +359,14 @@ TEST_F(lua_mods, are_switched_off_by_a_store_that_cannot_be_saved) {
     }
 }
 
+TEST_F(lua_mods, hear_nothing_once_their_loader_is_gone) {
+    ASSERT_TRUE(load_one("starspeed.on('leg_flown', function() print('heard') end)"));
+    modules_ = {};
+    loader_.reset();
+    publish(hooks::leg_flown{1});
+    EXPECT_TRUE(log_.empty());
+}
+
 TEST_F(lua_mods, keep_the_store_of_a_mod_switched_off_for_another_reason) {
     const auto loaded =
         load_one("starspeed.on('leg_flown', function() starspeed.store.n = 1 error('lost') end)");

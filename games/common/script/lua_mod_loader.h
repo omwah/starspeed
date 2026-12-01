@@ -86,6 +86,7 @@ private:
     std::vector<loaded_mod> loaded_;
     hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
     starspeed::script::lua_runtime runtime_;
+    std::shared_ptr<const void> there_ = std::make_shared<char>(); ///< gone when the loader is
 };
 
 } // namespace starspeed::games::script
