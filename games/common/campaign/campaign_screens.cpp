@@ -626,11 +626,15 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
             if (name.empty())
                 return {dialog_words_[2], nullptr}; // (no name: it cannot be opened)
             auto file = save_file_named(name);
-            if (saving && name.size() > 4 && (name.ends_with(".SAV") || name.ends_with(".sav")))
+            if (saving && has_original_saves() && name.size() > 4 &&
+                (name.ends_with(".SAV") || name.ends_with(".sav")))
                 file = save_dir_ / name; // (a name typed with .SAV asks for the original's format)
             if (saving) {
                 const auto ext = file.extension().string();
-                if (ext == ".SAV" || ext == ".sav") { // (typing a name that ends .SAV writes the original's format)
+                if (has_original_saves() &&
+                    (ext == ".SAV" ||
+                     ext ==
+                         ".sav")) { // (typing a name that ends .SAV writes the original's format)
                     if (!export_original_save(file))
                         return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                     return {};

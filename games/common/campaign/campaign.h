@@ -234,6 +234,8 @@ public:
     core::result<std::unique_ptr<ui::screen>> load_from(const std::filesystem::path& file);
     /// The saved games (names), newest first, as the file dialog lists them.
     std::vector<std::string> saved_names() const;
+    /// Whether the game has saved games of an original to read and write.
+    bool has_original_saves() const { return data().program.save_layout != 0; }
     std::filesystem::path save_file_named(const std::string& name) const;
     /// Has `menu` left as the game's first menu is for a game.
     void set_menu_departure(screens::cockpit_menu_screen& menu) const;

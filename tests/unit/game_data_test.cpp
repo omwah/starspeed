@@ -425,6 +425,9 @@ TEST(game_data, each_game_says_how_its_screens_and_files_differ) {
     EXPECT_EQ(second->program.save_layout, 3);
     EXPECT_FALSE(common::add_mod_data(*second, "game.json", R"({"program": {"save_layout": 1}})"));
     EXPECT_FALSE(common::add_game_data(*second, "game.json", R"({"program": {"save_layout": 2}})"));
+    // (A game of its own may have no saved game of an original.)
+    EXPECT_TRUE(common::add_game_data(*second, "game.json", R"({"program": {"save_layout": 0}})"));
+    EXPECT_EQ(second->program.save_layout, 0);
     // (How the saved game keeps the world is one of those.)
     EXPECT_FALSE(common::add_mod_data(*second, "game.json",
                                       R"({"program": {"fight_counts_in_rows": false}})"));

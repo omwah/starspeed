@@ -5,6 +5,7 @@
 #include "vfs/vfs.h"
 
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <memory>
 #include <string>
@@ -108,4 +109,26 @@ TEST(game_in_code, reaches_its_chart_without_asking_for_an_original) {
     // (A game that is not an original's reads nothing of one: the log has no file at all.)
     for (const auto& read : reads)
         ADD_FAILURE() << "asked for " << read.path;
+}
+
+TEST(game_in_code, has_no_saved_game_of_an_original_unless_it_says_so) {
+    namespace fs = std::filesystem;
+    const auto dir = fs::temp_directory_path() / "starspeed_in_code_saves_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream(dir / "OLD.SAV", std::ios::binary) << "not a saved game";
+    vfs::vfs files;
+    games::common::campaign::start from;
+    from.build_id = "in_code";
+    from.data.program.conversations.clear();
+    from.data.program.save_layout = 0;
+    from.content = std::make_unique<code_content>();
+    auto loaded = games::common::campaign::load_with(files, dir, std::move(from));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& game = **loaded;
+    EXPECT_FALSE(game.has_original_saves());
+    EXPECT_TRUE(game.saved_names().empty()); // (the file is no game of this one)
+    EXPECT_FALSE(game.export_original_save(dir / "NEW.SAV"));
+    EXPECT_FALSE(fs::exists(dir / "NEW.SAV"));
+    EXPECT_FALSE(game.import_original_save(dir / "OLD.SAV"));
 }

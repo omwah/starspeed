@@ -364,9 +364,9 @@ void read_program(const json& entry, hooks::program_data& program) {
         program.hit_box_table = static_cast<std::uint16_t>(
             whole(entry.at("hit_box_table"), "hit_box_table", 0, 0xFFFF));
     if (entry.contains("save_layout")) {
-        program.save_layout = whole(entry.at("save_layout"), "save_layout", 1, 3);
+        program.save_layout = whole(entry.at("save_layout"), "save_layout", 0, 3);
         if (program.save_layout == 2)
-            throw std::runtime_error("\"save_layout\" must be 1 or 3");
+            throw std::runtime_error("\"save_layout\" must be 0, 1 or 3");
     }
 }
 

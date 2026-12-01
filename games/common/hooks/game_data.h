@@ -64,7 +64,8 @@ struct program_data {
     std::string conversations = "species"; ///< the list of the species' conversation graphs
     std::uint16_t hit_box_table =
         0x888;           ///< where the collision boxes' table of box lists is in its block
-    int save_layout = 1; ///< which layout the original's saved game has: 1 or 3
+    int save_layout =
+        1; ///< which layout the original's saved game has: 1 or 3, or 0 for a game with none
     bool talks_carry_ship_stores =
         false; ///< its conversations read and change what the ship carries, as variables
     bool stock_taken_everywhere = false; ///< a conversation's call to take stock is answered in
