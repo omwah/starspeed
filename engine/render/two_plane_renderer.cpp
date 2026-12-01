@@ -26,13 +26,23 @@ std::uint8_t mix(int top, int under, int alpha) {
 
 } // namespace
 
+std::size_t frame_planes::pixel_count() const {
+    const auto size = static_cast<std::size_t>(std::max(0, width)) *
+                      static_cast<std::size_t>(std::max(0, height));
+    return std::min({size, index.size(), indexed.size(), rgba.size() / 4});
+}
+
 content::image frame_planes::composite() const {
     content::image out;
-    out.width = width;
-    out.height = height;
+    out.width = std::max(0, width);
+    out.height = std::max(0, height);
     out.format = content::pixel_format::rgba8;
-    out.pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
-    for (std::size_t i = 0; i < index.size(); ++i) {
+    out.pixels.resize(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) *
+                      4);
+    for (std::size_t i = 0; i < out.pixels.size() / 4; ++i)
+        out.pixels[i * 4 + 3] = 255;
+    const auto count = pixel_count();
+    for (std::size_t i = 0; i < count; ++i) {
         auto* d = &out.pixels[i * 4];
         if (indexed[i]) {
             const auto c = pal.colors[index[i]];
@@ -46,15 +56,25 @@ content::image frame_planes::composite() const {
 }
 
 two_plane_renderer::two_plane_renderer(int pixels_per_unit, const core::layout_space& space)
-    : k_(std::max(1, pixels_per_unit)), width_(space.width), height_(space.height) {
+    : k_(std::clamp(pixels_per_unit, 1, max_pixels_per_unit)), width_(0), height_(0) {
+    take_size(space);
     pages_.push_back(blank());
 }
 
+void two_plane_renderer::take_size(const core::layout_space& space) {
+    const int w = std::max(0, space.width), h = std::max(0, space.height);
+    const auto bytes = static_cast<unsigned long long>(w) * static_cast<unsigned long long>(k_) *
+                       static_cast<unsigned long long>(h) * static_cast<unsigned long long>(k_) * 6;
+    if (bytes > max_page_bytes)
+        throw std::length_error("render: a page of that size and pixels to a unit is too large");
+    width_ = w;
+    height_ = h;
+}
+
 void two_plane_renderer::begin_frame(const core::layout_space& space) {
-    if (space.width == width_ && space.height == height_)
+    if (std::max(0, space.width) == width_ && std::max(0, space.height) == height_)
         return;
-    width_ = space.width;
-    height_ = space.height;
+    take_size(space);
     *pages_[0] = std::move(*blank());
 }
 

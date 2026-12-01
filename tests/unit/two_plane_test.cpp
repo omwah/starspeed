@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -460,4 +461,42 @@ TEST(two_plane, a_new_space_starts_an_empty_screen_of_its_size_times_the_pixels_
     r.plot({}, {6, color_op::replace}, 1279, 719);
     EXPECT_EQ(r.get_pixel(0, 1279, 719), 6);
     EXPECT_EQ(r.indices(0).back(), 6);
+}
+
+TEST(two_plane, refuses_a_page_too_large_and_takes_sizes_below_zero_as_none) {
+    EXPECT_THROW(two_plane_renderer(16, {4000, 4000, core::layout_space::pixel_shape::square}),
+                 std::length_error);
+    two_plane_renderer r(2);
+    EXPECT_THROW(r.begin_frame({100000, 100000, core::layout_space::pixel_shape::square}),
+                 std::length_error);
+    EXPECT_EQ(r.width(), 320); // (a refused size leaves the one there was)
+    two_plane_renderer none(1, {-5, -7, core::layout_space::pixel_shape::square});
+    EXPECT_EQ(none.width(), 0);
+    EXPECT_EQ(none.screen_image().pixels.size(), 0u);
+    none.plot({}, {3, color_op::replace}, 0, 0);
+    EXPECT_EQ(two_plane_renderer(1000).pixels_per_unit(), two_plane_renderer::max_pixels_per_unit);
+    EXPECT_EQ(two_plane_renderer(-3).pixels_per_unit(), 1);
+}
+
+TEST(two_plane, planes_of_mismatched_sizes_composite_and_copy_only_what_they_hold) {
+    two_plane_renderer r(1, {4, 4, core::layout_space::pixel_shape::square});
+    r.clear(0, 1);
+    auto whole = r.planes();
+    auto cut = whole;
+    cut.index.resize(5);
+    cut.rgba.resize(3 * 4);
+    EXPECT_EQ(cut.pixel_count(), 3u);
+    const auto shown = cut.composite();
+    EXPECT_EQ(shown.width, 4);
+    ASSERT_EQ(shown.pixels.size(), 64u);
+    EXPECT_EQ(shown.pixels[15 * 4 + 3], 255); // (black beyond what it holds)
+    cut.copy_pixel(whole, 2);
+    cut.copy_pixel(whole, 10); // (past what it holds: left)
+    whole.copy_pixel(cut, 10);
+    auto odd = whole;
+    odd.width = -3;
+    EXPECT_EQ(odd.pixel_count(), 0u);
+    EXPECT_TRUE(odd.composite().pixels.empty());
+    r.restore(odd);
+    r.restore(cut); // (not whole: nothing put back)
 }

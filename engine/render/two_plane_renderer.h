@@ -2,6 +2,7 @@
 
 #include "render/renderer.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -20,14 +21,20 @@ struct frame_planes {
     std::vector<std::uint8_t> rgba;    ///< four bytes for each pixel: r, g, b, a
     content::palette pal{};            ///< the palette in force when they were kept
 
-    /// Pixel `at` (row-major) of `from` copied here: its index, its colour and which it shows.
+    /// The pixels all three planes hold (fewer than `width` x `height` if they were cut short).
+    std::size_t pixel_count() const;
+    /// Pixel `at` (row-major) of `from` copied here: its index, its colour and which it shows. A
+    /// pixel either does not hold is left.
     void copy_pixel(const frame_planes& from, std::size_t at) {
+        if (at >= pixel_count() || at >= from.pixel_count())
+            return;
         index[at] = from.index[at];
         indexed[at] = from.indexed[at];
         for (std::size_t c = 0; c < 4; ++c)
             rgba[at * 4 + c] = from.rgba[at * 4 + c];
     }
-    /// The frame as it is shown: each pixel in its palette colour or its own, fully opaque.
+    /// The frame as it is shown: each pixel in its palette colour or its own, fully opaque
+    /// (black where the planes hold none).
     content::image composite() const;
 };
 
@@ -51,6 +58,14 @@ struct frame_planes {
 /// pixels), fonts whose `detail` is above 1, and an RGBA layer drawn stretched to its view.
 class two_plane_renderer final : public renderer {
 public:
+    /// The most pixels to a unit, each way; more are taken as this many.
+    static constexpr int max_pixels_per_unit = 16;
+    /// The most a page's planes may take, in bytes (six a pixel).
+    static constexpr std::size_t max_page_bytes = std::size_t{256} << 20;
+
+    /// `pixels_per_unit` is kept to 1 to `max_pixels_per_unit`, and a size below 0 taken as 0. A
+    /// space whose page would take more than `max_page_bytes` is refused (`std::length_error`),
+    /// here and by `begin_frame`.
     explicit two_plane_renderer(int pixels_per_unit = 1, const core::layout_space& space = {});
 
     /// Pixels of the picture to a unit, each way.
@@ -119,6 +134,8 @@ private:
     std::unique_ptr<page_data> blank() const;
     static void copy_page(const page_data& from, page_data& to);
     view sized(view v) const;
+    /// Takes the space's size (none below 0), refusing one too large.
+    void take_size(const core::layout_space& space);
 
     /// Applies `p` to every pixel of unit (ux, uy) of `pg` (page coordinates), marking them.
     void put_unit(page_data& pg, int ux, int uy, const pen& p);
