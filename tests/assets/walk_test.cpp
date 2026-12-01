@@ -1,15 +1,18 @@
-// Random walks through each game: keys, pointer movements and clicks at random from the first menu on (and from
-// saved games, if any are given), and a few things that must hold wherever they lead. They say nothing about what the original does, only that the screens hang together:
+// Random walks through each game: keys, pointer movements and clicks at random from the first menu
+// on (and from saved games, if any are given), and a few things that must hold wherever they lead.
+// They say nothing about what the original does, only that the screens hang together:
 //   - the game does not end unasked (no walk can answer the question that ends it);
 //   - no screen but the cockpit holds a walk for ever: it is left by the keys that leave;
 //   - when the way into a system gives the ship back, its speed is what the throttle is set to.
-// A walk also starts from each game's ending, and every other walk from a save begins by sending the probe.
-// STARSPEED_WALKS sets how many walks each start gets, STARSPEED_WALK_SEED which one comes first.
-// STARSPEED_WALK_SAVES lists saved games to walk from as well (separated as STARSPEED_DATA's directories are);
-// each game takes the ones it can load. STARSPEED_WALK_DUMP names a directory for each walk's record: the screens
-// in order with their ticks, fingerprints of the picture now and then, where the random stream ended, and the game
-// as saved at the end.
-// STARSPEED_WALK_LOG prints the kinds of screen reached and the saves passed over.
+// A walk also starts from each game's ending, and every other walk from a save begins by sending
+// the probe. STARSPEED_WALKS sets how many walks each start gets, STARSPEED_WALK_SEED which one
+// comes first. STARSPEED_WALK_SAVES lists saved games to walk from as well (separated as
+// STARSPEED_DATA's directories are); each game takes the ones it can load. STARSPEED_WALK_DUMP
+// names a directory for each walk's record: the screens in order with their ticks, fingerprints of
+// the picture now and then, the sounds asked for with their ticks, where the random stream ended,
+// and the game as saved at the end. STARSPEED_WALK_LOG prints the kinds of screen reached and the
+// saves passed over.
+#include "audio/sound_driver.h"
 #include "ext/mod_manifest.h"
 #include "game_data.h"
 #include "games/builtin_modules.h"
@@ -110,6 +113,19 @@ std::uint64_t fingerprint(const content::image& shown) {
 
 constexpr int ticks_a_picture = 50;
 
+/// A driver that plays nothing and notes what it is asked for, and at which tick of the walk.
+struct play_log final : audio::sound_driver {
+    void play(int effect, int argument) override {
+        lines.push_back(std::to_string(at) + ' ' + std::to_string(effect) + ' ' +
+                        std::to_string(argument));
+    }
+    void stop() override { lines.push_back(std::to_string(at) + " stop"); }
+    void tick() override {}
+
+    int at = -1; ///< the walk's tick (-1: before its first)
+    std::vector<std::string> lines;
+};
+
 /// @param pictures one line for a picture in every `ticks_a_picture` ticks: when, its fingerprint,
 /// the screen
 /// @param probe_first whether the walk begins by sending the probe and waiting for what answers
@@ -118,10 +134,11 @@ constexpr int ticks_a_picture = 50;
 /// @param after called after each tick and its drawing
 /// @param per_unit the pixels of the picture to a unit of the screen, as the session's presentation
 /// has it
+/// @param sounds told which tick it is, when the session's sounds go to it
 void walk(games::session& session, std::uint32_t seed, bool probe_first,
           std::vector<transition>& seen, std::vector<std::string>& pictures, int& ticks,
           const std::function<int()>& draws = {}, const std::function<void(int)>& after = {},
-          int per_unit = 1) {
+          int per_unit = 1, play_log* sounds = nullptr) {
     std::mt19937 random(seed);
     const auto below = [&](std::size_t n) { return static_cast<std::size_t>(random() % n); };
     std::vector<std::pair<int, std::string>> held;    // (when each is let go)
@@ -205,6 +222,8 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first,
             session.feed({input::input_event::kind::button, it->second, false, 0, 0});
             it = clicked.erase(it);
         }
+        if (sounds)
+            sounds->at = t;
         ASSERT_TRUE(session.tick()) << "seed " << seed << ", tick " << t << ": the game ended unasked";
         const content::image* shown = nullptr;
         for (int n = draws ? draws() : 1; n > 0; --n)
@@ -231,6 +250,7 @@ void walk(games::session& session, std::uint32_t seed, bool probe_first,
 struct started {
     std::unique_ptr<starspeed::test::hyperspeed_pack> second;
     std::unique_ptr<games::common::campaign> first;
+    std::unique_ptr<play_log> sounds = std::make_unique<play_log>();
     std::unique_ptr<games::session> session;
     games::common::campaign* engine = nullptr;
 };
@@ -262,6 +282,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine->set_preferences(kept);
         out.session = session_of(*out.engine, out.second->font(), drawing);
         out.session->set_preferences(kept);
+        out.session->set_sound(out.sounds.get());
         out.session->screens().push(out.second->make_title_screen());
         if (auto menu = out.second->make_options_menu())
             out.session->screens().push(std::move(menu));
@@ -274,6 +295,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine->set_preferences(kept);
         out.session = session_of(*out.engine, out.first->font(), drawing);
         out.session->set_preferences(kept);
+        out.session->set_sound(out.sounds.get());
         out.session->screens().push(out.first->make_title_screen());
     }
 }
@@ -286,6 +308,8 @@ void dump(const fs::path& to, const std::string& name, started& game, const std:
         out << t.tick << ' ' << t.name << '\n';
     for (const auto& line : pictures)
         out << "picture " << line << '\n';
+    for (const auto& line : game.sounds->lines)
+        out << "sound " << line << '\n';
     out << "ticks " << ticks + 1 << '\n';
     out << "random " << game.engine->chance().state() << '\n';
     const auto saved = game.engine->save_to(to / (name + ".json"));
@@ -350,7 +374,7 @@ void walks(const char* marker, bool hyperspeed) {
             std::vector<std::string> pictures;
             int ticks = 0;
             walk(*game.session, seed, from != menu && from != ending && n % 2 == 0, transitions,
-                 pictures, ticks);
+                 pictures, ticks, {}, {}, 1, game.sounds.get());
             for (const auto& t : transitions)
                 seen.insert(t.name);
             if (dump_to && !::testing::Test::HasFailure())
