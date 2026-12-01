@@ -31,6 +31,29 @@ core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifes
     return {};
 }
 
+core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
+                                  std::vector<std::string>& warnings) {
+    // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs.)
+    const auto manifests = files.read_layers(manifest_file);
+    if (!manifests || manifests->empty())
+        return core::fail(core::errc::not_found, "there is no pack here");
+    const auto& pack = manifests->front().origin;
+    audio::cue_map cues;
+    if (const auto layers = files.read_layers(cues_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                auto read = audio::cue_map::parse(text, &warnings);
+                if (!read)
+                    return core::fail(read.error().code,
+                                      std::string(cues_file) + ": " + read.error().message);
+                cues = std::move(*read);
+            }
+    cues.allow_layers();
+    data.cues = std::move(cues);
+    return {};
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
@@ -46,6 +69,10 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
     from.build_id = manifest.build_id();
     if (auto applied = apply_pack_options(from.data, manifest); !applied)
         return std::unexpected(applied.error());
+    std::vector<std::string>
+        warnings; // (the launcher reads the cues for itself, and tells of these)
+    if (auto cues = read_pack_cues(files, from.data, warnings); !cues)
+        return std::unexpected(cues.error());
     auto content = read_pack_content(files);
     if (!content)
         return std::unexpected(content.error());

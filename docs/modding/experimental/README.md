@@ -158,7 +158,7 @@ the story events the cluster runs on each leg of a journey, by name, replacing t
 
 `front` (`own_door_colours`, `silent_viewer_end`, `menu_star_rush`) is read too; it is not settled. (The
 `cues` object that gave sounds by number is gone: each game's `cues.json` now names its sounds, which a mod
-cannot replace yet. `sound.json` and `mt32.json` still change how an effect is played.) A game's
+cannot replace yet in Lightspeed or Hyperspeed; in a pack it can, as [sounds by name](sound.md) says. `sound.json` and `mt32.json` still change how an effect is played.) A game's
 own `game.json` also has `program`, which says what is read from its files and how its conversations and saved games
 keep the world; a mod cannot change that.
 
@@ -206,7 +206,7 @@ A game with no original to take its angle arithmetic from can use the tables the
 only, so they come out the same on every platform, and they stand for the originals' tables to within a thousandth or
 so.
 
-A game made wholly of files, with no original, is a [pack](packs.md).
+A game made wholly of files, with no original, is a [pack](packs.md); its sounds are named in a `cues.json` ([sounds by name](sound.md)).
 
 ## Changing a game's words
 

@@ -5,6 +5,8 @@
 //
 // The headless form feeds the listed keys to the game, one per tick, and writes the final
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
+#include "audio/cue_map.h"
+#include "audio/mixer.h"
 #include "audio/mt32_roms.h"
 #include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
@@ -13,6 +15,7 @@
 #include "ext/mod_discovery.h"
 #include "formats/modern/png.h"
 #include "games/builtin_modules.h"
+#include "games/common/audio/cue_names.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/hooks/front_end.h"
@@ -346,6 +349,17 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "%s\n", applied.error().message.c_str());
             return 1;
         }
+    if (pack_manifest) {
+        // (A pack names its own sounds; mods' cues.json go over them as the modules load.)
+        std::vector<std::string> warnings;
+        if (auto cues = games::pack::read_pack_cues(files, (*host)->data_to_set(), warnings);
+            !cues) {
+            std::fprintf(stderr, "%s\n", cues.error().message.c_str());
+            return 1;
+        }
+        for (const auto& line : warnings)
+            std::fprintf(stderr, "warning: %s\n", line.c_str());
+    }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
         return 1;
@@ -462,10 +476,19 @@ int main(int argc, char** argv) {
             preferences->set_mt32_missing("MT-32 failed");
     };
     choose_device(prefs);
+    // Recordings and MIDI files are mixed over the device's sound (with none playing, it is heard
+    // as it is).
+    audio::mixer mixed(&sound);
     audio::cue_player player((*host)->data().cues, sound);
+    player.play_recordings(mixed, [&files](std::string_view path) { return files.read(path); });
+    player.set_music_off(std::string(games::cues::silence));
+    player.set_enabled(prefs.audio.music, prefs.audio.effects);
     player.on_unknown([](std::string_view name) {
         std::fprintf(stderr, "sound: the game has none called %.*s\n",
                      static_cast<int>(name.size()), name.data());
+    });
+    player.on_trouble([](std::string_view what) {
+        std::fprintf(stderr, "sound: %.*s\n", static_cast<int>(what.size()), what.data());
     });
     session.set_sound(&player);
     // (A game's own start-up tune is playing from the first moment.)
@@ -481,7 +504,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    (*plat)->set_audio_source(&sound);
+    (*plat)->set_audio_source(&mixed);
     // What changes in the settings while the game runs. (The window is left as it is until its settings change: the
     // player may have sized it by hand.)
     preferences->set_largest_scale((*plat)->largest_scale());
@@ -497,6 +520,7 @@ int main(int argc, char** argv) {
             choose_device(s);
         }
         sound.set_enabled(s.audio.music, s.audio.effects);
+        player.set_enabled(s.audio.music, s.audio.effects);
         (*plat)->set_volume(s.audio.volume);
     });
 
@@ -506,7 +530,7 @@ int main(int argc, char** argv) {
     bool running = true;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();
-        sound.tick();
+        player.tick(); // (the device's driver steps here)
     });
     sim::simulation simulation(world, schedule, (*host)->events());
 

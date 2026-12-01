@@ -33,9 +33,13 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
 /// (none: a settled file, or text that cannot be read).
 std::vector<std::string> experimental_parts(std::string_view file, std::string_view json_text);
 
-/// The same for a file out of a player's mod, which may change only what the game reads from it so far, for the
-/// species and clusters the game has.
-core::result<void> add_mod_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
+/// The same for a file out of a player's mod, which may change only what the game reads from it so
+/// far, for the species and clusters the game has. Its `cues.json` is a layer over the game's cues,
+/// taken only by a game whose cues take layers (a pack's; a game of an original's refuses it); what
+/// is wrong with it but does not stop it (a name the game has no cue of) is added to `warnings`.
+core::result<void> add_mod_data(hooks::game_data& data, std::string_view file,
+                                std::string_view json_text,
+                                std::vector<std::string>* warnings = nullptr);
 
 /// The text of a data file the program ships for a game's module (empty: it ships none).
 std::string_view shipped_game_data_file(std::string_view module_id, std::string_view file);

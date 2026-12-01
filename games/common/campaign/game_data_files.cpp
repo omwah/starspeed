@@ -484,7 +484,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     };
     if (file == "game.json" && parsed.is_object() && parsed.contains("program"))
         throw std::runtime_error("a mod cannot change the field \"program\" yet");
-    if (file == "cues.json")
+    if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
     if (!parsed.is_object() || file == "game.json")
@@ -552,7 +552,7 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
 } // namespace
 
 std::vector<std::string> experimental_parts(std::string_view file, std::string_view json_text) {
-    if (file == "species.json" || file == "clusters.json")
+    if (file == "species.json" || file == "clusters.json" || file == "cues.json")
         return {std::string(file)};
     std::vector<std::string> parts;
     if (file != "game.json")
@@ -565,11 +565,19 @@ std::vector<std::string> experimental_parts(std::string_view file, std::string_v
     return parts;
 }
 
-core::result<void> add_mod_data(hooks::game_data& data, std::string_view file, std::string_view json_text) {
+core::result<void> add_mod_data(hooks::game_data& data, std::string_view file,
+                                std::string_view json_text, std::vector<std::string>* warnings) {
     try {
         check_mod_entries(data, file, json::parse(json_text));
     } catch (const std::exception& e) {
         return core::fail(core::errc::invalid, std::string(file) + ": " + e.what());
+    }
+    if (file == "cues.json") { // (a layer over the game's cues: see check_mod_entries for who may)
+        std::vector<std::string> told;
+        auto added = data.cues.add_layer("", json_text, told);
+        if (warnings)
+            warnings->insert(warnings->end(), told.begin(), told.end());
+        return added;
     }
     return add_game_data(data, file, json_text);
 }

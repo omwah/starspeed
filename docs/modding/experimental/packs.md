@@ -27,6 +27,8 @@ folder of its own (`packs/<id>` in the saves directory).
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`. A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
+| `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
+| any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 
 What a pack does not give is left out, and so are the screens that need it: see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens). The smallest pack that
@@ -47,7 +49,8 @@ kind it does not know, or larger than it will read.
 - **Models** (`cgltf`): glTF as a binary `.glb` (or a text file with its data inside it): the triangles of the meshes
   with their nodes' places applied, normals, texture coordinates, base colours and pictures. A file whose data is in
   another file is refused. At most a million triangles and four million points; accessors must have data behind them.
-- **Music** (Standard MIDI Files, format 0 or 1): the tracks' events as the game's own writer keeps them.
+- **Music** (Standard MIDI Files, format 0 or 1): the tracks' events as the game's own writer keeps them, played on
+  a SoundFont 2 bank (`.sf2`) by TinySoundFont.
 
-Nothing draws the models or plays the recordings and music yet; what a pack gives of these is read and checked when
-the screens that use them arrive.
+The recordings and MIDI files a pack's `cues.json` names are played, mixed, as [sounds by name](sound.md) says.
+Nothing draws the models yet; what a pack gives of them is read and checked when the screens that use them arrive.

@@ -67,8 +67,9 @@ numbers and ops. The mods' files are read over one another in the order the mods
 the MT-32; a mod that is to be heard with either gives both files.
 
 The program asks for its sounds by name (`effect.cockpit.hit`, `music.title`); each game's
-`games/<game>/cues.json` says which effect a name plays, which is a help in finding the number to change. A mod
-cannot give a `cues.json` of its own yet.
+`games/<game>/cues.json` says which effect a name plays, which is a help in finding the number to change. A mod over
+Lightspeed or Hyperspeed cannot give a `cues.json` of its own yet; a mod over a pack can (see
+[sounds by name](experimental/sound.md)).
 
 A file with a `"layout"` is a whole description, with every effect and callback in a list and the places of the
 driver's tables, which must match the player's `ASOUND.LT` (`RSOUND.LT` for the MT-32). It takes the place of all

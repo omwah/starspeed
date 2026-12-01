@@ -96,8 +96,11 @@ core::result<void> game_host::add_data_of(const ext::found_mod& mod) {
             return core::fail(core::errc::invalid,
                               "mod " + mod.manifest.id + ": " + std::string(file) + " cannot be read");
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        if (auto added = common::add_mod_data(data_, file, text); !added)
+        std::vector<std::string> warnings;
+        if (auto added = common::add_mod_data(data_, file, text, &warnings); !added)
             return core::fail(added.error().code, "mod " + mod.manifest.id + ": " + added.error().message);
+        for (const auto& line : warnings)
+            notices_.push_back("mod " + mod.manifest.id + ": " + line);
         if (!mod.manifest.experimental)
             for (const auto& part : common::experimental_parts(file, text))
                 notices_.push_back(

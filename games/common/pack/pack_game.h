@@ -7,6 +7,9 @@
 
 #include <filesystem>
 #include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace starspeed::games::pack {
 
@@ -29,6 +32,16 @@ struct loaded_pack {
 /// Gives `data` what the manifest says of the game's options: no conversations of an original's, no
 /// saved game of one, and the tables of `game.toml`.
 core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest);
+
+/// The file of a pack that names its sounds, at its top.
+inline constexpr std::string_view cues_file = "cues.json";
+
+/// Gives `data` the pack's own `cues.json` (the copy in the pack itself, not a mod's over it), as
+/// the whole list of the game's sounds, and lets mods' `cues.json` go over it; a pack without one
+/// has no sounds until a mod adds them. What is wrong with it but does not stop it (a looping MP3)
+/// is added to `warnings`.
+core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
+                                  std::vector<std::string>& warnings);
 
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.

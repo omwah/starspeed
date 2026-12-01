@@ -460,6 +460,25 @@ TEST(game_data, a_mod_cannot_say_what_a_games_sounds_are_yet) {
     EXPECT_EQ(data.cues.names().size(), 1u);
 }
 
+TEST(game_data, a_mod_layers_its_sounds_over_a_game_whose_cues_take_layers) {
+    starspeed::games::hooks::game_data data; // (a pack's: its cues take layers)
+    data.cues = starspeed::audio::cue_map::parse(
+                    R"({"cues": {"effect.ui.confirm": {"sources": [{"recording": "a.wav"}]}}})")
+                    .value();
+    data.cues.allow_layers();
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(common::add_mod_data(data, "cues.json", R"({"cues": {
+        "effect.ui.confirm": {"sources": [{"recording": "b.ogg"}]},
+        "effect.ui.confrim": {"sources": [{"recording": "c.ogg"}]}}})",
+                                     &warnings));
+    EXPECT_EQ(data.cues.find("effect.ui.confirm")->sources.size(), 2u);
+    EXPECT_FALSE(data.cues.find("effect.ui.confrim"));
+    ASSERT_EQ(warnings.size(), 1u);
+    EXPECT_NE(warnings[0].find("effect.ui.confrim"), std::string::npos) << warnings[0];
+    EXPECT_NE(warnings[0].find("effect.ui.confirm"), std::string::npos) << warnings[0];
+    EXPECT_FALSE(common::add_mod_data(data, "cues.json", R"({"cues": {"effect.x": 1}})"));
+}
+
 TEST(game_data, a_later_game_file_changes_only_the_rules_it_names) {
     auto data = common::shipped_game_data("starspeed.hyperspeed").value();
     ASSERT_TRUE(common::add_mod_data(data, "game.json", R"({"rules": {"one_probe_at_a_time": false}})"));

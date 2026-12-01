@@ -1,7 +1,11 @@
 // A game whose content is made in code starts and reaches its chart without asking for any file
 // of an original game.
+#include "audio/cue_map.h"
+#include "audio/mixer.h"
 #include "formats/modern/png.h"
+#include "formats/modern/wav.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/game_data_files.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
@@ -231,7 +235,8 @@ TEST(pack, a_game_of_files_reaches_its_chart_and_asks_for_nothing_else) {
     for (const auto& read : pack.reads) {
         EXPECT_TRUE(read.origin.empty() || read.origin == "pack")
             << read.path << " was read from " << read.origin;
-        const bool own = read.path == "game.toml" || read.path.rfind("content/", 0) == 0 ||
+        const bool own = read.path == "game.toml" || read.path == "cues.json" ||
+                         read.path.rfind("content/", 0) == 0 ||
                          read.path.rfind("clusters/", 0) == 0 ||
                          read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0;
         EXPECT_TRUE(own) << "asked for " << read.path;
@@ -384,4 +389,83 @@ TEST(pack, a_cluster_with_something_a_deposit_does_not_have_is_refused) {
     const auto cluster = loaded->campaign->content_of_game().cluster(1);
     ASSERT_TRUE(cluster);
     EXPECT_FALSE(*cluster);
+}
+
+TEST(pack, plays_its_sounds_from_its_recordings_and_a_mod_can_replace_one) {
+    vfs::vfs files;
+    auto own = std::make_unique<vfs::memory_source>();
+    own->add("game.toml", "id = \"loud\"\nname = \"Loud\"\napi = 1\n");
+    own->add("cues.json", R"({"cues": {
+        "effect.ui.confirm": {"sources": [{"recording": "audio/confirm.wav"}]},
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]}}})");
+    const auto wav = [](std::int16_t value) {
+        const std::vector<std::int16_t> samples(4, value);
+        const auto file = formats::encode_wav(samples, 1000);
+        return vfs::bytes(file.begin(), file.end());
+    };
+    own->add("audio/confirm.wav", wav(100));
+    own->add("audio/title.wav", wav(7));
+    files.mount("pack", std::move(own));
+    auto mod = std::make_unique<vfs::memory_source>();
+    const std::string layer =
+        R"({"cues": {"music.title": {"sources": [{"recording": "audio/new_title.wav"}]}}})";
+    mod->add("cues.json", layer); // (read by the host from the mod's own folder, not as the pack's)
+    mod->add("audio/new_title.wav", wav(9));
+    files.mount("mod:louder", std::move(mod));
+
+    games::hooks::game_data data;
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(files, data, warnings));
+    EXPECT_TRUE(warnings.empty());
+    EXPECT_EQ(data.cues.find("music.title")->sources.size(), 1u); // (the pack's own copy only)
+    ASSERT_TRUE(games::common::add_mod_data(data, "cues.json", layer, &warnings));
+
+    struct no_driver final : audio::sound_driver {
+        void play(int, int) override { ++played; }
+        void stop() override {}
+        void tick() override {}
+        int played = 0;
+    } driver;
+    audio::mixer mixed;
+    audio::cue_player player(data.cues, driver);
+    player.play_recordings(mixed, [&files](std::string_view path) { return files.read(path); });
+    const auto heard = [&] {
+        std::vector<std::int16_t> out(2);
+        mixed.render(out, 1000);
+        return out[0];
+    };
+    player.play("effect.ui.confirm");
+    EXPECT_EQ(heard(), 100);
+    player.stop();
+    player.play("music.title");
+    EXPECT_EQ(heard(), 9); // (the mod's recording, in front of the pack's)
+    EXPECT_EQ(driver.played, 0);
+}
+
+TEST(pack, without_a_cues_file_has_no_sounds_but_takes_a_mods) {
+    test_pack pack;
+    games::hooks::game_data data;
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(games::pack::read_pack_cues(pack.files, data, warnings));
+    EXPECT_TRUE(data.cues.empty());
+    EXPECT_TRUE(data.cues.takes_layers());
+    auto broken = std::make_unique<vfs::memory_source>();
+    broken->add("cues.json", R"({"cues": {"effect.x": {"sources": [{"recording": "x.txt"}]}}})");
+    vfs::vfs bad;
+    auto base =
+        vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+    ASSERT_TRUE(base);
+    bad.mount("pack", std::move(*base));
+    bad.mount("mod:broken", std::move(broken)); // (a mod's copy is not the pack's)
+    EXPECT_TRUE(games::pack::read_pack_cues(bad, data, warnings));
+    // The pack's own copy, broken, stops it.
+    vfs::vfs own;
+    auto files = std::make_unique<vfs::memory_source>();
+    files->add("game.toml", "id = \"p\"\nname = \"P\"\napi = 1\n");
+    files->add("cues.json", R"({"cues": {"effect.x": {"sources": [{"recording": "x.txt"}]}}})");
+    own.mount("pack", std::move(files));
+    const auto refused = games::pack::read_pack_cues(own, data, warnings);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("cues.json"), std::string::npos)
+        << refused.error().message;
 }
