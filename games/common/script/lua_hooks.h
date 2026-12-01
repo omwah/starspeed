@@ -22,4 +22,9 @@ bool lay_override(hooks::mod_host& host, starspeed::script::lua_mod& mod,
                   std::weak_ptr<const void> there, const hooks::game_data* data,
                   std::string_view hook, int function);
 
+/// `ss.action`: lays the function at `function` on the mod's stack over the conversations' actions,
+/// for those named `name`.
+void lay_action(hooks::mod_host& host, starspeed::script::lua_mod& mod,
+                std::weak_ptr<const void> there, std::string name, int function);
+
 } // namespace starspeed::games::script

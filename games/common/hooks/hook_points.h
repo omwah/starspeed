@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::hooks::points {
@@ -88,6 +89,195 @@ struct travel_attacks_result {
     bool attacks = false;
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("attacks", s.attacks);
+    }
+};
+
+/// The answer of a rule that answers nothing: whatever the function returns will do.
+struct nothing {
+    template <class Self, class Field> static void fields(Self&, Field&&) {}
+};
+
+/// How many items a species trades: its prices are one for each.
+inline constexpr std::size_t priced_items = 23;
+
+/// `trade.prices`: what a species charges for its items and pays for the ship's (0: not traded).
+struct trade_prices_args {
+    species_number species = no_species;
+    std::array<std::uint8_t, priced_items> sells{}; ///< the game's own
+    std::array<std::uint8_t, priced_items> buys{};
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("sells", s.sells);
+        f("buys", s.buys);
+    }
+};
+struct trade_prices_result {
+    std::array<std::uint8_t, priced_items> sells{};
+    std::array<std::uint8_t, priced_items> buys{};
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("sells", s.sells);
+        f("buys", s.buys);
+    }
+};
+
+/// `trade.acceptable`: whether a deal is made.
+struct trade_acceptable_args {
+    int offered = 0;   ///< what the offer is worth
+    int requested = 0; ///< what the goods asked for cost
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("offered", s.offered);
+        f("requested", s.requested);
+    }
+};
+struct trade_acceptable_result {
+    bool acceptable = false;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("acceptable", s.acceptable);
+    }
+};
+
+/// `combat.damage_unit`: how much damage breaks one point of the player's ship.
+struct combat_damage_unit_args {
+    int cluster = 1;
+    std::int64_t score = 0; ///< the expedition's time
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("cluster", s.cluster);
+        f("score", s.score);
+    }
+};
+struct combat_damage_unit_result {
+    int unit = 0; ///< 1 to 32767
+    template <class Self, class Field> static void fields(Self& s, Field&& f) { f("unit", s.unit); }
+};
+
+/// `combat.hit_amount`: how much of a hit reaches the ship's systems.
+struct combat_hit_amount_args {
+    species_number species = no_species; ///< whose shot (0: no enemy)
+    int amount = 0;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("amount", s.amount);
+    }
+};
+struct combat_hit_amount_result {
+    int amount = 0;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("amount", s.amount);
+    }
+};
+
+/// `mining.mine`: mining a deposit. What describes the state (`deposit`, `pods`, `stock`, `cargo`)
+/// is written back as the function returns it.
+struct mining_mine_args {
+    int deposit = 0xFF; ///< the chosen deposit's byte (255: none)
+    int pods = 0;
+    std::array<int, 5> stock{}; ///< ore taken so far, by kind
+    std::array<int, 4> cargo{}; ///< the resources in the hold
+    bool in_view = true, is_current = true, minable = true;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("deposit", s.deposit);
+        f("pods", s.pods);
+        f("stock", s.stock);
+        f("cargo", s.cargo);
+        f("in_view", s.in_view);
+        f("is_current", s.is_current);
+        f("minable", s.minable);
+    }
+};
+struct mining_mine_result {
+    std::string result; ///< "mined", or why not
+    int deposit = 0xFF;
+    int pods = 0;
+    std::array<int, 5> stock{};
+    std::array<int, 4> cargo{};
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("result", s.result);
+        f("deposit", s.deposit);
+        f("pods", s.pods);
+        f("stock", s.stock);
+        f("cargo", s.cargo);
+    }
+};
+
+/// `ending.ends_at`: whether reaching a system ends the game.
+struct ending_ends_at_args {
+    int system = 0; ///< its place in the cluster's file
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("system", s.system);
+    }
+};
+struct ending_ends_at_result {
+    bool ends = false;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) { f("ends", s.ends); }
+};
+
+/// `talk.action`: an action a conversation asks for.
+struct talk_action_args {
+    species_number species = no_species;
+    std::string name; ///< before the first ':'
+    std::string arg;  ///< what follows it
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("name", s.name);
+        f("arg", s.arg);
+    }
+};
+struct talk_action_result {
+    bool handled = false;
+    std::string follow_up; ///< "", "trade", "trade_special:<table>" or "ending"
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("handled", s.handled);
+        f("follow_up", s.follow_up);
+    }
+};
+
+/// `talk.insert`: what the "%s" of a node's text stands for.
+struct talk_insert_args {
+    species_number species = no_species;
+    int node = 0;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("node", s.node);
+    }
+};
+struct talk_insert_result {
+    std::string text;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) { f("text", s.text); }
+};
+
+/// `world.leg_flown`: what happens as time passes.
+struct world_leg_flown_args {
+    int time = 0; ///< what the leg added to the expedition's time
+    template <class Self, class Field> static void fields(Self& s, Field&& f) { f("time", s.time); }
+};
+
+/// `world.arrived`: what happens on reaching a system.
+struct world_arrived_args {
+    int system = 0; ///< its place in the cluster's file
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("system", s.system);
+    }
+};
+
+/// `world.fight_won`: what follows a fight won (one that counts, outside the first cluster).
+struct world_fight_won_args {
+    species_number species = no_species;
+    int level = 0;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
+        f("level", s.level);
+    }
+};
+struct world_fight_won_result {
+    bool mend = false; ///< whether the ship's broken panels are mended
+    template <class Self, class Field> static void fields(Self& s, Field&& f) { f("mend", s.mend); }
+};
+
+/// `species.settle_tally`: what a conversation has tallied is folded into the species' record.
+struct species_settle_tally_args {
+    species_number species = no_species;
+    template <class Self, class Field> static void fields(Self& s, Field&& f) {
+        f("species", s.species);
     }
 };
 

@@ -256,6 +256,7 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
+| `action(name, function)` | handles a conversation's action of the mod's own; in the main script only |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
 | `register_action(name, codes, where, page)` | adds an action to the player's keys; in the main script only, at most 32 |
@@ -338,14 +339,34 @@ override, with the same tables.
 | `travel.legs` | `distance` | `legs`: the stretches' lengths, at least one, each 0 to 32767 |
 | `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced` | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
 | `travel.attacks` | `cluster`, `species` | `attacks`: true or false |
+| `trade.prices` | `species`, `sells`, `buys` (23 prices each, 0: not traded) | `sells`, `buys`, 0 to 255 |
+| `trade.acceptable` | `offered`, `requested` (what each is worth) | `acceptable` |
+| `combat.damage_unit` | `cluster`, `score` (the expedition's time) | `unit`: the damage that breaks one point of the ship, 1 to 32767 |
+| `combat.hit_amount` | `species` (0: no enemy), `amount` | `amount`: what reaches the ship's systems |
+| `mining.mine` | `deposit` (the chosen deposit's byte, 255 none), `pods`, `stock` (5, by kind), `cargo` (the 4 resources in the hold), `in_view`, `is_current`, `minable` | `result` (`"mined"`, `"not_in_view"`, `"not_here"`, `"no_pods"`, `"not_minable"`, `"no_deposit"`, `"already_mined"`), `deposit`, `pods`, `stock`, `cargo` |
+| `ending.ends_at` | `system` (its place in the cluster's file) | `ends` |
+| `talk.action` | `species`, `name`, `arg` | `handled`, `follow_up` (`""`, `"trade"`, `"trade_special:<table>"` or `"ending"`) |
+| `talk.insert` | `species`, `node` | `text`: what stands for `%s` in the node's words |
+| `world.leg_flown` | `time`: what the leg added | nothing |
+| `world.arrived` | `system` | nothing |
+| `world.fight_won` | `species`, `level` | `mend`: whether broken panels are mended |
+| `species.take_stock` | nothing | nothing |
+| `species.settle_tally` | `species` | nothing |
 
 `forced` is the species that has set out to find the ship, or 0.
 
 - `base` may be called once in a call, and only in the call it was given to. What it does is done: numbers drawn stay
-  drawn, and a species that was looking for the ship has found it. Answering with another `species` changes only whom
-  the ship meets now; answer with `forced` set to send a species after it again.
+  drawn, a species that was looking for the ship has found it, and a pod is used. Answering with another `species`
+  changes only whom the ship meets now; answer with `forced` set to send a species after it again. What a mining rule
+  answers for `deposit`, `pods`, `stock` and `cargo` is what the game then holds.
+- For a rule that answers nothing, not calling `base` means that what it would have done does not happen.
+- The `species` given to `base` of `talk.action` and `talk.insert` is the one spoken to.
 - An answer needs every field. If `fn` raises an error, goes over a limit or answers wrongly, the game uses what
   `base` answered, or asks the rule underneath if `base` was not called, and the mod is switched off.
+
+`action(name, fn)` handles an action of the mod's own, named `mod.<id>.<action>`, that a conversation asks for. `fn(call)` is
+given `species`, `name` and `arg`, and answers `handled` and `follow_up` as above; with `handled = false` the action
+passes on to the rules underneath.
 
 ### Events
 

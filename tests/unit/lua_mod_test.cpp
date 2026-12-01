@@ -1,11 +1,19 @@
 // Loading mods written in Lua, and what they are given of the game.
+#include "games/common/hooks/combat_rules.h"
+#include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/events.h"
 #include "games/common/hooks/menu_lines.h"
+#include "games/common/hooks/mining_rules.h"
 #include "games/common/hooks/page_keys.h"
+#include "games/common/hooks/species_rules.h"
+#include "games/common/hooks/talk_actions.h"
+#include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/hooks/travel_rules.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/screens/mod_page.h"
 #include "games/common/script/lua_mod_loader.h"
+#include "games/common/world/components.h"
 
 #include <deque>
 #include <filesystem>
@@ -1154,6 +1162,353 @@ TEST_F(lua_page, the_play_statistics_example_counts_a_game_and_keeps_the_counts)
     log_.clear();
     publish(hooks::before_save{});
     EXPECT_EQ(log_, written);
+}
+
+namespace survey = starspeed::games::survey;
+namespace trade = starspeed::games::trade;
+using starspeed::games::star_system_info;
+
+/// The rules underneath the overrides below: each notes what it was asked.
+struct asked_rules {
+    std::vector<std::string> log;
+    int words_made = 0;
+};
+
+class plain_trade final : public hooks::trade_rules {
+public:
+    explicit plain_trade(asked_rules& a) : a_(a) {}
+    trade::price_row prices(hooks::species_number species,
+                            const trade::price_row& standard) const override {
+        a_.log.push_back("prices " + std::to_string(species));
+        return standard;
+    }
+    bool acceptable(int offered, int requested) const override {
+        a_.log.push_back("acceptable");
+        return offered >= requested;
+    }
+
+private:
+    asked_rules& a_;
+};
+class plain_combat final : public hooks::combat_rules {
+public:
+    explicit plain_combat(asked_rules& a) : a_(a) {}
+    std::int16_t damage_unit(int cluster, std::int64_t) const override {
+        a_.log.push_back("unit " + std::to_string(cluster));
+        return 192;
+    }
+    int hit_amount(hooks::species_number, int amount) const override {
+        a_.log.push_back("hit");
+        return amount;
+    }
+    int systems_hit(starspeed::games::combat::ship_systems&, hooks::species_number,
+                    hooks::hit_effect, int, core::rng&) const override {
+        return 0;
+    }
+    hooks::approach_rules approach(hooks::species_number,
+                                   const hooks::approach_rules& standard) const override {
+        return standard;
+    }
+
+private:
+    asked_rules& a_;
+};
+class plain_mining final : public hooks::mining_rules {
+public:
+    explicit plain_mining(asked_rules& a) : a_(a) {}
+    survey::mine_result mine(survey::mining_hold& hold, survey::mining_site& site,
+                             trade::holdings* cargo) const override {
+        a_.log.push_back("mine");
+        return survey::mine_into(hold, site, cargo);
+    }
+
+private:
+    asked_rules& a_;
+};
+class plain_ending final : public hooks::ending_rules {
+public:
+    explicit plain_ending(asked_rules& a) : a_(a) {}
+    bool ends_at(const entt::registry& world, entt::entity system) const override {
+        const int index = world.get<star_system_info>(system).index;
+        a_.log.push_back("ends " + std::to_string(index));
+        return index == 3;
+    }
+    hooks::ending_outcome outcome(hooks::campaign_view&) override { return {}; }
+
+private:
+    asked_rules& a_;
+};
+class plain_talk final : public hooks::talk_actions {
+public:
+    explicit plain_talk(asked_rules& a) : a_(a) {}
+    hooks::talk_result run(hooks::campaign_view&, const hooks::talk_call& call) override {
+        a_.log.push_back("action " + call.name + " " + call.arg);
+        return {call.name == "known", call.name == "known" ? "trade" : ""};
+    }
+    void opened(hooks::campaign_view&, hooks::species_number) override {}
+    std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
+        ++a_.words_made;
+        return [](int node) { return "word " + std::to_string(node); };
+    }
+
+private:
+    asked_rules& a_;
+};
+class plain_world final : public hooks::world_events {
+public:
+    explicit plain_world(asked_rules& a) : a_(a) {}
+    void leg_flown(hooks::campaign_view&, int time) override {
+        a_.log.push_back("leg " + std::to_string(time));
+    }
+    void arrived(hooks::campaign_view& view, entt::entity system) override {
+        a_.log.push_back("arrived " +
+                         std::to_string(view.world().get<star_system_info>(system).index));
+    }
+    bool fight_won(hooks::campaign_view&, hooks::species_number species, int level) override {
+        a_.log.push_back("won " + std::to_string(species) + " " + std::to_string(level));
+        return true;
+    }
+    bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
+        return false;
+    }
+    void base_beaten(hooks::campaign_view&, entt::entity) override {}
+    void ship_lost(hooks::campaign_view&) override {}
+
+private:
+    asked_rules& a_;
+};
+class plain_species final : public hooks::species_rules {
+public:
+    explicit plain_species(asked_rules& a) : a_(a) {}
+    void start(hooks::campaign_view&, hooks::variable_map&) override {}
+    void take_stock(hooks::campaign_view&, hooks::variable_map&) override {
+        a_.log.push_back("stock");
+    }
+    void settle_tally(hooks::campaign_view&, hooks::variable_map&,
+                      hooks::species_number species) override {
+        a_.log.push_back("settle " + std::to_string(species));
+    }
+
+private:
+    asked_rules& a_;
+};
+
+class lua_rules : public lua_mods {
+protected:
+    void SetUp() override {
+        lua_mods::SetUp();
+        services_.provide<hooks::trade_rules>("game", std::make_unique<plain_trade>(asked_));
+        services_.provide<hooks::combat_rules>("game", std::make_unique<plain_combat>(asked_));
+        services_.provide<hooks::mining_rules>("game", std::make_unique<plain_mining>(asked_));
+        services_.provide<hooks::ending_rules>("game", std::make_unique<plain_ending>(asked_));
+        services_.provide<hooks::talk_actions>("game", std::make_unique<plain_talk>(asked_));
+        services_.provide<hooks::world_events>("game", std::make_unique<plain_world>(asked_));
+        services_.provide<hooks::species_rules>("game", std::make_unique<plain_species>(asked_));
+        for (std::uint16_t i : {std::uint16_t{1}, std::uint16_t{3}}) {
+            const auto e = view_.world().create();
+            view_.world().emplace<star_system_info>(e).index = i;
+            systems_.push_back(e);
+        }
+    }
+    template <class T> T& rule() { return *ext::service_ref<T>(services_); }
+    bool switched_off() const {
+        return std::any_of(log_.begin(), log_.end(), [](const std::string& line) {
+            return line.find("switched off") != std::string::npos;
+        });
+    }
+    hooks::talk_result act(const std::string& name, const std::string& arg = {}) {
+        hooks::talk_call call{hooks::species_number{2}, name, arg, &view_.vars(), {}};
+        return rule<hooks::talk_actions>().run(view_, call);
+    }
+    survey::mine_result mine() { return rule<hooks::mining_rules>().mine(hold_, site_, &cargo_); }
+    /// Every rule asked once, and what each answered.
+    std::string ask_all() {
+        trade::price_row row;
+        row.sells[0] = 7, row.buys[22] = 9;
+        const auto prices = rule<hooks::trade_rules>().prices(hooks::species_number{2}, row);
+        auto word = rule<hooks::talk_actions>().insert(view_, hooks::species_number{2});
+        const auto done = act("known", "x");
+        site_.deposit = 1;
+        const auto mined = mine();
+        auto& vars = view_.vars();
+        auto& world = rule<hooks::world_events>();
+        world.leg_flown(view_, 40);
+        world.arrived(view_, systems_[1]);
+        const bool mend = world.fight_won(view_, hooks::species_number{2}, 3);
+        rule<hooks::species_rules>().take_stock(view_, vars);
+        rule<hooks::species_rules>().settle_tally(view_, vars, hooks::species_number{2});
+        std::string out;
+        const auto say = [&](auto value) { out += std::to_string(value) + ","; };
+        say(prices.sells[0]), say(prices.buys[22]);
+        say(rule<hooks::trade_rules>().acceptable(5, 4));
+        say(rule<hooks::combat_rules>().damage_unit(2, 100));
+        say(rule<hooks::combat_rules>().hit_amount(hooks::species_number{2}, 60));
+        say(static_cast<int>(mined)), say(site_.deposit), say(hold_.pods), say(hold_.stock[1]);
+        say(cargo_.resources[1]);
+        say(rule<hooks::ending_rules>().ends_at(view_.world(), systems_[0]));
+        say(rule<hooks::ending_rules>().ends_at(view_.world(), systems_[1]));
+        say(done.handled), out += done.follow_up + "," + word(6) + ",";
+        say(mend);
+        return out;
+    }
+
+    asked_rules asked_;
+    std::deque<screens::page_source> pages_;
+    paging_view view_{pages_};
+    std::vector<entt::entity> systems_;
+    survey::mining_hold hold_;
+    survey::mining_site site_;
+    trade::holdings cargo_;
+};
+
+constexpr const char* every_rule[] = {
+    "trade.prices",        "trade.acceptable", "combat.damage_unit", "combat.hit_amount",
+    "mining.mine",         "ending.ends_at",   "talk.action",        "talk.insert",
+    "world.leg_flown",     "world.arrived",    "world.fight_won",    "species.take_stock",
+    "species.settle_tally"};
+
+TEST_F(lua_rules, passed_through_answer_as_underneath_and_ask_it_once) {
+    std::string source;
+    for (const char* name : every_rule)
+        source += std::string("starspeed.override('") + name +
+                  "', function(base, a) return base(a) end)\n";
+    ASSERT_TRUE(load_one(source));
+    const std::string answered = ask_all();
+    EXPECT_FALSE(switched_off()) << (log_.empty() ? "" : log_[0]);
+    EXPECT_EQ(answered, "7,9,1,192,60,0,17,2,1,1,0,1,1,trade,word 6,1,");
+    EXPECT_EQ(asked_.words_made, 1);
+    EXPECT_EQ(asked_.log,
+              (std::vector<std::string>{"prices 2", "action known x", "mine", "leg 40", "arrived 3",
+                                        "won 2 3", "stock", "settle 2", "acceptable", "unit 2",
+                                        "hit", "ends 1", "ends 3"}));
+    EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_rules, answer_as_the_mod_says) {
+    ASSERT_TRUE(load_one(R"(
+        local ss = starspeed
+        local function over(name, fn) ss.override(name, fn) end
+        over("trade.prices", function(base, a) local r = base(a) r.sells[1] = 200 return r end)
+        over("trade.acceptable", function() return {acceptable = false} end)
+        over("combat.damage_unit", function(base, a) return {unit = base(a).unit * 2} end)
+        over("combat.hit_amount", function(base, a) return {amount = a.amount // 2} end)
+        over("ending.ends_at", function(base, a) return {ends = not base(a).ends} end)
+        over("talk.action", function() return {handled = true, follow_up = "ending"} end)
+        over("talk.insert", function(base, a) return {text = base(a).text .. "!"} end)
+        over("world.leg_flown", function() end)
+        over("world.arrived", function(base) base({system = 1}) end)
+        over("world.fight_won", function(base, a) return {mend = not base(a).mend} end)
+        over("species.take_stock", function() end)
+        over("species.settle_tally", function(base, a) base(a) base = nil end)
+    )"));
+    const std::string answered = ask_all();
+    EXPECT_FALSE(switched_off()) << (log_.empty() ? "" : log_[0]);
+    EXPECT_EQ(answered, "200,9,0,384,30,0,17,2,1,1,1,0,1,ending,word 6!,0,");
+    // What was not asked underneath did not happen.
+    EXPECT_EQ(asked_.log, (std::vector<std::string>{"prices 2", "mine", "arrived 1", "won 2 3",
+                                                    "settle 2", "unit 2", "ends 1", "ends 3"}));
+}
+
+// The contract of a rule that changes the state: replaced, passed through, changed after `base`,
+// and failing after it.
+TEST_F(lua_rules, write_back_what_mining_comes_to) {
+    playing_ = true;
+    ASSERT_TRUE(load_one(R"(
+        starspeed.override("mining.mine", function(base, a)
+            local how = starspeed.vars.get("how")
+            if how == 1 then
+                return {result = "mined", deposit = a.deposit + 16, pods = a.pods, stock = {9, 0, 0, 0, 0},
+                        cargo = {5, 0, 0, 0}}
+            end
+            local r = base(a)
+            if how == 3 then r.pods = r.pods + 1 end
+            if how == 4 then error("after") end
+            return r
+        end))"));
+    const auto begin = [&](int how) {
+        vars_["how"] = how;
+        hold_ = {};
+        site_ = {};
+        site_.deposit = 1;
+        cargo_ = {};
+        asked_.log.clear();
+    };
+    begin(1);
+    EXPECT_EQ(mine(), survey::mine_result::mined);
+    EXPECT_TRUE(asked_.log.empty());
+    EXPECT_EQ(hold_.pods, 3);
+    EXPECT_EQ(hold_.stock[0], 9);
+    EXPECT_EQ(site_.deposit, 0x11);
+    EXPECT_EQ(cargo_.resources[0], 5);
+    for (const int how : {2, 3, 4}) {
+        begin(how);
+        EXPECT_EQ(mine(), survey::mine_result::mined) << how;
+        EXPECT_EQ(asked_.log, std::vector<std::string>{"mine"}) << how;
+        EXPECT_EQ(hold_.pods, how == 3 ? 3 : 2) << how;
+        EXPECT_EQ(hold_.stock[1], 1) << how;
+        EXPECT_EQ(site_.deposit, 0x11) << how;
+        EXPECT_EQ(cargo_.resources[1], 1) << how;
+    }
+    EXPECT_TRUE(switched_off());
+    EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_rules, are_asked_underneath_when_the_answer_will_not_do) {
+    const std::pair<const char*, const char*> cases[] = {
+        {"'combat.damage_unit', function() return {unit = 0} end", "unit is not 1 to 32767"},
+        {"'talk.action', function() return {handled = true, follow_up = 'dance'} end",
+         "follow_up is not"},
+        {"'mining.mine', function(_, a) return {result = 'mined', deposit = 17, pods = 1, "
+         "stock = a.stock, cargo = a.cargo} end",
+         "no deposit was chosen"},
+        {"'trade.prices', function(_, a) a.sells[1] = 256 return a end", "in range"},
+        {"'world.arrived', function(base) base({system = 99}) end", "no such system"},
+        {"'species.settle_tally', function(base) base({species = 77}) end",
+         "not one of the game's aliens"},
+    };
+    std::vector<ext::found_mod> mods;
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const std::string id = "m" + std::to_string(i);
+        file(id, "main.lua", std::string("starspeed.override(") + cases[i].first + ")");
+        mods.push_back(found(id));
+    }
+    ASSERT_TRUE(load(mods));
+    EXPECT_EQ(rule<hooks::combat_rules>().damage_unit(1, 0), 192);
+    EXPECT_EQ(act("known").follow_up, "trade");
+    EXPECT_EQ(mine(), survey::mine_result::no_deposit);
+    EXPECT_EQ(hold_.pods, 3);
+    EXPECT_EQ(rule<hooks::trade_rules>().prices(hooks::species_number{2}, {}).sells[0], 0);
+    rule<hooks::world_events>().arrived(view_, systems_[0]);
+    rule<hooks::species_rules>().settle_tally(view_, view_.vars(), hooks::species_number{2});
+    EXPECT_EQ(asked_.log, (std::vector<std::string>{"unit 1", "action known ", "mine", "prices 2",
+                                                    "arrived 1", "settle 2"}));
+    ASSERT_EQ(log_.size(), std::size(cases));
+    for (std::size_t i = 0; i < std::size(cases); ++i)
+        EXPECT_NE(log_[i].find(cases[i].second), std::string::npos) << log_[i];
+}
+
+TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {
+    playing_ = true;
+    ASSERT_TRUE(load_one(R"(
+        starspeed.action("mod.m.bless", function(call)
+            if call.arg == "no" then return {handled = false, follow_up = ""} end
+            if call.arg == "fail" then error("no blessing") end
+            starspeed.vars.add("blessings", 1)
+            return {handled = true, follow_up = "trade"}
+        end))"));
+    const auto blessed = act("mod.m.bless", "yes");
+    EXPECT_TRUE(blessed.handled);
+    EXPECT_EQ(blessed.follow_up, "trade");
+    EXPECT_EQ(vars_["mod.m.blessings"], 1);
+    EXPECT_TRUE(asked_.log.empty());
+    EXPECT_FALSE(act("mod.m.bless", "no").handled);
+    EXPECT_TRUE(act("known").handled);
+    EXPECT_FALSE(act("mod.m.bless", "fail").handled);
+    EXPECT_TRUE(switched_off());
+    EXPECT_EQ(asked_.log, (std::vector<std::string>{"action mod.m.bless no", "action known ",
+                                                    "action mod.m.bless fail"}));
+    modules_ = {};
+    EXPECT_FALSE(load_one("starspeed.action('bless', function() end)"));
 }
 
 } // namespace

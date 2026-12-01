@@ -117,8 +117,8 @@ hooks::talk_result campaign_view_adapter::original_talk_action(const hooks::talk
 }
 
 std::function<std::string(int)>
-campaign_view_adapter::original_talk_insert(const std::string& handler) {
-    return game_.original_talk_insert(handler);
+campaign_view_adapter::original_talk_insert(hooks::species_number species) {
+    return game_.original_talk_insert_for(species);
 }
 
 void campaign_view_adapter::first_cluster_events(int time) {

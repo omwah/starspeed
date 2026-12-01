@@ -39,7 +39,7 @@ public:
     /// `talk_actions`).
     hooks::talk_result original_talk_action(const hooks::talk_call& call);
     /// The campaign's own words for a conversation's text (see `hooks::talk_actions::insert`).
-    std::function<std::string(int)> original_talk_insert(const std::string& handler);
+    std::function<std::string(int)> original_talk_insert(hooks::species_number species);
     /// The campaign's own ending and pages, for the common module's services.
     ending_outcome original_ending_outcome();
     std::unique_ptr<ui::screen> original_status_page();

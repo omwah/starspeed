@@ -357,6 +357,25 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         ++lines;
         return 0;
     });
+    mod.define("action", [this, &mod, registered](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string_view given(text, size);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.action is for the mod's main chunk");
+        const std::string own = "mod." + mod.id() + ".";
+        if (!given.starts_with(own) || given.size() == own.size() ||
+            given.find(':') != std::string_view::npos)
+            return luaL_error(l, "'%s': a mod's action in a conversation is named '%s...'", text,
+                              own.c_str());
+        int& actions = (*registered)["talk action"];
+        if (actions >= most_actions)
+            return luaL_error(l, "a mod handles at most %d actions of conversations", most_actions);
+        lay_action(*registering_, mod, there_, std::string(given), 2);
+        ++actions;
+        return 0;
+    });
     mod.define("override", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);

@@ -441,6 +441,8 @@ screen_action trade_screen::update(screen_context& ctx) {
             message_ = "THE OFFER MUST BE WORTH AT LEAST THE REQUEST";
         }
     }
+    // (Asked here rather than as the screen draws: a mod may be what decides.)
+    good_offer_ = session_.acceptable(category_);
     return screen_action::none();
 }
 
@@ -491,7 +493,7 @@ void trade_screen::draw(screen_context& ctx) {
     draw_text(ctx, 10, 128,
               "ON THE TABLE:  YOU OFFER " + std::to_string(offered) + "   THEY ASK " +
                   std::to_string(requested),
-              session_.acceptable(category_) ? ctx.colors.highlight : ctx.colors.text);
+              good_offer_ ? ctx.colors.highlight : ctx.colors.text);
     auto names = [&](const std::vector<int>& items) {
         std::string out;
         for (int item : items)
@@ -528,12 +530,18 @@ conversation_screen::conversation_screen(std::shared_ptr<const dialog::conversat
     rebuild_menu();
 }
 
+const std::string& conversation_screen::word_for(int node) const {
+    if (!word_ || word_->first != node)
+        word_.emplace(node, insert_(node));
+    return word_->second;
+}
+
 std::string conversation_screen::inserted(std::string text) const {
     auto at = text.find("%s");
     if (at == std::string::npos || !insert_ || runner_.node() < 0)
         return text;
     // (The original sets the same word at every "%s" of the text.)
-    const auto word = insert_(runner_.node());
+    const auto& word = word_for(runner_.node());
     for (; at != std::string::npos; at = text.find("%s", at + word.size()))
         text.replace(at, 2, word);
     return text;
@@ -569,7 +577,7 @@ void conversation_screen::tell_words() const {
     shown_words shown{st->id, node, formats::unwrap_text(said(at)), {}};
     const auto prose = runner_.filled(bin_->prose(at));
     if (insert_ && prose.find("%s") != std::string::npos)
-        shown.words.push_back(insert_(node));
+        shown.words.push_back(word_for(node));
     std::size_t figure = 0;
     for (std::size_t i = 0; i < st->figures.size(); ++i) {
         figure = prose.find('[', figure);
@@ -604,6 +612,7 @@ void conversation_screen::tell_choice(int option) const {
 }
 
 void conversation_screen::rebuild_menu() {
+    word_.reset();
     std::vector<ui::menu::item> items;
     option_count_ = 0;
     if (const auto* st = runner_.current();
@@ -615,6 +624,8 @@ void conversation_screen::rebuild_menu() {
         for (std::size_t k = 0; k < node.right_count; ++k)
             items.push_back({inserted(formats::unwrap_text(bin_->text_at(node.right[k]))), true});
         option_count_ = items.size();
+        // (The word the node's own text wants is had now too.)
+        static_cast<void>(said(static_cast<std::size_t>(runner_.node())));
     }
     if (items.empty())
         items.push_back({"CONTINUE", true});
@@ -676,6 +687,12 @@ void conversation_screen::begin_scroll(int button) {
 }
 
 screen_action conversation_screen::update(screen_context& ctx) {
+    if (std::exchange(word_stale_, false)) {
+        word_.reset();
+        if (const int node = runner_.node();
+            runner_.current() && node >= 0 && static_cast<std::size_t>(node) < bin_->nodes.size())
+            static_cast<void>(said(static_cast<std::size_t>(node)));
+    }
     if (std::exchange(untold_, false))
         tell_words();
     if (scene_) {
@@ -807,8 +824,10 @@ screen_action conversation_screen::update(screen_context& ctx) {
         placed_ = false;
         lit_ = tr_ && scene_;   // (the new node's pointer is up with its words)
         toggles_seen_ = 0;
-        if (pending_)
+        if (pending_) {
+            word_stale_ = true;
             return screen_action::push(std::move(pending_));
+        }
     }
     if (scene_) {
         // The lit button toggles two ticks after the first node begins and every four after that.

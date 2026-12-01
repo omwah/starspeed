@@ -156,11 +156,8 @@ public:
     }
     std::function<std::string(int)> insert(hooks::campaign_view& view,
                                            hooks::species_number species) override {
-        const auto* const traits = view.traits(species);
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
-        if (!traits || !campaign || traits->talk_insert.empty())
-            return {};
-        return campaign->original_talk_insert(traits->talk_insert);
+        return campaign ? campaign->original_talk_insert(species) : nullptr;
     }
 };
 

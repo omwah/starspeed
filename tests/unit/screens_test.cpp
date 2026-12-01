@@ -620,6 +620,25 @@ TEST(conversation_screen, tells_what_it_shows_and_what_is_chosen_in_order) {
 
 // ------------------------------------------------------------ mining
 
+TEST(conversation_screen, asks_for_a_nodes_word_once_however_often_it_draws) {
+    const told_talk fixture;
+    session s(make_font(), ui::default_bindings());
+    std::map<std::string, std::int64_t> vars;
+    auto made = std::make_unique<screens::conversation_screen>(fixture.talk, fixture.bin, vars,
+                                                               "FEL", nullptr);
+    std::vector<int> asked;
+    made->set_insert([&](int node) {
+        asked.push_back(node);
+        return std::string("you");
+    });
+    s.screens().push(std::move(made));
+    for (int i = 0; i < 5; ++i) {
+        s.tick();
+        s.draw();
+    }
+    EXPECT_EQ(asked, std::vector<int>{0});
+}
+
 TEST(system_screen, mines_deposits_one_at_a_time_until_the_pods_run_out) {
     fixture f;
     auto& deposits = f.world.get<system_deposits>(f.systems[0]);

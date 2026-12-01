@@ -1,8 +1,16 @@
 #include "games/common/script/lua_hooks.h"
 
+#include "games/common/hooks/combat_rules.h"
+#include "games/common/hooks/ending_rules.h"
 #include "games/common/hooks/hook_points.h"
+#include "games/common/hooks/mining_rules.h"
+#include "games/common/hooks/species_rules.h"
+#include "games/common/hooks/talk_actions.h"
+#include "games/common/hooks/trade_rules.h"
 #include "games/common/hooks/travel_rules.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/script/lua_values.h"
+#include "games/common/world/components.h"
 
 #include <algorithm>
 #include <exception>
@@ -41,9 +49,11 @@ public:
 
     /// The rule's answer to `args`: the mod's, or the layer below's (`below`). `check` says what is
     /// wrong with an answer ("" for nothing).
+    /// `accept` says what is wrong with arguments given to `base` ("" for nothing).
     template <class Result, class Args>
     Result ask(const Args& args, const std::function<Result(const Args&)>& below,
-               const std::function<std::string(const Result&)>& check = {}) {
+               const std::function<std::string(const Result&)>& check = {},
+               const std::function<std::string(const Args&)>& accept = {}) {
         if (there_.expired() || !mod_.active())
             return below(args);
         bool ran = false;
@@ -57,6 +67,9 @@ public:
             lua_settop(l, 1);
             if (!read_value(l, given, why))
                 return luaL_error(l, "%s", ("base's argument " + why).c_str());
+            if (accept)
+                if (const std::string wrong = accept(given); !wrong.empty())
+                    return luaL_error(l, "%s", ("base's argument: " + wrong).c_str());
             ran = true;
             try {
                 from_base = below(given);
@@ -86,7 +99,8 @@ public:
         std::string why;
         if (called) {
             Result answer{};
-            if (read_value(l, answer, why))
+            // (A rule that answers nothing takes whatever the function returns.)
+            if (std::is_same_v<Result, points::nothing> || read_value(l, answer, why))
                 why = check ? check(answer) : std::string();
             else
                 why = "its answer " + why;
@@ -250,7 +264,439 @@ private:
     layer_ref layer_;
 };
 
+/// Whether `species` is one of the game's aliens.
+bool is_known(const hooks::game_data* data, int species) {
+    return hooks::is_alien(species) && (!data || data->traits(species) != nullptr);
+}
+
+class prices_override final : public hooks::trade_rules_forward {
+public:
+    prices_override(std::unique_ptr<trade_rules> next, layer_ref l)
+        : trade_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    trade::price_row prices(hooks::species_number species,
+                            const trade::price_row& standard) const override {
+        static_assert(points::priced_items == trade::item_count);
+        const auto answer = layer_->ask<points::trade_prices_result, points::trade_prices_args>(
+            {species, standard.sells, standard.buys}, [this](const auto& a) {
+                const auto row = base().prices(a.species, {a.sells, a.buys});
+                return points::trade_prices_result{row.sells, row.buys};
+            });
+        return {answer.sells, answer.buys};
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class acceptable_override final : public hooks::trade_rules_forward {
+public:
+    acceptable_override(std::unique_ptr<trade_rules> next, layer_ref l)
+        : trade_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    bool acceptable(int offered, int requested) const override {
+        return layer_
+            ->ask<points::trade_acceptable_result, points::trade_acceptable_args>(
+                {offered, requested},
+                [this](const auto& a) {
+                    return points::trade_acceptable_result{
+                        base().acceptable(a.offered, a.requested)};
+                })
+            .acceptable;
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class damage_unit_override final : public hooks::combat_rules_forward {
+public:
+    damage_unit_override(std::unique_ptr<combat_rules> next, layer_ref l)
+        : combat_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    std::int16_t damage_unit(int cluster, std::int64_t score) const override {
+        const auto answer =
+            layer_->ask<points::combat_damage_unit_result, points::combat_damage_unit_args>(
+                {cluster, score},
+                [this](const auto& a) {
+                    return points::combat_damage_unit_result{
+                        base().damage_unit(a.cluster, a.score)};
+                },
+                // (A fight divides by it.)
+                [](const auto& r) {
+                    return r.unit < 1 || r.unit > 0x7FFF ? "unit is not 1 to 32767" : "";
+                });
+        return static_cast<std::int16_t>(answer.unit);
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class hit_amount_override final : public hooks::combat_rules_forward {
+public:
+    hit_amount_override(std::unique_ptr<combat_rules> next, layer_ref l)
+        : combat_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    int hit_amount(hooks::species_number species, int amount) const override {
+        return layer_
+            ->ask<points::combat_hit_amount_result, points::combat_hit_amount_args>(
+                {species, amount},
+                [this](const auto& a) {
+                    return points::combat_hit_amount_result{base().hit_amount(a.species, a.amount)};
+                },
+                [](const auto& r) {
+                    return r.amount < -0x8000 || r.amount > 0x7FFF ? "amount is not -32768 to 32767"
+                                                                   : "";
+                })
+            .amount;
+    }
+
+private:
+    layer_ref layer_;
+};
+
+/// The names of what mining can come to, in the order of `survey::mine_result`.
+constexpr std::string_view mining_words[] = {
+    "mined", "not_in_view", "not_here", "no_pods", "not_minable", "no_deposit", "already_mined"};
+
+class mine_override final : public hooks::mining_rules_forward {
+public:
+    mine_override(std::unique_ptr<mining_rules> next, layer_ref l)
+        : mining_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    survey::mine_result mine(survey::mining_hold& hold, survey::mining_site& site,
+                             trade::holdings* cargo) const override {
+        static_assert(std::tuple_size_v<decltype(points::mining_mine_args::stock)> ==
+                      survey::deposit_type_count);
+        static_assert(std::tuple_size_v<decltype(points::mining_mine_args::cargo)> ==
+                      trade::resource_count);
+        points::mining_mine_args args{site.deposit, hold.pods,       hold.stock,  {},
+                                      site.in_view, site.is_current, site.minable};
+        if (cargo)
+            std::copy(cargo->resources.begin(), cargo->resources.end(), args.cargo.begin());
+        // (Where no deposit is chosen there is nowhere to put a mined one.)
+        const bool chosen = site.deposit != survey::no_deposit;
+        const auto write = [&](int deposit, int pods, const auto& stock, const auto& resources) {
+            site.deposit = static_cast<std::uint8_t>(deposit);
+            hold.pods = pods;
+            hold.stock = stock;
+            if (cargo)
+                std::copy(resources.begin(), resources.end(), cargo->resources.begin());
+        };
+        const auto in_range = [](int deposit, int pods, const auto& stock) {
+            return deposit >= 0 && deposit <= 0xFF && pods >= 0 && pods <= 0x7FFF &&
+                   std::all_of(stock.begin(), stock.end(), [](int n) { return n >= 0; });
+        };
+        const auto answer = layer_->ask<points::mining_mine_result, points::mining_mine_args>(
+            args,
+            [&](const points::mining_mine_args& a) {
+                survey::mining_hold given_hold{a.pods, a.stock};
+                survey::mining_site given_site{a.in_view, a.is_current, a.minable,
+                                               static_cast<std::uint8_t>(a.deposit)};
+                trade::holdings held = cargo ? *cargo : trade::holdings{};
+                std::copy(a.cargo.begin(), a.cargo.end(), held.resources.begin());
+                const auto came = base().mine(given_hold, given_site, cargo ? &held : nullptr);
+                // (What the layer below did is done.)
+                write(given_site.deposit, given_hold.pods, given_hold.stock, held.resources);
+                points::mining_mine_result out{
+                    std::string(mining_words[static_cast<std::size_t>(came)]),
+                    given_site.deposit,
+                    given_hold.pods,
+                    given_hold.stock,
+                    {}};
+                std::copy(held.resources.begin(), held.resources.end(), out.cargo.begin());
+                return out;
+            },
+            [&](const points::mining_mine_result& r) -> std::string {
+                if (std::find(std::begin(mining_words), std::end(mining_words), r.result) ==
+                    std::end(mining_words))
+                    return "result is not one that mining comes to";
+                if (r.result == mining_words[0] && !chosen)
+                    return "result is \"mined\" where no deposit was chosen";
+                return in_range(r.deposit, r.pods, r.stock)
+                           ? ""
+                           : "deposit, pods or stock is out of range";
+            },
+            [&](const points::mining_mine_args& a) -> std::string {
+                return in_range(a.deposit, a.pods, a.stock)
+                           ? ""
+                           : "deposit, pods or stock is out of range";
+            });
+        write(answer.deposit, answer.pods, answer.stock, answer.cargo);
+        return static_cast<survey::mine_result>(
+            std::find(std::begin(mining_words), std::end(mining_words), answer.result) -
+            std::begin(mining_words));
+    }
+
+private:
+    layer_ref layer_;
+};
+
+/// The system at a place in the cluster's file (null: none).
+entt::entity system_at(const entt::registry& world, int index) {
+    for (const auto e : world.view<const star_system_info>())
+        if (world.get<star_system_info>(e).index == index)
+            return e;
+    return entt::null;
+}
+int index_of(const entt::registry& world, entt::entity system) {
+    const auto* const info =
+        world.valid(system) ? world.try_get<star_system_info>(system) : nullptr;
+    return info ? info->index : -1;
+}
+
+class ends_at_override final : public hooks::ending_rules_forward {
+public:
+    ends_at_override(std::unique_ptr<ending_rules> next, layer_ref l)
+        : ending_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    bool ends_at(const entt::registry& world, entt::entity system) const override {
+        const int index = index_of(world, system);
+        return layer_
+            ->ask<points::ending_ends_at_result, points::ending_ends_at_args>(
+                {index},
+                [&](const auto& a) {
+                    return points::ending_ends_at_result{base().ends_at(
+                        world, a.system == index ? system : system_at(world, a.system))};
+                },
+                {},
+                [&](const auto& a) {
+                    return a.system == index || system_at(world, a.system) != entt::null
+                               ? ""
+                               : "there is no such system";
+                })
+            .ends;
+    }
+
+private:
+    layer_ref layer_;
+};
+
+bool is_follow_up(const std::string& name) {
+    return name.empty() || name == "trade" || name == "ending" ||
+           name.starts_with("trade_special:");
+}
+
+class talk_action_override final : public hooks::talk_actions_forward {
+public:
+    talk_action_override(std::unique_ptr<talk_actions> next, layer_ref l)
+        : talk_actions_forward(std::move(next)), layer_(std::move(l)) {}
+    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        const auto answer = layer_->ask<points::talk_action_result, points::talk_action_args>(
+            {call.species, call.name, call.arg},
+            [&](const auto& a) {
+                hooks::talk_call given = call;
+                given.species = a.species;
+                given.name = a.name;
+                given.arg = a.arg;
+                const auto done = base().run(view, given);
+                return points::talk_action_result{done.handled, done.follow_up};
+            },
+            [](const auto& r) {
+                return is_follow_up(r.follow_up) ? ""
+                                                 : "follow_up is not \"\", \"trade\", "
+                                                   "\"trade_special:<table>\" or \"ending\"";
+            },
+            // (The game's actions work on the species that is spoken to.)
+            [&](const auto& a) {
+                return a.species == call.species ? "" : "species is not the one spoken to";
+            });
+        return {answer.handled, answer.follow_up};
+    }
+
+private:
+    layer_ref layer_;
+};
+
+/// A mod's handling of one action of its own name (`ss.action`).
+class talk_action_handler final : public hooks::talk_actions_forward {
+public:
+    talk_action_handler(std::unique_ptr<talk_actions> next, lua_mod& mod,
+                        std::weak_ptr<const void> there, std::string name, int function)
+        : talk_actions_forward(std::move(next)), mod_(mod), there_(std::move(there)),
+          name_(std::move(name)), function_(function) {}
+    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        if (call.name != name_ || there_.expired() || !mod_.active())
+            return base().run(view, call);
+        lua_State* const l = mod_.state();
+        luaL_checkstack(l, 8, nullptr);
+        lua_rawgeti(l, LUA_REGISTRYINDEX, function_);
+        push_value(l, points::talk_action_args{call.species, call.name, call.arg});
+        if (const auto called = mod_.call(1, 1); !called) {
+            mod_.switch_off(called.error());
+            return base().run(view, call);
+        }
+        points::talk_action_result answer;
+        std::string why;
+        if (!read_value(l, answer, why))
+            why = "its answer " + why;
+        else if (!is_follow_up(answer.follow_up))
+            why = "follow_up is not \"\", \"trade\", \"trade_special:<table>\" or \"ending\"";
+        lua_pop(l, 1);
+        if (!why.empty()) {
+            mod_.switch_off({mod_.id(),
+                             starspeed::script::script_error_kind::runtime,
+                             "its action " + name_ + ": " + why,
+                             {}});
+            return base().run(view, call);
+        }
+        return answer.handled ? hooks::talk_result{true, answer.follow_up} : base().run(view, call);
+    }
+
+private:
+    lua_mod& mod_;
+    std::weak_ptr<const void> there_;
+    std::string name_;
+    int function_;
+};
+
+class talk_insert_override final : public hooks::talk_actions_forward {
+public:
+    talk_insert_override(std::unique_ptr<talk_actions> next, layer_ref l)
+        : talk_actions_forward(std::move(next)), layer_(std::move(l)) {}
+    std::function<std::string(int)> insert(hooks::campaign_view& view,
+                                           hooks::species_number species) override {
+        // (Asked of the layer below now, once, as the talk opens: it may draw as it is made.)
+        auto below = base().insert(view, species);
+        return [layer = layer_, below = std::move(below), species](int node) {
+            return layer
+                ->template ask<points::talk_insert_result, points::talk_insert_args>(
+                    {species, node},
+                    [&](const points::talk_insert_args& a) {
+                        return points::talk_insert_result{below ? below(a.node) : std::string()};
+                    },
+                    {},
+                    [&](const points::talk_insert_args& a) {
+                        return a.species == species ? "" : "species is not the one spoken to";
+                    })
+                .text;
+        };
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class leg_flown_override final : public hooks::world_events_forward {
+public:
+    leg_flown_override(std::unique_ptr<world_events> next, layer_ref l)
+        : world_events_forward(std::move(next)), layer_(std::move(l)) {}
+    void leg_flown(hooks::campaign_view& view, int time) override {
+        layer_->ask<points::nothing, points::world_leg_flown_args>(
+            {time},
+            [&](const auto& a) {
+                base().leg_flown(view, a.time);
+                return points::nothing{};
+            },
+            {},
+            [](const auto& a) {
+                return a.time < 0 || a.time > 0x7FFF ? "time is not 0 to 32767" : "";
+            });
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class arrived_override final : public hooks::world_events_forward {
+public:
+    arrived_override(std::unique_ptr<world_events> next, layer_ref l)
+        : world_events_forward(std::move(next)), layer_(std::move(l)) {}
+    void arrived(hooks::campaign_view& view, entt::entity system) override {
+        const int index = index_of(view.world(), system);
+        layer_->ask<points::nothing, points::world_arrived_args>(
+            {index},
+            [&](const auto& a) {
+                base().arrived(view,
+                               a.system == index ? system : system_at(view.world(), a.system));
+                return points::nothing{};
+            },
+            {},
+            [&](const auto& a) {
+                return a.system == index || system_at(view.world(), a.system) != entt::null
+                           ? ""
+                           : "there is no such system";
+            });
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class fight_won_override final : public hooks::world_events_forward {
+public:
+    fight_won_override(std::unique_ptr<world_events> next, layer_ref l,
+                       const hooks::game_data* data)
+        : world_events_forward(std::move(next)), layer_(std::move(l)), data_(data) {}
+    bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
+        return layer_
+            ->ask<points::world_fight_won_result, points::world_fight_won_args>(
+                {species, level},
+                [&](const auto& a) {
+                    return points::world_fight_won_result{
+                        base().fight_won(view, a.species, a.level)};
+                },
+                {},
+                [&](const auto& a) -> std::string {
+                    if (a.species != species && !is_known(data_, a.species))
+                        return "species is not one of the game's aliens";
+                    return a.level == level || (a.level >= 0 && a.level <= 3)
+                               ? ""
+                               : "level is not 0 to 3";
+                })
+            .mend;
+    }
+
+private:
+    layer_ref layer_;
+    const hooks::game_data* data_;
+};
+
+class take_stock_override final : public hooks::species_rules_forward {
+public:
+    take_stock_override(std::unique_ptr<species_rules> next, layer_ref l)
+        : species_rules_forward(std::move(next)), layer_(std::move(l)) {}
+    void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        layer_->ask<points::nothing, points::nothing>({}, [&](const auto&) {
+            base().take_stock(view, vars);
+            return points::nothing{};
+        });
+    }
+
+private:
+    layer_ref layer_;
+};
+
+class settle_tally_override final : public hooks::species_rules_forward {
+public:
+    settle_tally_override(std::unique_ptr<species_rules> next, layer_ref l,
+                          const hooks::game_data* data)
+        : species_rules_forward(std::move(next)), layer_(std::move(l)), data_(data) {}
+    void settle_tally(hooks::campaign_view& view, hooks::variable_map& vars,
+                      hooks::species_number species) override {
+        layer_->ask<points::nothing, points::species_settle_tally_args>(
+            {species},
+            [&](const auto& a) {
+                base().settle_tally(view, vars, a.species);
+                return points::nothing{};
+            },
+            {},
+            [&](const auto& a) {
+                return a.species == species || is_known(data_, a.species)
+                           ? ""
+                           : "species is not one of the game's aliens";
+            });
+    }
+
+private:
+    layer_ref layer_;
+    const hooks::game_data* data_;
+};
+
 } // namespace
+
+void lay_action(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
+                std::string name, int function) {
+    lua_State* const l = mod.state();
+    lua_pushvalue(l, function);
+    host.decorate<talk_action_handler, hooks::talk_actions>(
+        std::ref(mod), std::move(there), std::move(name), luaL_ref(l, LUA_REGISTRYINDEX));
+}
 
 bool lay_override(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
                   const hooks::game_data* data, std::string_view hook, int function) {
@@ -268,6 +714,32 @@ bool lay_override(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void>
         host.decorate<encounter_override, travel_rules>(of(), data);
     else if (hook == "travel.attacks")
         host.decorate<attacks_override, travel_rules>(of());
+    else if (hook == "trade.prices")
+        host.decorate<prices_override, hooks::trade_rules>(of());
+    else if (hook == "trade.acceptable")
+        host.decorate<acceptable_override, hooks::trade_rules>(of());
+    else if (hook == "combat.damage_unit")
+        host.decorate<damage_unit_override, hooks::combat_rules>(of());
+    else if (hook == "combat.hit_amount")
+        host.decorate<hit_amount_override, hooks::combat_rules>(of());
+    else if (hook == "mining.mine")
+        host.decorate<mine_override, hooks::mining_rules>(of());
+    else if (hook == "ending.ends_at")
+        host.decorate<ends_at_override, hooks::ending_rules>(of());
+    else if (hook == "talk.action")
+        host.decorate<talk_action_override, hooks::talk_actions>(of());
+    else if (hook == "talk.insert")
+        host.decorate<talk_insert_override, hooks::talk_actions>(of());
+    else if (hook == "world.leg_flown")
+        host.decorate<leg_flown_override, hooks::world_events>(of());
+    else if (hook == "world.arrived")
+        host.decorate<arrived_override, hooks::world_events>(of());
+    else if (hook == "world.fight_won")
+        host.decorate<fight_won_override, hooks::world_events>(of(), data);
+    else if (hook == "species.take_stock")
+        host.decorate<take_stock_override, hooks::species_rules>(of());
+    else if (hook == "species.settle_tally")
+        host.decorate<settle_tally_override, hooks::species_rules>(of(), data);
     else
         return false;
     return true;

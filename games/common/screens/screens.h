@@ -239,6 +239,12 @@ private:
     observer observer_;
     bool untold_ = true; ///< the words shown have not been told yet
     std::function<std::string(int node)> insert_;
+    /// The word for the node shown, asked once as the node comes up (a mod may be what answers, and
+    /// is not to be asked as the screen draws).
+    mutable std::optional<std::pair<int, std::string>> word_;
+    bool word_stale_ =
+        false; ///< a page was put over the talk: what the word names may have changed
+    const std::string& word_for(int node) const;
     std::function<void(bool after)> sync_;
     std::function<void()> ended_;
     void end_talk() {
@@ -885,6 +891,7 @@ private:
     bool on_right_ = false;
     std::size_t left_cursor_ = 0, right_cursor_ = 0;
     std::string message_;
+    bool good_offer_ = false; ///< whether what is on the table would be accepted
 };
 
 /// Runs a conversation: shows what is said and offers the choices that are available.

@@ -18,6 +18,8 @@ template <class T> bool read_value(lua_State* l, T& out, std::string& why);
 
 /// How long a list a mod answers with may be.
 inline constexpr lua_Unsigned longest_list = 4096;
+/// And how long a string.
+inline constexpr std::size_t longest_string = 4096;
 
 namespace detail {
 template <class T> struct is_list : std::false_type {};
@@ -31,6 +33,8 @@ template <class T> void push_value(lua_State* l, const T& value) {
         lua_pushboolean(l, value ? 1 : 0);
     } else if constexpr (std::is_integral_v<T>) {
         lua_pushinteger(l, static_cast<lua_Integer>(value));
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        lua_pushlstring(l, value.data(), value.size());
     } else if constexpr (detail::is_list<T>::value || detail::is_tuple_of<T>::value) {
         lua_createtable(l, static_cast<int>(value.size()), 0);
         for (std::size_t i = 0; i < value.size(); ++i) {
@@ -62,6 +66,18 @@ template <class T> bool read_value(lua_State* l, T& out, std::string& why) {
             return false;
         }
         out = static_cast<T>(n);
+    } else if constexpr (std::is_same_v<T, std::string>) {
+        if (lua_type(l, -1) != LUA_TSTRING) {
+            why = "is not a string";
+            return false;
+        }
+        std::size_t size = 0;
+        const char* const text = lua_tolstring(l, -1, &size);
+        if (size > longest_string) {
+            why = "is too long a string";
+            return false;
+        }
+        out.assign(text, size);
     } else {
         if (!lua_istable(l, -1)) {
             why = "is not a table";

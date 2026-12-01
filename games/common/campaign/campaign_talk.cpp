@@ -292,22 +292,11 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         publish(hooks::talk_closed{species});
     });
     {
+        opening_graph_ = it->second;
         auto seen = view();
         if (auto words = talk_service().insert(seen, species))
             talk->set_insert(std::move(words));
-    }
-    if (!it->second->insert_species.empty()) {
-        // The nodes that name a species the talk has chosen (the graph says which, and where its
-        // place is kept).
-        talk->set_insert([this, player, graph = it->second](int node) {
-            const auto found = graph->insert_species.find(node);
-            if (found == graph->insert_species.end())
-                return std::string();
-            const auto& v = world_.get<variables>(player).values;
-            const auto at = v.find(found->second);
-            return screens::species_name(strings_,
-                                         (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
-        });
+        opening_graph_.reset();
     }
     // Each species has its own tune, and the first effect stops it when the conversation is left.
     constexpr int stop_tune = 1;
@@ -328,6 +317,29 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         talk->set_translator(std::move(*translator), kind);
     }
     return talk;
+}
+
+std::function<std::string(int)> campaign::original_talk_insert_for(hooks::species_number species) {
+    // The species' own words are made first, whether or not they are the ones used (making them may
+    // draw).
+    const auto* const traits = data().traits(species);
+    auto words = traits && !traits->talk_insert.empty() ? original_talk_insert(traits->talk_insert)
+                                                        : std::function<std::string(int)>();
+    // The nodes that name a species the talk has chosen (the graph says which, and where its place
+    // is kept).
+    if (opening_graph_ && !opening_graph_->insert_species.empty()) {
+        const auto player = ensure_player(world_);
+        return [this, player, graph = opening_graph_](int node) {
+            const auto found = graph->insert_species.find(node);
+            if (found == graph->insert_species.end())
+                return std::string();
+            const auto& v = world_.get<variables>(player).values;
+            const auto at = v.find(found->second);
+            return screens::species_name(strings_,
+                                         (at == v.end() ? 0 : static_cast<int>(at->second)) + 2);
+        };
+    }
+    return words;
 }
 
 std::function<std::string(int)> campaign::original_talk_insert(const std::string& handler) {
