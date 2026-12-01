@@ -551,8 +551,9 @@ public:
         /// Called when the player leaves the fight, with the ship as the fight left it, the
         /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
         std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
-        /// Called once, as the cockpit first moves.
-        std::function<void()> on_first_tick;
+        /// Called once, when there is shooting: as the enemy opens fire or the player does, or as
+        /// the cockpit first moves if they already have.
+        std::function<void()> on_hostilities;
         /// Called instead when the player abandons the ship in the escape pod.
         std::function<void()> on_pod;
         /// What follows the pod's end instead of going back where the fight began (the ship's
@@ -787,6 +788,7 @@ private:
     bool stays_after_win_ = false;
     bool settled_ = false; ///< what the win left has been taken stock of
     void end_fight();      ///< hands the ship's state (and, once, a win) back
+    void tell_of_hostilities(); ///< calls `on_hostilities` once there has been shooting
     void settle_win();     ///< in a cockpit that stays: takes stock of a win as soon as it is one
     bool over_ = false;
     /// Whether the cockpit is taking orders, so that it can be paused.

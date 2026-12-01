@@ -309,6 +309,9 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
 | `deposit_mined` | `system`, `type` (0 to 4) |
 
+`fight_started` comes with the first shooting, theirs or yours, and `fight_ended` follows only a fight that
+started: a cockpit whose ships stay at peace, as when a probe talks to them, tells of neither.
+
 A conversation tells of `talk_opened`, then its `talk_action`s as they come, and `talk_closed` if it is talked to its
 end. Events of what is said and chosen are [experimental](experimental/README.md#conversations).
 

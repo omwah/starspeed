@@ -68,7 +68,8 @@ struct talk_action {
 struct talk_closed {
     species_number species = no_species;
 };
-/// A cockpit with another species' ships has begun to move.
+/// There is shooting between the ship and another species' ships. A cockpit left while they are
+/// still at peace (as when a probe talks to them) tells of no fight.
 struct fight_started {
     species_number species = no_species;
     int level = 2; ///< the original's level, 0-3

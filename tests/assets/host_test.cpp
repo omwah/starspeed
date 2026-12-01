@@ -457,6 +457,72 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     EXPECT_EQ(session.screens().top()->name(), hyperspeed ? "development_title" : "main_menu");
 }
 
+/// A probe talking to a species from its system is no fight: only shooting is.
+void a_probe_tells_of_no_fight(const char* program) {
+    const auto dir = starspeed::test::find_game_dir(program);
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << program;
+    vfs::vfs files;
+    auto src = vfs::directory_source::open(dir);
+    ASSERT_TRUE(src);
+    files.mount("game", std::move(*src));
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    const auto modules = (*host)->load_modules(games::builtin_modules(), ext::player_mods{});
+    ASSERT_TRUE(modules) << modules.error().message;
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_probe_test";
+    auto loaded = games::common::campaign::load(files, saves, (*host)->random());
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    games::common::campaign* const game = (*host)->keep(std::move(*loaded));
+    game->use_services((*host)->services());
+    game->use_events((*host)->events());
+    std::vector<std::string> told;
+    (void)(*host)->events().subscribe<games::hooks::fight_started>(
+        [&](games::hooks::fight_started&) { told.push_back("started"); });
+    (void)(*host)->events().subscribe<games::hooks::fight_ended>(
+        [&](games::hooks::fight_ended&) { told.push_back("ended"); });
+    ASSERT_NE(game->start_new_game(1), nullptr);
+
+    // A system whose species answers a probe.
+    int talked = 0;
+    for (const auto system : game->world().view<games::star_system_info>()) {
+        const int species = game->world().get<games::star_system_info>(system).species;
+        auto cockpit = game->make_combat(species, 2, true, system);
+        if (species < 2 || !cockpit)
+            continue;
+        told.clear();
+        games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
+        session.screens().push(std::move(cockpit));
+        ASSERT_TRUE(session.tick());
+        session.tap("key:p");
+        bool talking = false;
+        for (int i = 0; i < 300 && !talking; ++i) {
+            ASSERT_TRUE(session.tick());
+            talking = session.screens().top()->name() == "talk";
+        }
+        if (!talking)
+            continue;
+        EXPECT_EQ(told, std::vector<std::string>{}) << "species " << species;
+        if (++talked == 3)
+            break;
+    }
+    EXPECT_GT(talked, 0) << "no species answered a probe";
+
+    // Where the enemy is already firing, the fight is told of at once.
+    told.clear();
+    games::session session(game->font(), games::ui::default_bindings(), game->cockpit_font());
+    session.screens().push(game->make_combat(2, 2));
+    ASSERT_TRUE(session.tick());
+    EXPECT_EQ(told, std::vector<std::string>{"started"});
+}
+
+TEST(game_host, a_probe_to_a_species_of_the_first_game_is_no_fight) {
+    a_probe_tells_of_no_fight("lightspd.exe");
+}
+TEST(game_host, a_probe_to_a_species_of_the_second_game_is_no_fight) {
+    a_probe_tells_of_no_fight("HYPER.EXE");
+}
+
 TEST(game_host, makes_every_screen_of_the_first_game_by_name) {
     makes_every_screen_by_name("lightspd.exe", false);
 }

@@ -357,10 +357,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         if (won)
             win_fight(system, species, level, opening);
     };
-    // A fight is told of as its cockpit first moves, and its end once: as it is won, or left.
+    // A fight is told of when there is shooting, and its end once: as it is won, or left. A cockpit
+    // whose ships stay at peace (as one a probe talks from) is no fight.
     auto fighting = std::make_shared<bool>(false);
     if (!empty)
-        a.on_first_tick = [this, species, level, fighting] {
+        a.on_hostilities = [this, species, level, fighting] {
             *fighting = true;
             publish(hooks::fight_started{species, level});
         };

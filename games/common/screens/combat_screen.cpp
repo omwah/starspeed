@@ -328,7 +328,14 @@ void combat_screen::settle_win() {
         end_fight();
 }
 
+void combat_screen::tell_of_hostilities() {
+    // (A fight won has had its shooting, whatever the state of the world is by now.)
+    if (assets_.on_hostilities && (world_.phase >= 2 || won_))
+        std::exchange(assets_.on_hostilities, {})();
+}
+
 void combat_screen::end_fight() {
+    tell_of_hostilities();
     if (assets_.on_end)
         assets_.on_end(ship_, missiles_, won_ && !settled_);
     settled_ = settled_ || won_;
@@ -673,8 +680,7 @@ void combat_screen::launch(int type) {
 }
 
 screen_action combat_screen::update(screen_context& ctx) {
-    if (assets_.on_first_tick)
-        std::exchange(assets_.on_first_tick, {})();
+    tell_of_hostilities();
     take_stars();
     if (back_from_room_) {
         back_from_room_ = false;
@@ -697,6 +703,7 @@ screen_action combat_screen::update(screen_context& ctx) {
             }
     }
     auto action = step(ctx);
+    tell_of_hostilities();
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
         ctx.play(cues::stop);
