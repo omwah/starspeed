@@ -916,11 +916,13 @@ public:
 
 /// A mod's page on a blank cockpit, driven as the program drives it.
 struct shown_page {
-    session s{make_font(), ui::default_bindings()};
+    session s;
     combat::ship_systems ship;
     screens::mod_page_screen* page = nullptr;
 
-    explicit shown_page(screens::page_source source) {
+    /// `drawing` (null: the original games' pictures) is as the session's.
+    explicit shown_page(screens::page_source source, present::presentation* drawing = nullptr)
+        : s(make_font(), ui::default_bindings(), {}, drawing) {
         screens::cockpit_menu_screen::assets a;
         auto picture = std::make_shared<content::image>();
         picture->width = 320, picture->height = 200;
@@ -942,7 +944,35 @@ struct shown_page {
             out += (out.empty() ? "" : "|") + piece.words.text;
         return out;
     }
+    /// A left click with the pointer at `x`, `y` (pixels of the picture).
+    void click(int x, int y) {
+        s.feed({input::input_event::kind::pointer, {}, false, x, y});
+        s.tick();
+        s.tap("mouse:left");
+        s.tick();
+    }
+    /// One notch of the mouse's wheel: pressed and let go before the tick, as the platform gives
+    /// it.
+    void notch(const char* code) {
+        s.feed({input::input_event::kind::button, code, true, 0, 0});
+        s.feed({input::input_event::kind::button, code, false, 0, 0});
+        s.tick();
+    }
+    /// Whether the picture has the colour of the arrow heads at `x`, `y`.
+    bool white_at(int x, int y) {
+        const auto& picture = s.draw();
+        return picture.pixels.at(static_cast<std::size_t>(y * picture.width + x)) == 0x0F;
+    }
 };
+
+/// A page of `count` short lines, of the kind given.
+screens::page_content short_lines(screens::page_content::kind what, int count) {
+    screens::page_content content;
+    content.what = what;
+    for (int i = 0; i < count; ++i)
+        content.lines.push_back({"entry " + std::to_string(i), false, screens::page_colour::green});
+    return content;
+}
 
 screens::page_source fixed_page(screens::page_content content) {
     screens::page_source source;
@@ -1075,6 +1105,130 @@ TEST(mod_page, closes_when_there_is_nothing_to_show) {
     EXPECT_EQ(shown.s.screens().size(), 1u);
 }
 
+// (The arrow heads stand at x 283, the one above on rows 19 to 21 and the one below on 91 to 93.)
+
+TEST(mod_page, a_click_on_an_arrow_head_scrolls_a_page_of_words_a_row) {
+    shown_page shown(fixed_page(short_lines(screens::page_content::kind::text, 20)));
+    ASSERT_EQ(shown.page->laid_out().size(), 20u);
+    EXPECT_FALSE(shown.white_at(283, 20)) << "nothing above";
+    EXPECT_TRUE(shown.white_at(283, 92));
+    shown.click(283, 92);
+    ASSERT_TRUE(shown.up());
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    EXPECT_TRUE(shown.white_at(283, 20));
+    shown.click(283, 20);
+    EXPECT_EQ(shown.page->first_row(), 0u);
+    shown.click(283, 20);
+    EXPECT_EQ(shown.page->first_row(), 0u) << "no head above, nothing to click";
+    // The head can be hit a few pixels beside it.
+    shown.click(279, 88);
+    shown.click(287, 96);
+    EXPECT_EQ(shown.page->first_row(), 2u);
+    shown.click(283, 99);
+    shown.click(276, 92);
+    EXPECT_EQ(shown.page->first_row(), 2u) << "beside the head's place";
+    for (int i = 0; i < 12; ++i)
+        shown.click(283, 92);
+    EXPECT_EQ(shown.page->first_row(), 11u) << "the last row stays at the bottom";
+    EXPECT_FALSE(shown.white_at(283, 92)) << "nothing below";
+    EXPECT_TRUE(shown.up());
+    // The keys go on scrolling as before.
+    shown.s.tap("key:up"), shown.s.tick();
+    EXPECT_EQ(shown.page->first_row(), 10u);
+}
+
+TEST(mod_page, a_click_on_an_arrow_head_scrolls_a_list_without_taking_a_line) {
+    std::vector<std::size_t> taken;
+    auto source = fixed_page(short_lines(screens::page_content::kind::list, 20));
+    source.choose = [&](std::size_t i) {
+        taken.push_back(i);
+        return screens::page_answer{};
+    };
+    shown_page shown(std::move(source));
+    shown.click(283, 92);
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    EXPECT_TRUE(taken.empty());
+    EXPECT_EQ(shown.page->selected(), 1u) << "the line chosen stays on the page";
+    shown.s.tap("key:down"), shown.s.tick();
+    EXPECT_EQ(shown.page->selected(), 2u);
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    shown.click(283, 20);
+    EXPECT_EQ(shown.page->first_row(), 0u);
+    EXPECT_EQ(shown.page->selected(), 2u);
+    EXPECT_TRUE(taken.empty());
+    // A click on a line still takes it.
+    shown.click(60, 40);
+    EXPECT_EQ(taken, std::vector<std::size_t>{2});
+}
+
+TEST(mod_page, the_wheel_scrolls_three_rows_a_notch) {
+    shown_page text(fixed_page(short_lines(screens::page_content::kind::text, 20)));
+    text.notch("mouse:wheel_down");
+    EXPECT_EQ(text.page->first_row(), 3u);
+    text.notch("mouse:wheel_down");
+    text.notch("mouse:wheel_up");
+    EXPECT_EQ(text.page->first_row(), 3u);
+    for (int i = 0; i < 5; ++i)
+        text.notch("mouse:wheel_down");
+    EXPECT_EQ(text.page->first_row(), 11u);
+    for (int i = 0; i < 5; ++i)
+        text.notch("mouse:wheel_up");
+    EXPECT_EQ(text.page->first_row(), 0u);
+    EXPECT_TRUE(text.up());
+
+    shown_page list(fixed_page(short_lines(screens::page_content::kind::list, 20)));
+    list.notch("mouse:wheel_down");
+    list.notch("mouse:wheel_down");
+    EXPECT_EQ(list.page->first_row(), 6u);
+    EXPECT_EQ(list.page->selected(), 6u) << "the line chosen stays on the page";
+    list.notch("mouse:wheel_up");
+    EXPECT_EQ(list.page->first_row(), 3u);
+    EXPECT_EQ(list.page->selected(), 6u);
+    list.notch("mouse:wheel_up");
+    EXPECT_EQ(list.page->selected(), 6u);
+    list.notch("mouse:wheel_up");
+    EXPECT_EQ(list.page->first_row(), 0u);
+    for (int i = 0; i < 5; ++i)
+        list.notch("mouse:wheel_down");
+    EXPECT_EQ(list.page->first_row(), 11u);
+    EXPECT_EQ(list.page->selected(), 11u);
+    list.s.tap("key:down"), list.s.tick();
+    EXPECT_EQ(list.page->selected(), 12u);
+    EXPECT_EQ(list.page->first_row(), 11u);
+}
+
+TEST(mod_page, keeps_a_line_wrapped_on_several_rows_whole_on_the_page_as_the_wheel_scrolls) {
+    // Line 0 takes three rows, the rest one each.
+    auto content = short_lines(screens::page_content::kind::list, 20);
+    content.lines[0].text = std::string(100, 'w');
+    shown_page shown(fixed_page(content));
+    ASSERT_EQ(shown.page->laid_out().size(), 22u);
+    shown.notch("mouse:wheel_down");
+    EXPECT_EQ(shown.page->first_row(), 3u);
+    EXPECT_EQ(shown.page->selected(), 1u);
+    shown.notch("mouse:wheel_up");
+    EXPECT_EQ(shown.page->first_row(), 0u);
+    EXPECT_EQ(shown.page->selected(), 1u);
+    shown.notch("mouse:wheel_down");
+    shown.notch("mouse:wheel_down");
+    shown.notch("mouse:wheel_down");
+    EXPECT_EQ(shown.page->first_row(), 9u);
+    EXPECT_EQ(shown.page->selected(), 7u);
+    shown.notch("mouse:wheel_up"), shown.notch("mouse:wheel_up");
+    EXPECT_EQ(shown.page->first_row(), 3u);
+    EXPECT_EQ(shown.page->selected(), 7u);
+    shown.notch("mouse:wheel_up");
+    EXPECT_EQ(shown.page->first_row(), 0u);
+    EXPECT_EQ(shown.page->selected(), 6u)
+        << "the lowest line on the page, as the one chosen left it";
+    for (int i = 0; i < 6; ++i)
+        shown.s.tap("key:up"), shown.s.tick();
+    EXPECT_EQ(shown.page->selected(), 0u);
+    shown.notch("mouse:wheel_down");
+    EXPECT_EQ(shown.page->first_row(), 3u);
+    EXPECT_EQ(shown.page->selected(), 1u) << "line 0 is no longer whole on the page";
+}
+
 namespace {
 /// A screen that takes pages, and counts the keys it sees.
 class taking_screen final : public ui::screen {
@@ -1172,4 +1326,17 @@ TEST(session_layout, gives_the_pointer_and_the_picture_the_space_of_the_screen_o
     s.screens().push(std::make_unique<plain_screen>());
     EXPECT_EQ(s.draw().width, 320);
     EXPECT_EQ(s.draw().height, 200);
+}
+
+TEST(mod_page, finds_the_arrow_heads_under_the_pointer_with_two_pixels_to_a_unit) {
+    doubled_presentation drawing;
+    shown_page shown(fixed_page(short_lines(screens::page_content::kind::text, 20)), &drawing);
+    shown.click(2 * 283 + 1, 2 * 92 + 1);
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    shown.click(2 * 287 + 1, 2 * 96 + 1);
+    EXPECT_EQ(shown.page->first_row(), 2u);
+    shown.click(2 * 283, 2 * 20);
+    EXPECT_EQ(shown.page->first_row(), 1u);
+    shown.click(2 * 276, 2 * 92);
+    EXPECT_EQ(shown.page->first_row(), 1u);
 }

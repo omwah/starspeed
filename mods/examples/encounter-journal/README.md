@@ -39,7 +39,8 @@ or press Escape in the cockpit and choose Journal.
   `(broken off)`.
 - The two lines at the top show only one species, or only one system.
 
-Up and down (and Page Up and Page Down) move, Return or a click takes a line, and Escape goes back. The game waits
+Up and down (and Page Up and Page Down) move, Return or a click takes a line, and Escape goes back. The mouse's wheel
+scrolls, and so does a click on the arrow heads at the right of the rows. The game waits
 while the journal is open. Alt-L still loads a game. To use another key, choose Settings, then Keys, then
 Mods.
 

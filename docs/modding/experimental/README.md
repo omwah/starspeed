@@ -53,7 +53,9 @@ Words are a string, a whole number, or `{text, bold, colour}`; the colours are `
 
 A `choose` function returns nothing (the page is made anew), `"close"`, or `{open = <page>, arg = <value>}`, which
 puts another of the mod's pages over this one. Up and down (and Page Up and Page Down) move, Return or a click takes a
-line, and Escape goes back.
+line, and Escape goes back. The mouse's wheel scrolls a page three rows a notch, and a click on the arrow head drawn
+above or below the rows (shown when there is more that way) scrolls it a row; on a list, the line chosen stays on the
+page.
 
 Only the player opens a page: from a line under the `"main_menu"` or the `"pause_menu"`, or with the key of an action,
 which works over the cockpit and the chart. The game waits while a page is up, in a battle too. A key that opens a

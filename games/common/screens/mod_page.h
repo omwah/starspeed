@@ -68,6 +68,8 @@ public:
     static constexpr int columns = 40, rows = 9;
     /// What stands at the end of a table's cell that did not fit.
     static constexpr std::string_view cut_mark = "..";
+    /// How many rows a notch of the mouse's wheel scrolls.
+    static constexpr int wheel_rows = 3;
 
     mod_page_screen(cockpit_menu_screen::assets a, page_source source);
 
@@ -94,7 +96,15 @@ private:
     void lay_out(render::renderer& r);
     bool refresh(render::renderer& r);
     void follow_selection();
+    /// On a list, a line wholly on the page is chosen in place of one the page has scrolled away
+    /// from: the nearest to it.
+    void keep_selection_shown();
+    /// The arrow head a click at `x`, `y` (pixels of the picture) is on: -1 the one above, 1 the
+    /// one below, 0 none (a head that is not shown is not there to click).
+    int arrow_at(int x, int y) const;
     std::size_t last_first() const { return laid_.size() > rows ? laid_.size() - rows : 0; }
+    /// How many rows scroll below the title (a table's headings take one).
+    std::size_t rows_shown() const { return heading_ ? rows - 1 : rows; }
 
     cockpit_menu_screen::assets assets_;
     page_source source_;

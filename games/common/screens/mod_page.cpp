@@ -10,6 +10,10 @@ constexpr int view_x = cockpit_panel::window_x + 8;
 constexpr int view_w = mod_page_screen::columns * mod_page_screen::cell_width;
 constexpr int title_y = 5, rule_y = 14, first_y = 18;
 constexpr int green = 0x13, white = 0x0F;
+/// Where the arrow heads stand: the middle of their column, and the top of each.
+constexpr int arrow_x = view_x + view_w + 3, arrow_above_y = first_y + 1,
+              arrow_below_y =
+                  first_y + (mod_page_screen::rows - 1) * mod_page_screen::row_height + 1;
 
 /// `text` cut to fit `width` pixels, ending in the mark when something was cut.
 std::string cut(render::renderer& r, const content::font& font, std::string text, int width) {
@@ -149,10 +153,26 @@ screen_action mod_page_screen::update(screen_context& ctx) {
     const auto& in = ctx.input;
     if (in.pressed("ui.back"))
         return screen_action::pop();
-    const int shown_rows = heading_ ? rows - 1 : rows;
+    const int shown_rows = static_cast<int>(rows_shown());
     const auto bottom = laid_.size() > static_cast<std::size_t>(shown_rows)
                             ? laid_.size() - static_cast<std::size_t>(shown_rows)
                             : 0;
+    // A click on an arrow head scrolls a row its way, and the wheel three rows a notch; on a list
+    // the line chosen stays on the page.
+    const int arrow = in.code_pressed("mouse:left") ? arrow_at(in.pointer_x(), in.pointer_y()) : 0;
+    int scroll = arrow;
+    if (in.code_pressed("mouse:wheel_up"))
+        scroll -= wheel_rows;
+    if (in.code_pressed("mouse:wheel_down"))
+        scroll += wheel_rows;
+    if (scroll < 0)
+        first_ -= std::min(first_, static_cast<std::size_t>(-scroll));
+    if (scroll > 0)
+        first_ = std::min(bottom, first_ + static_cast<std::size_t>(scroll));
+    if (scroll != 0 && content_.what == page_content::kind::list)
+        keep_selection_shown();
+    if (arrow != 0)
+        return screen_action::none(); // (the click takes no line)
     const bool up = in.pressed("ui.up"), down = in.pressed("ui.down");
     const bool page_up = in.code_pressed("key:pageup"), page_down = in.code_pressed("key:pagedown");
     if (content_.what != page_content::kind::list) {
@@ -247,21 +267,60 @@ void mod_page_screen::draw(screen_context& ctx) {
     };
     if (heading_)
         draw_row(*heading_, false);
-    const auto shown_rows = static_cast<std::size_t>(heading_ ? rows - 1 : rows);
+    const auto shown_rows = rows_shown();
     for (std::size_t i = first_; i < laid_.size() && i < first_ + shown_rows; ++i)
         draw_row(laid_[i], laid_[i].choice >= 0 && laid_[i].choice == static_cast<int>(selected_));
-    // Arrow heads beside the rows say that there is more above or below.
+    // Arrow heads beside the rows say that there is more above or below (a click on one scrolls).
     const auto arrow = [&](int top, int step) {
-        constexpr int x = view_x + view_w + 3;
         for (int k = 0; k < 3; ++k) {
             const int line = top + (step > 0 ? k : 2 - k);
-            r.line({}, {white, render::color_op::replace}, x - (2 - k), line, x + (2 - k), line);
+            r.line({}, {white, render::color_op::replace}, arrow_x - (2 - k), line,
+                   arrow_x + (2 - k), line);
         }
     };
     if (first_ > 0)
-        arrow(first_y + 1, -1);
+        arrow(arrow_above_y, -1);
     if (first_ + shown_rows < laid_.size())
-        arrow(first_y + (rows - 1) * row_height + 1, 1);
+        arrow(arrow_below_y, 1);
+}
+
+int mod_page_screen::arrow_at(int x, int y) const {
+    // (A head is five pixels wide and three high; it can be hit a little beside it.)
+    const auto near = [&](int top) {
+        return x >= arrow_x - 4 && x <= arrow_x + 4 && y >= top - 3 && y <= top + 5;
+    };
+    if (first_ > 0 && near(arrow_above_y))
+        return -1;
+    if (first_ + rows_shown() < laid_.size() && near(arrow_below_y))
+        return 1;
+    return 0;
+}
+
+void mod_page_screen::keep_selection_shown() {
+    const std::size_t past = std::min(laid_.size(), first_ + rows_shown());
+    // The rows of each line of the list, from its first to its last.
+    const auto rows_of = [&](int choice) {
+        std::size_t from = laid_.size(), to = 0;
+        for (std::size_t i = 0; i < laid_.size(); ++i)
+            if (laid_[i].choice == choice)
+                from = std::min(from, i), to = i;
+        return std::pair{from, to};
+    };
+    const auto whole = [&](int choice) {
+        const auto [from, to] = rows_of(choice);
+        return from >= first_ && from < laid_.size() && to < past;
+    };
+    if (whole(static_cast<int>(selected_)))
+        return;
+    // The line nearest to the one chosen that is wholly on the page takes its place.
+    const bool above = rows_of(static_cast<int>(selected_)).first < first_;
+    for (std::size_t k = 0; k < past - first_; ++k) {
+        const auto& at = laid_[above ? first_ + k : past - 1 - k];
+        if (at.choice >= 0 && whole(at.choice)) {
+            selected_ = static_cast<std::size_t>(at.choice);
+            return;
+        }
+    }
 }
 
 } // namespace starspeed::games::screens
