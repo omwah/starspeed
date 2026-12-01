@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace starspeed::games::supply {
 
@@ -39,6 +40,18 @@ public:
             return {};
         const auto parts = common::split_strings(*bytes);
         return parts.empty() ? std::string() : parts.front();
+    }
+    /// The NUL-separated strings of `id`; empty when there is none.
+    std::vector<std::string> strings(const char* id) const {
+        const auto* bytes = first(id);
+        return bytes ? common::split_strings(*bytes) : std::vector<std::string>();
+    }
+    /// The first byte of `id`.
+    std::optional<std::uint8_t> byte(const char* id) const {
+        const auto* bytes = first(id);
+        if (!bytes || bytes->empty())
+            return std::nullopt;
+        return bytes->front();
     }
     /// The NUL-ended string at `at` of the block `id`; empty past its end.
     std::string text_at(const char* id, std::size_t at) const {
@@ -148,16 +161,48 @@ fight_words read_fight_words(const blocks& from) {
     return w;
 }
 
+world_names read_world_names(const blocks& from) {
+    world_names n;
+    n.emptied = {from.first_string("world.emptied_name"), from.byte("world.emptied_mark")};
+    n.founded = {from.first_string("world.founded_name"), from.byte("world.founded_mark")};
+    n.gift_base = {from.first_string("world.base_name"), from.byte("world.base_mark")};
+    n.settled_colony = from.first_string("world.didin_colony_name");
+    n.reclaimed_colony = from.first_string("species.brood_colony");
+    for (const auto& [key, id] : {std::pair{"acari", "world.abandoned_name.acari"},
+                                  std::pair{"zeveult", "world.abandoned_name.zeveult"},
+                                  std::pair{"trajan", "world.abandoned_name.trajan"},
+                                  std::pair{"collectors", "world.system_name.collectors"}})
+        if (auto name = from.first_string(id); !name.empty())
+            n.given_in_talks[key] = std::move(name);
+    n.second_cluster = from.strings("species.second_names");
+    // (One game keeps the uninhabited world's name elsewhere: it leads the list.)
+    if (const auto uninhabited = from.strings("species.uninhabited"); !uninhabited.empty())
+        n.second_cluster.insert(n.second_cluster.begin(), uninhabited.front());
+    n.third_cluster = from.strings("species.third_names");
+    n.fourth_cluster = from.strings("species.fourth_names");
+    n.delivery = from.strings("species.trajan_names");
+    if (const auto* bytes = from.first("species.symbols"))
+        n.symbols.assign(bytes->begin(), bytes->end());
+    n.talk_words = from.strings("species.talk_words");
+    n.cicis_words = from.strings("species.cicis_words");
+    n.dignee_titles = from.strings("species.dignee_titles");
+    n.dignee_world = from.strings("species.dignee_world");
+    return n;
+}
+
 class original_content final : public content_source {
 public:
     explicit original_content(const content::game_content& program)
-        : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))) {}
+        : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
+          names_(read_world_names(blocks(program))) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
+    const world_names& names() const override { return names_; }
 
 private:
     cockpit_content cockpit_;
     fight_words fight_;
+    world_names names_;
 };
 
 } // namespace

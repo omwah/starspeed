@@ -413,25 +413,12 @@ void campaign::load_ship_assets(const content::game_content& content) {
             if (!name.empty())
                 intro_pictures_.push_back(std::move(name));
         }
-    if (const auto* words = blob("species.brood_colony"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            brood_colony_name_ = parts[0];
-    }
-    if (const auto* words = blob("species.second_names"); words && !words->empty())
-        second_names_ = split_strings((*words)[0]);
-    // (Hyperspeed keeps the uninhabited world's name elsewhere: it leads the list.)
-    if (const auto* words = blob("species.uninhabited"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            second_names_.insert(second_names_.begin(), parts[0]);
-    }
-    if (const auto* words = blob("species.third_names"); words && !words->empty())
-        third_names_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.fourth_names"); words && !words->empty())
-        fourth_names_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.trajan_names"); words && !words->empty())
-        trajan_names_ = split_strings((*words)[0]);
+    const auto& names = content_->names();
+    brood_colony_name_ = names.reclaimed_colony;
+    second_names_ = names.second_cluster;
+    third_names_ = names.third_cluster;
+    fourth_names_ = names.fourth_cluster;
+    trajan_names_ = names.delivery;
     const auto& fight = content_->fight();
     pod_home_text_ = fight.pod_needs_home;
     detail_text_ = fight.detail_level;
@@ -464,19 +451,13 @@ void campaign::load_ship_assets(const content::game_content& content) {
     }
     if (const auto* words = blob("chart.mine_words"); words && !words->empty())
         mine_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.talk_words"); words && !words->empty())
-        talk_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.cicis_words"); words && !words->empty())
-        cicis_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.dignee_titles"); words && !words->empty())
-        dignee_titles_ = split_strings((*words)[0]);
-    if (const auto* words = blob("species.dignee_world"); words && !words->empty())
-        dignee_world_ = split_strings((*words)[0]);
-    if (const auto* symbols = blob("species.symbols"); symbols && !symbols->empty()) {
-        species_symbols_.assign((*symbols)[0].begin(), (*symbols)[0].end());
-        if ((*symbols)[0].size() > 2)
-            brood_symbol_ = (*symbols)[0][2]; // (the Broodmasters are species 2)
-    }
+    talk_words_ = names.talk_words;
+    cicis_words_ = names.cicis_words;
+    dignee_titles_ = names.dignee_titles;
+    dignee_world_ = names.dignee_world;
+    species_symbols_ = names.symbols;
+    if (names.symbols.size() > 2)
+        brood_symbol_ = names.symbols[2]; // (the Broodmasters are species 2)
     for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
                            "chart.info_planet_pictures"})
         if (const auto* data = blob(id); data && !data->empty())
@@ -492,44 +473,23 @@ void campaign::load_ship_assets(const content::game_content& content) {
         travel_text_ = split_strings((*words)[0]);
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
-    if (const auto* name = blob("world.emptied_name"); name && !name->empty()) {
-        const auto parts = split_strings((*name)[0]);
-        if (!parts.empty())
-            emptied_.name = parts[0];
-    }
     for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
         if (const auto* table = blob(("trade." + name).c_str()); table && !table->empty())
             trade_tables_[name].assign((*table)[0].begin(), (*table)[0].end());
-    for (const auto& [key, table] : {std::pair{"acari", "world.abandoned_name.acari"},
-                                     std::pair{"zeveult", "world.abandoned_name.zeveult"},
-                                     std::pair{"trajan", "world.abandoned_name.trajan"},
-                                     std::pair{"collectors", "world.system_name.collectors"}})
-        if (const auto* name = blob(table); name && !name->empty()) {
-            const auto parts = split_strings((*name)[0]);
-            if (!parts.empty())
-                talk_names_[key] = parts[0];
-        }
-    if (const auto* name = blob("world.founded_name"); name && !name->empty()) {
-        const auto parts = split_strings((*name)[0]);
-        if (!parts.empty())
-            founded_.name = parts[0];
+    for (const auto& [naming, system] :
+         {std::pair<const supply::system_naming*, founded_system*>{&names.founded, &founded_},
+          {&names.gift_base, &gift_base_}}) {
+        if (!naming->name.empty())
+            system->name = naming->name;
+        if (naming->mark)
+            system->header_byte = *naming->mark;
     }
-    if (const auto* name = blob("world.didin_colony_name"); name && !name->empty()) {
-        const auto parts = split_strings((*name)[0]);
-        if (!parts.empty())
-            didin_colony_name_ = parts[0];
-    }
-    if (const auto* name = blob("world.base_name"); name && !name->empty()) {
-        const auto parts = split_strings((*name)[0]);
-        if (!parts.empty())
-            gift_base_.name = parts[0];
-    }
-    if (const auto* mark = blob("world.base_mark"); mark && !mark->empty() && !(*mark)[0].empty())
-        gift_base_.header_byte = (*mark)[0][0];
-    if (const auto* mark = blob("world.founded_mark"); mark && !mark->empty() && !(*mark)[0].empty())
-        founded_.header_byte = (*mark)[0][0];
-    if (const auto* mark = blob("world.emptied_mark"); mark && !mark->empty() && !(*mark)[0].empty())
-        emptied_.header_byte = (*mark)[0][0];
+    if (!names.emptied.name.empty())
+        emptied_.name = names.emptied.name;
+    if (names.emptied.mark)
+        emptied_.header_byte = *names.emptied.mark;
+    didin_colony_name_ = names.settled_colony;
+    talk_names_ = names.given_in_talks;
     if (const auto* presence = blob("ending.presence"); presence && !presence->empty())
         ending_presence_ = (*presence)[0];
     if (const auto* name = blob("ending.picture"); name && !name->empty())
