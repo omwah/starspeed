@@ -25,6 +25,11 @@ const std::vector<input_code>& bindings::codes(const std::string& action) const 
     return it == map_.end() ? none : it->second;
 }
 
+bool is_modifier(const input_code& code) {
+    return code.starts_with("key:") && (code.ends_with("_alt") || code.ends_with("_shift") ||
+                                        code.ends_with("_ctrl") || code.ends_with("_gui"));
+}
+
 bool input_state::any_held(const std::string& action) const {
     return std::ranges::any_of(bindings_->codes(action),
                                [&](const input_code& c) { return code_down(c); });
@@ -59,7 +64,7 @@ void input_state::handle(const input_event& e) {
     }
     if (e.pressed && ignored_.contains(e.code))
         return; // (still the press from before the screen changed)
-    if (e.pressed && !e.code.starts_with("mouse:"))
+    if (e.pressed && !e.code.starts_with("mouse:") && !is_modifier(e.code))
         any_pressed_ = true;
     // Which actions use this code, and were they down before?
     std::vector<std::string> affected;
@@ -87,6 +92,9 @@ void input_state::handle(const input_event& e) {
 
 void input_state::ignore_held() {
     ignored_ = held_;
+    // (A modifier stays held: it does nothing by itself, and the key pressed with it may be for the
+    // new screen, as Alt-Q is on any.)
+    std::erase_if(ignored_, is_modifier);
 }
 
 void input_state::end_tick() {

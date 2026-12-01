@@ -860,6 +860,49 @@ TEST(session, alt_v_switches_the_sound_off_and_on) {
 
 namespace {
 
+/// A screen that gives way to another at any key, as an opening does, or by itself.
+class passing_screen final : public ui::screen {
+public:
+    explicit passing_screen(bool by_itself) : by_itself_(by_itself) {}
+    std::string_view name() const override { return "passing"; }
+    ui::screen_action update(ui::screen_context& ctx) override {
+        if (!by_itself_ && !ctx.input.any_pressed())
+            return ui::screen_action::none();
+        return ui::screen_action::replace(std::make_unique<passing_screen>(false));
+    }
+    void draw(ui::screen_context&) override {}
+
+private:
+    bool by_itself_;
+};
+
+} // namespace
+
+/// Alt-Q asks its question over a screen that any key would end, and when the screen changed by
+/// itself after Alt went down.
+TEST(session, alt_q_asks_over_a_screen_a_key_would_end) {
+    for (const bool by_itself : {false, true}) {
+        fixture f;
+        f.s.set_quit_prompt([](bool holds_mouse) -> std::unique_ptr<ui::screen> {
+            return std::make_unique<ui::quit_prompt>(holds_mouse);
+        });
+        f.s.screens().push(std::make_unique<passing_screen>(by_itself));
+        auto* const first = f.s.screens().top();
+        f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});
+        f.s.tick();
+        EXPECT_EQ(f.s.screens().top() != first, by_itself);
+        f.s.tap("key:q");
+        ASSERT_EQ(f.s.screens().top()->name(), "quit_prompt") << by_itself;
+        f.s.feed({input::input_event::kind::button, "key:left_alt", false, 0, 0});
+        f.s.tick();
+        f.s.tap("key:y");
+        EXPECT_FALSE(f.s.tick());
+        EXPECT_TRUE(f.s.screens().empty());
+    }
+}
+
+namespace {
+
 /// A screen with nothing on it.
 class plain_screen final : public ui::screen {
 public:

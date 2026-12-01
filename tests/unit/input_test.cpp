@@ -73,6 +73,28 @@ TEST(input_state, a_held_keys_repeat_is_not_a_press) {
     EXPECT_TRUE(in.down("left"));
 }
 
+/// A modifier by itself is no key press, so it does not end what any key ends (an opening, say),
+/// and it goes on being held when the screen changes under it.
+TEST(input_state, a_modifier_by_itself_is_no_key_press) {
+    bindings b;
+    input_state in(b);
+    for (const auto* code : {"key:left_alt", "key:right_alt", "key:left_shift", "key:right_shift",
+                             "key:left_ctrl", "key:right_ctrl", "key:left_gui"}) {
+        in.handle(key(code, true));
+        EXPECT_FALSE(in.any_pressed()) << code;
+        EXPECT_TRUE(in.code_pressed(code)) << code;
+        EXPECT_TRUE(in.code_down(code)) << code;
+        in.ignore_held();
+        EXPECT_TRUE(in.code_down(code)) << code;
+        in.handle(key(code, false));
+        in.end_tick();
+    }
+    in.handle(key("key:q", true));
+    EXPECT_TRUE(in.any_pressed());
+    in.ignore_held();
+    EXPECT_FALSE(in.code_down("key:q"));
+}
+
 TEST(input_state, one_code_may_drive_several_actions) {
     bindings b;
     b.set("select", {"key:return"});

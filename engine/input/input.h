@@ -63,6 +63,9 @@ struct pointer_space {
     friend constexpr bool operator==(const pointer_space&, const pointer_space&) = default;
 };
 
+/// Whether `code` is a key that only changes what another does: Alt, Shift, Ctrl or the GUI key.
+bool is_modifier(const input_code& code);
+
 /// The current state of every action, built from input events.
 ///
 /// `down` is level-triggered. `pressed` and `released` are edge-triggered:
@@ -75,8 +78,9 @@ public:
     void handle(const input_event& e);
     /// The next position of the pointer is not counted as a movement from the last.
     void forget_pointer() { seen_pointer_ = false; }
-    /// What is held now counts as not held, and its repeats are not seen, until it has been let go and pressed
-    /// again (for when the screen changes under a held key).
+    /// What is held now counts as not held, and its repeats are not seen, until it has been let go
+    /// and pressed again (for when the screen changes under a held key). Modifier keys go on being
+    /// held.
     void ignore_held();
     /// Call once at the end of each simulation tick.
     void end_tick();
@@ -87,7 +91,7 @@ public:
     /// Whether a held key of `action` repeated (as the system repeats keys) since the last `end_tick`.
     bool repeated(const std::string& action) const;
     /// Whether any key or pad button went down since the last `end_tick` (whatever it is
-    /// bound to; the mouse's buttons do not count).
+    /// bound to). The mouse's buttons do not count, and nor does a modifier key by itself.
     bool any_pressed() const { return any_pressed_; }
     /// Whether the input named `code` ("key:a") went down since the last `end_tick`, whatever it is
     /// bound to (for typing).
