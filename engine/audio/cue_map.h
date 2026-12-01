@@ -149,7 +149,11 @@ public:
     /// The player's music and effects switches, for recordings and MIDI (the driver has its own).
     void set_enabled(bool music, bool effects);
     /// The cue that silences the driver's tunes, sent when a recorded tune takes over from one.
+    /// Asking for it also stops a recorded tune, whether the map has it or not.
     void set_music_off(std::string name) { music_off_ = std::move(name); }
+    /// The cue that stops everything: asking for it also stops every recording, whether the map
+    /// has it or not.
+    void set_stop(std::string name) { stop_ = std::move(name); }
     /// Whom to tell of a name that has no cue (once a name).
     void on_unknown(std::function<void(std::string_view)> report) { report_ = std::move(report); }
     /// Whom to tell of a recording or MIDI file that cannot be played (once each), in words.
@@ -165,6 +169,8 @@ private:
     std::shared_ptr<const sample_clip> recording(const std::string& file);
     /// A MIDI file played on the SoundFont (once), or null if it cannot be.
     std::shared_ptr<const sample_clip> music_of(const std::string& file);
+    /// Stops the recordings a stop or silencing cue of this name stops.
+    void stop_recordings_for(std::string_view name);
     /// Tells of a name with no cue, once.
     void tell(std::string_view what);
     /// Tells of a file that cannot be played, once.
@@ -178,7 +184,7 @@ private:
     std::set<std::string, std::less<>> told_;
     std::map<std::string, std::shared_ptr<const sample_clip>, std::less<>> clips_;
     std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
-    std::string music_off_;
+    std::string music_off_, stop_;
     bool driver_tune_ = false;                  ///< the last tune went to the driver
     std::optional<std::uint32_t> closing_left_; ///< ticks left of a closing tune from a recording
 };

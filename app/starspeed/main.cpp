@@ -482,6 +482,7 @@ int main(int argc, char** argv) {
     audio::cue_player player((*host)->data().cues, sound);
     player.play_recordings(mixed, [&files](std::string_view path) { return files.read(path); });
     player.set_music_off(std::string(games::cues::silence));
+    player.set_stop(std::string(games::cues::stop));
     player.set_enabled(prefs.audio.music, prefs.audio.effects);
     player.on_unknown([](std::string_view name) {
         std::fprintf(stderr, "sound: the game has none called %.*s\n",

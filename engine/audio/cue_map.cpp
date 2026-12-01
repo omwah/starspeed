@@ -396,7 +396,20 @@ void cue_player::trouble(const std::string& what) {
         trouble_(what);
 }
 
+void cue_player::stop_recordings_for(std::string_view name) {
+    if (!mixer_)
+        return;
+    if (!stop_.empty() && name == stop_) {
+        mixer_->stop_all();
+        closing_left_.reset();
+    } else if (!music_off_.empty() && name == music_off_) {
+        mixer_->stop_music();
+        closing_left_.reset();
+    }
+}
+
 void cue_player::play(std::string_view name) {
+    stop_recordings_for(name);
     if (const auto* c = map_.find(name))
         send(*c);
     else
@@ -404,9 +417,10 @@ void cue_player::play(std::string_view name) {
 }
 
 void cue_player::play_number(int effect) {
-    if (const auto* c = map_.by_number(effect))
+    if (const auto* c = map_.by_number(effect)) {
+        stop_recordings_for(c->name);
         send(*c);
-    else
+    } else
         driver_.play(effect);
 }
 

@@ -307,6 +307,34 @@ TEST(cue_player, counts_a_recorded_closing_tune_in_ticks_and_asks_the_driver_oth
     EXPECT_FALSE(player.closing_tune_done());
 }
 
+TEST(cue_player, the_stop_and_silencing_cues_stop_recordings_even_when_the_game_has_none) {
+    const auto map = map_of(R"({"cues": {
+        "music.title": {"sources": [{"recording": "audio/title.wav", "loop": true}]},
+        "effect.hum": {"sources": [{"recording": "audio/hum.wav", "loop": true}]}}})");
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/title.wav"] = wav_of({5});
+    game.held["audio/hum.wav"] = wav_of({100});
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_stop("control.stop");
+    player.set_music_off("control.silence");
+    std::vector<std::string> unknown;
+    player.on_unknown([&](std::string_view name) { unknown.emplace_back(name); });
+    player.play("music.title");
+    player.play("effect.hum");
+    EXPECT_EQ(left(pull(mixed, 2, 1000)), (std::vector<std::int16_t>{105, 105}));
+    player.play("control.silence"); // (the tune stops; the effect plays on)
+    EXPECT_EQ(left(pull(mixed, 2, 1000)), (std::vector<std::int16_t>{100, 100}));
+    player.play("music.title");
+    player.play("control.stop");
+    player.play("control.stop");
+    EXPECT_EQ(left(pull(mixed, 2, 1000)), (std::vector<std::int16_t>{0, 0}));
+    EXPECT_EQ(unknown, (std::vector<std::string>{"control.silence", "control.stop"}));
+    EXPECT_TRUE(driver.played.empty());
+}
+
 TEST(cue_player, the_players_switches_keep_recordings_quiet) {
     const auto map = map_of(with_recordings);
     noted driver;
