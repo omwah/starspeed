@@ -306,37 +306,23 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
 
 screens::starmap_screen::assets::information campaign::load_chart_information() {
     screens::starmap_screen::assets::information info;
-    auto first = [&](const char* id) -> const core::byte_vector* {
-        const auto it = chart_information_data_.find(id);
-        return it == chart_information_data_.end() ? nullptr : &it->second;
-    };
-    if (const auto* words = first("chart.info_words"))
-        info.words = split_strings(*words);
-    if (const auto* names = first("chart.info_names"))
-        info.names = split_strings(*names);
-    if (const auto* planets = first("chart.info_planet_pictures"))
-        for (std::size_t t = 0; t < 5 && 2 * t + 1 < planets->size(); ++t)
-            info.planet_picture.push_back((*planets)[2 * t + 1]); // (the second of each pair is the VGA one)
-    const auto* file = first("chart.info_picture");
-    const auto* pieces = first("chart.info_pieces");
-    if (!file || !pieces)
+    const auto& from = content_->screens().chart.information;
+    info.words = from.words;
+    info.names = from.names;
+    info.planet_picture.assign(from.planet_pictures.begin(), from.planet_pictures.end());
+    if (from.picture.empty() || from.frames.empty())
         return info;
-    std::string name;
-    for (const auto c : *file) {
-        if (c == 0)
-            break;
-        name.push_back(static_cast<char>(c));
-    }
+    const auto& name = from.picture;
     auto bytes = files_->read(name);
     if (!bytes)
         return info;
     auto picture = formats::load_pic_image(*bytes);
     if (!picture)
         return info;
-    // Six rectangles of four words (left, top, right, bottom): the picture inside the frame.
-    for (std::size_t i = 0; i < 6 && 8 * i + 7 < pieces->size(); ++i) {
-        const auto word = [&](std::size_t at) { return (*pieces)[8 * i + at] | (*pieces)[8 * i + at + 1] << 8; };
-        const int left = word(0) + 1, top = word(2) + 1, width = word(4) - word(0) - 1, height = word(6) - word(2) - 1;
+    // Each picture is what its frame holds.
+    for (const auto& frame : from.frames) {
+        const int left = frame[0] + 1, top = frame[1] + 1, width = frame[2] - frame[0] - 1,
+                  height = frame[3] - frame[1] - 1;
         content::image piece;
         piece.width = width, piece.height = height;
         if (left + width > picture->width || top + height > picture->height || width <= 0 || height <= 0) {

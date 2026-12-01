@@ -4,6 +4,7 @@
 
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/fight_words.h"
+#include "games/common/supply/screen_words.h"
 #include "games/common/supply/world_names.h"
 
 namespace starspeed::games::supply {
@@ -14,6 +15,7 @@ public:
     virtual const cockpit_content& cockpit() const = 0;
     virtual const fight_words& fight() const = 0;
     virtual const world_names& names() const = 0;
+    virtual const screen_words& screens() const = 0;
 };
 
 } // namespace starspeed::games::supply

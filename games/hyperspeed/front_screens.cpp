@@ -141,7 +141,8 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     std::unique_ptr<const supply::content_source> own_source;
     if (!campaign)
         own_source = supply::make_original_content(*content);
-    const auto& cockpit = (campaign ? campaign->content_of_game() : *own_source).cockpit();
+    const auto& source = campaign ? campaign->content_of_game() : *own_source;
+    const auto& cockpit = source.cockpit();
     g->cockpit_name_ = cockpit.picture;
     if (cockpit.stars)
         g->star_tables_ = *cockpit.stars;
@@ -154,9 +155,7 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
         if (const auto* picks = blob("ship.damage_picks"))
             g->new_ship_ = combat::ship_systems(*fitting, *picks);
     // The pages' words.
-    if (const auto* words = blob("menu.pages"))
-        if (const auto* table = blob("menu.page_table"))
-            g->pages_ = screens::word_pages(*words, *table);
+    g->pages_ = source.screens().menus.pages;
 
     // The body font: the second font of SPACE.FNT.
     auto fnt_bytes = files.read("space.fnt");

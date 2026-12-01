@@ -598,7 +598,6 @@ private:
     } journey_;
     /// What the chart's information key needs, read from the program's data and the pictures.
     screens::starmap_screen::assets::information load_chart_information();
-    std::map<std::string, core::byte_vector> chart_information_data_;
     bool ship_adrift_ =
         false; ///< the ship is a little way off its system (as a new game starts it)
     bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere

@@ -1,6 +1,7 @@
 #include "games/common/supply/original_content.h"
 
 #include "games/common/campaign/ending_text.h"
+#include "games/common/screens/credits_screen.h"
 
 #include <algorithm>
 #include <array>
@@ -190,19 +191,65 @@ world_names read_world_names(const blocks& from) {
     return n;
 }
 
+screen_words read_screen_words(const blocks& from) {
+    screen_words w;
+    for (auto& word : from.strings("menu.cockpit"))
+        if (!word.empty())
+            w.menus.cockpit.push_back(std::move(word));
+    if (const auto *words = from.first("menu.pages"), *table = from.first("menu.page_table");
+        words && !words->empty() && table && !table->empty())
+        w.menus.pages = screens::word_pages(*words, *table);
+    w.file_dialog = from.strings("dialog.words");
+    w.status.words = from.strings("status.words");
+    w.status.congratulation = from.strings("status.congratulation");
+    for (const auto& [id, out] : {std::pair{"status.goals", &w.status.goals},
+                                  std::pair{"status.divisors", &w.status.divisors}})
+        if (const auto* bytes = from.first(id))
+            for (std::size_t at = 0; at + 1 < bytes->size(); at += 2)
+                out->push_back(word_at(*bytes, at));
+    w.status.icons_picture = from.first_string("status.icons_picture");
+    w.chart.mine_refusals = from.strings("chart.mine_words");
+    for (const char* id : {"chart.fuel", "chart.unknown", "chart.gathering"})
+        for (auto& part : from.strings(id))
+            w.chart.labels.push_back(std::move(part));
+    auto& info = w.chart.information;
+    info.words = from.strings("chart.info_words");
+    info.names = from.strings("chart.info_names");
+    if (const auto* bytes = from.first("chart.info_planet_pictures"))
+        for (std::size_t t = 0; t < 5 && 2 * t + 1 < bytes->size(); ++t)
+            info.planet_pictures.push_back(
+                (*bytes)[2 * t + 1]); // (each pair's second is the VGA one)
+    info.picture = from.text("chart.info_picture");
+    // Six rectangles of four words.
+    if (const auto* bytes = from.first("chart.info_pieces"))
+        for (std::size_t i = 0; i < 6 && 8 * i + 7 < bytes->size(); ++i) {
+            std::array<int, 4> frame{};
+            for (std::size_t k = 0; k < frame.size(); ++k)
+                frame[k] = static_cast<std::uint16_t>(word_at(*bytes, 8 * i + 2 * k));
+            info.frames.push_back(frame);
+        }
+    w.journey.lines = from.strings("travel.text");
+    w.journey.teleported = from.first_string("travel.teleported");
+    w.refit.done = from.text("refit.text");
+    w.refit.doors_picture = from.text("refit.doors_picture");
+    return w;
+}
+
 class original_content final : public content_source {
 public:
     explicit original_content(const content::game_content& program)
         : cockpit_(read_cockpit(blocks(program))), fight_(read_fight_words(blocks(program))),
-          names_(read_world_names(blocks(program))) {}
+          names_(read_world_names(blocks(program))), screens_(read_screen_words(blocks(program))) {}
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
     const world_names& names() const override { return names_; }
+    const screen_words& screens() const override { return screens_; }
 
 private:
     cockpit_content cockpit_;
     fight_words fight_;
     world_names names_;
+    screen_words screens_;
 };
 
 } // namespace

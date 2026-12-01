@@ -425,32 +425,16 @@ void campaign::load_ship_assets(const content::game_content& content) {
     frame_rate_text_ = fight.frame_rate;
     probe_launched_text_ = fight.probe_launched;
     probe_no_reply_text_ = fight.probe_no_reply;
-    if (const auto* words = blob("menu.cockpit"); words && !words->empty())
-        for (auto& word : split_strings((*words)[0]))
-            if (!word.empty())
-                menu_words_.push_back(std::move(word));
-    if (const auto* words = blob("menu.pages"); words && !words->empty())
-        if (const auto* table = blob("menu.page_table"); table && !table->empty())
-            word_pages_ = screens::word_pages((*words)[0], (*table)[0]);
-    if (const auto* words = blob("dialog.words"); words && !words->empty())
-        dialog_words_ = split_strings((*words)[0]);
-    if (const auto* words = blob("status.words"); words && !words->empty()) {
-        status_words_ = split_strings((*words)[0]);
-    }
-    if (const auto* words = blob("status.congratulation"); words && !words->empty())
-        congratulation_ = split_strings((*words)[0]);
-    for (const auto& [id, out] : {std::pair<const char*, std::vector<int>*>{"status.goals", &status_goals_},
-                                  {"status.divisors", &status_divisors_}})
-        if (const auto* words = blob(id); words && !words->empty())
-            for (std::size_t i = 0; i + 1 < (*words)[0].size(); i += 2)
-                out->push_back(static_cast<std::int16_t>((*words)[0][i] | (*words)[0][i + 1] << 8));
-    if (const auto* words = blob("status.icons_picture"); words && !words->empty()) {
-        const auto parts = split_strings((*words)[0]);
-        if (!parts.empty())
-            status_picture_name_ = parts[0];
-    }
-    if (const auto* words = blob("chart.mine_words"); words && !words->empty())
-        mine_words_ = split_strings((*words)[0]);
+    const auto& screen_words = content_->screens();
+    menu_words_ = screen_words.menus.cockpit;
+    word_pages_ = screen_words.menus.pages;
+    dialog_words_ = screen_words.file_dialog;
+    status_words_ = screen_words.status.words;
+    congratulation_ = screen_words.status.congratulation;
+    status_goals_ = screen_words.status.goals;
+    status_divisors_ = screen_words.status.divisors;
+    status_picture_name_ = screen_words.status.icons_picture;
+    mine_words_ = screen_words.chart.mine_refusals;
     talk_words_ = names.talk_words;
     cicis_words_ = names.cicis_words;
     dignee_titles_ = names.dignee_titles;
@@ -458,19 +442,9 @@ void campaign::load_ship_assets(const content::game_content& content) {
     species_symbols_ = names.symbols;
     if (names.symbols.size() > 2)
         brood_symbol_ = names.symbols[2]; // (the Broodmasters are species 2)
-    for (const char* id : {"chart.info_words", "chart.info_names", "chart.info_picture", "chart.info_pieces",
-                           "chart.info_planet_pictures"})
-        if (const auto* data = blob(id); data && !data->empty())
-            chart_information_data_[id] = (*data)[0];
-    for (const char* id : {"chart.fuel", "chart.unknown", "chart.gathering"})
-        if (const auto* words = blob(id); words && !words->empty())
-            for (auto& part : split_strings((*words)[0]))
-                chart_text_.push_back(std::move(part));
-    if (const auto* words = blob("travel.teleported"); words && !words->empty())
-        if (const auto parts = split_strings((*words)[0]); !parts.empty())
-            teleported_words_ = parts[0];
-    if (const auto* words = blob("travel.text"); words && !words->empty())
-        travel_text_ = split_strings((*words)[0]);
+    chart_text_ = screen_words.chart.labels;
+    teleported_words_ = screen_words.journey.teleported;
+    travel_text_ = screen_words.journey.lines;
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
     for (const std::string name : {"special.athdal", "special.dacian", "special.collector", "reshuffle.items", "reshuffle.prices"})
@@ -548,13 +522,8 @@ void campaign::load_ship_assets(const content::game_content& content) {
     if (cockpit.radar)
         radar_tables_ = *cockpit.radar;
     bracket_picture_name_ = cockpit.bracket_picture;
-    for (auto [id, into] : {std::pair{"refit.text", &refit_text_}, std::pair{"refit.doors_picture", &doors_picture_name_}})
-        if (const auto* text = blob(id); text && !text->empty())
-            for (const auto c : (*text)[0]) {
-                if (c == 0)
-                    break;
-                into->push_back(static_cast<char>(c));
-            }
+    refit_text_ = screen_words.refit.done;
+    doors_picture_name_ = screen_words.refit.doors_picture;
     read_approach_lines();
     combat_messages_[4] = fight.demand.refused;
     combat_messages_[5] = fight.demand.first_half;
