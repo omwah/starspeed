@@ -1,3 +1,4 @@
+#include "games/common/audio/cue_names.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/preferences.h"
@@ -136,7 +137,6 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     a.stars = std::exchange(carried_stars_, nullptr);
     a.player = *ship_assets_;
     a.player.presentation = &presentation_service();
-    a.ship_hum = data().cues.ship_hum, a.craft_hum = data().cues.craft_hum;
     a.enemy = std::move(fleet->models);
     a.enemy_palette = fleet->palette;
     if (const auto* shown = data().traits(species);
@@ -175,7 +175,6 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 a.enemy_palette = a.player.palette;
             a.doors = std::move(doors);
         }
-        a.doors_cue = data().cues.doors, a.doors_open_cue = data().cues.doors_open;
     }
     if (!bracket_)
         bracket_ = load_bracket();
@@ -647,8 +646,7 @@ std::unique_ptr<ui::screen> campaign::page_for_keys(const input::input_state& in
 }
 
 void campaign::set_menu_departure(screens::cockpit_menu_screen& menu) const {
-    menu.set_departure(
-        {data().cues.menu_departure, data().front.menu_star_rush, flight_math_.get()});
+    menu.set_departure({cues::menu_departure, data().front.menu_star_rush, flight_math_.get()});
 }
 
 // Practice combat's second menu: which alien to fight (the first cluster's six species).
@@ -862,7 +860,6 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
 
 std::unique_ptr<screens::credits_screen> campaign::make_credits() {
     constexpr std::size_t credit_pages = 5;
-    constexpr int quiet_engines = 28, stop_sounds = 0;
     screens::cockpit_menu_screen::assets a;
     auto doors = load_bay_doors();
     if (word_pages_.size() < credit_pages || !doors || !menu_assets(a))
@@ -880,9 +877,9 @@ std::unique_ptr<screens::credits_screen> campaign::make_credits() {
             a.palette.colors[i] = cockpit_->pal->colors[i];
     auto credits = std::make_unique<screens::credits_screen>(std::move(a), std::move(pages), rng_);
     credits->open_with({std::move(doors),
-                        {quiet_engines, data().cues.doors},
-                        data().cues.doors_open,
-                        stop_sounds});
+                        {cues::engines_quiet, cues::bay_doors},
+                        cues::bay_doors_open,
+                        cues::stop});
     return credits;
 }
 
@@ -948,7 +945,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.cockpit = cockpit;
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
-    a.bay_cue = data().cues.bay, a.bay_turn_cue = data().cues.bay_turn;
+    a.bay_sounds = true;
     // (A number of its own, if one is asked for: the caller's picture, apart from the game's stream.)
     return std::make_unique<screens::opening_screen>(std::move(a), chance ? core::shared_rng(*chance) : rng_, true);
 }

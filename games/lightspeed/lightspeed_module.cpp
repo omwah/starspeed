@@ -34,7 +34,7 @@ public:
                                              std::string& error) override {
         return make_mt32_driver(view.files(), synth, tick_period, error);
     }
-    std::optional<int> startup_cue(hooks::host_view&) override { return std::nullopt; }
+    std::optional<std::string_view> startup_cue(hooks::host_view&) override { return std::nullopt; }
 };
 
 } // namespace

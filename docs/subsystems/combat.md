@@ -348,8 +348,9 @@ the cockpit's part ends the credits as their first page comes up.
 **Leaving the first menu.** Starting a new game or loading one from the first menu of the first game empties
 the view, and the stars rush past with a sound for about three seconds before the game begins
 (`cockpit_menu_screen::departure`). The later game goes straight to the game; there the tune that began with
-the company logos plays through the opening and the menus and stops as a game is started. The ending's sounds
-are numbered from a first one that differs between the games (`cues.ending` in each game's `game.json`).
+the company logos plays through the opening and the menus and stops as a game is started. The screens ask for
+sounds by name (`games/common/audio/cue_names.h`); each game's `cues.json` says which of its driver's effects a
+name plays, and the numbers differ between the games.
 
 **Keys in the later game's opening** (`front_screens::make_opening`). A key during the logos ends them. One
 during the title's animation ends the whole opening, and the first menu follows. During the briefing Escape goes
@@ -424,7 +425,9 @@ must be let go after the view changes.
 Under the `quick` control layer the turret keeps its aim, in space, while another view is used; under the
 original's it starts straight ahead each time it is looked from (see [flight](flight.md#control-layers)).
 
-Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`); which cue goes with what is the original's own numbering.
+Sound effects the fight asks for are played by the sound driver (`world::events`, kind `sound`). A species gives a
+sound by its effect number, the original's own numbering, which the two games share for the fight's sounds;
+`cues.json` names every number.
 
 ## The other fifteen species
 

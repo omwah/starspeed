@@ -184,7 +184,7 @@ screen_action mod_page_screen::update(screen_context& ctx) {
         return screen_action::none();
     if (!in.pressed("ui.select") || !source_.choose)
         return screen_action::none();
-    ctx.play(assets_.choose_effect);
+    ctx.play(cues::confirm);
     auto answer = source_.choose(selected_);
     switch (answer.then) {
     case page_answer::what::close:

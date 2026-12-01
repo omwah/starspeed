@@ -316,7 +316,8 @@ engine_room::target engine_room::at(int x, int y) const {
     return {};
 }
 
-int engine_room::click(combat::ship_systems& ship, animation& an, sources& from, int x, int y) const {
+cues::name engine_room::click(combat::ship_systems& ship, animation& an, sources& from, int x,
+                              int y) const {
     const auto hit = at(x, y);
     if (hit.what == target::kind::slot) {
         auto& fitted = ship.fitted_at(hit.group, hit.slot);
@@ -328,13 +329,13 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
             fitted = 0;
             ship.stamp_at(hit.group, hit.slot) = 0;
             ship.refresh();
-            return 0x1a;
+            return cues::confirm;
         }
         // A place that is lit up cannot be filled.
         for (std::size_t f = 0; f < an.flash.size(); ++f)
             if (an.flash[f] != 0 && flash_slot(static_cast<int>(f)) == std::pair{hit.group, hit.slot}) {
                 ship.refresh();
-                return 0;
+                return {};
             }
         const int row = an.row[std::min<std::size_t>(column, spare_columns - 2)];
         auto& spare = ship.spares[static_cast<std::size_t>(row) * spare_columns + column];
@@ -342,7 +343,7 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
             if (ship.stamp_at(hit.group, hit.slot) == 1)
                 ship.stamp_at(hit.group, hit.slot) = 0;
             ship.refresh();
-            return 0x1b;
+            return cues::refused;
         }
         --spare;
         ++ship.kind_counts[column];
@@ -351,7 +352,7 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
         if (ship.stamp_at(hit.group, hit.slot) == 1)
             ship.stamp_at(hit.group, hit.slot) = 0;
         ship.refresh();
-        return 0x1a;
+        return cues::confirm;
     }
     if (hit.what == target::kind::spares && hit.column < spare_columns - 1) {
         // The column's next row that has something in it.
@@ -365,7 +366,7 @@ int engine_room::click(combat::ship_systems& ship, animation& an, sources& from,
             }
         }
     }
-    return 0;
+    return {};
 }
 
 engine_room_screen::engine_room_screen(std::shared_ptr<const engine_room> room, combat::ship_systems& ship,
@@ -400,7 +401,9 @@ ui::screen_action engine_room_screen::update(ui::screen_context& ctx) {
         pointer_y_ = std::min(pointer_y_ + step, screen_h - 1);
     room_->turn_spares(*ship_, animation_);
     if (ctx.input.pressed("ui.select"))
-        if (const int sound = room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_))
+        if (const auto sound =
+                room_->click(*ship_, animation_, source_row_, pointer_x_, pointer_y_);
+            !sound.empty())
             ctx.play(sound);
     room_->turn_spares(*ship_, animation_);
     return ui::screen_action::none();

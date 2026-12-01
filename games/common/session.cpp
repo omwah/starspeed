@@ -1,5 +1,6 @@
 #include "games/common/session.h"
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
 #include "games/common/ui/ui.h"
@@ -44,7 +45,7 @@ void session::switch_sound(bool on) {
     sound_on_ = on;
     if (sound_) {
         if (sound_on_)
-            sound_->play(0x1A);
+            sound_->play(cues::confirm);
         else
             sound_->stop();
     }

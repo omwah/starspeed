@@ -725,12 +725,12 @@ screen_action conversation_screen::update(screen_context& ctx) {
     if (!tune_started_) {
         tune_started_ = true;
         if (tune_ != 0)
-            ctx.play(tune_);
+            ctx.play_number(tune_);
     }
     auto leave = [&] {
         end_talk();
         if (tune_after_ != 0)
-            ctx.play(tune_after_);
+            ctx.play_number(tune_after_);
         return screen_action::pop();
     };
     if (runner_.finished())
@@ -800,7 +800,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
         }
         if (click_) {
             click_ = false;
-            ctx.play(26);
+            ctx.play(cues::confirm);
         }
     }
     if (chosen >= 0) {
@@ -814,7 +814,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
             if (pending_) { // (the talk ends in a page of its own, the ending say)
                 end_talk();
                 if (tune_after_ != 0)
-                    ctx.play(tune_after_);
+                    ctx.play_number(tune_after_);
                 return screen_action::replace(std::move(pending_));
             }
             return leave();
@@ -967,7 +967,7 @@ void ship_view_screen::frame() {
 screen_action ship_view_screen::update(screen_context& ctx) {
     const auto leave = [&] {
         if (parade_.closing_sound)
-            ctx.play(1);
+            ctx.play(cues::silence);
         palette_.restore(ctx.renderer);
         return screen_action::pop();
     };
@@ -976,7 +976,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         count_ = ctx.input.down("flight.stick_roll") || !parade_.only.empty()
                      ? parade_.species_list.size()
                      : std::min<std::size_t>(usual_places, parade_.species_list.size());
-        ctx.play(2);
+        ctx.play(cues::title);
         if (!muster())
             return leave();
         frame();
@@ -988,7 +988,7 @@ screen_action ship_view_screen::update(screen_context& ctx) {
         fleet_.blink->step();
     const bool back = ctx.input.pressed("ui.back");
     if (back || ctx.input.any_pressed()) {
-        ctx.play(0x1a);
+        ctx.play(cues::confirm);
         if (back)
             return leave();
         if (++shot_ >= parade_.species_list[species_].size()) {

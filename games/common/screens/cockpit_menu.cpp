@@ -86,7 +86,7 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
             return screen_action::none();
         const auto taken = std::exchange(capture_, nullptr);
         if (!in.code_pressed("key:escape")) {
-            ctx.play(assets_.choose_effect);
+            ctx.play(cues::confirm);
             taken(*in.codes_pressed().begin());
         }
         return screen_action::none();
@@ -111,11 +111,11 @@ screen_action cockpit_menu_screen::update(screen_context& ctx) {
     if (clicked && under == 0)
         return screen_action::none(); // (a click beside the lines chooses nothing)
     if (adjust_ && (in.pressed("ui.left") || in.pressed("ui.right"))) {
-        ctx.play(assets_.choose_effect);
+        ctx.play(cues::confirm);
         adjust_(selected_, in.pressed("ui.left") ? -1 : 1);
     }
     if (in.pressed("ui.select") && items_[selected_].enabled) {
-        ctx.play(assets_.choose_effect);
+        ctx.play(cues::confirm);
         if (const auto own = count - added_.size(); selected_ >= own)
             return added_[selected_ - own]();
         if (on_choose_)

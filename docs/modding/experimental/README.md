@@ -156,9 +156,9 @@ the story events the cluster runs on each leg of a journey, by name, replacing t
 
 **`game.json`**, beside its `rules`:
 
-`cues` (the sounds some screens ask for, by number from 0 to 255:
-`ending`, `opening_next`, `menu_departure`, `ship_hum`, `craft_hum`, `bay`, `bay_turn`, `doors`, `doors_open`) and
-`front` (`own_door_colours`, `silent_viewer_end`, `menu_star_rush`) are read too; neither is settled. A game's
+`front` (`own_door_colours`, `silent_viewer_end`, `menu_star_rush`) is read too; it is not settled. (The
+`cues` object that gave sounds by number is gone: each game's `cues.json` now names its sounds, which a mod
+cannot replace yet. `sound.json` and `mt32.json` still change how an effect is played.) A game's
 own `game.json` also has `program`, which says what is read from its files and how its conversations and saved games
 keep the world; a mod cannot change that.
 

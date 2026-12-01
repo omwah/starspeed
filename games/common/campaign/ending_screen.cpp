@@ -1,5 +1,6 @@
 #include "games/common/campaign/ending_screen.h"
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/ui/ui.h"
 
@@ -17,12 +18,8 @@ constexpr int pitch_drift = -65;     // the stars' slide, in 64ths of a pixel a 
 constexpr int drift_steps = 0x34;    // ... for this many steps of the scene
 constexpr int planet_x = 0x28, planet_start = 0x7D, planet_stop = 1, planet_gone = -200;
 constexpr int fade_steps = 64;       // the page's colour, and each colour fade
-// Sound effects, numbered from the scene's first: four more at steps of it, one for each outcome, the
-// page's, and the first effect of all, which stops the music.
-constexpr int page_after = hooks::cue_table::ending_page_after,
-              outcome_after = hooks::cue_table::ending_outcome_after, sound_stop = 1;
-constexpr std::array<int, hooks::cue_table::ending_scene_cues> scene_sound_steps{0x142, 0x17C,
-                                                                                 0x1B6, 0x1F0};
+// The steps of the scene at which its tune goes on to its next part.
+constexpr std::array<int, cues::ending_scene.size()> scene_sound_steps{0x142, 0x17C, 0x1B6, 0x1F0};
 // Times, in the simulation's ticks: the scene steps once in two ticks of the PC's clock (18.2 Hz),
 // the planet moves once in a tick and a half of it, and it is held for about ten and a half
 // seconds. (Measured against the original's recording.)
@@ -254,7 +251,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
     const bool key = ctx.input.any_pressed();
     if (!started_) {
         started_ = true;
-        ctx.play(assets_.first_cue);
+        ctx.play(cues::ending_start);
     }
     switch (phase_) {
     case phase::scene: {
@@ -264,7 +261,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             if (level_ == (in ? 63 : 0)) {
                 narrating_ = narration_fade::none;
                 if (!in) {
-                    ctx.play(assets_.first_cue + page_after);
+                    ctx.play(cues::ending_page);
                     begin_page();
                 }
             }
@@ -280,7 +277,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             next_step_ += 2;
             for (std::size_t i = 0; i < scene_sound_steps.size(); ++i)
                 if (scene_steps_ == scene_sound_steps[i])
-                    ctx.play(assets_.first_cue + 1 + static_cast<int>(i));
+                    ctx.play(cues::ending_scene[i]);
             if (scene_steps_ == drift_steps)
                 drifting_ = false;
             if (drifting_)
@@ -303,7 +300,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             if (!narration_.empty() && level_ > 0) {
                 narrating_ = narration_fade::out;
             } else {
-                ctx.play(assets_.first_cue + page_after);
+                ctx.play(cues::ending_page);
                 begin_page();
             }
         }
@@ -345,7 +342,8 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
             if (!out) {
                 if (planet_y_ - 1 <= planet_stop) {
                     // The outcome's tune plays first, and the colours wait for its end (at most a minute).
-                    ctx.play(assets_.first_cue + outcome_after + std::clamp(assets_.variant, 0, 2));
+                    ctx.play(cues::ending_outcome[static_cast<std::size_t>(
+                        std::clamp(assets_.variant, 0, 2))]);
                     phase_ = phase::tune;
                     ticks_ = 0;
                 } else {
@@ -420,7 +418,7 @@ ui::screen_action ending_screen::update(ui::screen_context& ctx) {
         break;
     }
     if (phase_ == phase::done) {
-        ctx.play(sound_stop);
+        ctx.play(cues::silence);
         return assets_.title ? ui::screen_action::restart(assets_.title()) : ui::screen_action::pop();
     }
     return ui::screen_action::none();

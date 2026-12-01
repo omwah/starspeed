@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/cue_map.h"
 #include "games/common/campaign/attacks.h"
 #include "games/common/campaign/encounters.h"
 #include "games/common/combat/fight_options.h"
@@ -30,24 +31,6 @@ struct rule_options {
         false; ///< what a cluster asks of each resource is the program's table
     bool signed_ending_colours =
         false; ///< the ending's gradients round a falling step toward nothing
-};
-
-/// The sounds the screens ask for by number, where a game's data can differ. Not settled.
-struct cue_table {
-    /// The tune of the opening.
-    static constexpr int opening_tune = 2;
-    /// Counted from `ending`: the cues of the ending's scene at four of its steps, one of three for
-    /// the outcomes, and the page's.
-    static constexpr int ending_scene_cues = 4, ending_outcome_after = 5, ending_page_after = 8;
-    int ending = 0x2F;      ///< the ending's first sound
-    int opening_next = 0;   ///< what moves the opening's tune on (0: nothing does)
-    int menu_departure = 5; ///< heard as a game is started from the first menu
-    int ship_hum = 0x39;    ///< the engines heard from the ship
-    int craft_hum = 0x38;   ///< and from a craft
-    int bay = 0x3A;         ///< the arrival at the home base
-    int bay_turn = 0x3B;    ///< its other turn
-    int doors = 0x3C;       ///< the bay's doors begin to open
-    int doors_open = 0x3D;  ///< and are open
 };
 
 /// How a game's screens differ in what they show. Not settled.
@@ -100,7 +83,7 @@ struct game_data {
     rule_options rules;                                ///< the rules turned on or off
     talk_data talk;
     fixed_fights fights;
-    cue_table cues;
+    audio::cue_map cues; ///< what each of the game's sounds is (`cues.json`)
     front_options front;
     program_data program;
 

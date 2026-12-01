@@ -1,6 +1,7 @@
 #pragma once
 
 #include "content/content.h"
+#include "games/common/audio/cue_names.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/ui/screen.h"
 #include "render/renderer.h"
@@ -81,7 +82,7 @@ public:
     using sources = std::array<std::array<int, 13>, 5>;
     /// A click at a point: a place is filled from the spares (or emptied into them), or a column of spares is turned
     /// to its next row. Returns the sound to make (0: none).
-    int click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
+    cues::name click(combat::ship_systems& ship, animation& a, sources& from, int x, int y) const;
     /// Which fitting is the one that is lit up (the original's eight lit places), as group and slot.
     static std::pair<int, int> flash_slot(int flash);
 

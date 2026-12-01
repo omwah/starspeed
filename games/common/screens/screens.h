@@ -4,6 +4,7 @@
 #include "formats/original/bin.h"
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
+#include "games/common/audio/cue_names.h"
 #include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_systems.h"
@@ -31,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace starspeed::games {
@@ -618,8 +620,6 @@ public:
         /// A line put up as the cockpit appears (the name of a system just reached).
         std::string greeting;
         std::shared_ptr<const content::image> doors;
-        /// The sounds as the doors appear and once they are open.
-        int doors_cue = 0, doors_open_cue = 0;
         /// The star chart over the fight (Navigate): the chart, and a number it sets to 1 when the
         /// spindrive is asked for from it (2 for the emergency one).
         struct navigation {
@@ -627,7 +627,6 @@ public:
             std::shared_ptr<int> departure;
         };
         std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
-        int ship_hum = 0x39, craft_hum = 0x38; ///< the engines' note, from the ship and from a craft
     };
     explicit combat_screen(assets a, core::shared_rng chance = {});
     int target() const { return target_; }
@@ -834,7 +833,12 @@ private:
     /// How many shots each of the turret's four barrels has in it (0..3: one comes back every
     /// eighth beat of the game's clock).
     std::array<int, 4> turret_heat_{};
-    std::vector<int> cues_; ///< sound effects the last frame asked for, played at the end of the tick
+    /// A sound by name, or by a species' number.
+    using sound_wanted = std::variant<cues::name, int>;
+    /// Plays what is waiting in `cues_`, and empties it.
+    void play_waiting(screen_context& ctx);
+    std::vector<sound_wanted>
+        cues_; ///< sounds the last frame asked for, played at the end of the tick
     std::vector<drive_hit> drive_hits_;
     std::size_t drive_hit_ = 0;
     int drive_hit_left_ = 0; ///< ticks the hit on show has left

@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace starspeed::games::hooks {
 
@@ -26,7 +27,7 @@ public:
                                                      std::chrono::nanoseconds tick_period,
                                                      std::string& error) = 0;
     /// The sound played as soon as there is a device, if any (a tune under the opening).
-    virtual std::optional<int> startup_cue(host_view& host) = 0;
+    virtual std::optional<std::string_view> startup_cue(host_view& host) = 0;
 };
 
 } // namespace starspeed::games::hooks

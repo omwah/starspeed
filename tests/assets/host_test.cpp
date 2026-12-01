@@ -118,7 +118,8 @@ void holds_the_game(const char* marker, bool hyperspeed) {
               (std::vector<std::string>{"starspeed.common", game_module}));
     games::hooks::sound_setup& sound =
         *ext::service_ref<games::hooks::sound_setup>((*host)->services());
-    EXPECT_EQ(sound.startup_cue(**host), hyperspeed ? std::optional<int>(2) : std::nullopt);
+    EXPECT_EQ(sound.startup_cue(**host),
+              hyperspeed ? std::optional<std::string_view>("music.title") : std::nullopt);
     audio::opl_synth opl;
     std::string unheard;
     EXPECT_TRUE(sound.adlib(**host, opl, std::chrono::microseconds(14286), unheard)) << unheard;

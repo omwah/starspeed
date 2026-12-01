@@ -75,6 +75,7 @@ data mod can replace the sound description, the conversation graphs and the ship
 | `games/<game>/manifest.toml` | where the tables and strings are in the game's program files (see [importing](importing.md)) |
 | `games/<game>/sound.json` | where the AdLib driver's tables are, and what each numbered effect starts |
 | `games/<game>/mt32.json` | the same for the MT-32 driver |
+| `games/<game>/cues.json` | the names the program asks for sounds by, and the effect each plays (`audio::cue_map`) |
 | `games/<game>/dialog/*.json` | the conversation graphs: which node of a dialogue file is shown when; no text |
 | `games/common/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |
 | `games/common/world/world_fields.json` | names for the world's variables |

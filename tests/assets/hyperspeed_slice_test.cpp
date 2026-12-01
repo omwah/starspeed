@@ -1048,7 +1048,8 @@ TEST(hyperspeed_slice,
         void tick() override {}
     } sound;
     games::session session((*game)->font(), games::ui::default_bindings(), engine.cockpit_font());
-    session.set_sound(&sound);
+    audio::cue_player player(engine.data().cues, sound);
+    session.set_sound(&player);
     session.screens().push((*game)->make_options_menu());
     auto made = engine.make_practice_clusters();
     ASSERT_NE(made, nullptr);

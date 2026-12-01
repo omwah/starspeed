@@ -12,6 +12,7 @@
 // the picture now and then, the sounds asked for with their ticks, where the random stream ended,
 // and the game as saved at the end. STARSPEED_WALK_LOG prints the kinds of screen reached and the
 // saves passed over.
+#include "audio/cue_map.h"
 #include "audio/sound_driver.h"
 #include "ext/mod_manifest.h"
 #include "game_data.h"
@@ -251,6 +252,7 @@ struct started {
     std::unique_ptr<starspeed::test::hyperspeed_pack> second;
     std::unique_ptr<games::common::campaign> first;
     std::unique_ptr<play_log> sounds = std::make_unique<play_log>();
+    std::unique_ptr<audio::cue_player> player; ///< what plays the game's cues into `sounds`
     std::unique_ptr<games::session> session;
     games::common::campaign* engine = nullptr;
 };
@@ -282,7 +284,8 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine->set_preferences(kept);
         out.session = session_of(*out.engine, out.second->font(), drawing);
         out.session->set_preferences(kept);
-        out.session->set_sound(out.sounds.get());
+        out.player = std::make_unique<audio::cue_player>(out.engine->data().cues, *out.sounds);
+        out.session->set_sound(out.player.get());
         out.session->screens().push(out.second->make_title_screen());
         if (auto menu = out.second->make_options_menu())
             out.session->screens().push(std::move(menu));
@@ -295,7 +298,8 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         out.engine->set_preferences(kept);
         out.session = session_of(*out.engine, out.first->font(), drawing);
         out.session->set_preferences(kept);
-        out.session->set_sound(out.sounds.get());
+        out.player = std::make_unique<audio::cue_player>(out.engine->data().cues, *out.sounds);
+        out.session->set_sound(out.player.get());
         out.session->screens().push(out.first->make_title_screen());
     }
 }

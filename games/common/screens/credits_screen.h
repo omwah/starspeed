@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/screens/cockpit_menu.h"
 
 #include <cstdint>
@@ -23,9 +24,9 @@ public:
     /// The doors that open before the first page, and the sounds of it all.
     struct lead_in {
         std::shared_ptr<const content::image> doors;
-        std::vector<int> start; ///< as the doors appear
-        int page = 0;           ///< as each page comes up
-        int end = 0;            ///< as the credits are left
+        std::vector<cues::name> start; ///< as the doors appear
+        cues::name page = cues::stop;  ///< as each page comes up
+        cues::name end = cues::stop;   ///< as the credits are left
     };
     credits_screen(cockpit_menu_screen::assets a, std::vector<page> pages, core::shared_rng chance = {});
     /// Puts the doors before the pages.

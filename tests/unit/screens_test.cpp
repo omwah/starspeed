@@ -1,5 +1,6 @@
 // The game screens on synthetic data (no game files): a small cluster, a few strings and a
 // conversation, driven through a session exactly as the launcher drives the real game.
+#include "audio/cue_map.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/animation_screen.h"
 #include "games/common/screens/chart_screen.h"
@@ -837,7 +838,11 @@ struct counting_driver final : audio::sound_driver {
 TEST(session, alt_v_switches_the_sound_off_and_on) {
     fixture f;
     counting_driver d;
-    f.s.set_sound(&d);
+    const auto cues = audio::cue_map::parse(
+        R"({"cues": {"effect.ui.confirm": {"sources": [{"driver": "any", "effect": 26}]}}})");
+    ASSERT_TRUE(cues) << cues.error().message;
+    audio::cue_player player(*cues, d);
+    f.s.set_sound(&player);
     f.s.screens().push(f.chart());
     ASSERT_TRUE(f.s.sound_on());
     f.s.feed({input::input_event::kind::button, "key:left_alt", true, 0, 0});

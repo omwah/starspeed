@@ -52,7 +52,7 @@ public:
     }
 
     /// Where the screens start sounds (not owned; null for silence).
-    void set_sound(audio::sound_driver* sound) { sound_ = sound; }
+    void set_sound(audio::cue_player* sound) { sound_ = sound; }
 
     /// Whether sounds play (Alt-V switches them, as in the original, wherever keys are read).
     bool sound_on() const { return sound_on_; }
@@ -92,7 +92,7 @@ private:
     core::layout_space layout_; ///< of what is on display, as last fitted
     int per_unit_ = 1;          ///< pixels of the picture to a unit of it
     ui::screen_stack stack_;
-    audio::sound_driver* sound_ = nullptr;
+    audio::cue_player* sound_ = nullptr;
     bool sound_on_ = true;
     std::shared_ptr<preferences> preferences_;
     std::function<std::unique_ptr<ui::screen>(bool holds_mouse)> quit_prompt_;

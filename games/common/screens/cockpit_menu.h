@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/flight/starfield.h"
 #include "games/common/screens/cockpit_panel.h"
 #include "games/common/screens/screens.h"
@@ -29,7 +30,6 @@ public:
         content::font font;
         flight::starfield::tables star_tables;
         instrument_readings instruments; ///< what the panels show
-        int choose_effect = 0x1A;       ///< the sound a choice makes
     };
     using chosen = std::function<screen_action(std::size_t index)>;
     cockpit_menu_screen(std::string name, assets a, std::string title, std::vector<item> items, chosen on_choose,
@@ -59,7 +59,7 @@ public:
     /// How the menu is left for a game: the sound heard, and whether the stars first rush past the
     /// empty view (they are fast for a while, then slow to a stop).
     struct departure {
-        int cue = 0;
+        cues::name cue = cues::stop;
         bool star_rush = false;
         const flight::flight_math* math = nullptr;
     };

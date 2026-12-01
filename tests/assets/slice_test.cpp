@@ -1446,7 +1446,8 @@ TEST(lightspeed_slice, the_main_gun_fires_once_in_its_delay_of_the_originals_clo
         void tick() override {}
     } sound;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&sound);
+    audio::cue_player player(game.value()->data().cues, sound);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_combat(2, 2));
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
     ASSERT_NE(fight, nullptr);
@@ -1484,7 +1485,8 @@ TEST(lightspeed_slice, a_fight_starts_its_sounds_in_the_sound_driver) {
         void tick() override {}
     } sound;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&sound);
+    audio::cue_player player(game.value()->data().cues, sound);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_combat(2, 2));
     session.tick();
     for (int i = 0; i < 12; ++i)
@@ -1513,7 +1515,8 @@ TEST(lightspeed_slice, the_opening_movie_plays_to_its_clock_the_credits_follow_a
         void tick() override {}
     } sound;
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&sound);
+    audio::cue_player player(game.value()->data().cues, sound);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_title_screen());
     auto opening = game.value()->make_opening();
     ASSERT_NE(opening, nullptr);
@@ -2703,8 +2706,9 @@ TEST(lightspeed_slice, the_load_dialog_lists_saved_games_takes_a_name_and_says_w
         void stop() override {}
         void tick() override {}
     } heard;
+    audio::cue_player player(game.value()->data().cues, heard);
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&heard);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_title_screen());
     session.tap("key:return"); // a new game, which is saved under a name from the cockpit
     into_chart(session, *game.value());
@@ -2939,8 +2943,9 @@ TEST(lightspeed_slice, a_fire_key_held_while_a_page_over_the_cockpit_closes_does
         void stop() override {}
         void tick() override {}
     } heard;
+    audio::cue_player player(game.value()->data().cues, heard);
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&heard);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_title_screen());
     session.screens().push(game.value()->make_combat(2, 2));
     for (int i = 0; i < 40; ++i)
@@ -3108,8 +3113,9 @@ TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_
         void stop() override {}
         void tick() override {}
     } heard;
+    audio::cue_player player(game.value()->data().cues, heard);
     games::session session(game.value()->font(), games::ui::default_bindings());
-    session.set_sound(&heard);
+    session.set_sound(&player);
     session.screens().push(game.value()->make_title_screen());
     session.screens().push(game.value()->make_combat(2, 2));
     auto* fight = dynamic_cast<games::screens::combat_screen*>(session.screens().top());
@@ -3124,7 +3130,7 @@ TEST(lightspeed_slice, escape_pauses_a_cockpit_with_the_mouse_free_and_resuming_
     session.feed({input::input_event::kind::button, "key:left_shift", false, 0, 0});
 
     games::session free(game.value()->font(), games::ui::default_bindings());
-    free.set_sound(&heard);
+    free.set_sound(&player);
     free.screens().push(game.value()->make_title_screen());
     free.screens().push(game.value()->make_combat(2, 2));
     auto* flown = dynamic_cast<games::screens::combat_screen*>(free.screens().top());

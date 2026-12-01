@@ -1,5 +1,7 @@
 #include "games/common/screens/trade_page.h"
 
+#include "games/common/audio/cue_names.h"
+
 #include <algorithm>
 #include <ranges>
 
@@ -698,11 +700,11 @@ ui::screen_action original_trade_screen::update(ui::screen_context& ctx) {
         const auto put = [&](const std::vector<int>& list, int offset_now, int row, bool asking) {
             const auto at = static_cast<std::size_t>(offset_now + row);
             if (!trade_page::row_filled(static_cast<int>(list.size()), offset_now, row)) {
-                ctx.play(0x1b);
+                ctx.play(cues::refused);
                 return;
             }
             const auto result = asking ? session_.request(list[at]) : session_.offer(list[at]);
-            ctx.play(result == trade::status::ok ? 0x1a : 0x1b);
+            ctx.play(result == trade::status::ok ? cues::confirm : cues::refused);
         };
         if (!keyed_ && hover_left_ >= 0)
             put(left, left_offset_, hover_left_, false);

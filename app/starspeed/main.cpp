@@ -421,10 +421,15 @@ int main(int argc, char** argv) {
             preferences->set_mt32_missing("MT-32 failed");
     };
     choose_device(prefs);
-    session.set_sound(&sound);
+    audio::cue_player player((*host)->data().cues, sound);
+    player.on_unknown([](std::string_view name) {
+        std::fprintf(stderr, "sound: the game has none called %.*s\n",
+                     static_cast<int>(name.size()), name.data());
+    });
+    session.set_sound(&player);
     // (A game's own start-up tune is playing from the first moment.)
     if (const auto cue = game_sound->startup_cue(**host); cue && prefs.audio.sound)
-        sound.play(*cue);
+        player.play(*cue);
 
     pc.title = "starspeed";
     pc.scale = prefs.video.scale;

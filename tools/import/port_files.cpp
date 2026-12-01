@@ -1,5 +1,6 @@
 #include "import/port_files.h"
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/audio/embedded_sound.h"
 #include "games/common/audio/sound_data.h"
 #include "games/common/campaign/game_data_files.h"
@@ -21,16 +22,19 @@ import::export_options port_files(const vfs::vfs& game, const import::known_buil
     if (sound && !sound->scripts.effects.empty()) {
         out.adlib = {sound->layout, sound->scripts};
         // The cues the engine's screens send to move a tune on.
-        using table = games::hooks::cue_table;
-        const table& cues = data->cues;
-        if (cues.opening_next)
-            out.later_cues.push_back({table::opening_tune, {cues.opening_next}});
-        import::tune_cues ending{cues.ending, {}};
-        for (int i = 1; i <= table::ending_scene_cues; ++i)
-            ending.cues.push_back(cues.ending + i);
-        ending.cues.push_back(cues.ending + table::ending_page_after);
-        for (int outcome = 0; outcome < 3; ++outcome)
-            ending.cues.push_back(cues.ending + table::ending_outcome_after + outcome);
+        namespace cues = games::cues;
+        const auto effect = [&](cues::name name) {
+            const auto* const cue = data->cues.find(name);
+            return cue ? cue->effect : 0;
+        };
+        if (data->cues.find(cues::opening_next))
+            out.later_cues.push_back({effect(cues::title), {effect(cues::opening_next)}});
+        import::tune_cues ending{effect(cues::ending_start), {}};
+        for (const auto name : cues::ending_scene)
+            ending.cues.push_back(effect(name));
+        ending.cues.push_back(effect(cues::ending_page));
+        for (const auto name : cues::ending_outcome)
+            ending.cues.push_back(effect(name));
         out.later_cues.push_back(std::move(ending));
         out.files.push_back({"sound.json", std::string(games::sound_data::embedded(key))});
     }

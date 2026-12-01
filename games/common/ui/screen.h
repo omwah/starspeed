@@ -1,6 +1,6 @@
 #pragma once
 
-#include "audio/sound_driver.h"
+#include "audio/cue_map.h"
 #include "core/layout.h"
 #include "games/common/ui/ui.h"
 #include "input/input.h"
@@ -26,14 +26,19 @@ struct screen_context {
     const content::font& font;
     const theme& colors;
     int line_height = 9;
-    audio::sound_driver* sound = nullptr; ///< where a screen starts sounds (null: none)
+    audio::cue_player* sound = nullptr;          ///< where a screen starts sounds (null: none)
     const content::font* cockpit_font = nullptr; ///< the small lettering of the cockpit's messages (null: `font`)
     core::layout_space layout{};                 ///< the space of what is on display
 
-    /// Starts sound effect `n` of the original, if there is a driver.
-    void play(int n) const {
+    /// Starts the sound of this name (`games/common/audio/cue_names.h`), if there is a player.
+    void play(std::string_view name) const {
         if (sound)
-            sound->play(n);
+            sound->play(name);
+    }
+    /// Starts the sound a number of the game's data or of a species means.
+    void play_number(int effect) const {
+        if (sound)
+            sound->play_number(effect);
     }
 };
 

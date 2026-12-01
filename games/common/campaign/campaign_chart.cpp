@@ -114,7 +114,6 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.page = std::move(page);
     a.title = [this] { return title_page(); };
     a.variant = variant;
-    a.first_cue = data().cues.ending;
     a.signed_colour_steps = data().rules.signed_ending_colours;
     a.groups = ending_groups_;
     a.math = flight_math_;

@@ -404,17 +404,10 @@ TEST(game_data, the_shipped_rules_are_on_in_the_second_game_alone) {
     }
 }
 
-TEST(game_data, each_game_says_which_sounds_its_screens_ask_for) {
+TEST(game_data, each_game_says_how_its_screens_and_files_differ) {
     const auto first = common::shipped_game_data("starspeed.lightspeed");
     auto second = common::shipped_game_data("starspeed.hyperspeed");
     ASSERT_TRUE(first && second);
-    const auto cues = [](const hooks::cue_table& c) {
-        return std::vector<int>{c.ending,   c.opening_next, c.menu_departure,
-                                c.ship_hum, c.craft_hum,    c.bay,
-                                c.bay_turn, c.doors,        c.doors_open};
-    };
-    EXPECT_EQ(cues(first->cues), (std::vector<int>{47, 0, 5, 57, 56, 58, 59, 60, 61}));
-    EXPECT_EQ(cues(second->cues), (std::vector<int>{59, 74, 1, 69, 68, 70, 71, 72, 73}));
     EXPECT_FALSE(first->front.own_door_colours || first->front.silent_viewer_end);
     EXPECT_TRUE(first->front.menu_star_rush);
     EXPECT_TRUE(second->front.own_door_colours && second->front.silent_viewer_end);
@@ -439,16 +432,29 @@ TEST(game_data, each_game_says_which_sounds_its_screens_ask_for) {
                                       R"({"rules": {"fight_counts_in_rows": false}})"));
     EXPECT_TRUE(second->program.fight_counts_in_rows);
     // A file changes the ones it names, and nothing when it names one there is not.
-    ASSERT_TRUE(common::add_mod_data(*second, "game.json",
-                                     R"({"cues": {"bay": 3}, "front": {"menu_star_rush": true}})"));
-    EXPECT_EQ(second->cues.bay, 3);
-    EXPECT_EQ(second->cues.doors, 72);
+    ASSERT_TRUE(
+        common::add_mod_data(*second, "game.json", R"({"front": {"menu_star_rush": true}})"));
     EXPECT_TRUE(second->front.menu_star_rush);
-    for (const char* bad :
-         {R"({"cues": {"bell": 1}})", R"({"cues": {"bay": 256}})", R"({"cues": []})",
-          R"({"front": {"menu_star_rush": 1}})", R"({"front": {"stars": true}})"})
+    for (const char* bad : {R"({"cues": {"bay": 1}})", R"({"front": {"menu_star_rush": 1}})",
+                            R"({"front": {"stars": true}})"})
         EXPECT_FALSE(common::add_mod_data(*second, "game.json", bad)) << bad;
-    EXPECT_EQ(second->cues.bay, 3);
+}
+
+TEST(game_data, a_mod_cannot_say_what_a_games_sounds_are_yet) {
+    auto data = common::shipped_game_data("starspeed.hyperspeed").value();
+    const auto before = data.cues.names();
+    const std::string one =
+        R"({"cues": {"effect.ui.confirm": {"sources": [{"driver": "any", "effect": 1}]}}})";
+    const auto refused = common::add_mod_data(data, "cues.json", one);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("cannot replace"), std::string::npos)
+        << refused.error().message;
+    EXPECT_EQ(data.cues.names(), before);
+    // (A game's own file is the whole list.)
+    ASSERT_TRUE(common::add_game_data(data, "cues.json", one));
+    EXPECT_EQ(data.cues.names(), std::vector<std::string>{"effect.ui.confirm"});
+    EXPECT_FALSE(common::add_game_data(data, "cues.json", "{}"));
+    EXPECT_EQ(data.cues.names().size(), 1u);
 }
 
 TEST(game_data, a_later_game_file_changes_only_the_rules_it_names) {

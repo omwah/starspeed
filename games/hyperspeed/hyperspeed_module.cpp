@@ -1,5 +1,6 @@
 #include "games/hyperspeed/hyperspeed_module.h"
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/game_data_files.h"
@@ -20,9 +21,6 @@ namespace starspeed::games::hyperspeed {
 
 namespace {
 
-/// The tune under the opening, playing from the first moment (under the logos).
-constexpr int opening_tune = 2;
-
 class original_sound final : public hooks::sound_setup {
 public:
     std::unique_ptr<audio::adlib_driver> adlib(hooks::host_view& view, audio::opl_synth& synth,
@@ -38,7 +36,7 @@ public:
                                              std::string& error) override {
         return make_mt32_driver(view.files(), synth, tick_period, error);
     }
-    std::optional<int> startup_cue(hooks::host_view&) override { return opening_tune; }
+    std::optional<std::string_view> startup_cue(hooks::host_view&) override { return cues::title; }
 };
 
 } // namespace

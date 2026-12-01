@@ -72,7 +72,7 @@ screen_action credits_screen::update(screen_context& ctx) {
     view_->update(ctx);
     if (doors_up_) {
         if (clock_ == 0)
-            for (const int cue : lead_.start)
+            for (const auto cue : lead_.start)
                 ctx.play(cue);
         const int tick = static_cast<int>(++clock_ * 182065LL / 700000);
         if (tick < door_ticks) {

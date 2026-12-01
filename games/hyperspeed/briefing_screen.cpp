@@ -1,5 +1,6 @@
 #include "games/hyperspeed/briefing_screen.h"
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/screens/dissolve_into.h"
 #include "games/common/ui/ui.h"
 
@@ -296,8 +297,7 @@ ui::screen_action briefing_screen::update(ui::screen_context& ctx) {
         if (leaving_ == 0 && !assets_.end_colours.colors.empty())
             now_ = assets_.end_colours;
         if (leaving_ == 0)
-            if (assets_.end_cue)
-                ctx.play(assets_.end_cue); // (the music goes on to its next part at its next beat)
+            ctx.play(cues::opening_next); // (the music goes on to its next part at its next beat)
         if (++leaving_ >= change_ticks) {
             if (!assets_.walk || !assets_.walk->background) {
                 phase_ = phase::done;

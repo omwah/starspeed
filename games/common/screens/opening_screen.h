@@ -4,6 +4,7 @@
 #include "core/rng.h"
 #include "formats/original/model.h"
 #include "formats/original/pan.h"
+#include "games/common/audio/cue_names.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/palette_cycle.h"
 #include "games/common/flight/starfield.h"
@@ -49,8 +50,8 @@ public:
         std::shared_ptr<const formats::pan_file> doors_animation;
         /// The credits that follow, in the same view with the doors gone (out2.pan); null: none.
         std::shared_ptr<const formats::pan_file> credits_animation;
-        /// Heard on arriving at the home base: the bay's sound and its other turn (0: none, as in the opening).
-        int bay_cue = 0, bay_turn_cue = 0;
+        /// Whether the bay is heard (on arriving at the home base; not in the opening).
+        bool bay_sounds = false;
         std::array<int, 6> glow_shades{163, 163, 164, 165, 165, 164};
         flight::palette_blink::tables blink_tables;
     };
@@ -96,7 +97,7 @@ private:
     bool arrival_ = false; ///< the ship's arrival at the home base: the movie's last stretch and the bay
     bool tune_started_ = false;
     std::shared_ptr<outcome> result_ = std::make_shared<outcome>();
-    std::vector<int> cues_; ///< sounds asked for by the bay's steps, played with the update
+    std::vector<cues::name> cues_; ///< sounds asked for by the bay's steps, played with the update
     int bay_steps_ = 0;
     /// After the space scene: the bay's first picture dissolves in over the last frame (a scatter of
     /// pixels, as the screens of the intro do), and then its animation plays, one step per tick of

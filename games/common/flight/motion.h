@@ -1,5 +1,6 @@
 #pragma once
 
+#include "games/common/audio/cue_names.h"
 #include "games/common/flight/flight_math.h"
 
 #include <cstdint>
@@ -52,21 +53,23 @@ enum class engine_event { none, started, stopped };
 /// little) per call and never past the target.
 engine_event accelerate(space_object& ship, std::int16_t target, std::int16_t ticks);
 
-/// The sound effect of the engines starting up (heard from the ship or its turret, or from a craft) or
-/// falling quiet as the speed goes from `before` to `after`; 0 if neither.
-inline int engine_cue(int before, int after, int viewpoint) {
+/// The sound of the engines starting up (heard from the ship or its turret, or from a craft) or
+/// stopping as the speed of what is viewed goes from `before` to `after`; empty for none.
+inline cues::name engine_cue(int before, int after, int viewpoint) {
     if (before == 0 && after > 0)
-        return viewpoint < 2 ? 7 : 0xe;
-    return before != 0 && after == 0 ? 0x1c : 0;
+        return viewpoint < 2 ? cues::ship_engines_start : cues::craft_engines_start;
+    return before != 0 && after == 0 ? cues::engines_quiet : cues::name{};
 }
 
-/// What a change of view sounds like: silence (0x1c), then the engines' note if what is now viewed moves
-/// (0: none).
+/// What a change of view sounds like: silence, then the engines' note if what is now viewed moves
+/// (empty: none).
 struct view_cues {
-    int quiet = 0x1c, hum = 0;
+    cues::name quiet = cues::engines_quiet, hum{};
 };
-inline view_cues cues_of_view(int speed, int viewpoint, int ship_hum, int craft_hum) {
-    return {0x1c, speed == 0 ? 0 : viewpoint < 2 ? ship_hum : craft_hum};
+inline view_cues cues_of_view(int speed, int viewpoint) {
+    return {cues::engines_quiet, speed == 0      ? cues::name{}
+                                 : viewpoint < 2 ? cues::ship_hum
+                                                 : cues::craft_hum};
 }
 
 } // namespace starspeed::games::flight

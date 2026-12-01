@@ -1,3 +1,4 @@
+#include "games/common/audio/cue_names.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/ship_mirror.h"
 #include "games/common/campaign/species_vars_of.h"
@@ -299,10 +300,14 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind) {
         opening_graph_.reset();
     }
     // Each species has its own tune, and the first effect stops it when the conversation is left.
-    constexpr int stop_tune = 1;
+    const auto number = [&](std::string_view name) {
+        const auto* const cue = data().cues.find(name);
+        return cue ? cue->effect : 0;
+    };
     const auto* const traits = data().traits(species);
     const auto shown = traits ? traits->presentation : hooks::presentation_traits{};
-    talk->set_tunes(shown.talk_tune.value_or(28 + species), stop_tune);
+    const int own = traits ? number(std::string(cues::talk_prefix) + traits->name) : 0;
+    talk->set_tunes(shown.talk_tune.value_or(own), number(cues::silence));
     if (auto translator = make_translator(key, kind)) {
         // (Some conversations never set the flag the original reads, and the port gives them none:
         // they always offer FIGHT.)

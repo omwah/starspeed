@@ -14,10 +14,9 @@ namespace {
 // half ticks of the 70 Hz simulation, so it gains one tick in every seven.
 constexpr int ticks_per_frame = 4;
 constexpr int ticks_per_extra = 7;
-// The sound effects the movie asks for: its tune from the first moment, and, if the title is cut short, the
-// cockpit's quiet and the end of the tune.
-constexpr int movie_tune = hooks::cue_table::opening_tune, quiet_engines = 28, stop_sounds = 0;
-// The bay's steps (counted from one) at which the arrival's sound turns, and at which it turns back.
+// The sound effects the movie asks for: its tune from the first moment, and, if the title is cut
+// short, the cockpit's quiet and the end of the tune. The bay's steps (counted from one) at which
+// the arrival's sound turns, and at which it turns back.
 constexpr int bay_turns[] = {101, 160, 221, 280}, bay_turns_back = 341;
 
 } // namespace
@@ -208,8 +207,8 @@ void opening_screen::bay_update() {
             phase_ = phase::bay;
             bay_ticks_ = 0;
             bay_next_step_ = 1;
-            if (assets_.bay_cue)
-                cues_.push_back(assets_.bay_cue);
+            if (assets_.bay_sounds)
+                cues_.push_back(cues::bay_arrival);
         }
         return;
     }
@@ -218,12 +217,12 @@ void opening_screen::bay_update() {
     while (clock >= bay_next_step_) {
         ++bay_next_step_;
         bay_scene_->step();
-        if (assets_.bay_cue) {
+        if (assets_.bay_sounds) {
             ++bay_steps_;
             if (std::find(std::begin(bay_turns), std::end(bay_turns), bay_steps_) != std::end(bay_turns))
-                cues_.push_back(assets_.bay_turn_cue);
+                cues_.push_back(cues::bay_turn);
             else if (bay_steps_ == bay_turns_back)
-                cues_.push_back(assets_.bay_cue);
+                cues_.push_back(cues::bay_arrival);
         }
         if (bay_scene_->finished()) {
             if (assets_.cockpit && assets_.doors_animation)
@@ -242,7 +241,7 @@ ui::screen_action opening_screen::update(ui::screen_context& ctx) {
     if (!tune_started_) {
         tune_started_ = true;
         if (!arrival_)
-            ctx.play(movie_tune);
+            ctx.play(cues::title);
     }
     if (ctx.input.any_pressed()) {
         if (arrival_)
@@ -252,8 +251,8 @@ ui::screen_action opening_screen::update(ui::screen_context& ctx) {
             scene_.begin_logo();
         } else if (phase_ == phase::movie) {
             result_->title_skipped = true;
-            ctx.play(quiet_engines);
-            ctx.play(stop_sounds);
+            ctx.play(cues::engines_quiet);
+            ctx.play(cues::stop);
             return ui::screen_action::pop();
         } else if (phase_ == phase::dissolving || phase_ == phase::bay) {
             if (!assets_.cockpit || !assets_.doors_animation)
@@ -265,7 +264,7 @@ ui::screen_action opening_screen::update(ui::screen_context& ctx) {
     }
     if (phase_ != phase::movie) {
         bay_update();
-        for (const int cue : cues_)
+        for (const auto cue : cues_)
             ctx.play(cue);
         cues_.clear();
         return ui::screen_action::none(); // (the update after the last one leaves)

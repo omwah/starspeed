@@ -16,8 +16,6 @@
   },
   "program": {"conversations": "hs_species", "hit_box_table": 2914, "save_layout": 3,
               "talks_carry_ship_stores": true, "stock_taken_everywhere": true, "fight_counts_in_rows": true},
-  "cues": {"ending": 59, "opening_next": 74, "menu_departure": 1, "ship_hum": 69, "craft_hum": 68,
-           "bay": 70, "bay_turn": 71, "doors": 72, "doors_open": 73},
   "front": {"own_door_colours": true, "silent_viewer_end": true, "menu_star_rush": false},
   "talk": {
     "panels_mended_var": "row.9.8"

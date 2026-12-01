@@ -14,7 +14,6 @@ namespace {
 constexpr int view_w = 320, view_h = 150;
 // With the cockpit: the screen is 320 x 200 and the 3D view is a window in it.
 constexpr int screen_w = 320, screen_h = 200;
-constexpr int surge_cue = 5; ///< the sound of the ship leaving the bay
 // A ram or a beam on the ship shakes the screen for this many ticks.
 constexpr int shake_ticks = 0x1e;
 // Running into something shakes it for fewer.
@@ -202,7 +201,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
     choose_next_target();
     view_sound();
     if (assets_.doors && !assets_.arrival_banner.empty())
-        cues_.push_back(assets_.doors_cue);
+        cues_.push_back(cues::bay_doors);
 }
 
 void combat_screen::show_drive_hits(std::vector<drive_hit> hits, std::function<std::unique_ptr<screen>()> after) {
@@ -234,8 +233,8 @@ screen_action combat_screen::drive_hit_step(screen_context& ctx) {
     banner_clock_ = banner_seconds * 15;
     blink_.shake(shake_ticks);
     if (hit.broke)
-        ctx.play(10);
-    ctx.play(0xf);
+        ctx.play(cues::hit);
+    ctx.play(cues::system_damaged);
     drive_hit_left_ = shown;
     return screen_action::none();
 }
@@ -246,16 +245,25 @@ void combat_screen::say(std::string line) {
 }
 
 void combat_screen::view_sound() {
-    const auto cues = flight::cues_of_view(world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed,
-                                           world_.viewpoint, assets_.ship_hum, assets_.craft_hum);
-    cues_.push_back(cues.quiet);
-    if (cues.hum)
-        cues_.push_back(cues.hum);
+    const auto heard = flight::cues_of_view(
+        world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed, world_.viewpoint);
+    cues_.push_back(heard.quiet);
+    if (!heard.hum.empty())
+        cues_.push_back(heard.hum);
 }
 
 void combat_screen::engine_sound(int before, int after) {
-    if (const int cue = flight::engine_cue(before, after, world_.viewpoint))
+    if (const auto cue = flight::engine_cue(before, after, world_.viewpoint); !cue.empty())
         cues_.push_back(cue);
+}
+
+void combat_screen::play_waiting(screen_context& ctx) {
+    for (const auto& wanted : cues_)
+        if (const auto* name = std::get_if<cues::name>(&wanted))
+            ctx.play(*name);
+        else
+            ctx.play_number(std::get<int>(wanted));
+    cues_.clear();
 }
 
 void combat_screen::turn_flown(flight::attitude& look, const flight::turn_rates& rates) {
@@ -377,7 +385,7 @@ void combat_screen::come_out_of_drive() {
     coming_in_ = coming_in_frames;
     world_.objects[0].speed = coming_in_speed;
     throttle_.target = 0;
-    cues_.push_back(0x12);
+    cues_.push_back(cues::drive_slowing);
 }
 
 void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout) {
@@ -391,7 +399,7 @@ void combat_screen::pass_by(std::string line, next_fn on_key, next_fn on_timeout
     own.top_speed = passing_top_speed;
     throttle_.target = passing_throttle;
     target_ = world_.count > 2 ? 2 : -1;
-    cues_.push_back(0x13);
+    cues_.push_back(cues::pass_by);
 }
 
 void combat_screen::passing_frame() {
@@ -497,7 +505,7 @@ void combat_screen::frame() {
         case combat::event::kind::pod_ready:
             // The pod's time is up: a rush at speed 170 with the sounds of the leaving.
             pod_phase_ = 0, pod_frames_ = 0;
-            cues_.push_back(0x10);
+            cues_.push_back(cues::pod_rush);
             world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed = 0xaa;
             missile_throttle_.target = 0xaa;
             break;
@@ -510,7 +518,7 @@ void combat_screen::frame() {
         case combat::event::kind::missile_struck:
             // The missile hit something: a white-out over the view, a shake, and back to the ship.
             flash_object_ = world_.last_struck;
-            cues_.push_back(10);
+            cues_.push_back(cues::hit);
             leave_missile(false); // (the ship's own sounds come back when the white-out is over)
             flash_clock_ = flash_ticks;
             blink_.shake(flash_ticks);
@@ -524,7 +532,7 @@ void combat_screen::frame() {
             // Heard and felt from the ship and its turret.
             if (world_.viewpoint < 2) {
                 blink_.shake(shake_ticks);
-                cues_.push_back(10);
+                cues_.push_back(cues::hit);
             }
             // The hit breaks things on the ship; what finds nothing left to break does nothing (the
             // original's ship is never lost by damage).
@@ -672,14 +680,14 @@ screen_action combat_screen::update(screen_context& ctx) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
         stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
-        ctx.play(0);
+        ctx.play(cues::stop);
         view_sound();
     }
     if (paused_) {
         // Back from the pause: the view's sounds again, and what was chosen there.
         chosen_ = paused_->what;
         paused_.reset();
-        ctx.play(0);
+        ctx.play(cues::stop);
         view_sound();
         still_target_.reset();
         if (assets_.controls_now)
@@ -691,7 +699,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     auto action = step(ctx);
     // Leaving the cockpit leaves its sounds behind.
     if (action.what != screen_action::kind::none && action.what != screen_action::kind::push)
-        ctx.play(0);
+        ctx.play(cues::stop);
     // (A screen that stays on top is drawn next: the original draws each frame as it is run.)
     if (action.what == screen_action::kind::none)
         settle_view();
@@ -708,7 +716,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         if (key || passing_ == 0) {
             auto& next = key ? passed_key_ : passed_by_;
             if (!key)
-                ctx.play(0x11);
+                ctx.play(cues::passage_gone_by);
             passing_ = 0;
             palette_.restore(ctx.renderer);
             if (next)
@@ -753,7 +761,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             const int open_at = 58 * 700000 / 182065;
             const int settled_at = open_at + 53 * 700000 / 182065;
             if (arrival_updates_ == open_at)
-                cues_.push_back(assets_.doors_open_cue), cues_.push_back(surge_cue);
+                cues_.push_back(cues::bay_doors_open), cues_.push_back(cues::launch);
             if (arrival_updates_ == settled_at) {
                 throttle_.target = 0; // (the surge is over: the ship stands)
                 world_.objects[0].speed = 0;
@@ -789,7 +797,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         paused_ = std::make_shared<assets::pause_request>();
         if (auto menu = assets_.on_pause(paused_, practice_, save_refused())) {
             palette_.restore(ctx.renderer);
-            ctx.play(0);
+            ctx.play(cues::stop);
             return open_over(std::move(menu));
         }
         paused_.reset();
@@ -820,7 +828,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         world_.viewpoint < 2) {
         if (auto room = assets_.on_engine_room(ship_)) {
             palette_.restore(ctx.renderer);
-            ctx.play(0x16);
+            ctx.play(cues::engine_room);
             back_from_room_ = true;
             return open_over(std::move(room));
         }
@@ -902,9 +910,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     if (flash_clock_ > 0) {
         if (--flash_clock_ == 0) { // the white-out: nothing moves
             view_sound();
-            for (const int cue : cues_)
-                ctx.play(cue);
-            cues_.clear();
+            play_waiting(ctx);
         }
         return screen_action::none();
     }
@@ -959,7 +965,7 @@ screen_action combat_screen::step(screen_context& ctx) {
     // (The game's clock misses one simulation tick in seven: the waits count the ticks it makes.)
     if (clock_skip_ + 1 < ticks_per_skip) {
         if (fire_clock_ > 0 && --fire_clock_ == 0 && flown == 0)
-            cues_.push_back(0x19); // (the main gun is ready again)
+            cues_.push_back(cues::gun_ready); // (the main gun is ready again)
         if (blaster_clock_ > 0)
             --blaster_clock_;
     }
@@ -1025,9 +1031,7 @@ void combat_screen::run_clock(screen_context& ctx) {
         frame_clock_ = 0;
         frame();
     }
-    for (const int cue : cues_)
-        ctx.play(cue);
-    cues_.clear();
+    play_waiting(ctx);
 }
 
 void combat_screen::pod_frame() {
@@ -1042,7 +1046,7 @@ void combat_screen::pod_frame() {
         pod_phase_ = 2;
         return;
     }
-    cues_.push_back(pod_phase_ == 1 ? 0x11 : 0x12);
+    cues_.push_back(pod_phase_ == 1 ? cues::passage_gone_by : cues::drive_slowing);
     if (pod_phase_ == 2)
         missile_throttle_.target = 10;
 }
@@ -1386,7 +1390,7 @@ int combat_screen::view_height() const {
 
 screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
     palette_.restore(ctx.renderer);
-    ctx.play(0);
+    ctx.play(cues::stop);
     return open_over(std::move(page));
 }
 

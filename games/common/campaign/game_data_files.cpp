@@ -337,28 +337,6 @@ void read_fights(const json& entry, hooks::fixed_fights& fights) {
     }
 }
 
-/// Sets the sounds the object names; the others stay as they are.
-void read_cues(const json& entry, hooks::cue_table& cues) {
-    if (!entry.is_object())
-        throw std::runtime_error("\"cues\" must be an object");
-    const std::pair<const char*, int*> named[] = {{"ending", &cues.ending},
-                                                  {"opening_next", &cues.opening_next},
-                                                  {"menu_departure", &cues.menu_departure},
-                                                  {"ship_hum", &cues.ship_hum},
-                                                  {"craft_hum", &cues.craft_hum},
-                                                  {"bay", &cues.bay},
-                                                  {"bay_turn", &cues.bay_turn},
-                                                  {"doors", &cues.doors},
-                                                  {"doors_open", &cues.doors_open}};
-    for (const auto& [key, value] : entry.items()) {
-        const auto at = std::find_if(std::begin(named), std::end(named),
-                                     [&key = key](const auto& n) { return key == n.first; });
-        if (at == std::end(named))
-            throw std::runtime_error("there is no cue \"" + key + "\"");
-        *at->second = whole(value, key, 0, 255);
-    }
-}
-
 /// Sets the screens' options the object names; the others stay as they are.
 void read_front(const json& entry, hooks::front_options& front) {
     fields_of(entry, "\"front\"", {}, {"own_door_colours", "silent_viewer_end", "menu_star_rush"});
@@ -506,6 +484,9 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     };
     if (file == "game.json" && parsed.is_object() && parsed.contains("program"))
         throw std::runtime_error("a mod cannot change the field \"program\" yet");
+    if (file == "cues.json")
+        throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
+                                 "mt32.json change how the drivers play them)");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -617,18 +598,20 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
+        } else if (file == "cues.json") {
+            auto cues = audio::cue_map::parse(json_text);
+            if (!cues)
+                throw std::runtime_error(cues.error().message);
+            changed.cues = std::move(*cues);
         } else if (file == "game.json") {
-            fields_of(parsed, "the file", {},
-                      {"rules", "talk", "fights", "cues", "front", "program"});
+            fields_of(parsed, "the file", {}, {"rules", "talk", "fights", "front", "program"});
             if (parsed.empty())
                 throw std::runtime_error(
-                    "the file needs \"rules\", \"talk\", \"fights\", \"cues\" or \"front\"");
+                    "the file needs \"rules\", \"talk\", \"fights\" or \"front\"");
             if (parsed.contains("rules"))
                 read_rules(parsed.at("rules"), changed.rules);
             if (parsed.contains("fights"))
                 read_fights(parsed.at("fights"), changed.fights);
-            if (parsed.contains("cues"))
-                read_cues(parsed.at("cues"), changed.cues);
             if (parsed.contains("front"))
                 read_front(parsed.at("front"), changed.front);
             if (parsed.contains("program"))
