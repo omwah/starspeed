@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace starspeed::audio {
 
@@ -34,6 +35,7 @@ public:
     void play(int effect, int argument = 0) override;
     void stop() override;
     void tick() override;
+    std::string_view device() const override { return "adlib"; } ///< (for the cue map)
     bool closing_tune_done() const override;
 
     /// How many ticks of the driver there have been (ticks the game skips are not counted).

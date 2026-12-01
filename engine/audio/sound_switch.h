@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <mutex>
+#include <string_view>
 
 namespace starspeed::audio {
 
@@ -29,6 +30,7 @@ public:
     void set_enabled(bool music, bool effects) override; ///< (kept for the devices to come)
     void tick() override;
     bool closing_tune_done() const override;
+    std::string_view device() const override; ///< the device in use's
 
     void render(std::span<std::int16_t> frames, int sample_rate) override;
 

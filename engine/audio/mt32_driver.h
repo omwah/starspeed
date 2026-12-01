@@ -7,6 +7,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace starspeed::audio {
 
@@ -33,6 +34,7 @@ public:
     void play(int effect, int argument = 0) override;
     void stop() override;
     void tick() override;
+    std::string_view device() const override { return "mt32"; } ///< (for the cue map)
 
     /// How many effects (tunes and sounds) the driver has.
     int effects() const;

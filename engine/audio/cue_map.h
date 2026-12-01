@@ -1,38 +1,97 @@
 #pragma once
 /// @file
 /// The named cues: every sound a game makes, addressed by a name, and the player that sends a name
-/// to the sound driver in use. The format is not settled.
+/// to the sound driver in use, or plays it from a recording or a MIDI file. The format is
+/// experimental.
 #include "audio/sound_driver.h"
+#include "core/bytes.h"
 #include "core/error.h"
 
+#include <array>
+#include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 namespace starspeed::audio {
 
+class mixer;
+struct sample_clip;
+
 /// What a cue is: a tune, a sound effect, or a control (silencing and the like).
 enum class cue_class { music, effect, control };
+
+/// Play a cue through an original driver.
+struct driver_source {
+    std::string device = "any"; ///< `"adlib"`, `"mt32"`, or `"any"` for whichever is in use
+    int effect = 0;             ///< the driver's effect number
+    int argument = 0;           ///< what the driver is given with it
+};
+
+/// Play a cue from a recording: WAV, Ogg Vorbis, FLAC or MP3.
+struct recording_source {
+    std::string file;                          ///< a path among the game's files
+    bool loop = false;                         ///< plays until stopped or replaced
+    std::uint32_t loop_start_ms = 0;           ///< where a loop starts again
+    std::optional<std::uint32_t> length_ticks; ///< how long the game counts it as playing, in ticks
+};
+
+/// Play a cue from a Standard MIDI File, on the game's SoundFont.
+struct midi_source {
+    std::string file;                          ///< a path among the game's files
+    bool loop = false;                         ///< plays until stopped or replaced
+    std::optional<std::uint32_t> length_ticks; ///< how long the game counts it as playing, in ticks
+};
+
+/// One way to play a cue.
+using cue_source = std::variant<driver_source, recording_source, midi_source>;
 
 /// A named sound.
 struct cue {
     std::string name; ///< `<class>.<area>.<what>`: lower case, words joined by `_`
     cue_class kind = cue_class::effect; ///< by the name's first part, unless the file says
-    int effect = 0;                     ///< the sound driver's effect number that plays it
+    std::vector<cue_source> sources;    ///< tried in order: the first that can play now is used
+    int effect = 0;                     ///< the effect number of the first driver source (0: none)
     int argument = 0;                   ///< what the driver is given with it
+    int priority = 1; ///< a recorded effect with every voice busy replaces one of a lower priority
+    double volume = 1.0; ///< 0 to 1, times its bus's
+    /// What a control cue does to a tune playing from a recording or MIDI.
+    enum class follow { none, stop_music, fade_out };
+    follow when_recorded = follow::none;
+    bool closing = false; ///< the game waits for this tune to end
 };
 
-/// A game's cues, as its `cues.json` has them: `{"cues": {name: {"sources": [{"driver": "any",
-/// "effect": n}]}}, "numbers": {"n": name}}`. `numbers` says which cue an effect number means, for
-/// code that has a number.
+/// A game's cues, as its `cues.json` and the layers over it have them. The form is
+/// `{"cues": {name: {"sources": [...], ...}}, "numbers": {"n": name}, "soundfont": path}`; see
+/// docs/modding/experimental/sound.md. `numbers` says which cue an effect number means, for code
+/// that has a number.
 class cue_map {
 public:
-    /// Reads a file. Fails, with the cue named, on anything that is not of that form (recordings
-    /// and sources for one device are not read yet) and on a number that names no cue.
-    static core::result<cue_map> parse(std::string_view json_text);
+    /// Reads a game's own file, which is the whole list of its cues. Fails, with the cue named, on
+    /// anything not of that form and on a number that names no cue. A looping MP3 is told of in
+    /// `warnings`, if given.
+    static core::result<cue_map> parse(std::string_view json_text,
+                                       std::vector<std::string>* warnings = nullptr);
+
+    /// Adds a layer over what is here: an entry replaces the cue of its name, with the lower one's
+    /// sources after its own unless it says `"keep_lower": false`. An entry for a name that is not
+    /// here, without `"new": true`, is left out and told of in `warnings` (naming `owner`, the cue
+    /// and the nearest names there are), as is a looping MP3. Fails, changing nothing, on what is
+    /// not of the form.
+    core::result<void> add_layer(std::string_view owner, std::string_view json_text,
+                                 std::vector<std::string>& warnings);
+
+    /// Whether layers other than the game's own may be added (a pack's game): a game of an
+    /// original's takes none yet.
+    bool takes_layers() const { return takes_layers_; }
+    /// Lets layers be added.
+    void allow_layers() { takes_layers_ = true; }
 
     /// The cue of this name, or null.
     const cue* find(std::string_view name) const;
@@ -42,17 +101,38 @@ public:
     std::vector<std::string> names() const;
     /// Whether no file was read into it.
     bool empty() const { return cues_.empty(); }
+    /// The SoundFont MIDI sources play on (empty: none).
+    const std::string& soundfont() const { return soundfont_; }
 
 private:
     std::map<std::string, cue, std::less<>> cues_;
     std::map<int, std::string> numbers_;
+    std::string soundfont_;
+    bool takes_layers_ = false;
 };
 
-/// Plays cues on a sound driver. A name the map lacks plays nothing and is reported once. (The
-/// player does not own the map or the driver: both must outlive it.)
+/// Plays cues on a sound driver, and, given a mixer, from recordings and MIDI files. A name the map
+/// lacks plays nothing and is reported once. (The player does not own the map, the driver or the
+/// mixer: they must outlive it.)
+///
+/// Without a mixer only driver sources play, as a game of an original's always has. With one, each
+/// cue plays from its first source that can play now: a driver source for `any` device, or for the
+/// one in use; a recording that can be read; a MIDI file when there is a SoundFont. Music plays one
+/// tune at a time; recorded effects share the mixer's voices by priority.
 class cue_player {
 public:
-    cue_player(const cue_map& map, sound_driver& driver) : map_(map), driver_(driver) {}
+    /// Reads a file among the game's.
+    using file_reader = std::function<core::result<core::byte_vector>(std::string_view)>;
+
+    /// Makes a player of `map`'s cues on `driver` (both must outlive it).
+    cue_player(const cue_map& map, sound_driver& driver);
+    /// Stops what it plays in the mixer, which holds clips it owns.
+    ~cue_player();
+    cue_player(const cue_player&) = delete;
+    cue_player& operator=(const cue_player&) = delete;
+
+    /// Lets recordings and MIDI play into `out`, reading their files with `read`. (Done once.)
+    void play_recordings(mixer& out, file_reader read);
 
     /// Plays the cue of this name.
     void play(std::string_view name);
@@ -60,20 +140,47 @@ public:
     /// it is.
     void play_number(int effect);
     /// Stops everything.
-    void stop() { driver_.stop(); }
+    void stop();
+    /// One simulation tick: the driver steps, and the ticks of a closing tune from a recording are
+    /// counted.
+    void tick();
     /// Whether the closing tune that was started has played to its end.
-    bool closing_tune_done() const { return driver_.closing_tune_done(); }
+    bool closing_tune_done() const;
+    /// The player's music and effects switches, for recordings and MIDI (the driver has its own).
+    void set_enabled(bool music, bool effects);
+    /// The cue that silences the driver's tunes, sent when a recorded tune takes over from one.
+    void set_music_off(std::string name) { music_off_ = std::move(name); }
     /// Whom to tell of a name that has no cue (once a name).
     void on_unknown(std::function<void(std::string_view)> report) { report_ = std::move(report); }
+    /// Whom to tell of a recording or MIDI file that cannot be played (once each), in words.
+    void on_trouble(std::function<void(std::string_view)> report) { trouble_ = std::move(report); }
     const cue_map& map() const { return map_; }
 
 private:
-    void send(const cue& c) { driver_.play(c.effect, c.argument); }
+    /// Plays a cue from its first source that can play now.
+    void send(const cue& c);
+    /// Plays a cue from one source; false if it cannot play now.
+    bool start(const cue& c, const cue_source& source);
+    /// A recording read and decoded (once), or null if it cannot be.
+    std::shared_ptr<const sample_clip> recording(const std::string& file);
+    /// A MIDI file played on the SoundFont (once), or null if it cannot be.
+    std::shared_ptr<const sample_clip> music_of(const std::string& file);
+    /// Tells of a name with no cue, once.
+    void tell(std::string_view what);
+    /// Tells of a file that cannot be played, once.
+    void trouble(const std::string& what);
 
     const cue_map& map_;
     sound_driver& driver_;
-    std::function<void(std::string_view)> report_;
-    std::set<std::string, std::less<>> unknown_;
+    mixer* mixer_ = nullptr;
+    file_reader read_;
+    std::function<void(std::string_view)> report_, trouble_;
+    std::set<std::string, std::less<>> told_;
+    std::map<std::string, std::shared_ptr<const sample_clip>, std::less<>> clips_;
+    std::optional<core::byte_vector> soundfont_; ///< read when first wanted (empty: none)
+    std::string music_off_;
+    bool driver_tune_ = false;                  ///< the last tune went to the driver
+    std::optional<std::uint32_t> closing_left_; ///< ticks left of a closing tune from a recording
 };
 
 } // namespace starspeed::audio

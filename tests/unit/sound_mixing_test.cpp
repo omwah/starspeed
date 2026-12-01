@@ -1,0 +1,465 @@
+// Cues played from recordings and MIDI files, mixed over a driver's sound.
+#include "audio/cue_map.h"
+#include "audio/midi_render.h"
+#include "audio/mixer.h"
+#include "audio/soundfont_check.h"
+#include "formats/modern/midi.h"
+#include "formats/modern/midi_read.h"
+#include "formats/modern/wav.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace audio = starspeed::audio;
+namespace core = starspeed::core;
+namespace formats = starspeed::formats;
+
+namespace {
+
+/// A source that renders one value everywhere (a driver's synthesiser).
+struct steady final : audio::audio_source {
+    std::int16_t value = 0;
+    void render(std::span<std::int16_t> frames, int) override {
+        std::fill(frames.begin(), frames.end(), value);
+    }
+};
+
+/// A clip of these mono samples.
+std::shared_ptr<audio::sample_clip> clip_of(std::vector<std::int16_t> samples, int rate = 100) {
+    auto c = std::make_shared<audio::sample_clip>();
+    c->rate = rate;
+    c->channels = 1;
+    c->samples = std::move(samples);
+    return c;
+}
+
+/// Renders `frames` stereo frames, as the platform pulls them.
+std::vector<std::int16_t> pull(audio::audio_source& from, std::size_t frames, int rate = 100) {
+    std::vector<std::int16_t> out(frames * 2);
+    from.render(out, rate);
+    return out;
+}
+
+/// The left channel of stereo samples.
+std::vector<std::int16_t> left(const std::vector<std::int16_t>& stereo) {
+    std::vector<std::int16_t> out;
+    for (std::size_t i = 0; i < stereo.size(); i += 2)
+        out.push_back(stereo[i]);
+    return out;
+}
+
+TEST(mixer, with_nothing_playing_passes_the_drivers_sound_through_unchanged) {
+    steady under;
+    under.value = -1234;
+    audio::mixer mixed(&under);
+    EXPECT_EQ(pull(mixed, 64), std::vector<std::int16_t>(128, -1234));
+    audio::mixer alone;
+    EXPECT_EQ(pull(alone, 4), std::vector<std::int16_t>(8, 0));
+}
+
+TEST(mixer, adds_an_effect_over_the_driver_and_stops_it_at_its_end) {
+    steady under;
+    under.value = 10;
+    audio::mixer mixed(&under);
+    ASSERT_TRUE(mixed.play_effect(clip_of({100, 200, 300}), {}));
+    const auto out = pull(mixed, 5);
+    EXPECT_EQ(out, (std::vector<std::int16_t>{110, 110, 210, 210, 310, 310, 10, 10, 10, 10}));
+    EXPECT_EQ(mixed.effects_playing(), 0);
+}
+
+TEST(mixer, keeps_the_sum_within_sixteen_bits_and_follows_the_volume) {
+    steady under;
+    under.value = 30000;
+    audio::mixer mixed(&under);
+    audio::voice_settings half;
+    half.volume = 0.5;
+    mixed.play_effect(clip_of({10000, -20000}), half);
+    EXPECT_EQ(left(pull(mixed, 2)), (std::vector<std::int16_t>{32767, 20000}));
+}
+
+TEST(mixer, plays_a_recording_of_another_rate_by_straight_lines_between_its_samples) {
+    audio::mixer mixed;
+    mixed.play_effect(clip_of({0, 100, 200}, 50), {});
+    EXPECT_EQ(left(pull(mixed, 7)), (std::vector<std::int16_t>{0, 50, 100, 150, 200, 200, 0}));
+}
+
+TEST(mixer, loops_from_the_loop_start_until_stopped) {
+    audio::mixer mixed;
+    audio::voice_settings looped;
+    looped.loop = true;
+    looped.loop_start = 1;
+    mixed.play_music(clip_of({1, 2, 3}), looped);
+    EXPECT_EQ(left(pull(mixed, 8)), (std::vector<std::int16_t>{1, 2, 3, 2, 3, 2, 3, 2}));
+    EXPECT_TRUE(mixed.music_playing());
+    mixed.stop_music();
+    EXPECT_EQ(left(pull(mixed, 2)), (std::vector<std::int16_t>{0, 0}));
+}
+
+TEST(mixer, renders_the_same_whatever_the_size_of_the_pieces_pulled) {
+    const auto play = [](audio::mixer& m) {
+        audio::voice_settings looped;
+        looped.loop = true;
+        m.play_music(clip_of({5, -7, 11, 13, -17}, 37), looped);
+        m.play_effect(clip_of({1000, 2000, 3000, 4000}, 61), {});
+        m.fade_music(0.5);
+    };
+    audio::mixer whole, pieces;
+    play(whole);
+    play(pieces);
+    const auto all = pull(whole, 90);
+    std::vector<std::int16_t> joined;
+    for (const std::size_t size : {1u, 7u, 30u, 52u}) {
+        const auto part = pull(pieces, size);
+        joined.insert(joined.end(), part.begin(), part.end());
+    }
+    EXPECT_EQ(joined, all);
+}
+
+TEST(mixer, fades_a_tune_out_to_nothing) {
+    audio::mixer mixed;
+    audio::voice_settings looped;
+    looped.loop = true;
+    mixed.play_music(clip_of({1000}), looped);
+    mixed.fade_music(0.04); // (four frames at 100 a second)
+    EXPECT_EQ(left(pull(mixed, 6)), (std::vector<std::int16_t>{1000, 750, 500, 250, 0, 0}));
+    EXPECT_FALSE(mixed.music_playing());
+}
+
+TEST(mixer, gives_eight_voices_to_effects_by_priority) {
+    audio::mixer mixed;
+    const auto clip = clip_of(std::vector<std::int16_t>(50, 1));
+    audio::voice_settings low, high;
+    low.priority = 1;
+    high.priority = 2;
+    for (int i = 0; i < audio::mixer::effect_voices; ++i)
+        EXPECT_TRUE(mixed.play_effect(clip, low));
+    EXPECT_EQ(mixed.effects_playing(), 8);
+    EXPECT_FALSE(mixed.play_effect(clip, low)); // (no lower priority to make way)
+    EXPECT_TRUE(mixed.play_effect(clip, high)); // (the oldest of the lowest makes way)
+    EXPECT_EQ(mixed.effects_playing(), 8);
+    EXPECT_EQ(left(pull(mixed, 1)), std::vector<std::int16_t>{8});
+    for (int i = 0; i < 7; ++i)
+        EXPECT_TRUE(mixed.play_effect(clip, high));
+    EXPECT_FALSE(mixed.play_effect(clip, high));
+}
+
+TEST(mixer, a_bus_switched_off_is_silent) {
+    audio::mixer mixed;
+    audio::voice_settings looped;
+    looped.loop = true;
+    mixed.play_music(clip_of({5}), looped);
+    mixed.set_enabled(false, true);
+    EXPECT_FALSE(mixed.music_playing());
+    mixed.play_music(clip_of({5}), looped);
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_TRUE(mixed.play_effect(clip_of({7}), {}));
+    mixed.set_enabled(true, false);
+    EXPECT_EQ(mixed.effects_playing(), 0);
+    EXPECT_FALSE(mixed.play_effect(clip_of({7}), {}));
+}
+
+/// A driver that notes what it is given.
+struct noted final : audio::sound_driver {
+    void play(int effect, int argument) override { played.push_back({effect, argument}); }
+    void stop() override { ++stops; }
+    void tick() override { ++ticks; }
+    bool closing_tune_done() const override { return done; }
+    std::string_view device() const override { return name; }
+    std::vector<std::pair<int, int>> played;
+    int stops = 0, ticks = 0;
+    bool done = true;
+    std::string name = "adlib";
+};
+
+/// Files in memory, as a game's are read.
+struct files {
+    std::map<std::string, core::byte_vector, std::less<>> held;
+    std::vector<std::string> asked;
+    audio::cue_player::file_reader reader() {
+        return [this](std::string_view path) -> core::result<core::byte_vector> {
+            asked.emplace_back(path);
+            const auto at = held.find(path);
+            if (at == held.end())
+                return core::fail(core::errc::not_found, "no such file");
+            return at->second;
+        };
+    }
+};
+
+/// A WAV file of these samples at 1000 frames a second.
+core::byte_vector wav_of(std::vector<std::int16_t> samples) {
+    return formats::encode_wav(samples, 1000);
+}
+
+audio::cue_map map_of(std::string_view text) {
+    auto map = audio::cue_map::parse(text);
+    EXPECT_TRUE(map) << map.error().message;
+    return map ? std::move(*map) : audio::cue_map{};
+}
+
+constexpr auto with_recordings = R"({"cues": {
+    "effect.ui.confirm": {"sources": [{"recording": "audio/confirm.wav"}, {"driver": "any", "effect": 26}]},
+    "effect.ui.refused": {"sources": [{"recording": "audio/refused.wav"}, {"driver": "any", "effect": 27}]},
+    "music.title": {"sources": [{"recording": "audio/title.ogg", "loop": true}, {"driver": "any", "effect": 1}]},
+    "music.ending.outcome_1": {"closing": true,
+        "sources": [{"recording": "audio/end.wav", "length_ticks": 3}, {"driver": "any", "effect": 9}]},
+    "control.silence": {"sources": [{"driver": "any", "effect": 2}]},
+    "control.next": {"when_recorded": "stop_music", "sources": [{"driver": "any", "effect": 3}]},
+    "effect.bay.doors": {"sources": [{"driver": "mt32", "effect": 40}, {"driver": "adlib", "effect": 41}]}
+}})";
+
+TEST(cue_player, a_recording_replaces_one_cue_and_the_driver_plays_the_others) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/confirm.wav"] = wav_of({100, 100});
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    std::vector<std::string> trouble;
+    player.on_trouble([&](std::string_view what) { trouble.emplace_back(what); });
+    player.play("effect.ui.confirm");
+    EXPECT_TRUE(driver.played.empty());
+    EXPECT_EQ(left(pull(mixed, 3, 1000)), (std::vector<std::int16_t>{100, 100, 0}));
+    // The other has no recording in the files: its driver source plays, and that is told of once.
+    player.play("effect.ui.refused");
+    player.play("effect.ui.refused");
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{27, 0}, {27, 0}}));
+    ASSERT_EQ(trouble.size(), 1u);
+    EXPECT_NE(trouble[0].find("audio/refused.wav"), std::string::npos) << trouble[0];
+    // A file is read once, however often it plays.
+    player.play("effect.ui.confirm");
+    EXPECT_EQ(std::count(game.asked.begin(), game.asked.end(), "audio/confirm.wav"), 1);
+}
+
+TEST(cue_player, without_a_mixer_plays_only_from_the_driver) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    audio::cue_player player(map, driver);
+    player.play("effect.ui.confirm");
+    player.play("music.title");
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{26, 0}, {1, 0}}));
+}
+
+TEST(cue_player, picks_the_driver_source_of_the_device_in_use) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    audio::cue_player player(map, driver);
+    player.play("effect.bay.doors");
+    driver.name = "mt32";
+    player.play("effect.bay.doors");
+    driver.name = "";
+    player.play("effect.bay.doors"); // (no device: nothing can play it)
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{41, 0}, {40, 0}}));
+}
+
+TEST(cue_player, a_recorded_tune_silences_the_drivers_and_a_control_cue_can_stop_it) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/title.ogg"] = wav_of({5, 6}); // (the reader goes by the bytes, not the name)
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_music_off("control.silence");
+    player.play("music.ending.outcome_1"); // (no recording of it: the driver's tune)
+    player.play("music.title");
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{9, 0}, {2, 0}}));
+    EXPECT_TRUE(mixed.music_playing());
+    EXPECT_EQ(left(pull(mixed, 3, 1000)), (std::vector<std::int16_t>{5, 6, 5}));
+    player.play("control.next");
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_EQ(driver.played.back(), (std::pair<int, int>{3, 0}));
+    // Stopping stops both.
+    player.play("music.title");
+    player.stop();
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_EQ(driver.stops, 1);
+}
+
+TEST(cue_player, counts_a_recorded_closing_tune_in_ticks_and_asks_the_driver_otherwise) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    driver.done = false;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/end.wav"] = wav_of(std::vector<std::int16_t>(1000, 1));
+    audio::cue_player player(map, driver);
+    EXPECT_FALSE(player.closing_tune_done()); // (the driver's answer)
+    player.play_recordings(mixed, game.reader());
+    player.play("music.ending.outcome_1");
+    EXPECT_TRUE(driver.played.empty());
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_FALSE(player.closing_tune_done()) << i;
+        player.tick();
+    }
+    EXPECT_TRUE(player.closing_tune_done()); // (however long the recording itself is)
+    EXPECT_EQ(driver.ticks, 3);
+    player.play("music.title"); // (it has no recording here: the driver plays it)
+    EXPECT_FALSE(player.closing_tune_done());
+}
+
+TEST(cue_player, the_players_switches_keep_recordings_quiet) {
+    const auto map = map_of(with_recordings);
+    noted driver;
+    audio::mixer mixed;
+    files game;
+    game.held["audio/confirm.wav"] = wav_of({100});
+    game.held["audio/title.ogg"] = wav_of({5});
+    audio::cue_player player(map, driver);
+    player.play_recordings(mixed, game.reader());
+    player.set_enabled(false, false);
+    player.play("effect.ui.confirm");
+    player.play("music.title");
+    EXPECT_EQ(mixed.effects_playing(), 0);
+    EXPECT_FALSE(mixed.music_playing());
+    EXPECT_TRUE(
+        driver.played.empty()); // (the recording was the cue's sound: the driver is not asked)
+}
+
+/// A SoundFont of one preset, a looped square wave, made in code; `last_zone` is where the list of
+/// instruments says its zones end (1 in a good bank).
+core::byte_vector tiny_soundfont(unsigned last_zone = 1) {
+    core::byte_vector out;
+    const auto u16 = [](core::byte_vector& v, unsigned x) {
+        v.push_back(static_cast<std::uint8_t>(x)), v.push_back(static_cast<std::uint8_t>(x >> 8));
+    };
+    const auto u32 = [&](core::byte_vector& v, unsigned x) { u16(v, x & 0xFFFF), u16(v, x >> 16); };
+    const auto name = [](core::byte_vector& v, const char* n) {
+        char field[20] = {};
+        std::strncpy(field, n, sizeof field - 1);
+        v.insert(v.end(), field, field + 20);
+    };
+    const auto chunk = [&](const char* id, const core::byte_vector& body) {
+        core::byte_vector c(id, id + 4);
+        u32(c, static_cast<unsigned>(body.size()));
+        c.insert(c.end(), body.begin(), body.end());
+        if (body.size() % 2)
+            c.push_back(0);
+        return c;
+    };
+    const auto list = [&](const char* kind, std::vector<core::byte_vector> parts) {
+        core::byte_vector body(kind, kind + 4);
+        for (const auto& p : parts)
+            body.insert(body.end(), p.begin(), p.end());
+        return chunk("LIST", body);
+    };
+    core::byte_vector ifil;
+    u16(ifil, 2), u16(ifil, 1);
+    core::byte_vector smpl;
+    for (int i = 0; i < 200; ++i)
+        u16(smpl, static_cast<unsigned>(static_cast<std::uint16_t>((i / 10) % 2 ? 12000 : -12000)));
+    for (int i = 0; i < 46; ++i)
+        u16(smpl, 0);
+    core::byte_vector phdr, pbag, pmod(10, 0), pgen, inst, ibag, imod(10, 0), igen, shdr;
+    name(phdr, "square"), u16(phdr, 0), u16(phdr, 0), u16(phdr, 0), u32(phdr, 0), u32(phdr, 0),
+        u32(phdr, 0);
+    name(phdr, "EOP"), u16(phdr, 0), u16(phdr, 0), u16(phdr, 1), u32(phdr, 0), u32(phdr, 0),
+        u32(phdr, 0);
+    u16(pbag, 0), u16(pbag, 0), u16(pbag, 1), u16(pbag, 0);
+    u16(pgen, 41), u16(pgen, 0), u16(pgen, 0), u16(pgen, 0); // (instrument 0)
+    name(inst, "square"), u16(inst, 0);
+    name(inst, "EOI"), u16(inst, last_zone);
+    u16(ibag, 0), u16(ibag, 0), u16(ibag, 2), u16(ibag, 0);
+    u16(igen, 54), u16(igen, 1); // (it loops)
+    u16(igen, 53), u16(igen, 0); // (sample 0)
+    u16(igen, 0), u16(igen, 0);
+    name(shdr, "square"), u32(shdr, 0), u32(shdr, 200), u32(shdr, 20), u32(shdr, 180),
+        u32(shdr, 22050);
+    shdr.push_back(60), shdr.push_back(0), u16(shdr, 0), u16(shdr, 1);
+    name(shdr, "EOS");
+    shdr.resize(shdr.size() + 26, 0);
+    core::byte_vector body{'s', 'f', 'b', 'k'};
+    for (const auto& part :
+         {list("INFO", {chunk("ifil", ifil)}), list("sdta", {chunk("smpl", smpl)}),
+          list("pdta", {chunk("phdr", phdr), chunk("pbag", pbag), chunk("pmod", pmod),
+                        chunk("pgen", pgen), chunk("inst", inst), chunk("ibag", ibag),
+                        chunk("imod", imod), chunk("igen", igen), chunk("shdr", shdr)})})
+        body.insert(body.end(), part.begin(), part.end());
+    return chunk("RIFF", body);
+}
+
+TEST(soundfont_check, refuses_a_bank_whose_parts_point_outside_it) {
+    EXPECT_TRUE(audio::check_soundfont(tiny_soundfont()));
+    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont(2))); // (zones past the end of the list)
+    auto bank = tiny_soundfont();
+    EXPECT_FALSE(audio::check_soundfont(std::span(bank).first(bank.size() - 4)));
+    EXPECT_FALSE(audio::check_soundfont(std::vector<std::uint8_t>{'R', 'I', 'F', 'F'}));
+    // A sample that ends past the sample data.
+    auto broken = bank;
+    const auto shdr =
+        std::search(broken.begin(), broken.end(), std::begin("shdr"), std::end("shdr") - 1);
+    ASSERT_NE(shdr, broken.end());
+    const auto stop = static_cast<std::size_t>(shdr - broken.begin()) + 8 + 24;
+    broken[stop] = 0xFF, broken[stop + 1] = 0xFF;
+    EXPECT_FALSE(audio::check_soundfont(broken));
+}
+
+/// A MIDI file of one note held for half a second (at the default tempo).
+core::byte_vector one_note() {
+    formats::midi_track track;
+    track.channel(0, 0xC0, 0, 0);
+    track.channel(0, 0x90, 0, 60, 100);
+    track.channel(480, 0x80, 0, 60, 0);
+    const std::vector<formats::midi_track> tracks{track};
+    return formats::encode_midi(480, tracks);
+}
+
+TEST(midi_render, plays_a_song_on_a_soundfont_the_same_every_time) {
+    const auto song = formats::decode_midi(one_note());
+    ASSERT_TRUE(song) << song.error().message;
+    const auto bank = tiny_soundfont();
+    const auto first = audio::render_midi(*song, bank, 44100);
+    ASSERT_TRUE(first) << first.error().message;
+    EXPECT_EQ(first->channels, 2);
+    EXPECT_EQ(first->frames(), 22050u); // (480 ticks of 480 to the beat, at 120 beats a minute)
+    EXPECT_TRUE(std::any_of(first->samples.begin(), first->samples.end(),
+                            [](std::int16_t s) { return s > 1000; }));
+    const auto second = audio::render_midi(*song, bank, 44100);
+    ASSERT_TRUE(second);
+    EXPECT_EQ(first->samples, second->samples);
+    EXPECT_FALSE(audio::render_midi(*song, std::vector<std::uint8_t>{1, 2, 3}, 44100));
+    EXPECT_FALSE(
+        audio::render_midi(*song, tiny_soundfont(2), 44100)); // (checked before it is read)
+}
+
+TEST(cue_player, plays_a_midi_cue_on_the_soundfont_and_falls_back_without_one) {
+    const auto with_bank = map_of(R"({"soundfont": "music/bank.sf2", "cues": {
+        "music.title": {"sources": [{"midi": "music/title.mid"}, {"driver": "any", "effect": 1}]}}})");
+    const auto without = map_of(R"({"cues": {
+        "music.title": {"sources": [{"midi": "music/title.mid"}, {"driver": "any", "effect": 1}]}}})");
+    files game;
+    game.held["music/title.mid"] = one_note();
+    game.held["music/bank.sf2"] = tiny_soundfont();
+    {
+        noted driver;
+        audio::mixer mixed;
+        audio::cue_player player(with_bank, driver);
+        player.play_recordings(mixed, game.reader());
+        player.play("music.title");
+        EXPECT_TRUE(driver.played.empty());
+        EXPECT_TRUE(mixed.music_playing());
+        const auto out = pull(mixed, 4410, 44100);
+        EXPECT_TRUE(std::any_of(out.begin(), out.end(), [](std::int16_t s) { return s != 0; }));
+    }
+    noted driver;
+    audio::mixer mixed;
+    audio::cue_player player(without, driver);
+    player.play_recordings(mixed, game.reader());
+    std::vector<std::string> trouble;
+    player.on_trouble([&](std::string_view what) { trouble.emplace_back(what); });
+    player.play("music.title");
+    EXPECT_EQ(driver.played, (std::vector<std::pair<int, int>>{{1, 0}}));
+    ASSERT_EQ(trouble.size(), 1u);
+    EXPECT_NE(trouble[0].find("soundfont"), std::string::npos) << trouble[0];
+}
+
+} // namespace

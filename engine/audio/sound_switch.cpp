@@ -41,6 +41,10 @@ bool sound_switch::closing_tune_done() const {
     return !device_.driver || device_.driver->closing_tune_done();
 }
 
+std::string_view sound_switch::device() const {
+    return device_.driver ? device_.driver->device() : std::string_view();
+}
+
 void sound_switch::render(std::span<std::int16_t> frames, int sample_rate) {
     std::lock_guard lock(mutex_);
     if (device_.synth)

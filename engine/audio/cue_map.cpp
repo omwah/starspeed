@@ -1,11 +1,20 @@
 #include "audio/cue_map.h"
 
+#include "audio/midi_render.h"
+#include "audio/mixer.h"
+#include "formats/modern/audio_read.h"
+#include "formats/modern/midi_read.h"
+
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <initializer_list>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace starspeed::audio {
 
@@ -44,11 +53,128 @@ cue_class class_of(const std::string& name) {
                              "and lower-case words");
 }
 
-cue read_cue(const std::string& name, const json& entry) {
+/// The file's extension, in lower case, with its dot.
+std::string extension_of(const std::string& file) {
+    const auto dot = file.rfind('.');
+    if (dot == std::string::npos || file.find('/', dot) != std::string::npos)
+        return {};
+    std::string out = file.substr(dot);
+    for (auto& c : out)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+/// A path among the game's files: relative, not climbing out.
+std::string path_of(const json& value, const std::string& what) {
+    if (!value.is_string() || value.get<std::string>().empty())
+        throw std::runtime_error(what + " must be a path among the game's files");
+    const auto path = value.get<std::string>();
+    if (path.front() == '/' || path.front() == '\\' || path.find(':') != std::string::npos ||
+        path == ".." || path.starts_with("../") || path.find("/../") != std::string::npos ||
+        path.ends_with("/.."))
+        throw std::runtime_error(what + ": \"" + path + "\" must be a path among the game's files");
+    return path;
+}
+
+/// A whole number from 0 to `most`.
+std::uint32_t whole(const json& value, const std::string& what, std::uint32_t most) {
+    if (!value.is_number_integer() || value.get<long long>() < 0 ||
+        value.get<long long>() > static_cast<long long>(most))
+        throw std::runtime_error(what + " must be a number from 0 to " + std::to_string(most));
+    return static_cast<std::uint32_t>(value.get<long long>());
+}
+
+/// true or false.
+bool flag(const json& value, const std::string& what) {
+    if (!value.is_boolean())
+        throw std::runtime_error(what + " must be true or false");
+    return value.get<bool>();
+}
+
+/// One of a cue's sources; a looping MP3 is told of in `warnings`, if given.
+cue_source read_source(const std::string& name, const json& source,
+                       std::vector<std::string>* warnings) {
+    if (!source.is_object())
+        throw std::runtime_error(name + ": a source must be an object");
+    const int kinds = static_cast<int>(source.contains("driver")) +
+                      static_cast<int>(source.contains("recording")) +
+                      static_cast<int>(source.contains("midi"));
+    if (kinds != 1)
+        throw std::runtime_error(
+            name + ": a source must give one of \"driver\", \"recording\" or \"midi\"");
+    const auto ticks = [&](std::optional<std::uint32_t>& into) {
+        if (source.contains("length_ticks"))
+            into = whole(source.at("length_ticks"), name + ": \"length_ticks\"", 70u * 60u * 60u);
+    };
+    if (source.contains("driver")) {
+        only(source, name, {"driver", "effect", "argument"});
+        driver_source d;
+        const auto& device = source.at("driver");
+        if (device != "any" && device != "adlib" && device != "mt32")
+            throw std::runtime_error(
+                name + ": the source's \"driver\" must be \"any\", \"adlib\" or \"mt32\"");
+        d.device = device.get<std::string>();
+        if (!source.contains("effect"))
+            throw std::runtime_error(name + ": the source needs an \"effect\"");
+        d.effect = static_cast<int>(whole(source.at("effect"), name + ": \"effect\"", 255));
+        if (source.contains("argument"))
+            d.argument =
+                static_cast<int>(whole(source.at("argument"), name + ": \"argument\"", 255));
+        return d;
+    }
+    if (source.contains("recording")) {
+        only(source, name, {"recording", "loop", "loop_start_ms", "length_ticks"});
+        recording_source r;
+        r.file = path_of(source.at("recording"), name + ": \"recording\"");
+        const auto kind = extension_of(r.file);
+        if (kind != ".wav" && kind != ".ogg" && kind != ".flac" && kind != ".mp3")
+            throw std::runtime_error(
+                name + ": \"" + r.file +
+                "\" is not a recording the game reads (WAV, OGG, FLAC or MP3)");
+        if (source.contains("loop"))
+            r.loop = flag(source.at("loop"), name + ": \"loop\"");
+        if (source.contains("loop_start_ms"))
+            r.loop_start_ms =
+                whole(source.at("loop_start_ms"), name + ": \"loop_start_ms\"", 10u * 60u * 1000u);
+        ticks(r.length_ticks);
+        if (r.loop && kind == ".mp3" && warnings)
+            warnings->push_back(
+                name + ": \"" + r.file +
+                "\" loops, and an MP3 cannot loop without a gap; OGG, FLAC or WAV can");
+        return r;
+    }
+    only(source, name, {"midi", "loop", "length_ticks"});
+    midi_source m;
+    m.file = path_of(source.at("midi"), name + ": \"midi\"");
+    if (const auto kind = extension_of(m.file); kind != ".mid" && kind != ".midi")
+        throw std::runtime_error(name + ": \"" + m.file + "\" is not a MIDI file (.mid)");
+    if (source.contains("loop"))
+        m.loop = flag(source.at("loop"), name + ": \"loop\"");
+    ticks(m.length_ticks);
+    return m;
+}
+
+/// An entry as a file gives it, before it is put over a lower one.
+struct entry_read {
     cue c;
+    bool is_new = false;
+    bool keep_lower = true;
+};
+
+/// A cue's entry; `layer` says whether it is in a layer over another file (which may say `new` and
+/// `keep_lower`).
+entry_read read_cue(const std::string& name, const json& entry, bool layer,
+                    std::vector<std::string>* warnings) {
+    entry_read out;
+    cue& c = out.c;
     c.name = name;
     c.kind = class_of(name);
-    only(entry, name, {"class", "sources"});
+    if (layer)
+        only(entry, name,
+             {"class", "sources", "priority", "volume", "when_recorded", "closing", "new",
+              "keep_lower"});
+    else
+        only(entry, name, {"class", "sources", "priority", "volume", "when_recorded", "closing"});
     if (entry.contains("class")) {
         const auto& given = entry.at("class");
         if (given == "music")
@@ -61,39 +187,99 @@ cue read_cue(const std::string& name, const json& entry) {
             throw std::runtime_error(name + ": there is no such class");
     }
     if (!entry.contains("sources") || !entry.at("sources").is_array() ||
-        entry.at("sources").size() != 1)
-        throw std::runtime_error(name + " needs \"sources\", a list of one source");
-    const auto& source = entry.at("sources").front();
-    only(source, name, {"driver", "effect", "argument"});
-    if (!source.contains("driver") || source.at("driver") != "any")
-        throw std::runtime_error(name + ": the source's \"driver\" must be \"any\"");
-    const auto number = [&](const char* field, int otherwise) {
-        if (!source.contains(field))
-            return otherwise;
-        const auto& value = source.at(field);
-        if (!value.is_number_integer() || value.get<long long>() < 0 ||
-            value.get<long long>() > 255)
-            throw std::runtime_error(name + ": \"" + field + "\" must be a number from 0 to 255");
-        return value.get<int>();
-    };
-    if (!source.contains("effect"))
-        throw std::runtime_error(name + ": the source needs an \"effect\"");
-    c.effect = number("effect", 0);
-    c.argument = number("argument", 0);
-    return c;
+        entry.at("sources").empty())
+        throw std::runtime_error(name + " needs \"sources\", a list of at least one source");
+    for (const auto& source : entry.at("sources"))
+        c.sources.push_back(read_source(name, source, warnings));
+    if (entry.contains("priority"))
+        c.priority = static_cast<int>(whole(entry.at("priority"), name + ": \"priority\"", 100));
+    if (entry.contains("volume")) {
+        const auto& v = entry.at("volume");
+        if (!v.is_number() || v.get<double>() < 0 || v.get<double>() > 1)
+            throw std::runtime_error(name + ": \"volume\" must be a number from 0 to 1");
+        c.volume = v.get<double>();
+    }
+    if (entry.contains("when_recorded")) {
+        const auto& w = entry.at("when_recorded");
+        if (w == "none")
+            c.when_recorded = cue::follow::none;
+        else if (w == "stop_music")
+            c.when_recorded = cue::follow::stop_music;
+        else if (w == "fade_out")
+            c.when_recorded = cue::follow::fade_out;
+        else
+            throw std::runtime_error(
+                name + ": \"when_recorded\" must be \"none\", \"stop_music\" or \"fade_out\"");
+    }
+    if (entry.contains("closing"))
+        c.closing = flag(entry.at("closing"), name + ": \"closing\"");
+    if (entry.contains("new"))
+        out.is_new = flag(entry.at("new"), name + ": \"new\"");
+    if (entry.contains("keep_lower"))
+        out.keep_lower = flag(entry.at("keep_lower"), name + ": \"keep_lower\"");
+    return out;
+}
+
+/// Sets what follows from a cue's sources, and checks what must hold of all of them.
+void settle(cue& c) {
+    c.effect = 0, c.argument = 0;
+    for (const auto& source : c.sources)
+        if (const auto* d = std::get_if<driver_source>(&source)) {
+            c.effect = d->effect, c.argument = d->argument;
+            break;
+        }
+    if (c.closing)
+        for (const auto& source : c.sources) {
+            const bool counted = std::visit(
+                [](const auto& s) -> bool {
+                    if constexpr (std::is_same_v<std::decay_t<decltype(s)>, driver_source>)
+                        return true;
+                    else
+                        return s.length_ticks.has_value();
+                },
+                source);
+            if (!counted)
+                throw std::runtime_error(
+                    c.name + ": the game waits for this tune, so each recording and MIDI "
+                             "source needs \"length_ticks\"");
+        }
+}
+
+/// How many single-letter changes make `a` into `b`.
+std::size_t distance(std::string_view a, std::string_view b) {
+    std::vector<std::size_t> row(b.size() + 1);
+    for (std::size_t j = 0; j <= b.size(); ++j)
+        row[j] = j;
+    for (std::size_t i = 1; i <= a.size(); ++i) {
+        std::size_t diagonal = row[0];
+        row[0] = i;
+        for (std::size_t j = 1; j <= b.size(); ++j) {
+            const std::size_t above = row[j];
+            row[j] =
+                std::min({row[j] + 1, row[j - 1] + 1, diagonal + (a[i - 1] != b[j - 1] ? 1u : 0u)});
+            diagonal = above;
+        }
+    }
+    return row[b.size()];
 }
 
 } // namespace
 
-core::result<cue_map> cue_map::parse(std::string_view json_text) {
+core::result<cue_map> cue_map::parse(std::string_view json_text,
+                                     std::vector<std::string>* warnings) {
     try {
         const json parsed = json::parse(json_text);
-        only(parsed, "the file", {"cues", "numbers"});
+        only(parsed, "the file", {"cues", "numbers", "soundfont"});
         cue_map out;
         if (!parsed.contains("cues") || !parsed.at("cues").is_object())
             throw std::runtime_error("the file needs \"cues\", an object");
-        for (const auto& [name, entry] : parsed.at("cues").items())
-            out.cues_.emplace(name, read_cue(name, entry));
+        for (const auto& [name, entry] : parsed.at("cues").items()) {
+            auto read = read_cue(name, entry, false, warnings);
+            settle(read.c);
+            out.cues_.emplace(name, std::move(read.c));
+        }
+        if (parsed.contains("soundfont"))
+            out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
         if (parsed.contains("numbers")) {
             if (!parsed.at("numbers").is_object())
                 throw std::runtime_error("\"numbers\" must be an object");
@@ -110,6 +296,64 @@ core::result<cue_map> cue_map::parse(std::string_view json_text) {
         return out;
     } catch (const std::exception& e) {
         return core::fail(core::errc::invalid, e.what());
+    }
+}
+
+core::result<void> cue_map::add_layer(std::string_view owner, std::string_view json_text,
+                                      std::vector<std::string>& warnings) {
+    const std::string who =
+        owner.empty() ? std::string("cues.json") : std::string(owner) + ": cues.json";
+    try {
+        const json parsed = json::parse(json_text);
+        only(parsed, "the file", {"cues", "numbers", "soundfont"});
+        if (!parsed.contains("cues") || !parsed.at("cues").is_object())
+            throw std::runtime_error("the file needs \"cues\", an object");
+        cue_map out = *this;
+        std::vector<std::string> told;
+        for (const auto& [name, entry] : parsed.at("cues").items()) {
+            auto read = read_cue(name, entry, true, &told);
+            const auto lower = out.cues_.find(name);
+            if (lower == out.cues_.end() && !read.is_new) {
+                std::vector<std::pair<std::size_t, std::string>> near;
+                for (const auto& [known, c] : out.cues_)
+                    near.emplace_back(distance(name, known), known);
+                std::sort(near.begin(), near.end());
+                std::string nearest;
+                for (std::size_t i = 0; i < near.size() && i < 3; ++i)
+                    nearest += (i ? ", " : "") + near[i].second;
+                told.push_back(
+                    name + ": the game has no cue of this name, so it never plays" +
+                    (nearest.empty() ? std::string() : " (the nearest: " + nearest + ")") +
+                    "; say \"new\": true to add one");
+                continue;
+            }
+            if (lower != out.cues_.end() && read.keep_lower)
+                read.c.sources.insert(read.c.sources.end(), lower->second.sources.begin(),
+                                      lower->second.sources.end());
+            settle(read.c);
+            out.cues_.insert_or_assign(name, std::move(read.c));
+        }
+        if (parsed.contains("soundfont"))
+            out.soundfont_ = path_of(parsed.at("soundfont"), "\"soundfont\"");
+        if (parsed.contains("numbers")) {
+            if (!parsed.at("numbers").is_object())
+                throw std::runtime_error("\"numbers\" must be an object");
+            for (const auto& [key, value] : parsed.at("numbers").items()) {
+                int n = -1;
+                const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), n);
+                if (error != std::errc{} || end != key.data() + key.size() || n < 0 || n > 255)
+                    throw std::runtime_error("\"" + key + "\" is no effect number");
+                if (!value.is_string() || !out.find(value.get<std::string>()))
+                    throw std::runtime_error("number " + key + " names no cue");
+                out.numbers_[n] = value.get<std::string>();
+            }
+        }
+        *this = std::move(out);
+        for (const auto& line : told)
+            warnings.push_back(who + ": " + line);
+        return {};
+    } catch (const std::exception& e) {
+        return core::fail(core::errc::invalid, who + ": " + e.what());
     }
 }
 
@@ -130,11 +374,33 @@ std::vector<std::string> cue_map::names() const {
     return out;
 }
 
+cue_player::cue_player(const cue_map& map, sound_driver& driver) : map_(map), driver_(driver) {}
+
+cue_player::~cue_player() {
+    if (mixer_)
+        mixer_->stop_all(); // (so that it holds no clip of ours)
+}
+
+void cue_player::play_recordings(mixer& out, file_reader read) {
+    mixer_ = &out;
+    read_ = std::move(read);
+}
+
+void cue_player::tell(std::string_view what) {
+    if (told_.insert(std::string(what)).second && report_)
+        report_(what);
+}
+
+void cue_player::trouble(const std::string& what) {
+    if (told_.insert("\n" + what).second && trouble_)
+        trouble_(what);
+}
+
 void cue_player::play(std::string_view name) {
     if (const auto* c = map_.find(name))
         send(*c);
-    else if (unknown_.insert(std::string(name)).second && report_)
-        report_(name);
+    else
+        tell(name);
 }
 
 void cue_player::play_number(int effect) {
@@ -142,6 +408,148 @@ void cue_player::play_number(int effect) {
         send(*c);
     else
         driver_.play(effect);
+}
+
+void cue_player::send(const cue& c) {
+    for (const auto& source : c.sources)
+        if (start(c, source))
+            return;
+}
+
+bool cue_player::start(const cue& c, const cue_source& source) {
+    if (const auto* d = std::get_if<driver_source>(&source)) {
+        if (d->device != "any" && d->device != driver_.device())
+            return false;
+        if (mixer_ && c.kind == cue_class::music)
+            mixer_->stop_music(), driver_tune_ = true;
+        if (mixer_ && c.kind == cue_class::control && c.when_recorded == cue::follow::stop_music)
+            mixer_->stop_music();
+        if (mixer_ && c.kind == cue_class::control && c.when_recorded == cue::follow::fade_out)
+            mixer_->fade_music(1.0);
+        if (c.kind == cue_class::music)
+            closing_left_.reset();
+        driver_.play(d->effect, d->argument);
+        return true;
+    }
+    if (!mixer_)
+        return false;
+    std::shared_ptr<const sample_clip> clip;
+    voice_settings how;
+    how.volume = c.volume;
+    how.priority = c.priority;
+    std::optional<std::uint32_t> length;
+    if (const auto* r = std::get_if<recording_source>(&source)) {
+        clip = recording(r->file);
+        if (!clip)
+            return false;
+        how.loop = r->loop;
+        how.loop_start = static_cast<std::size_t>(static_cast<std::uint64_t>(r->loop_start_ms) *
+                                                  static_cast<std::uint64_t>(clip->rate) / 1000u);
+        length = r->length_ticks;
+    } else {
+        const auto& m = std::get<midi_source>(source);
+        clip = music_of(m.file);
+        if (!clip)
+            return false;
+        how.loop = m.loop;
+        length = m.length_ticks;
+    }
+    if (c.kind == cue_class::effect) {
+        mixer_->play_effect(std::move(clip), how);
+        return true;
+    }
+    // A tune (or a control given a recording, which plays as one).
+    if (driver_tune_ && !music_off_.empty())
+        if (const auto* off = map_.find(music_off_))
+            for (const auto& s : off->sources)
+                if (const auto* d = std::get_if<driver_source>(&s);
+                    d && (d->device == "any" || d->device == driver_.device())) {
+                    driver_.play(d->effect, d->argument);
+                    break;
+                }
+    driver_tune_ = false;
+    mixer_->play_music(std::move(clip), how);
+    closing_left_.reset();
+    if (c.closing && length)
+        closing_left_ = *length;
+    return true;
+}
+
+std::shared_ptr<const sample_clip> cue_player::recording(const std::string& file) {
+    if (const auto at = clips_.find(file); at != clips_.end())
+        return at->second;
+    std::shared_ptr<const sample_clip> made;
+    if (auto bytes =
+            read_ ? read_(file)
+                  : core::result<core::byte_vector>(core::fail(core::errc::not_found, "no files"));
+        !bytes)
+        trouble(file + ": " + bytes.error().message);
+    else if (auto clip = formats::decode_audio(*bytes); !clip)
+        trouble(file + ": " + clip.error().message);
+    else {
+        auto out = std::make_shared<sample_clip>();
+        out->rate = clip->rate;
+        out->channels = clip->channels;
+        out->samples = std::move(clip->samples);
+        made = std::move(out);
+    }
+    clips_.emplace(file, made); // (one that cannot be read is not tried again)
+    return made;
+}
+
+std::shared_ptr<const sample_clip> cue_player::music_of(const std::string& file) {
+    if (const auto at = clips_.find(file); at != clips_.end())
+        return at->second;
+    if (!soundfont_) {
+        soundfont_.emplace();
+        if (map_.soundfont().empty())
+            trouble("MIDI files cannot play: cues.json names no \"soundfont\"");
+        else if (auto bank = read_ ? read_(map_.soundfont())
+                                   : core::result<core::byte_vector>(
+                                         core::fail(core::errc::not_found, "no files"));
+                 !bank)
+            trouble(map_.soundfont() + ": " + bank.error().message);
+        else
+            *soundfont_ = std::move(*bank);
+    }
+    std::shared_ptr<const sample_clip> made;
+    if (soundfont_->empty()) {
+        // (told above)
+    } else if (auto bytes = read_(file); !bytes)
+        trouble(file + ": " + bytes.error().message);
+    else if (auto song = formats::decode_midi(*bytes); !song)
+        trouble(file + ": " + song.error().message);
+    else if (auto clip = render_midi(*song, *soundfont_, midi_render_rate); !clip)
+        trouble(file + ": " + clip.error().message);
+    else
+        made = std::make_shared<const sample_clip>(std::move(*clip));
+    clips_.emplace(file, made);
+    return made;
+}
+
+void cue_player::stop() {
+    driver_.stop();
+    if (mixer_)
+        mixer_->stop_all();
+    driver_tune_ = false;
+    closing_left_.reset();
+}
+
+void cue_player::tick() {
+    driver_.tick();
+    if (closing_left_ && *closing_left_ > 0)
+        --*closing_left_;
+}
+
+bool cue_player::closing_tune_done() const {
+    if (closing_left_)
+        return *closing_left_ == 0;
+    return driver_.closing_tune_done();
+}
+
+void cue_player::set_enabled(bool music, bool effects) {
+    if (mixer_)
+        mixer_->set_enabled(music, effects);
 }
 
 } // namespace starspeed::audio

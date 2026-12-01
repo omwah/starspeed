@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 namespace starspeed::audio {
 
 /// The original game's timer calls its sound driver 70 times a second and drops one call in this
@@ -24,6 +26,9 @@ public:
     /// Whether the closing tune that was started has played to its end (a game that waits for it
     /// polls this). A driver that plays nothing is always done.
     virtual bool closing_tune_done() const { return true; }
+    /// Which device it drives (`"adlib"`, `"mt32"`), for a cue that plays one way on each; empty
+    /// for none of them.
+    virtual std::string_view device() const { return {}; }
 };
 
 /// The default driver: silence.

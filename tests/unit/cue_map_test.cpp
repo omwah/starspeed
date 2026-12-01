@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace audio = starspeed::audio;
@@ -55,12 +56,20 @@ TEST(cue_map, refuses_what_it_does_not_read) {
          {"sound.x", "effect", "effect.", "effect..x", "Effect.x", "effect.X", ""})
         EXPECT_FALSE(one(name, good)) << name;
     for (const char* entry :
-         {"{}", R"({"sources": []})", R"({"sources": [{"driver": "adlib", "effect": 1}]})",
-          R"({"sources": [{"recording": "a.wav"}]})", R"({"sources": [{"driver": "any"}]})",
+         {"{}", R"({"sources": []})", R"({"sources": [{"driver": "opl", "effect": 1}]})",
+          R"({"sources": [{"recording": "a.txt"}]})", R"({"sources": [{"recording": "../a.wav"}]})",
+          R"({"sources": [{"recording": "/a.wav"}]})", R"({"sources": [{"midi": "a.wav"}]})",
+          R"({"sources": [{"recording": "a.wav", "driver": "any", "effect": 1}]})",
+          R"({"sources": [{"recording": "a.wav", "speed": 2}]})",
+          R"({"sources": [{"driver": "any"}]})",
           R"({"sources": [{"driver": "any", "effect": 256}]})",
           R"({"sources": [{"driver": "any", "effect": -1}]})",
           R"({"sources": [{"driver": "any", "effect": 1.5}]})",
-          R"({"volume": 1, "sources": [{"driver": "any", "effect": 1}]})",
+          R"({"volume": 2, "sources": [{"driver": "any", "effect": 1}]})",
+          R"({"priority": -1, "sources": [{"driver": "any", "effect": 1}]})",
+          R"({"when_recorded": "later", "sources": [{"driver": "any", "effect": 1}]})",
+          R"({"closing": true, "sources": [{"recording": "a.ogg"}]})",
+          R"({"new": true, "sources": [{"driver": "any", "effect": 1}]})",
           R"({"class": "tune", "sources": [{"driver": "any", "effect": 1}]})"}) {
         const auto read = one("effect.x", entry);
         ASSERT_FALSE(read) << entry;
@@ -70,6 +79,77 @@ TEST(cue_map, refuses_what_it_does_not_read) {
     EXPECT_FALSE(audio::cue_map::parse("{}"));
     EXPECT_FALSE(audio::cue_map::parse(R"({"cues": {}, "numbers": {"1": "effect.x"}})"));
     EXPECT_FALSE(audio::cue_map::parse(R"({"cues": {}, "numbers": {"one": "effect.x"}})"));
+}
+
+TEST(cue_map, reads_recordings_midi_and_how_a_cue_is_played) {
+    std::vector<std::string> warnings;
+    const auto map = audio::cue_map::parse(R"({"soundfont": "music/bank.sf2", "cues": {
+        "music.title": {"priority": 3, "volume": 0.5, "closing": true, "sources": [
+            {"recording": "audio/Title.FLAC", "loop": true, "loop_start_ms": 1500, "length_ticks": 700},
+            {"midi": "music/title.mid", "loop": true, "length_ticks": 600},
+            {"driver": "mt32", "effect": 5, "argument": 1}, {"driver": "adlib", "effect": 6}]},
+        "control.next": {"when_recorded": "fade_out", "sources": [{"driver": "any", "effect": 7}]},
+        "effect.hum": {"sources": [{"recording": "audio/hum.mp3", "loop": true}]}}})",
+                                           &warnings);
+    ASSERT_TRUE(map) << map.error().message;
+    EXPECT_EQ(map->soundfont(), "music/bank.sf2");
+    const auto* title = map->find("music.title");
+    ASSERT_TRUE(title);
+    EXPECT_EQ(title->priority, 3);
+    EXPECT_EQ(title->volume, 0.5);
+    EXPECT_TRUE(title->closing);
+    ASSERT_EQ(title->sources.size(), 4u);
+    const auto& recorded = std::get<audio::recording_source>(title->sources[0]);
+    EXPECT_EQ(recorded.file, "audio/Title.FLAC");
+    EXPECT_TRUE(recorded.loop);
+    EXPECT_EQ(recorded.loop_start_ms, 1500u);
+    EXPECT_EQ(recorded.length_ticks, 700u);
+    EXPECT_EQ(std::get<audio::midi_source>(title->sources[1]).length_ticks, 600u);
+    EXPECT_EQ(std::get<audio::driver_source>(title->sources[2]).device, "mt32");
+    EXPECT_EQ(title->effect, 5); // (the first driver source's)
+    EXPECT_EQ(title->argument, 1);
+    EXPECT_EQ(map->find("control.next")->when_recorded, audio::cue::follow::fade_out);
+    EXPECT_EQ(map->find("effect.hum")->effect, 0);
+    ASSERT_EQ(warnings.size(), 1u); // (a looping MP3 cannot loop without a gap)
+    EXPECT_NE(warnings[0].find("audio/hum.mp3"), std::string::npos) << warnings[0];
+}
+
+TEST(cue_map, a_layer_goes_over_the_cues_of_their_names_and_tells_of_names_it_does_not_have) {
+    auto map = audio::cue_map::parse(two).value();
+    std::vector<std::string> warnings;
+    const auto added = map.add_layer("mod x", R"({"cues": {
+        "effect.a": {"sources": [{"recording": "a.wav"}]},
+        "control.b": {"keep_lower": false, "sources": [{"recording": "b.wav"}]},
+        "effect.aa": {"sources": [{"recording": "c.wav"}]},
+        "effect.new_one": {"new": true, "sources": [{"recording": "d.wav"}]}},
+        "numbers": {"9": "effect.new_one"}})",
+                                     warnings);
+    ASSERT_TRUE(added) << added.error().message;
+    const auto* a = map.find("effect.a");
+    ASSERT_EQ(a->sources.size(), 2u); // (its own, then the lower one's)
+    EXPECT_EQ(std::get<audio::recording_source>(a->sources[0]).file, "a.wav");
+    EXPECT_EQ(std::get<audio::driver_source>(a->sources[1]).effect, 3);
+    EXPECT_EQ(a->effect, 3);
+    EXPECT_EQ(map.by_number(3), a);
+    EXPECT_EQ(map.find("control.b")->sources.size(), 1u);
+    EXPECT_FALSE(map.find("effect.aa")); // (no lower layer has it, and it does not say it is new)
+    ASSERT_EQ(warnings.size(), 1u);
+    EXPECT_NE(warnings[0].find("mod x"), std::string::npos) << warnings[0];
+    EXPECT_NE(warnings[0].find("effect.aa"), std::string::npos) << warnings[0];
+    EXPECT_NE(warnings[0].find("nearest: effect.a"), std::string::npos) << warnings[0];
+    EXPECT_EQ(map.by_number(9), map.find("effect.new_one"));
+
+    // A layer that cannot be read changes nothing, and says whose it is.
+    const auto before = map.names();
+    const auto refused = map.add_layer("mod y", R"({"cues": {
+        "effect.new_two": {"new": true, "sources": [{"recording": "e.wav"}]},
+        "effect.a": {"sources": [{"recording": "a.doc"}]}}})",
+                                       warnings);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("mod y"), std::string::npos) << refused.error().message;
+    EXPECT_EQ(map.names(), before);
+    EXPECT_FALSE(
+        map.add_layer("mod y", R"({"cues": {}, "numbers": {"4": "effect.none"}})", warnings));
 }
 
 TEST(cue_player, plays_names_and_numbers_on_the_driver) {
