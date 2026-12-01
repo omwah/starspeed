@@ -10,20 +10,23 @@ namespace starspeed::games::pack {
 
 namespace {
 
-/// Whether the content has the cockpit: its picture and the ship models it shows.
-bool has_cockpit(const supply::content_source& content) {
-    return !content.cockpit().picture.empty() && content.has_models("ships");
-}
-
 /// The screens drawn in or from the cockpit, which need what it is drawn from.
-constexpr std::array<std::string_view, 11> cockpit_screens{
-    "cockpit",     "practice_fight",    "docking",       "main_menu",
-    "alien_menu",  "practice_clusters", "view_clusters", "ship_view",
-    "status_page", "development_title", "cluster_menu"};
+constexpr std::array<std::string_view, 10> cockpit_screens{
+    "cockpit",           "practice_fight", "docking",   "main_menu",   "alien_menu",
+    "practice_clusters", "view_clusters",  "ship_view", "status_page", "development_title"};
 
 /// The scenes before the first menu, which need the title's models.
-constexpr std::array<std::string_view, 5> opening_screens{"intro", "opening", "credits",
-                                                          "title_animation", "briefing"};
+constexpr std::array<std::string_view, 3> opening_screens{"intro", "opening", "credits"};
+
+/// The other screens with a rule of their own.
+constexpr std::array<std::string_view, 6> other_screens{"chart", "system_page", "talk",
+                                                        "trade", "engine_room", "ending"};
+
+/// The screens a line of a menu, outside a game and with nothing to say which system or species,
+/// may open: those that need neither.
+constexpr std::array<std::string_view, 10> menu_screens{
+    "intro",         "opening",   "credits",        "main_menu",         "alien_menu",
+    "view_clusters", "ship_view", "practice_fight", "practice_clusters", "development_title"};
 
 class withholding_catalog final : public hooks::screen_catalog_forward {
 public:
@@ -32,31 +35,40 @@ public:
 
     std::unique_ptr<ui::screen> make(hooks::host_view& host, std::string_view name,
                                      const hooks::screen_args& args) override {
-        return held_back(name) ? nullptr : base().make(host, name, args);
+        return held_back(name, &host) ? nullptr : base().make(host, name, args);
     }
     std::vector<std::string> names() const override {
         auto names = base().names();
-        std::erase_if(names, [this](const std::string& name) { return held_back(name); });
+        std::erase_if(names, [this](const std::string& name) { return held_back(name, nullptr); });
         return names;
     }
 
 private:
-    bool held_back(std::string_view name) const {
-        const auto* const content = content_ ? content_() : nullptr;
+    bool held_back(std::string_view name, hooks::host_view* host) const {
+        const auto* const content = content_ ? content_(host) : nullptr;
         return content && !content_makes(*content, name);
     }
 
     content_finder content_;
 };
 
+template <std::size_t n>
+bool among(const std::array<std::string_view, n>& names, std::string_view name) {
+    return std::ranges::find(names, name) != names.end();
+}
+
 } // namespace
+
+bool content_draws_cockpit(const supply::content_source& content) {
+    return !content.cockpit().picture.empty() && content.has_models("ships");
+}
 
 bool content_makes(const supply::content_source& content, std::string_view name) {
     if (name == "chart" || name == "system_page")
         return content.has_cluster(1);
-    if (std::ranges::find(cockpit_screens, name) != cockpit_screens.end())
-        return has_cockpit(content);
-    if (std::ranges::find(opening_screens, name) != opening_screens.end())
+    if (among(cockpit_screens, name))
+        return content_draws_cockpit(content);
+    if (among(opening_screens, name))
         return content.has_models("title");
     if (name == "talk")
         return !content.translator().regions.empty();
@@ -67,6 +79,17 @@ bool content_makes(const supply::content_source& content, std::string_view name)
     if (name == "ending")
         return !content.ending().picture.empty();
     return true;
+}
+
+std::vector<std::string_view> screens_with_rules() {
+    std::vector<std::string_view> names(cockpit_screens.begin(), cockpit_screens.end());
+    names.insert(names.end(), opening_screens.begin(), opening_screens.end());
+    names.insert(names.end(), other_screens.begin(), other_screens.end());
+    return names;
+}
+
+bool opens_from_a_menu(std::string_view name) {
+    return among(menu_screens, name);
 }
 
 std::unique_ptr<hooks::screen_catalog> withhold_screens(std::unique_ptr<hooks::screen_catalog> next,

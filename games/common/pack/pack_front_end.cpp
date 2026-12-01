@@ -58,7 +58,8 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
     if (!state.read) {
         const auto screens =
             ext::service_ref<hooks::screen_catalog>(state.host->services())->names();
-        state.read = read_front_files(state.host->files(), pictures_of(*game), screens);
+        state.read = read_front_files(state.host->files(), pictures_of(*game), screens,
+                                      content_draws_cockpit(game->content_of_game()));
     }
     if (!*state.read) {
         why = state.read->error().message;
@@ -70,19 +71,25 @@ bool read_once(front_state& state, hooks::host_view& view, std::string& why) {
 std::unique_ptr<ui::screen> make_page(const std::shared_ptr<front_state>& state,
                                       const sequence::menu_page& page);
 
+/// The most saved games the list of them shows (the newest).
+constexpr std::size_t most_listed = 32;
+
 /// The list of saved games, laid out as `page`, of which the one chosen is loaded in its place.
 std::unique_ptr<ui::screen> make_load_list(common::campaign& game, sequence::menu_page page) {
     page.name = "load_game";
     page.back = sequence::menu_page::backing::back;
     auto lines = [&game] {
         std::vector<sequence::live_line> out;
-        for (const auto& name : game.saved_names())
+        for (const auto& name : game.saved_names()) {
+            if (out.size() == most_listed)
+                break; // (the newest are listed; the rest are not reached from a pack's menu yet)
             out.push_back({{name, true}, [&game, name] {
                                auto loaded = game.load_from(game.save_file_named(name));
                                return loaded && *loaded
                                           ? ui::screen_action::replace(std::move(*loaded))
                                           : ui::screen_action::none();
                            }});
+        }
         return out;
     };
     return std::make_unique<sequence::menu_screen>(std::move(page), std::move(lines),
@@ -178,11 +185,11 @@ public:
     }
     const content::font& font(hooks::host_view& view) override {
         (void)read_once(*state_, view, ignored_);
-        return state_->campaign()->font();
+        return state_->campaign() ? state_->campaign()->font() : none_;
     }
     const content::font& cockpit_font(hooks::host_view& view) override {
         (void)read_once(*state_, view, ignored_);
-        return state_->campaign()->cockpit_font();
+        return state_->campaign() ? state_->campaign()->cockpit_font() : none_;
     }
     core::result<std::vector<std::unique_ptr<ui::screen>>>
     start(hooks::host_view& view, const hooks::launch_request& request) override {
@@ -212,6 +219,7 @@ public:
 private:
     std::shared_ptr<front_state> state_;
     std::string ignored_;
+    content::font none_; ///< (the fonts of a game that did not load)
 };
 
 /// The title a game goes back to: the first page of the pack's menus.
@@ -255,7 +263,8 @@ std::string sequence_file(std::string_view name) {
 
 core::result<front_files> read_front_files(const vfs::vfs& files,
                                            const sequence::picture_source& pictures,
-                                           const std::vector<std::string>& screens) {
+                                           const std::vector<std::string>& screens,
+                                           bool settings_drawn) {
     front_files out;
     std::vector<std::string> wanted;
     const std::string menus_path(menus_file);
@@ -270,10 +279,26 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
             if (!pictures || !pictures(name))
                 return core::fail(core::errc::invalid, menus_path + ": there is no picture '" +
                                                            name + "' (pictures/" + name + ".png)");
-        for (const auto& name : menus->targets(menu_choice::action::screen))
-            if (std::ranges::find(screens, name) == screens.end())
-                return core::fail(core::errc::invalid, menus_path + ": a line opens the screen '" +
-                                                           name + "', which this game cannot show");
+        for (const auto& [page_name, page] : menus->pages)
+            for (std::size_t i = 0; i < page.choices.size(); ++i) {
+                const auto& choice = page.choices[i];
+                const auto where = menus_path + ": page '" + page_name + "', choice " +
+                                   std::to_string(i + 1) + ": ";
+                if (choice.what == menu_choice::action::settings && !settings_drawn)
+                    return core::fail(core::errc::invalid,
+                                      where + "this game cannot show the settings (they are drawn "
+                                              "in the cockpit, which its content does not have)");
+                if (choice.what != menu_choice::action::screen)
+                    continue;
+                if (std::ranges::find(screens, choice.target) == screens.end())
+                    return core::fail(core::errc::invalid, where + "the screen '" + choice.target +
+                                                               "' is not one this game can show");
+                if (!opens_from_a_menu(choice.target))
+                    return core::fail(core::errc::invalid,
+                                      where + "the screen '" + choice.target +
+                                          "' cannot be opened from a menu (it needs a game being "
+                                          "played, or a system or species to show)");
+            }
         wanted = menus->targets(menu_choice::action::sequence);
         out.menus = std::move(*menus);
     }
@@ -301,7 +326,7 @@ core::result<front_files> read_front_files(const vfs::vfs& files,
     return out;
 }
 
-front_parts make_front_parts(std::function<std::unique_ptr<hooks::screen_catalog>()> catalog) {
+front_parts make_front_parts() {
     auto state = std::make_shared<front_state>();
     front_parts parts;
     parts.front = std::make_unique<pack_front_end>(state);
@@ -309,11 +334,14 @@ front_parts make_front_parts(std::function<std::unique_ptr<hooks::screen_catalog
         return std::unique_ptr<hooks::port_pages>(
             std::make_unique<pack_pages>(std::move(next), state));
     };
-    parts.catalog = [state, catalog](std::unique_ptr<hooks::screen_catalog>) {
-        return withhold_screens(catalog(), [state]() -> const supply::content_source* {
-            auto* const game = state->campaign();
-            return game ? &game->content_of_game() : nullptr;
-        });
+    parts.catalog = [state](std::unique_ptr<hooks::screen_catalog> next) {
+        return withhold_screens(
+            std::move(next), [state](hooks::host_view* view) -> const supply::content_source* {
+                if (!state->host && view) // (the run, if the catalogue is asked before the rest)
+                    state->host = dynamic_cast<host::game_host*>(view);
+                auto* const game = state->campaign();
+                return game ? &game->content_of_game() : nullptr;
+            });
     };
     parts.lines = [state](std::unique_ptr<hooks::menu_lines> next) {
         return std::unique_ptr<hooks::menu_lines>(

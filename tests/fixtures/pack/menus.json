@@ -8,7 +8,6 @@
       "choices": [
         {"label": "New game", "action": "new_game", "cluster": 1},
         {"label": "Load game", "action": "load_game"},
-        {"label": "Settings", "action": "settings"},
         {"label": "About", "action": "menu", "page": "about"},
         {"label": "Quit", "action": "quit"}
       ]

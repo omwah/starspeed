@@ -7,16 +7,28 @@
 #include <functional>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 namespace starspeed::games::pack {
+
+/// Whether `content` holds what the cockpit, and the pages drawn in it (the program's menus, Pause,
+/// Settings and the file dialog), are drawn from: its picture and the ship models.
+bool content_draws_cockpit(const supply::content_source& content);
 
 /// Whether `content` holds what the catalogue's screen `name` is made from (see the table of what a
 /// game's content gives the screens). A name it does not know is taken to be there.
 bool content_makes(const supply::content_source& content, std::string_view name);
 
+/// The names `content_makes` has a rule for.
+std::vector<std::string_view> screens_with_rules();
+
+/// Whether a line of a front-end menu may open the catalogue's screen `name`: one that needs no
+/// game being played, and no system or species to be named (a menu's line gives none).
+bool opens_from_a_menu(std::string_view name);
+
 /// Where a catalogue finds the content of the game it serves (null: none is loaded yet, and
-/// nothing is withheld).
-using content_finder = std::function<const supply::content_source*()>;
+/// nothing is withheld). It is given the run the catalogue is asked in, when there is one.
+using content_finder = std::function<const supply::content_source*(hooks::host_view*)>;
 
 /// `next`, without the names whose content the game lacks: they are not listed, and a screen of
 /// one is not made (nothing of it is asked for).

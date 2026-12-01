@@ -193,11 +193,17 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | A conversation | a dialogue file for the species; the talk font and the buttons' picture; the translator's tables; a terrain picture and the species' scene | no conversation |
 | Trade | the trading page: its pictures, places and words; the species' prices | no trade page |
 | The engine room | its pictures, places and words | no engine room |
-| The status page | the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
+| The status page | the cockpit's picture and the ship models (it is drawn in the cockpit); the status words and goals (and divisors, if the game has them); the resources' picture; the ship's colours | no status page |
 | The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
 | The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
-| The ship viewer | the ship models and colours; the lists of ships to show | no viewer |
-| The first menus | the menu pages' words | no menus |
+| The ship viewer | the cockpit's picture and the ship models and colours (it is drawn in the cockpit); the lists of ships to show | no viewer |
+| The first menus, Pause, Settings and the file dialog | the cockpit's picture and the ship models (they are drawn in the cockpit); the menu pages' words | no menus |
+
+A pack's catalogue of screens leaves out the names whose content it lacks, by these rules: `chart` and
+`system_page` need cluster 1; `cockpit`, `practice_fight`, `docking`, `main_menu`, `alien_menu`,
+`practice_clusters`, `view_clusters`, `ship_view`, `status_page` and `development_title` need the cockpit's picture and
+the ship models; `intro`, `opening` and `credits` need the title's models; `talk` the translator's tables; `trade` the
+trading page; `engine_room` the engine room; and `ending` the ending's picture.
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are
 `ships`, `title`, `chart`, `body`, `talk`, `title.logo`, `title.scene`, `title.doors`, `title.credits`, `bay`,

@@ -56,7 +56,6 @@ dark background): a picture's colours take the other entries.
          "choices": [
            {"label": "New game", "action": "new_game", "cluster": 1},
            {"label": "Load game", "action": "load_game"},
-           {"label": "Settings", "action": "settings"},
            {"label": "Story", "action": "sequence", "sequence": "story"},
            {"label": "Quit", "action": "quit"}]}}}
 
@@ -69,16 +68,23 @@ page reports the page's name, as the screen of a sequence reports `sequence.<nam
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
-| `load_game` | the list of saved games (laid out as the page), one of which is loaded; the line cannot be chosen while there are none |
-| `settings` | the program's settings, where the game's content draws them |
+| `load_game` | the list of saved games (laid out as the page, the newest 32), one of which is loaded; the line cannot be chosen while there are none |
+| `settings` | the program's settings; only in a game whose content has the cockpit, which they are drawn in (a pack's has none yet, so a pack's line is refused) |
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |
 | `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
-| `screen` | the game's screen named `screen`, as the catalogue of screens makes it |
+| `screen` | the game's screen named `screen`, as the catalogue of screens makes it: only one that needs no game being played and no system or species named (`intro`, `opening`, `credits`, `main_menu`, `alien_menu`, `practice_clusters`, `view_clusters`, `ship_view`, `practice_fight`, `development_title`), and that the game can show |
 | `quit` | the question whether to end the game |
 
-A game left from its pause menu goes back to the first page. Mods may add lines under a pack's pages (the program
-adds none of its own there: a pack's lines are its own). A sequence's steps are objects of one kind each:
+Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
+pages (the program adds none of its own there: a pack's lines are its own).
+
+**What a pack cannot do yet.** A pack's game is played on its chart only: it has no cockpit, so no journey, no pause
+menu and no way to save from inside it. Its list of saved games holds what was saved some other way (a mod, or a
+pack's later version). Alt-Q asks whether to end the program from anywhere. These come with the pages laid out by data
+(the cockpit-window pages: Pause, Settings, the file dialog).
+
+A sequence's steps are objects of one kind each:
 
 | Step | What it does |
 |---|---|
@@ -96,14 +102,15 @@ A sequence shows at most 4096 pictures and pieces of words at once; past that th
 picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick) or an `input`: one that
 has none is refused. The files are checked as the game starts: a
 key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
-picture or sequence that is not there, or a screen the game cannot show, stops the launcher, which names the file and
-the place in it.
+picture or sequence that is not there, a screen a menu cannot open, or the settings where they cannot be drawn, stops
+the launcher, which names the file and the place in it.
 
 ### Screens a pack cannot show
 
 A pack's catalogue of screens (what a line's `screen` opens) lists only the screens its content can make: today the
 chart and the system page, since a pack has no cockpit, conversations, trade page, engine room, ending or opening
-scenes yet. Asking for another gives nothing, and asks for none of its files.
+scenes yet. Asking for another gives nothing, and asks for none of its files. The rules are those of the table of
+[what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens).
 
 ## Formats the game reads
 

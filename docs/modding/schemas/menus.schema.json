@@ -76,6 +76,15 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["label", "action"],
+      "allOf": [
+        {"if": {"properties": {"action": {"const": "menu"}}}, "then": {"required": ["page"]},
+         "else": {"not": {"required": ["page"]}}},
+        {"if": {"properties": {"action": {"const": "sequence"}}}, "then": {"required": ["sequence"]},
+         "else": {"not": {"required": ["sequence"]}}},
+        {"if": {"properties": {"action": {"const": "screen"}}}, "then": {"required": ["screen"]},
+         "else": {"not": {"required": ["screen"]}}},
+        {"if": {"properties": {"action": {"const": "new_game"}}}, "else": {"not": {"required": ["cluster"]}}}
+      ],
       "properties": {
         "label": {"type": "string", "maxLength": 1000},
         "action": {"enum": ["new_game", "load_game", "settings", "menu", "back", "sequence", "screen", "quit"]},

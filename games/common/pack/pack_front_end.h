@@ -12,6 +12,7 @@
 #include "games/common/sequence/sequence_screen.h"
 #include "vfs/vfs.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -39,11 +40,13 @@ struct front_files {
 std::string sequence_file(std::string_view name);
 
 /// Reads a pack's menus and sequences from `files`. A picture they name must be one `pictures`
-/// has, and a screen a line opens one of `screens` (the names the game's catalogue makes); what
-/// is wrong is told naming the file.
+/// has; a screen a line opens one of `screens` (the names the game's catalogue makes) that may be
+/// opened from a menu; and a line may open the settings only if they are `settings_drawn`. What is
+/// wrong is told naming the file, and the page and line.
 core::result<front_files> read_front_files(const vfs::vfs& files,
                                            const sequence::picture_source& pictures,
-                                           const std::vector<std::string>& screens);
+                                           const std::vector<std::string>& screens,
+                                           bool settings_drawn);
 
 /// The parts of a pack's front end, which share what they read: the front end itself; the title
 /// a game goes back to (the first page of the menus); the catalogue of screens, without those the
@@ -57,8 +60,9 @@ struct front_parts {
     std::function<std::unique_ptr<hooks::menu_lines>(std::unique_ptr<hooks::menu_lines>)> lines;
 };
 
-/// Makes the parts of a pack's front end; `catalog` makes the catalogue the withholding one goes
-/// over.
-front_parts make_front_parts(std::function<std::unique_ptr<hooks::screen_catalog>()> catalog);
+/// Makes the parts of a pack's front end. They learn the run they serve when the front end or the
+/// catalogue is first asked something by it (the catalogue's list of names, asked with no run,
+/// withholds nothing until then).
+front_parts make_front_parts();
 
 } // namespace starspeed::games::pack
