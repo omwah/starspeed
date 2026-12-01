@@ -172,7 +172,7 @@ TEST(pack_manifest, reads_what_a_game_toml_says) {
     ASSERT_TRUE(m) << m.error().message;
     EXPECT_EQ(m->id, "my-game");
     EXPECT_EQ(m->name, "My game");
-    EXPECT_EQ(m->module, "starspeed.common");
+    EXPECT_EQ(m->runs_on, "starspeed.common");
     EXPECT_EQ(m->build_id(), "pack:my-game");
     EXPECT_NE(m->options.find("save_layout"), std::string::npos);
 }

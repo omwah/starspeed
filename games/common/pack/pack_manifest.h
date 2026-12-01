@@ -13,8 +13,9 @@ struct pack_manifest {
     std::string
         id; ///< the pack's name for saves and files: lower-case letters, digits, '-' and '_'
     std::string name;   ///< what the player is shown
-    std::string
-        module; ///< the module the game runs on: the common one (the only one a pack may name)
+    /// The module the game runs on (`module` in the file): the common one, the only one a pack may
+    /// name. (Not called `module`, which C++20 compilers may take for the start of a module.)
+    std::string runs_on;
     /// The options of the game (the tables of the file other than the reserved ones), as the JSON
     /// of a `game.json`.
     std::string options;

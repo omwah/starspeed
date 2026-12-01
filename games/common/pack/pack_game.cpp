@@ -19,7 +19,7 @@ core::result<pack_manifest> read_manifest(const vfs::vfs& files) {
 }
 
 std::string module_of(const pack_manifest& manifest) {
-    return manifest.module == common_module_id ? std::string(pack_module_id) : manifest.module;
+    return manifest.runs_on == common_module_id ? std::string(pack_module_id) : manifest.runs_on;
 }
 
 core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest) {

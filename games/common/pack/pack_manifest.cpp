@@ -37,14 +37,14 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text) {
         return {};
     };
     pack_manifest out;
-    out.module = std::string(common_module_id);
+    out.runs_on = std::string(common_module_id);
     if (auto ok = text_of("id", out.id); !ok)
         return std::unexpected(ok.error());
     if (auto ok = text_of("name", out.name); !ok)
         return std::unexpected(ok.error());
-    if (auto ok = text_of("module", out.module); !ok)
+    if (auto ok = text_of("module", out.runs_on); !ok)
         return std::unexpected(ok.error());
-    if (out.module != common_module_id)
+    if (out.runs_on != common_module_id)
         return core::fail(
             core::errc::invalid,
             "game.toml: 'module' must be \"starspeed.common\" (a pack runs on the common module)");
