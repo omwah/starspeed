@@ -2,7 +2,7 @@
 
 starspeed layers mods over a game's files: a mod replaces a file by giving one of the same name. That is what a
 **data mod** is. A mod of the kind `lua` also runs a script (its `entry`, `main.lua` if it names none) in a sandbox of
-its own; that interface is new and may still change. The manifest also knows the kinds `plugin` and `static`: the files
+its own ([Mods written in Lua](#mods-written-in-lua)). The manifest also knows the kinds `plugin` and `static`: the files
 of such a mod are layered in the same way, but the program does not run their code, and says so.
 
 ## A data mod
@@ -176,7 +176,8 @@ ships' models for the ship viewer where the game's data has none.
 
 ## Example
 
-Both examples are for Lightspeed and are left out of a game of Hyperspeed.
+Each example has a README in its directory. Two are mods of data for Lightspeed and are left out of a game of
+Hyperspeed; `lua-ledger` is a [mod written in Lua](#mods-written-in-lua) for either game.
 
 `mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
 `tests/assets/shipped_data_test.cpp` loads it and checks the change.
@@ -188,10 +189,92 @@ The launcher prints `mod: <id>` for each mod it layers. Every mod found in the d
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
 launcher).
 
+## Mods written in Lua
+
+A mod of the kind `lua` is a directory with a `mod.toml` and a script (`main.lua`, or the manifest's `entry`). The
+script runs once, as the mod loads; there it says what it wants to hear of. Its files are layered over the game's as a
+data mod's are. This interface may still change.
+
+    id = "my-mod"
+    name = "My mod"
+    version = "1.0.0"
+    kind = "lua"
+    api = 1
+
+    -- main.lua
+    local ss = starspeed
+    ss.on("fight_ended", function(e)
+        if e.won then print("won against species " .. e.species) end
+    end)
+
+### The sandbox
+
+A mod has Lua 5.4's base functions, `table`, `string`, `math` and `utf8`. It has no files, programs, clock or network:
+there is no `io`, `os`, `debug` or `coroutine`, no `dofile`, `loadfile`, `string.dump` or finalizers, `load` takes
+text only, and `collectgarbage` only counts. `require` reads the Lua files of the mod's own directory, and `print`
+writes to the log.
+
+Nothing a mod can see differs from run to run: `tostring` of a table or a function numbers it, `%p` is refused, and
+random numbers come from the game's one stream. `pairs` visits a table in an order that may differ; use
+`ss.sorted_pairs` where the order matters.
+
+Each mod has 64 MiB of memory and each call into it ten million instructions. A mod that goes over either, or raises
+an error nothing catches, is switched off and the log says why; the game goes on. (An error while it loads stops the
+launcher.) The time spent inside Lua's own functions, such as pattern matching, is not counted.
+
+### What `starspeed` holds
+
+| Name | What it does |
+|---|---|
+| `log(text)` | writes a line to the log |
+| `random(n)` | a number from 0 to `n` - 1 (`n` from 1 to 32767) from the game's stream; not while loading |
+| `random15()` | the stream's next number, 0 to 32767; not while loading |
+| `sorted_pairs(t)` | as `pairs`: numbers in ascending order, then strings |
+| `game` | `module` (the game's built-in module), `api`, `clusters`, `species_list` (each with `number` and `name`) |
+| `vars.get(name)` | a variable of the game being played (0 if it has none); any name may be read |
+| `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
+| `vars.add(name, n)` | adds to one of the mod's own, and returns it |
+| `store` | a table kept with the saved game |
+| `on(event, function)` | calls the function when the event happens; in the main script only |
+| `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only |
+
+The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
+
+`store` holds booleans, integers, finite numbers, UTF-8 text, and tables of those keyed by strings and integers, with
+no cycles, up to 8 MiB. A new game starts it as the main script left it; loading a saved game puts that game's back.
+A mod whose store cannot be saved is switched off. Original saved games (`.SAV`) cannot hold it. Keep what must last
+in `store` or in variables, not in locals: those are not saved.
+
+`register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
+settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot
+yet read whether it is pressed.
+
+### Events
+
+A handler is given a table of what happened. Species are numbers, as in `species.json`.
+
+| Event | Its fields |
+|---|---|
+| `game_started` | `cluster` |
+| `game_loaded`, `before_save` | |
+| `leg_flown` | `time`: what the leg added to the expedition's time |
+| `system_reached` | `system` |
+| `before_encounter` | `species`, `level`, `cancelled`: set it to make the leg quiet |
+| `talk_opened` | `species`, `cluster` |
+| `talk_action` | `name`, `arg` |
+| `talk_closed` | `species` |
+| `fight_started` | `species`, `level` |
+| `fight_ended` | `species`, `level`, `won` |
+| `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
+| `deposit_mined` | `system`, `type` (0 to 4) |
+
+`mods/examples/lua-ledger` uses several of these to keep a ledger of the voyage, for either game.
+
 ## Saved games
 
 A saved game lists the mods that were loaded when it was made. Loading it without one of them gives a warning and
-goes on.
+goes on. It also keeps what each mod written in Lua has in its `store`; what a mod that is not loaded had there is
+carried on to the next save.
 
 A saved game keeps only the price rows that have changed since it was begun. The other rows are those of the mods
 loaded now, so taking a price mod away, or adding one, changes them. An imported original save (`.SAV`) holds every
