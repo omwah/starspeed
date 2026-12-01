@@ -13,6 +13,8 @@ public:
     /// Gives each loaded mod its store from a saved game's `mod_state`, and answers with the
     /// records of the mods that are not loaded.
     virtual nlohmann::json restore(const nlohmann::json& saved) = 0;
+    /// Whether a loaded mod has anything in its store. It changes nothing.
+    virtual bool holds_state() = 0;
     /// The `mod_state` of a game being saved: nothing for a mod whose store is empty or cannot be
     /// written.
     virtual nlohmann::json collect() = 0;

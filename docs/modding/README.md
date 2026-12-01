@@ -211,16 +211,20 @@ data mod's are. This interface may still change.
 
 A mod has Lua 5.4's base functions, `table`, `string`, `math` and `utf8`. It has no files, programs, clock or network:
 there is no `io`, `os`, `debug` or `coroutine`, no `dofile`, `loadfile`, `string.dump` or finalizers, `load` takes
-text only, and `collectgarbage` only counts. `require` reads the Lua files of the mod's own directory, and `print`
-writes to the log.
+text only, and `collectgarbage` only counts. `require` reads the Lua files of the mod's own directory (a link there
+may not lead out of it), and `print` writes to the log. `table.insert`, `remove`, `concat`, `sort` and `move` take
+no table with `__len`.
 
-Nothing a mod can see differs from run to run: `tostring` of a table or a function numbers it, `%p` is refused, and
-random numbers come from the game's one stream. `pairs` visits a table in an order that may differ; use
-`ss.sorted_pairs` where the order matters.
+What a mod sees is the same from run to run: `tostring` of a table or a function numbers it, `%p` is refused, and
+random numbers come from the game's one stream. Two things are not: the order in which `pairs` visits keys that are
+tables or functions (use `ss.sorted_pairs`, or number them yourself, where order matters), and when a table with weak
+keys or values loses entries.
 
 Each mod has 64 MiB of memory and each call into it ten million instructions. A mod that goes over either, or raises
 an error nothing catches, is switched off and the log says why; the game goes on. (An error while it loads stops the
-launcher.) The time spent inside Lua's own functions, such as pattern matching, is not counted.
+launcher.) The loops of the `table` functions above, what `string.rep` builds, what is logged and each file required
+count as instructions. Other time spent inside Lua's own functions, such as matching a pattern or joining long
+strings, is not counted, so a mod that does enough of it can still hold up the game.
 
 ### What `starspeed` holds
 
@@ -231,19 +235,20 @@ launcher.) The time spent inside Lua's own functions, such as pattern matching, 
 | `random15()` | the stream's next number, 0 to 32767; not while loading |
 | `sorted_pairs(t)` | as `pairs`: numbers in ascending order, then strings |
 | `game` | `module` (the game's built-in module), `api`, `clusters`, `species_list` (each with `number` and `name`) |
-| `vars.get(name)` | a variable of the game being played (0 if it has none); any name may be read |
+| `vars.get(name)` | a variable of the game being played (0 if it has none); any may be read (an earlier name is refused with the present one) |
 | `vars.set(name, n)` | sets one of the mod's own: `name` is put under `mod.<id>.` |
 | `vars.add(name, n)` | adds to one of the mod's own, and returns it |
 | `store` | a table kept with the saved game |
-| `on(event, function)` | calls the function when the event happens; in the main script only |
-| `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only |
+| `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
+| `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
 
 `store` holds booleans, integers, finite numbers, UTF-8 text, and tables of those keyed by strings and integers, with
-no cycles, up to 8 MiB. A new game starts it as the main script left it; loading a saved game puts that game's back.
-A mod whose store cannot be saved is switched off. Original saved games (`.SAV`) cannot hold it. Keep what must last
-in `store` or in variables, not in locals: those are not saved.
+no cycles, nested at most 64 deep, with at most 200,000 values and 8 MiB of text. A table held in two places comes
+back as two. A new game starts the store as the main script left it; loading a saved game puts that game's back. A
+mod whose store cannot be saved is switched off. Original saved games (`.SAV`) cannot hold it. Keep what must last in
+`store` or in variables, not in locals: those are not saved.
 
 `register_action("mod.<id>.<action>", {"key:j", "pad:north"}, where)` lists the action on a "Mods" page of the key
 settings, where the player may change its keys; `where` is `"fight"`, `"menus"`, `"both"` or `"chart"`. A mod cannot

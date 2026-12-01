@@ -70,6 +70,7 @@ public:
 
     void new_game() override;
     nlohmann::json restore(const nlohmann::json& saved) override;
+    bool holds_state() override;
     nlohmann::json collect() override;
 
     /// The state of a mod that was loaded (null: none).

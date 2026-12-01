@@ -27,7 +27,7 @@ A layer uses only the layers above it in this list.
 8. `engine/platform`: the SDL3 window, input events, gamepads and audio output. This is the only layer that includes
    SDL, and the rest builds without it.
 9. `engine/script`: the runtime of mods written in Lua (the vendored `third_party/lua`): one sandboxed state for
-   each mod, with its limits and errors, and nothing in it that differs from run to run. It knows nothing of games:
+   each mod, with its limits and errors, kept from files and the machine. It knows nothing of games:
    `games/common/script` loads the mods and gives them the game.
 10. `games/`: the games themselves.
 11. `app/starspeed`: the launcher.

@@ -6,11 +6,16 @@
 /// What a mod is given: `base` (without `dofile` and `loadfile`; `collectgarbage` only counts;
 /// `load` takes text), `table`, `string` (without `dump`), `math` (without `random` and
 /// `randomseed`) and `utf8`; `require` for the files of its own directory; `print`, to the log.
-/// Nothing it can see differs from run to run: `tostring` of a table or a function numbers it, `%p`
-/// is refused, finalizers are refused, and random numbers come from the game's stream. A mod has 64
-/// MiB and each call into it ten million instructions, at least. The time C functions spend
-/// (patterns) is not counted, nor is that of `table.move` over a long range. When a table with weak
-/// keys or values loses entries depends on the machine.
+/// What it sees is the same from run to run: `tostring` of a table or a function numbers it, `%p`
+/// is refused, finalizers are refused, and random numbers come from the game's stream. Two things
+/// are not: the order `pairs` visits keys that are tables or functions, and when a table with weak
+/// keys or values loses entries.
+///
+/// A mod has 64 MiB and each call into it ten million instructions, at least. The loops of
+/// `table.insert`, `remove`, `concat`, `sort` and `move`, what `string.rep` builds, what is logged
+/// and each file required are charged as instructions (those `table` functions take no table with
+/// `__len`). Other time spent inside Lua's own functions, such as matching a pattern or joining
+/// long strings, is not counted.
 ///
 /// Nothing of a state is guarded outside `call`: whoever reads a value a mod gave, outside a call,
 /// reads it raw

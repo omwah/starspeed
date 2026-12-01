@@ -217,7 +217,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     using F = formats::original_save;
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
-    if (!mod_state_now().empty())
+    if (!absent_mod_states_.empty() || (mod_states_ && mod_states_->holds_state()))
         std::fprintf(
             stderr,
             "warning: a saved game of the original cannot hold what mods keep; it is left out\n");

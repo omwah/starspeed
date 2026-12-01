@@ -382,4 +382,66 @@ TEST(lua_runtime, calls_a_switched_off_mod_no_more_and_says_why_once) {
     EXPECT_EQ(b.log, (std::vector<std::string>{"m: switched off: it broke"}));
 }
 
+// The library's own loops run no instruction: each is charged for before it runs.
+TEST(lua_runtime, stops_the_librarys_loops_that_would_run_without_end) {
+    const char* const endless[] = {
+        R"(local t = setmetatable({}, {__index = rawequal, __newindex = rawequal}) for i = 0, 40 do rawset(t, 1 << i, 0) end rawset(t, 3, 0)
+           table.move(t, 1, math.maxinteger - 1, 2))",
+        R"(table.move({}, 1, math.maxinteger - 1, 2))",
+        R"(table.concat(setmetatable({}, {__index = function() return "" end}), "", 1, math.maxinteger))",
+        R"(getmetatable("").__index = string.sub
+           table.concat(setmetatable({}, {__index = ""}), "", 1, math.maxinteger))",
+        R"(for i = 1, math.maxinteger do table.sort({3, 2, 1}) string.rep("x", 1000000) end)",
+        R"(local s = string.rep("x", 1 << 20) while true do print(s) end)",
+        R"(while true do pcall(require, "none") end)"};
+    for (const char* const script : endless) {
+        box b{small()};
+        const auto ran = b.run(script);
+        ASSERT_FALSE(ran) << script;
+        EXPECT_EQ(ran.error().kind, script_error_kind::instruction_limit)
+            << script << ": " << ran.error().message;
+    }
+    box b;
+    EXPECT_EQ(b.printed(R"(
+        print(#string.rep("", math.maxinteger), string.rep("ab", 3, ","))
+        local t = {}
+        for i = 1, 2000 do table.insert(t, i) end
+        table.insert(t, 1, 0)
+        print(#t, table.remove(t, 1), table.remove(t), table.concat({1, 2, 3}, "+"))
+        table.sort(t, function(a, c) return a > c end)
+        print(t[1], table.move({1, 2}, 1, 2, 2)[3])
+        local own = setmetatable({}, {__len = function() return math.maxinteger - 1 end})
+        for _, call in ipairs{function() table.insert(own, 1, 0) end, function() table.remove(own) end,
+                              function() table.concat(own) end, function() table.sort(own) end} do
+            local ok, why = pcall(call)
+            print(ok, why:match("__len") ~= nil)
+        end)"),
+              "0\tab,ab,ab|2001\t0\t2000\t1+2+3|1999\t2|false\ttrue|false\ttrue|false\ttrue|false\t"
+              "true");
+}
+
+TEST(lua_runtime, keeps_a_failure_while_reading_a_file_an_error_in_words) {
+    core::shared_rng stream{1};
+    std::vector<std::string> log;
+    lua_runtime runtime({stream,
+                         [](std::string_view, std::string_view path) -> core::result<std::string> {
+                             if (path == "main.lua")
+                                 return std::string(R"(
+                     local ok, why = pcall(require, "boom")
+                     starspeed.log(tostring(ok) .. " " .. type(why) .. " " .. why)
+                     ok, why = pcall(print, "fail")
+                     starspeed.log(tostring(ok) .. " " .. why))");
+                             throw std::runtime_error("the disk is gone");
+                         },
+                         [&log](std::string_view, std::string_view line) {
+                             if (line == "fail")
+                                 throw std::runtime_error("the log is full");
+                             log.emplace_back(line);
+                         }});
+    const auto ran = runtime.run_main(runtime.open("m"), "main.lua");
+    ASSERT_TRUE(ran) << ran.error().message;
+    EXPECT_EQ(log,
+              (std::vector<std::string>{"false string the disk is gone", "false the log is full"}));
+}
+
 } // namespace

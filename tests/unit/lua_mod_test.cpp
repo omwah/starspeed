@@ -492,4 +492,81 @@ TEST_F(lua_mods, the_ledger_example_counts_the_voyage_and_keeps_it) {
     EXPECT_EQ(log_, written);
 }
 
+TEST_F(lua_mods, may_not_follow_a_link_out_of_their_directory) {
+    file("m", "main.lua", "print(pcall(require, 'away') == false, require('near'))");
+    file("m", "inside/near.lua", "return 'near'");
+    file("elsewhere", "secret.lua", "return 'secret'");
+    std::error_code error;
+    fs::create_symlink(root_ / "elsewhere" / "secret.lua", root_ / "m" / "away.lua", error);
+    if (error)
+        GTEST_SKIP() << "no links can be made here";
+    fs::create_symlink(root_ / "m" / "inside" / "near.lua", root_ / "m" / "near.lua");
+    const auto loaded = load({found("m")});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: true\tnear"}));
+}
+
+TEST_F(lua_mods, hear_an_event_with_so_many_functions_and_add_so_many_actions) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        for i = 1, 16 do ss.on("leg_flown", function() end) end
+        ss.on("game_loaded", function() end)
+        print(pcall(ss.on, "leg_flown", function() end))
+        for i = 1, 32 do ss.register_action("mod.m.a" .. i, {}, "both") end
+        print(pcall(ss.register_action, "mod.m.more", {}, "both")))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_EQ(log_.size(), 2u);
+    EXPECT_NE(log_[0].find("false"), std::string::npos);
+    EXPECT_NE(log_[0].find("at most 16"), std::string::npos) << log_[0];
+    EXPECT_NE(log_[1].find("at most 32"), std::string::npos) << log_[1];
+    EXPECT_EQ(actions_.table().size(), starspeed::games::ui::binding_table().size() + 32);
+}
+
+TEST_F(lua_mods, are_switched_off_at_once_by_a_first_store_that_cannot_be_saved) {
+    const auto loaded = load_one(R"(
+        starspeed.store.f = print
+        starspeed.on("leg_flown", function() print("still called") end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("switched off: its store cannot be saved"), std::string::npos)
+        << log_[0];
+    publish(hooks::leg_flown{});
+    EXPECT_EQ(log_.size(), 1u);
+}
+
+TEST_F(lua_mods, say_whether_they_keep_anything_without_being_changed_by_the_question) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.on("leg_flown", function() ss.store.f = print end)
+        ss.on("system_reached", function() print("still called") end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_FALSE(loader_->holds_state());
+    publish(hooks::leg_flown{});
+    EXPECT_TRUE(loader_->holds_state());
+    publish(hooks::system_reached{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: still called"}));
+}
+
+TEST_F(lua_mods, load_a_damaged_record_of_a_saved_game_without_fault) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.store.kept = 1
+        ss.on("game_loaded", function() print(type(ss.store), ss.store.kept) end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    std::string deep = "1";
+    for (int i = 0; i < 500; ++i)
+        deep = "[" + deep + "]";
+    for (const std::string saved :
+         {R"(null)", R"([1])", R"({"m":7})", R"({"m":{}})", R"({"m":{"store":7}})",
+          R"({"m":{"store":null}})",
+          R"({"m":{"store":{"#":1,"#x":2,"#01":3,"#99999999999999999999":4}}})",
+          R"({"m":{"store":{"big":18446744073709551615}}})"}) {
+        loader_->restore(nlohmann::json::parse(saved));
+        publish(hooks::game_loaded{});
+    }
+    loader_->restore(nlohmann::json::parse(R"({"m":{"store":)" + deep + "}}"));
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_.size(), 9u);
+}
+
 } // namespace

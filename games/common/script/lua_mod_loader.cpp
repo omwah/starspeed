@@ -21,6 +21,9 @@ namespace {
 
 using starspeed::script::lua_mod;
 
+constexpr int most_actions = 32;  ///< a mod's
+constexpr int most_handlers = 16; ///< a mod's, for one event
+
 /// Whether `path` names a file inside a directory it is joined to.
 bool stays_inside(std::string_view path) {
     const std::filesystem::path p(path);
@@ -184,13 +187,24 @@ core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string
     std::error_code error;
     if (!std::filesystem::is_regular_file(file, error))
         return core::fail(core::errc::not_found, "no such file of the mod's");
-    std::ifstream in(file, std::ios::binary);
+    // (A link in the mod's directory may not lead out of it.)
+    const auto root = std::filesystem::canonical(at->second, error);
+    if (error)
+        return core::fail(core::errc::io, "the mod's directory cannot be read");
+    const auto real = std::filesystem::canonical(file, error);
+    if (error ||
+        std::mismatch(root.begin(), root.end(), real.begin(), real.end()).first != root.end())
+        return core::fail(core::errc::not_found, "no such file of the mod's");
+    std::ifstream in(real, std::ios::binary);
     if (!in)
         return core::fail(core::errc::io, "the file cannot be read");
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
 
 void lua_mod_loader::give_functions(lua_mod& mod) {
+    // How many handlers (by event) and actions the mod has registered: each handler has a call's
+    // whole count to itself, so their number is bounded too.
+    const auto registered = std::make_shared<std::map<std::string, int, std::less<>>>();
     // The variables of the game being played, and the name the call is about.
     const auto variables = [this](lua_State* l) -> hooks::variable_map& {
         auto* const values = sources_.variables ? sources_.variables() : nullptr;
@@ -229,7 +243,7 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         lua_pushinteger(l, value);
         return 1;
     });
-    mod.define("register_action", [this, &mod](lua_State* l) {
+    mod.define("register_action", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         ui::binding_entry action;
@@ -251,11 +265,15 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
         if (!action.action.starts_with(own) || action.action.size() == own.size())
             return luaL_error(l, "'%s': a mod's action is named '%s...'", text, own.c_str());
         action.what = mod.id() + ": " + action.action.substr(own.size());
+        int& actions = (*registered)["action"];
+        if (actions >= most_actions)
+            return luaL_error(l, "a mod has at most %d actions", most_actions);
         if (const auto added = registering_->register_action(std::move(action)); !added)
             return luaL_error(l, "%s", added.error().message.c_str());
+        ++actions;
         return 0;
     });
-    mod.define("on", [this, &mod](lua_State* l) {
+    mod.define("on", [this, &mod, registered](lua_State* l) {
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         luaL_checktype(l, 2, LUA_TFUNCTION);
@@ -263,6 +281,11 @@ void lua_mod_loader::give_functions(lua_mod& mod) {
             return luaL_error(l, "ss.on is for the mod's main chunk");
         for (const auto& event : events)
             if (event.name == std::string_view(text, size)) {
+                int& handlers = (*registered)["on " + std::string(event.name)];
+                if (handlers >= most_handlers)
+                    return luaL_error(l, "a mod hears an event with at most %d functions",
+                                      most_handlers);
+                ++handlers;
                 lua_pushvalue(l, 2);
                 event.hear(*registering_, mod, there_, luaL_ref(l, LUA_REGISTRYINDEX));
                 return 0;
@@ -331,6 +354,16 @@ nlohmann::json lua_mod_loader::restore(const nlohmann::json& saved) {
             set_store(*runtime_.mod(id), record["store"]);
     }
     return others;
+}
+
+bool lua_mod_loader::holds_state() {
+    return std::any_of(loaded_.begin(), loaded_.end(), [this](const auto& loaded) {
+        lua_mod* const mod = runtime_.mod(loaded.id);
+        if (!mod)
+            return false;
+        const auto store = read_store(*mod);
+        return !store || !store->empty();
+    });
 }
 
 nlohmann::json lua_mod_loader::collect() {
@@ -405,6 +438,12 @@ core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::
         return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
     }
     auto first = read_store(mod);
+    if (!first) {
+        mod.switch_off({id,
+                        starspeed::script::script_error_kind::runtime,
+                        "its store cannot be saved: " + first.error(),
+                        {}});
+    }
     loaded_.push_back({id, ext::to_string(manifest.ver),
                        first ? std::move(*first) : nlohmann::json(nlohmann::json::object())});
     return {};

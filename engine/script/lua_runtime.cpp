@@ -1,6 +1,8 @@
 #include "script/lua_runtime.h"
 
 // (Lua is built here as C++: its headers are included as they are.)
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
@@ -78,6 +80,106 @@ struct lua_mod::internals {
             lua_sethook(l, &count, LUA_MASKCOUNT, 1);
         }
         luaL_error(l, too_long);
+    }
+
+    /// Counts work a function of Lua's own is about to do, which runs no instruction, as that many
+    /// instructions.
+    static void charge(lua_State* l, std::uint64_t units) {
+        auto& mod = of(l);
+        const std::uint64_t limit = mod.owner_.limits().instructions_per_call;
+        if (!mod.over_instructions_) {
+            mod.instructions_ += std::min(units, limit);
+            if (mod.instructions_ < limit)
+                return;
+            mod.over_instructions_ = true;
+            lua_sethook(l, &count, LUA_MASKCOUNT, 1);
+        }
+        luaL_error(l, too_long);
+    }
+
+    /// How many a range of whole numbers holds.
+    static std::uint64_t range(lua_Integer first, lua_Integer last) {
+        if (last < first)
+            return 0;
+        const std::uint64_t span =
+            static_cast<std::uint64_t>(last) - static_cast<std::uint64_t>(first);
+        return span == UINT64_MAX ? span : span + 1;
+    }
+
+    // `string.rep` and the functions of `table` loop as often as their caller says, running no
+    // instruction: each is charged for its loop first. So that the length charged for is the length
+    // used, a table that says its own length (`__len`) is not taken.
+    static lua_Integer plain_length(lua_State* l) {
+        luaL_checktype(l, 1, LUA_TTABLE);
+        if (luaL_getmetafield(l, 1, "__len") != LUA_TNIL)
+            luaL_argerror(l, 1, "a table with __len is not taken");
+        return static_cast<lua_Integer>(lua_rawlen(l, 1));
+    }
+
+    static int repeat_string(lua_State* l) {
+        std::size_t size = 0, between = 0;
+        luaL_checklstring(l, 1, &size);
+        const lua_Integer times = luaL_checkinteger(l, 2);
+        luaL_optlstring(l, 3, "", &between);
+        const std::uint64_t each = std::uint64_t{size} + between;
+        if (times > 0 && each == 0) {
+            lua_pushliteral(l, "");
+            return 1;
+        }
+        // (A result past the mod's memory is refused by the memory it would take.)
+        const std::uint64_t most = of(l).memory_limit_;
+        if (times > 0 && static_cast<std::uint64_t>(times) <= most / each)
+            charge(l, static_cast<std::uint64_t>(times) * each / 64);
+        return pass_on(l);
+    }
+
+    static int insert_value(lua_State* l) {
+        const lua_Integer length = plain_length(l);
+        if (lua_gettop(l) == 3) {
+            const lua_Integer at = luaL_checkinteger(l, 2);
+            if (at >= 1 && at <= length)
+                charge(l, range(at, length));
+        }
+        return pass_on(l);
+    }
+
+    static int remove_value(lua_State* l) {
+        const lua_Integer length = plain_length(l);
+        const lua_Integer at = luaL_optinteger(l, 2, length);
+        if (at >= 1 && at < length)
+            charge(l, range(at, length));
+        return pass_on(l);
+    }
+
+    static int concat_values(lua_State* l) {
+        const lua_Integer length = plain_length(l);
+        charge(l, range(luaL_optinteger(l, 3, 1), luaL_optinteger(l, 4, length)));
+        return pass_on(l);
+    }
+
+    static int sort_values(lua_State* l) {
+        charge(l, static_cast<std::uint64_t>(plain_length(l)));
+        return pass_on(l);
+    }
+
+    static int move_values(lua_State* l) {
+        charge(l, range(luaL_checkinteger(l, 2), luaL_checkinteger(l, 3)));
+        return pass_on(l);
+    }
+
+    /// A function of the sandbox's that calls the program: no C++ exception goes into Lua.
+    template <lua_CFunction Fn> static int guarded(lua_State* l) {
+        try {
+            return Fn(l);
+        } catch (const starspeed_lua_unwind&) {
+            throw;
+        } catch (const std::exception& e) {
+            lua_pushstring(l, e.what());
+        } catch (...) {
+            lua_pushliteral(l, "the program failed");
+        }
+        of(l).host_failed_ = true;
+        return lua_error(l);
     }
 
     /// A function of the program's: no C++ exception goes through Lua.
@@ -209,6 +311,7 @@ struct lua_mod::internals {
             line.append(text, size);
             lua_pop(l, 1);
         }
+        charge(l, line.size());
         mod.owner_.log(mod.id_, line);
         return 0;
     }
@@ -262,10 +365,12 @@ struct lua_mod::internals {
             if (c == '.')
                 c = '/';
         path += ".lua";
+        charge(l, 1000); // (a file asked for again and again is read each time it fails)
         {
             const auto source = mod.owner_.services().read(mod.id_, path);
             if (!source)
                 return luaL_error(l, "the mod has no file '%s'", path.c_str());
+            charge(l, source->size() / 16);
             const std::string chunk = "@" + mod.id_ + "/" + path;
             if (luaL_loadbufferx(l, source->data(), source->size(), chunk.c_str(), "t") != LUA_OK)
                 return lua_error(l);
@@ -339,14 +444,24 @@ struct lua_mod::internals {
         for (const auto& [name, fn] :
              {std::pair<const char*, lua_CFunction>{"collectgarbage", &collect_garbage},
               {"tostring", &to_string},
-              {"print", &print},
-              {"require", &require}}) {
+              {"print", &guarded<&print>},
+              {"require", &guarded<&require>}}) {
             lua_pushcfunction(l, fn);
             lua_setfield(l, -2, name);
         }
         lua_pop(l, 1);
         lua_getglobal(l, LUA_STRLIBNAME);
         wrap(l, -1, "format", &format_string);
+        wrap(l, -1, "rep", &repeat_string);
+        lua_pop(l, 1);
+        lua_getglobal(l, LUA_TABLIBNAME);
+        for (const auto& [name, fn] :
+             {std::pair<const char*, lua_CFunction>{"insert", &insert_value},
+              {"remove", &remove_value},
+              {"concat", &concat_values},
+              {"sort", &sort_values},
+              {"move", &move_values}})
+            wrap(l, -1, name, fn);
         lua_pop(l, 1);
 
         lua_newtable(l);
@@ -379,6 +494,7 @@ lua_mod::lua_mod(lua_runtime& owner, std::string id) : owner_(owner), id_(std::m
         std::size_t size = 0;
         const char* const text = luaL_checklstring(l, 1, &size);
         auto& mod = internals::of(l);
+        internals::charge(l, size);
         mod.owner_.log(mod.id_, {text, size});
         return 0;
     });
