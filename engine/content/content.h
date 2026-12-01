@@ -69,6 +69,11 @@ struct font {
     /// significant bit leftmost.
     int row_bytes = 1;
     std::vector<std::vector<std::uint8_t>> glyphs;
+    /// Pixels of the glyphs to a unit of the screen's space, each way. A font of 1 is drawn as the
+    /// original's driver draws (a pixel to a unit); a finer one has its measures (heights, widths,
+    /// spacing) in its own pixels, and is drawn that fine where the picture has as many pixels to
+    /// a unit. Text is still measured and placed in units.
+    int detail = 1;
 
     int rows() const { return height + descender; }
     bool has(int ch) const { return ch >= first_char && ch < first_char + glyph_count; }
