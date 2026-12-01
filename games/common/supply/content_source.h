@@ -42,7 +42,11 @@ public:
     virtual const std::optional<engine_room_content>& engine_room() const = 0;
     virtual const translator_content& translator() const = 0;
 
-    // The game's larger pieces, by name. Each request reads and decodes afresh.
+    // The game's larger pieces, by name. Each request reads and decodes afresh. The engine asks
+    // for these by what they are for: the pictures "talk.buttons" and "title.logo"; the scenes
+    // "title.scene", "title.doors", "title.credits", "bay" and "ending"; the models and colours
+    // "ships", the models "title", the colours "chart", and a species' own as "fleet.<name>"; the
+    // fonts "body" and "talk". Other names are those the game's own content gives.
 
     /// A picture with its own colours; null if the game has none or it cannot be read.
     virtual std::shared_ptr<const content::image> picture(std::string_view name) const = 0;

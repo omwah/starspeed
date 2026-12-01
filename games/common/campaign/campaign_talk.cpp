@@ -171,8 +171,8 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     if (!terrain)
         return std::nullopt;
     if (!talk_view_) {
-        auto fonts = content_->fonts("aliens.fnt");
-        const auto buttons = content_->picture("buttons.pic");
+        auto fonts = content_->fonts("talk");
+        const auto buttons = content_->picture("talk.buttons");
         if (!fonts || fonts->size() < 4 || !buttons)
             return std::nullopt;
         screens::conversation_screen::translator t;

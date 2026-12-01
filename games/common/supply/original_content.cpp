@@ -15,6 +15,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -578,6 +579,35 @@ translator_content read_translator(const blocks& from) {
             kept("talk.navigation")};
 }
 
+/// The files the engine asks for by what they are for, and where a game keeps them.
+struct kept_file {
+    std::string_view asked, file;
+};
+constexpr std::array picture_files{kept_file{"talk.buttons", "buttons.pic"},
+                                   kept_file{"title.logo", "lspdlogo.pic"}};
+constexpr std::array animation_files{
+    kept_file{"title.scene", "ces7.pan"}, kept_file{"title.doors", "out1.pan"},
+    kept_file{"title.credits", "out2.pan"}, kept_file{"bay", "refit.pan"},
+    kept_file{"ending", "ending.pan"}};
+constexpr std::array model_files{kept_file{"ships", "us3d.zdt"},
+                                 kept_file{"title", "title3d1.zdt"}};
+constexpr std::array colour_files{kept_file{"ships", "US3D.PAL"}, kept_file{"chart", "NAV.PAL"}};
+constexpr std::array font_files{kept_file{"body", "space.fnt"}, kept_file{"talk", "aliens.fnt"}};
+/// A species' own models and colours are asked for as "fleet." and the name its data gives.
+constexpr std::string_view fleet_prefix = "fleet.";
+
+/// The file behind a name: one of the table's, a fleet's, or the name itself (the game's other
+/// files are named by its content).
+std::string file_of(std::span<const kept_file> table, std::string_view asked,
+                    std::string_view fleet_extension = {}) {
+    for (const auto& entry : table)
+        if (entry.asked == asked)
+            return std::string(entry.file);
+    if (!fleet_extension.empty() && asked.starts_with(fleet_prefix))
+        return std::string(asked.substr(fleet_prefix.size())) + std::string(fleet_extension);
+    return std::string(asked);
+}
+
 class original_content final : public content_source {
 public:
     original_content(const vfs::vfs& files, const content::game_content& program,
@@ -604,21 +634,22 @@ public:
     const translator_content& translator() const override { return translator_; }
 
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
-        const auto bytes = read(name);
+        const auto bytes = read(file_of(picture_files, name));
         if (!bytes)
             return nullptr;
         auto image = formats::load_pic_image(*bytes);
         return image ? std::make_shared<const content::image>(std::move(*image)) : nullptr;
     }
     std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
-        const auto bytes = read(name);
+        const auto bytes = read(file_of(animation_files, name));
         if (!bytes)
             return nullptr;
         auto pan = formats::parse_pan(*bytes);
         return pan ? std::make_shared<const formats::pan_file>(std::move(*pan)) : nullptr;
     }
     std::shared_ptr<const formats::model_catalog> model_set(std::string_view name) const override {
-        const auto bytes = read(name);
+        const auto file = file_of(model_files, name, ".zdt");
+        const auto bytes = read(file);
         if (!bytes)
             return nullptr;
         const auto unpacked = formats::unpack_data_file(*bytes);
@@ -627,11 +658,11 @@ public:
         auto catalog = formats::parse_model_catalog(*unpacked);
         if (!catalog)
             return nullptr;
-        catalog->name = name;
+        catalog->name = file; // (what presentations know a model by)
         return std::make_shared<const formats::model_catalog>(std::move(*catalog));
     }
     bool has_models(std::string_view name) const override {
-        return files_->exists(std::string(name));
+        return files_->exists(file_of(model_files, name, ".zdt"));
     }
     std::optional<formats::palette_range> colours(std::string_view name) const override {
         const auto file = read("pal3d.cat");
@@ -646,7 +677,7 @@ public:
                 c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
             return made;
         };
-        const auto wanted = upper(name);
+        const auto wanted = upper(file_of(colour_files, name, ".PAL"));
         for (const auto& member : *members) {
             if (upper(member.name) != wanted)
                 continue;
@@ -657,7 +688,7 @@ public:
         return std::nullopt;
     }
     core::result<std::vector<content::font>> fonts(std::string_view name) const override {
-        const auto bytes = files_->read(std::string(name));
+        const auto bytes = files_->read(file_of(font_files, name));
         if (!bytes)
             return std::unexpected(bytes.error());
         return formats::parse_fnt(*bytes);

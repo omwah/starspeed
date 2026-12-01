@@ -83,11 +83,11 @@ core::result<std::unique_ptr<front_screens>> front_screens::load(const vfs::vfs&
     g->pages_ = source.screens().menus.pages;
 
     // The body font: the second font of SPACE.FNT.
-    auto fonts = source.fonts("space.fnt");
+    auto fonts = source.fonts("body");
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
-        return fail(errc::bad_format, "space.fnt has no usable font");
+        return fail(errc::bad_format, "the body font cannot be used");
     g->font_ = (*fonts)[1];
     g->campaign_ = campaign;
     return g;
@@ -236,7 +236,7 @@ bool front_screens::menu_assets(screens::cockpit_menu_screen::assets& a) {
     }
     if (!ship_palette_) {
         // The colours the ships are drawn in (the catalog's US3D), under the cockpit's own.
-        if (const auto named = content_->colours("US3D.PAL"))
+        if (const auto named = content_->colours("ships"))
             ship_palette_ = named->colors;
         if (!ship_palette_)
             return false;
@@ -341,7 +341,7 @@ std::unique_ptr<ui::screen> front_screens::make_options_menu() {
         return nullptr;
     const auto& words = pages_[5];
     std::vector<screens::cockpit_menu_screen::item> items;
-    const bool ships = trig_ && content_->has_models("us3d.zdt");
+    const bool ships = trig_ && content_->has_models("ships");
     for (auto it = words.begin() + 2; it != words.end(); ++it)
         items.push_back({*it, false}); // (nothing behind most of them yet)
     if (items.size() >= 4)

@@ -47,11 +47,11 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
     g->spare_cell_ = trading.spare_cells;
 
     // The body font: the second font of SPACE.FNT.
-    auto fonts = g->content_->fonts("space.fnt");
+    auto fonts = g->content_->fonts("body");
     if (!fonts)
         return std::unexpected(fonts.error());
     if (fonts->size() < 2 || (*fonts)[1].glyphs.empty())
-        return fail(errc::bad_format, "space.fnt has no usable font");
+        return fail(errc::bad_format, "the body font cannot be used");
     g->font_ = (*fonts)[1];
     g->message_font_ = (*fonts)[0];
 
@@ -294,10 +294,10 @@ void campaign::load_ship_assets() {
         player_ship_ = new_ship_ = *tables.new_ship;
     if (!tables.angles->trig)
         return;
-    const auto models = content_->model_set("us3d.zdt");
+    const auto models = content_->model_set("ships");
     if (!models)
         return;
-    if (const auto colours = content_->colours("US3D.PAL")) {
+    if (const auto colours = content_->colours("ships")) {
         screens::ship_view_screen::assets a;
         a.models = models;
         a.trig = tables.angles->trig;

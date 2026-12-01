@@ -64,7 +64,7 @@ std::string campaign::models_stem(int species, int level) const {
 }
 
 std::optional<content::palette> campaign::fleet_palette(std::string_view stem) const {
-    const auto colours = content_->colours(std::string(stem) + ".pal");
+    const auto colours = content_->colours("fleet." + std::string(stem));
     return colours ? std::optional(colours->colors) : std::nullopt;
 }
 
@@ -76,7 +76,7 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
     }
     if (fleet_stem(species, level).empty())
         return std::nullopt;
-    const auto models = content_->model_set(models_stem(species, level) + ".zdt");
+    const auto models = content_->model_set("fleet." + models_stem(species, level));
     if (!models)
         return std::nullopt;
     auto palette = fleet_palette(fleet_stem(species, level));
@@ -753,8 +753,8 @@ std::unique_ptr<ui::screen> campaign::make_intro() {
 std::unique_ptr<ui::screen> campaign::make_opening() {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
-    const auto models = content_->model_set("title3d1.zdt");
-    const auto logo = content_->picture("lspdlogo.pic");
+    const auto models = content_->model_set("title");
+    const auto logo = content_->picture("title.logo");
     if (!models || !logo || !logo->pal)
         return nullptr;
     screens::opening_screen::assets a;
@@ -764,12 +764,12 @@ std::unique_ptr<ui::screen> campaign::make_opening() {
     a.math = flight_math_;
     a.star_tables = star_tables_;
     a.palette = *logo->pal;
-    a.title_animation = content_->animation("ces7.pan");
-    if (auto pan = content_->animation("refit.pan"); pan && pan->background)
+    a.title_animation = content_->animation("title.scene");
+    if (auto pan = content_->animation("bay"); pan && pan->background)
         a.bay_animation = std::move(pan);
     a.cockpit = load_cockpit();
-    a.doors_animation = content_->animation("out1.pan");
-    a.credits_animation = content_->animation("out2.pan");
+    a.doors_animation = content_->animation("title.doors");
+    a.credits_animation = content_->animation("title.credits");
     a.glow_shades = glow_shades_;
     a.blink_tables = blink_tables_;
     // The title is cut from the picture's top (a row of pixels in from the left, 21 down).
@@ -847,7 +847,7 @@ std::unique_ptr<ui::screen> campaign::make_arrival(entt::entity home, std::optio
 std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> chance) {
     if (!ship_assets_ || !flight_math_)
         return nullptr;
-    const auto models = content_->model_set("title3d1.zdt");
+    const auto models = content_->model_set("title");
     auto cockpit = load_cockpit();
     if (!models || !cockpit || !cockpit->pal)
         return nullptr;
@@ -862,7 +862,7 @@ std::unique_ptr<ui::screen> campaign::make_docking(std::optional<std::uint32_t> 
     a.palette = ship_assets_->palette;
     for (std::size_t i = 0; i < 192; ++i)
         a.palette.colors[i] = cockpit->pal->colors[i];
-    if (auto pan = content_->animation("refit.pan"); pan && pan->background)
+    if (auto pan = content_->animation("bay"); pan && pan->background)
         a.bay_animation = std::move(pan);
     a.cockpit = cockpit;
     a.glow_shades = glow_shades_;

@@ -79,9 +79,9 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
     if (!flight_math_ || ending_picture_name_.empty() || ending_program_words_.size() < ending_words::program_count)
         return nullptr;
-    const auto pan = content_->animation("ending.pan");
+    const auto pan = content_->animation("ending");
     const auto pic = content_->picture(ending_picture_name_);
-    const auto fonts = content_->fonts("aliens.fnt");
+    const auto fonts = content_->fonts("talk");
     if (!pan || !pic || !fonts || fonts->size() < 9)
         return nullptr;
     ending_screen::assets a;
@@ -326,7 +326,7 @@ screens::starmap_screen::assets::information campaign::load_chart_information() 
 }
 
 void campaign::load_chart_palette() {
-    chart_palette_ = load_named_palette("NAV.PAL");
+    chart_palette_ = load_named_palette("chart");
 }
 
 std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
@@ -416,7 +416,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     if (!cockpit_)
         cockpit_ = load_cockpit();
     if (!status_palette_)
-        status_palette_ = load_named_palette("US3D.PAL");
+        status_palette_ = load_named_palette("ships");
     if (!cockpit_ || !status_palette_)
         return std::nullopt;
     screens::status_screen::assets a;
