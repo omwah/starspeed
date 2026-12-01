@@ -8,9 +8,11 @@
 #include "games/common/space3d/trig.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <gtest/gtest.h>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace starspeed::test {

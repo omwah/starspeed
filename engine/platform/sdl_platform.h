@@ -75,8 +75,9 @@ public:
     int largest_scale() const;
 
     /// The GPU, if one was asked for and could be had (null otherwise). Once the device is lost
-    /// it says so (`lost()`), and the window is presented without it.
-    render::gpu_surface* gpu() const;
+    /// it says so (`lost()`), and the window is presented without it. It may be held past the
+    /// platform: it is lost from then on, and does nothing.
+    std::shared_ptr<render::gpu_surface> gpu() const;
 
     /// Wall-clock time since SDL started, in nanoseconds.
     std::uint64_t now_ns() const;

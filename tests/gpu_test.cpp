@@ -75,13 +75,13 @@ protected:
         const present::mesh_model* shown = &model;
         auto painter =
             software ? present::make_software_painter(test::computed_trig(), always(shown))
-                     : present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+                     : present::make_gpu_painter(test::computed_trig(), always(shown), device);
         painter->begin(view, canvas.target());
         painter->draw(test::object_at(dx, dy, dz, test::identity_q15()));
         painter->end();
     }
 
-    std::unique_ptr<render::gpu_surface> device;
+    std::shared_ptr<render::gpu_surface> device;
 };
 
 } // namespace
@@ -121,7 +121,7 @@ TEST_F(gpu, covers_the_same_pixels_as_the_software_painter) {
 
 TEST_F(gpu, the_targets_bracket_encloses_a_mesh_the_gpu_draws) {
     const present::mesh_model* shown = nullptr;
-    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
     test::expect_bracket_encloses_mesh(*painter, shown);
     EXPECT_FALSE(device->lost());
 }
@@ -132,7 +132,7 @@ TEST_F(gpu, keeps_the_nearer_surface_whichever_comes_first) {
     for (const bool near_first : {true, false}) {
         rgba_canvas canvas(64, 40, 1);
         const present::mesh_model* shown = nullptr;
-        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), *device);
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), device);
         painter->begin(view, canvas.target());
         for (int n = 0; n < 2; ++n) {
             const bool near_now = (n == 0) == near_first;
@@ -199,7 +199,7 @@ TEST_F(gpu, a_lost_device_leaves_the_window_presenting_and_the_meshes_to_softwar
     config.sound = false;
     auto window = platform::sdl_platform::create(config);
     ASSERT_TRUE(window) << window.error().message;
-    auto* had = (*window)->gpu();
+    auto had = (*window)->gpu();
     ASSERT_NE(had, nullptr);
     // The window's renderer is told its device is gone.
     SDL_Event lost{};
@@ -227,4 +227,44 @@ TEST_F(gpu, a_lost_device_leaves_the_window_presenting_and_the_meshes_to_softwar
     painter->end();
     paint(soft, model, test::straight_view(64, 40), 7, 400, -5, true);
     EXPECT_EQ(canvas.rgba, soft.rgba);
+}
+
+TEST_F(gpu, refuses_a_picture_too_large_and_goes_on) {
+    content::image wide;
+    wide.width = 40000;
+    wide.height = 1;
+    wide.format = content::pixel_format::rgba8;
+    wide.pixels.assign(40000u * 4u, 255);
+    EXPECT_FALSE(device->upload_texture(wide));
+    EXPECT_FALSE(device->lost());
+    const auto layer = device->draw_layer(8, 8, {0, 0, 8, 8}, {});
+    EXPECT_TRUE(layer) << (layer ? "" : layer.error().message);
+}
+
+TEST_F(gpu, a_painter_may_outlive_the_window_that_had_its_gpu) {
+    device.reset(); // (the platform opens its own)
+    const auto model = test::square(20.3f, {1, 0, 0, 1});
+    const present::mesh_model* shown = &model;
+    std::unique_ptr<present::model_painter> painter;
+    {
+        platform::platform_config config;
+        config.gpu = true;
+        config.sound = false;
+        auto window = platform::sdl_platform::create(config);
+        ASSERT_TRUE(window) << window.error().message;
+        painter = present::make_gpu_painter(test::computed_trig(), always(shown), (*window)->gpu());
+        rgba_canvas canvas(64, 40, 1);
+        painter->begin(test::straight_view(64, 40), canvas.target());
+        painter->draw(test::object_at(7, 400, -5, test::identity_q15()));
+        painter->end();
+        EXPECT_TRUE(canvas.drawn(32, 20));
+    }
+    // The window is gone, and its GPU shut down: the painter draws in software, then goes.
+    rgba_canvas canvas(64, 40, 1), soft(64, 40, 1);
+    painter->begin(test::straight_view(64, 40), canvas.target());
+    painter->draw(test::object_at(7, 400, -5, test::identity_q15()));
+    painter->end();
+    paint(soft, model, test::straight_view(64, 40), 7, 400, -5, true);
+    EXPECT_EQ(canvas.rgba, soft.rgba);
+    painter.reset();
 }

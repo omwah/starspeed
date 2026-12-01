@@ -4,13 +4,17 @@
 #include "render/gpu_surface.h"
 
 #include <SDL3/SDL.h>
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <span>
+#include <string>
 
 namespace starspeed::platform {
 
 /// A GPU surface on its own SDL GPU device, which it owns. The video subsystem must be started
-/// before it is made and stopped after it is gone.
+/// before it is made, and `shut_down` called before the subsystem stops; the object itself may
+/// live on after that (painters may hold it), lost, and does nothing more.
 class sdl_gpu_surface final : public render::gpu_surface {
 public:
     /// A device made for SPIR-V on Vulkan, with the mesh painter's pipeline; or why not.
@@ -19,13 +23,15 @@ public:
     sdl_gpu_surface(const sdl_gpu_surface&) = delete;
     sdl_gpu_surface& operator=(const sdl_gpu_surface&) = delete;
 
-    /// The device, for a 2D renderer that shares it.
+    /// The device, for a 2D renderer that shares it (null once shut down).
     SDL_GPUDevice* device() const { return device_; }
     /// Marks the device lost (the platform was told so): nothing more is drawn with it.
     void mark_lost() { lost_ = true; }
+    /// Lets go of everything on the device and the device itself; from here on it is lost.
+    void shut_down();
 
     std::string name() const override;
-    bool lost() const override { return lost_; }
+    bool lost() const override { return lost_ || !device_; }
     core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
                                   std::span<const std::uint32_t> indices) override;
     core::result<int> upload_texture(const content::image& rgba) override;
@@ -48,8 +54,12 @@ private:
                               std::uint32_t h = 0);
     /// Makes the layer's targets and read-back buffer for a size, keeping them for the next.
     core::result<void> size_layer(int width, int height);
-    /// Says the device failed at `what`, and keeps it from being used again.
-    core::error failed(const char* what);
+    /// Says the device failed at `what` (a command buffer, a submission), and keeps it from
+    /// being used again.
+    core::error device_failed(const char* what);
+    /// Says one thing could not be had (a buffer, a texture too large): it is refused, and the
+    /// device goes on.
+    static core::error refused(const char* what);
     void release_layer();
 
     SDL_GPUDevice* device_ = nullptr;

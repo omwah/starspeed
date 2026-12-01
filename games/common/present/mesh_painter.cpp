@@ -9,9 +9,13 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <limits>
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -124,11 +128,64 @@ void fill_triangle(screen_point a, screen_point b, screen_point c,
     }
 }
 
+/// Whether a part can be drawn: whole triangles, each index one of its points. Both painters
+/// leave out a part that is not.
+bool well_formed(const mesh_model::part& part) {
+    if (part.points.empty() || part.indices.empty() || part.indices.size() % 3 != 0)
+        return false;
+    return std::all_of(part.indices.begin(), part.indices.end(),
+                       [&](std::uint32_t i) { return i < part.points.size(); });
+}
+
+/// A fingerprint of a model: its sizes, colours and a sample of its points, enough to tell that
+/// another model has taken the place of one uploaded (without reading every point each frame).
+std::uint64_t shape_of(const mesh_model& model) {
+    std::uint64_t h = 1469598103934665603ull;
+    const auto mix = [&](std::uint64_t v) {
+        for (int b = 0; b < 8; ++b) {
+            h ^= (v >> (8 * b)) & 0xFF;
+            h *= 1099511628211ull;
+        }
+    };
+    const auto mix_float = [&](float f) {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &f, sizeof bits);
+        mix(bits);
+    };
+    mix(model.parts.size());
+    mix(model.textures.size());
+    for (const auto& t : model.textures) {
+        mix(static_cast<std::uint64_t>(t.width));
+        mix(static_cast<std::uint64_t>(t.height));
+    }
+    for (const auto& part : model.parts) {
+        mix(part.points.size());
+        mix(part.indices.size());
+        mix(static_cast<std::uint64_t>(part.texture + 1));
+        for (const float c : part.colour)
+            mix_float(c);
+        for (const std::size_t at :
+             {std::size_t{0}, part.points.size() / 2, part.points.size() - 1})
+            if (at < part.points.size()) {
+                const auto& v = part.points[at];
+                for (const float f : {v.x, v.y, v.z, v.u, v.v})
+                    mix_float(f);
+            }
+        for (const std::size_t at :
+             {std::size_t{0}, part.indices.size() / 2, part.indices.size() - 1})
+            if (at < part.indices.size())
+                mix(part.indices[at]);
+    }
+    return h;
+}
+
 /// Draws `model` placed so on `target`'s RGBA picture, flat-shaded, inside `cut`.
 void paint_flat(const mesh_model& model, const mesh_placement& place, const paint_target& target,
                 const render::rect& cut, std::vector<float>& depth) {
     const bool lit = place.light != std::array<float, 3>{};
     for (const auto& part : model.parts) {
+        if (!well_formed(part))
+            continue;
         for (std::size_t t = 0; t + 2 < part.indices.size(); t += 3) {
             std::array<screen_point, 3> on{};
             std::array<std::array<double, 3>, 3> at{};
@@ -252,18 +309,13 @@ private:
 /// Meshes on the GPU.
 class gpu_painter final : public model_painter {
 public:
-    gpu_painter(const space3d::trig& trig, mesh_source meshes, render::gpu_surface& gpu)
-        : originals_(trig), meshes_(std::move(meshes)), gpu_(gpu) {}
+    gpu_painter(const space3d::trig& trig, mesh_source meshes,
+                std::shared_ptr<render::gpu_surface> gpu)
+        : originals_(trig), meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
 
     ~gpu_painter() override {
-        if (gpu_.lost())
-            return;
-        for (auto& [model, kept] : uploaded_) {
-            for (const int mesh : kept.meshes)
-                gpu_.release_mesh(mesh);
-            for (const int texture : kept.textures)
-                gpu_.release_texture(texture);
-        }
+        for (auto& [model, kept] : uploaded_)
+            release(kept);
     }
 
     void begin(const view3d& view, paint_target target) override {
@@ -290,12 +342,14 @@ public:
         if (place.light != std::array<float, 3>{})
             light = {place.light[0] * diffuse, place.light[1] * diffuse, place.light[2] * diffuse,
                      ambient};
-        for (std::size_t p = 0; p < model->parts.size(); ++p) {
+        for (std::size_t p = 0; p < model->parts.size() && p < kept->meshes.size(); ++p) {
             const auto& part = model->parts[p];
             render::gpu_draw d;
             d.mesh = kept->meshes[p];
             d.texture =
-                part.texture >= 0 ? kept->textures[static_cast<std::size_t>(part.texture)] : -1;
+                part.texture >= 0 && static_cast<std::size_t>(part.texture) < kept->textures.size()
+                    ? kept->textures[static_cast<std::size_t>(part.texture)]
+                    : -1;
             d.clip = place.clip;
             d.light = light;
             d.colour = part.colour;
@@ -306,10 +360,11 @@ public:
     void end() override {
         if (!placed_.empty() && target_.rgba) {
             const auto cut = window_pixels(view_, target_);
-            auto layer = gpu_.lost()
+            auto layer = gpu_->lost()
                              ? core::result<content::image>(core::fail(core::errc::io, "lost"))
-                             : gpu_.draw_layer(target_.width, target_.height, cut, draws_);
-            if (layer) {
+                             : gpu_->draw_layer(target_.width, target_.height, cut, draws_);
+            if (layer && layer->width == target_.width && layer->height == target_.height &&
+                layer->valid()) {
                 const auto count = static_cast<std::size_t>(target_.width) *
                                    static_cast<std::size_t>(target_.height);
                 for (std::size_t i = 0; i < count; ++i) {
@@ -320,7 +375,8 @@ public:
                     to[0] = from[0], to[1] = from[1], to[2] = from[2], to[3] = 255;
                 }
             } else {
-                // (The device went: the frame's meshes are drawn in software.)
+                // (The GPU could not draw the layer, lost or refusing: the frame's meshes are
+                // drawn in software.)
                 std::vector<float> depth(static_cast<std::size_t>(target_.width) *
                                              static_cast<std::size_t>(target_.height),
                                          std::numeric_limits<float>::infinity());
@@ -335,32 +391,65 @@ public:
 
 private:
     struct kept_model {
+        std::uint64_t shape = 0; ///< what the model looked like when it was uploaded
         std::vector<int> meshes, textures;
     };
 
-    /// The model on the device, uploaded the first time it is drawn; null once the device fails.
+    /// Lets go of a model's copy on the device.
+    void release(const kept_model& kept) {
+        if (gpu_->lost())
+            return;
+        for (const int mesh : kept.meshes)
+            if (mesh >= 0)
+                gpu_->release_mesh(mesh);
+        for (const int texture : kept.textures)
+            if (texture >= 0)
+                gpu_->release_texture(texture);
+    }
+
+    /// The model on the device, uploaded the first time it is drawn, and again if what is at its
+    /// address is no longer the model uploaded; null once the device is lost. A part or picture
+    /// the device refuses is left out (said once).
     const kept_model* upload(const mesh_model& model) {
-        if (gpu_.lost())
+        if (gpu_->lost())
             return nullptr;
-        if (const auto it = uploaded_.find(&model); it != uploaded_.end())
-            return &it->second;
+        const auto shape = shape_of(model);
+        if (const auto it = uploaded_.find(&model); it != uploaded_.end()) {
+            if (it->second.shape == shape)
+                return &it->second;
+            release(it->second);
+            uploaded_.erase(it);
+        }
         kept_model kept;
+        kept.shape = shape;
+        std::string refused;
         for (const auto& texture : model.textures) {
-            const auto id = gpu_.upload_texture(texture);
+            const auto id = gpu_->upload_texture(texture);
             kept.textures.push_back(id ? *id : -1);
+            if (!id && refused.empty())
+                refused = id.error().message;
         }
         for (const auto& part : model.parts) {
-            const auto id = gpu_.upload_mesh(part.points, part.indices);
+            if (!well_formed(part)) {
+                kept.meshes.push_back(-1);
+                continue;
+            }
+            const auto id = gpu_->upload_mesh(part.points, part.indices);
             kept.meshes.push_back(id ? *id : -1);
+            if (!id && refused.empty())
+                refused = id.error().message;
         }
-        if (gpu_.lost())
+        if (gpu_->lost())
             return nullptr;
+        if (!refused.empty())
+            std::fprintf(stderr, "warning: %s; a model is drawn without what was refused\n",
+                         refused.c_str());
         return &uploaded_.emplace(&model, std::move(kept)).first->second;
     }
 
     original_models originals_;
     mesh_source meshes_;
-    render::gpu_surface& gpu_;
+    std::shared_ptr<render::gpu_surface> gpu_;
     view3d view_{};
     paint_target target_{};
     std::vector<render::gpu_draw> draws_;
@@ -371,8 +460,10 @@ private:
 /// The two-plane renderer and the mesh painters.
 class truecolour_presentation final : public presentation {
 public:
-    truecolour_presentation(int per_unit, mesh_source meshes, render::gpu_surface* gpu)
-        : per_unit_(std::max(1, per_unit)), meshes_(std::move(meshes)), gpu_(gpu) {}
+    truecolour_presentation(int per_unit, mesh_source meshes,
+                            std::shared_ptr<render::gpu_surface> gpu)
+        : per_unit_(std::clamp(per_unit, 1, render::two_plane_renderer::max_pixels_per_unit)),
+          meshes_(std::move(meshes)), gpu_(std::move(gpu)) {}
 
     std::unique_ptr<render::renderer> make_renderer() override {
         return std::make_unique<render::two_plane_renderer>(per_unit_);
@@ -380,16 +471,16 @@ public:
     int pixels_per_unit(const core::layout_space&) const override { return per_unit_; }
     std::unique_ptr<model_painter> make_painter(const space3d::trig& trig) override {
         if (gpu_ && !gpu_->lost())
-            return make_gpu_painter(trig, meshes_, *gpu_);
+            return make_gpu_painter(trig, meshes_, gpu_);
         return make_software_painter(trig, meshes_);
     }
     bool wants_gpu() const override { return true; }
-    void use_gpu(render::gpu_surface* gpu) override { gpu_ = gpu; }
+    void use_gpu(std::shared_ptr<render::gpu_surface> gpu) override { gpu_ = std::move(gpu); }
 
 private:
     int per_unit_;
     mesh_source meshes_;
-    render::gpu_surface* gpu_;
+    std::shared_ptr<render::gpu_surface> gpu_;
 };
 
 } // namespace
@@ -522,13 +613,16 @@ std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig,
 }
 
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
-                                                render::gpu_surface& gpu) {
-    return std::make_unique<gpu_painter>(trig, std::move(meshes), gpu);
+                                                std::shared_ptr<render::gpu_surface> gpu) {
+    if (!gpu)
+        return make_software_painter(trig, std::move(meshes));
+    return std::make_unique<gpu_painter>(trig, std::move(meshes), std::move(gpu));
 }
 
-std::unique_ptr<presentation> make_truecolour_presentation(int per_unit, mesh_source meshes,
-                                                           render::gpu_surface* gpu) {
-    return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), gpu);
+std::unique_ptr<presentation>
+make_truecolour_presentation(int per_unit, mesh_source meshes,
+                             std::shared_ptr<render::gpu_surface> gpu) {
+    return std::make_unique<truecolour_presentation>(per_unit, std::move(meshes), std::move(gpu));
 }
 
 } // namespace starspeed::games::present

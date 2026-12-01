@@ -9,6 +9,7 @@
 #include "render/gpu_surface.h"
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -33,9 +34,10 @@ struct mesh_model {
 /// that cannot be read is left out: its parts are drawn in their colour).
 mesh_model make_mesh_model(const formats::gltf_model& model, float scale = 1.0f);
 
-/// Finds the mesh model a `model_ref` names, or null (then nothing is drawn for it). A model it
-/// gives must stay where it is, unchanged, while a painter that drew it lives: the GPU painter
-/// keeps its own copy on the device, found by the model's address.
+/// Finds the mesh model a `model_ref` names, or null (then nothing is drawn for it). The GPU
+/// painter keeps its own copy of a model on the device, found by the model's address and checked
+/// against the model's sizes, colours and a sample of its points: a model should stay where it is,
+/// unchanged, while a painter that drew it lives (another put in its place is uploaded anew).
 using mesh_source = std::function<const mesh_model*(const model_ref&)>;
 
 /// Where an object's meshes go: model space to the GPU's clip space for a picture `width` x
@@ -63,20 +65,24 @@ mesh_placement place_mesh(const view3d& view, const draw_object& object, int wid
                           int per_unit);
 
 /// The software painter: flat-shaded triangles in their base colours, with a depth test, on the
-/// target's RGBA picture. Objects that are original models go to the original's renderer, on the
+/// target's RGBA picture. A part that is not whole triangles of its own points is left out (by
+/// both painters). Objects that are original models go to the original's renderer, on the
 /// indexed one.
 std::unique_ptr<model_painter> make_software_painter(const space3d::trig& trig, mesh_source meshes);
 
-/// The GPU painter: meshes drawn on `gpu` (which must outlive it) into a layer laid over the
-/// target's RGBA picture, with their pictures and the game's light. If the device is lost it draws
-/// as the software painter. Original models go to the original's renderer.
+/// The GPU painter: meshes drawn on `gpu` (null: the software painter instead) into a layer laid
+/// over the target's RGBA picture, with their pictures and the game's light. If the device is
+/// lost, or cannot draw the layer, it draws as the software painter; a mesh or picture the device
+/// refuses is left out. Original models go to the original's renderer.
 std::unique_ptr<model_painter> make_gpu_painter(const space3d::trig& trig, mesh_source meshes,
-                                                render::gpu_surface& gpu);
+                                                std::shared_ptr<render::gpu_surface> gpu);
 
 /// A presentation in true colour: the two-plane renderer at `per_unit` pixels to a unit, and the
-/// GPU painter where `gpu` (if given, or later through `use_gpu`; it must outlive the presentation
-/// and its painters) has not been lost, else the software painter. It wants a GPU.
-std::unique_ptr<presentation> make_truecolour_presentation(int per_unit, mesh_source meshes,
-                                                           render::gpu_surface* gpu = nullptr);
+/// GPU painter where `gpu` (if given, or later through `use_gpu`) has not been lost, else the
+/// software painter. It wants a GPU. `per_unit` is kept to 1 to
+/// `two_plane_renderer::max_pixels_per_unit`.
+std::unique_ptr<presentation>
+make_truecolour_presentation(int per_unit, mesh_source meshes,
+                             std::shared_ptr<render::gpu_surface> gpu = nullptr);
 
 } // namespace starspeed::games::present

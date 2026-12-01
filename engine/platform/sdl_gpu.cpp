@@ -41,9 +41,13 @@ SDL_GPUShader* make_shader(SDL_GPUDevice* device, std::span<const std::uint32_t>
 
 } // namespace
 
-core::error sdl_gpu_surface::failed(const char* what) {
+core::error sdl_gpu_surface::device_failed(const char* what) {
     lost_ = true;
     return core::error{errc::io, std::string("gpu: ") + what + ": " + SDL_GetError()};
+}
+
+core::error sdl_gpu_surface::refused(const char* what) {
+    return core::error{errc::invalid, std::string("gpu: ") + what + ": " + SDL_GetError()};
 }
 
 core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
@@ -58,7 +62,7 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
     SDL_GPUShader* fragment =
         make_shader(s->device_, shaders::mesh_fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
     if (!vertex || !fragment) {
-        auto why = s->failed("the mesh shaders");
+        auto why = s->device_failed("the mesh shaders");
         if (vertex)
             SDL_ReleaseGPUShader(s->device_, vertex);
         if (fragment)
@@ -102,7 +106,7 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
     SDL_ReleaseGPUShader(s->device_, vertex);
     SDL_ReleaseGPUShader(s->device_, fragment);
     if (!s->pipeline_)
-        return std::unexpected(s->failed("the mesh pipeline"));
+        return std::unexpected(s->device_failed("the mesh pipeline"));
 
     SDL_GPUSamplerCreateInfo sampler{};
     sampler.min_filter = SDL_GPU_FILTER_NEAREST;
@@ -113,7 +117,7 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
     sampler.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
     s->sampler_ = SDL_CreateGPUSampler(s->device_, &sampler);
     if (!s->sampler_)
-        return std::unexpected(s->failed("a sampler"));
+        return std::unexpected(s->device_failed("a sampler"));
 
     content::image white;
     white.width = white.height = 1;
@@ -128,6 +132,11 @@ core::result<std::unique_ptr<sdl_gpu_surface>> sdl_gpu_surface::create() {
 }
 
 sdl_gpu_surface::~sdl_gpu_surface() {
+    shut_down();
+}
+
+void sdl_gpu_surface::shut_down() {
+    lost_ = true;
     if (!device_)
         return;
     SDL_WaitForGPUIdle(device_);
@@ -145,38 +154,55 @@ sdl_gpu_surface::~sdl_gpu_surface() {
     if (pipeline_)
         SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
     SDL_DestroyGPUDevice(device_);
+    meshes_.clear();
+    textures_.clear();
+    white_ = nullptr;
+    sampler_ = nullptr;
+    pipeline_ = nullptr;
+    device_ = nullptr;
 }
 
 std::string sdl_gpu_surface::name() const {
-    const char* name = SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device_),
-                                             SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr);
-    return name ? name : SDL_GetGPUDeviceDriver(device_);
+    if (!device_)
+        return "(shut down)";
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    if (const char* name = SDL_GetStringProperty(SDL_GetGPUDeviceProperties(device_),
+                                                 SDL_PROP_GPU_DEVICE_NAME_STRING, nullptr))
+        return name;
+#endif
+    const char* driver = SDL_GetGPUDeviceDriver(device_);
+    return driver ? driver : "?";
 }
 
 core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
                                            SDL_GPUBuffer* buffer, SDL_GPUTexture* texture,
                                            std::uint32_t w, std::uint32_t h) {
-    if (lost_)
+    if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
     SDL_GPUTransferBufferCreateInfo info{};
     info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     info.size = size;
     SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(device_, &info);
     if (!transfer)
-        return std::unexpected(failed("a transfer buffer"));
+        return std::unexpected(refused("a transfer buffer"));
     void* to = SDL_MapGPUTransferBuffer(device_, transfer, false);
     if (!to) {
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return std::unexpected(failed("mapping a transfer buffer"));
+        return std::unexpected(refused("mapping a transfer buffer"));
     }
     std::memcpy(to, data, size);
     SDL_UnmapGPUTransferBuffer(device_, transfer);
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd) {
         SDL_ReleaseGPUTransferBuffer(device_, transfer);
-        return std::unexpected(failed("a command buffer"));
+        return std::unexpected(device_failed("a command buffer"));
     }
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(device_, transfer);
+        return std::unexpected(refused("a copy pass"));
+    }
     if (texture) {
         SDL_GPUTextureTransferInfo from{};
         from.transfer_buffer = transfer;
@@ -201,12 +227,14 @@ core::result<void> sdl_gpu_surface::upload(const void* data, std::uint32_t size,
         SDL_ReleaseGPUFence(device_, fence);
     SDL_ReleaseGPUTransferBuffer(device_, transfer);
     if (!done)
-        return std::unexpected(failed("an upload"));
+        return std::unexpected(device_failed("an upload"));
     return {};
 }
 
 core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_vertex> points,
                                                std::span<const std::uint32_t> indices) {
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
     if (points.empty() || indices.empty() || indices.size() % 3 != 0)
         return core::fail(errc::invalid, "gpu: a mesh needs points and whole triangles");
     for (const auto i : indices)
@@ -224,7 +252,7 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
     auto done =
         m.points && m.indices
             ? upload(points.data(), static_cast<std::uint32_t>(points.size_bytes()), m.points)
-            : core::result<void>(std::unexpected(failed("a mesh's buffers")));
+            : core::result<void>(std::unexpected(refused("a mesh's buffers")));
     if (done)
         done = upload(indices.data(), static_cast<std::uint32_t>(indices.size_bytes()), m.indices);
     if (!done) {
@@ -239,9 +267,14 @@ core::result<int> sdl_gpu_surface::upload_mesh(std::span<const render::gpu_verte
 }
 
 core::result<int> sdl_gpu_surface::upload_texture(const content::image& rgba) {
+    if (lost())
+        return core::fail(errc::io, "gpu: the device is lost");
     if (rgba.format != content::pixel_format::rgba8 || !rgba.valid() || rgba.width <= 0 ||
         rgba.height <= 0)
         return core::fail(errc::invalid, "gpu: a texture must be an RGBA picture");
+    // (What every Vulkan device takes; a driver may take more, but a pack may not count on it.)
+    if (rgba.width > 16384 || rgba.height > 16384)
+        return core::fail(errc::invalid, "gpu: a texture is at most 16384 pixels each way");
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -252,7 +285,7 @@ core::result<int> sdl_gpu_surface::upload_texture(const content::image& rgba) {
     info.num_levels = 1;
     SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
     if (!texture)
-        return std::unexpected(failed("a texture"));
+        return std::unexpected(refused("a texture"));
     if (auto done = upload(rgba.pixels.data(), static_cast<std::uint32_t>(rgba.pixels.size()),
                            nullptr, texture, info.width, info.height);
         !done) {
@@ -264,6 +297,8 @@ core::result<int> sdl_gpu_surface::upload_texture(const content::image& rgba) {
 }
 
 void sdl_gpu_surface::release_mesh(int mesh) {
+    if (!device_)
+        return;
     if (const auto it = meshes_.find(mesh); it != meshes_.end()) {
         SDL_ReleaseGPUBuffer(device_, it->second.points);
         SDL_ReleaseGPUBuffer(device_, it->second.indices);
@@ -272,6 +307,8 @@ void sdl_gpu_surface::release_mesh(int mesh) {
 }
 
 void sdl_gpu_surface::release_texture(int texture) {
+    if (!device_)
+        return;
     if (const auto it = textures_.find(texture); it != textures_.end()) {
         SDL_ReleaseGPUTexture(device_, it->second);
         textures_.erase(it);
@@ -311,7 +348,7 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
     back.size = static_cast<std::uint32_t>(width) * static_cast<std::uint32_t>(height) * 4;
     read_back_ = SDL_CreateGPUTransferBuffer(device_, &back);
     if (!colour_ || !depth_ || !read_back_) {
-        auto why = failed("a layer");
+        auto why = refused("a layer");
         release_layer();
         return std::unexpected(why);
     }
@@ -323,7 +360,7 @@ core::result<void> sdl_gpu_surface::size_layer(int width, int height) {
 core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
                                                          const render::rect& scissor,
                                                          std::span<const render::gpu_draw> draws) {
-    if (lost_)
+    if (lost())
         return core::fail(errc::io, "gpu: the device is lost");
     if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
         return core::fail(errc::invalid, "gpu: a layer must be 1 to 16384 pixels each way");
@@ -331,7 +368,7 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
         return std::unexpected(sized.error());
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
     if (!cmd)
-        return std::unexpected(failed("a command buffer"));
+        return std::unexpected(device_failed("a command buffer"));
     SDL_GPUColorTargetInfo colour{};
     colour.texture = colour_;
     colour.clear_color = {0, 0, 0, 0};
@@ -345,6 +382,10 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
     depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
     depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &colour, 1, &depth);
+    if (!pass) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return std::unexpected(refused("a render pass"));
+    }
     SDL_BindGPUGraphicsPipeline(pass, pipeline_);
     SDL_Rect cut{std::max(0, scissor.x), std::max(0, scissor.y), 0, 0};
     cut.w = std::max(0, std::min(scissor.x + scissor.w, width) - cut.x);
@@ -371,6 +412,10 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
     }
     SDL_EndGPURenderPass(pass);
     SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+    if (!copy) {
+        SDL_CancelGPUCommandBuffer(cmd);
+        return std::unexpected(refused("a copy pass"));
+    }
     SDL_GPUTextureRegion from{};
     from.texture = colour_;
     from.w = static_cast<std::uint32_t>(width);
@@ -385,11 +430,11 @@ core::result<content::image> sdl_gpu_surface::draw_layer(int width, int height,
     if (fence)
         SDL_ReleaseGPUFence(device_, fence);
     if (!done)
-        return std::unexpected(failed("drawing a layer"));
+        return std::unexpected(device_failed("drawing a layer"));
     const auto* pixels =
         static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(device_, read_back_, false));
     if (!pixels)
-        return std::unexpected(failed("reading a layer back"));
+        return std::unexpected(refused("reading a layer back"));
     content::image layer;
     layer.width = width;
     layer.height = height;
@@ -407,6 +452,7 @@ class own_gpu final : public render::gpu_surface {
 public:
     explicit own_gpu(std::unique_ptr<sdl_gpu_surface> gpu) : gpu_(std::move(gpu)) {}
     ~own_gpu() override {
+        gpu_->shut_down();
         gpu_.reset();
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
     }
@@ -432,7 +478,7 @@ private:
 
 } // namespace
 
-core::result<std::unique_ptr<render::gpu_surface>> open_gpu() {
+core::result<std::shared_ptr<render::gpu_surface>> open_gpu() {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
         return core::fail(errc::unsupported, std::string("gpu: no video: ") + SDL_GetError());
     auto gpu = sdl_gpu_surface::create();
@@ -440,7 +486,7 @@ core::result<std::unique_ptr<render::gpu_surface>> open_gpu() {
         SDL_QuitSubSystem(SDL_INIT_VIDEO);
         return std::unexpected(gpu.error());
     }
-    return std::make_unique<own_gpu>(std::move(*gpu));
+    return std::make_shared<own_gpu>(std::move(*gpu));
 }
 
 } // namespace starspeed::platform

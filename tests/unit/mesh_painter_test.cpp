@@ -8,7 +8,14 @@
 #include <cmath>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::games;
@@ -54,6 +61,48 @@ public:
     }
     bool gone = false;
 };
+
+/// A GPU that keeps what it is given and draws nothing (a clear layer), noting what it is asked.
+class recording_gpu final : public render::gpu_surface {
+public:
+    std::string name() const override { return "notes"; }
+    bool lost() const override { return false; }
+    core::result<int> upload_mesh(std::span<const render::gpu_vertex> points,
+                                  std::span<const std::uint32_t> indices) override {
+        meshes[next] = {points.size(), indices.size()};
+        return next++;
+    }
+    core::result<int> upload_texture(const content::image& rgba) override {
+        if (rgba.width > 100)
+            return core::fail(core::errc::invalid, "too large"); // (refused; the device goes on)
+        textures.insert(next);
+        return next++;
+    }
+    void release_mesh(int mesh) override { meshes.erase(mesh); }
+    void release_texture(int texture) override { textures.erase(texture); }
+    core::result<content::image> draw_layer(int width, int height, const render::rect&,
+                                            std::span<const render::gpu_draw> draws) override {
+        last_draws.assign(draws.begin(), draws.end());
+        content::image layer;
+        layer.width = width, layer.height = height;
+        layer.format = content::pixel_format::rgba8;
+        layer.pixels.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4,
+                            0);
+        return layer;
+    }
+    std::map<int, std::pair<std::size_t, std::size_t>> meshes; ///< points and indices of each
+    std::set<int> textures;
+    std::vector<render::gpu_draw> last_draws;
+    int next = 1;
+};
+
+/// Draws whatever `shown` is with `painter`, once.
+void draw_once(present::model_painter& painter) {
+    rgba_canvas canvas(64, 40, 1);
+    painter.begin(test::straight_view(64, 40), canvas.target());
+    painter.draw(test::object_at(0, 300, 0, test::identity_q15()));
+    painter.end();
+}
 
 } // namespace
 
@@ -169,22 +218,24 @@ TEST(mesh_painter, a_lost_gpu_hands_the_frame_to_the_software_painter) {
     const auto model = test::cube(15, {0.2f, 0.4f, 0.6f, 1});
     rgba_canvas soft(64, 40, 2);
     paint(soft, model, view, 3, 250, 4);
-    lost_gpu gpu;
+    const auto gpu = std::make_shared<lost_gpu>();
     const present::mesh_model* shown = &model;
     auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
     rgba_canvas hard(64, 40, 2);
     painter->begin(view, hard.target());
     painter->draw(test::object_at(3, 250, 4, test::identity_q15()));
     painter->end();
-    EXPECT_TRUE(gpu.lost());
+    EXPECT_TRUE(gpu->lost());
     EXPECT_EQ(hard.rgba, soft.rgba);
     // A presentation with a lost GPU makes software painters from then on, and draws on two
     // planes at its pixels to a unit.
     auto drawing = present::make_truecolour_presentation(3, always(shown));
     EXPECT_TRUE(drawing->wants_gpu());
     EXPECT_FALSE(present::make_original_presentation()->wants_gpu());
-    drawing->use_gpu(&gpu);
+    drawing->use_gpu(gpu);
     EXPECT_EQ(drawing->pixels_per_unit({}), 3);
+    EXPECT_EQ(present::make_truecolour_presentation(99, always(shown))->pixels_per_unit({}),
+              render::two_plane_renderer::max_pixels_per_unit);
     auto r = drawing->make_renderer();
     EXPECT_EQ(r->screen_image().width, 960);
     EXPECT_NE(dynamic_cast<render::two_plane_renderer*>(r.get()), nullptr);
@@ -215,4 +266,89 @@ TEST(mesh_painter, a_glTF_model_becomes_parts_with_normals_and_scaled_points) {
     EXPECT_EQ(part.colour[2], 1);
     for (const auto& p : part.points) // facing +z, the way the triangle winds
         EXPECT_FLOAT_EQ(p.nz, 1);
+}
+
+TEST(mesh_painter, another_model_in_the_place_of_one_uploaded_is_uploaded_anew) {
+    const auto gpu = std::make_shared<recording_gpu>();
+    const present::mesh_model* shown = nullptr;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    std::optional<present::mesh_model> slot;
+    slot.emplace(test::square(10, {1, 0, 0, 1}));
+    shown = &*slot;
+    draw_once(*painter);
+    ASSERT_EQ(gpu->last_draws.size(), 1u);
+    // Freed, and a model of three parts (one with a picture it does not have) made at its address.
+    slot.reset();
+    slot.emplace(test::cube(5, {0, 1, 0, 1}));
+    slot->parts.push_back(test::square(3, {0, 0, 1, 1}).parts[0]);
+    slot->parts.push_back(test::square(4, {1, 1, 0, 1}).parts[0]);
+    slot->parts[2].texture = 7;
+    ASSERT_EQ(&*slot, shown);
+    draw_once(*painter);
+    ASSERT_EQ(gpu->last_draws.size(), 3u);
+    for (const auto& d : gpu->last_draws)
+        EXPECT_TRUE(gpu->meshes.contains(d.mesh)) << d.mesh;
+    EXPECT_EQ(gpu->meshes.size(), 3u); // (the square's copy let go)
+    EXPECT_EQ(gpu->meshes[gpu->last_draws[0].mesh], (std::pair<std::size_t, std::size_t>{8, 36}));
+    EXPECT_EQ(gpu->last_draws[2].texture, -1);
+    // The same model again: nothing uploaded anew.
+    const int next = gpu->next;
+    draw_once(*painter);
+    EXPECT_EQ(gpu->next, next);
+    painter.reset();
+    EXPECT_TRUE(gpu->meshes.empty());
+}
+
+TEST(mesh_painter, a_refused_picture_leaves_the_device_and_the_rest_of_the_model) {
+    const auto gpu = std::make_shared<recording_gpu>();
+    auto model = test::square(10, {1, 0, 0, 1});
+    content::image wide;
+    wide.width = 200, wide.height = 1, wide.format = content::pixel_format::rgba8;
+    wide.pixels.assign(200 * 4, 255);
+    model.textures.push_back(wide);
+    model.parts[0].texture = 0;
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    draw_once(*painter);
+    ASSERT_EQ(gpu->last_draws.size(), 1u);
+    EXPECT_EQ(gpu->last_draws[0].texture, -1);
+    EXPECT_FALSE(gpu->lost());
+}
+
+TEST(mesh_painter, both_painters_leave_out_a_part_that_is_not_whole_triangles_of_its_points) {
+    for (const bool past_the_points : {false, true}) {
+        auto model = test::square(20, {1, 0, 0, 1});
+        if (past_the_points)
+            model.parts[0].indices[4] = 9;
+        else
+            model.parts[0].indices.push_back(0);
+        const present::mesh_model* shown = &model;
+        rgba_canvas canvas(64, 40, 1);
+        paint(canvas, model, test::straight_view(64, 40), 0, 300, 0);
+        for (int y = 0; y < 40; ++y)
+            for (int x = 0; x < 64; ++x)
+                ASSERT_FALSE(canvas.drawn(x, y)) << x << "," << y;
+        const auto gpu = std::make_shared<recording_gpu>();
+        auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+        draw_once(*painter);
+        EXPECT_TRUE(gpu->meshes.empty());
+        for (const auto& d : gpu->last_draws)
+            EXPECT_EQ(d.mesh, -1);
+    }
+}
+
+TEST(mesh_painter, keeps_what_it_uploads_and_without_a_gpu_paints_in_software) {
+    const auto gpu = std::make_shared<recording_gpu>();
+    const auto model = test::square(10, {1, 0, 0, 1});
+    const present::mesh_model* shown = &model;
+    auto painter = present::make_gpu_painter(test::computed_trig(), always(shown), gpu);
+    draw_once(*painter);
+    EXPECT_EQ(gpu->meshes.size(), 1u);
+    // Without a GPU at all: the software painter.
+    auto soft = present::make_gpu_painter(test::computed_trig(), always(shown), nullptr);
+    rgba_canvas canvas(64, 40, 1);
+    soft->begin(test::straight_view(64, 40), canvas.target());
+    soft->draw(test::object_at(0, 300, 0, test::identity_q15()));
+    soft->end();
+    EXPECT_TRUE(canvas.drawn(32, 20));
 }

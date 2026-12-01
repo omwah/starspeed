@@ -11,6 +11,6 @@ namespace starspeed::platform {
 /// Opens a GPU to draw off screen with, without a window. SDL's video must be able to start: with
 /// no display that means `SDL_VIDEODRIVER=offscreen` (under `dummy` there is no device). With
 /// `VK_ICD_FILENAMES` naming a driver, Vulkan uses that one (lavapipe, for tests).
-core::result<std::unique_ptr<render::gpu_surface>> open_gpu();
+core::result<std::shared_ptr<render::gpu_surface>> open_gpu();
 
 } // namespace starspeed::platform

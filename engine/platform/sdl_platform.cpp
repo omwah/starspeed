@@ -43,7 +43,7 @@ struct sdl_platform::impl {
     float wheel_rest = 0;               ///< a part of a notch the mouse's wheel has turned
 =======
 #ifdef STARSPEED_HAVE_GPU
-    std::unique_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
+    std::shared_ptr<sdl_gpu_surface> gpu; ///< asked for and had; the renderer may share its device
 #endif
 
     /// Makes the window's renderer: on the GPU's device where there is one that can present to
@@ -115,7 +115,10 @@ sdl_platform::~sdl_platform() {
     if (impl_->renderer)
         SDL_DestroyRenderer(impl_->renderer);
 #ifdef STARSPEED_HAVE_GPU
-    impl_->gpu.reset(); // (after the renderer that may share its device)
+    // (After the renderer that may share its device. Painters may hold it on, lost.)
+    if (impl_->gpu)
+        impl_->gpu->shut_down();
+    impl_->gpu.reset();
 #endif
     if (impl_->window)
         SDL_DestroyWindow(impl_->window);
@@ -208,9 +211,9 @@ core::result<void> sdl_platform::present(const content::image& frame) {
     return {};
 }
 
-render::gpu_surface* sdl_platform::gpu() const {
+std::shared_ptr<render::gpu_surface> sdl_platform::gpu() const {
 #ifdef STARSPEED_HAVE_GPU
-    return impl_->gpu.get();
+    return impl_->gpu;
 #else
     return nullptr;
 #endif

@@ -106,8 +106,8 @@ public:
     /// Whether it draws with a GPU where there is one: asked before the window is made, which is
     /// then made with one if it can be had. (The original games' presentation does not.)
     virtual bool wants_gpu() const { return false; }
-    /// The GPU had for it (null: none), which outlives the painters it makes from here on.
-    virtual void use_gpu(render::gpu_surface* gpu) { (void)gpu; }
+    /// The GPU had for it (null: none). It may be held past the platform, which leaves it lost.
+    virtual void use_gpu(std::shared_ptr<render::gpu_surface> gpu) { (void)gpu; }
 };
 
 /// The original games' presentation.
