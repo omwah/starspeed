@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <limits>
 #include <memory>
 #include <vector>
 
@@ -93,6 +92,10 @@ core::result<sample_clip> render_midi(const formats::midi_file& song,
     if (!synth)
         return core::fail(core::errc::invalid, "the SoundFont cannot be read");
     tsf_set_output(synth.get(), TSF_STEREO_INTERLEAVED, rate, 0.0f);
+    // (A fixed number of voices: a note beyond them takes the place of one in its release, or is
+    // not played, so neither the memory nor the time a render takes grows with the notes held.)
+    if (!tsf_set_max_voices(synth.get(), most_midi_voices))
+        return core::fail(core::errc::invalid, "the synthesiser has no room for its voices");
     for (int channel = 0; channel < 16; ++channel)
         tsf_channel_set_presetnumber(synth.get(), channel, 0, channel == 9 ? 1 : 0);
 
@@ -133,6 +136,8 @@ core::result<sample_clip> render_midi(const formats::midi_file& song,
         }
         return true;
     };
+    if (events.size() > most_midi_events)
+        return core::fail(core::errc::invalid, "the song has more events than the game plays");
     for (const auto& e : events) {
         if (!play_to(e.time))
             return core::fail(core::errc::invalid, "the song is longer than ten minutes");

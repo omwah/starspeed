@@ -4,6 +4,7 @@
 #include "audio/audio_source.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>

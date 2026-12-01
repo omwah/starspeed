@@ -493,6 +493,30 @@ TEST(midi_render, plays_a_song_on_a_soundfont_the_same_every_time) {
         audio::render_midi(*song, tiny_soundfont({.last_zone = 2}), 44100)); // (checked first)
 }
 
+TEST(midi_render, holds_a_fixed_number_of_voices_however_many_notes_are_struck) {
+    // Twenty thousand notes struck at once and held for a second: only the synthesiser's voices
+    // sound, so the render takes as long as one of a few notes would.
+    formats::midi_track track;
+    for (int i = 0; i < 20000; ++i)
+        track.channel(0, 0x90, i % 16 == 9 ? 0 : i % 16, 20 + i % 100, 100);
+    track.channel(960, 0x80, 0, 60, 0);
+    const std::vector<formats::midi_track> tracks{track};
+    const auto song = formats::decode_midi(formats::encode_midi(480, tracks));
+    ASSERT_TRUE(song) << song.error().message;
+    const auto clip = audio::render_midi(*song, tiny_soundfont(), 44100);
+    ASSERT_TRUE(clip) << clip.error().message;
+    EXPECT_EQ(clip->frames(), 44100u);
+    EXPECT_LE(audio::most_midi_voices, 256);
+
+    formats::midi_track crowded;
+    for (std::size_t i = 0; i <= audio::most_midi_events; ++i)
+        crowded.channel(static_cast<std::uint32_t>(i / 1000), 0xB0, 0, 7, 100);
+    const std::vector<formats::midi_track> many{crowded};
+    const auto big = formats::decode_midi(formats::encode_midi(480, many));
+    ASSERT_TRUE(big) << big.error().message;
+    EXPECT_FALSE(audio::render_midi(*big, tiny_soundfont(), 44100));
+}
+
 TEST(cue_player, plays_a_midi_cue_on_the_soundfont_and_falls_back_without_one) {
     const auto with_bank = map_of(R"({"soundfont": "music/bank.sf2", "cues": {
         "music.title": {"sources": [{"midi": "music/title.mid"}, {"driver": "any", "effect": 1}]}}})");
