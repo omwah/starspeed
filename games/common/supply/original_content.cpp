@@ -8,6 +8,7 @@
 #include "formats/original/packed.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/supply/words_json.h"
 #include "games/common/world/species_ids.h"
 #include "import/manifest.h"
 
@@ -628,6 +629,14 @@ public:
           trade_(read_trade(blocks(program), program, std::move(prices))),
           engine_room_(read_engine_room(blocks(program), program)),
           translator_(read_translator(blocks(program))) {}
+    /// Makes the changes mods give to the game's words (`content/<family>.json`).
+    core::result<void> apply_word_changes(const vfs::vfs& files) {
+        if (auto ok = supply::apply_word_changes(files, fight_); !ok)
+            return ok;
+        if (auto ok = supply::apply_word_changes(files, names_); !ok)
+            return ok;
+        return supply::apply_word_changes(files, screens_);
+    }
     const content::string_table& strings() const override { return strings_; }
     const cockpit_content& cockpit() const override { return cockpit_; }
     const fight_words& fight() const override { return fight_; }
@@ -793,7 +802,10 @@ read_original_content(const vfs::vfs& files, const import::detection& detected) 
                 return std::unexpected(parsed.error());
             prices.push_back(*parsed);
         }
-    return std::make_unique<original_content>(files, program, std::move(prices));
+    auto made = std::make_unique<original_content>(files, program, std::move(prices));
+    if (auto changed = made->apply_word_changes(files); !changed)
+        return std::unexpected(changed.error());
+    return made;
 }
 
 } // namespace starspeed::games::supply

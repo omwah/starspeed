@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "world_names",
+  "description": "What systems and species are called, and the words talks give.",
+  "type": "object",
+  "properties": {
+    "emptied": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mark": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "founded": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mark": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "gift_base": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "mark": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "settled_colony": {
+      "type": "string"
+    },
+    "reclaimed_colony": {
+      "type": "string"
+    },
+    "given_in_talks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "second_cluster": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "third_cluster": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fourth_cluster": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "delivery": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "symbols": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      }
+    },
+    "talk_words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cicis_words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dignee_titles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dignee_world": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

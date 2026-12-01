@@ -76,6 +76,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/named_screens.cpp
     common/supply/original_content.cpp
+    common/supply/words_json.cpp
     common/campaign/pause_menu.cpp
     common/campaign/practice_menus.cpp)
 add_library(starspeed::game_campaign ALIAS starspeed_game_campaign)

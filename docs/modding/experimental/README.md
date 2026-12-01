@@ -205,3 +205,20 @@ A game with no original to take its angle arithmetic from can use the tables the
 (`computed_trig_tables` and `computed_sine_table`). They are worked out with additions, products, quotients and roots
 only, so they come out the same on every platform, and they stand for the originals' tables to within a thousandth or
 so.
+
+## Changing a game's words
+
+A mod changes the words of a game by giving a file of the family under `content/`, holding only what it changes:
+
+| File | What it holds | Schema |
+|---|---|---|
+| `content/fight_words.json` | what a fight says (approach, demands, surrender, the probe's lines), and what a beaten fleet leaves | [schema](../schemas/fight_words.schema.json) |
+| `content/world_names.json` | what systems and colonies are called, and the words talks give | [schema](../schemas/world_names.schema.json) |
+| `content/screen_words.json` | the words of the menus, the status page, the chart, the journey and the refit | [schema](../schemas/screen_words.schema.json) |
+
+    {"surrender": "We yield.", "demand": {"met": "Then we are done."}}
+
+Only what is named changes; a list is given whole. Mods are read in load order, each over the one before. A name the
+family does not have, a value of another kind, or a null stops the launcher, which names the mod and the word. The
+families hold each game's own words, so a mod that changes them is for one game
+([a mod for one game](../README.md#a-mod-for-one-game)).

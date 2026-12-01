@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fight_words",
+  "description": "What a fight says, in the game's words, and what a beaten fleet leaves behind.",
+  "type": "object",
+  "properties": {
+    "from_the_hail": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "second_refusal": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "from_the_warning": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "second_refusal": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "demand": {
+      "type": "object",
+      "properties": {
+        "refused": {
+          "type": "string"
+        },
+        "first_half": {
+          "type": "string"
+        },
+        "second_half": {
+          "type": "string"
+        },
+        "met": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "surrender": {
+      "type": "string"
+    },
+    "fleet_gone": {
+      "type": "string"
+    },
+    "fleet_destroyed": {
+      "type": "string"
+    },
+    "pod_needs_home": {
+      "type": "string"
+    },
+    "detail_level": {
+      "type": "string"
+    },
+    "frame_rate": {
+      "type": "string"
+    },
+    "probe_launched": {
+      "type": "string"
+    },
+    "probe_no_reply": {
+      "type": "string"
+    },
+    "former_name": {
+      "type": "string"
+    },
+    "new_name": {
+      "type": "string"
+    },
+    "salvage": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      }
+    }
+  },
+  "additionalProperties": false
+}

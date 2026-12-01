@@ -1,0 +1,155 @@
+#include "games/common/supply/words_json.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace nlohmann {
+/// A value that may be absent is null.
+template <class T> struct adl_serializer<std::optional<T>> {
+    static void to_json(json& j, const std::optional<T>& value) {
+        if (value)
+            j = *value;
+        else
+            j = nullptr;
+    }
+    static void from_json(const json& j, std::optional<T>& value) {
+        if (j.is_null())
+            value.reset();
+        else
+            value = j.get<T>();
+    }
+};
+} // namespace nlohmann
+
+namespace starspeed::games::supply {
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(approach_lines, lines, second_refusal)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(demand_lines, refused, first_half, second_half, met)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(fight_words, from_the_hail, from_the_warning, demand, surrender,
+                                   fleet_gone, fleet_destroyed, pod_needs_home, detail_level,
+                                   frame_rate, probe_launched, probe_no_reply, former_name,
+                                   new_name, salvage)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(system_naming, name, mark)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(world_names, emptied, founded, gift_base, settled_colony,
+                                   reclaimed_colony, given_in_talks, second_cluster, third_cluster,
+                                   fourth_cluster, delivery, symbols, talk_words, cicis_words,
+                                   dignee_titles, dignee_world)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(menu_words, cockpit, pages)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(status_page_words, words, congratulation, goals, divisors,
+                                   icons_picture)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(chart_information, words, names, planet_pictures, picture,
+                                   frames)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(chart_words, mine_refusals, labels, information)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(journey_words, lines, teleported)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(refit_words, done, doors_picture)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(screen_words, menus, file_dialog, status, chart, journey, refit)
+
+using nlohmann::json;
+
+nlohmann::json words_to_json(const fight_words& words) {
+    return words;
+}
+nlohmann::json words_to_json(const world_names& words) {
+    return words;
+}
+nlohmann::json words_to_json(const screen_words& words) {
+    return words;
+}
+
+namespace {
+
+const char* kind_of(const json& value) {
+    if (value.is_object())
+        return "an object";
+    if (value.is_array())
+        return "a list";
+    if (value.is_string())
+        return "text";
+    if (value.is_boolean())
+        return "true or false";
+    if (value.is_number())
+        return "a number";
+    return "nothing";
+}
+
+bool same_kind(const json& a, const json& b) {
+    return (a.is_object() && b.is_object()) || (a.is_array() && b.is_array()) ||
+           (a.is_string() && b.is_string()) || (a.is_boolean() && b.is_boolean()) ||
+           (a.is_number() && b.is_number());
+}
+
+core::result<void> check(const json& base, const json& patch, const std::string& where,
+                         const std::string& path) {
+    if (patch.is_null())
+        return core::fail(core::errc::invalid,
+                          where + ": '" + path +
+                              "' is null; a word is changed by giving its new value");
+    if (base.is_null())
+        return {}; // (absent: whatever it is may be given, and is checked when it is read)
+    if (!same_kind(base, patch))
+        return core::fail(core::errc::invalid, where + ": '" + path + "' must be " + kind_of(base) +
+                                                   ", not " + kind_of(patch));
+    if (patch.is_object())
+        for (const auto& [key, value] : patch.items()) {
+            const auto at = path.empty() ? key : path + "." + key;
+            if (!base.contains(key))
+                return core::fail(core::errc::invalid,
+                                  where + ": there is nothing called '" + at + "'");
+            if (auto ok = check(base.at(key), value, where, at); !ok)
+                return ok;
+        }
+    return {};
+}
+
+} // namespace
+
+core::result<void> patch_words(json& base, const json& patch, const std::string& where) {
+    if (!patch.is_object())
+        return core::fail(core::errc::invalid, where + ": must be an object");
+    if (auto ok = check(base, patch, where, {}); !ok)
+        return ok;
+    base.merge_patch(patch);
+    return {};
+}
+
+namespace {
+
+template <class T>
+core::result<void> apply(const vfs::vfs& files, const std::string& family, T& words) {
+    const std::string path = "content/" + family + ".json";
+    auto layers = files.read_layers(path);
+    if (!layers)
+        return std::unexpected(layers.error());
+    if (layers->empty())
+        return {};
+    json form = words_to_json(words);
+    for (const auto& layer : *layers) {
+        const std::string where = layer.origin + ": " + path;
+        const auto patch = json::parse(layer.data.begin(), layer.data.end(), nullptr, false);
+        if (patch.is_discarded())
+            return core::fail(core::errc::bad_format, where + " is not JSON");
+        if (auto ok = patch_words(form, patch, where); !ok)
+            return ok;
+    }
+    try {
+        words = form.get<T>();
+    } catch (const nlohmann::json::exception& e) {
+        return core::fail(core::errc::bad_format, path + ": " + e.what());
+    }
+    return {};
+}
+
+} // namespace
+
+core::result<void> apply_word_changes(const vfs::vfs& files, fight_words& words) {
+    return apply(files, "fight_words", words);
+}
+core::result<void> apply_word_changes(const vfs::vfs& files, world_names& words) {
+    return apply(files, "world_names", words);
+}
+core::result<void> apply_word_changes(const vfs::vfs& files, screen_words& words) {
+    return apply(files, "screen_words", words);
+}
+
+} // namespace starspeed::games::supply
