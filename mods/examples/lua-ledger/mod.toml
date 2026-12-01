@@ -1,5 +1,0 @@
-id = "lua-ledger"
-name = "Ledger"
-version = "1.0.0"
-kind = "lua"
-api = 1

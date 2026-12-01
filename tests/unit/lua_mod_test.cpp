@@ -456,16 +456,16 @@ TEST_F(lua_mods, are_told_of_the_game) {
 }
 
 // The example in mods/examples, as a player would copy it.
-TEST_F(lua_mods, the_ledger_example_counts_the_voyage_and_keeps_it) {
+TEST_F(lua_mods, the_play_statistics_example_counts_a_game_and_keeps_the_counts) {
     fs::create_directories(root_);
-    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples/lua-ledger", root_ / "lua-ledger",
+    fs::copy(fs::path(STARSPEED_SOURCE_DIR) / "mods/examples/play-stats", root_ / "play-stats",
              fs::copy_options::recursive);
-    std::ifstream toml(root_ / "lua-ledger" / "mod.toml", std::ios::binary);
+    std::ifstream toml(root_ / "play-stats" / "mod.toml", std::ios::binary);
     const auto manifest =
         ext::parse_manifest(std::string(std::istreambuf_iterator<char>(toml), {}));
     ASSERT_TRUE(manifest) << manifest.error().message;
     EXPECT_EQ(manifest->kind, ext::mod_kind::lua);
-    const auto loaded = load({{*manifest, root_ / "lua-ledger"}});
+    const auto loaded = load({{*manifest, root_ / "play-stats"}});
     ASSERT_TRUE(loaded) << loaded.error().message;
     loader_->new_game();
     publish(hooks::fight_ended{2, 2, true});
@@ -474,18 +474,18 @@ TEST_F(lua_mods, the_ledger_example_counts_the_voyage_and_keeps_it) {
     publish(hooks::trade_completed{9, {}, {3}});
     publish(hooks::deposit_mined{});
     publish(hooks::before_save{});
-    EXPECT_EQ(vars_.at("mod.lua-ledger.fights_won"), 1);
+    EXPECT_EQ(vars_.at("mod.play-stats.fights_won"), 1);
     const std::vector<std::string> written{
-        "lua-ledger: fel: fights 2 (won 1), trades 1 (given 3, received 1)",
-        "lua-ledger: species 9: fights 0 (won 0), trades 1 (given 0, received 1)",
-        "lua-ledger: deposits mined: 1"};
+        "play-stats: fel: fights 2 (won 1), trades 1 (given 3, received 1)",
+        "play-stats: species 9: fights 0 (won 0), trades 1 (given 0, received 1)",
+        "play-stats: deposits mined: 1"};
     EXPECT_EQ(log_, written);
     // What it keeps comes back with the saved game, and a new game begins it again.
     const auto saved = loader_->collect();
     loader_->new_game();
     log_.clear();
     publish(hooks::before_save{});
-    EXPECT_EQ(log_, (std::vector<std::string>{"lua-ledger: deposits mined: 0"}));
+    EXPECT_EQ(log_, (std::vector<std::string>{"play-stats: deposits mined: 0"}));
     loader_->restore(saved);
     log_.clear();
     publish(hooks::before_save{});

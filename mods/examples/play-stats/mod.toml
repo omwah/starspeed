@@ -1,0 +1,5 @@
+id = "play-stats"
+name = "Play statistics"
+version = "1.0.0"
+kind = "lua"
+api = 1

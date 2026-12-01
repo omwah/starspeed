@@ -9,16 +9,17 @@ of such a mod are layered in the same way, but the program does not run their co
 
 A mod is a directory under `mods/` (or the directory given with `--mods DIR`):
 
-    mods/short-laser/
+    mods/engine-start-sound/
         mod.toml
         sound.json
 
-Without `--mods`, the program looks for `mods/` in the directory it is started from.
+Without `--mods`, the program looks for `mods/` in the directory it is started from. The settings file cannot name
+another directory.
 
 `mod.toml`:
 
-    id = "short-laser"              # required: lower-case letters, digits, '-' and '_'
-    name = "Short laser"            # optional
+    id = "engine-start-sound"       # required: lower-case letters, digits, '-' and '_'
+    name = "Engine start sound"     # optional
     version = "1.0.0"               # required
     kind = "data"                   # required
     api = 1                         # will be required: without it the mod loads with a warning
@@ -176,14 +177,17 @@ ships' models for the ship viewer where the game's data has none.
 
 ## Example
 
-Each example has a README in its directory. Two are mods of data for Lightspeed and are left out of a game of
-Hyperspeed; `lua-ledger` is a [mod written in Lua](#mods-written-in-lua) for either game.
+Each example has a README in its directory that says how to try it. Two are data mods for Lightspeed and are left out
+of a game of Hyperspeed; `play-stats` is a [mod written in Lua](#mods-written-in-lua) for either game. From the top of
+the source tree, `build/linux-debug/app/starspeed --data /path/to/your/Lightspeed --mods mods/examples` loads all
+three.
 
-`mods/examples/short-laser` changes the instrument of Lightspeed's first laser effect. Copy it to `mods/` to try it.
-`tests/assets/shipped_data_test.cpp` loads it and checks the change.
+`mods/examples/engine-start-sound` replaces Lightspeed's `sound.json` with a copy in which the ship's engines start
+with the instrument of a flown craft's. `tests/assets/shipped_data_test.cpp` loads it and checks the change.
 
-`mods/examples/busy-space` is a mod of game data for Lightspeed: journeys meet twice as many ships, a species that
-never attacked in the first cluster now attacks half the time, and another has prices of its own.
+`mods/examples/busy-space` is a mod of game data for Lightspeed: a leg of a journey meets someone one time in two
+instead of one in four, the Fel attack half the time in the first cluster, where they never did, and the Didin have
+prices of their own.
 
 The launcher prints `mod: <id>` for each mod it layers. Every mod found in the directory is loaded unless the
 settings' `[mods] enabled` list, when given, picks which (`enabled = []` loads none, and a name with no mod stops the
@@ -273,7 +277,7 @@ A handler is given a table of what happened. Species are numbers, as in `species
 | `trade_completed` | `species`, `given`, `received`: items, one entry a unit |
 | `deposit_mined` | `system`, `type` (0 to 4) |
 
-`mods/examples/lua-ledger` uses several of these to keep a ledger of the voyage, for either game.
+`mods/examples/play-stats` uses several of these to keep statistics of a game, for either game.
 
 ## Saved games
 

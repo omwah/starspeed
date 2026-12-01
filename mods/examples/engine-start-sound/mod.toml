@@ -1,5 +1,5 @@
-id = "short-laser"
-name = "Short laser"
+id = "engine-start-sound"
+name = "Engine start sound"
 version = "1.0.0"
 kind = "data"
 api = 1

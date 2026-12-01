@@ -276,12 +276,13 @@ TEST(data_mods, the_example_mod_changes_a_sound_effect) {
     ASSERT_EQ(shipped->scripts.effects[7].size(), 1u);
     EXPECT_EQ(shipped->scripts.effects[7][0].a, 0x2E);
 
-    const auto found = ext::find_player_mods(std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples",
-                                             std::vector<std::string>{"short-laser"}, {},
-                                             {{"starspeed.lightspeed"}, {"starspeed.lightspeed"}});
+    const auto found =
+        ext::find_player_mods(std::filesystem::path(STARSPEED_SOURCE_DIR) / "mods" / "examples",
+                              std::vector<std::string>{"engine-start-sound"}, {},
+                              {{"starspeed.lightspeed"}, {"starspeed.lightspeed"}});
     ASSERT_TRUE(found) << found.error().message;
     ASSERT_EQ(found->mods.size(), 1u);
-    EXPECT_EQ(found->mods[0].manifest.id, "short-laser");
+    EXPECT_EQ(found->mods[0].manifest.id, "engine-start-sound");
     ASSERT_TRUE(ext::mount_player_mods(files, *found));
     const auto changed = games::sound_data::for_game(files, games::lightspeed::shipped_sound());
     ASSERT_TRUE(changed) << changed.error().message;
