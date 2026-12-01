@@ -1699,6 +1699,27 @@ TEST_F(lua_species, set_a_fight_up_and_fly_their_ships) {
     EXPECT_FALSE(switched_off()) << log_.back();
 }
 
+TEST_F(lua_species, ask_for_a_sound_by_its_name) {
+    ASSERT_TRUE(common::add_game_data(
+        data_, "cues.json",
+        R"({"cues": {"effect.cockpit.hit": {"sources": [{"driver": "any", "effect": 10}]}}})"));
+    ASSERT_TRUE(load_one(R"(starspeed.species(2, {think = function()
+        fight.sound("effect.cockpit.hit")
+        fight.sound("effect.no.such")
+        fight.sound(13)
+    end}))"));
+    const auto made = species(2);
+    made->think(world_, 1, {});
+    made->think(world_, 1, {});
+    std::vector<int> heard;
+    for (const auto& event : world_.events)
+        heard.push_back(event.value);
+    EXPECT_EQ(heard, (std::vector<int>{10, 13, 10, 13}));
+    EXPECT_FALSE(switched_off()) << log_.back();
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_EQ(log_[0], "m: the game has no sound called 'effect.no.such'");
+}
+
 TEST_F(lua_species, fight_the_ships_of_a_maker_of_the_mods_own) {
     ASSERT_TRUE(load_one(R"(starspeed.species_maker("own", {
         spawn = function(base) base() fight.object(fight.allocate()).category = 5 end,

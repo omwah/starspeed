@@ -78,12 +78,14 @@ const named_field object_fields[] = {
 /// One registration: the mod's functions, and the `fight` they are given.
 class binding {
 public:
-    binding(lua_mod& mod, std::weak_ptr<const void> there, lua_species_key key)
-        : mod(mod), there(std::move(there)), key(std::move(key)) {}
+    binding(lua_mod& mod, std::weak_ptr<const void> there, lua_species_key key,
+            sound_numbers sounds)
+        : mod(mod), there(std::move(there)), key(std::move(key)), sounds(std::move(sounds)) {}
 
     lua_mod& mod;
     std::weak_ptr<const void> there;
     lua_species_key key;
+    sound_numbers sounds; ///< what `fight.sound` finds a name's effect with
     int think = LUA_NOREF, spawn = LUA_NOREF;
     int base = 0;                                      ///< the `base` of the call now running
     int fight = 0;                                     ///< the userdata `fight` names during a call
@@ -305,7 +307,14 @@ const fight_function fight_functions[] = {
      []([[maybe_unused]] lua_State* s, const std::weak_ptr<binding>& weak,
         [[maybe_unused]] int objects) -> int {
          auto& w = world_of(s, weak);
-         w.emit(combat::event::kind::sound, number_in(s, 1, 0, 255, "a sound"));
+         if (lua_type(s, 1) != LUA_TSTRING) {
+             w.emit(combat::event::kind::sound, number_in(s, 1, 0, 255, "a sound"));
+             return 0;
+         }
+         std::size_t size = 0;
+         const char* const name = lua_tolstring(s, 1, &size);
+         if (const auto effect = weak.lock()->sounds({name, size}))
+             w.emit(combat::event::kind::sound, *effect);
          return 0;
      }},
 };
@@ -574,7 +583,7 @@ std::vector<std::string_view> object_field_names() {
 }
 
 void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> there,
-                 lua_species_key key, int table) {
+                 lua_species_key key, int table, sound_numbers sounds) {
     lua_State* const l = mod.state();
     luaL_checktype(l, table, LUA_TTABLE);
     for (lua_pushnil(l); lua_next(l, table) != 0; lua_pop(l, 1)) {
@@ -584,7 +593,7 @@ void lay_species(hooks::mod_host& host, lua_mod& mod, std::weak_ptr<const void> 
         if (!lua_isfunction(l, -1))
             luaL_error(l, "'%s' is not a function", name);
     }
-    auto made = std::make_shared<binding>(mod, std::move(there), std::move(key));
+    auto made = std::make_shared<binding>(mod, std::move(there), std::move(key), std::move(sounds));
     const auto keep = [&](const char* name) {
         lua_pushstring(l, name);
         if (lua_rawget(l, table) == LUA_TNIL) {

@@ -18,6 +18,7 @@
 #include <lua.h>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <system_error>
 #include <utility>
@@ -394,7 +395,16 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
                 registering_->register_species_maker(
                     key.maker, [](const combat::stats_book&) { return nullptr; });
         }
-        lay_species(*registering_, mod, there_, std::move(key), 2);
+        // (A name no sound has plays nothing, and is told of once.)
+        const auto sounds = [this, id = mod.id(), told = std::make_shared<std::set<std::string>>()](
+                                std::string_view name) -> std::optional<int> {
+            if (const auto* cue = sources_.data ? sources_.data->cues.find(name) : nullptr)
+                return cue->effect;
+            if (told->insert(std::string(name)).second)
+                runtime_.log(id, "the game has no sound called '" + std::string(name) + "'");
+            return std::nullopt;
+        };
+        lay_species(*registering_, mod, there_, std::move(key), 2, sounds);
         ++flown;
         return 0;
     };

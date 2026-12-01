@@ -278,7 +278,7 @@ Both run with `fight`, which stands for the fight and only for the call it is gi
 | `fight.fire_bolt(i, side, range, damage, life)` | one bolt from `i` (`side` 0 to 3 picks the barrel); its index, or -1 |
 | `fight.allocate()` | a free place (the last one, as it is, when all are taken) |
 | `fight.remove(i)` | takes an object away, with the parts riding on it |
-| `fight.sound(n)` | plays sound effect `n` |
+| `fight.sound(n)` | plays sound effect `n`; or give a name from the game's `cues.json` (`"effect.cockpit.hit"`), which may change from release to release |
 
 An object has the fields `model`, `x`, `y`, `z`, `previous_x`, `previous_y`, `previous_z`, `step`, `heading`,
 `pitch`, `roll`, `speed`, `want_yaw`, `want_pitch`, `turn_rate`, `top_speed`, `timer`, `cooldown`, `radius`,
