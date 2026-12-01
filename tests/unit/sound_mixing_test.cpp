@@ -353,9 +353,17 @@ TEST(cue_player, the_players_switches_keep_recordings_quiet) {
         driver.played.empty()); // (the recording was the cue's sound: the driver is not asked)
 }
 
-/// A SoundFont of one preset, a looped square wave, made in code; `last_zone` is where the list of
-/// instruments says its zones end (1 in a good bank).
-core::byte_vector tiny_soundfont(unsigned last_zone = 1) {
+/// What a SoundFont made in code is made of (a good bank, unless changed).
+struct bank_parts {
+    unsigned last_zone = 1;  ///< where the list of instruments says its zones end
+    unsigned data = 246;     ///< samples of data (a sample of 200 and 46 of silence)
+    unsigned stop = 200;     ///< where the sample ends
+    unsigned loop_end = 180; ///< where its loop ends
+    std::vector<std::pair<unsigned, int>> moves; ///< generators the instrument's zone adds
+};
+
+/// A SoundFont of one preset, a looped square wave, made in code.
+core::byte_vector tiny_soundfont(const bank_parts& parts = {}) {
     core::byte_vector out;
     const auto u16 = [](core::byte_vector& v, unsigned x) {
         v.push_back(static_cast<std::uint8_t>(x)), v.push_back(static_cast<std::uint8_t>(x >> 8));
@@ -383,10 +391,8 @@ core::byte_vector tiny_soundfont(unsigned last_zone = 1) {
     core::byte_vector ifil;
     u16(ifil, 2), u16(ifil, 1);
     core::byte_vector smpl;
-    for (int i = 0; i < 200; ++i)
-        u16(smpl, static_cast<unsigned>(static_cast<std::uint16_t>((i / 10) % 2 ? 12000 : -12000)));
-    for (int i = 0; i < 46; ++i)
-        u16(smpl, 0);
+    for (unsigned i = 0; i < parts.data; ++i)
+        u16(smpl, i >= 200 ? 0u : static_cast<std::uint16_t>((i / 10) % 2 ? 12000 : -12000));
     core::byte_vector phdr, pbag, pmod(10, 0), pgen, inst, ibag, imod(10, 0), igen, shdr;
     name(phdr, "square"), u16(phdr, 0), u16(phdr, 0), u16(phdr, 0), u32(phdr, 0), u32(phdr, 0),
         u32(phdr, 0);
@@ -395,13 +401,16 @@ core::byte_vector tiny_soundfont(unsigned last_zone = 1) {
     u16(pbag, 0), u16(pbag, 0), u16(pbag, 1), u16(pbag, 0);
     u16(pgen, 41), u16(pgen, 0), u16(pgen, 0), u16(pgen, 0); // (instrument 0)
     name(inst, "square"), u16(inst, 0);
-    name(inst, "EOI"), u16(inst, last_zone);
-    u16(ibag, 0), u16(ibag, 0), u16(ibag, 2), u16(ibag, 0);
+    name(inst, "EOI"), u16(inst, parts.last_zone);
+    u16(ibag, 0), u16(ibag, 0), u16(ibag, static_cast<unsigned>(2 + parts.moves.size())),
+        u16(ibag, 0);
+    for (const auto& [oper, amount] : parts.moves)
+        u16(igen, oper), u16(igen, static_cast<std::uint16_t>(amount));
     u16(igen, 54), u16(igen, 1); // (it loops)
     u16(igen, 53), u16(igen, 0); // (sample 0)
     u16(igen, 0), u16(igen, 0);
-    name(shdr, "square"), u32(shdr, 0), u32(shdr, 200), u32(shdr, 20), u32(shdr, 180),
-        u32(shdr, 22050);
+    name(shdr, "square"), u32(shdr, 0), u32(shdr, parts.stop), u32(shdr, 20),
+        u32(shdr, parts.loop_end), u32(shdr, 22050);
     shdr.push_back(60), shdr.push_back(0), u16(shdr, 0), u16(shdr, 1);
     name(shdr, "EOS");
     shdr.resize(shdr.size() + 26, 0);
@@ -417,7 +426,7 @@ core::byte_vector tiny_soundfont(unsigned last_zone = 1) {
 
 TEST(soundfont_check, refuses_a_bank_whose_parts_point_outside_it) {
     EXPECT_TRUE(audio::check_soundfont(tiny_soundfont()));
-    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont(2))); // (zones past the end of the list)
+    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont({.last_zone = 2}))); // (zones past the list)
     auto bank = tiny_soundfont();
     EXPECT_FALSE(audio::check_soundfont(std::span(bank).first(bank.size() - 4)));
     EXPECT_FALSE(audio::check_soundfont(std::vector<std::uint8_t>{'R', 'I', 'F', 'F'}));
@@ -429,6 +438,31 @@ TEST(soundfont_check, refuses_a_bank_whose_parts_point_outside_it) {
     const auto stop = static_cast<std::size_t>(shdr - broken.begin()) + 8 + 24;
     broken[stop] = 0xFF, broken[stop + 1] = 0xFF;
     EXPECT_FALSE(audio::check_soundfont(broken));
+}
+
+TEST(soundfont_check, leaves_room_for_the_sample_read_after_the_last_one_played) {
+    // (The synthesiser reads one sample ahead: a sample must end two before the end of the data.)
+    EXPECT_TRUE(audio::check_soundfont(tiny_soundfont({.data = 202})));
+    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont({.data = 201})));
+    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont({.data = 200})));
+    EXPECT_FALSE(audio::check_soundfont(tiny_soundfont({.stop = 0, .loop_end = 0})));
+}
+
+TEST(soundfont_check, refuses_generators_that_move_an_end_outside_the_data) {
+    const auto with = [](std::vector<std::pair<unsigned, int>> moves) {
+        return audio::check_soundfont(tiny_soundfont({.moves = std::move(moves)}));
+    };
+    EXPECT_TRUE(with({{1, 40}}));   // (the end 40 later: 240 of 246)
+    EXPECT_FALSE(with({{1, 50}}));  // (past the data)
+    EXPECT_FALSE(with({{12, 1}}));  // (32768 later)
+    EXPECT_TRUE(with({{1, -150}})); // (earlier, still after its start)
+    EXPECT_FALSE(
+        with({{1, -200}}));         // (to 0, which the synthesiser takes for "the end of the data")
+    EXPECT_FALSE(with({{12, -1}})); // (before 0: it would wrap round)
+    EXPECT_TRUE(with({{3, 20}}));   // (the loop's end, 200)
+    EXPECT_FALSE(with({{3, 70}}));  // (the loop's end pushed out past the data: 250)
+    EXPECT_FALSE(with({{50, 1}}));
+    EXPECT_FALSE(with({{3, -181}})); // (the loop's end before 0)
 }
 
 /// A MIDI file of one note held for half a second (at the default tempo).
@@ -456,7 +490,7 @@ TEST(midi_render, plays_a_song_on_a_soundfont_the_same_every_time) {
     EXPECT_EQ(first->samples, second->samples);
     EXPECT_FALSE(audio::render_midi(*song, std::vector<std::uint8_t>{1, 2, 3}, 44100));
     EXPECT_FALSE(
-        audio::render_midi(*song, tiny_soundfont(2), 44100)); // (checked before it is read)
+        audio::render_midi(*song, tiny_soundfont({.last_zone = 2}), 44100)); // (checked first)
 }
 
 TEST(cue_player, plays_a_midi_cue_on_the_soundfont_and_falls_back_without_one) {

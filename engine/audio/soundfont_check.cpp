@@ -1,6 +1,8 @@
 #include "audio/soundfont_check.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <string_view>
@@ -121,7 +123,31 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
         return zones;
     if (auto zones = check_zones(inst, 20, ibag, igen, imod, "instruments"); !zones)
         return zones;
-    constexpr std::uint32_t instrument = 41, sample_id = 53, end_offset = 1, end_coarse_offset = 12;
+    constexpr std::uint32_t instrument = 41, sample_id = 53;
+    // How far the generators can move a sample's end and its loop's end, either way. A preset's and
+    // an instrument's zones add up, so the widest of each is taken (fine offsets count one sample,
+    // coarse ones 32768).
+    struct reach {
+        std::int64_t later = 0, earlier = 0;
+    };
+    const auto widest = [](const records& gens, std::uint32_t fine, std::uint32_t coarse) {
+        std::int64_t most[2] = {0, 0}, least[2] = {0, 0};
+        for (std::size_t i = 0; i < gens.count(); ++i) {
+            const auto oper = gens.at(i, 0, 2);
+            const auto amount = static_cast<std::int16_t>(gens.at(i, 2, 2));
+            const int which = oper == fine ? 0 : oper == coarse ? 1 : -1;
+            if (which < 0)
+                continue;
+            most[which] = std::max<std::int64_t>(most[which], amount);
+            least[which] = std::min<std::int64_t>(least[which], amount);
+        }
+        return reach{most[0] + most[1] * 32768, -(least[0] + least[1] * 32768)};
+    };
+    const auto both = [&](std::uint32_t fine, std::uint32_t coarse) {
+        const auto p = widest(pgen, fine, coarse), i = widest(igen, fine, coarse);
+        return reach{p.later + i.later, p.earlier + i.earlier};
+    };
+    const reach end_moves = both(1, 12), loop_end_moves = both(3, 50);
     for (const auto* gens : {&pgen, &igen})
         for (std::size_t i = 0; i < gens->count(); ++i) {
             const auto oper = gens->at(i, 0, 2);
@@ -130,15 +156,22 @@ core::result<void> check_soundfont(std::span<const std::uint8_t> file) {
                 return refuse("names an instrument it does not have");
             if (gens == &igen && oper == sample_id && amount + 1 >= shdr.count())
                 return refuse("names a sample it does not have");
-            if ((oper == end_offset || oper == end_coarse_offset) && amount != 0 && amount < 0x8000)
-                return refuse("moves the end of a sample later");
         }
+    // The synthesiser reads the sample after the one it plays, so a sample (and its loop) must end
+    // at least two before the end of the data, however the generators move it, and not at its
+    // start.
     for (std::size_t i = 0; i + 1 < shdr.count(); ++i) {
-        const auto start = shdr.at(i, 20, 4), stop = shdr.at(i, 24, 4);
-        const auto loop_start = shdr.at(i, 28, 4), loop_end = shdr.at(i, 32, 4);
-        if (start > stop || stop >= samples || loop_end > stop || loop_start > loop_end ||
+        const std::int64_t start = shdr.at(i, 20, 4), stop = shdr.at(i, 24, 4);
+        const std::int64_t loop_start = shdr.at(i, 28, 4), loop_end = shdr.at(i, 32, 4);
+        const auto last = static_cast<std::int64_t>(samples) - 2;
+        if (start > stop || loop_end > stop || loop_start > loop_end ||
             (loop_end > 0 && loop_start < start))
             return refuse("has a sample outside its sample data");
+        if (stop + end_moves.later > last || stop - end_moves.earlier < 1)
+            return refuse("has a sample that can end outside its sample data");
+        if (loop_end + loop_end_moves.later > last ||
+            (loop_end_moves.earlier > 0 && loop_end - loop_end_moves.earlier < 1))
+            return refuse("has a loop that can end outside its sample data");
         if (shdr.at(i, 36, 4) == 0)
             return refuse("has a sample with no rate");
     }
