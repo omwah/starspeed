@@ -12,6 +12,8 @@
 #include <iterator>
 #include <lauxlib.h>
 #include <lua.h>
+#include <map>
+#include <memory>
 #include <system_error>
 #include <utility>
 

@@ -10,6 +10,8 @@
 #include <map>
 #include <set>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::script {
 

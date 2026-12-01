@@ -9,7 +9,9 @@
 #include <lauxlib.h>
 #include <lua.h>
 #include <lualib.h>
+#include <new>
 #include <starspeed_config.h>
+#include <stdexcept>
 #include <utility>
 
 namespace starspeed::script {
