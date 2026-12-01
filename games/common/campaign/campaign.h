@@ -286,6 +286,8 @@ public:
     void set_flight_layers(const controls::flight_layer_catalog& layers) { flight_layers_ = &layers; }
     /// The player's mods that are loaded: a saved game lists them, and loading one that lists others says so.
     void set_player_mods(std::vector<save::mod_record> mods) { player_mods_ = std::move(mods); }
+    /// The world's named integers, for a mod to read and write (null: no game is being played).
+    std::map<std::string, std::int64_t>* mod_variables();
     /// Takes airplane control and the graphics detail from the player's settings, and keeps there what the cockpit's
     /// keys change of them.
     void set_preferences(std::shared_ptr<preferences> kept);

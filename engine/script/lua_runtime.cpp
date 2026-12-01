@@ -405,8 +405,12 @@ lua_mod::~lua_mod() {
         lua_close(state_);
 }
 
-void lua_mod::define(std::string_view path, host_function fn) {
+void lua_mod::push_program_table() {
     lua_rawgetp(state_, LUA_REGISTRYINDEX, &program_key);
+}
+
+void lua_mod::define(std::string_view path, host_function fn) {
+    push_program_table();
     for (auto dot = path.find('.'); dot != std::string_view::npos; dot = path.find('.')) {
         const std::string name(path.substr(0, dot));
         lua_pushstring(state_, name.c_str());

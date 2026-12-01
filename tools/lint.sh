@@ -49,7 +49,8 @@ if [ -n "$hits" ]; then
 fi
 
 old='(?<![A-Za-z])([Rr]aces?|RACES?)(?![A-Za-z])'
-hits=$(git grep -nIP "$old" -- . ':!games/common/old_names.h' ':!tests/unit/old_names_test.cpp' ':!tools/lint.sh' \
+hits=$(git grep -nIP "$old" -- . ':!games/common/old_names.h' ':!tests/unit/old_names_test.cpp' \
+           ':!tests/unit/lua_mod_test.cpp' ':!tools/lint.sh' \
            ':!docs/formats' ':!docs/modding/README.md' ':!third_party')
 # (The modding page names the earlier names in one section of its own.)
 page=$(awk '/^## /{skip = ($0 == "## Old names")} !skip' docs/modding/README.md | grep -nP "$old" |

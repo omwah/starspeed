@@ -1,7 +1,11 @@
 #include "games/common/host/game_host.h"
 
+#include "games/common/campaign/campaign.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/hooks/mod_host.h"
+#ifdef STARSPEED_HAVE_LUA
+#include "games/common/script/lua_mod_loader.h"
+#endif
 
 #include <filesystem>
 #include <fstream>
@@ -102,6 +106,19 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                 throw ext::registry_error(std::string(context.current_mod()) + ": " + e.what());
             }
         });
+#ifdef STARSPEED_HAVE_LUA
+    script::lua_sources sources;
+    sources.stream = random_;
+    sources.make_host = [this](ext::context& context) -> std::unique_ptr<hooks::mod_host> {
+        return std::make_unique<module_host>(context, flight_layers_, species_makers_, handlers_,
+                                             data_, data_read_);
+    };
+    sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
+    sources.data = &data_;
+    sources.game_module = detected_.build->module_id;
+    const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);
+    loader_.register_kind(lua);
+#endif
     ext::context context(services_, events_);
     std::vector<ext::mod_manifest> manifests;
     for (const auto& mod : mods.mods)
@@ -127,6 +144,9 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                                                combat::stats_book::shipped(), *handlers_);
         !checked)
         return checked;
+#ifdef STARSPEED_HAVE_LUA
+    lua->finish(); // (`ss.game` now shows the data as the data mods leave it)
+#endif
     for (const auto& id : loader_.player_loaded())
         for (const auto& mod : mods.mods)
             if (mod.manifest.id == id)

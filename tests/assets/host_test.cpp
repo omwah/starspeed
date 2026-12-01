@@ -609,7 +609,7 @@ TEST(game_host, reads_the_data_files_of_a_mod_of_any_kind) {
         ext::player_mods mine;
         mine.mods.push_back({});
         mine.mods.back().manifest.id = "scripted";
-        mine.mods.back().manifest.kind = ext::mod_kind::lua;
+        mine.mods.back().manifest.kind = ext::mod_kind::plugin; // (its code is not run)
         mine.mods.back().dir = root;
         const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);
         ASSERT_EQ(static_cast<bool>(loaded), good) << (good ? loaded.error().message : "");
@@ -621,3 +621,56 @@ TEST(game_host, reads_the_data_files_of_a_mod_of_any_kind) {
     }
     std::filesystem::remove_all(root);
 }
+
+#ifdef STARSPEED_HAVE_LUA
+// A mod written in Lua runs in the host: it hears the game that is started, writes its own
+// variables there, and is shown the data as the data files of every mod leave it.
+TEST(game_host, runs_a_mod_written_in_lua) {
+    const auto dir = starspeed::test::find_game_dir("lightspd.exe");
+    if (dir.empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with lightspd.exe";
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    ASSERT_TRUE(source);
+    files.mount("game", std::move(*source));
+    const auto root = std::filesystem::temp_directory_path() / "starspeed_host_lua_test";
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
+    std::ofstream(root / "main.lua") << R"(
+        local ss = starspeed
+        ss.on("game_started", function(e)
+            ss.vars.set("cluster", e.cluster)
+            ss.vars.set("draw", ss.random(100))
+            for _, s in ipairs(ss.game.species_list) do
+                if s.number == 4 then ss.vars.set("fourth", s.name == "didin" and 1 or 0) end
+            end
+        end))";
+    auto host = games::host::game_host::open(files);
+    ASSERT_TRUE(host) << host.error().message;
+    ext::player_mods mine;
+    mine.mods.push_back({});
+    mine.mods.back().manifest.id = "scripted";
+    mine.mods.back().manifest.kind = ext::mod_kind::lua;
+    mine.mods.back().dir = root;
+    (*host)->random().seed(99);
+    const auto loaded = (*host)->load_modules(games::builtin_modules(), mine);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_TRUE((*host)->skipped().empty());
+    EXPECT_EQ((*host)->random().state(), 99u);
+
+    auto made = games::common::campaign::load(files, root / "saves", (*host)->random());
+    ASSERT_TRUE(made) << made.error().message;
+    auto* const campaign = (*host)->keep(std::move(*made));
+    campaign->use_services((*host)->services());
+    campaign->use_events((*host)->events());
+    campaign->use_game_data((*host)->data());
+    EXPECT_EQ(campaign->mod_variables(), nullptr) << "no game yet";
+    ASSERT_NE(campaign->start_new_game(1), nullptr);
+    const auto* const vars = campaign->mod_variables();
+    ASSERT_NE(vars, nullptr);
+    EXPECT_EQ(vars->at("mod.scripted.cluster"), 1);
+    EXPECT_EQ(vars->at("mod.scripted.fourth"), 1);
+    EXPECT_TRUE(vars->contains("mod.scripted.draw"));
+    std::filesystem::remove_all(root);
+}
+#endif

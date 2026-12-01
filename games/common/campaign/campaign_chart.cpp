@@ -124,6 +124,12 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     return std::make_unique<ending_screen>(std::move(a), rng_);
 }
 
+std::map<std::string, std::int64_t>* campaign::mod_variables() {
+    const auto players = world_.view<player_tag, variables>();
+    return players.begin() == players.end() ? nullptr
+                                            : &world_.get<variables>(*players.begin()).values;
+}
+
 void campaign::forget_game() {
     if (!first_prices_)
         first_prices_ = prices_;

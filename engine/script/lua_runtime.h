@@ -91,6 +91,9 @@ public:
     /// (`vars.add`).
     void define(std::string_view path, host_function fn);
 
+    /// Pushes the mod's `starspeed` table, whatever the mod has since made of the name.
+    void push_program_table();
+
     /// Calls the function below `arguments` values on the top of the stack, under the call's
     /// limits, and leaves `results` values (`LUA_MULTRET` for all). A call made while another into
     /// this mod runs counts with it. On an error the function and its arguments are gone and

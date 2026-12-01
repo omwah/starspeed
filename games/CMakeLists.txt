@@ -90,11 +90,23 @@ add_library(starspeed::game_hooks ALIAS starspeed_game_hooks)
 target_include_directories(starspeed_game_hooks INTERFACE ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_hooks INTERFACE starspeed::ext starspeed::content starspeed::core starspeed::vfs starspeed::audio starspeed::game_screens starspeed::game_controls starspeed::game_combat starspeed::game_trade EnTT::EnTT)
 
+# Mods written in Lua (where the program is built with it).
+if(TARGET starspeed::script)
+  add_library(starspeed_game_script STATIC common/script/lua_mod_loader.cpp)
+  add_library(starspeed::game_script ALIAS starspeed_game_script)
+  target_include_directories(starspeed_game_script PUBLIC ${PROJECT_SOURCE_DIR})
+  target_link_libraries(starspeed_game_script PUBLIC starspeed::script starspeed::game_hooks PRIVATE starspeed::lua)
+endif()
+
 # What a run is made of outside the screens.
 add_library(starspeed_game_host STATIC common/host/game_host.cpp)
 add_library(starspeed::game_host ALIAS starspeed_game_host)
 target_include_directories(starspeed_game_host PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_host PUBLIC starspeed::core starspeed::ext starspeed::import starspeed::vfs starspeed::save starspeed::game_hooks starspeed::game_campaign)
+if(TARGET starspeed::game_script)
+  target_link_libraries(starspeed_game_host PRIVATE starspeed::game_script)
+  target_compile_definitions(starspeed_game_host PRIVATE STARSPEED_HAVE_LUA)
+endif()
 
 # Lightspeed (1990): its sound.
 add_library(starspeed_game_lightspeed STATIC lightspeed/lightspeed_sound.cpp)

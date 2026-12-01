@@ -17,6 +17,11 @@ void module_loader::register_static(std::string id, module_fn fn) {
     static_modules_[std::move(id)] = std::move(fn);
 }
 
+void module_loader::register_kind(std::shared_ptr<code_loader> loader) {
+    const mod_kind kind = loader->kind();
+    kinds_[kind] = std::move(loader);
+}
+
 core::result<void> module_loader::load(const std::vector<std::string>& builtins, std::vector<mod_manifest> mods,
                                        context& ctx) {
     auto ordered = resolve_load_order(std::move(mods));
@@ -48,6 +53,11 @@ core::result<void> module_loader::load(const std::vector<std::string>& builtins,
                 skipped_.push_back(m.id);
             else
                 ctx.as_mod(m.id, it->second);
+        } else if (const auto it = kinds_.find(m.kind); it != kinds_.end()) {
+            core::result<void> ran;
+            ctx.as_mod(m.id, [&](context& c) { ran = it->second->load(m, c); });
+            if (!ran)
+                return ran;
         } else if (m.kind != mod_kind::data) {
             skipped_.push_back(m.id);
         }

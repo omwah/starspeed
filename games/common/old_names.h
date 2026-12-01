@@ -4,6 +4,7 @@
 #include <array>
 #include <cctype>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,6 +38,13 @@ inline std::string renamed(std::string_view name) {
         out += name[i++];
     }
     return out;
+}
+
+/// What a variable named with the old word is called now (nothing: it is not so named).
+inline std::optional<std::string> variable_now(std::string_view name) {
+    if (!name.starts_with("race."))
+        return std::nullopt;
+    return "species." + std::string(name.substr(5));
 }
 
 /// The first old name a data mod's conversation graph or list uses (a key, or a string that is a name rather

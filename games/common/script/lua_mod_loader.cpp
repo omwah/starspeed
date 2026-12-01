@@ -1,0 +1,300 @@
+#include "games/common/script/lua_mod_loader.h"
+
+#include "games/common/hooks/events.h"
+#include "games/common/hooks/traits.h"
+#include "games/common/old_names.h"
+
+// (Lua is built here as C++: its headers are included as they are.)
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <lauxlib.h>
+#include <lua.h>
+#include <system_error>
+#include <utility>
+
+namespace starspeed::games::script {
+
+namespace {
+
+using starspeed::script::lua_mod;
+
+/// Whether `path` names a file inside a directory it is joined to.
+bool stays_inside(std::string_view path) {
+    const std::filesystem::path p(path);
+    if (p.empty() || p.has_root_path())
+        return false;
+    for (const auto& part : p)
+        if (part == "..")
+            return false;
+    return path.find('\\') == std::string_view::npos && path.find(':') == std::string_view::npos;
+}
+
+// Tables are made with raw access, so that no code of a mod's runs outside a call.
+void set(lua_State* l, const char* name, lua_Integer value) {
+    lua_pushstring(l, name);
+    lua_pushinteger(l, value);
+    lua_rawset(l, -3);
+}
+void set(lua_State* l, const char* name, std::string_view value) {
+    lua_pushstring(l, name);
+    lua_pushlstring(l, value.data(), value.size());
+    lua_rawset(l, -3);
+}
+void set(lua_State* l, const char* name, bool value) {
+    lua_pushstring(l, name);
+    lua_pushboolean(l, value ? 1 : 0);
+    lua_rawset(l, -3);
+}
+void set(lua_State* l, const char* name, const std::vector<int>& values) {
+    lua_pushstring(l, name);
+    lua_createtable(l, static_cast<int>(values.size()), 0);
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        lua_pushinteger(l, values[i]);
+        lua_rawseti(l, -2, static_cast<lua_Integer>(i) + 1);
+    }
+    lua_rawset(l, -3);
+}
+
+// An event as the table a handler is given.
+void fill(lua_State* l, const hooks::game_started& e) {
+    set(l, "cluster", lua_Integer{e.cluster});
+}
+void fill(lua_State*, const hooks::game_loaded&) {}
+void fill(lua_State*, const hooks::before_save&) {}
+void fill(lua_State* l, const hooks::leg_flown& e) {
+    set(l, "time", lua_Integer{e.time});
+}
+void fill(lua_State* l, const hooks::system_reached& e) {
+    set(l, "system", lua_Integer{e.system.value});
+}
+void fill(lua_State* l, const hooks::before_encounter& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "level", lua_Integer{e.level});
+    set(l, "cancelled", e.cancelled);
+}
+void fill(lua_State* l, const hooks::talk_opened& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "cluster", lua_Integer{e.cluster});
+}
+void fill(lua_State* l, const hooks::talk_action& e) {
+    set(l, "name", std::string_view(e.name));
+    set(l, "arg", std::string_view(e.arg));
+}
+void fill(lua_State* l, const hooks::talk_closed& e) {
+    set(l, "species", lua_Integer{e.species});
+}
+void fill(lua_State* l, const hooks::fight_started& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "level", lua_Integer{e.level});
+}
+void fill(lua_State* l, const hooks::fight_ended& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "level", lua_Integer{e.level});
+    set(l, "won", e.won);
+}
+void fill(lua_State* l, const hooks::trade_completed& e) {
+    set(l, "species", lua_Integer{e.species});
+    set(l, "given", e.given);
+    set(l, "received", e.received);
+}
+void fill(lua_State* l, const hooks::deposit_mined& e) {
+    set(l, "system", lua_Integer{e.system.value});
+    set(l, "type", lua_Integer{e.type});
+}
+
+template <class Event> void hear(hooks::mod_host& host, lua_mod& mod, int function) {
+    host.on<Event>([&mod, function](Event& e) {
+        if (!mod.active())
+            return;
+        lua_State* const l = mod.state();
+        lua_newtable(l);
+        fill(l, e);
+        lua_rawgeti(l, LUA_REGISTRYINDEX, function);
+        lua_pushvalue(l, -2);
+        if (const auto ran = mod.call(1, 0); !ran) {
+            mod.switch_off(ran.error());
+        } else if constexpr (requires { e.cancelled; }) {
+            lua_pushliteral(l, "cancelled");
+            lua_rawget(l, -2);
+            e.cancelled = lua_toboolean(l, -1) != 0;
+            lua_pop(l, 1);
+        }
+        lua_pop(l, 1); // (the table)
+    });
+}
+
+struct event_name {
+    std::string_view name;
+    void (*hear)(hooks::mod_host&, lua_mod&, int);
+};
+constexpr event_name events[] = {
+    {"game_started", &hear<hooks::game_started>},
+    {"game_loaded", &hear<hooks::game_loaded>},
+    {"before_save", &hear<hooks::before_save>},
+    {"leg_flown", &hear<hooks::leg_flown>},
+    {"system_reached", &hear<hooks::system_reached>},
+    {"before_encounter", &hear<hooks::before_encounter>},
+    {"talk_opened", &hear<hooks::talk_opened>},
+    {"talk_action", &hear<hooks::talk_action>},
+    {"talk_closed", &hear<hooks::talk_closed>},
+    {"fight_started", &hear<hooks::fight_started>},
+    {"fight_ended", &hear<hooks::fight_ended>},
+    {"trade_completed", &hear<hooks::trade_completed>},
+    {"deposit_mined", &hear<hooks::deposit_mined>},
+};
+
+/// The name of a variable as a mod writes it: its own.
+std::string own_variable(lua_State* l, const std::string& mod, std::string_view name) {
+    const std::string own = "mod." + mod + ".";
+    if (name.starts_with(own))
+        return std::string(name);
+    if (name.starts_with("mod."))
+        luaL_error(l, "'%s' is another mod's variable: this mod writes '%s...'",
+                   std::string(name).c_str(), own.c_str());
+    return own + std::string(name);
+}
+
+} // namespace
+
+lua_mod_loader::lua_mod_loader(lua_sources sources, const std::vector<ext::found_mod>& mods)
+    : sources_(std::move(sources)),
+      runtime_({sources_.stream,
+                [this](std::string_view mod, std::string_view path) { return read(mod, path); },
+                [this](std::string_view mod, std::string_view line) {
+                    if (sources_.log)
+                        sources_.log(mod, line);
+                    else
+                        std::fprintf(stderr, "mod %.*s: %.*s\n", static_cast<int>(mod.size()),
+                                     mod.data(), static_cast<int>(line.size()), line.data());
+                }}) {
+    for (const auto& mod : mods)
+        directories_[mod.manifest.id] = mod.dir;
+}
+
+core::result<std::string> lua_mod_loader::read(std::string_view mod, std::string_view path) const {
+    const auto at = directories_.find(mod);
+    if (at == directories_.end() || at->second.empty() || !stays_inside(path))
+        return core::fail(core::errc::not_found, "no such file of the mod's");
+    const auto file = at->second / std::filesystem::path(path);
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(file, error))
+        return core::fail(core::errc::not_found, "no such file of the mod's");
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return core::fail(core::errc::io, "the file cannot be read");
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void lua_mod_loader::give_functions(lua_mod& mod) {
+    // The variables of the game being played, and the name the call is about.
+    const auto variables = [this](lua_State* l) -> hooks::variable_map& {
+        auto* const values = sources_.variables ? sources_.variables() : nullptr;
+        if (!values)
+            luaL_error(l, "no game is being played");
+        return *values;
+    };
+    const auto name_of = [](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        const std::string_view name(text, size);
+        if (const auto now = old_names::variable_now(name))
+            luaL_error(l, "'%s' is now '%s'", text, now->c_str());
+        return name;
+    };
+    mod.define("vars.get", [variables, name_of](lua_State* l) {
+        const std::string name(name_of(l));
+        const auto& values = variables(l);
+        const auto it = values.find(name);
+        lua_pushinteger(l, it == values.end() ? 0 : it->second);
+        return 1;
+    });
+    mod.define("vars.set", [id = mod.id(), variables, name_of](lua_State* l) {
+        const std::string name = own_variable(l, id, name_of(l));
+        const lua_Integer value = luaL_checkinteger(l, 2);
+        variables(l)[name] = value;
+        return 0;
+    });
+    mod.define("vars.add", [id = mod.id(), variables, name_of](lua_State* l) {
+        const std::string name = own_variable(l, id, name_of(l));
+        const lua_Integer amount = luaL_checkinteger(l, 2);
+        auto& value = variables(l)[name];
+        // (As Lua adds: around the ends.)
+        value = static_cast<std::int64_t>(static_cast<std::uint64_t>(value) +
+                                          static_cast<std::uint64_t>(amount));
+        lua_pushinteger(l, value);
+        return 1;
+    });
+    mod.define("on", [this, &mod](lua_State* l) {
+        std::size_t size = 0;
+        const char* const text = luaL_checklstring(l, 1, &size);
+        luaL_checktype(l, 2, LUA_TFUNCTION);
+        if (!mod.loading() || !registering_)
+            return luaL_error(l, "ss.on is for the mod's main chunk");
+        for (const auto& event : events)
+            if (event.name == std::string_view(text, size)) {
+                lua_pushvalue(l, 2);
+                event.hear(*registering_, mod, luaL_ref(l, LUA_REGISTRYINDEX));
+                return 0;
+            }
+        return luaL_error(l, "there is no event '%s'", text);
+    });
+}
+
+void lua_mod_loader::give_game(lua_mod& mod) const {
+    lua_State* const l = mod.state();
+    mod.push_program_table();
+    lua_pushliteral(l, "game");
+    lua_newtable(l);
+    set(l, "module", std::string_view(sources_.game_module));
+    set(l, "api", lua_Integer{1});
+    std::vector<int> clusters;
+    if (sources_.data)
+        for (const auto& cluster : sources_.data->clusters)
+            clusters.push_back(cluster.number);
+    set(l, "clusters", clusters);
+    lua_pushliteral(l, "species_list");
+    lua_newtable(l);
+    if (sources_.data) {
+        lua_Integer at = 0;
+        for (const auto& species : sources_.data->species_list) {
+            lua_newtable(l);
+            set(l, "number", lua_Integer{species.number});
+            set(l, "name", std::string_view(species.name));
+            lua_rawseti(l, -2, ++at);
+        }
+    }
+    lua_rawset(l, -3); // species_list
+    lua_rawset(l, -3); // game
+    lua_pop(l, 1);
+}
+
+core::result<void> lua_mod_loader::load(const ext::mod_manifest& manifest, ext::context& ctx) {
+    const std::string& id = manifest.id;
+    const std::string entry = manifest.entry.empty() ? "main.lua" : manifest.entry;
+    if (!stays_inside(entry))
+        return core::fail(core::errc::invalid,
+                          "mod '" + id + "': its entry '" + entry + "' is not a file of its own");
+    const auto host = sources_.make_host ? sources_.make_host(ctx) : nullptr;
+    lua_mod& mod = runtime_.open(id);
+    give_functions(mod);
+    give_game(mod);
+    registering_ = host.get();
+    const auto ran = runtime_.run_main(mod, entry);
+    registering_ = nullptr;
+    if (!ran) {
+        // (Nothing it registered before it failed is to run.)
+        mod.switch_off(ran.error());
+        return core::fail(core::errc::invalid, "mod '" + id + "': " + ran.error().message);
+    }
+    loaded_.push_back(id);
+    return {};
+}
+
+void lua_mod_loader::finish() {
+    for (const auto& id : loaded_)
+        if (lua_mod* const mod = runtime_.mod(id))
+            give_game(*mod);
+}
+
+} // namespace starspeed::games::script

@@ -1,0 +1,292 @@
+// Loading mods written in Lua, and what they are given of the game.
+#include "games/common/hooks/events.h"
+#include "games/common/hooks/traits.h"
+#include "games/common/script/lua_mod_loader.h"
+
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <lua.h>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+namespace ext = starspeed::ext;
+namespace core = starspeed::core;
+namespace hooks = starspeed::games::hooks;
+using starspeed::games::script::lua_mod_loader;
+using starspeed::games::script::lua_sources;
+
+/// A module's host that keeps nothing but what is registered on the events.
+class listening_host final : public hooks::mod_host {
+public:
+    explicit listening_host(ext::context& context) : context_(context) {}
+    std::string_view id() const override { return context_.current_mod(); }
+    ext::context& context() override { return context_; }
+    void register_flight_layer(starspeed::games::controls::flight_layer_spec) override {}
+    void register_species_maker(std::string,
+                                starspeed::games::combat::species_makers::maker) override {}
+    std::shared_ptr<const starspeed::games::combat::species_makers>
+    species_maker_catalog() const override {
+        return {};
+    }
+    void register_aftermath(std::string, hooks::species_handlers::aftermath) override {}
+    void register_spared_base(std::string, hooks::species_handlers::spared_base) override {}
+    void register_story_event(std::string, hooks::species_handlers::story_event) override {}
+    void register_stock_rule(std::string, hooks::species_handlers::stock_rule) override {}
+    std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
+        return {};
+    }
+    core::result<void> add_data(std::string_view, std::string_view) override { return {}; }
+
+private:
+    ext::context& context_;
+};
+
+/// Mods on disk, loaded as the program loads them.
+class lua_mods : public ::testing::Test {
+protected:
+    void SetUp() override {
+        root_ = fs::temp_directory_path() /
+                ("starspeed_lua_" +
+                 std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        fs::remove_all(root_);
+        hooks::species_traits fel;
+        fel.number = 2;
+        fel.name = "fel";
+        data_.species_list.push_back(fel);
+        data_.clusters.emplace_back().number = 1;
+        data_.clusters.emplace_back().number = 2;
+    }
+    void TearDown() override { fs::remove_all(root_); }
+
+    void file(const std::string& mod, const std::string& name, const std::string& text) {
+        fs::create_directories((root_ / mod / name).parent_path());
+        std::ofstream(root_ / mod / name, std::ios::binary) << text;
+    }
+    ext::found_mod found(const std::string& id, const std::string& entry = {}) {
+        ext::found_mod mod;
+        mod.manifest.id = id;
+        mod.manifest.kind = ext::mod_kind::lua;
+        mod.manifest.entry = entry;
+        mod.dir = root_ / id;
+        return mod;
+    }
+    core::result<void> load(const std::vector<ext::found_mod>& mods) {
+        lua_sources sources;
+        sources.stream = stream_;
+        sources.make_host = [](ext::context& c) -> std::unique_ptr<hooks::mod_host> {
+            return std::make_unique<listening_host>(c);
+        };
+        sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
+        sources.data = &data_;
+        sources.game_module = "starspeed.some-game";
+        sources.log = [this](std::string_view mod, std::string_view line) {
+            log_.push_back(std::string(mod) + ": " + std::string(line));
+        };
+        loader_ = std::make_shared<lua_mod_loader>(std::move(sources), mods);
+        modules_.register_kind(loader_);
+        std::vector<ext::mod_manifest> manifests;
+        for (const auto& mod : mods)
+            manifests.push_back(mod.manifest);
+        return modules_.load(std::move(manifests), context_);
+    }
+    core::result<void> load_one(const std::string& source) {
+        file("m", "main.lua", source);
+        return load({found("m")});
+    }
+    template <class Event> bool publish(Event e) { return events_.publish(e); }
+
+    fs::path root_;
+    core::shared_rng stream_{5};
+    ext::registry services_;
+    ext::event_bus events_;
+    ext::context context_{services_, events_};
+    ext::module_loader modules_;
+    std::shared_ptr<lua_mod_loader> loader_;
+    hooks::game_data data_;
+    hooks::variable_map vars_;
+    bool playing_ = true;
+    std::vector<std::string> log_;
+};
+
+TEST_F(lua_mods, run_their_entry_when_they_load) {
+    file("first", "main.lua", "print('first here', require('part'))");
+    file("first", "part.lua", "return 'with a part'");
+    file("second", "scripts/start.lua", "print('second here')");
+    const auto loaded = load({found("first"), found("second", "scripts/start.lua")});
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(log_,
+              (std::vector<std::string>{"first: first here\twith a part", "second: second here"}));
+    EXPECT_EQ(modules_.player_loaded(), (std::vector<std::string>{"first", "second"}));
+    EXPECT_TRUE(modules_.skipped().empty());
+    EXPECT_EQ(stream_.state(), 5u);
+}
+
+TEST_F(lua_mods, stop_the_loading_when_one_fails) {
+    file("bad", "main.lua", "local x\nreturn x.y");
+    file("good", "main.lua", "print('loaded')");
+    const auto loaded = load({found("bad"), found("good")});
+    ASSERT_FALSE(loaded);
+    EXPECT_NE(loaded.error().message.find("mod 'bad': bad/main.lua:2:"), std::string::npos)
+        << loaded.error().message;
+    EXPECT_TRUE(modules_.player_loaded().empty());
+}
+
+TEST_F(lua_mods, need_their_entry_among_their_own_files) {
+    file("m", "main.lua", "");
+    file("other", "main.lua", "");
+    for (const std::string entry :
+         {"none.lua", "../other/main.lua", "/etc/hostname", "..\\other\\main.lua"}) {
+        const auto loaded = load({found("m", entry)});
+        ASSERT_FALSE(loaded) << entry;
+        EXPECT_NE(loaded.error().message.find("mod 'm'"), std::string::npos)
+            << loaded.error().message;
+    }
+}
+
+TEST_F(lua_mods, read_any_variable_and_write_their_own) {
+    vars_["species.2.standing"] = 12;
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            ss.vars.set("count", ss.vars.get("species.2.standing"))
+            print(ss.vars.add("mod.m.count", 3), ss.vars.get("mod.m.count"), ss.vars.get("count"), ss.vars.get("none"))
+            for _, name in ipairs{"mod.other.count", "race.2.standing"} do
+                print((select(2, pcall(ss.vars.set, name, 1))))
+            end
+            print(pcall(ss.vars.set, "count", 1.5) == false, pcall(ss.vars.add, "count", "x") == false)
+        end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(vars_.at("mod.m.count"), 15);
+    EXPECT_EQ(vars_.at("species.2.standing"), 12);
+    EXPECT_EQ(vars_.size(), 2u);
+    ASSERT_EQ(log_.size(), 4u) << log_.front();
+    EXPECT_EQ(log_[0], "m: 15\t15\t0\t0");
+    EXPECT_NE(log_[1].find("another mod's"), std::string::npos) << log_[1];
+    EXPECT_NE(log_[2].find("'race.2.standing' is now 'species.2.standing'"), std::string::npos)
+        << log_[2];
+    EXPECT_EQ(log_[3], "m: true\ttrue");
+}
+
+TEST_F(lua_mods, have_no_variables_without_a_game) {
+    playing_ = false;
+    const auto loaded = load_one("starspeed.vars.get('x')");
+    ASSERT_FALSE(loaded);
+    EXPECT_NE(loaded.error().message.find("no game is being played"), std::string::npos)
+        << loaded.error().message;
+    EXPECT_TRUE(vars_.empty());
+}
+
+TEST_F(lua_mods, hear_every_event_with_what_it_tells) {
+    const auto loaded = load_one(R"(
+        local ss = starspeed
+        local function show(name)
+            ss.on(name, function(e)
+                local told = {}
+                for k, v in ss.sorted_pairs(e) do
+                    told[#told + 1] = k .. "=" .. (type(v) == "table" and table.concat(v, ",") or tostring(v))
+                end
+                print(name, table.concat(told, " "))
+            end)
+        end
+        for _, name in ipairs{"game_started", "game_loaded", "before_save", "leg_flown", "system_reached",
+                              "before_encounter", "talk_opened", "talk_action", "talk_closed", "fight_started",
+                              "fight_ended", "trade_completed", "deposit_mined"} do show(name) end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    publish(hooks::game_started{2});
+    publish(hooks::game_loaded{});
+    publish(hooks::before_save{});
+    publish(hooks::leg_flown{40});
+    publish(hooks::system_reached{{7}});
+    publish(hooks::before_encounter{3, 2});
+    publish(hooks::talk_opened{4, 1});
+    publish(hooks::talk_action{"give", "5"});
+    publish(hooks::talk_closed{4});
+    publish(hooks::fight_started{3, 1});
+    publish(hooks::fight_ended{3, 1, true});
+    publish(hooks::trade_completed{5, {1, 2}, {9}});
+    publish(hooks::deposit_mined{{6}, 4});
+    EXPECT_EQ(log_, (std::vector<std::string>{
+                        "m: game_started\tcluster=2",
+                        "m: game_loaded\t",
+                        "m: before_save\t",
+                        "m: leg_flown\ttime=40",
+                        "m: system_reached\tsystem=7",
+                        "m: before_encounter\tcancelled=false level=2 species=3",
+                        "m: talk_opened\tcluster=1 species=4",
+                        "m: talk_action\targ=5 name=give",
+                        "m: talk_closed\tspecies=4",
+                        "m: fight_started\tlevel=1 species=3",
+                        "m: fight_ended\tlevel=1 species=3 won=true",
+                        "m: trade_completed\tgiven=1,2 received=9 species=5",
+                        "m: deposit_mined\tsystem=6 type=4",
+                    }));
+}
+
+TEST_F(lua_mods, call_off_what_can_be_called_off) {
+    const auto loaded =
+        load_one("starspeed.on('before_encounter', function(e) e.cancelled = e.species == 3 end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_FALSE(publish(hooks::before_encounter{3, 2}));
+    EXPECT_TRUE(publish(hooks::before_encounter{4, 2}));
+}
+
+TEST_F(lua_mods, are_switched_off_by_an_error_in_play) {
+    const auto loaded = load_one(R"(
+        starspeed.on("before_encounter", function(e) e.cancelled = true error("lost") end)
+        starspeed.on("leg_flown", function() print("still called") end))");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_TRUE(publish(hooks::before_encounter{3, 2})) << "a handler that fails calls nothing off";
+    publish(hooks::leg_flown{1});
+    publish(hooks::before_encounter{3, 2});
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("switched off: m/main.lua:2: lost"), std::string::npos) << log_[0];
+    EXPECT_FALSE(loader_->mod("m")->active());
+    EXPECT_EQ(lua_gettop(loader_->mod("m")->state()), 0);
+}
+
+TEST_F(lua_mods, register_only_while_they_load_and_only_what_there_is) {
+    const auto unknown = load_one("starspeed.on('screen_painted', function() end)");
+    ASSERT_FALSE(unknown);
+    EXPECT_NE(unknown.error().message.find("no event 'screen_painted'"), std::string::npos)
+        << unknown.error().message;
+
+    const auto loaded =
+        load_one("starspeed.on('game_loaded', function() starspeed.on('leg_flown', print) end)");
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    log_.clear();
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 1u);
+    EXPECT_NE(log_[0].find("main chunk"), std::string::npos) << log_[0];
+}
+
+TEST_F(lua_mods, hear_nothing_when_their_loading_failed) {
+    const auto loaded =
+        load_one("starspeed.on('leg_flown', function() print('heard') end) error('no')");
+    ASSERT_FALSE(loaded);
+    log_.clear();
+    publish(hooks::leg_flown{1});
+    EXPECT_TRUE(log_.empty());
+}
+
+TEST_F(lua_mods, are_told_of_the_game) {
+    const std::string tell = R"(
+        local g = starspeed.game
+        local names = {}
+        for _, s in ipairs(g.species_list) do names[#names + 1] = s.number .. " " .. s.name end
+        print(g.module, g.api, table.concat(g.clusters, ","), table.concat(names, ",")))";
+    const auto loaded = load_one("starspeed.on('game_loaded', function()" + tell + " end)" + tell);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    // (Data read after the mods loaded is shown once the loader is told that all of it is in.)
+    data_.clusters.emplace_back().number = 3;
+    loader_->finish();
+    publish(hooks::game_loaded{});
+    EXPECT_EQ(log_, (std::vector<std::string>{"m: starspeed.some-game\t1\t1,2\t2 fel",
+                                              "m: starspeed.some-game\t1\t1,2,3\t2 fel"}));
+}
+
+} // namespace

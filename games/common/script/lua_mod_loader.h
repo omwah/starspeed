@@ -1,0 +1,73 @@
+#pragma once
+/// Loading mods written in Lua (`kind = "lua"`): each runs in a state of the engine's runtime, with
+/// the game's functions in its `starspeed` table:
+///
+/// - `ss.vars.get(name)`, `ss.vars.set(name, value)`, `ss.vars.add(name, amount)`: the world's
+/// named integers. Any may
+///   be read; a mod writes only its own, `mod.<id>.<name>` (a name without that beginning is given
+///   it);
+/// - `ss.on(event, fn)`: `fn(e)` hears an event (hooks/events.h); an event that can be called off
+/// is, if `fn` sets
+///   `e.cancelled`;
+/// - `ss.game`: `module`, `api`, `clusters` (their numbers) and `species_list` (`number` and `name`
+/// of each).
+///
+/// What registers (`ss.on`) is done by the main chunk. An error while it runs stops the loading; an
+/// error later switches the mod off.
+#include "core/rng.h"
+#include "ext/mod_discovery.h"
+#include "ext/mod_loader.h"
+#include "games/common/hooks/campaign_view.h"
+#include "games/common/hooks/game_data.h"
+#include "games/common/hooks/mod_host.h"
+#include "script/lua_runtime.h"
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace starspeed::games::script {
+
+/// What the loader needs of the program.
+struct lua_sources {
+    core::shared_rng stream; ///< the game's one stream
+    /// What a mod registers through while it loads.
+    std::function<std::unique_ptr<hooks::mod_host>(ext::context&)> make_host;
+    /// The world's named integers, at the time of a call (null: no game is being played).
+    std::function<hooks::variable_map*()> variables;
+    const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows
+    std::string game_module;                ///< the id of the game's module
+    /// Writes a line of a mod's (none given: to the error output).
+    std::function<void(std::string_view mod, std::string_view line)> log;
+};
+
+class lua_mod_loader final : public ext::code_loader {
+public:
+    /// `mods` are where the mods' files are.
+    lua_mod_loader(lua_sources sources, const std::vector<ext::found_mod>& mods);
+
+    ext::mod_kind kind() const override { return ext::mod_kind::lua; }
+    core::result<void> load(const ext::mod_manifest& mod, ext::context& ctx) override;
+    /// Gives every mod `ss.game` again, from the data as it now stands: once all of it is read.
+    void finish();
+
+    /// The state of a mod that was loaded (null: none).
+    starspeed::script::lua_mod* mod(std::string_view id) { return runtime_.mod(id); }
+
+private:
+    core::result<std::string> read(std::string_view mod, std::string_view path) const;
+    void give_functions(starspeed::script::lua_mod& mod);
+    void give_game(starspeed::script::lua_mod& mod) const;
+
+    lua_sources sources_;
+    std::map<std::string, std::filesystem::path, std::less<>> directories_;
+    std::vector<std::string> loaded_;
+    hooks::mod_host* registering_ = nullptr; ///< what the mod now loading registers through
+    starspeed::script::lua_runtime runtime_;
+};
+
+} // namespace starspeed::games::script

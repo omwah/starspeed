@@ -1,8 +1,9 @@
 # Modding
 
 starspeed layers mods over a game's files: a mod replaces a file by giving one of the same name. That is what a
-**data mod** is. The manifest also knows the kinds `lua`, `plugin` and `static`: the files of such a mod are layered
-in the same way, but the program does not run its code yet, and says so.
+**data mod** is. A mod of the kind `lua` also runs a script (its `entry`, `main.lua` if it names none) in a sandbox of
+its own; that interface is new and may still change. The manifest also knows the kinds `plugin` and `static`: the files
+of such a mod are layered in the same way, but the program does not run their code, and says so.
 
 ## A data mod
 

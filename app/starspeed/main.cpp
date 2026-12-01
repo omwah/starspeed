@@ -321,7 +321,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     for (const auto& id : (*host)->skipped())
-        std::fprintf(stderr, "mod %s: only data mods can be loaded so far; its code is skipped\n",
+        std::fprintf(stderr, "mod %s: this build cannot run code of its kind; it is skipped\n",
                      id.c_str());
     if (auto loaded = games::common::campaign::load(files, o.save_dir, (*host)->random()); loaded)
         (*host)->keep(std::move(*loaded));
