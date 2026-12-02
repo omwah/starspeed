@@ -868,4 +868,103 @@ TEST(ship_model, the_ship_of_a_game_with_its_own_ship_is_saved_by_item_and_read_
     EXPECT_FALSE(g.game->export_original_save(file.parent_path() / "ship.sav"));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Bounds and steps of a ship of a game's own shape.
+
+TEST(ship_model, plating_and_spares_stay_within_what_a_saved_ship_can_hold) {
+    const auto data = game_with(ship_text);
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    ship.set_plating(-4);
+    EXPECT_EQ(ship.plating(), 0);
+    ship.set_plating(1 << 20);
+    EXPECT_EQ(ship.plating(), combat::ship_shape::most_count);
+    ship.add_spare(0, combat::ship_shape::most_count);
+    ship.add_spare(0, 2000000000);
+    EXPECT_EQ(ship.declared()->spares[0], combat::ship_shape::most_count);
+    // A ship written with more than that is written clamped, and read back.
+    ship.declared()->spares[1] = 1 << 20;
+    const auto text = combat::write_ship(*ship.declared());
+    EXPECT_TRUE(combat::read_ship(data.ship_layout, text));
+    // A ship a species gives carries nothing in the hold.
+    const auto given = ship.gifted();
+    EXPECT_EQ(given->plating(), 0);
+    EXPECT_EQ(std::count_if(given->declared()->spares.begin(), given->declared()->spares.end(),
+                            [](int n) { return n != 0; }),
+              0);
+}
+
+TEST(ship_model, a_saved_ship_with_a_part_that_is_marked_as_hit_or_a_huge_mark_is_refused) {
+    const auto data = game_with(ship_text);
+    const counting_rules rules;
+    combat::declared_ship_model ship(data.ship_layout, rules);
+    auto doc = nlohmann::json::parse(combat::write_ship(*ship.declared()));
+    auto both = doc;
+    both["hit"][0][0] = 1; // (socket 0 of the drive is fitted)
+    EXPECT_FALSE(combat::read_ship(data.ship_layout, both.dump()));
+    auto huge = doc;
+    huge["hit"][0][0] = 4294967297ull; // (1 as a 32-bit number)
+    EXPECT_FALSE(combat::read_ship(data.ship_layout, huge.dump()));
+}
+
+TEST(ship_shape, the_currency_is_not_a_part_a_ship_fits_or_carries) {
+    const char* const money = R"({"items": [
+      {"id": "coil", "family": "parts", "kind": "fitted"},
+      {"id": "gold", "family": "parts", "kind": "fitted", "currency": true}]})";
+    hooks::game_data data;
+    ASSERT_TRUE(common::add_game_data(data, common::items_file, money));
+    const auto refused = common::add_game_data(
+        data, common::ship_file,
+        R"({"bays": [{"name": "a", "sockets": [{"takes": ["coil"]}]}], "new_ship": {"spares": {"gold": 3}}})");
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("currency"), std::string::npos);
+    EXPECT_FALSE(common::add_game_data(
+        data, common::ship_file, R"({"bays": [{"name": "a", "sockets": [{"takes": ["gold"]}]}]})"));
+    const auto fine = common::add_game_data(
+        data, common::ship_file, R"({"bays": [{"name": "a", "sockets": [{"takes": ["coil"]}]}]})");
+    ASSERT_TRUE(fine);
+    EXPECT_EQ(data.ship_layout->parts, std::vector<int>{0});
+}
+
+/// A rules layer that changes only the original ship's hits, counting them.
+int layered_hits = 0;
+struct systems_layer final : hooks::combat_rules_forward {
+    using combat_rules_forward::combat_rules_forward;
+    int systems_hit(ship_systems& ship, hooks::species_number species, combat::hit_effect effect,
+                    int amount, core::rng& rng) const override {
+        ++layered_hits;
+        return base().systems_hit(ship, species, effect, amount, rng);
+    }
+};
+
+TEST(ship_model, a_layer_that_changes_only_the_original_ships_hits_is_asked_for_them) {
+    const auto services = common::default_rules(
+        [](ext::context& context) {
+            context.decorate<hooks::combat_rules>([](std::unique_ptr<hooks::combat_rules> next)
+                                                      -> std::unique_ptr<hooks::combat_rules> {
+                return std::make_unique<systems_layer>(std::move(next));
+            });
+        },
+        nullptr, nullptr, false);
+    const auto& rules = *ext::service_ref<hooks::combat_rules>(*services);
+    combat::ship_holder held{ship_systems::gifted(hit_table)};
+    core::msc_lcg rng(3);
+    layered_hits = 0;
+    rules.ship_hit(*held, 3, combat::hit_effect::breaks, 4, rng);
+    EXPECT_EQ(layered_hits, 1);
+}
+
+TEST(ship_model, a_new_game_carries_the_starting_goods_with_the_new_ships_spares_as_one_store) {
+    own_ship_game g("starspeed_own_ship_goods_test");
+    ASSERT_NE(g.game, nullptr);
+    auto* trade = dynamic_cast<games::common::trade_access*>(g.game->subsystem("trade"));
+    ASSERT_NE(trade, nullptr);
+    trade->starting_goods().add(0, 5); // (the game's starting goods: five coils)
+    EXPECT_EQ(g.ships().player_model().declared()->spares[0], 2);
+    g.game->start_new_game(1);
+    EXPECT_EQ(g.ships().player_model().declared()->spares[0], 7);
+    g.game->start_new_game(1);
+    EXPECT_EQ(g.ships().player_model().declared()->spares[0], 7);
+}
+
 } // namespace

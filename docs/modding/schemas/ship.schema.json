@@ -34,8 +34,8 @@
       "description": "What a new ship is fitted with and carries. Anything left out is nothing.",
       "type": "object",
       "properties": {
-        "fitted": {"description": "By bay name, what is fitted in each socket in turn: an item id, or null for an empty socket. A list may be shorter than the bay; the rest are empty.", "type": "object", "additionalProperties": {"type": "array", "maxItems": 64, "items": {"type": ["string", "null"], "maxLength": 32}}},
-        "spares": {"description": "The spares carried, by item id (items of kind fitted).", "type": "object", "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 32767}},
+        "fitted": {"description": "By bay name (a name that is no bay is refused), what is fitted in each socket in turn: an item id, or null for an empty socket. A list may be shorter than the bay; the rest are empty.", "type": "object", "additionalProperties": {"type": "array", "maxItems": 64, "items": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}}},
+        "spares": {"description": "The spares carried, by item id (items of kind fitted, never the currency).", "type": "object", "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$", "maxLength": 32}, "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 32767}},
         "plating": {"description": "The plating carried.", "type": "integer", "minimum": 0, "maximum": 32767}
       },
       "additionalProperties": false

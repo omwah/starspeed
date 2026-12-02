@@ -446,6 +446,9 @@ void campaign::read_approach_lines() {
 
 std::vector<std::string> campaign::inherited_rules() const {
     auto names = common::inherited_rules(*services_);
+    // (The ship's rules are used only by a game that gives its own ship.)
+    if (!data().ship_layout)
+        std::erase(names, std::string("ship_rules"));
     // (The numbers a fight is made of are data, not a service: a game with its own rules has the
     // originals' until it gives them all.)
     if (data().program.own_rules && !data().fight_numbers.complete())

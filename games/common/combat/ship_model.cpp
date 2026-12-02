@@ -70,6 +70,9 @@ std::unique_ptr<ship_model> declared_ship_model::gifted() const {
     auto made = std::make_unique<declared_ship_model>(ship_.layout, *rules_);
     for (int bay = 0; bay < made->ship_.bay_count(); ++bay)
         rules_->restore(made->ship_, bay);
+    // (Nothing is carried in the hold or as plating.)
+    std::fill(made->ship_.spares.begin(), made->ship_.spares.end(), 0);
+    made->ship_.plating = 0;
     return made;
 }
 
@@ -111,7 +114,8 @@ void declared_ship_model::add_spare(int item, int count) {
     if (std::find(parts.begin(), parts.end(), item) == parts.end())
         return;
     auto& n = ship_.spares[static_cast<std::size_t>(item)];
-    n = std::clamp(n + count, 0, ship_shape::most_count);
+    n = static_cast<int>(
+        std::clamp<long long>(static_cast<long long>(n) + count, 0, ship_shape::most_count));
 }
 
 } // namespace starspeed::games::combat

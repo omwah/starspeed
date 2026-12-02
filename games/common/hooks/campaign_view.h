@@ -44,7 +44,8 @@ public:
     /// How many systems of a species are still its own.
     virtual int live_worlds(species_number species) const = 0;
     virtual bool treaty_with(species_number species) const = 0;
-    /// The player's ship as the last fight left it.
+    /// The player's ship as the last fight left it, of the original games' shape: a game that
+    /// gives its own ship (`rules/ship.json`) has none, and its modules ask `player_model`.
     virtual combat::ship_systems& player_ship() = 0;
     /// The same ship, whatever its shape (a game of its own shape's modules ask this one; the
     /// answer for a view that has no ship is a failure).

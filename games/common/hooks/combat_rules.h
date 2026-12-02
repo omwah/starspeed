@@ -64,6 +64,9 @@ public:
     }
     int ship_hit(combat::ship_model& ship, species_number species, hit_effect effect, int amount,
                  core::rng& rng) const override {
+        // (A layer that changes only the original ship's hits is asked for them there.)
+        if (auto* const original = ship.systems())
+            return systems_hit(*original, species, effect, amount, rng);
         return next_->ship_hit(ship, species, effect, amount, rng);
     }
     approach_rules approach(species_number species, const approach_rules& standard) const override {

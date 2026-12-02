@@ -208,6 +208,21 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     const auto systems = spawn_cluster(world_, **found);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(player, fresh_cargo());
+    // A ship of the game's own shape carries what its new ship carries as spares and what the
+    // game's starting goods put in the hold, as one store of parts.
+    if (auto* const ship = ships().player_model().declared()) {
+        const auto& items = *data().items;
+        auto& cargo = world_.get<trade::ship_cargo>(player);
+        for (std::size_t slot = 0;
+             slot < cargo.goods.components.size() && slot < items.fitted_count(); ++slot) {
+            const auto item = static_cast<std::size_t>(items.fitted_item(slot));
+            const long long both = static_cast<long long>(ship->spares[item]) +
+                                   std::max<long long>(cargo.goods.components[slot], 0);
+            ship->spares[item] =
+                static_cast<int>(std::min<long long>(both, combat::ship_shape::most_count));
+        }
+        spares_into_hold();
+    }
     // The relations a new game starts with: the third species stand at 12 (their second band) with
     // no contacts.
     auto& vars = world_.get<variables>(player).values;

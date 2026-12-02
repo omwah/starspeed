@@ -5,6 +5,9 @@
 #include "games/common/campaign/world_vars.h"
 #include "games/common/world/species_ids.h"
 
+#include <algorithm>
+#include <vector>
+
 namespace starspeed::games::common {
 
 /// Fills the variables a conversation asks the world for: `systems.free.A+B` counts the cluster's
@@ -249,12 +252,15 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         // A ship of the game's own shape keeps its spares by item; the mirror reads them through
         // a row of cells, the fitted items in their order.
         auto& ship = *ships().player_model().declared();
-        std::array<std::int16_t, combat::ship_systems::spare_cells> cells{};
-        std::array<std::size_t, trade::component_count> places{};
+        // (One cell for each part the ship fits, however many there are: at most what a count
+        // of spares may be.)
         const auto& items = *data().items;
-        const auto fitted = std::min({items.fitted_count(), cells.size(), places.size()});
+        const auto fitted = items.fitted_count();
+        std::vector<std::int16_t> cells(fitted);
+        std::array<std::size_t, trade::component_count> places{};
         for (std::size_t i = 0; i < fitted; ++i) {
-            places[i] = i;
+            if (i < places.size())
+                places[i] = i;
             cells[i] = static_cast<std::int16_t>(
                 ship.spares[static_cast<std::size_t>(items.fitted_item(i))]);
         }
@@ -264,7 +270,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         else
             mirror->load(values, stores);
         for (std::size_t i = 0; i < fitted; ++i)
-            ship.spares[static_cast<std::size_t>(items.fitted_item(i))] = cells[i];
+            ship.spares[static_cast<std::size_t>(items.fitted_item(i))] =
+                std::clamp<int>(cells[i], 0, combat::ship_shape::most_count);
     };
     sync(false);
     const auto name = screens::species_name(strings_, species);

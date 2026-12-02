@@ -22,6 +22,10 @@ core::result<int> fitted_item(const trade::item_table& items, const std::string&
     if (items.at(number).kind != trade::item_kind::fitted)
         return core::fail(core::errc::invalid,
                           where + ": \"" + id + "\" is not an item a ship fits");
+    // (The money is a store of the hold, not a part.)
+    if (items.at(number).currency)
+        return core::fail(core::errc::invalid,
+                          where + ": \"" + id + "\" is the currency, which a ship does not fit");
     return number;
 }
 
@@ -35,7 +39,8 @@ core::result<ship_layout> ship_layout::make(const ship_shape& shape,
     for (const auto& item : items.items())
         out.item_ids.push_back(item.id);
     for (std::size_t i = 0; i < items.size(); ++i)
-        if (items.at(static_cast<int>(i)).kind == trade::item_kind::fitted)
+        if (items.at(static_cast<int>(i)).kind == trade::item_kind::fitted &&
+            !items.at(static_cast<int>(i)).currency)
             out.parts.push_back(static_cast<int>(i));
     for (std::size_t b = 0; b < shape.bays.size(); ++b) {
         bay made;
@@ -342,10 +347,11 @@ std::string write_ship(const declared_ship& ship) {
     out["hit"] = std::move(hit);
     json spares = json::object();
     for (std::size_t i = 0; i < ship.spares.size(); ++i)
-        if (ship.spares[i] != 0)
-            spares[ship.layout->item_ids[i]] = ship.spares[i];
+        if (std::clamp(ship.spares[i], 0, ship_shape::most_count) != 0)
+            spares[ship.layout->item_ids[i]] =
+                std::clamp(ship.spares[i], 0, ship_shape::most_count);
     out["spares"] = std::move(spares);
-    out["plating"] = ship.plating;
+    out["plating"] = std::clamp(ship.plating, 0, ship_shape::most_count);
     out["last_hit"] = ship.last_hit;
     return out.dump();
 }
@@ -389,10 +395,13 @@ core::result<declared_ship> read_ship(std::shared_ptr<const ship_layout> layout,
                                    "\" holds a part it does not take");
                     socket.part = number;
                 }
-                if (!marks[s].is_number_integer() || marks[s].get<int>() < 0 ||
-                    marks[s].get<int>() > 1)
+                if (!marks[s].is_number_integer() || marks[s].get<long long>() < 0 ||
+                    marks[s].get<long long>() > 1)
                     return bad("a mark of a hit is not 0 or 1");
-                socket.hit = marks[s].get<int>() == 1;
+                socket.hit = marks[s].get<long long>() == 1;
+                if (socket.hit && socket.part >= 0)
+                    return bad("a socket of bay \"" + layout->bays[b].name +
+                               "\" holds a part and is marked as hit");
             }
         }
         std::fill(ship.spares.begin(), ship.spares.end(), 0);

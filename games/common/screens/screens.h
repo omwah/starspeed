@@ -36,6 +36,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <variant>
 #include <vector>
@@ -747,8 +748,13 @@ public:
     const flight::starfield& stars() const { return stars_; }
     /// How many game frames the fight has run.
     int frames() const { return frames_; }
-    /// The ship of the original games, as the fight holds it (a ship of another shape has none).
-    const combat::ship_systems& ship() const { return *ship_.systems(); }
+    /// The ship of the original games, as the fight holds it. A ship of another shape has none:
+    /// asking for it throws `std::logic_error` (ask `ship_model`).
+    const combat::ship_systems& ship() const {
+        if (!ship_.systems())
+            throw std::logic_error("the ship is of the game's own shape: ask for its model");
+        return *ship_.systems();
+    }
     /// The ship, whatever shape it is.
     const combat::ship_model& ship_model() const { return *ship_; }
     int hits_taken() const { return hits_; }

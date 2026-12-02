@@ -10,6 +10,7 @@
 #include "games/common/combat/ship_shape.h"
 #include "games/common/combat/ship_systems.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -205,7 +206,9 @@ public:
     void restore(int bay) override { rules_->restore(ship_, bay); }
     void add_spare(int item, int count) override;
     int plating() const override { return ship_.plating; }
-    void set_plating(int value) override { ship_.plating = value; }
+    void set_plating(int value) override {
+        ship_.plating = std::clamp(value, 0, ship_shape::most_count);
+    }
     int break_panel(core::rng&) override { return -1; }
     int panels_broken() const override { return 0; }
     void mend_panels() override {}

@@ -200,10 +200,15 @@ if there are fewer), the power gauge 5 for each working part, the shields one fo
 sockets the front, odd ones the back, eight at most), and the drive the working parts of the fourth bay (eight at most).
 
 The file is refused, naming it and the place, for an unknown key, a count out of range, a bay named twice, an id that is no
-item or no fitted item, a part fitted in a socket that does not take it, or a table that names no bay. Only the pack's own file
+item or no fitted item (or the currency), a `fitted` key that names no bay, a part fitted in a socket that does not take it, or a table that names no bay. Only the pack's own file
 counts. A game with `own_rules = true` that gives none is listed by `campaign::inherited_rules()` as still having the
 originals' (as `ship_shape`), and one that gives a ship must also replace the `ship_rules` service. The saved game of a ship of
 the game's own shape is written by item id, not by position (the schema of the save comes with the saved games' own).
+`ship_rules` is listed as inherited only for a game that gives a ship. The money (the item marked `currency`) is a store of the
+hold and is neither fitted nor carried as a spare. The hold's counts of fitted items and the ship's spares are one store: a new
+game starts with the ship's `new_ship.spares` plus the game's starting goods. A conversation's variables that name the spares
+(`hs_spare.<row>.<column>`) number the parts of a ship of the game's own shape in the order of the game's list of fitted items,
+two to a cell, with no cell for the plating.
 
 ## What a pack's files hold
 
