@@ -2,8 +2,8 @@
 
 #include "formats/modern/png_read.h"
 #include "games/common/pack/font_atlas.h"
-#include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/chart_layout_json.h"
+#include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
