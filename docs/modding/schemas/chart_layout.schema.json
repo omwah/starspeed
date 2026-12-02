@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "chart layout",
+  "description": "Where the star chart puts what it shows, in a pack's layouts/chart.json. Every key may be left out: it then keeps the original games' value. Places are in units of the chart's space, from its top left. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {"description": "The chart's space: across and down (default 320 by 200).", "$ref": "sequence.schema.json#/$defs/space"},
+    "shape": {"$ref": "sequence.schema.json#/$defs/shape"},
+    "cockpit": {"description": "Where the top left of the cockpit's picture goes.", "$ref": "#/$defs/point"},
+    "view": {"description": "The window the cluster turns in; the information page covers it too.", "$ref": "#/$defs/area"},
+    "centre": {"description": "The middle of the cluster's view, from the view's top left (inside the view).", "$ref": "#/$defs/point"},
+    "bar": {
+      "description": "The bar the chosen system's name, a refusal or the wait for the data is centred in: its left, top and width, and the words' colour.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "width": {"$ref": "#/$defs/size"},
+        "colour": {"$ref": "#/$defs/colour"}
+      }
+    },
+    "fuel_required": {"description": "The line of the fuel the journey takes.", "$ref": "#/$defs/label"},
+    "fuel_onboard": {"description": "The line of the fuel aboard.", "$ref": "#/$defs/label"},
+    "clear_colour": {"description": "What the screen is cleared to under the cockpit.", "$ref": "#/$defs/colour"},
+    "marks": {
+      "description": "The marks on the view: the colours of the course to the chosen system, of the way come, and of the boxes round the ship, the system the journey began at and the chosen one; and a box's half width.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "course": {"$ref": "#/$defs/colour"},
+        "track": {"$ref": "#/$defs/colour"},
+        "ship": {"$ref": "#/$defs/colour"},
+        "start": {"$ref": "#/$defs/colour"},
+        "chosen": {"$ref": "#/$defs/colour"},
+        "box_half": {"type": "integer", "minimum": 0, "maximum": 64}
+      }
+    },
+    "below": {
+      "description": "The piece the chosen system's star and planets are drawn in. Its x, y, width and height are given together or not at all; the rest are from the piece's top left. A row whose last planet is n spans span + n * span_step and is centred on middle at row_y; the star is star_gap before it, and planet k (from 0) at planet_offset + k * planet_step into it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "width": {"$ref": "#/$defs/size"},
+        "height": {"$ref": "#/$defs/size"},
+        "middle": {"$ref": "#/$defs/place"},
+        "row_y": {"$ref": "#/$defs/place"},
+        "span": {"$ref": "#/$defs/offset"},
+        "span_step": {"$ref": "#/$defs/offset"},
+        "star_gap": {"$ref": "#/$defs/offset"},
+        "planet_step": {"$ref": "#/$defs/offset"},
+        "planet_offset": {"$ref": "#/$defs/offset"},
+        "star_radius": {"type": "integer", "minimum": 1, "maximum": 255},
+        "star_colours": {"description": "The first of the star's 32 shades (its colours are put there).", "$ref": "#/$defs/range"},
+        "light": {"description": "Where the light on the spheres comes from: 65536 to a turn.", "type": "integer", "minimum": 0, "maximum": 65535},
+        "planets": {
+          "description": "How a planet is drawn, by its temperature class (0 the first).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {"$ref": "#/$defs/planet"}
+        },
+        "other_planet": {"description": "A planet of a class past the list.", "$ref": "#/$defs/planet"}
+      }
+    },
+    "stars": {
+      "description": "The colours a star's sphere is shaded with, by the star's kind (a kind past the list takes the first).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to"],
+        "properties": {
+          "from": {"$ref": "#/$defs/rgb"},
+          "middle": {"description": "With it, two runs of 16 shades by way of this colour; without it, one run of 32.", "$ref": "#/$defs/rgb"},
+          "to": {"$ref": "#/$defs/rgb"}
+        }
+      }
+    },
+    "information": {
+      "description": "The information page, drawn over the view: its colour, the words' colour, their shadow's colour and how far the shadow lies, the picture's top left, and where each line's label and value go.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clear_colour": {"$ref": "#/$defs/colour"},
+        "colour": {"$ref": "#/$defs/colour"},
+        "shadow_colour": {"$ref": "#/$defs/colour"},
+        "shadow": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {"type": "integer", "minimum": -16, "maximum": 16},
+            "y": {"type": "integer", "minimum": -16, "maximum": 16}
+          }
+        },
+        "picture": {"$ref": "#/$defs/point"},
+        "star_kind": {"description": "On the star: its kind.", "$ref": "#/$defs/row"},
+        "base": {"description": "On the star: whether the system has a base.", "$ref": "#/$defs/point"},
+        "planet_kind": {"description": "On a planet: its kind.", "$ref": "#/$defs/row"},
+        "temperature": {"$ref": "#/$defs/row"},
+        "atmosphere": {"$ref": "#/$defs/row"},
+        "deposit": {"$ref": "#/$defs/row"}
+      }
+    },
+    "plain": {
+      "description": "The chart of a game with no cockpit: a heading, the systems listed by distance from the ship, and a line of help, in the toolkit's colours.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"$ref": "#/$defs/words"},
+        "list": {
+          "description": "The first line's left and top; the list stops above bottom; step is the distance from a line to the next (0: the font's line height).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "x": {"$ref": "#/$defs/place"},
+            "y": {"$ref": "#/$defs/place"},
+            "bottom": {"type": "integer", "minimum": 0, "maximum": 4096},
+            "step": {"type": "integer", "minimum": 0, "maximum": 4096}
+          }
+        },
+        "help": {"description": "Where a refusal is shown too.", "$ref": "#/$defs/words"},
+        "chosen_mark": {"description": "Put before the chosen system's name.", "type": "string", "maxLength": 1000},
+        "other_mark": {"description": "Put before the others' names.", "type": "string", "maxLength": 1000}
+      }
+    },
+    "steps": {
+      "description": "How far a turning key turns the view (65536 to a turn), a zoom key moves it, and a unit of the pointer's movement turns it; and how far the pointer must move sideways to step through the information page's bodies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key_turn": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "key_zoom": {"type": "integer", "minimum": 0, "maximum": 32767},
+        "pointer_turn": {"type": "integer", "minimum": 0, "maximum": 65535},
+        "body_motion": {"type": "integer", "minimum": 0, "maximum": 4096}
+      }
+    }
+  },
+  "$defs": {
+    "place": {"type": "integer", "minimum": 0, "maximum": 4095},
+    "size": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "offset": {"type": "integer", "minimum": -4096, "maximum": 4096},
+    "colour": {"description": "A palette entry.", "type": "integer", "minimum": 0, "maximum": 255},
+    "range": {"description": "The first of 32 palette entries.", "type": "integer", "minimum": 0, "maximum": 224},
+    "rgb": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "integer", "minimum": 0, "maximum": 255}},
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"x": {"$ref": "#/$defs/place"}, "y": {"$ref": "#/$defs/place"}}
+    },
+    "area": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "width": {"$ref": "#/$defs/size"},
+        "height": {"$ref": "#/$defs/size"}
+      }
+    },
+    "label": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"x": {"$ref": "#/$defs/place"}, "y": {"$ref": "#/$defs/place"}, "colour": {"$ref": "#/$defs/colour"}}
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"label": {"$ref": "#/$defs/point"}, "value": {"$ref": "#/$defs/point"}}
+    },
+    "words": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/place"},
+        "y": {"$ref": "#/$defs/place"},
+        "words": {"type": "string", "maxLength": 1000}
+      }
+    },
+    "planet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colours", "radius"],
+      "properties": {
+        "colours": {"description": "The first of its 32 shades.", "$ref": "#/$defs/range"},
+        "radius": {"type": "integer", "minimum": 1, "maximum": 255},
+        "upper": {"description": "A second range of 32 shades it turns to as the light passes the middle.", "$ref": "#/$defs/range"}
+      }
+    }
+  }
+}

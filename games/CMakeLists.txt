@@ -100,6 +100,9 @@ target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey star
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence) # (the layout records read with its JSON helpers)
+# The star chart's layout read from a game's own files.
+target_sources(starspeed_game_campaign PRIVATE common/supply/chart_layout_json.cpp)
+target_link_libraries(starspeed_game_campaign PRIVATE starspeed::game_sequence)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)

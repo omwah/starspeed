@@ -230,7 +230,10 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     screens::environment env{world_, strings_};
     auto chart = std::make_unique<screens::starmap_screen>(
         env, std::move(systems),
-        [this](entt::entity system) -> std::unique_ptr<ui::screen> { return make_system_screen(system); });
+        [this](entt::entity system) -> std::unique_ptr<ui::screen> {
+            return make_system_screen(system);
+        },
+        content_->chart_layout());
     if (current_cluster_ == 3) // (the third cluster is seen from further along)
         chart->move_eye(400);
     {

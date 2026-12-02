@@ -3,6 +3,7 @@
 #include "formats/modern/png_read.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/supply/system_view_layout_json.h"
+#include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -178,6 +179,23 @@ public:
     const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
     const supply::translator_content& translator() const override { return translator_; }
 
+    // The screens' layouts the pack gives in `layouts/<screen>.json` (the original's otherwise).
+    core::result<void> read_layouts() {
+        if (files_.exists("layouts/chart.json")) {
+            const auto file = files_.read("layouts/chart.json");
+            if (!file)
+                return std::unexpected(file.error());
+            auto layout = supply::read_chart_layout(text_of(*file), "layouts/chart.json");
+            if (!layout)
+                return std::unexpected(layout.error());
+            chart_layout_ = std::move(*layout);
+        }
+        return {};
+    }
+    const screens::chart_layout& chart_layout() const override {
+        return chart_layout_ ? *chart_layout_ : screens::original_chart_layout();
+    }
+
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
         if (!safe(name))
             return nullptr;
@@ -298,6 +316,7 @@ private:
     supply::trade_content trade_;
     std::optional<supply::engine_room_content> room_;
     supply::translator_content translator_;
+    std::optional<screens::chart_layout> chart_layout_;
 };
 
 } // namespace
@@ -309,6 +328,7 @@ core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vf
     if (auto ok = content->read_system_view(); !ok)
         return std::unexpected(ok.error());
     if (auto ok = content->read_engine_room(); !ok)
+    if (auto ok = content->read_layouts(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

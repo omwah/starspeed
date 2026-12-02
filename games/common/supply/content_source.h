@@ -10,6 +10,7 @@
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
 #include "games/common/screens/system_view_layout.h"
+#include "games/common/screens/chart_layout.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -42,6 +43,11 @@ public:
     virtual const trade_content& trading() const = 0;
     virtual const std::optional<engine_room_content>& engine_room() const = 0;
     virtual const translator_content& translator() const = 0;
+    /// Where the star chart puts what it shows (the original games' layout unless the game gives
+    /// its own).
+    virtual const screens::chart_layout& chart_layout() const {
+        return screens::original_chart_layout();
+    }
 
     // The game's larger pieces, by name. Each request reads and decodes afresh. The engine asks
     // for these by what they are for: the pictures "talk.buttons" and "title.logo"; the scenes
