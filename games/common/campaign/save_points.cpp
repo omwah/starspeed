@@ -31,7 +31,7 @@ bool save_points::is_checkpoint(std::string_view screen) const {
     return std::ranges::find(checkpoints, screen) != checkpoints.end();
 }
 
-/// Where a save made on the screen resumes.
+/// Where a save made on the screen resumes (empty where it may not be made).
 std::string save_points::resume_for(std::string_view screen) const {
     if (!declared)
         return {};
@@ -39,7 +39,7 @@ std::string save_points::resume_for(std::string_view screen) const {
         return std::string(screen);
     if (const auto page = inside.find(std::string(screen)); page != inside.end())
         return page->second;
-    return resume;
+    return {};
 }
 
 /// Whether saving is allowed on the screen.
@@ -52,10 +52,10 @@ void read_save_points(const nlohmann::json& file, save_points& out) {
     if (!file.is_object())
         throw std::runtime_error("it must be an object");
     for (const auto& [key, value] : file.items())
-        if (key != "checkpoints" && key != "inside" && key != "resume")
+        if (key != "checkpoints" && key != "inside" && key != "refusal")
             throw std::runtime_error("there is nothing called \"" + key +
                                      "\" (it has \"checkpoints\", "
-                                     "\"inside\" and \"resume\")");
+                                     "\"inside\" and \"refusal\")");
     if (!file.contains("checkpoints") || !file.at("checkpoints").is_array() ||
         file.at("checkpoints").empty() || file.at("checkpoints").size() > save_points::most_names)
         throw std::runtime_error("\"checkpoints\" must be a list of 1 to " +
@@ -86,13 +86,16 @@ void read_save_points(const nlohmann::json& file, save_points& out) {
             read.inside[page] = std::move(target);
         }
     }
-    read.resume = read.checkpoints.front();
-    if (file.contains("resume")) {
-        auto target = name_at(file.at("resume"), "\"resume\"");
-        if (!read.is_checkpoint(target))
-            throw std::runtime_error("\"resume\" is \"" + target +
-                                     "\", which is not one of the checkpoints");
-        read.resume = std::move(target);
+    if (file.contains("refusal")) {
+        const auto& said = file.at("refusal");
+        if (!said.is_string() || said.get<std::string>().empty() ||
+            said.get<std::string>().size() > save_points::longest_refusal ||
+            !std::ranges::all_of(said.get<std::string>(),
+                                 [](char c) { return c >= 0x20 && c < 0x7F; }))
+            throw std::runtime_error("\"refusal\" must be 1 to " +
+                                     std::to_string(save_points::longest_refusal) +
+                                     " printable ASCII letters");
+        read.refusal = said.get<std::string>();
     }
     out = std::move(read);
 }

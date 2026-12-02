@@ -100,8 +100,10 @@ std::optional<screens::ship_view_screen::fleet> campaign::load_fleet(int species
 
 std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool approach,
                                                          entt::entity system, bool empty, bool opening) {
-    if (species == hooks::no_species)
+    if (species == hooks::no_species) {
         species = data().species_of(data().fights.cockpit);
+        cockpit_system_ = system;
+    }
     if (!ship_part().ship_assets || !fights_part().flight_math || !fights_part().hit_boxes ||
         !fights_part().fight_ready || !fights_part().weapon_stats)
         return nullptr;
@@ -267,6 +269,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         return file_dialog_page(saving, std::move(sink));
     };
     a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
+    if (!may_save_on("cockpit"))
+        a.not_saved_here = !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
     a.probe_launched = probe_launched_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };
@@ -750,7 +754,10 @@ std::unique_ptr<ui::screen> campaign::make_file_dialog(
                 }
                 if (file.extension() != ".json")
                     file.replace_extension(".json"); // (a saved game of the original is not written over)
-                if (!save_to(file))
+                // (A game that says where it may be saved has the cockpit's save resume there.)
+                hooks::screen_args at;
+                at.system = cockpit_system_;
+                if (!(data().saving.declared ? save_from("cockpit", at, file) : save_to(file)))
                     return {dialog_words_.size() > 10 ? dialog_words_[10] : dialog_words_[2], nullptr};
                 return {};
             }

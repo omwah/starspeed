@@ -799,6 +799,10 @@ screen_action combat_screen::step(screen_context& ctx) {
             banner_clock_ = banner_seconds * 15;
         } else if (auto dialog = assets_.on_file_dialog(asked.save_game, loaded_)) {
             return open_over(std::move(dialog));
+        } else if (asked.save_game && !assets_.not_saved_here.empty()) {
+            // (A game that does not let the cockpit be saved at says so.)
+            banner_ = assets_.not_saved_here;
+            banner_clock_ = banner_seconds * 15;
         }
     }
     if (asked.status_page && !practice_ && assets_.on_status && pod_phase_ < 0 && world_.viewpoint == 0)

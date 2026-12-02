@@ -653,6 +653,8 @@ private:
         hooks::screen_args args;
     };
     std::optional<resume_point> pending_resume_;
+    /// The system the cockpit was last made in (null: none), which a save from it resumes at.
+    entt::entity cockpit_system_ = entt::null;
     /// The `mod_state` of the game as it is now.
     nlohmann::json mod_state_now();
     /// What a save writes, as a document (the world, the ship, the prices and the mods' state).

@@ -616,6 +616,8 @@ public:
         std::function<std::unique_ptr<screen>(bool saving, std::shared_ptr<std::unique_ptr<screen>> sink)>
             on_file_dialog;
         std::string no_save_in_battle;
+        /// What the save key says where the game declares that the cockpit may not be saved at.
+        std::string not_saved_here;
         /// The status page (the C key): the screen to go over the cockpit.
         std::function<std::unique_ptr<screen>()> on_status;
         /// The probe key: what is said when it is launched, and what it finds when it has flown its

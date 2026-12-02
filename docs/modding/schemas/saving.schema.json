@@ -20,10 +20,12 @@
       "propertyNames": {"pattern": "^[a-z0-9_]{1,32}$"},
       "additionalProperties": {"type": "string", "pattern": "^[a-z0-9_]{1,32}$", "description": "One of the checkpoints."}
     },
-    "resume": {
-      "description": "The checkpoint a save made on any other screen resumes at (default: the first).",
+    "refusal": {
+      "description": "What the pause menu and the save key say where the game may not be saved (default: the game's own line for a battle).",
       "type": "string",
-      "pattern": "^[a-z0-9_]{1,32}$"
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[ -~]+$"
     }
   },
   "additionalProperties": false

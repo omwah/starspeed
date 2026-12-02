@@ -75,20 +75,19 @@ TEST(save_points,
     EXPECT_TRUE(read.declared);
     EXPECT_EQ(read.checkpoints, (std::vector<std::string>{"chart", "system_page"}));
     EXPECT_EQ(read.inside.at("trade"), "system_page");
-    EXPECT_EQ(read.resume, "chart"); // (the first, if none is said)
     EXPECT_TRUE(read.allows("chart"));
     EXPECT_TRUE(read.allows("trade"));
     EXPECT_FALSE(read.allows("cockpit"));
     EXPECT_EQ(read.resume_for("system_page"), "system_page");
     EXPECT_EQ(read.resume_for("talk"), "system_page");
-    EXPECT_EQ(read.resume_for("cockpit"), "chart");
+    EXPECT_EQ(read.resume_for("cockpit"), ""); // (not a place the game may be saved)
     // A game that said nothing allows what the originals' rule allows, and records nothing.
     const save_points none;
     EXPECT_TRUE(none.allows("anything"));
     EXPECT_EQ(none.resume_for("anything"), "");
     save_points said;
-    ASSERT_EQ(refusal(R"({"checkpoints": ["a", "b"], "resume": "b"})", &said), "");
-    EXPECT_EQ(said.resume, "b");
+    ASSERT_EQ(refusal(R"({"checkpoints": ["a", "b"], "refusal": "NOT HERE"})", &said), "");
+    EXPECT_EQ(said.refusal, "NOT HERE");
 }
 
 TEST(save_points, a_bad_file_is_refused_naming_the_place_and_changes_nothing) {
@@ -107,7 +106,9 @@ TEST(save_points, a_bad_file_is_refused_naming_the_place_and_changes_nothing) {
     EXPECT_TRUE(
         contains(refusal(R"({"checkpoints": ["a"], "inside": {"a": "a"}})"), "checkpoint itself"));
     EXPECT_TRUE(contains(refusal(R"({"checkpoints": ["a"], "inside": []})"), "inside"));
-    EXPECT_TRUE(contains(refusal(R"({"checkpoints": ["a"], "resume": "z"})"), "resume"));
+    EXPECT_TRUE(contains(refusal(R"({"checkpoints": ["a"], "resume": "a"})"), "resume"));
+    EXPECT_TRUE(contains(refusal(R"({"checkpoints": ["a"], "refusal": ""})"), "refusal"));
+    EXPECT_TRUE(contains(refusal(R"({"checkpoints": ["a"], "refusal": 3})"), "refusal"));
     json many = {{"checkpoints", json::array()}};
     for (int i = 0; i <= static_cast<int>(save_points::most_names); ++i)
         many["checkpoints"].push_back("s" + std::to_string(i));

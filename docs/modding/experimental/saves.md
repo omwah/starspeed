@@ -72,7 +72,7 @@ The original games are saved from the cockpit, outside a battle. A game that giv
 {
   "checkpoints": ["chart", "system_page", "cockpit"],
   "inside": {"trade": "system_page", "talk": "system_page"},
-  "resume": "chart"
+  "refusal": "NOT HERE"
 }
 ```
 
@@ -80,7 +80,7 @@ The original games are saved from the cockpit, outside a battle. A game that giv
 |---|---|
 | `checkpoints` | 1 to 32 names of the screens of the catalogue the game may be saved on |
 | `inside` | optional: pages that sit inside a checkpoint, by name. A save made on one resumes at that checkpoint |
-| `resume` | optional, default the first checkpoint: where a save made on any other screen resumes |
+| `refusal` | optional: 1 to 60 printable letters the pause menu and the save key say where the game may not be saved (default: the game's line for a battle) |
 
 Every name must be a screen of the game's catalogue whose subsystem the game has; a pack that names another is
 refused when it starts, naming the file and the screen. Only the pack's own file counts; a mod cannot change it.
@@ -96,6 +96,8 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   A `resume` that names a screen that is not a checkpoint of this game, or whose entries are not whole numbers,
   short words and a place in the cluster, refuses the load, naming the place. A saved game of a game that gave no file
   is never given a `resume`.
+* Saved games of a described game written before the saved game held its description are refused, naming the
+  missing description; they are not read as another game's.
 
 ## A module's own section
 
