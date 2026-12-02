@@ -135,6 +135,8 @@ void replayed_and_limited(const char* marker, const char* name) {
         for (std::string line; std::getline(trace, line);) {
             const auto tab = line.find('\t');
             ASSERT_NE(tab, std::string::npos) << line;
+            if (!line.empty() && line.back() == '\r') // (a text file written on Windows)
+                line.pop_back();
             asked.insert(line.substr(tab + 1));
         }
     }
