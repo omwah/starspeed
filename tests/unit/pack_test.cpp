@@ -243,10 +243,11 @@ TEST(pack, a_game_of_files_reaches_its_chart_and_asks_for_nothing_else) {
     for (const auto& read : pack.reads) {
         EXPECT_TRUE(read.origin.empty() || read.origin == "pack")
             << read.path << " was read from " << read.origin;
-        const bool own = read.path == "game.toml" || read.path == "cues.json" ||
-                         read.path.rfind("content/", 0) == 0 ||
-                         read.path.rfind("clusters/", 0) == 0 ||
-                         read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0;
+        const bool own =
+            read.path == "game.toml" || read.path == "cues.json" ||
+            read.path.rfind("content/", 0) == 0 || read.path.rfind("clusters/", 0) == 0 ||
+            read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0 ||
+            read.path.rfind("layouts/", 0) == 0;
         EXPECT_TRUE(own) << "asked for " << read.path;
     }
     EXPECT_FALSE(pack.reads.empty());
