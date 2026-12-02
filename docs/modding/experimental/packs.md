@@ -164,11 +164,12 @@ number of it; a game that gives none is listed by `campaign::inherited_rules()` 
 
 ## Fight shape
 
-`rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (2 to 64; the original
-games' is 30, and the first two are always the player's; the Lua `fight.size` reports it), and `launch_types`, one to three
+`rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to 64; the original
+games' is 30, the first two are always the player's, and the third is read by the species' fights; the Lua `fight.size` reports it), and `launch_types`, one to three
 kinds of launched craft, each with `damage`, `parts`, `guidance` and `speed`, in the order of the keys that choose them. A
 part the file leaves out is the original games'. A species' own set-ups still place their ships by index, so a table
-smaller than a species needs keeps what fits (a ship that would stand past the end is not made, as in the original games).
+smaller than a species needs keeps what fits: when the table is full the last place is handed out again, whatever is in it, as
+the original games do.
 
 The file is refused, naming it and the key, for an unknown key, a value that is not a whole number in its range, an empty
 file or more than three kinds. Only the pack's own file counts. A game with `own_rules = true` that gives it gives both parts;

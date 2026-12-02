@@ -7,7 +7,7 @@
   "properties": {
     "objects": {
       "description": "Places in the table of objects, the first two the player's (original games: 30). The Lua `fight.size` reports it.",
-      "type": "integer", "minimum": 2, "maximum": 64
+      "type": "integer", "minimum": 3, "maximum": 64
     },
     "launch_types": {
       "description": "The kinds of craft the player launches, in the order of the keys that choose them (original games: a kamikaze, a guided missile and a fighter, from the program's table). One to three.",

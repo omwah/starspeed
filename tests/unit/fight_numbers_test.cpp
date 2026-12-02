@@ -566,6 +566,7 @@ TEST(fight_shape, a_bad_file_is_refused_naming_the_file_and_the_place_and_change
     const std::vector<std::pair<std::string, std::string>> bad{
         {R"({"object": 12})", "object"},
         {R"({"objects": 1})", "objects"},
+        {R"({"objects": 2})", "objects"}, // (the species' fights read the third place)
         {R"({"objects": 65})", "objects"},
         {R"({"objects": "12"})", "objects"},
         {R"({"launch_types": []})", "launch_types"},
@@ -609,9 +610,9 @@ TEST(fight_shape, the_schema_names_the_keys_and_bounds_the_reader_has) {
                                      "{\"objects\": " + std::to_string(objects) + "}")
             .has_value();
     };
-    EXPECT_TRUE(accepts(2));
+    EXPECT_TRUE(accepts(3));
     EXPECT_TRUE(accepts(64));
-    EXPECT_FALSE(accepts(1));
+    EXPECT_FALSE(accepts(2));
     EXPECT_FALSE(accepts(65));
 }
 

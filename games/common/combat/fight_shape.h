@@ -22,8 +22,9 @@ struct launch_type {
 struct fight_shape {
     /// The original games' table of objects: 30, the first two the player's.
     static constexpr int original_objects = 30;
-    /// The most and the fewest places a table may have.
-    static constexpr int least_objects = 2, most_objects = 64;
+    /// The most and the fewest places a table may have (the fewest keeps the places the species'
+    /// fights read.)
+    static constexpr int least_objects = 3, most_objects = 64;
     /// The most kinds of launched craft: the ship's stores and the keys that choose them are three.
     static constexpr int most_launch_types = 3;
 
