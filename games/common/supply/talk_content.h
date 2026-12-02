@@ -11,8 +11,6 @@ namespace starspeed::games::supply {
 /// The translator display's layout; none where a game has no translator.
 struct translator_content {
     std::optional<screens::talk_layout> layout;
-    core::byte_vector old_regions, old_classes,
-        old_navigation; // TEMPORARY: the tables as they were
 };
 
 /// The original games' layout of the translator: the places, arrangements and moves from the

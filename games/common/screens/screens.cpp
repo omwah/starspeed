@@ -871,10 +871,7 @@ screen_action conversation_screen::update(screen_context& ctx) {
 
 void conversation_screen::draw(screen_context& ctx) {
     if (tr_ && scene_) {
-        if (draw_as_before) // TEMPORARY
-            old_draw_translator(ctx);
-        else
-            draw_translator(ctx);
+        draw_translator(ctx);
         return;
     }
     auto& r = ctx.renderer;

@@ -170,9 +170,6 @@ void campaign::load_trade_page() {
 void campaign::load_talk_tables() {
     const auto& from = content_->translator();
     talk_layout_ = from.layout;
-    talk_regions_ = from.old_regions;       // TEMPORARY
-    talk_classes_ = from.old_classes;       // TEMPORARY
-    talk_navigation_ = from.old_navigation; // TEMPORARY
 }
 
 /// The engine room: its layout record, with the pictures and the font it names (a backdrop with its

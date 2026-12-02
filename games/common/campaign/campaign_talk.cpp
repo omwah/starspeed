@@ -180,8 +180,6 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
         talk_fonts_ = std::move(*fonts);
         t.text_font = talk_fonts_[0];
         t.label_font = message_font_;
-        t.regions = talk_regions_, t.classes = talk_classes_,
-        t.navigation = talk_navigation_; // TEMPORARY
         if (!talk_layout_)
             return std::nullopt;
         t.layout = *talk_layout_;
