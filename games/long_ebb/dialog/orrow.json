@@ -1,0 +1,161 @@
+{
+  "bin": "words/orrow.json",
+  "on_start": ["ebb:where"],
+  "init": [{"effects": [{"var": "ebb.parley", "set": 0}]}],
+  "start": [
+    {"when": [{"var": "species.3.standing", "op": ">=", "value": 20}], "state": "feud"},
+    {"when": [{"var": "species.3.met", "op": "==", "value": 0}], "state": "challenge"},
+    {"state": "hall"}
+  ],
+  "states": {
+    "challenge": {
+      "node": 0,
+      "on_enter": [{"var": "ebb.parley", "set": 2}],
+      "list": [
+        {"text": 0, "target": "bristle", "effects": [{"var": "species.3.standing", "add": 3}]},
+        {
+          "text": 1,
+          "when": [{"var": "ebb.knows_debt", "op": "==", "value": 1}],
+          "target": "hall",
+          "effects": [{"var": "species.3.standing", "add": -6}]
+        },
+        {"text": 2, "target": "hall", "effects": [{"var": "species.3.standing", "add": -1}]}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "bristle": {
+      "node": 1,
+      "list": [
+        {"text": 3, "target": "$end"},
+        {
+          "text": 4,
+          "when": [{"var": "have.plating", "op": ">=", "value": 2}],
+          "target": "hall",
+          "actions": ["ebb:give:plating:2"]
+        }
+      ]
+    },
+    "hall": {
+      "node": 2,
+      "remember": true,
+      "on_enter": [{"var": "ebb.parley", "set": 1}],
+      "list": [
+        {"text": 5, "when": [{"var": "ebb.place", "op": "==", "value": 4}], "target": "weld"},
+        {"text": 5, "when": [{"var": "ebb.place", "op": "!=", "value": 4}], "target": "not_here"},
+        {
+          "text": 6,
+          "when": [
+            {"var": "ebb.bounty", "op": "==", "value": 0},
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 0}
+          ],
+          "target": "bounty_offer"
+        },
+        {
+          "text": 15,
+          "when": [
+            {"var": "species.3.treaty", "op": ">=", "value": 1},
+            {"var": "have.keel_weld", "op": ">=", "value": 1},
+            {"var": "ebb.place", "op": "==", "value": 4}
+          ],
+          "target": "shelter"
+        }
+      ],
+      "choices": [{"target": "hall", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "not_here": {"node": 3, "continue": "$previous"},
+    "weld": {
+      "node": 4,
+      "list": [
+        {"text": 7, "target": "hall", "actions": ["trade_special:orrow_weld"]},
+        {
+          "text": 8,
+          "when": [
+            {"var": "ebb.oath", "op": "==", "value": 0},
+            {"var": "ebb.oath_broken", "op": "==", "value": 0}
+          ],
+          "target": "oath"
+        },
+        {
+          "text": 9,
+          "when": [
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+            {"var": "ebb.bounty_paid", "op": "==", "value": 0}
+          ],
+          "target": "bounty_done",
+          "effects": [
+            {"var": "species.3.standing", "add": -4},
+            {"var": "ebb.bounty_paid", "set": 1}
+          ],
+          "actions": ["ebb:gift:keel_weld:1"]
+        },
+        {"text": 10, "target": "hall"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "oath": {
+      "node": 5,
+      "list": [
+        {
+          "text": 11,
+          "target": "sworn",
+          "effects": [{"var": "ebb.oath", "set": 1}],
+          "actions": ["ebb:gift:keel_weld:1", "ebb:treaty:3:1"]
+        },
+        {"text": 12, "target": "weld"}
+      ]
+    },
+    "sworn": {"node": 6, "continue": "hall"},
+    "bounty_offer": {
+      "node": 7,
+      "list": [
+        {"text": 13, "target": "bounty_taken", "effects": [{"var": "ebb.bounty", "set": 1}]},
+        {"text": 12, "target": "hall"}
+      ]
+    },
+    "bounty_taken": {"node": 8, "continue": "hall"},
+    "bounty_done": {"node": 9, "continue": "hall"},
+    "feud": {
+      "node": 10,
+      "on_enter": [{"var": "ebb.parley", "set": 2}],
+      "list": [
+        {
+          "text": 14,
+          "when": [{"var": "have.plating", "op": ">=", "value": 3}],
+          "target": "hall",
+          "effects": [{"var": "species.3.standing", "set": 13}],
+          "actions": ["ebb:give:plating:3"]
+        }
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "shelter": {
+      "node": 11,
+      "list": [
+        {
+          "text": 16,
+          "target": "$end",
+          "effects": [{"var": "ebb.sheltered_by", "set": 3}],
+          "actions": ["ending"]
+        },
+        {"text": 17, "target": "hall"}
+      ]
+    }
+  },
+  "on_end": [
+    {
+      "when": [
+        {"var": "ebb.parley", "op": "==", "value": 2},
+        {"var": "ebb.place", "op": "==", "value": 0}
+      ],
+      "actions": ["ebb:attack"]
+    },
+    {
+      "when": [
+        {"var": "ebb.parley", "op": "==", "value": 1},
+        {"var": "ebb.place", "op": "==", "value": 0}
+      ],
+      "actions": ["ebb:peace"]
+    },
+    {"actions": ["ebb:settle"]}
+  ]
+}

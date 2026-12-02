@@ -1,0 +1,161 @@
+{
+  "bin": "words/vellid.json",
+  "on_start": ["ebb:where"],
+  "start": [
+    {"when": [{"var": "ebb.drowned", "op": "==", "value": 1}], "state": "closed"},
+    {
+      "when": [
+        {"var": "ebb.showed_chart", "op": "==", "value": 1},
+        {"var": "ebb.betrayal_told", "op": "==", "value": 0}
+      ],
+      "state": "betrayed"
+    },
+    {"when": [{"var": "species.2.treaty", "op": ">=", "value": 1}], "state": "friend"},
+    {"when": [{"var": "species.2.standing", "op": ">=", "value": 18}], "state": "cold"},
+    {
+      "when": [
+        {"var": "species.2.met", "op": "==", "value": 0},
+        {"var": "ebb.place", "op": "==", "value": 2}
+      ],
+      "state": "first_margin"
+    },
+    {"when": [{"var": "species.2.met", "op": "==", "value": 0}], "state": "first"},
+    {"state": "hub"}
+  ],
+  "states": {
+    "first_margin": {"node": 0, "continue": "hub"},
+    "first": {"node": 1, "continue": "hub"},
+    "hub": {
+      "node": 2,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "lore"},
+        {"text": 1, "target": "gossip"},
+        {"text": 2, "when": [{"var": "ebb.place", "op": "==", "value": 3}], "target": "terms"},
+        {"text": 2, "when": [{"var": "ebb.place", "op": "!=", "value": 3}], "target": "not_here"}
+      ],
+      "choices": [{"target": "hub", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "lore": {
+      "node": 3,
+      "on_enter": [{"var": "ebb.knows_days", "set": 1}],
+      "continue": "$previous"
+    },
+    "gossip": {
+      "node": 4,
+      "list": [
+        {"text": 3, "target": "gossip_orrow"},
+        {"text": 4, "target": "gossip_sesh"},
+        {"text": 5, "target": "$previous"}
+      ]
+    },
+    "gossip_orrow": {
+      "node": 5,
+      "on_enter": [{"var": "ebb.knows_debt", "set": 1}],
+      "continue": "gossip"
+    },
+    "gossip_sesh": {
+      "node": 6,
+      "on_enter": [{"var": "ebb.knows_name", "set": 1}],
+      "continue": "gossip"
+    },
+    "not_here": {"node": 7, "continue": "$previous"},
+    "terms": {
+      "node": 8,
+      "list": [
+        {"text": 6, "target": "hub", "actions": ["trade_special:vellid_chart"]},
+        {
+          "text": 7,
+          "when": [
+            {"var": "have.berth_chit", "op": ">=", "value": 2},
+            {"var": "ebb.archive_aboard", "op": "==", "value": 0}
+          ],
+          "target": "archive",
+          "effects": [
+            {"var": "species.2.standing", "add": -4},
+            {"var": "ebb.archive_aboard", "set": 1}
+          ],
+          "actions": ["ebb:give:berth_chit:2", "ebb:gift:tide_chart:1", "ebb:treaty:2:1"]
+        },
+        {
+          "text": 8,
+          "when": [
+            {"var": "ebb.saw_herd", "op": "==", "value": 1},
+            {"var": "ebb.sold_herd", "op": "==", "value": 0}
+          ],
+          "target": "herd",
+          "effects": [
+            {"var": "ebb.sold_herd", "set": 1},
+            {"var": "species.4.standing", "add": 8}
+          ],
+          "actions": ["ebb:gift:tide_chart:1"]
+        },
+        {"text": 9, "target": "cold", "effects": [{"var": "species.2.standing", "add": 6}]},
+        {"text": 10, "target": "hub"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "archive": {"node": 9, "continue": "friend"},
+    "herd": {"node": 10, "continue": "hub"},
+    "cold": {
+      "node": 11,
+      "list": [
+        {
+          "text": 13,
+          "when": [{"var": "have.star_compass", "op": ">=", "value": 1}],
+          "target": "hub",
+          "effects": [{"var": "species.2.standing", "add": -6}],
+          "actions": ["ebb:give:star_compass:1"]
+        }
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "friend": {
+      "node": 12,
+      "remember": true,
+      "list": [
+        {"text": 11, "target": "friend", "actions": ["trade_special:vellid_second"]},
+        {
+          "text": 12,
+          "when": [
+            {"var": "have.tide_chart", "op": ">=", "value": 1},
+            {"var": "ebb.place", "op": "==", "value": 3}
+          ],
+          "target": "shelter"
+        },
+        {"text": 0, "target": "lore"},
+        {"text": 1, "target": "gossip"}
+      ],
+      "choices": [{"target": "friend", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "shelter": {
+      "node": 13,
+      "list": [
+        {
+          "text": 14,
+          "target": "$end",
+          "effects": [{"var": "ebb.sheltered_by", "set": 2}],
+          "actions": ["ending"]
+        },
+        {"text": 15, "target": "friend"}
+      ]
+    },
+    "betrayed": {
+      "node": 14,
+      "on_enter": [
+        {"var": "species.2.standing", "add": 6},
+        {"var": "ebb.betrayal_told", "set": 1}
+      ],
+      "actions": ["ebb:treaty:2:0"],
+      "continue": "after_betrayed"
+    },
+    "after_betrayed": {
+      "switch": [
+        {"when": [{"var": "species.2.standing", "op": ">=", "value": 18}], "target": "cold"},
+        {"target": "hub"}
+      ]
+    },
+    "closed": {"node": 15, "continue": "$end"}
+  },
+  "on_end": [{"actions": ["ebb:settle"]}]
+}

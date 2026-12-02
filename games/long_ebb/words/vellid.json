@@ -1,0 +1,199 @@
+{
+  "speaker": "Vellid",
+  "species": 2,
+  "face": 0,
+  "labels": [
+    "Tell me of the Ebb.",
+    "Tell me of the others.",
+    "We need a tide chart.",
+    "The Orrow?",
+    "The Sesh?",
+    "Enough.",
+    "Pay in instruments.",
+    "Carry your archive out.",
+    "I know where the Sesh herd.",
+    "Give it, or we take it.",
+    "Another matter.",
+    "A second chart.",
+    "Shelter the ark.",
+    "I spoke badly.",
+    "Yes. Take us in.",
+    "Not yet.",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "first_margin",
+      "prose": [
+        "Clause one: you are noted. A human tug, at Margin,",
+        "in the eleventh Ebb this archive has recorded.",
+        "Clause two: we are the Vellid. We keep what",
+        "happened. Clause three: ask, and it will be",
+        "entered that you asked."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "first",
+      "prose": [
+        "Clause one: you are noted. Clause two: you speak",
+        "to the Vellid archive, which has recorded ten",
+        "Ebbs and is recording the eleventh. Clause three:",
+        "state your business, so that it may be entered",
+        "correctly."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hub",
+      "prose": [
+        "The record is open. Clause one: ask. Clause two:",
+        "be brief. The ink is cold."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "lore",
+      "prose": [
+        "Clause one: the Ebb is cold dust. It crosses the",
+        "Shoal every nine centuries and stills every drive",
+        "for a hundred years. Clause two: it does not come",
+        "to every sun at once. Lowwater drowns on day 16.",
+        "Margin drowns on day 30. Clause three: the rest,",
+        "on day 40. We have entered this ten times."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "gossip",
+      "prose": [
+        "Three peoples share the Shoal, and none of us",
+        "likes the next. Clause one: we do not like the",
+        "Orrow. Forges burn archives. Clause two: the Orrow",
+        "do not like the Sesh, who raid them. Clause three:",
+        "the Sesh do not like us. Of which shall the",
+        "record speak?"
+      ],
+      "right": []
+    },
+    {
+      "name": "gossip_orrow",
+      "prose": [
+        "The Orrow count everything as debt. They will",
+        "greet you with: state your debt. Clause one: do",
+        "not say that you owe nothing. To them it is an",
+        "insult. Clause two: say that you come to incur",
+        "one. It is entered here that this pleases them."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "gossip_sesh",
+      "prose": [
+        "The Sesh ask a toll of all they meet, or a wager.",
+        "Clause one: we do not wager. Clause two: they",
+        "honour a name. Say that Ula-of-the-Long-Fall",
+        "sends you. She owes this archive a comet, and",
+        "every herder knows it."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "not_here",
+      "prose": [
+        "Clause one: a tide chart is lent by the council.",
+        "Clause two: the council sits at Lectern, and",
+        "nowhere else. Ask at Lectern."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "terms",
+      "prose": [
+        "The council's terms. Clause one: a tide chart is",
+        "a loan, and a loan has a price. Clause two: we",
+        "take instruments gladly, and ask less of those",
+        "who bring them. Clause three: carry two berths of",
+        "our archive out of the Shoal, and the chart is",
+        "lent with our friendship."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "archive",
+      "prose": [
+        "Entered. Clause one: two cases of the archive go",
+        "aboard your ark, in the berths you gave. Clause",
+        "two: the chart is lent. Clause three: the Vellid",
+        "and the humans are friends, and it is written so.",
+        "Do not show our chart to anyone who wagers."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "herd",
+      "prose": [
+        "You have seen where the Sesh graze their comets.",
+        "Clause one: that is worth a chart to us, and it",
+        "is lent. Clause two: it will be entered, with",
+        "your name beside it. Clause three: the Sesh read",
+        "our record when they can. They will not thank",
+        "you."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "cold",
+      "prose": [
+        "Clause one: you have wronged this archive, and it",
+        "is entered. Clause two: the record is closed to",
+        "you. Clause three: an instrument of memory,",
+        "freely given, may reopen it."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "friend",
+      "prose": [
+        "Clause one: you are a friend of the archive, and",
+        "it is written. Clause two: what we lend a friend",
+        "we lend gladly. Clause three: ask."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "shelter",
+      "prose": [
+        "Clause one: you ask the Vellid to shelter your",
+        "ark through the Ebb. Clause two: your people",
+        "would be entered as our guests, for one hundred",
+        "years. Clause three: once written, this cannot",
+        "be struck out. Shall it be written?"
+      ],
+      "right": []
+    },
+    {
+      "name": "betrayed",
+      "prose": [
+        "Clause one: a Vellid chart was read by the Sesh.",
+        "Clause two: it was read from your hand. Clause",
+        "three: your friendship with this archive is",
+        "struck out, and the striking is entered. We",
+        "remember eleven Ebbs. We will remember this."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "closed",
+      "prose": [
+        "This is a recording. Margin is under the Ebb.",
+        "Clause one: the copies were carried to Lectern.",
+        "Clause two: nobody is here to enter that you",
+        "called."
+      ],
+      "right": ["Leave"]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "speaker": "Warden",
+  "species": 5,
+  "face": 3,
+  "labels": [
+    "What do we need?",
+    "What can I pay with?",
+    "How long?",
+    "Fuel",
+    "Cast off.",
+    "Not yet.",
+    "Ask the Vellid to take us in.",
+    "Ask the Orrow to take us in.",
+    "Ask the Sesh to take us in.",
+    "Send the word.",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "brief",
+      "prose": [
+        "You made it up from the tug bay. Good. Sit.",
+        "The Patient Hand cannot move, and the Ebb is",
+        "forty days out. When that dust comes in,",
+        "every drive in the Shoal goes still for a",
+        "hundred years. We leave ahead of it, or we",
+        "do not leave."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "needs",
+      "prose": [
+        "Three things, each from one people only. A",
+        "tide chart from the Vellid at Lectern, to",
+        "find the way out. A keel weld from the Orrow",
+        "at Anvil, to hold her spine. A wake line from",
+        "the Sesh at Shepherd, to pull her clear.",
+        "They lend. They do not give. Bring all three",
+        "home to me."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "pay",
+      "prose": [
+        "Nobody out here uses money. The one thing we",
+        "own that they want is the Marrow herself. So",
+        "you pay in parts: coils, lenses, screens,",
+        "whatever a deal takes out of her. The tug is",
+        "all we have to pay with. Go and look over",
+        "your engine room before you fly. Key E."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "status",
+      "prose": [
+        "Marrow. Back in one piece, more or less.",
+        "The ark holds. Tell me what you need, and",
+        "then get out there again."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "days",
+      "prose": [
+        "The log reads day [0[0 of forty. That leaves",
+        "[0[0 before the Ebb. Every leg you fly costs",
+        "two of them. The far suns drown first. Do",
+        "not be at one when it goes."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "fuelled",
+      "prose": [
+        "Your tank is full. That came out of the",
+        "ark's own reserve, so fly it like it",
+        "matters."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "hand_over",
+      "prose": [
+        "Chart, weld and line. All three, on my deck.",
+        "I did not think I would see it. Say the word",
+        "and we light what is left of her and go. If",
+        "there is anything to settle out there,",
+        "settle it first. We do not come back."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "shelter",
+      "prose": [
+        "You mean to stay. Ask them to take the ark",
+        "in, and sit out the Ebb as their guests. A",
+        "hundred years. Nobody aboard today will see",
+        "the far side of it. It is a life, though.",
+        "Shall I send the word?"
+      ],
+      "right": []
+    }
+  ]
+}

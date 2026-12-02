@@ -1,0 +1,204 @@
+{
+  "bin": "words/sesh.json",
+  "on_start": ["ebb:where"],
+  "init": [
+    {
+      "effects": [
+        {"var": "ebb.parley", "set": 0},
+        {"var": "ebb.toll_now", "set": 0}
+      ]
+    }
+  ],
+  "start": [
+    {
+      "when": [
+        {"var": "ebb.skiffs_beaten", "op": "==", "value": 1},
+        {"var": "ebb.even", "op": "==", "value": 0}
+      ],
+      "state": "won"
+    },
+    {"when": [{"var": "ebb.place", "op": "==", "value": 0}], "state": "toll"},
+    {"state": "tent"}
+  ],
+  "states": {
+    "toll": {
+      "node": 0,
+      "on_enter": [{"var": "ebb.parley", "set": 2}],
+      "list": [
+        {
+          "text": 0,
+          "when": [{"var": "have.ballast_ice", "op": ">=", "value": 1}],
+          "target": "paid",
+          "effects": [
+            {"var": "ebb.toll_paid", "set": 1},
+            {"var": "ebb.toll_now", "set": 1},
+            {"var": "ebb.parley", "set": 1}
+          ],
+          "actions": ["ebb:give:ballast_ice:1"]
+        },
+        {
+          "text": 1,
+          "when": [{"var": "have.spares", "op": ">=", "value": 1}],
+          "target": "paid",
+          "effects": [
+            {"var": "ebb.toll_paid", "set": 1},
+            {"var": "ebb.toll_now", "set": 1},
+            {"var": "ebb.parley", "set": 1}
+          ],
+          "actions": ["ebb:toll_part"]
+        },
+        {"text": 2, "target": "wager"},
+        {
+          "text": 3,
+          "when": [{"var": "ebb.knows_name", "op": "==", "value": 1}],
+          "target": "named",
+          "effects": [
+            {"var": "ebb.parley", "set": 1},
+            {"var": "species.4.standing", "add": -3}
+          ]
+        }
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "paid": {"node": 1, "continue": "$end"},
+    "wager": {
+      "switch": [
+        {"when": [{"var": "ebb.respect", "op": ">=", "value": 1}], "target": "wager_won"},
+        {"when": [{"var": "have.wake_line", "op": ">=", "value": 1}], "target": "wager_won"},
+        {"target": "wager_lost"}
+      ]
+    },
+    "wager_won": {
+      "node": 2,
+      "on_enter": [{"var": "ebb.parley", "set": 1}],
+      "actions": ["mod.long-ebb.wager:won"],
+      "continue": "$end"
+    },
+    "wager_lost": {
+      "node": 3,
+      "on_enter": [
+        {"var": "species.4.standing", "add": 4},
+        {"var": "ebb.parley", "set": 2}
+      ],
+      "actions": ["mod.long-ebb.wager:lost"],
+      "continue": "$end"
+    },
+    "named": {"node": 4, "continue": "$end"},
+    "tent": {
+      "node": 5,
+      "remember": true,
+      "on_enter": [{"var": "ebb.parley", "set": 1}],
+      "list": [
+        {"text": 4, "target": "wake"},
+        {"text": 5, "target": "herd"},
+        {
+          "text": 11,
+          "when": [
+            {"var": "species.4.treaty", "op": ">=", "value": 1},
+            {"var": "have.wake_line", "op": ">=", "value": 1}
+          ],
+          "target": "shelter"
+        }
+      ],
+      "choices": [{"target": "tent", "actions": ["trade"]}, {"target": "$end"}]
+    },
+    "wake": {
+      "node": 6,
+      "list": [
+        {"text": 6, "target": "tent", "actions": ["trade_special:sesh_wake"]},
+        {
+          "text": 7,
+          "when": [
+            {"var": "have.tide_chart", "op": ">=", "value": 1},
+            {"var": "ebb.showed_chart", "op": "==", "value": 0}
+          ],
+          "target": "read_chart",
+          "effects": [{"var": "ebb.showed_chart", "set": 1}],
+          "actions": ["ebb:gift:wake_line:1"]
+        },
+        {
+          "text": 8,
+          "when": [
+            {"var": "ebb.gauntlet", "op": "==", "value": 0},
+            {"var": "ebb.skiffs_beaten", "op": "==", "value": 0}
+          ],
+          "target": "gauntlet",
+          "effects": [{"var": "ebb.gauntlet", "set": 1}]
+        },
+        {"text": 9, "target": "tent"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "read_chart": {"node": 7, "continue": "tent"},
+    "gauntlet": {"node": 8, "continue": "tent"},
+    "herd": {
+      "node": 9,
+      "on_enter": [{"var": "ebb.saw_herd", "set": 1}],
+      "continue": "tent"
+    },
+    "won": {
+      "node": 10,
+      "on_enter": [{"var": "ebb.parley", "set": 1}],
+      "list": [
+        {
+          "text": 10,
+          "target": "even",
+          "effects": [
+            {"var": "ebb.even", "set": 1},
+            {"var": "ebb.respect", "add": 1}
+          ],
+          "actions": ["ebb:treaty:4:1"]
+        }
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "even": {"node": 11, "continue": "after_even"},
+    "after_even": {
+      "switch": [
+        {"when": [{"var": "ebb.place", "op": "==", "value": 0}], "target": "$end"},
+        {"target": "tent"}
+      ]
+    },
+    "shelter": {
+      "node": 12,
+      "list": [
+        {
+          "text": 12,
+          "target": "$end",
+          "effects": [{"var": "ebb.sheltered_by", "set": 4}],
+          "actions": ["ending"]
+        },
+        {"text": 13, "target": "tent"}
+      ]
+    }
+  },
+  "on_end": [
+    {
+      "when": [
+        {"var": "ebb.toll_now", "op": "==", "value": 1},
+        {"var": "ebb.oath", "op": "==", "value": 1},
+        {"var": "ebb.oath_broken", "op": "==", "value": 0}
+      ],
+      "effects": [
+        {"var": "ebb.oath_broken", "set": 1},
+        {"var": "species.3.standing", "set": 20}
+      ],
+      "actions": ["ebb:treaty:3:0"]
+    },
+    {
+      "when": [
+        {"var": "ebb.parley", "op": "==", "value": 2},
+        {"var": "ebb.place", "op": "==", "value": 0}
+      ],
+      "actions": ["ebb:attack"]
+    },
+    {
+      "when": [
+        {"var": "ebb.parley", "op": "==", "value": 1},
+        {"var": "ebb.place", "op": "==", "value": 0}
+      ],
+      "actions": ["ebb:peace"]
+    },
+    {"actions": ["ebb:settle"]}
+  ]
+}

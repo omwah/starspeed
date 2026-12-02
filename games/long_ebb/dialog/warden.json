@@ -1,0 +1,111 @@
+{
+  "bin": "words/warden.json",
+  "on_start": ["ebb:where"],
+  "derived": {
+    "ebb.day_tens": {"of": "ebb.day", "div": 10},
+    "ebb.day_ones": {
+      "of": "ebb.day",
+      "table": [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+        0
+      ]
+    },
+    "ebb.left_tens": {"of": "ebb.day", "add": -40, "div": -10},
+    "ebb.left_ones": {
+      "of": "ebb.day",
+      "table": [
+        0, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+        0, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+        0, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+        0, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+        0
+      ]
+    }
+  },
+  "start": [
+    {"when": [{"var": "species.5.met", "op": "==", "value": 0}], "state": "brief"},
+    {
+      "when": [
+        {"var": "have.tide_chart", "op": ">=", "value": 1},
+        {"var": "have.keel_weld", "op": ">=", "value": 1},
+        {"var": "have.wake_line", "op": ">=", "value": 1}
+      ],
+      "state": "hand_over"
+    },
+    {"state": "status"}
+  ],
+  "states": {
+    "brief": {
+      "node": 0,
+      "remember": true,
+      "list": [
+        {"text": 0, "target": "needs"},
+        {"text": 1, "target": "pay", "effects": [{"var": "ebb.saw_brief", "set": 1}]}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "needs": {"node": 1, "continue": "$previous"},
+    "pay": {"node": 2, "continue": "$previous"},
+    "status": {
+      "node": 3,
+      "remember": true,
+      "list": [
+        {"text": 2, "target": "days"},
+        {"text": 3, "target": "fuelled", "actions": ["ebb:refuel"]},
+        {
+          "text": 6,
+          "when": [
+            {"var": "species.2.treaty", "op": ">=", "value": 1},
+            {"var": "have.tide_chart", "op": ">=", "value": 1}
+          ],
+          "target": "shelter",
+          "effects": [{"var": "ebb.sheltered_by", "set": 2}]
+        },
+        {
+          "text": 7,
+          "when": [
+            {"var": "species.3.treaty", "op": ">=", "value": 1},
+            {"var": "have.keel_weld", "op": ">=", "value": 1}
+          ],
+          "target": "shelter",
+          "effects": [{"var": "ebb.sheltered_by", "set": 3}]
+        },
+        {
+          "text": 8,
+          "when": [
+            {"var": "species.4.treaty", "op": ">=", "value": 1},
+            {"var": "have.wake_line", "op": ">=", "value": 1}
+          ],
+          "target": "shelter",
+          "effects": [{"var": "ebb.sheltered_by", "set": 4}]
+        }
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "days": {
+      "node": 4,
+      "figures": ["ebb.day_tens", "ebb.day_ones", "ebb.left_tens", "ebb.left_ones"],
+      "continue": "$previous"
+    },
+    "fuelled": {"node": 5, "continue": "$previous"},
+    "hand_over": {
+      "node": 6,
+      "list": [
+        {"text": 4, "target": "$end", "actions": ["ending"]},
+        {"text": 5, "target": "status"}
+      ],
+      "choices": [{"target": "$end"}]
+    },
+    "shelter": {
+      "node": 7,
+      "list": [
+        {"text": 9, "target": "$end", "actions": ["ending"]},
+        {"text": 5, "target": "status", "effects": [{"var": "ebb.sheltered_by", "set": 0}]}
+      ]
+    }
+  },
+  "on_end": [{"actions": ["ebb:settle"]}]
+}

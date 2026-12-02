@@ -1,0 +1,152 @@
+{
+  "speaker": "Orrow",
+  "species": 3,
+  "face": 1,
+  "labels": [
+    "I owe the forge nothing.",
+    "I come to incur one.",
+    "My ark is dying.",
+    "Then I will go.",
+    "I spoke badly.",
+    "We need a keel weld.",
+    "What of the Sesh?",
+    "Pay in guns.",
+    "I will swear.",
+    "The bounty is done.",
+    "Another matter.",
+    "I swear.",
+    "No.",
+    "I will hunt them.",
+    "Plating for your pardon.",
+    "Shelter the ark.",
+    "Yes. Take us in.",
+    "Not yet.",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "challenge",
+      "prose": [
+        "Tug. You are in forge space, and nothing",
+        "flies here that owes nothing.",
+        "State your debt."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "bristle",
+      "prose": [
+        "Nothing? You breathe our dust and warm",
+        "yourself at our suns, and you owe nothing.",
+        "The clans have a name for that, and it is",
+        "thief. Mend your words, or take them away",
+        "with you."
+      ],
+      "right": []
+    },
+    {
+      "name": "hall",
+      "prose": [
+        "The forge hears you. Speak plainly. What is",
+        "asked here is weighed, and what is weighed",
+        "is owed."
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "not_here",
+      "prose": [
+        "A keel weld is poured at Anvil, in the old",
+        "moon, where the clan can watch it cool.",
+        "Nowhere else. Ask at Anvil."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "weld",
+      "prose": [
+        "A keel weld. It would hold your ark's spine",
+        "through the long burn. We do not sell it.",
+        "We lend it, and a loan is a debt. Pay it",
+        "down in guns, which we melt. Or swear the",
+        "Oath of Cold Barrels, and owe us your word",
+        "instead."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "oath",
+      "prose": [
+        "The Oath of Cold Barrels. While the Ebb is",
+        "out you pay the Sesh no toll, and you sell",
+        "them no gun. Not a lens. Not an emitter.",
+        "Keep it, and the weld is lent and the clans",
+        "are your kin. Break it, and we will know.",
+        "Do you swear?"
+      ],
+      "right": []
+    },
+    {
+      "name": "sworn",
+      "prose": [
+        "Then it is struck. The weld is lent, and",
+        "the clans stand with you. Raiders fatten",
+        "on tolls. Starve them."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "bounty_offer",
+      "prose": [
+        "The Sesh raid our ore barges and call it a",
+        "game. The clans have posted a debt on their",
+        "skiffs. Break a pair of them in a fair",
+        "fight and come back. The forge pays what",
+        "it owes."
+      ],
+      "right": []
+    },
+    {
+      "name": "bounty_taken",
+      "prose": [
+        "It is cut into the wall. Two skiffs. Bring",
+        "us the telling of it."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "bounty_done",
+      "prose": [
+        "We heard the telling before you docked.",
+        "Two skiffs, broken clean. For that the",
+        "forge owes you, and it will not owe for",
+        "long. Here is a keel weld, poured this",
+        "morning. Carry it gently."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "feud",
+      "prose": [
+        "You are in debt to the clans past all",
+        "counting, and still you come. Plating",
+        "might buy our patience. Nothing else you",
+        "carry will."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "shelter",
+      "prose": [
+        "You would winter your ark in our moons. We",
+        "have room, and the clans do not turn kin",
+        "away. But a hundred years at the forge is",
+        "a debt your grandchildren will still be",
+        "paying. Is that your word?"
+      ],
+      "right": []
+    }
+  ]
+}

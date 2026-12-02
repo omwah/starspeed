@@ -1,0 +1,149 @@
+{
+  "speaker": "Sesh",
+  "species": 4,
+  "face": 2,
+  "labels": [
+    "One ice.",
+    "A part, then.",
+    "I wager I reach the dark before you.",
+    "Ula-of-the-Long-Fall sends me.",
+    "We need a wake line.",
+    "What of the Orrow?",
+    "Pay in drive parts.",
+    "Read this chart.",
+    "I will run your gauntlet.",
+    "Another matter.",
+    "Then we are even.",
+    "Shelter the ark.",
+    "Yes. Take us in.",
+    "Not yet.",
+    "Trade",
+    "Leave",
+    "Go on"
+  ],
+  "nodes": [
+    {
+      "name": "toll",
+      "prose": [
+        "Toll or tumble, little tug! This stretch of",
+        "dark is ours today. One lump of ice and you",
+        "pass. Or a part off that pretty engine. Or",
+        "make it a wager. We do love a wager."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "paid",
+      "prose": [
+        "Paid and passed! Fly on, little tug, and",
+        "tell them the Sesh are fair."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "wager_won",
+      "prose": [
+        "Ha! It flies like one of ours. Go on, then.",
+        "Run. We will not even chase you. Much."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "wager_lost",
+      "prose": [
+        "A wager with nothing behind it? Oh, we do",
+        "like you. Run, little tug. We will count to",
+        "three. One. Three."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "named",
+      "prose": [
+        "Ula? Ula-of-the-Long-Fall? Oh, tides. Pass,",
+        "pass, and say nothing of any toll. She",
+        "still has our best comet."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "tent",
+      "prose": [
+        "Come in out of the dark! Mind the lines.",
+        "Every one holds a comet, and every comet is",
+        "somebody's stake. What shall we play for?"
+      ],
+      "right": ["Trade", "Leave"]
+    },
+    {
+      "name": "wake",
+      "prose": [
+        "A wake line, to haul a whole ark? Ha! Big",
+        "stakes. Pay us in drive parts and it is",
+        "yours. Or show us a Vellid chart. One look!",
+        "Or run our gauntlet on your way out: two",
+        "skiffs, and the line is the prize."
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "read_chart",
+      "prose": [
+        "Oh, look at it. Every tide, every eddy. The",
+        "moths never let us look. There. We have it",
+        "by heart, and you may keep the paper. The",
+        "wake line is yours. Do not tell the moths."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "gauntlet",
+      "prose": [
+        "Done! When you leave Shepherd, two skiffs",
+        "will be waiting. Beat them, and the line is",
+        "aboard before the dust settles. Lose, and",
+        "we keep whatever falls off."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "herd",
+      "prose": [
+        "The forge clans? All frown and no wager.",
+        "They would melt our comets for the iron, so",
+        "we graze the herd behind Slag's far shadow,",
+        "where they never look. There, now you know",
+        "where. Ha! Do not sell it to the moths."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "won",
+      "prose": [
+        "You broke two skiffs. Two! Nobody breaks",
+        "two. The riders are singing it already. The",
+        "line was yours the moment they tumbled.",
+        "So. What are we now, little tug?"
+      ],
+      "right": ["Leave"]
+    },
+    {
+      "name": "even",
+      "prose": [
+        "Even! We love even. Fly with the herd any",
+        "time you like, and no toll, not ever."
+      ],
+      "right": ["Go on"]
+    },
+    {
+      "name": "shelter",
+      "prose": [
+        "Winter the ark here, among the comets? Ha!",
+        "A hundred years of guests. We would teach",
+        "your children to ride, and they would never",
+        "want walls again. Is it a wager?"
+      ],
+      "right": []
+    }
+  ]
+}

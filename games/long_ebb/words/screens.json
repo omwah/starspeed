@@ -1,0 +1,209 @@
+{
+  "title": {
+    "name": "THE LONG EBB",
+    "line": "Seven suns, forty days, one tug.",
+    "menu": ["New game", "Load game", "Settings", "Quit"],
+    "opening": [
+      "Seven suns sit in a fold of dust called the Shoal.",
+      "Every nine centuries the Ebb crosses it,",
+      "and stills every drive for a hundred years.",
+      "It arrives in forty days."
+    ]
+  },
+  "names": {
+    "ark": "Patient Hand",
+    "tug": "Marrow",
+    "species": {"2": "Vellid", "3": "Orrow", "4": "Sesh", "5": "Warden"},
+    "systems": ["Harbour", "Margin", "Lectern", "Anvil", "Slag", "Shepherd", "Lowwater"],
+    "drowned": "Under the Ebb",
+    "bays": ["DRIVE", "LANCE", "SCREENS", "POWER", "EYES"],
+    "items": {
+      "spin_coil": ["Spin coil", "Spin coils"],
+      "thrust_bell": ["Thrust bell", "Thrust bells"],
+      "lance_emitter": ["Lance emitter", "Lance emitters"],
+      "lance_lens": ["Lance lens", "Lance lenses"],
+      "fore_screen": ["Fore screen", "Fore screens"],
+      "aft_screen": ["Aft screen", "Aft screens"],
+      "cell_stack": ["Cell stack", "Cell stacks"],
+      "star_compass": ["Star compass", "Star compasses"],
+      "range_eye": ["Range eye", "Range eyes"],
+      "gnat": ["Gnat", "Gnats"],
+      "hornet": ["Hornet", "Hornets"],
+      "maul": ["Maul", "Mauls"],
+      "scoop_pod": ["Scoop pod", "Scoop pods"],
+      "hail_buoy": ["Hail buoy", "Hail buoys"],
+      "plating": ["Plating", "Plating"],
+      "berth_chit": ["Berth chit", "Berth chits"],
+      "fuel": ["Fuel", "Fuel"],
+      "tide_chart": ["Tide chart", "Tide charts"],
+      "keel_weld": ["Keel weld", "Keel welds"],
+      "wake_line": ["Wake line", "Wake lines"],
+      "ballast_ice": ["Ballast ice", "Ballast ice"]
+    }
+  },
+  "systems": [
+    "The ark lies here. Home, while it lasts.",
+    "A Vellid copy house. It drowns on day 30.",
+    "The Vellid council and its stacks.",
+    "The Orrow forge, in a hollowed moon.",
+    "Orrow ore ground. Its ice is not yours.",
+    "The Sesh comet tents.",
+    "Nobody's. Free ice, until day 16."
+  ],
+  "fight": {
+    "from_the_hail": {
+      "lines": [
+        "A fleet is closing. Hail it, pay it or fight it.",
+        "They have opened fire.",
+        "They are bound to you by treaty. The lance stays cold.",
+        "They do not fight, and you will not fire on them."
+      ],
+      "second_refusal": "No. The lance stays cold."
+    },
+    "demand": {
+      "refused": "You keep your parts. They come on.",
+      "first_half": "They demand",
+      "second_half": "or they open fire.",
+      "met": "Paid in parts. The fleet turns away."
+    },
+    "surrender": "You strike your colours. They take what they want.",
+    "fleet_gone": "The fleet has gone.",
+    "fleet_destroyed": "The fleet is broken.",
+    "pod_needs_home": "The pod has nowhere to go.",
+    "probe_launched": "Hail buoy away.",
+    "probe_no_reply": "No reply to the hail buoy."
+  },
+  "journey": {
+    "leg": "Day %d. %d left before the Ebb.",
+    "no_drive": "No working coil and bell. The Marrow cannot leave.",
+    "no_fuel": "Not enough fuel for that leg.",
+    "drowned": "%s has gone under the Ebb.",
+    "mined": "One ballast ice aboard.",
+    "mined_slag": "One ballast ice aboard. The Orrow saw you take it.",
+    "no_pods": "No scoop pod to mine with.",
+    "nothing_to_mine": "Nothing here to mine.",
+    "gauntlet": "Two skiffs are waiting. The gauntlet.",
+    "gauntlet_won": "The skiffs tumble. A wake line is aboard."
+  },
+  "trade": {
+    "buttons": ["Offer", "Take", "Deal", "Clear", "Values"],
+    "struck": "Deal.",
+    "too_little": "That is not enough.",
+    "too_much": "Too much. Nobody in the Shoal takes charity.",
+    "nothing": "Nothing is on the table.",
+    "talk_tables": {
+      "vellid_chart": "The council's terms",
+      "vellid_second": "A friend's price",
+      "orrow_weld": "The forge's reckoning",
+      "sesh_wake": "The riders' stakes"
+    }
+  },
+  "log": {
+    "title": "Log",
+    "day": "Day %d of 40",
+    "days_left": "%d days until the Ebb",
+    "one_day_left": "One day until the Ebb",
+    "no_days_left": "The Ebb is here",
+    "drowns_unknown": "Nobody has told you which suns drown first.",
+    "drowns": "%s drowns on day %d",
+    "drowned": "%s is under the Ebb",
+    "loans_heading": "Loans",
+    "loan_aboard": "%s: aboard",
+    "loan_wanted": "%s: not yet",
+    "peoples_heading": "The three peoples",
+    "unmet": "The %s have not met you.",
+    "treaty": "The %s are bound to you by treaty.",
+    "grievance": "The %s are %s.",
+    "grievance_words": [
+      {"from": 0, "words": "at ease with you"},
+      {"from": 6, "words": "wary of you"},
+      {"from": 14, "words": "angry with you"},
+      {"from": 18, "words": "set against you"}
+    ],
+    "notes": {
+      "archive_aboard": "Two cases of the Vellid archive are aboard the ark.",
+      "oath": "You have sworn the Oath of Cold Barrels.",
+      "oath_broken": "You broke the Oath of Cold Barrels.",
+      "bounty": "The Orrow have a bounty on two Sesh skiffs.",
+      "gauntlet": "The Sesh gauntlet waits on the way out of Shepherd.",
+      "skiffs_beaten": "You broke two Sesh skiffs.",
+      "knows_debt": "The Orrow like to hear that you come to incur a debt.",
+      "knows_name": "The Sesh honour the name Ula-of-the-Long-Fall.",
+      "saw_herd": "The Sesh herd grazes behind Slag's far shadow."
+    }
+  },
+  "endings": {
+    "fair_wind": {
+      "title": "Fair wind",
+      "page": [
+        "On day %d the Patient Hand lit what was left of her drive and rose out of Harbour.",
+        "A Vellid chart showed her the way, an Orrow weld held her spine, and a Sesh line drew her clear of the dust."
+      ],
+      "peoples": {
+        "vellid": {
+          "treaty": "The Vellid entered her going in their record, under the word friend.",
+          "plain": "The Vellid entered her going in their record, with the date and nothing more."
+        },
+        "orrow": {
+          "treaty": "The Orrow rang the forge bells for kin, and struck the debt from the wall.",
+          "plain": "The Orrow marked the debt paid, and let her pass."
+        },
+        "sesh": {
+          "treaty": "The Sesh rode her wake for a day, for the joy of it.",
+          "plain": "The Sesh watched her go, and laid odds on where she would land."
+        }
+      },
+      "narration": "The Marrow went with her, lighter than she came.",
+      "closing": "The tide comes back in nine hundred years. So, perhaps, will they."
+    },
+    "cast_off": {
+      "title": "Cast off",
+      "page": [
+        "On day %d the Patient Hand lit what was left of her drive and rose out of Harbour.",
+        "She had her chart, her weld and her line. She did not have the Shoal's blessing."
+      ],
+      "wronged": {
+        "showed_chart": "The Vellid chart had been read by the Sesh, from a human hand.",
+        "oath_broken": "The Oath of Cold Barrels had been sworn to the Orrow, and broken.",
+        "fought_orrow": "Orrow ships had been broken after the Orrow weld was lent.",
+        "fought_sesh": "Sesh skiffs had been broken after the Sesh line was lent.",
+        "stolen_weld": "Her keel weld was bought from the Sesh, who stole it from the Orrow."
+      },
+      "remembers": {
+        "vellid": "The Vellid have entered it. They will read it out at the twelfth Ebb.",
+        "orrow": "The Orrow have cut it into the wall, where debts are kept.",
+        "sesh": "The Sesh will tell it as a joke for nine hundred years."
+      },
+      "narration": "Nobody came out to see her go.",
+      "closing": "The Shoal remembers."
+    },
+    "wintering": {
+      "title": "Wintering",
+      "pages": {
+        "vellid": [
+          "The Patient Hand did not leave. The Vellid took her people in, and entered them in the record as guests.",
+          "For a hundred years they lived among the stacks at Lectern, and learned to speak in clauses.",
+          "When the dust cleared, their grandchildren went looking for the tide."
+        ],
+        "orrow": [
+          "The Patient Hand did not leave. The Orrow towed her into a hollow moon, and called her people kin.",
+          "For a hundred years they worked the forges, and paid, and were paid.",
+          "When the dust cleared, their grandchildren owed nothing to anyone."
+        ],
+        "sesh": [
+          "The Patient Hand did not leave. The Sesh lashed her to the herd, and called it a wager.",
+          "For a hundred years her people rode comets through the still dark.",
+          "When the dust cleared, their grandchildren did not want walls."
+        ],
+        "alone": [
+          "Day forty came, and the Ebb with it. Every drive in the Shoal went still.",
+          "No one had taken the ark in. Her people banked the last fires, and settled to wait out a hundred years in the dark.",
+          "Some of their grandchildren saw the dust clear."
+        ]
+      },
+      "pod": "The Marrow was lost. Her pod drifted home to Harbour, and by the time it docked the days were gone.",
+      "narration": "The sail stayed furled.",
+      "closing": "The tide goes out. It always comes back."
+    }
+  }
+}
