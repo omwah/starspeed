@@ -215,8 +215,6 @@ void campaign::load_ship_assets() {
     backdrop_animation_ = content_->opening().backdrop_animation;
     intro_pictures_ = content_->opening().pictures;
     const auto& names = content_->names();
-    brood_colony_name_ = names.reclaimed_colony;
-    second_names_ = names.second_cluster;
     third_names_ = names.third_cluster;
     fourth_names_ = names.fourth_cluster;
     delivery_names_ = names.delivery;
@@ -237,8 +235,6 @@ void campaign::load_ship_assets() {
     status_picture_name_ = screen_words.status.icons_picture;
     mine_words_ = screen_words.chart.mine_refusals;
     species_symbols_ = names.symbols;
-    if (names.symbols.size() > 2)
-        brood_symbol_ = names.symbols[2]; // (the Broodmasters are species 2)
     chart_text_ = screen_words.chart.labels;
     teleported_words_ = screen_words.journey.teleported;
     travel_text_ = screen_words.journey.lines;

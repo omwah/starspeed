@@ -99,7 +99,9 @@ Behaviour is changed by substitution, not by editing the core. Three things can 
 The shared code knows no species of the two original games. A game's module registers its species with the host as it
 loads: the makers of their rules (`register_species_maker`, and `register_species_from_files` for those built from
 numbers in the player's own files), the book of their ships' numbers (`register_ship_stats`), the stock rules and the
-sheet of what a won fight does to the standings (`register_stock_rule`, `register_fight_sheet`), and the names it gives
+sheet of what a won fight does to the standings (`register_stock_rule`, `register_fight_sheet`), what happens as time
+passes in a cluster (`register_story_event`), what its conversations ask for beyond the common actions
+(`register_talk_extras`), and the names it gives
 places among the world's variables (`common::register_world_fields`). The two originals' modules do this through
 `games/originals`; a game made of only the common module starts with none of it, and `tools/lint_species.sh` fails
 when a species of the originals is named in `games/common`, `engine` or `app` (the few files it allows are listed,

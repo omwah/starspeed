@@ -178,9 +178,10 @@ public:
     bool colony_ship_waits(entt::entity system) const;
     /// Gives the status page its second page when every resource is at its goal and a colony is settled.
     void congratulate_if_met(screens::status_screen::data& page);
-    /// The ending, as the original's end of the game shows it, for the game as it stands: the way the
-    /// expedition went is read from the world (the resources in the hold, the score, the species
-    /// whose systems are gone, the treaty with the Fel). Null if the game's files lack what it needs.
+    /// The ending, as the original's end of the game shows it, for the game as it stands: the way
+    /// the expedition went is read from the world (the resources in the hold, the score, the
+    /// species whose systems are gone, the treaty with the species the ending names). Null if the
+    /// game's files lack what it needs.
     std::unique_ptr<ui::screen> make_ending();
     /// The same for a given account of the expedition.
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
@@ -196,9 +197,6 @@ public:
     /// How many of the species' worlds have not been taken.
     int live_worlds(int species) const;
 
-    /// What the second cluster's species do as time passes (called on each stretch of a journey).
-    void second_cluster_events();
-    void first_cluster_events(int time);
     /// The species that is about to find the ship (0 when none).
     [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
     std::vector<std::string>
@@ -220,8 +218,9 @@ public:
 
     /// Starts a new game in cluster `index` (1 or 2): fills the world and returns the chart screen.
     std::unique_ptr<ui::screen> start_new_game(int cluster_index);
-    /// What the menus start: a new game as the original begins it, in the cockpit with the opening fight
-    /// (the Monad's), then the ship adrift in its cockpit. (With the fight's assets missing, the chart.)
+    /// What the menus start: a new game as the original begins it, in the cockpit with the opening
+    /// fight (the opening species), then the ship adrift in its cockpit. (With the fight's assets
+    /// missing, the chart.)
     std::unique_ptr<ui::screen> begin_new_game(int cluster_index);
 
     /// Saves to / loads from the quick-save file in the save directory.
@@ -444,15 +443,12 @@ private:
     void give_gift(int part);
     /// `count` components of those `species`'s wrecks leave, each chosen by chance, join the hold.
     void give_components(int species, int count);
-    int forced_meeting_ = 0; ///< a species that is about to find the ship (see `encounter_world::forced`)
-    std::vector<std::string>
-        second_names_; ///< what the second cluster's species call worlds they leave and take
+    int forced_meeting_ =
+        0; ///< a species that is about to find the ship (see `encounter_world::forced`)
     std::string probe_launched_text_, probe_no_reply_text_; ///< the probe key's lines
     std::string pod_home_text_; ///< what the pod key says when there is no home base to go to
-    std::string brood_colony_name_; ///< what a system the Broodmasters settle again is called
     std::vector<std::string> third_names_; ///< Hyperspeed's third cluster: husk, homeworld, two new colonies
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
-    std::uint8_t brood_symbol_ = 0;  ///< the byte of its header that marks it theirs
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
     screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_systems& ship,

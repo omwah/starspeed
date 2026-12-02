@@ -32,6 +32,7 @@
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/world/components.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "games/originals/events.h"
 #include "games/originals/standing.h"
 #include "import/manifest.h"
 #include "menu_helpers.h"
@@ -1938,10 +1939,10 @@ TEST(lightspeed_slice, the_cicisbeo_s_time_runs_while_their_standing_is_high) {
     auto& vars = world.get<games::variables>(*world.view<games::player_tag>().begin()).values;
     vars["time.cicis"] = 0;
     vars["species.3.standing"] = 10;
-    game.value()->first_cluster_events(7);
+    games::originals::first_cluster_events(*game.value(), 7);
     EXPECT_EQ(vars["time.cicis"], 0);
     vars["species.3.standing"] = 20;
-    game.value()->first_cluster_events(7);
+    games::originals::first_cluster_events(*game.value(), 7);
     EXPECT_EQ(vars["time.cicis"], 7);
 }
 
@@ -3339,7 +3340,7 @@ TEST(second_cluster_species, the_athdalde_homeworld_moves_and_a_taken_system_is_
     ASSERT_TRUE(taken != entt::null);
     game.value()->take_system(taken, 4);
     vars["score.total"] = 2001;
-    game.value()->second_cluster_events();
+    games::originals::second_cluster_events(*game.value());
     // The Athdalde's homeworld has moved on: the old one is a husk of no species, and another is theirs.
     const auto& old = world.get<games::star_system_info>(athdalde);
     EXPECT_EQ(old.species, 0);
@@ -3351,12 +3352,12 @@ TEST(second_cluster_species, the_athdalde_homeworld_moves_and_a_taken_system_is_
     EXPECT_EQ(world.get<games::star_system_info>(moved).trailer[5], 2);
     // Not again until another 2000 days have passed.
     vars["score.total"] = 3000;
-    game.value()->second_cluster_events();
+    games::originals::second_cluster_events(*game.value());
     EXPECT_EQ(home_of(9), moved);
     // Some time later the taken system is settled again.
     for (int step = 0; step < 40 && world.get<games::star_system_info>(taken).trailer[3] != 0; ++step) {
         vars["score.total"] += 700;
-        game.value()->second_cluster_events();
+        games::originals::second_cluster_events(*game.value());
     }
     const auto& again = world.get<games::star_system_info>(taken);
     EXPECT_EQ(again.trailer[3], 0);
@@ -3437,7 +3438,7 @@ TEST(lightspeed_slice, a_world_to_settle_that_the_cluster_does_not_have_is_forgo
     vars["c2.target"] = 100000;
     vars["c2.target_time"] = 0;
     vars["score.total"] = 100000;
-    game.value()->second_cluster_events();
+    games::originals::second_cluster_events(*game.value());
     EXPECT_LE(vars["c2.target"],
               static_cast<std::int64_t>(world.view<games::star_system_info>().size()));
 }

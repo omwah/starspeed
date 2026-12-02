@@ -131,12 +131,8 @@ void campaign_view_adapter::take_stock(hooks::variable_map& vars) {
     game_.species_service().take_stock(seen, vars);
 }
 
-void campaign_view_adapter::first_cluster_events(int time) {
-    game_.first_cluster_events(time);
-}
-
-void campaign_view_adapter::second_cluster_events() {
-    game_.second_cluster_events();
+void campaign_view_adapter::meet_by_force(int species) {
+    game_.forced_meeting_ = species;
 }
 
 const std::vector<std::string>& campaign_view_adapter::fourth_cluster_names() const {

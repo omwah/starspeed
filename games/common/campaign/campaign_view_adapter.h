@@ -61,9 +61,8 @@ public:
     void take_stock(hooks::variable_map& vars);
     /// The campaign itself, for a game's pages, which draw on more of it than the view shows.
     campaign& game() { return game_; }
-    /// The campaign's own events, for the services of the world's events.
-    void first_cluster_events(int time);
-    void second_cluster_events();
+    /// A species is about to find the ship (see `encounter_world::forced`).
+    void meet_by_force(int species);
     /// What the second game's events read of the player's program: the names they give worlds, the
     /// mark of each species' systems, and the word before the name of a world that was taken.
     const std::vector<std::string>& third_cluster_names() const;

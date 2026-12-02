@@ -55,10 +55,6 @@ public:
 } // namespace
 
 void load_module(hooks::mod_host& host) {
-    hooks::species_handlers named;
-    add_story_events(named);
-    for (const auto& name : named.story_event_names())
-        host.register_story_event(name, *named.find_story_event(name));
     host.provide<hooks::front_end>(std::make_unique<no_front_end>());
     host.provide<hooks::screen_catalog>(std::make_unique<no_screens>());
     host.provide<hooks::sound_setup>(std::make_unique<no_sound>());

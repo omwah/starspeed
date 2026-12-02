@@ -284,17 +284,6 @@ public:
 };
 } // namespace
 
-void add_story_events(hooks::species_handlers& handlers) {
-    handlers.add_story_event("first_cluster", [](hooks::campaign_view& view, int time) {
-        if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
-            campaign->first_cluster_events(time);
-    });
-    handlers.add_story_event("second_cluster", [](hooks::campaign_view& view, int) {
-        if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
-            campaign->second_cluster_events();
-    });
-}
-
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
                            std::shared_ptr<const hooks::species_handlers> handlers) {
@@ -321,7 +310,6 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     if (!handlers) {
         handlers = std::make_shared<hooks::species_handlers>();
     }
-    add_story_events(*handlers);
     auto rules = std::make_shared<ext::registry>();
     ext::event_bus events;
     ext::context context(*rules, events);

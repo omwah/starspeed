@@ -9,6 +9,7 @@
 #include "games/common/world/world_fields.h"
 #include "games/originals/combat/original_species.h"
 #include "games/originals/embedded_world_fields.h"
+#include "games/originals/events.h"
 #include "games/originals/standing.h"
 #include "games/originals/talk.h"
 
@@ -64,6 +65,10 @@ void register_first_game_rules(hooks::mod_host& host) {
         host.register_stock_rule(name, *named.find_stock_rule(name));
     host.register_fight_sheet(second_cluster_sheet);
     register_talk(host);
+    hooks::species_handlers stories;
+    add_story_events(stories);
+    for (const auto& name : stories.story_event_names())
+        host.register_story_event(name, *stories.find_story_event(name));
 }
 
 /// The common rules with the originals' makers, the first game's stock rules and sheet (unless
@@ -76,6 +81,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
         handlers->set_fight_sheet(second_cluster_sheet);
     }
     handlers->add_talk_extras(talk_extras());
+    add_story_events(*handlers);
     return common::default_rules(
         more, std::move(handlers),
         std::make_shared<const combat::species_makers>(combat::original_species_makers()));

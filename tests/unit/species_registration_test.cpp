@@ -110,6 +110,11 @@ TEST(species_registration, a_game_of_the_common_module_alone_starts_with_no_spec
     EXPECT_TRUE(game.host->handlers_->aftermath_names().empty());
     EXPECT_TRUE(game.host->handlers_->spared_base_names().empty());
     EXPECT_EQ(game.host->handlers_->find_fight_sheet(), nullptr);
+    EXPECT_TRUE(game.host->handlers_->story_event_names().empty());
+    EXPECT_TRUE(game.host->handlers_->talk().actions.empty());
+    EXPECT_TRUE(game.host->handlers_->talk().inserts.empty());
+    EXPECT_TRUE(game.host->handlers_->talk().inputs.empty());
+    EXPECT_FALSE(game.host->handlers_->talk().recolouring);
 }
 
 TEST(species_registration, the_common_module_alone_names_no_place_for_a_species) {
@@ -133,4 +138,10 @@ TEST(species_registration,
     EXPECT_EQ(game.host->handlers_->stock_rule_names(),
               (std::vector<std::string>{"brood", "cicisbeo", "fel"}));
     EXPECT_NE(game.host->handlers_->find_fight_sheet(), nullptr);
+    EXPECT_EQ(game.host->handlers_->story_event_names(),
+              (std::vector<std::string>{"first_cluster", "second_cluster"}));
+    EXPECT_TRUE(game.host->handlers_->talk().actions.contains("pick_scout_target"));
+    EXPECT_TRUE(game.host->handlers_->talk().inserts.contains("sought"));
+    EXPECT_TRUE(game.host->handlers_->talk().inputs.contains("system.home"));
+    EXPECT_TRUE(game.host->handlers_->talk().recolouring);
 }

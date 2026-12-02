@@ -17,9 +17,6 @@
 
 namespace starspeed::games::common {
 
-/// Registers the story events both games have: those of their first two clusters.
-void add_story_events(hooks::species_handlers& handlers);
-
 /// Provides the original's answer for every rule the campaign asks. The common module calls this.
 /// `makers` is where a fight's rules are looked up by name, and `handlers` the behaviour the game's
 /// data names; what is added to either later is found too.

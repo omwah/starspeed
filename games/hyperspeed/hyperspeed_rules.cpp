@@ -17,6 +17,7 @@
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_pages.h"
 #include "games/hyperspeed/hyperspeed_world.h"
+#include "games/originals/events.h"
 #include "games/originals/originals.h"
 
 namespace starspeed::games::hyperspeed {
@@ -177,7 +178,7 @@ public:
 hooks::species_handlers shipped_species_handlers() {
     hooks::species_handlers handlers;
     add_aftermath_sheets(handlers);
-    common::add_story_events(handlers); // (the first two clusters are as in the first game)
+    originals::add_story_events(handlers); // (the first two clusters are as in the first game)
     handlers.add_story_event("third_cluster", [](hooks::campaign_view& view, int) {
         if (auto* const campaign = dynamic_cast<common::campaign_view_adapter*>(&view))
             third_cluster_events(*campaign);
