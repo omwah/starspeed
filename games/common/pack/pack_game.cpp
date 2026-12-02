@@ -7,13 +7,12 @@
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/presentation.h"
 
-#include <memory>
-#include <utility>
-
 #include <algorithm>
 #include <filesystem>
 #include <iterator>
+#include <memory>
 #include <system_error>
+#include <utility>
 
 namespace starspeed::games::pack {
 

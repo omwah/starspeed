@@ -1,8 +1,8 @@
 #pragma once
 // Starting a game from a pack.
 
-#include "ext/registry.h"
 #include "ext/mod_discovery.h"
+#include "ext/registry.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_manifest.h"

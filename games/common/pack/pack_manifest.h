@@ -59,10 +59,10 @@ inline constexpr std::size_t most_bundled_mods = 16;
 bool stays_in_pack(std::string_view path);
 
 /// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `module`,
-/// `script` and `mods`, the table `display` (`width` and `height` from 160 to 7680, and `truecolour`),
-/// and the tables of the game's options, named as the tables of a `game.json` are.
-/// Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common module
-/// or one of `game_modules` (the built-in modules the program lets a game run on).
+/// `script` and `mods`, the table `display` (`width` and `height` from 160 to 7680, and
+/// `truecolour`), and the tables of the game's options, named as the tables of a `game.json` are.
+/// Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common
+/// module or one of `game_modules` (the built-in modules the program lets a game run on).
 core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                std::span<const std::string_view> game_modules = {});
 
