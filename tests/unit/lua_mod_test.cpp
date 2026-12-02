@@ -1303,7 +1303,10 @@ public:
     explicit plain_talk(asked_rules& a) : a_(a) {}
     hooks::talk_result run(hooks::campaign_view&, const hooks::talk_call& call) override {
         a_.log.push_back("action " + call.name + " " + call.arg);
-        return {call.name == "known", call.name == "known" ? "trade" : ""};
+        hooks::talk_result done{call.name == "known", call.name == "known" ? "trade" : ""};
+        if (call.name == "known")
+            done.follow_args.numbers["table"] = 7;
+        return done;
     }
     void opened(hooks::campaign_view&, hooks::species_number) override {}
     std::function<std::string(int)> insert(hooks::campaign_view&, hooks::species_number) override {
@@ -1556,6 +1559,23 @@ TEST_F(lua_rules, give_no_word_to_a_talk_that_has_none_to_insert) {
     EXPECT_EQ(talk.insert(view_, hooks::species_number{2})(4), "mine");
     asked_.wordless = true;
     EXPECT_FALSE(talk.insert(view_, hooks::species_number{2}));
+}
+
+// A pass-through override of talk.action keeps the arguments of the follow-up the layer beneath
+// answered; one that changes the follow-up drops them.
+TEST_F(lua_rules, keep_the_follow_up_arguments_of_the_layer_beneath) {
+    ASSERT_TRUE(load_one(R"(
+        starspeed.override("talk.action", function(base, a)
+            local r = base(a)
+            if a.arg == "swap" then r.follow_up = "ending" end
+            return r
+        end))"));
+    const auto kept = act("known", "x");
+    EXPECT_EQ(kept.follow_up, "trade");
+    EXPECT_EQ(kept.follow_args.number("table", -1), 7);
+    const auto changed = act("known", "swap");
+    EXPECT_EQ(changed.follow_up, "ending");
+    EXPECT_EQ(changed.follow_args.number("table", -1), -1);
 }
 
 TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {

@@ -482,6 +482,9 @@ public:
     talk_action_override(std::unique_ptr<talk_actions> next, layer_ref l)
         : talk_actions_forward(std::move(next)), layer_(std::move(l)) {}
     hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        // What the layer beneath answered, when it was asked: the Lua answer has no room for the
+        // arguments of the follow-up screen, so they come from here.
+        std::optional<hooks::talk_result> lower;
         const auto answer = layer_->ask<points::talk_action_result, points::talk_action_args>(
             {call.species, call.name, call.arg},
             [&](const auto& a) {
@@ -489,8 +492,8 @@ public:
                 given.species = a.species;
                 given.name = a.name;
                 given.arg = a.arg;
-                const auto done = base().run(view, given);
-                return points::talk_action_result{done.handled, done.follow_up};
+                lower = base().run(view, given);
+                return points::talk_action_result{lower->handled, lower->follow_up};
             },
             [](const auto& r) {
                 return is_follow_up(r.follow_up) ? ""
@@ -501,6 +504,10 @@ public:
             [&](const auto& a) {
                 return a.species == call.species ? "" : "species is not the one spoken to";
             });
+        // An answer that agrees with the layer beneath keeps all of its fields; one that changes
+        // the screen to follow starts with no arguments.
+        if (lower && lower->handled == answer.handled && lower->follow_up == answer.follow_up)
+            return *lower;
         return {answer.handled, answer.follow_up};
     }
 
