@@ -42,6 +42,16 @@ public:
     const stock_rule* find_stock_rule(const std::string& name) const { return find(stocks_, name); }
     std::vector<std::string> stock_rule_names() const { return names(stocks_); }
 
+    /// What a won fight does to the species' standings, for a game that has a sheet of changes for
+    /// them; `level` is the fight's. True when the remains of the species fought last are to be
+    /// cleared.
+    using fight_sheet = std::function<bool(campaign_view& view, species_number species, int level)>;
+
+    /// Sets the game's sheet (a second one replaces the first).
+    void set_fight_sheet(fight_sheet sheet) { sheet_ = std::move(sheet); }
+    /// The game's sheet, or null when it has none.
+    const fight_sheet* find_fight_sheet() const { return sheet_ ? &sheet_ : nullptr; }
+
     /// Adds a handler; one of the same name replaces what was there.
     void add_aftermath(std::string name, aftermath handler) {
         aftermaths_[std::move(name)] = std::move(handler);
@@ -77,6 +87,7 @@ private:
     std::map<std::string, spared_base> spared_;
     std::map<std::string, story_event> stories_;
     std::map<std::string, stock_rule> stocks_;
+    fight_sheet sheet_;
 };
 
 } // namespace starspeed::games::hooks

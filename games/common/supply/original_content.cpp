@@ -8,6 +8,7 @@
 #include "formats/original/packed.h"
 #include "games/common/campaign/ending_text.h"
 #include "games/common/screens/credits_screen.h"
+#include "games/common/supply/embedded_ship_stats.h"
 #include "games/common/supply/original_ending_layout.h"
 #include "games/common/supply/original_engine_room.h"
 #include "games/common/supply/original_trade_layout.h"
@@ -372,11 +373,16 @@ ship_tables read_ship_tables(const blocks& from, const content::game_content& pr
         const auto* bytes = from.first(id);
         return bytes ? std::optional(*bytes) : std::nullopt;
     };
-    t.species.brood = kept("combat.brood_stats");
-    t.species.drones = kept("combat.drone_species_stats");
-    t.species.delivery = kept("combat.trajan_stats");
-    t.species.lights = kept("combat.vitagen_lights");
-    t.species.counts = kept("combat.moonchi_counts");
+    // (Each is under the name of the maker that builds the species from it.)
+    for (const auto& [maker, id] :
+         {std::pair{"brood", "combat.brood_stats"},
+          std::pair{"automata", "combat.drone_species_stats"},
+          std::pair{"trajan", "combat.trajan_stats"}, std::pair{"vitagen", "combat.vitagen_lights"},
+          std::pair{"moonchi", "combat.moonchi_counts"}})
+        if (auto bytes = kept(id))
+            t.species.data[maker] = std::move(*bytes);
+    t.species.fights = t.species.data.contains("brood");
+    t.ship_stats = std::string(embedded_ship_stats("ship_stats"));
     if (const auto *fitting = from.first("ship.new_fitting"),
         *picks = from.first("ship.damage_picks");
         fitting && picks)

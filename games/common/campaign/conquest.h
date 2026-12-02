@@ -7,7 +7,7 @@
 namespace starspeed::games::common {
 
 /// Whether winning a fight of this kind (0 and 1 are the fights against a base, the others a
-/// fleet in space) with this species takes the system: the Balathide's is no base.
+/// fleet in space) with this species takes the system: a species that takes no system has no base.
 constexpr bool fight_takes_system(int level, bool takes_no_system) {
     return level < 2 && !takes_no_system;
 }

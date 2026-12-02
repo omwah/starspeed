@@ -391,7 +391,7 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         if (!key.maker.empty()) {
             // (A name of the mod's own is one a species' data may name from now on.)
             if (!registering_->species_maker_catalog()->has(key.maker) &&
-                !combat::species_makers::is_built_from_files(key.maker))
+                !registering_->species_maker_catalog()->built_from_files(key.maker))
                 registering_->register_species_maker(
                     key.maker, [](const combat::stats_book&) { return nullptr; });
         }

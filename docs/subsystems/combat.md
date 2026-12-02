@@ -2,7 +2,7 @@
 
 How ships fight: what is in space, what a shot does, how the enemy species decide what to do, what the cockpit
 shows. The rules below are the original's, for every species of both games. The first two species are described in
-full; the others in a line each, with the details in each species' class header (`games/common/combat`).
+full; the others in a line each, with the details in each species' class header (`games/originals/combat`).
 
 ## What is in space
 
@@ -433,7 +433,7 @@ sound by its effect number, the original's own numbering, which the two games sh
 
 Species 4 to 18 follow the same shape as the second species (an `enemy_species` with a set-up per level and a
 decision per object; parts that are turrets use the shared turret rule). The original
-keeps their numbers in its code (here the ships' are in `games/common/combat/ship_stats.json`, which a mod can
+keeps their numbers in its code (here the ships' are in `games/originals/combat/ship_stats.json`, which a mod can
 change), except the Automata's, which come from a table in the game's data (`combat.drone_species_stats` in the
 manifest). What each does, in one line (the class header has the details):
 

@@ -5,6 +5,7 @@
 #   3. What the games share, the engine and the launcher name no game (comments may).
 #   4. The word for the games' peoples is "species": the earlier word appears only where old saved games are
 #      converted and old mods refused, and in the notes on the original's file formats.
+#   5. The shared code (games/common, engine, app) names no species of the original games (tools/lint_species.sh).
 cd "$(dirname "$0")/.." || exit 2
 status=0
 
@@ -58,6 +59,12 @@ page=$(awk '/^## /{skip = ($0 == "## Old names")} !skip' docs/modding/README.md 
 if [ -n "$hits$page" ]; then
     echo "lint: the earlier word for species:"
     printf '%s\n' "$hits" "$page" | sed '/^$/d'
+    status=1
+fi
+
+# (The shared code names no species of the original games: what they do is in games/originals and the games' modules.)
+if ! hits=$(tools/lint_species.sh .); then
+    echo "$hits"
     status=1
 fi
 exit $status

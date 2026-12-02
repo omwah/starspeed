@@ -137,8 +137,8 @@ const std::vector<std::string>& campaign_view_adapter::third_cluster_names() con
     return game_.third_names_;
 }
 
-const std::vector<std::string>& campaign_view_adapter::trajan_names() const {
-    return game_.trajan_names_;
+const std::vector<std::string>& campaign_view_adapter::delivery_names() const {
+    return game_.delivery_names_;
 }
 
 const std::vector<std::uint8_t>& campaign_view_adapter::species_symbols() const {

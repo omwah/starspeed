@@ -31,7 +31,7 @@ add_library(starspeed_game_sound_data STATIC common/audio/sound_data.cpp ${CMAKE
 add_library(starspeed::game_sound_data ALIAS starspeed_game_sound_data)
 target_include_directories(starspeed_game_sound_data PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_sound_data PUBLIC starspeed::core starspeed::audio nlohmann_json::nlohmann_json)
-add_library(starspeed_game_dialog STATIC common/dialog/dialog.cpp common/dialog/colony.cpp)
+add_library(starspeed_game_dialog STATIC common/dialog/dialog.cpp)
 add_library(starspeed::game_dialog ALIAS starspeed_game_dialog)
 target_include_directories(starspeed_game_dialog PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_dialog PUBLIC starspeed::content starspeed::core nlohmann_json::nlohmann_json)
@@ -80,7 +80,9 @@ foreach(game IN ITEMS lightspeed hyperspeed)
 endforeach()
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/common/campaign/game_data_files.h"
   starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
-add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp "games/common/supply/embedded_ship_stats.h"
+  starspeed::games::supply::embedded_ship_stats ship_stats=${CMAKE_CURRENT_SOURCE_DIR}/originals/combat/ship_stats.json)
+add_library(starspeed_game_campaign STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp
     common/campaign/original_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp common/supply/original_ending_layout.cpp
@@ -173,11 +175,8 @@ add_library(starspeed::game_flight ALIAS starspeed_game_flight)
 target_include_directories(starspeed_game_flight PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_flight PUBLIC starspeed::core)
 
-starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/shipped_ship_stats.cpp "games/common/combat/ship_stats.h"
-  starspeed::games::combat::shipped_ship_stats ship_stats=${CMAKE_CURRENT_SOURCE_DIR}/common/combat/ship_stats.json)
-add_library(starspeed_game_combat STATIC ${CMAKE_CURRENT_BINARY_DIR}/shipped_ship_stats.cpp common/combat/ship_stats.cpp common/combat/combat.cpp common/combat/world.cpp common/combat/brood.cpp common/combat/turret.cpp
-                                          common/combat/second_species.cpp
-                                          common/combat/didin.cpp common/combat/fel.cpp common/combat/lutin.cpp common/combat/stentor.cpp common/combat/acari.cpp common/combat/athdal.cpp common/combat/balath.cpp common/combat/monad.cpp common/combat/dignee.cpp common/combat/halicot.cpp common/combat/dacian.cpp common/combat/ship_systems.cpp common/combat/venge.cpp common/combat/jot.cpp common/combat/vort.cpp common/combat/automata.cpp common/combat/human.cpp common/combat/rill.cpp common/combat/moonchi.cpp common/combat/vitagen.cpp common/combat/collector.cpp common/combat/zor.cpp common/combat/trajan.cpp common/combat/thoth.cpp common/combat/blephar.cpp common/combat/vorc.cpp common/combat/archzeveult.cpp common/combat/zeveult.cpp common/combat/species_makers.cpp common/combat/approach.cpp)
+add_library(starspeed_game_combat STATIC common/combat/ship_stats.cpp common/combat/combat.cpp common/combat/world.cpp common/combat/turret.cpp
+                                          common/combat/ship_systems.cpp common/combat/approach.cpp)
 add_library(starspeed::game_combat ALIAS starspeed_game_combat)
 target_include_directories(starspeed_game_combat PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_combat PUBLIC starspeed::core starspeed::game_flight starspeed::game_space3d)
@@ -189,11 +188,20 @@ add_library(starspeed::game_opening ALIAS starspeed_game_opening)
 target_include_directories(starspeed_game_opening PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_opening PUBLIC starspeed::core starspeed::game_flight starspeed::game_combat starspeed::game_present starspeed::formats)
 
+# What the two original games share: their enemy species and the book of their ships' numbers.
+starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_original_world_fields.cpp "games/originals/embedded_world_fields.h"
+  starspeed::games::originals::embedded_world_fields fields=${CMAKE_CURRENT_SOURCE_DIR}/originals/world_fields.json)
+add_library(starspeed_game_originals STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded_original_world_fields.cpp originals/originals.cpp originals/standing.cpp originals/combat/original_species.cpp
+  originals/combat/acari.cpp originals/combat/archzeveult.cpp originals/combat/athdal.cpp originals/combat/automata.cpp originals/combat/balath.cpp originals/combat/blephar.cpp originals/combat/brood.cpp originals/combat/collector.cpp originals/combat/dacian.cpp originals/combat/didin.cpp originals/combat/dignee.cpp originals/combat/fel.cpp originals/combat/halicot.cpp originals/combat/human.cpp originals/combat/jot.cpp originals/combat/lutin.cpp originals/combat/monad.cpp originals/combat/moonchi.cpp originals/combat/rill.cpp originals/combat/second_species.cpp originals/combat/stentor.cpp originals/combat/thoth.cpp originals/combat/trajan.cpp originals/combat/venge.cpp originals/combat/vitagen.cpp originals/combat/vorc.cpp originals/combat/vort.cpp originals/combat/zeveult.cpp originals/combat/zor.cpp)
+add_library(starspeed::game_originals ALIAS starspeed_game_originals)
+target_include_directories(starspeed_game_originals PUBLIC ${PROJECT_SOURCE_DIR})
+target_link_libraries(starspeed_game_originals PUBLIC starspeed::game_combat starspeed::game_campaign starspeed::game_hooks starspeed::game_world)
+
 # Hyperspeed (1991): only its opening so far.
-add_library(starspeed_game_hyperspeed STATIC hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
+add_library(starspeed_game_hyperspeed STATIC hyperspeed/colony.cpp hyperspeed/hyperspeed_pages.cpp hyperspeed/hyperspeed_rating.cpp hyperspeed/hyperspeed_ending.cpp hyperspeed/hyperspeed_events.cpp hyperspeed/hyperspeed_rules.cpp hyperspeed/hyperspeed_world.cpp hyperspeed/hyperspeed_aftermath.cpp hyperspeed/front_screens.cpp hyperspeed/briefing_screen.cpp hyperspeed/hyperspeed_sound.cpp)
 add_library(starspeed::game_hyperspeed ALIAS starspeed_game_hyperspeed)
 target_include_directories(starspeed_game_hyperspeed PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_sound_data)
+target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_space3d starspeed::game_campaign starspeed::game_originals starspeed::game_sound_data)
 target_link_libraries(starspeed_game_hyperspeed PUBLIC starspeed::game_screens starspeed::import starspeed::formats starspeed::vfs starspeed::audio)
 
 # The built-in modules: the common one and each game's.
@@ -203,4 +211,4 @@ add_library(starspeed_game_modules STATIC builtin_modules.cpp common/module/comm
   lightspeed/lightspeed_module.cpp lightspeed/lightspeed_front_end.cpp hyperspeed/hyperspeed_module.cpp hyperspeed/hyperspeed_front_end.cpp)
 add_library(starspeed::game_modules ALIAS starspeed_game_modules)
 target_include_directories(starspeed_game_modules PUBLIC ${PROJECT_SOURCE_DIR})
-target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_lightspeed starspeed::game_hyperspeed)
+target_link_libraries(starspeed_game_modules PUBLIC starspeed::game_sequence starspeed::game_hooks starspeed::game_host starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed)

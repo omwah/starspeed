@@ -49,7 +49,8 @@ control layers; the launcher asks the host's services for them. The headers a mo
 | Directory | Contents |
 |---|---|
 | `games/common/campaign` | the game both titles share; the Settings, Pause and practice menus |
-| `games/common/combat` | the fight: the object table, the player's ship and weapons, one file per enemy species |
+| `games/common/combat` | the fight: the object table, the player's ship and weapons, the species interface and its catalogue |
+| `games/originals` | what the two original games share: one file per enemy species, the ships' numbers, and the registration of both |
 | `games/common/host`, `hooks`, `module` | the host of a run; what modules are given to see; the common module |
 | `games/common/controls` | flight control layers: from input to what the pilot asks for |
 | `games/common/flight`, `space3d` | the flight arithmetic, the cockpit's instruments, the 3D arithmetic and renderer |
@@ -77,7 +78,7 @@ data mod can replace the sound description, the conversation graphs and the ship
 | `games/<game>/mt32.json` | the same for the MT-32 driver |
 | `games/<game>/cues.json` | the names the program asks for sounds by, and the effect each plays (`audio::cue_map`) |
 | `games/<game>/dialog/*.json` | the conversation graphs: which node of a dialogue file is shown when; no text |
-| `games/common/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |
+| `games/originals/combat/ship_stats.json` | the enemy ships' numbers, which the original has in its code |
 | `games/common/world/world_fields.json` | names for the world's variables |
 
 ## Time
@@ -94,6 +95,15 @@ Behaviour is changed by substitution, not by editing the core. Three things can 
 - rules, species' ships and what happens at events, by a mod of the kind `lua`, whose script
   (`games/common/script`) lays its functions over the program's;
 - the flight control layer ([flight](subsystems/flight.md#control-layers)).
+
+The shared code knows no species of the two original games. A game's module registers its species with the host as it
+loads: the makers of their rules (`register_species_maker`, and `register_species_from_files` for those built from
+numbers in the player's own files), the book of their ships' numbers (`register_ship_stats`), the stock rules and the
+sheet of what a won fight does to the standings (`register_stock_rule`, `register_fight_sheet`), and the names it gives
+places among the world's variables (`common::register_world_fields`). The two originals' modules do this through
+`games/originals`; a game made of only the common module starts with none of it, and `tools/lint_species.sh` fails
+when a species of the originals is named in `games/common`, `engine` or `app` (the few files it allows are listed,
+with a reason each, in `tools/lint/original_species_allowed.txt`).
 
 How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the
 renderer the screens draw with and the painters of their 3D models. The program's own is the originals' 320x200 picture

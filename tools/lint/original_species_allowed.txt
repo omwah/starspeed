@@ -1,0 +1,16 @@
+# Files of the shared code that may name a species of the original games, one path a line, the reason after the `#`.
+# A file leaves this list when what it does for the originals' species has moved into games/originals; none joins it.
+#
+# What stays for good:
+games/common/supply/original_content.cpp   # the content source of the originals' files: it reads their tables by name
+games/common/supply/words_json.cpp         # the words file's keys, which the schemas in docs/modding/schemas document
+games/common/supply/world_names.h          # (the same keys, as fields)
+games/common/screens/screens.cpp           # "HUMAN" is the word for the player's own species, not the later game's species
+#
+# What has not moved yet, with what it needs first:
+games/common/campaign/campaign_events.cpp  # the first two clusters' events, as member functions of the campaign
+games/common/campaign/campaign_talk.cpp    # the originals' conversation inserts and actions, as member functions of the campaign
+games/common/campaign/campaign.h           # the state those two keep (the names the originals' words give)
+games/common/campaign/campaign.cpp         # (the same, as it is read)
+games/common/campaign/original_save.cpp    # the original's saved game layout, by the variables it keeps
+games/common/dialog/dialog.h               # the first game's translator colours and the third cluster's scout target

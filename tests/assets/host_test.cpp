@@ -19,6 +19,7 @@
 #include "games/common/session.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
+#include "games/originals/combat/original_species.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
@@ -69,7 +70,8 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ((*host)->services().chain<games::hooks::trade_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::combat_rules>(), std::vector<std::string>{"starspeed.common"});
     EXPECT_EQ((*host)->services().chain<games::hooks::fight_rules>(), std::vector<std::string>{"starspeed.common"});
-    EXPECT_EQ((*host)->species_maker_catalog().names(), games::combat::species_makers::shipped().names());
+    EXPECT_EQ((*host)->species_maker_catalog().names(),
+              games::combat::original_species_makers().names());
     EXPECT_EQ((*host)->services().chain<games::hooks::mining_rules>(),
               std::vector<std::string>{"starspeed.common"});
     // (The second game's species are driven by events and its talks open with more: its module

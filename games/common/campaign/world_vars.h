@@ -4,7 +4,7 @@
 // has a meaning where it is used.
 namespace starspeed::games::common::world_var {
 
-/// The species the Athdalde's conversation names (a species number less two).
+/// The species a conversation names (a species number less two).
 inline constexpr const char* named_species = "named_species";
 /// Non-zero when the status page lists the ship as carrying the item of its seventeenth word.
 inline constexpr const char* carries_item = "carries_item";

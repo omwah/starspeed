@@ -1,0 +1,35 @@
+# The original games' species, which only the originals' own modules (games/originals, games/lightspeed,
+# games/hyperspeed) may name; tools/lint_species.sh checks that the shared code (games/common, engine, app) does not.
+# One name a line, matched without regard to case. A plain name matches at the start of a word (so `brood` also finds
+# `Broodmasters` and `brood_stage`); a name after `=` matches only as a whole word (so `=fel` finds `fel` and `fel_stage`
+# but not `fell`).
+acari
+archzeveult
+athdal
+automata
+balath
+blephar
+brood
+cicis
+dacian
+didin
+dignee
+halicot
+lutin
+moonchi
+stentor
+thoth
+trajan
+venge
+vitagen
+vorc
+vorticella
+zeveult
+=collector
+=fel
+=human
+=jot
+=monad
+=rill
+=vort
+=zor

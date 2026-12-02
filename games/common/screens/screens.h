@@ -5,7 +5,6 @@
 #include "formats/original/dialog_bin.h"
 #include "formats/original/model.h"
 #include "games/common/audio/cue_names.h"
-#include "games/common/combat/brood.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"

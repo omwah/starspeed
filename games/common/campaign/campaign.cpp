@@ -1,9 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/campaign/screen_parts.h"
-#include "games/common/combat/moonchi.h"
-#include "games/common/combat/trajan.h"
-#include "games/common/combat/vitagen.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/old_names.h"
 #include "games/common/preferences.h"
@@ -94,7 +91,13 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         g->conversations_[species] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
-    // The ships' stats: a mod's `ship_stats.json` changes what it names.
+    // The ships' stats: the game's book, then a mod's `ship_stats.json` changes what it names.
+    if (const auto& book = g->content_->ships().ship_stats; !book.empty()) {
+        auto read = combat::stats_book::from_text(book);
+        if (!read)
+            return std::unexpected(read.error());
+        g->ship_stats_ = std::move(*read);
+    }
     if (files.exists("ship_stats.json")) {
         auto bytes = files.read("ship_stats.json");
         if (!bytes)
@@ -206,30 +209,9 @@ void campaign::load_ship_assets() {
             boxes->bytes, boxes->base, static_cast<std::uint16_t>(boxes->base + hit_box_table_));
     if (tables.weapons)
         weapon_stats_ = tables.weapons;
-    const auto& fought = tables.species;
-    if (fought.brood)
-        brood_ = std::make_shared<const combat::brood>(*fought.brood);
-    // The species built from the player's data files, by name.
-    game_species_ = {};
-    const auto from_game = [this](const char* name,
-                                  std::shared_ptr<const combat::enemy_species> rules) {
-        game_species_.add(name,
-                          [rules = std::move(rules)](const combat::stats_book&) { return rules; });
-    };
-    if (brood_)
-        from_game("brood", brood_);
-    if (fought.drones)
-        drone_species_ = std::make_shared<const combat::automata>(*fought.drones);
-    if (drone_species_)
-        from_game("automata", drone_species_);
-    if (fought.delivery)
-        from_game("trajan", std::make_shared<const combat::trajan>(*fought.delivery));
-    if (fought.lights)
-        from_game("vitagen", std::make_shared<const combat::vitagen>(
-                                 *fought.lights, combat::vitagen::standard_stats(ship_stats_)));
-    if (fought.counts)
-        from_game("moonchi", std::make_shared<const combat::moonchi>(
-                                 *fought.counts, combat::moonchi::standard_stats(ship_stats_)));
+    // The numbers species are built from (their makers build them when a fight is made).
+    species_files_ = tables.species.data;
+    fights_ = tables.species.fights;
     backdrop_animation_ = content_->opening().backdrop_animation;
     intro_pictures_ = content_->opening().pictures;
     const auto& names = content_->names();
@@ -237,7 +219,7 @@ void campaign::load_ship_assets() {
     second_names_ = names.second_cluster;
     third_names_ = names.third_cluster;
     fourth_names_ = names.fourth_cluster;
-    trajan_names_ = names.delivery;
+    delivery_names_ = names.delivery;
     const auto& fight = content_->fight();
     pod_home_text_ = fight.pod_needs_home;
     detail_text_ = fight.detail_level;

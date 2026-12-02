@@ -4,6 +4,7 @@
 #include "games/common/old_names.h"
 #include "games/common/world/components.h"
 #include "games/common/world/world_save.h"
+#include "games/originals/combat/original_species.h"
 #include "save/save.h"
 #include "temp_root.h"
 
@@ -62,7 +63,7 @@ TEST(old_names, a_graph_using_an_old_name_is_refused) {
 }
 
 TEST(old_names, a_stats_change_naming_an_old_species_says_its_new_name) {
-    const auto changed = games::combat::stats_book::shipped().with(R"({"second_race": {}})");
+    const auto changed = games::combat::original_stats_book().with(R"({"second_race": {}})");
     ASSERT_FALSE(changed);
     EXPECT_NE(changed.error().message.find("second_species"), std::string::npos) << changed.error().message;
 }

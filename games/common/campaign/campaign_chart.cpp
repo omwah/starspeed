@@ -159,8 +159,8 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
     world_.emplace_or_replace<trade::ship_cargo>(
         player, trade::ship_cargo{starting_goods_, trade::full_fuel});
-    // The relations a new game starts with: the Fel stand at 12 (their second band) with no
-    // contacts.
+    // The relations a new game starts with: the third species stand at 12 (their second band) with
+    // no contacts.
     auto& vars = world_.get<variables>(player).values;
     {
         auto seen = view();

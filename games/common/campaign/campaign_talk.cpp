@@ -3,7 +3,6 @@
 #include "games/common/campaign/ship_mirror.h"
 #include "games/common/campaign/species_vars_of.h"
 #include "games/common/campaign/world_vars.h"
-#include "games/common/dialog/colony.h"
 #include "games/common/world/species_ids.h"
 
 namespace starspeed::games::common {
@@ -593,10 +592,6 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
                 world_.get<star_system_info>(at).trailer[4] =
                     static_cast<std::uint8_t>(std::atoi(action.c_str() + 12));
         }
-        return {true, {}};
-    }
-    if (action.starts_with("colony:")) {
-        dialog::colony_action(std::string_view(action).substr(7), vars, species_vars_of(data()));
         return {true, {}};
     }
     if (action == "signal_colony_ship")

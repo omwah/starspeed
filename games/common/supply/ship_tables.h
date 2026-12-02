@@ -11,8 +11,10 @@
 #include "games/common/space3d/trig.h"
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace starspeed::games::supply {
@@ -29,9 +31,13 @@ struct hit_box_block {
     std::uint16_t base = 0;
 };
 
-/// The numbers some species fight by, each as its rules read it.
+/// The numbers some species fight by, each as its rules read it, by the name of the maker that
+/// builds the species from them (`combat::species_makers::add_from_files`).
 struct species_fight_tables {
-    std::optional<core::byte_vector> brood, drones, delivery, lights, counts;
+    std::map<std::string, core::byte_vector> data;
+    /// Whether the numbers the first species fights by are there, so that a fight can be made at
+    /// all.
+    bool fights = false;
 };
 
 /// The ships the ship viewer shows, by species, and the eye's slant.
@@ -48,6 +54,8 @@ struct ship_tables {
     std::optional<hit_box_block> hit_boxes;
     std::shared_ptr<const combat::weapon_stats> weapons;
     species_fight_tables species;
+    std::string ship_stats;                       ///< the book of the species' ships (JSON of
+                                                  ///< `combat::stats_book::from_text`'s form)
     std::optional<combat::ship_systems> new_ship; ///< a new ship's fittings
     viewer_list viewer;
 };

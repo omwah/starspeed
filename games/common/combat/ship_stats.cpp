@@ -6,7 +6,6 @@
 #include <charconv>
 #include <nlohmann/json.hpp>
 #include <optional>
-#include <stdexcept>
 
 namespace starspeed::games::combat {
 
@@ -84,20 +83,20 @@ core::result<stats_book> stats_book::with(std::string_view text) const {
     return out;
 }
 
-const stats_book& stats_book::shipped() {
-    static const stats_book book = [] {
-        // The shipped file names every species and role: they are made empty first, then filled as a change is.
-        stats_book empty;
-        const auto doc = json::parse(shipped_ship_stats("ship_stats"));
-        for (const auto& [species, roles] : doc.items())
-            for (const auto& [role, fields] : roles.items())
-                empty.species_list_[species][role];
-        auto filled = empty.with(shipped_ship_stats("ship_stats"));
-        if (!filled)
-            throw std::logic_error(filled.error().message);
-        return std::move(*filled);
-    }();
-    return book;
+core::result<stats_book> stats_book::from_text(std::string_view text) {
+    // The file names every species and role: they are made empty first, then filled as a change is.
+    const auto doc = json::parse(text, nullptr, false);
+    if (!doc.is_object())
+        return core::fail(core::errc::bad_format, "ship_stats.json: not a JSON object");
+    stats_book empty;
+    for (const auto& [species, roles] : doc.items()) {
+        if (!roles.is_object())
+            return core::fail(core::errc::bad_format,
+                              "ship_stats.json: no species '" + species + "' with roles");
+        for (const auto& [role, fields] : roles.items())
+            empty.species_list_[species][role];
+    }
+    return empty.with(text);
 }
 
 bool stats_book::can_serve(std::string_view from, std::string_view to) const {

@@ -12,10 +12,12 @@
 #include "games/common/hooks/traits.h"
 #include "games/common/hooks/world_events.h"
 #include "games/common/world/components.h"
+#include "games/hyperspeed/colony.h"
 #include "games/hyperspeed/hyperspeed_aftermath.h"
 #include "games/hyperspeed/hyperspeed_events.h"
 #include "games/hyperspeed/hyperspeed_pages.h"
 #include "games/hyperspeed/hyperspeed_world.h"
+#include "games/originals/originals.h"
 
 namespace starspeed::games::hyperspeed {
 
@@ -50,6 +52,15 @@ private:
 class sought_species_talk final : public hooks::talk_actions_forward {
 public:
     using talk_actions_forward::talk_actions_forward;
+
+    /// The installations the Humans ask for (`colony:...`) are run here; any other action is the
+    /// rules underneath's.
+    hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        if (call.name != "colony" || !call.vars)
+            return talk_actions_forward::run(view, call);
+        colony_action(call.arg, *call.vars, common::species_vars_of(view));
+        return {true, {}};
+    }
 
     void opened(hooks::campaign_view& view, hooks::species_number species) override {
         talk_actions_forward::opened(view, species);
@@ -215,8 +226,8 @@ void decorate_rules(ext::context& context,
 
 std::shared_ptr<ext::registry> default_rules() {
     const auto handlers = std::make_shared<hooks::species_handlers>(shipped_species_handlers());
-    return common::default_rules([&](ext::context& context) { decorate_rules(context, handlers); },
-                                 handlers);
+    return originals::default_rules(
+        [&](ext::context& context) { decorate_rules(context, handlers); }, handlers);
 }
 
 } // namespace starspeed::games::hyperspeed

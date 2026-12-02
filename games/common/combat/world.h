@@ -186,10 +186,10 @@ public:
         forbidden,        ///< the species will not allow combat (the species that never fights)
         jettison_refused, ///< the player tried to jettison components but nothing is demanded
         // 5..7 are the pieces of the demand lines (see `combat_screen::assets::messages`).
-        scavenge_surrender = 8, ///< the leader is destroyed: the aliens surrender
-        scavenge_gone = 9,      ///< the enemy ran and none is left
+        scavenge_surrender = 8,  ///< the leader is destroyed: the aliens surrender
+        scavenge_gone = 9,       ///< the enemy ran and none is left
         scavenge_destroyed = 10, ///< the last enemy ship is destroyed
-        forbidden_second = 11    ///< the second species that will not allow combat (Hyperspeed's Human)
+        forbidden_second = 11    ///< the species that will not allow combat, in the later game
     };
     /// What the approach depends on that the fight itself does not decide.
     struct approach_facts {
@@ -407,5 +407,8 @@ private:
     environment env_;
     void part_follows(int index, int parent);
 };
+
+/// The player's own two records, as the flight set-up creates them.
+void spawn_player(world& w);
 
 } // namespace starspeed::games::combat

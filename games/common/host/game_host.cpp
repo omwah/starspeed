@@ -35,6 +35,20 @@ public:
     void register_species_maker(std::string name, combat::species_makers::maker make) override {
         species_makers_->add(std::move(name), std::move(make));
     }
+    void register_species_from_files(std::string name,
+                                     combat::species_makers::file_maker make) override {
+        species_makers_->add_from_files(std::move(name), std::move(make));
+    }
+    core::result<void> register_ship_stats(std::string_view json_text) override {
+        auto book = combat::stats_book::from_text(json_text);
+        if (!book) {
+            if (data_read_)
+                data_read_ = std::unexpected(book.error());
+            return std::unexpected(book.error());
+        }
+        species_makers_->set_stats(std::move(*book));
+        return {};
+    }
     std::shared_ptr<const combat::species_makers> species_maker_catalog() const override { return species_makers_; }
     void register_aftermath(std::string name, hooks::species_handlers::aftermath handler) override {
         handlers_->add_aftermath(std::move(name), std::move(handler));
@@ -49,6 +63,9 @@ public:
     }
     void register_stock_rule(std::string name, hooks::species_handlers::stock_rule rule) override {
         handlers_->add_stock_rule(std::move(name), std::move(rule));
+    }
+    void register_fight_sheet(hooks::species_handlers::fight_sheet sheet) override {
+        handlers_->set_fight_sheet(std::move(sheet));
     }
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return handlers_;
@@ -158,8 +175,8 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                 if (auto added = add_data_of(mod); !added)
                     return added;
     // The data's names must all be known by now.
-    if (auto checked = common::check_game_data(data_, *species_makers_,
-                                               combat::stats_book::shipped(), *handlers_);
+    if (auto checked =
+            common::check_game_data(data_, *species_makers_, species_makers_->stats(), *handlers_);
         !checked)
         return checked;
 #ifdef STARSPEED_HAVE_LUA

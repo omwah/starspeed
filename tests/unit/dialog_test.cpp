@@ -1,5 +1,5 @@
-#include "games/common/dialog/colony.h"
 #include "games/common/dialog/dialog.h"
+#include "games/hyperspeed/colony.h"
 
 #include <gtest/gtest.h>
 #include <map>
@@ -379,6 +379,8 @@ TEST(dialog_conversation, builds_a_list_from_the_lines_that_hold) {
 
 // The Humans' variables are found by their name; here they are numbered as the game numbers them.
 const starspeed::games::common::species_vars humans([](std::string_view) { return 20; });
+
+using starspeed::games::hyperspeed::colony_action;
 
 TEST(colony, takes_what_an_installation_lacks_and_gives_it_back) {
     std::map<std::string, std::int64_t> v{{"hs_metal", 1}, {"hs_water", 5}, {"hs_radioactives", 0}};

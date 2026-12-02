@@ -19,31 +19,56 @@ struct layout {
     std::map<std::string, std::string> renamed_tally;             ///< "species.index" with a name of its own
 };
 
-const layout& the_layout() {
-    static const layout l = [] {
-        layout out;
-        const auto doc = nlohmann::json::parse(embedded_world_fields("layout"), nullptr, false);
-        if (doc.is_discarded())
-            return out;
-        const auto section = doc.value("species", nlohmann::json::object());
-        out.first = section.value("first", 2u);
-        out.species_count = section.value("count", 0u);
+/// Reads the parts of a layout document that name places: the records' own fields, the rows, and
+/// what a game gives.
+void read_into(layout& out, const nlohmann::json& doc) {
+    if (const auto it = doc.find("species"); it != doc.end()) {
+        const auto& section = *it;
+        out.first = section.value("first", out.first);
+        out.species_count = section.value("count", out.species_count);
         for (const auto& [k, v] : section.value("fields", nlohmann::json::object()).items())
             out.fields[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
-        for (const auto& [i, fields] : section.value("by_species", nlohmann::json::object()).items())
-            for (const auto& [k, v] : fields.items())
-                out.by_species[static_cast<unsigned>(std::stoul(i))][static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
-        out.rows = doc.value("rows", nlohmann::json::object()).value("count", 0u);
-        for (const auto& [k, v] : doc.value("renamed", nlohmann::json::object()).items())
-            out.renamed[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
-        for (const auto& [k, v] : doc.value("renamed_tally", nlohmann::json::object()).items())
-            out.renamed_tally[k] = v.get<std::string>();
+    }
+    for (const auto& [i, fields] : doc.value("by_species", nlohmann::json::object()).items())
+        for (const auto& [k, v] : fields.items())
+            out.by_species[static_cast<unsigned>(std::stoul(i))]
+                          [static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
+    if (const auto it = doc.find("rows"); it != doc.end())
+        out.rows = it->value("count", out.rows);
+    for (const auto& [k, v] : doc.value("renamed", nlohmann::json::object()).items())
+        out.renamed[static_cast<unsigned>(std::stoul(k))] = v.get<std::string>();
+    for (const auto& [k, v] : doc.value("renamed_tally", nlohmann::json::object()).items())
+        out.renamed_tally[k] = v.get<std::string>();
+}
+
+/// The layout in use: the build's own, then whatever a game has registered.
+layout& the_layout() {
+    static layout l = [] {
+        layout out;
+        const auto doc = nlohmann::json::parse(embedded_world_fields("layout"), nullptr, false);
+        if (!doc.is_discarded())
+            read_into(out, doc);
         return out;
     }();
     return l;
 }
 
 } // namespace
+
+bool register_world_fields(std::string_view json_text) {
+    const auto doc = nlohmann::json::parse(json_text, nullptr, false);
+    if (!doc.is_object())
+        return false;
+    read_into(the_layout(), doc);
+    return true;
+}
+
+void forget_registered_world_fields() {
+    auto& l = the_layout();
+    l.by_species.clear();
+    l.renamed.clear();
+    l.renamed_tally.clear();
+}
 
 std::string state_field(unsigned position) {
     const auto& l = the_layout();

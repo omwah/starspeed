@@ -6,6 +6,7 @@
 #include "games/common/world/species_ids.h"
 
 #include <string>
+#include <string_view>
 
 namespace starspeed::games::common {
 
@@ -14,6 +15,16 @@ inline constexpr unsigned rows_start = 29 * record_size; ///< the position of th
 inline constexpr int last_record_species =
     first_alien_species + static_cast<int>(second_game_aliens) -
     1; ///< the last species with a record (the rows begin where more would)
+
+/// Names places for a game: JSON with any of `by_species` (the fields a single species names for
+/// itself, by species number and offset), `renamed` (places with a name of their own, by position)
+/// and `renamed_tally` (counters with a name of their own, by "species.index"). What it names
+/// replaces the name a place had. A game's module calls this as it loads. @return false if the text
+/// is not a JSON object.
+bool register_world_fields(std::string_view json_text);
+/// Takes back every name `register_world_fields` gave, leaving the build's own layout of the
+/// records and the rows.
+void forget_registered_world_fields();
 
 /// The position of byte `offset` of species `species`'s record, counted from the first record's start.
 inline constexpr unsigned record_position(int species, unsigned offset) {

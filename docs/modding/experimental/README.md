@@ -99,6 +99,7 @@ A fight asks these of a species:
 |---|---|---|
 | `refuses_combat` | `no`, `forbids`, `forbids_second` | it forbids opening fire, with the first or the second message |
 | `holds_target` | true or false | the player's choice of target stays where it is |
+| `view_tipped` | a whole number, 0 to 65535 | how far the fight's view tips its ships' pitch (65536 is a whole turn); drawing only, no rule reads it |
 | `fought_unseen` | true or false | choosing a weapon starts the fight with no ship picked out, and the sight shows no box |
 | `fading_ships_hold_target` | true or false | the choice of target stays while the third object is one of its fading ships |
 | `hits` | `breaks`, `upsets` | its hits knock things out, or turn controls over |

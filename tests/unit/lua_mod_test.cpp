@@ -21,6 +21,7 @@
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/world/components.h"
+#include "games/originals/combat/original_species.h"
 #include "temp_root.h"
 
 #include <deque>
@@ -61,6 +62,10 @@ public:
                                 starspeed::games::combat::species_makers::maker make) override {
         makers_->add(std::move(name), std::move(make));
     }
+    void
+    register_species_from_files(std::string,
+                                starspeed::games::combat::species_makers::file_maker) override {}
+    core::result<void> register_ship_stats(std::string_view) override { return {}; }
     std::shared_ptr<const starspeed::games::combat::species_makers>
     species_maker_catalog() const override {
         return makers_;
@@ -69,6 +74,7 @@ public:
     void register_spared_base(std::string, hooks::species_handlers::spared_base) override {}
     void register_story_event(std::string, hooks::species_handlers::story_event) override {}
     void register_stock_rule(std::string, hooks::species_handlers::stock_rule) override {}
+    void register_fight_sheet(hooks::species_handlers::fight_sheet) override {}
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return {};
     }
@@ -1628,7 +1634,7 @@ protected:
     }
     std::shared_ptr<const combat::enemy_species> species(int number) {
         const hooks::fight_data data{
-            combat::stats_book::shipped(), from_game_,
+            combat::original_stats_book(), from_game_,
             [this](hooks::species_number n) -> const hooks::species_traits* {
                 return n == hooks::species_number{3} ? &traits_ : nullptr;
             }};
@@ -1642,7 +1648,7 @@ protected:
     }
 
     std::vector<std::string> asked_;
-    combat::species_makers from_game_;
+    std::map<std::string, core::byte_vector> from_game_;
     hooks::species_traits traits_;
     combat::world world_{combat::environment{}};
 };

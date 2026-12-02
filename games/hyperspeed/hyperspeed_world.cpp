@@ -152,7 +152,7 @@ void fourth_cluster_events(common::campaign_view_adapter& view) {
 // A ship carrying the trajans leaves them at a taken or empty world (at the named world of the
 // fourth cluster), which becomes theirs.
 void land_trajans(common::campaign_view_adapter& view, entt::entity system) {
-    const auto& trajan_names = view.trajan_names();
+    const auto& trajan_names = view.delivery_names();
     const auto& species_symbols = view.species_symbols();
     if (!view.world().valid(system) || !view.world().all_of<star_system_info>(system) ||
         trajan_names.size() < 3)
@@ -187,7 +187,7 @@ void land_trajans(common::campaign_view_adapter& view, entt::entity system) {
 // What Hyperspeed does when a journey ends at a system: the trajans may be landed, and the species'
 // records note that the ship has come to the world they asked it to.
 void arrival_events(common::campaign_view_adapter& view, entt::entity system) {
-    const auto& trajan_names = view.trajan_names();
+    const auto& trajan_names = view.delivery_names();
     land_trajans(view, system);
     if (!view.world().valid(system) || !view.world().all_of<star_system_info>(system) ||
         trajan_names.size() < 3)

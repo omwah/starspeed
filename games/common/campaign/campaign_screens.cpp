@@ -10,9 +10,9 @@
 
 namespace starspeed::games::common {
 
-/// A practice fight against the first enemy species (the Brood), whose ships, palette and rules are
-/// done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2 and 3 the
-/// fights against one or two single ships.
+/// A practice fight against the first enemy species (the first species), whose ships, palette and
+/// rules are done. Levels 0 and 1 are the fleet fights (a carrier with turrets and an escort), 2
+/// and 3 the fights against one or two single ships.
 std::shared_ptr<const content::image> campaign::load_cockpit() {
     std::string name;
     if (!cockpit_name_.empty())
@@ -101,10 +101,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                                          entt::entity system, bool empty, bool opening) {
     if (species == hooks::no_species)
         species = data().species_of(data().fights.cockpit);
-    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !brood_ || !weapon_stats_)
+    if (!ship_assets_ || !flight_math_ || !hit_boxes_ || !fights_ || !weapon_stats_)
         return nullptr;
     const auto rules =
-        fight_service().species(species, {ship_stats_, game_species_,
+        fight_service().species(species, {ship_stats_, species_files_,
                                           [this](int number) { return data().traits(number); }});
     if (!rules)
         return nullptr;
@@ -363,9 +363,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     return cockpit;
 }
 
-// What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel and,
-// except for the Balathide's, takes the system; then the species take stock, and in a game with arrival
-// events the system sees them again.
+// What a won fight leaves. A base beaten (the fights of levels 0 and 1) fills the spindrive's fuel
+// and, except for a species that takes no system, takes the system; then the species take stock,
+// and in a game with arrival events the system sees them again.
 void campaign::win_fight(entt::entity system, int species, int level, bool opening) {
     const bool base = level < 2;
     if (base && system != entt::null)
@@ -566,7 +566,7 @@ std::unique_ptr<ui::screen> campaign::make_options_menu() {
     if (!menu_assets(a) || list.size() < 13)
         return nullptr;
     std::vector<screens::cockpit_menu_screen::item> items;
-    const bool fights = hit_boxes_ && brood_ && ship_assets_ && weapon_stats_;
+    const bool fights = hit_boxes_ && fights_ && ship_assets_ && weapon_stats_;
     items.push_back({(*words)[1], true});
     items.push_back({(*words)[2], content_->has_cluster(2)});
     items.push_back({(*words)[3], true});
@@ -742,7 +742,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
                        }});
     entries.push_back(
         {label(3),
-         hit_boxes_ && brood_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
+         hit_boxes_ && fights_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
          [this, first]() -> ui::screen_action {
              auto fight = make_combat(first, 2);
              return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();
@@ -755,7 +755,7 @@ std::unique_ptr<ui::screen> campaign::make_plain_title_screen() {
     // Not one of the original's menu entries: the fleet fight, named here.
     entries.push_back(
         {"FLEET FIGHT",
-         hit_boxes_ && brood_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
+         hit_boxes_ && fights_ && ship_assets_ && weapon_stats_ && first != hooks::no_species,
          [this, first]() -> ui::screen_action {
              auto fight = make_combat(first, 0);
              return fight ? ui::screen_action::push(std::move(fight)) : ui::screen_action::none();

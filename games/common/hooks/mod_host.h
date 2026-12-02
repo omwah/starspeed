@@ -33,6 +33,14 @@ public:
 
     /// Registers what builds a species' rules, by name; one of the same name replaces what was there.
     virtual void register_species_maker(std::string name, combat::species_makers::maker make) = 0;
+    /// As above, for a species built from the numbers the player's data files hold (see
+    /// `combat::species_makers::add_from_files`).
+    virtual void register_species_from_files(std::string name,
+                                             combat::species_makers::file_maker make) = 0;
+    /// Registers the book of the species' ships' numbers the makers read: JSON of the form of
+    /// `combat::stats_book::from_text`. A second registration replaces the first; a text that
+    /// cannot be read stops the loading of the modules.
+    virtual core::result<void> register_ship_stats(std::string_view json_text) = 0;
     /// The makers registered, for whoever looks species up by name: what is registered later is in it too.
     virtual std::shared_ptr<const combat::species_makers> species_maker_catalog() const = 0;
 
@@ -43,6 +51,9 @@ public:
     /// As above, for what a cluster's data names.
     virtual void register_story_event(std::string name, species_handlers::story_event handler) = 0;
     virtual void register_stock_rule(std::string name, species_handlers::stock_rule rule) = 0;
+    /// Registers what a won fight does to the species' standings (see
+    /// `species_handlers::fight_sheet`).
+    virtual void register_fight_sheet(species_handlers::fight_sheet sheet) = 0;
     /// The handlers registered, for whoever looks them up: what is registered later is in it too.
     virtual std::shared_ptr<const species_handlers> species_handler_catalog() const = 0;
 

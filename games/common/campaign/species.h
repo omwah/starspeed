@@ -39,17 +39,14 @@ private:
 /// The position of byte `offset` of a species' record (species 2 to 18, 29 bytes each).
 inline unsigned species_record(int species, unsigned offset = 0) { return record_position(species, offset); }
 
-/// A won fight against a species, of this level (0 and 1 the fights at a home world's and a colony's
-/// base, 2 and 3 in space): the species has had another encounter, its contacts since are forgotten,
-/// and the kind of fight is counted (both in the species' record and in the counters) unless
-/// `counts_kill` is false (the Balathide's fights are not counted so).
+/// A won fight against a species, of this level (0 and 1 the fights at a home world's and a
+/// colony's base, 2 and 3 in space): the species has had another encounter, its contacts since are
+/// forgotten, and the kind of fight is counted (both in the species' record and in the counters)
+/// unless `counts_kill` is false (the kind of fight is then not counted).
 void count_fight(species_bytes& bytes, int species, int level, bool counts_kill = true);
 
-/// What the first three species make of what the ship has done to them in the first cluster (the
-/// stage their conversations are at, and their standing).
-void brood_takes_stock(species_bytes& bytes, const species_vars& of);
-void cicisbeo_takes_stock(species_bytes& bytes, const species_vars& of);
-void fel_takes_stock(species_bytes& bytes, const species_vars& of);
+/// One species' standing byte, named by its variable, kept between 1 and 24.
+void clamp_standing(species_bytes& bytes, std::string_view name);
 /// Every species' counters of what the ship has done start again.
 void clear_tallies(species_bytes& bytes, int last_species);
 
@@ -60,13 +57,5 @@ void settle_talk_tally(species_bytes& bytes, int species);
 
 /// Every species' standing is kept between 1 and 24.
 void clamp_standings(species_bytes& bytes, int last_species);
-
-/// What a won fight in the second cluster does to the species' standings (each species' own sheet of
-/// changes): `species` was fought at `level` (see `count_fight`); `talked_to` is that the last
-/// conversation was with it; `live_of_index` is how many worlds the original counts for the number
-/// `species - 2` (it asks about that number, not the species'). @return true if the Monad's remains
-/// are to be cleared.
-bool second_cluster_fight(species_bytes& bytes, const species_vars& of, int species, int level,
-                          bool talked_to, int live_of_index, int last_species);
 
 } // namespace starspeed::games::common

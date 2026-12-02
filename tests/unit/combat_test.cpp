@@ -1,24 +1,25 @@
 #include "games/common/campaign/ship_mirror.h"
-#include "games/common/combat/acari.h"
-#include "games/common/combat/athdal.h"
-#include "games/common/combat/automata.h"
-#include "games/common/combat/balath.h"
-#include "games/common/combat/brood.h"
-#include "games/common/combat/dacian.h"
-#include "games/common/combat/didin.h"
-#include "games/common/combat/dignee.h"
-#include "games/common/combat/fel.h"
-#include "games/common/combat/halicot.h"
-#include "games/common/combat/jot.h"
-#include "games/common/combat/lutin.h"
-#include "games/common/combat/monad.h"
-#include "games/common/combat/second_species.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/species_makers.h"
-#include "games/common/combat/stentor.h"
-#include "games/common/combat/venge.h"
-#include "games/common/combat/vort.h"
 #include "games/common/combat/world.h"
+#include "games/originals/combat/acari.h"
+#include "games/originals/combat/athdal.h"
+#include "games/originals/combat/automata.h"
+#include "games/originals/combat/balath.h"
+#include "games/originals/combat/brood.h"
+#include "games/originals/combat/dacian.h"
+#include "games/originals/combat/didin.h"
+#include "games/originals/combat/dignee.h"
+#include "games/originals/combat/fel.h"
+#include "games/originals/combat/halicot.h"
+#include "games/originals/combat/jot.h"
+#include "games/originals/combat/lutin.h"
+#include "games/originals/combat/monad.h"
+#include "games/originals/combat/original_species.h"
+#include "games/originals/combat/second_species.h"
+#include "games/originals/combat/stentor.h"
+#include "games/originals/combat/venge.h"
+#include "games/originals/combat/vort.h"
 
 #include <cmath>
 #include <gtest/gtest.h>
@@ -1018,17 +1019,18 @@ TEST(species_makers, a_species_registered_with_other_stats_spawns_ships_with_the
 }
 
 TEST(species_makers, a_changed_stats_file_changes_what_it_names_and_nothing_else) {
-    const auto changed = stats_book::shipped().with(R"({"lutin": {"carrier": {"radius": 1234, "turn_rate": "0x0100"}},
+    const auto changed = original_stats_book().with(
+        R"({"lutin": {"carrier": {"radius": 1234, "turn_rate": "0x0100"}},
                                                        "thoth": {"fighter": {"hull": 7}}})");
     ASSERT_TRUE(changed) << changed.error().message;
     EXPECT_EQ(changed->at("lutin", "carrier").radius, 1234);
     EXPECT_EQ(changed->at("lutin", "carrier").turn_rate, 0x100);
     EXPECT_EQ(changed->at("lutin", "carrier").hull, 1000);
     EXPECT_EQ(changed->at("thoth", "fighter").hull, 7);
-    EXPECT_EQ(stats_book::shipped().at("thoth", "fighter").hull, 50);
+    EXPECT_EQ(original_stats_book().at("thoth", "fighter").hull, 50);
 
     // A maker builds its species with the book's numbers.
-    const auto rules = species_makers::shipped().make("lutin", *changed);
+    const auto rules = original_species_makers().make("lutin", *changed);
     fixture f;
     const int n = static_cast<const lutin&>(*rules).spawn_carrier(f.w, 0, 0, 0);
     EXPECT_EQ(f.w.objects[static_cast<std::size_t>(n)].radius, 1234);
@@ -1036,7 +1038,7 @@ TEST(species_makers, a_changed_stats_file_changes_what_it_names_and_nothing_else
     for (const char* bad : {"[]", R"({"nobody": {}})", R"({"lutin": {"barge": {}}})",
                             R"({"lutin": {"carrier": {"armour": 1}}})", R"({"lutin": {"carrier": {"hull": 40000}}})",
                             R"({"lutin": {"carrier": {"hull": "many"}}})"})
-        EXPECT_FALSE(stats_book::shipped().with(bad)) << bad;
+        EXPECT_FALSE(original_stats_book().with(bad)) << bad;
 }
 
 // Every registered species finds its roles in the shipped file.
@@ -1059,8 +1061,8 @@ TEST(species_makers, a_species_with_several_kinds_of_ship_takes_each_kinds_stats
 // beyond its end.)
 TEST(combat_species, a_ship_at_the_end_of_the_table_flies_without_the_parts_there_is_no_room_for) {
     std::vector<std::shared_ptr<const enemy_species>> all;
-    for (const auto& name : species_makers::shipped().names())
-        all.push_back(species_makers::shipped().make(name));
+    for (const auto& name : original_species_makers().names())
+        all.push_back(original_species_makers().make(name, original_stats_book()));
     all.push_back(std::make_shared<brood>(brood_stats()));
     all.push_back(std::make_shared<automata>(std::vector<std::uint8_t>(0x100, 0)));
     for (const auto& rules : all) {

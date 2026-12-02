@@ -1,6 +1,5 @@
 #include "games/common/screens/fight_view.h"
 
-#include "games/common/combat/balath.h"
 #include "games/common/flight/flight_math.h"
 #include "games/common/flight/projection.h"
 
@@ -176,7 +175,7 @@ struct spans {
 };
 } // namespace
 
-std::vector<seen_object> look_from(combat::world& world, int eye, bool lit) {
+std::vector<seen_object> look_from(combat::world& world, int eye, bool lit, tipped_ships tipped) {
     const combat::object me = world.objects[static_cast<std::size_t>(eye)];
     struct placed {
         int index;
@@ -221,8 +220,8 @@ std::vector<seen_object> look_from(combat::world& world, int eye, bool lit) {
                 lit = flash != 0;
                 if (flash > 0)
                     --o.flash;
-                if (o.owner == combat::balath::species) // (their ships ride nose down)
-                    s.pitch = static_cast<std::uint16_t>(s.pitch + 0x1000);
+                if (o.owner == tipped.owner) // (some species' ships ride nose down)
+                    s.pitch = static_cast<std::uint16_t>(s.pitch + tipped.pitch);
             }
         }
         s.lit = lit;

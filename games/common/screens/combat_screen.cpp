@@ -1191,7 +1191,9 @@ combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const
     const auto neg = [](std::uint16_t v) { return static_cast<std::uint16_t>(0 - v); };
     view_of_frame view;
     view.eye = from.eye;
-    view.seen = look_from(world, from.eye);
+    view.seen =
+        look_from(world, from.eye, false,
+                  {assets_.species ? assets_.species->number() : -1, assets_.traits.view_tipped});
     const auto camera =
         flight::matrix_from_angles(*assets_.math, from.look->heading, neg(from.look->pitch), neg(from.look->roll));
     // (The last column and row of the view the shapes go over.)

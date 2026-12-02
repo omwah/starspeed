@@ -71,8 +71,12 @@ public:
         const auto& numbers = traits->stats;
         const auto stats =
             numbers.empty() || numbers == name ? data.stats : data.stats.serving(numbers, name);
-        // (A registered maker comes before the one the game built from its files.)
-        return makers_->has(name) ? makers_->make(name, stats) : data.from_game.make(name, stats);
+        // (A registered maker comes before the one that builds from the game's files.)
+        if (makers_->has(name))
+            return makers_->make(name, stats);
+        const auto file = data.files.find(name);
+        return file == data.files.end() ? nullptr
+                                        : makers_->make_from_files(name, file->second, stats);
     }
 
 private:
@@ -176,13 +180,8 @@ public:
     }
     void arrived(hooks::campaign_view&, entt::entity) override {}
     bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
-        if (view.cluster() != 2)
-            return false;
-        species_bytes bytes(view.vars());
-        // (The species the Athdalde last spoke of.)
-        const bool talked = bytes.get(world_var::named_species) == species - 2;
-        return second_cluster_fight(bytes, species_vars_of(view), species, level, talked,
-                                    view.live_worlds(species - 2), view.data().last_species());
+        const auto* const sheet = handlers_->find_fight_sheet();
+        return sheet && (*sheet)(view, species, level);
     }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
         return false;
@@ -249,18 +248,6 @@ public:
 };
 } // namespace
 
-void add_first_game_stock_rules(hooks::species_handlers& handlers) {
-    using rule = void (*)(species_bytes&, const species_vars&);
-    for (const auto& [name, takes] : {std::pair<const char*, rule>{"brood", brood_takes_stock},
-                                      {"cicisbeo", cicisbeo_takes_stock},
-                                      {"fel", fel_takes_stock}})
-        handlers.add_stock_rule(name,
-                                [takes](hooks::campaign_view& view, hooks::variable_map& vars) {
-                                    species_bytes bytes(vars);
-                                    takes(bytes, species_vars_of(view));
-                                });
-}
-
 void add_story_events(hooks::species_handlers& handlers) {
     handlers.add_story_event("first_cluster", [](hooks::campaign_view& view, int time) {
         if (auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view))
@@ -293,10 +280,10 @@ void provide_default_rules(ext::context& context,
 }
 
 std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more,
-                                             std::shared_ptr<hooks::species_handlers> handlers) {
-    if (!handlers) { // (the first game's own)
+                                             std::shared_ptr<hooks::species_handlers> handlers,
+                                             std::shared_ptr<const combat::species_makers> makers) {
+    if (!handlers) {
         handlers = std::make_shared<hooks::species_handlers>();
-        add_first_game_stock_rules(*handlers);
     }
     add_story_events(*handlers);
     auto rules = std::make_shared<ext::registry>();
@@ -304,7 +291,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     ext::context context(*rules, events);
     context.as_mod("starspeed.common", [&](ext::context& c) {
         provide_default_rules(
-            c, std::make_shared<const combat::species_makers>(combat::species_makers::shipped()),
+            c, makers ? std::move(makers) : std::make_shared<const combat::species_makers>(),
             handlers);
     });
     if (more)

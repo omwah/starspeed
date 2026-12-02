@@ -1,14 +1,15 @@
 include(GoogleTest)
 
 add_executable(starspeed_unit_tests
+  original_names_environment.cpp
   smoke/boot_smoke_test.cpp
   unit/sim_clock_test.cpp unit/wrap_test.cpp unit/fixed_test.cpp unit/rng_test.cpp unit/registry_test.cpp unit/event_bus_test.cpp unit/mod_test.cpp
-  unit/species_makers_test.cpp unit/world_fields_test.cpp unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/mt32_synth_test.cpp unit/sound_switch_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp unit/conversation_graphs_test.cpp unit/png_read_test.cpp unit/audio_read_test.cpp unit/gltf_read_test.cpp unit/midi_read_test.cpp
+  unit/species_makers_test.cpp unit/species_registration_test.cpp unit/world_fields_test.cpp unit/vfs_test.cpp unit/content_test.cpp unit/sim_test.cpp unit/formats_test.cpp unit/detect_test.cpp unit/render_test.cpp unit/animation_test.cpp unit/opl_test.cpp unit/adlib_sequencer_test.cpp unit/mt32_sequencer_test.cpp unit/mt32_synth_test.cpp unit/sound_switch_test.cpp unit/save_test.cpp unit/game_ui_test.cpp unit/screens_test.cpp unit/trade_test.cpp unit/survey_test.cpp unit/space3d_test.cpp unit/flight_test.cpp unit/combat_test.cpp unit/dialog_test.cpp unit/manifest_test.cpp unit/export_test.cpp unit/opening_test.cpp unit/conversation_graphs_test.cpp unit/png_read_test.cpp unit/audio_read_test.cpp unit/gltf_read_test.cpp unit/midi_read_test.cpp
   unit/game_data_list_test.cpp unit/old_names_test.cpp unit/input_test.cpp unit/settings_test.cpp unit/platform_codes_test.cpp unit/flight_controls_test.cpp
   unit/hooks_test.cpp unit/game_data_test.cpp unit/seams_test.cpp unit/cue_map_test.cpp unit/pack_test.cpp unit/words_test.cpp unit/two_plane_test.cpp unit/dissolve_test.cpp unit/mesh_painter_test.cpp unit/fine_font_test.cpp unit/sound_mixing_test.cpp unit/sequence_test.cpp unit/pack_front_end_test.cpp unit/trade_layout_test.cpp unit/engine_room_layout_test.cpp unit/cockpit_layout_test.cpp unit/window_pages_test.cpp unit/ending_layout_test.cpp unit/talk_layout_test.cpp)
 target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
-target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_present starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed::game_sequence starspeed::game_modules starspeed::game_host starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
+target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_present starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed::game_originals starspeed::game_sequence starspeed::game_modules starspeed::game_host starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
@@ -42,8 +43,8 @@ target_link_libraries(starspeed_asset_tests PRIVATE starspeed::game_animation st
 starspeed_copy_runtime_dlls(starspeed_asset_tests)
 gtest_discover_tests(starspeed_asset_tests DISCOVERY_MODE PRE_TEST)
 
-add_executable(starspeed_slice_tests assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp)
-target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_campaign starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_sound_data starspeed::ext starspeed::vfs starspeed::formats GTest::gtest_main)
+add_executable(starspeed_slice_tests original_names_environment.cpp assets/slice_test.cpp assets/hyperspeed_slice_test.cpp assets/shipped_data_test.cpp assets/flight_controls_slice_test.cpp assets/walk_test.cpp assets/host_test.cpp)
+target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_host starspeed::game_modules starspeed::game_combat starspeed::game_space3d starspeed::import starspeed::game_trade starspeed::game_campaign starspeed::game_originals starspeed::game_lightspeed starspeed::game_hyperspeed starspeed::game_sound_data starspeed::ext starspeed::vfs starspeed::formats GTest::gtest_main)
 target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_include_directories(starspeed_slice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 starspeed_copy_runtime_dlls(starspeed_slice_tests)
@@ -51,3 +52,8 @@ if(TARGET starspeed::game_script)
   target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_HAVE_LUA)
 endif()
 gtest_discover_tests(starspeed_slice_tests DISCOVERY_MODE PRE_TEST)
+
+# The lint that keeps the original games' species out of the shared code.
+if(UNIX)
+  add_test(NAME lint.species_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/species_names_test.sh ${PROJECT_SOURCE_DIR})
+endif()

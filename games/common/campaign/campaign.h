@@ -11,9 +11,6 @@
 #include "games/common/campaign/ending_text.h"
 #include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/travel.h"
-#include "games/common/combat/automata.h"
-#include "games/common/combat/brood.h"
-#include "games/common/combat/second_species.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/dialog/dialog.h"
@@ -205,7 +202,7 @@ public:
     /// The species that is about to find the ship (0 when none).
     [[nodiscard]] int forced_meeting() const { return forced_meeting_; }
     std::vector<std::string>
-        trajan_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
+        delivery_names_; ///< Hyperspeed: the world of the delivery, a colony and a homeworld
 
     /// A practice fight against enemy species `species` (2 to 18; in Hyperspeed to 30) at `level` (0 to 3, the original's four
     /// difficulty levels: 0 and 1 bring a carrier where the species has one). Null if the game's files
@@ -555,10 +552,12 @@ private:
     std::shared_ptr<const flight::flight_math> flight_math_;
     std::shared_ptr<const combat::hit_boxes> hit_boxes_;
     std::shared_ptr<const formats::model_catalog> shield_box_;
-    std::shared_ptr<const combat::brood> brood_;
-    std::shared_ptr<const combat::automata> drone_species_;
-    combat::stats_book ship_stats_ = combat::stats_book::shipped();
-    combat::species_makers game_species_; ///< the species built from the player's data files, by name
+    bool fights_ =
+        false; ///< the numbers the first species fights by are there, so a fight can be made
+    combat::stats_book
+        ship_stats_; ///< the game's book of the species' ships, with mods' changes over it
+    std::map<std::string, core::byte_vector>
+        species_files_; ///< the numbers species are built from, by maker
     std::array<std::string, 12> combat_messages_;
     void read_approach_lines();
     std::vector<std::uint8_t> salvage_table_;       ///< eight items for each species, from species 2

@@ -5,10 +5,12 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/hooks/talk_actions.h"
 #include "games/common/world/components.h"
+#include "games/originals/originals.h"
 
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <set>
 #include <string>
@@ -26,9 +28,11 @@ inline void gather_actions(const nlohmann::json& node, std::set<std::string>& in
             gather_actions(child, into);
 }
 
-/// Asks the common rules each action of the graphs in `games/<game>/dialog` of a campaign that has
-/// a game begun.
-inline void expect_every_action_known(games::common::campaign& game, const std::string& dir) {
+/// Asks the rules (the first game's unless others are given) each action of the graphs in
+/// `games/<game>/dialog` of a campaign that has a game begun.
+inline void expect_every_action_known(
+    games::common::campaign& game, const std::string& dir,
+    std::shared_ptr<ext::registry> rules = games::originals::default_rules()) {
     std::set<std::string> actions;
     const auto graphs = std::filesystem::path(STARSPEED_SOURCE_DIR) / "games" / dir / "dialog";
     for (const auto& entry : std::filesystem::directory_iterator(graphs)) {
@@ -38,7 +42,6 @@ inline void expect_every_action_known(games::common::campaign& game, const std::
         gather_actions(nlohmann::json::parse(in), actions);
     }
     ASSERT_GT(actions.size(), 10u) << graphs;
-    auto rules = games::common::default_rules();
     const ext::service_ref<games::hooks::talk_actions> service(*rules);
     games::common::campaign_view_adapter view(game);
     auto& vars = view.vars();

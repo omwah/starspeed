@@ -55,8 +55,9 @@ public:
     std::int16_t armour() const { return spares[10]; }
     std::array<std::uint8_t, pick_entries> picks{};
 
-    /// The ship the Stentors give: every slot fitted (a few with more than one of a kind), the counts and armour reserve
-    /// at their gifted values, nothing in the hold. `table` is the hit table as for a new ship.
+    /// The ship a species gives: every slot fitted (a few with more than one of a kind), the counts
+    /// and armour reserve at their gifted values, nothing in the hold. `table` is the hit table as
+    /// for a new ship.
     static ship_systems gifted(std::span<const std::uint8_t> table);
 
     /// The three arrays of a group (0..4), slot by slot: what is fitted, what is working, and when it was last hit.

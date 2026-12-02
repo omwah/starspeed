@@ -731,7 +731,8 @@ TEST(hyperspeed_slice, every_action_the_conversations_ask_for_is_known) {
     auto game = starspeed::test::hyperspeed_pack::load(files);
     ASSERT_TRUE(game);
     ASSERT_NE(game.value()->engine()->start_new_game(1), nullptr);
-    starspeed::testing::expect_every_action_known(*game.value()->engine(), "hyperspeed");
+    starspeed::testing::expect_every_action_known(*game.value()->engine(), "hyperspeed",
+                                                  games::hyperspeed::default_rules());
 }
 
 TEST(hyperspeed_slice, every_name_a_talk_gives_a_system_is_in_the_games_data) {

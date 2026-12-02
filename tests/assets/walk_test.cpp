@@ -27,6 +27,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "hyperspeed_pack.h"
+#include "original_campaign.h"
 #include "temp_root.h"
 #include "test_presentations.h"
 #include "vfs/vfs.h"
@@ -291,7 +292,7 @@ void start(started& out, vfs::vfs& files, bool hyperspeed, const fs::path& save_
         if (auto menu = out.second->make_options_menu())
             out.session->screens().push(std::move(menu));
     } else {
-        auto game = games::common::campaign::load(files, save_dir);
+        auto game = test_support::load_original(files, save_dir);
         ASSERT_TRUE(game) << game.error().message;
         out.first = std::move(*game);
         out.engine = out.first.get();

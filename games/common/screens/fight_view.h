@@ -34,7 +34,14 @@ struct seen_object {
 /// that are only places to be hit are not seen. This is a frame passing for what is seen: the
 /// flashes of things struck run down and the explosions go on to their next picture. `lit` is
 /// whether the last thing drawn before was lit (an explosion is drawn as that was).
-std::vector<seen_object> look_from(combat::world& world, int eye, bool lit = false);
+/// `tipped` is how far the ships of the species numbered `owner` are tipped in the view (drawing
+/// only).
+struct tipped_ships {
+    int owner = -1;
+    std::uint16_t pitch = 0;
+};
+std::vector<seen_object> look_from(combat::world& world, int eye, bool lit = false,
+                                   tipped_ships tipped = {});
 
 /// An explosion seen from `eye` is drawn as if the whole scene were smaller: where it is then.
 void shrink_explosion(seen_object& item);

@@ -811,4 +811,23 @@ void world::think_all() {
     }
 }
 
+/// The player's own two records, as the flight set-up creates them.
+void spawn_player(world& w) {
+    w.objects = {};
+    w.count = 0;
+    int n = w.allocate();
+    auto& p = w.objects[static_cast<std::size_t>(n)];
+    p.model = 1;
+    p.set_state(0x105);
+    p.radius = 0x200;
+    p.hull = 0x200;
+    p.turn_rate = 0x800;
+    p.top_speed = 0x28;
+    n = w.allocate();
+    auto& cockpit = w.objects[static_cast<std::size_t>(n)];
+    cockpit.turn_rate = 0x4000;
+    cockpit.model = 0x80;
+    cockpit.set_state(0x107);
+}
+
 } // namespace starspeed::games::combat

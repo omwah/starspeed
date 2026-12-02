@@ -8,6 +8,7 @@
 #include "games/common/module/campaign_catalog.h"
 #include "games/lightspeed/lightspeed_front_end.h"
 #include "games/lightspeed/lightspeed_sound.h"
+#include "games/originals/originals.h"
 
 #include <chrono>
 #include <memory>
@@ -40,10 +41,8 @@ public:
 } // namespace
 
 void load_module(hooks::mod_host& host) {
-    hooks::species_handlers named;
-    common::add_first_game_stock_rules(named);
-    for (const auto& name : named.stock_rule_names())
-        host.register_stock_rule(name, *named.find_stock_rule(name));
+    originals::register_species(host);
+    originals::register_first_game_rules(host);
     // (A file that cannot be read stops the loading, which says which.)
     for (const std::string_view file : common::shipped_game_data_files)
         (void)host.add_data(file, common::shipped_game_data_file(host.id(), file));

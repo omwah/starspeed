@@ -55,9 +55,6 @@ public:
 } // namespace
 
 void load_module(hooks::mod_host& host) {
-    const auto& makers = combat::species_makers::shipped();
-    for (const auto& name : makers.names())
-        host.register_species_maker(name, makers.find(name));
     hooks::species_handlers named;
     add_story_events(named);
     for (const auto& name : named.story_event_names())

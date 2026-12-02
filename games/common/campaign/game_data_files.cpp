@@ -173,6 +173,8 @@ void read_species(const json& entry, hooks::species_traits& s) {
             s.holds_target = true_or_false(value, key);
         else if (key == "fought_unseen")
             s.fought_unseen = true_or_false(value, key);
+        else if (key == "view_tipped")
+            s.view_tipped = static_cast<std::uint16_t>(whole(value, key, 0, 0xFFFF));
         else if (key == "fading_ships_hold_target")
             s.fading_ships_hold_target = true_or_false(value, key);
         else if (key == "hits") {
@@ -529,11 +531,11 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
             if (!data.traits(number))
                 throw std::runtime_error("the game has no species " + std::to_string(number) +
                                          ", and a mod cannot add one yet");
-            only(entry,
-                 {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
-                  "fought_unseen", "fading_ships_hold_target", "hits", "presentation", "revised_ai",
-                  "starting_record", "flagless_in_clusters", "contact_count", "talk_insert",
-                  "aftermath", "spared_base", "stock", "rating", "takes_no_system"});
+            only(entry, {"never_met_on_journeys", "attacks", "refuses_combat", "holds_target",
+                         "fought_unseen", "view_tipped", "fading_ships_hold_target", "hits",
+                         "presentation", "revised_ai", "starting_record", "flagless_in_clusters",
+                         "contact_count", "talk_insert", "aftermath", "spared_base", "stock",
+                         "rating", "takes_no_system"});
             if (entry.contains("attacks") && entry.at("attacks").is_object())
                 for (const auto& [key, rule] : entry.at("attacks").items())
                     must_have_cluster(key);
@@ -663,7 +665,7 @@ core::result<void> check_game_data(const hooks::game_data& data,
             return core::fail(core::errc::invalid,
                               "species '" + s.name + "': there is no " + what + " '" + name + "'");
         };
-        if (!s.fight.empty() && !makers.has(s.fight) && !combat::species_makers::is_built_from_files(s.fight))
+        if (!s.fight.empty() && !makers.has(s.fight) && !makers.built_from_files(s.fight))
             return unknown("species maker", s.fight);
         if (!s.stats.empty() && !stats.has(s.stats))
             return unknown("entry in the ships' stats", s.stats);

@@ -1,6 +1,6 @@
 #pragma once
-// What the species' ships are made of, as data (`ship_stats.json`, which a mod can override): a species takes its stats
-// when it is made, so other numbers need no change of code.
+// What the species' ships are made of, as data (a game's `ship_stats.json`, which a mod can
+// override): a species takes its stats when it is made, so other numbers need no change of code.
 #include "core/error.h"
 #include "games/common/combat/combat.h"
 
@@ -24,8 +24,10 @@ struct ship_stats {
 /// The ships' stats by the species' name and the role's.
 class stats_book {
 public:
-    /// The ones the build ships.
-    static const stats_book& shipped();
+    /// A book of the species and roles that `text` names, with the numbers it gives (JSON of the
+    /// form `with` reads). A game's module registers the book of the ships its species' makers
+    /// read.
+    static core::result<stats_book> from_text(std::string_view text);
 
     /// This book with the changes of `text`, JSON of the shipped file's form: species hold roles, roles hold the
     /// fields to change (numbers, or strings such as "0x0E03"). A species, role or field the book does not have fails.
@@ -45,9 +47,6 @@ public:
 private:
     std::map<std::string, std::map<std::string, ship_stats, std::less<>>, std::less<>> species_list_;
 };
-
-/// The text of the shipped `ship_stats.json` (`key` is "ship_stats").
-std::string_view shipped_ship_stats(std::string_view key);
 
 /// Gives a ship its stats. A stat left at zero is not written (a field the original never sets stays as it was).
 inline void apply(object& s, const ship_stats& stats) {

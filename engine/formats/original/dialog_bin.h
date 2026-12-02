@@ -23,7 +23,7 @@ struct dialog_node {
     std::uint16_t right_count = 0;
 };
 
-/// A species' dialogue file (`FEL1.BIN`, ...).
+/// A species' dialogue file (the original's `<NAME><cluster>.BIN`).
 ///
 /// Layout (little-endian):
 ///   count:u16

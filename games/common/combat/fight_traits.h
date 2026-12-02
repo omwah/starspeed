@@ -1,6 +1,8 @@
 #pragma once
 #include "games/common/combat/approach.h"
 
+#include <cstdint>
+
 namespace starspeed::games::combat {
 
 /// How a species' hits act on the player's ship: they knock things out, or turn controls over.
@@ -15,6 +17,8 @@ struct fight_traits {
                                 ///< the sight shows no box
     bool fading_ships_hold_target =
         false; ///< the choice of target stays while the third object is one of its ships
+    std::uint16_t view_tipped =
+        0; ///< how far the fight's view tips its ships (drawn only; no rule reads it)
     hit_effect hits = hit_effect::breaks;
     bool revised_ai =
         false; ///< its ships fly and fire by the revised form of its rules, where there are two

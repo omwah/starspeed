@@ -60,7 +60,7 @@ public:
     /// What the second game's events read of the player's program: the names they give worlds, the
     /// mark of each species' systems, and the word before the name of a world that was taken.
     const std::vector<std::string>& third_cluster_names() const;
-    const std::vector<std::string>& trajan_names() const;
+    const std::vector<std::string>& delivery_names() const;
     const std::vector<std::uint8_t>& species_symbols() const;
     const std::string& former_text() const;
     /// The species a ship arriving at `system` finds there.

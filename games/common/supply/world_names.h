@@ -23,7 +23,7 @@ struct world_names {
     system_naming founded;        ///< what a colony founded by an event is
     system_naming gift_base;      ///< what a base given to the player makes of a system
     std::string settled_colony;   ///< what a colony settled through a talk is called
-    std::string reclaimed_colony; ///< what a system the Broodmasters settle again is called
+    std::string reclaimed_colony; ///< what a system a species settles again is called
     /// The names talks give systems they empty or hand over, by what asks for them.
     std::map<std::string, std::string> given_in_talks;
     /// What the second cluster's species call worlds they leave and take.

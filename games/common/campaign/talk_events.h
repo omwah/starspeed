@@ -25,11 +25,12 @@ struct founded_system {
 };
 void found_system(star_system_info& first, int species, const founded_system& what);
 
-/// The Stentors' gift of a base: the first system becomes a base of the species
+/// The gift of a base: the first system becomes a base of the species
 /// given, under a new name.
 void found_base(star_system_info& first, int species, const founded_system& what);
 
-/// The Didin's new home: a system that has been taken becomes a colony of theirs under a new name.
+/// A new home: a system that has been taken becomes a colony of the species that settles it under a
+/// new name.
 void settle_colony(star_system_info& system, int species, const founded_system& what);
 
 /// Event 2: every system of `species` is given up. It has no owner, is no home or colony, is marked as taken,

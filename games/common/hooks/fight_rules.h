@@ -1,11 +1,14 @@
 #pragma once
+#include "core/bytes.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/ship_stats.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/hooks/ids.h"
 
 #include <functional>
+#include <map>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace starspeed::games::hooks {
@@ -15,7 +18,9 @@ struct species_traits;
 /// What the loaded game has for building a species' rules.
 struct fight_data {
     const combat::stats_book& stats;       ///< the ships' numbers, mods' changes over the program's
-    const combat::species_makers& from_game; ///< the species built from the player's data files
+    /// The numbers the player's data files give the species built from them, by the name of the
+    /// maker that builds each one.
+    const std::map<std::string, core::byte_vector>& files;
     /// What the game's data says of a species (null: unknown).
     std::function<const species_traits*(species_number)> traits;
 };
