@@ -1,14 +1,15 @@
 #pragma once
 // The instruments a fight draws over the cockpit: the sight, the bracket on the chosen target, the bar of its
 // hull, and the bars that show how much of the ship's systems still works.
+#include "games/common/combat/ship_systems.h"
+#include "games/common/flight/flight_math.h"
+#include "games/common/screens/cockpit_layout.h"
+#include "render/renderer.h"
+
 #include <array>
 #include <cstdint>
 #include <string_view>
 #include <vector>
-
-#include "games/common/combat/ship_systems.h"
-#include "games/common/flight/flight_math.h"
-#include "render/renderer.h"
 
 namespace starspeed::games::screens {
 
@@ -16,11 +17,16 @@ namespace starspeed::games::screens {
 /// species fought unseen the box never shows.
 bool sight_shows_box(int gap, int range, bool fought_unseen);
 
-/// The sight about (mx, my): four ticks, or with the box shown, the box on every other frame.
-void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box, int frames);
+/// The sight about (mx, my): four ticks, or with the box shown, the box on every other frame, in
+/// `colour`.
+void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box,
+                int frames, std::uint8_t colour = original_cockpit_layout().sight_colour);
 
-/// The target's hull as a bar: the whole hull in one colour with what is left of it over that.
-void draw_hull_bar(render::renderer& r, int hull, int damage_taken);
+/// The target's hull as a bar about the middle of its row: the whole hull in one colour with what
+/// is left of it over that.
+void draw_hull_bar(
+    render::renderer& r, int hull, int damage_taken,
+    const cockpit_layout::hull_bar_place& place = original_cockpit_layout().hull_bar);
 
 /// The bracket on the chosen target, which lies (dx, dy, dz) from a viewer turned so, on a view with its
 /// centre at (cx, cy).
@@ -39,7 +45,9 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const
 
 /// The name of the system a hit took, put up under the bars of the missile's panel: centred, in two colours a
 /// pixel apart.
-void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,
-                      std::string_view name);
+void draw_system_name(
+    render::renderer& r, const render::view& window, const content::font& font,
+    std::string_view name,
+    const cockpit_layout::missile_place& place = original_cockpit_layout().missile);
 
 } // namespace starspeed::games::screens

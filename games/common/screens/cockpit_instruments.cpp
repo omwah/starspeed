@@ -4,7 +4,6 @@
 
 namespace starspeed::games::screens {
 namespace {
-constexpr int sight_colour = 7, whole_colour = 13, left_colour = 4, hull_bar_y = 0x78;
 std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
 } // namespace
 
@@ -12,9 +11,10 @@ bool sight_shows_box(int gap, int range, bool fought_unseen) {
     return static_cast<std::uint16_t>(gap) < range && !fought_unseen;
 }
 
-void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box, int frames) {
+void draw_sight(render::renderer& r, const render::view& window, int mx, int my, bool box,
+                int frames, std::uint8_t colour) {
     const auto line = [&](int x0, int y0, int x1, int y1) {
-        r.line(window, {sight_colour, render::color_op::replace}, x0, y0, x1, y1);
+        r.line(window, {colour, render::color_op::replace}, x0, y0, x1, y1);
     };
     if (box) {
         if ((frames & 1) == 0)
@@ -31,7 +31,8 @@ void draw_sight(render::renderer& r, const render::view& window, int mx, int my,
     line(mx - 1, my + 9, mx - 1, my + 3);
 }
 
-void draw_hull_bar(render::renderer& r, int hull, int damage_taken) {
+void draw_hull_bar(render::renderer& r, int hull, int damage_taken,
+                   const cockpit_layout::hull_bar_place& place) {
     if (hull == 0)
         return;
     const int whole = (hull >> 5) + 5;
@@ -40,10 +41,12 @@ void draw_hull_bar(render::renderer& r, int hull, int damage_taken) {
     if (bar < 0)
         return;
     const auto line = [&](int x0, int x1, int colour) {
-        r.line({}, {static_cast<render::color_index>(colour), render::color_op::replace}, x0, hull_bar_y, x1, hull_bar_y);
+        r.line({}, {static_cast<render::color_index>(colour), render::color_op::replace}, x0,
+               place.y, x1, place.y);
     };
-    line(0xA0 - whole, (hull >> 5) + 0xA4, whole_colour);
-    line(0xA0 - bar, bar + 0x9F, left_colour);
+    // (Both run from `whole` or `bar` before the middle to one short of as far after it.)
+    line(place.middle - whole, place.middle + whole - 1, place.whole_colour);
+    line(place.middle - bar, place.middle + bar - 1, place.left_colour);
 }
 
 void draw_bracket(render::renderer& r, const render::view& window, const content::image& bracket,
@@ -76,14 +79,14 @@ std::vector<dark_bar> dark_bars(const std::array<std::uint8_t, 29>& table, const
 }
 
 void draw_system_name(render::renderer& r, const render::view& window, const content::font& font,
-                      std::string_view name) {
-    constexpr int x = 31, y = 174, width = 44;
-    r.fill_rect(window, {0, render::color_op::replace}, {x, y, width + 1, 7});
+                      std::string_view name, const cockpit_layout::missile_place& place) {
+    const int x = place.system_name.x, y = place.system_name.y, width = place.system_name.w;
+    r.fill_rect(window, {0, render::color_op::replace}, {x, y, width + 1, place.system_name.h});
     const int left = x + (width - r.text_width(font, name)) / 2;
     render::text_style style;
-    style.fg = 0x1A;
+    style.fg = place.name_colour;
     r.draw_text(window, font, style, left + 1, y, name);
-    style.fg = 0x0C;
+    style.fg = place.name_shadow;
     r.draw_text(window, font, style, left, y + 1, name);
 }
 

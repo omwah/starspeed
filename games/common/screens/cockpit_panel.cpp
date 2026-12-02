@@ -5,7 +5,6 @@
 namespace starspeed::games::screens {
 
 namespace {
-constexpr int glow_first = 26; // the palette entries (26..30) of the red glow on the cockpit
 // The gun's charge meter on the right panel: a block of 12 x 21 that is bright when the gun is ready.
 constexpr int meter_x = 0x12F, meter_y = 0x13, meter_w = 12, meter_h = 0x15;
 // The crosses on the right panel: a grid of 20 x 10 that shows the unguided missiles still carried,
@@ -21,7 +20,8 @@ constexpr int message_clear_y = 108, message_clear_x = 73, message_clear_w = 174
 } // namespace
 
 cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
-    : assets_(std::move(a)), panel_(assets_.picture->pixels), picture_(panel_.size()) {
+    : assets_(std::move(a)), panel_(assets_.picture->pixels), picture_(panel_.size()),
+      compositor_(assets_.layout) {
     auto at = [&](int entry) {
         const auto& c = palette.colors[static_cast<std::size_t>(entry)];
         return flight::palette_cycle::colour{c.r, c.g, c.b};
@@ -29,7 +29,7 @@ cockpit_panel::cockpit_panel(assets a, const content::palette& palette)
     std::array<flight::palette_cycle::colour, flight::palette_cycle::length> start;
     std::array<flight::palette_cycle::colour, flight::palette_cycle::loop> shades;
     for (int i = 0; i < flight::palette_cycle::length; ++i)
-        start[static_cast<std::size_t>(i)] = at(glow_first + i);
+        start[static_cast<std::size_t>(i)] = at(assets_.layout.glow_first + i);
     for (int i = 0; i < flight::palette_cycle::loop; ++i)
         shades[static_cast<std::size_t>(i)] = at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
     glow_ = flight::palette_cycle(start, shades);
@@ -65,18 +65,23 @@ void cockpit_panel::refresh_lights(const combat::ship_systems& ship) {
             if (state == now)
                 continue;
             const auto& rect = assets_.lights[light];
-            for (int y = rect.y; y < rect.y + rect.h && y < height; ++y)
-                for (int x = rect.x; x < rect.x + rect.w && x < width; ++x) {
-                    auto& pixel = panel_[static_cast<std::size_t>(y) * width + static_cast<std::size_t>(x)];
-                    if (pixel == now)
-                        pixel = colour;
-                }
+            compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
             now = colour;
         }
     }
 }
 
 const std::vector<std::uint8_t>& cockpit_panel::compose(const instrument_readings& readings) {
+    compositor_.compose_panel(panel_, *assets_.picture,
+                              {.gun_wait = readings.gun_wait,
+                               .missiles = readings.missiles,
+                               .speed = readings.speed,
+                               .fuel = readings.fuel},
+                              assets_.light_colours);
+    return compositor_.picture();
+}
+
+const std::vector<std::uint8_t>& cockpit_panel::old_compose(const instrument_readings& readings) {
     const auto& cockpit = *assets_.picture;
     picture_ = panel_;
     for (int y = window_y; y < window_y + window_h; ++y)
@@ -149,7 +154,7 @@ void cockpit_panel::apply_colours(render::renderer& r) const {
     std::array<content::rgb, flight::palette_cycle::length> glow;
     for (std::size_t i = 0; i < glow.size(); ++i)
         glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
-    r.set_palette(glow_first, glow);
+    r.set_palette(assets_.layout.glow_first, glow);
     for (const int entry : {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
                             flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
         if (!blink_.has(entry))

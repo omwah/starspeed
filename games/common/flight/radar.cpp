@@ -11,8 +11,6 @@ constexpr int ring_colour = 2, near_colour = 2, far_colour = 10, friend_colour =
               shot_colour = 0xD, bright = 0xF;
 // The radar is looked at from above, tipped by this much.
 constexpr std::uint16_t tilt = 0x1000;
-// The middle of the field (the game halves the last column and row).
-constexpr int middle_x = (radar::width - 1) >> 1, middle_y = (radar::height - 1) >> 1;
 
 i32 doubled_product(i16 a, i16 b) {
     return static_cast<i32>(static_cast<std::uint32_t>(i32{a} * b) << 1);
@@ -79,7 +77,8 @@ void radar::ellipse(radar_canvas& out, int a, int b, int cx, int cy) const {
 }
 
 void radar::draw_rings(radar_canvas& out) const {
-    const int cx = middle_x, cy = middle_y;
+    // (The middle of the field: the game halves the last column and row.)
+    const int cx = (field_w_ - 1) >> 1, cy = (field_h_ - 1) >> 1;
     if (level_ == 8) {
         ellipse(out, 0x28, 10, cx, cy + 4);
         ellipse(out, 0x10, 4, cx, cy + 1);
@@ -118,8 +117,8 @@ void radar::draw_contact(radar_canvas& out, const flight_math& math, const matri
     const i16 tipped =
         hi(static_cast<i32>(static_cast<std::uint32_t>(rise) +
                             static_cast<std::uint32_t>(doubled_product(up, math.cos(tilt)))));
-    const int x = (across >> level_) + middle_x;
-    const int middle = middle_y;
+    const int x = (across >> level_) + ((field_w_ - 1) >> 1);
+    const int middle = (field_h_ - 1) >> 1;
     // A mark's height on the field: the position along the slant, less a quarter (the field is
     // squashed).
     const auto lower = [&](i16 v32hi) {

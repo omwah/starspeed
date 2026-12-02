@@ -1,0 +1,220 @@
+#include "games/common/screens/cockpit_compositor.h"
+
+#include "games/common/screens/bay_doors.h"
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace starspeed::games::screens {
+
+cockpit_compositor::cockpit_compositor(const cockpit_layout& layout, bool cockpit)
+    : layout_(layout), height_(cockpit ? layout.space.height : layout.plain.view_h),
+      picture_(static_cast<std::size_t>(std::max(layout_.space.width, 0)) *
+               static_cast<std::size_t>(std::max(height_, 0))) {}
+
+// A piece of `from` put in at (x, y), colour 0 clear, nothing below `max_y`.
+void cockpit_compositor::put(const content::image& from, int cut_x, int cut_y, int w, int h, int x,
+                             int y, int max_y) {
+    for (int j = 0; j < h; ++j) {
+        if (y + j < 0 || y + j > max_y)
+            continue;
+        for (int i = 0; i < w; ++i) {
+            const auto c = from.pixels[static_cast<std::size_t>(cut_y + j) *
+                                           static_cast<std::size_t>(from.width) +
+                                       static_cast<std::size_t>(cut_x + i)];
+            if (c != 0)
+                at(x + i, y + j) = c;
+        }
+    }
+}
+
+// Each pixel of the rectangle that is `from` becomes `to`.
+void cockpit_compositor::swap(int x, int y, int w, int h, std::uint8_t from, std::uint8_t to) {
+    for (int j = 0; j < h; ++j)
+        for (int i = 0; i < w; ++i) {
+            auto& pixel = at(x + i, y + j);
+            if (pixel == from)
+                pixel = to;
+        }
+}
+
+// The rectangle all one colour.
+void cockpit_compositor::fill(int x, int y, int w, int h, std::uint8_t colour) {
+    for (int j = 0; j < h; ++j)
+        std::fill_n(picture_.begin() + (y + j) * width() + x, w, colour);
+}
+
+void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
+                                       const content::image& cockpit,
+                                       const panel_readings& readings,
+                                       const light_colours& lights) {
+    const auto& l = layout_;
+    std::copy(panel.begin(), panel.end(), picture_.begin());
+    // The picture has the gauge parts in the place of the view: the view is cleared.
+    fill(l.window.x, l.window.y, l.window.w, l.window.h, 0);
+    // The gun's meter: the block goes bright, then dark from the top by what is still to wait.
+    const int dark_rows = std::min((readings.gun_wait + 0x1F) >> 5, l.meter.h);
+    for (int y = 0; y < l.meter.h; ++y)
+        for (int x = 0; x < l.meter.w; ++x) {
+            auto& pixel = at(l.meter.x + x, l.meter.y + y);
+            if (pixel == lights[0])
+                pixel = lights[2];
+            if (y < dark_rows && pixel == lights[2])
+                pixel = lights[0];
+        }
+    // The crosses: all dark, then lit by the missiles left in the store.
+    const auto lit = lights[2], dark = lights[0];
+    const int crosses_end = l.crosses.x + l.crosses.w;
+    swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
+    if (const int carried = readings.missiles; carried > 0) {
+        int w = carried * 4;
+        if (carried > 5) {
+            w -= l.crosses.w;
+            swap(crosses_end - w, l.crosses.y, w, 4, dark, lit);
+            w = l.crosses.w;
+        }
+        swap(crosses_end - w, l.crosses.y + 6, w, 4, dark, lit);
+    }
+    // The speed: the slider is at the bottom when stopped and at the top at the best engines'
+    // speed, where it stays for anything faster.
+    const auto& s = l.slider;
+    const int down =
+        (speed_range - std::clamp(readings.speed, 0, speed_range)) * s.travel / speed_range;
+    fill(s.x, s.top, s.w, s.h, 0);
+    put(cockpit, s.cut_x, s.cut_y, s.w, s.h, s.x, down + s.top, s.max_y);
+    // The fuel: the gauge sinks as the tank empties; a line runs down the side of it.
+    const auto& f = l.fuel;
+    const int fuel = std::clamp(readings.fuel, 0, full_tank);
+    fill(f.x, s.top, f.w, f.h, 0);
+    for (int y = s.top; y <= f.max_y; ++y)
+        at(f.line_x, y) = f.line_colour;
+    put(cockpit, f.cut_x, s.cut_y, f.cut_w, f.h, f.x,
+        (full_tank - fuel) * f.travel / full_tank + s.top, f.max_y);
+    // The line the target's hull bar goes on, and the message bar under the view, are clear.
+    std::fill_n(picture_.begin() + l.hull_bar.y * width() + l.hull_bar.clear_from,
+                l.hull_bar.clear_to - l.hull_bar.clear_from + 1, std::uint8_t{0});
+    fill(l.message.clear.x, l.message.clear.y, l.message.clear.w, l.message.clear.h, 0);
+}
+
+void cockpit_compositor::clear() {
+    std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
+}
+
+void cockpit_compositor::paint_light(std::span<std::uint8_t> panel, int x, int y, int w, int h,
+                                     std::uint8_t from, std::uint8_t to) const {
+    const int across = layout_.space.width, down = layout_.space.height;
+    for (int py = y; py < y + h && py < down; ++py)
+        for (int px = x; px < x + w && px < across; ++px) {
+            auto& pixel = panel[static_cast<std::size_t>(py) * static_cast<std::size_t>(across) +
+                                static_cast<std::size_t>(px)];
+            if (pixel == from)
+                pixel = to;
+        }
+}
+
+void cockpit_compositor::streaking_stars(const flight::starfield& stars, int left, int top,
+                                         int width, int height) {
+    // (The middle of the view is one column and row short of the window's.)
+    const int mx = (width - 1) / 2, my = (height - 1) / 2;
+    const auto plot = [&](int x, int y, int colour) {
+        if (x >= 0 && x < width && y >= 0 && y < height)
+            at(left + x, top + y) = static_cast<std::uint8_t>(colour);
+    };
+    for (int i = 0; i < flight::starfield::count; ++i) {
+        const auto s = stars.at(i);
+        const auto l = stars.streak_of(i);
+        if (l.x0 == l.x1 && l.y0 == l.y1) {
+            plot(mx + s.x, my + s.y, s.colour);
+            continue;
+        }
+        // A star pushed out leaves a line (from where the push began to where it ended).
+        int x0 = mx + l.x0, y0 = my + l.y0;
+        const int x1 = mx + l.x1, y1 = my + l.y1;
+        const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1,
+                  sy = y0 < y1 ? 1 : -1;
+        int err = dx + dy;
+        for (int guard = 0; guard < 400; ++guard) {
+            plot(x0, y0, s.colour);
+            if (x0 == x1 && y0 == y1)
+                break;
+            const int e2 = 2 * err;
+            if (e2 >= dy)
+                err += dy, x0 += sx;
+            if (e2 <= dx)
+                err += dx, y0 += sy;
+        }
+    }
+}
+
+void cockpit_compositor::points(const flight::starfield& stars, int view_h) {
+    const int w = width();
+    for (int i = 0; i < flight::starfield::count; ++i) {
+        const auto s = stars.at(i);
+        const int x = (w - 1) / 2 + s.x, y = (view_h - 1) / 2 + s.y;
+        if (x >= 0 && x < w && y >= 0 && y < view_h)
+            at(x, y) = static_cast<std::uint8_t>(s.colour);
+    }
+}
+
+void cockpit_compositor::start_missile_panel(std::span<const std::uint8_t> panel, bool turret) {
+    const auto& m = layout_.missile;
+    const int view_h = turret ? height() : m.view_h;
+    if (turret)
+        clear();
+    else
+        std::copy(panel.begin(), panel.end(), picture_.begin());
+    fill(0, 0, width(), view_h, 0);
+    // The radar's field is clear for the marks.
+    fill(m.radar_x, m.radar_y, layout_.radar.w, layout_.radar.h, 0);
+}
+
+void cockpit_compositor::missile_gauges(const content::image& picture,
+                                        std::span<const dark_place> dark,
+                                        const craft_readings& craft) {
+    const auto& m = layout_.missile;
+    const int down = height();
+    for (const auto& bar : dark)
+        for (const auto& colours : m.dark_bar)
+            for (int j = 0; j < bar.h && bar.y + j < down; ++j)
+                for (int i = 0; i < bar.w; ++i) {
+                    auto& pixel = at(bar.x + i, bar.y + j);
+                    if (pixel == colours.from)
+                        pixel = colours.to;
+                }
+    // The three instruments at the right: the craft's hull, speed and charge.
+    fill(m.gauges.x, m.gauges.y, m.gauges.w, m.gauges.h, 0);
+    fill(m.filler.x, m.filler.y, m.filler.w, m.filler.h, m.filler_colour);
+    put(picture, m.hull.cut_x, m.hull.cut_y, m.piece_w, m.piece_h, m.hull.x,
+        m.piece_base - craft.hull_rise, m.gauges_max_y);
+    put(picture, m.speed.cut_x, m.speed.cut_y, m.piece_w, m.piece_h, m.speed.x,
+        m.piece_base - craft.speed_rise, m.gauges_max_y);
+    put(picture, m.charge.cut_x, m.charge.cut_y, m.piece_w, m.piece_h, m.charge.x,
+        m.piece_base - craft.charge_rise, m.gauges_max_y);
+}
+
+void cockpit_compositor::doors(const content::image& doors, int tick) {
+    draw_bay_doors(picture_, doors, tick, layout_);
+}
+
+void cockpit_compositor::show(render::renderer& r) const {
+    content::image shot;
+    shot.width = width();
+    shot.height = height();
+    shot.pixels = picture_;
+    r.draw_sprite({}, 0, 0, shot);
+}
+
+void cockpit_compositor::shake(render::renderer& r, const core::layout_space& space, int pixels) {
+    const int w = space.width, h = space.height;
+    const auto scratch = r.create_page();
+    r.copy_rect({}, 0, 0, w, h, {scratch}, 0, 0);
+    r.fill_rect({}, {0, render::color_op::replace}, {w - pixels, h - 1, pixels, 1});
+    for (int y = 0; y < h; ++y) {
+        r.copy_rect({scratch}, pixels, y, w - pixels, 1, {}, 0, y);
+        if (y + 1 < h)
+            r.copy_rect({scratch}, 0, y + 1, pixels, 1, {}, w - pixels, y);
+    }
+    r.destroy_page(scratch);
+}
+
+} // namespace starspeed::games::screens

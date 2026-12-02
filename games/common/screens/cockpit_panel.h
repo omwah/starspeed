@@ -3,6 +3,8 @@
 #include "content/content.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/flight/palette_cycle.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/screens.h"
 
@@ -31,6 +33,8 @@ public:
         std::array<std::uint16_t, 6> glow_shades{163, 163, 164, 165, 165, 164};
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         flight::palette_blink::tables blink_tables;
+        /// Where the panel's instruments are (the picture is the layout's space).
+        cockpit_layout layout = original_cockpit_layout();
     };
     /// `palette` is what the screen is shown with: the glow's five entries are taken from it.
     cockpit_panel(assets a, const content::palette& palette);
@@ -44,12 +48,15 @@ public:
     /// The picture with the lights as last refreshed and the meter, the missiles and the gauges as
     /// `readings` has them, the view and the bar under it cleared.
     const std::vector<std::uint8_t>& compose(const instrument_readings& readings);
+    /// (Temporary: the composition as it was, to compare with.)
+    const std::vector<std::uint8_t>& old_compose(const instrument_readings& readings);
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 
 private:
     assets assets_;
     std::vector<std::uint8_t> panel_, picture_, light_now_;
+    cockpit_compositor compositor_;
     flight::palette_cycle glow_;
     flight::palette_blink blink_;
 };

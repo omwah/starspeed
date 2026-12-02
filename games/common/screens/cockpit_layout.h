@@ -1,0 +1,135 @@
+#pragma once
+// Where everything of the cockpit goes: the view's window, the instruments on the panels, the
+// radar, the target's display, the line under the view, the missile's panel and the plain view of
+// a fight without a cockpit picture. Every place is in units of the cockpit's space; every colour
+// is a palette entry.
+
+#include "core/layout.h"
+
+#include <array>
+#include <cstdint>
+
+namespace starspeed::games::screens {
+
+/// A rectangle of the cockpit's space.
+struct cockpit_rect {
+    int x = 0, y = 0, w = 0, h = 0;
+    friend constexpr bool operator==(const cockpit_rect&, const cockpit_rect&) = default;
+};
+
+/// A piece cut from a picture (at `cut_x`, `cut_y`) and put at `x` across.
+struct cockpit_cut {
+    int cut_x = 0, cut_y = 0, x = 0;
+    friend constexpr bool operator==(const cockpit_cut&, const cockpit_cut&) = default;
+};
+
+/// One colour of a picture shown as another.
+struct cockpit_swap {
+    std::uint8_t from = 0, to = 0;
+    friend constexpr bool operator==(const cockpit_swap&, const cockpit_swap&) = default;
+};
+
+/// The layout record of the cockpit and its views.
+struct cockpit_layout {
+    /// The space the cockpit is drawn in: its pictures (the cockpit's, the missile's panel and the
+    /// bay's doors) are this size.
+    core::layout_space space;
+    /// The 3D view out of the ship, cleared on the panel; the sight is at its middle.
+    cockpit_rect window{0x20, 1, 256, 106};
+    /// The stars' field: the last column and row the stars of a view wrap at.
+    int star_field_w = 255, star_field_h = 105;
+    /// The radar's field on the panel (the marks are clipped to it; its middle is the ship's).
+    cockpit_rect radar{0xA1, 0x7C, 100, 75};
+    /// The target's display, where the chosen target turns.
+    cockpit_rect display{0x3C, 0x7C, 100, 75};
+    /// The target's hull bar: the row it is drawn on and its middle, and the part of the row that
+    /// is cleared for it (`clear_from` to `clear_to`); its whole length in one colour, what is left
+    /// of it in another.
+    struct hull_bar_place {
+        int y = 0x78, middle = 0xA0, clear_from = 0x57, clear_to = 0xE7;
+        std::uint8_t whole_colour = 13, left_colour = 4;
+        friend constexpr bool operator==(const hull_bar_place&, const hull_bar_place&) = default;
+    } hull_bar;
+    /// The bar under the view that lines are put up in: cleared, and a line set in its middle at
+    /// (`text_x`, `text_y`) across `clear.w`.
+    struct message_place {
+        cockpit_rect clear{73, 108, 174, 7};
+        int text_x = 74, text_y = 109;
+        std::uint8_t colour = 2;
+        friend constexpr bool operator==(const message_place&, const message_place&) = default;
+    } message;
+    /// The gun's meter: a block of the picture bright while the gun is ready and dark from the top
+    /// by what it has still to wait.
+    cockpit_rect meter{0x12F, 0x13, 12, 0x15};
+    /// The crosses that show the missiles carried: two rows of four columns to a missile, the
+    /// lower row (at `y` + 6) filled first from the right.
+    cockpit_rect crosses{0x127, 0x31, 0x14, 10};
+    /// The speed slider: the piece of the cockpit picture at (`cut_x`, `cut_y`), `w` x `h`, put in
+    /// its column from `top` (at full speed) down by up to `travel`, nothing below `max_y`.
+    struct slider_place {
+        int x = 0x127, top = 0x3D, w = 10, h = 0x27, cut_x = 0x23, cut_y = 2, max_y = 99,
+            travel = 0x25;
+        friend constexpr bool operator==(const slider_place&, const slider_place&) = default;
+    } slider;
+    /// The fuel gauge: the piece at (`cut_x`, the slider's `cut_y`), `cut_w` x `h`, cleared over
+    /// `w` and sinking by up to `travel` from the slider's top as the tank empties; a line of
+    /// `line_colour` runs down column `line_x` from the top to `max_y`.
+    struct fuel_place {
+        int x = 0x132, w = 0xB, h = 0x28, cut_x = 0x32, cut_w = 13, line_x = 0x13E, max_y = 100,
+            travel = 0x26;
+        std::uint8_t line_colour = 0x81;
+        friend constexpr bool operator==(const fuel_place&, const fuel_place&) = default;
+    } fuel;
+    /// The first of the five palette entries of the red glow along the panels.
+    int glow_first = 26;
+    /// The sight's colour.
+    std::uint8_t sight_colour = 7;
+    /// What the view turns to when a ray has done its harm.
+    std::uint8_t glare_colour = 0x10;
+    /// Where the bay's doors are put: their picture's top left corner (only what falls in the
+    /// window is drawn).
+    int doors_x = 0, doors_y = 0;
+
+    /// What is flown away from the ship: the view across the top of the space, `view_h` rows
+    /// (the turret's is the whole space), with the missile's panel under it.
+    struct missile_place {
+        int view_h = 0x72;
+        /// The radar's field on the missile's panel (its size is the cockpit radar's).
+        int radar_x = 0x6D, radar_y = 0x7C;
+        /// The white-out over the view when the missile hits.
+        std::uint8_t flash_colour = 13;
+        /// The room of the three instruments at the right, cleared; nothing of them below `max_y`.
+        cockpit_rect gauges{0xFA, 0x8E, 0x2B, 0x27};
+        int gauges_max_y = 0xB4;
+        /// The bottom the pieces rise from, and each piece's size.
+        int piece_base = 0xB0, piece_w = 0x10, piece_h = 0x26;
+        /// The strip filled beside them, and its colour.
+        cockpit_rect filler{0x125, 0x8E, 3, 0x27};
+        std::uint8_t filler_colour = 8;
+        /// The pieces of the panel's picture for the craft's hull, speed and blasters' charge.
+        cockpit_cut hull{0x96, 0xA1, 0x118}, speed{0x85, 0xA1, 0x109}, charge{0x74, 0xA1, 0xFA};
+        /// The colours of the systems' bars that go dark (each `from` shows as `to`).
+        std::array<cockpit_swap, 2> dark_bar{{{10, 0x0C}, {0x49, 0x1A}}};
+        /// The name of the system last hit: at (`x`, `y`), centred over `w`, in two colours a
+        /// pixel apart.
+        cockpit_rect system_name{31, 174, 44, 7};
+        std::uint8_t name_colour = 0x1A, name_shadow = 0x0C;
+        friend constexpr bool operator==(const missile_place&, const missile_place&) = default;
+    } missile;
+
+    /// A fight drawn without a cockpit picture: the view, and lines of text under it.
+    struct plain_place {
+        int view_w = 320, view_h = 150;
+        int text_x = 8, banner_y = 4;
+        /// The text's lines below the view, from its bottom.
+        std::array<int, 3> lines{6, 18, 30};
+        friend constexpr bool operator==(const plain_place&, const plain_place&) = default;
+    } plain;
+
+    friend constexpr bool operator==(const cockpit_layout&, const cockpit_layout&) = default;
+};
+
+/// The original games' cockpit.
+const cockpit_layout& original_cockpit_layout();
+
+} // namespace starspeed::games::screens

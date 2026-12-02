@@ -8,7 +8,7 @@
 
 namespace starspeed::games::flight {
 
-/// Where the radar puts its marks: a 100 x 75 pixel field.
+/// Where the radar puts its marks: a field of the radar's size (100 x 75 in the original games).
 class radar_canvas {
 public:
     virtual ~radar_canvas() = default;
@@ -41,6 +41,12 @@ public:
 
     radar() = default;
     explicit radar(tables t) : tables_(t) {}
+    /// The field the marks go on: its middle is the ship's place.
+    void set_field(int field_width, int field_height) {
+        field_w_ = field_width, field_h_ = field_height;
+    }
+    int field_width() const { return field_w_; }
+    int field_height() const { return field_h_; }
     int level() const { return level_; }
     void zoom_out() { level_ = level_ < highest_level ? level_ + 1 : highest_level; }
     void zoom_in() { level_ = level_ > lowest_level ? level_ - 1 : lowest_level; }
@@ -54,6 +60,7 @@ public:
 private:
     void ellipse(radar_canvas& out, int a, int b, int cx, int cy) const;
     tables tables_;
+    int field_w_ = width, field_h_ = height;
     int level_ = default_level;
 };
 

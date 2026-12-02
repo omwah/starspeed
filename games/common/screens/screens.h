@@ -18,6 +18,8 @@
 #include "games/common/flight/starfield.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/animated_scene.h"
+#include "games/common/screens/cockpit_compositor.h"
+#include "games/common/screens/cockpit_layout.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/instruments.h"
 #include "games/common/screens/system_view_layout.h"
@@ -635,8 +637,30 @@ public:
             std::shared_ptr<int> departure;
         };
         std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
+        /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
+        /// size).
+        cockpit_layout layout = original_cockpit_layout();
     };
     explicit combat_screen(assets a, core::shared_rng chance = {});
+    /// The space of the cockpit's layout.
+    core::layout_space layout() const override { return assets_.layout.space; }
+    /// The window the 3D view is drawn in: the cockpit's, or the plain view without a cockpit
+    /// picture.
+    space3d::view_window scene_window() const;
+    /// The window the target's display is drawn in.
+    static space3d::view_window display_window(const cockpit_layout& layout);
+    /// (Temporary: the drawing as it was on `old_ctx` and as it is now on `new_ctx`, from the same
+    /// state.)
+    void compare_draw_both(screen_context& old_ctx, screen_context& new_ctx);
+    /// (Temporary: what the drawing turns on now.)
+    struct compare_state {
+        bool cockpit = false, missile_scene = false, turret = false, flash = false, pod = false,
+             passing = false, driving = false, coming_in = false, doors = false,
+             leaving_bay = false, shake = false, banner = false, target = false, detail_low = false,
+             many_missiles = false, no_missiles = false, gun_waits = false, system_name = false,
+             glare = false, ray = false, beams = false;
+    };
+    compare_state compare_now() const;
     int target() const { return target_; }
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
@@ -706,14 +730,26 @@ private:
     void pod_frame();
     void draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range);
     void draw_target_bracket(render::renderer& r, const render::view& window, int cx, int cy);
-    /// The slider and the fuel gauge on the right panel, drawn into `picture_`.
-    void draw_ship_gauges();
+    /// What the panel's instruments show now.
+    cockpit_compositor::panel_readings panel_readings() const;
+    // (Temporary: the drawing as it was.)
+    void old_draw_ship_gauges();
+    void old_draw_missile_gauges();
+    void old_draw_missile_scene(screen_context& ctx);
+    void old_shake_screen(render::renderer& r, int pixels);
+    void old_draw_doors();
+    void old_draw_streaking_stars(const flight::starfield& stars, int left, int top, int width,
+                                  int height);
+    void old_draw_scene(screen_context& ctx);
     void draw_scene(screen_context& ctx);
     void apply_palettes(screen_context& ctx);
     void draw_missile_scene(screen_context& ctx);
     /// The view out of a craft that points as `look` says.
     static space3d::mat3 view_of(const space3d::trig& t, const flight::attitude& look);
     void draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window);
+    /// The same into `pixels`, `stride` bytes to a row.
+    void draw_objects_into(std::uint8_t* pixels, int stride, int eye, const flight::attitude& look,
+                           const space3d::view_window& window);
     /// What this game frame shows from the eye: taken when the frame has run (see `look_from`).
     struct view_of_frame {
         int eye = -1;
@@ -763,6 +799,7 @@ private:
     void draw_radar(render::renderer& r, int eye, int x0, int y0);
     void refresh_lights();
     void draw_target_model();
+    void draw_target_model_into(std::uint8_t* pixels, int stride);
     void draw_target_hull(render::renderer& r);
     assets assets_;
     core::shared_rng rng_;
@@ -829,9 +866,8 @@ private:
     int drive_left_ = 0; ///< game frames of the spindrive's rush still to run
     int coming_in_ = 0;  ///< game frames of the way in still to run (see `come_out_of_drive`)
     void take_stars();   ///< the stars of the screen before, if they are the ones to go on with
-    void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned and its speed
-    /// The stars into a window of the picture, each pushed one as the line of its push.
-    void draw_streaking_stars(const flight::starfield& stars, int left, int top, int width, int height);
+    void move_stars();   ///< the stars' step of one game frame, by what the flown craft has turned
+                         ///< and its speed
     int arrival_updates_ = 0;      ///< updates since the cockpit appeared out of the bay
     void draw_doors();
     int blaster_charge_ = 0;       ///< what the blasters of a craft have to fire with (0 to 0x800)
@@ -873,6 +909,7 @@ private:
     std::unique_ptr<present::model_painter> painter_;
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
+    cockpit_compositor compositor_; ///< puts the cockpit's picture together
     std::vector<std::uint8_t> picture_;
     std::vector<flight::turn_rates> pending_;
 };

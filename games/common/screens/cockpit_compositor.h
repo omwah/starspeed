@@ -1,0 +1,105 @@
+#pragma once
+// How the cockpit's picture is put together, byte by byte, from the panel, its instruments, the
+// view's stars, the missile's panel and the bay's doors, at the places a `cockpit_layout` gives;
+// and how it is shown.
+
+#include "content/content.h"
+#include "games/common/flight/starfield.h"
+#include "games/common/screens/cockpit_layout.h"
+#include "render/renderer.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+/// The cockpit's picture: palette indices over the whole of the layout's space (over the plain
+/// view only, for a fight without a cockpit picture), with what each part of the cockpit puts in
+/// it. Shown on any renderer by `show`, a block of pixels to a unit where the renderer has more.
+class cockpit_compositor {
+public:
+    /// `cockpit` says whether there is a cockpit picture (otherwise the picture is the plain
+    /// view's rows only).
+    explicit cockpit_compositor(const cockpit_layout& layout, bool cockpit = true);
+
+    const cockpit_layout& layout() const { return layout_; }
+    int width() const { return layout_.space.width; }
+    int height() const { return height_; }
+    /// The bytes, `width()` to a row.
+    std::vector<std::uint8_t>& picture() { return picture_; }
+    const std::vector<std::uint8_t>& picture() const { return picture_; }
+    /// The byte of (x, y).
+    std::uint8_t& at(int x, int y) {
+        return picture_[static_cast<std::size_t>(y) * static_cast<std::size_t>(width()) +
+                        static_cast<std::size_t>(x)];
+    }
+
+    /// The colours of a panel light: not fitted, fitted but not working, working, and hit.
+    using light_colours = std::array<std::uint8_t, 4>;
+    /// What the instruments of the panel show.
+    struct panel_readings {
+        int gun_wait = 0; ///< what the gun has still to wait
+        int missiles = 0; ///< carried
+        int speed = 0;    ///< as the slider shows it (0 to `speed_range`)
+        int fuel = 500;   ///< 500 a full tank
+    };
+    /// The speed at the top of the slider's column.
+    static constexpr int speed_range = 64;
+    /// The tank's fill when full.
+    static constexpr int full_tank = 500;
+
+    /// The panel (`panel`, the cockpit picture with its lights painted) with the view cleared,
+    /// the gun's meter, the crosses, the slider and fuel gauge (cut from `cockpit`), and the
+    /// hull bar's row and the message bar cleared.
+    void compose_panel(std::span<const std::uint8_t> panel, const content::image& cockpit,
+                       const panel_readings& readings, const light_colours& lights);
+    /// The plain view, all black.
+    void clear();
+
+    /// Paints a light of `panel` (a picture of the layout's size): each pixel of `rect` that is
+    /// `from` becomes `to`.
+    void paint_light(std::span<std::uint8_t> panel, int x, int y, int w, int h, std::uint8_t from,
+                     std::uint8_t to) const;
+
+    /// The stars in `window`, each pushed one as the line of its push.
+    void streaking_stars(const flight::starfield& stars, int left, int top, int width, int height);
+    /// The stars as points over the top `view_h` rows of the whole width.
+    void points(const flight::starfield& stars, int view_h);
+
+    /// The missile's panel (`panel`; the turret's view has none and is all black) with the
+    /// view's rows and the radar's field cleared.
+    void start_missile_panel(std::span<const std::uint8_t> panel, bool turret);
+    /// What the craft flown reads on the missile's panel: the systems' bars gone dark, and its
+    /// hull, speed and charge as pieces of `picture` risen by each.
+    struct craft_readings {
+        int hull_rise = 0, speed_rise = 0, charge_rise = 0;
+    };
+    struct dark_place {
+        int x = 0, y = 0, w = 0, h = 0;
+    };
+    void missile_gauges(const content::image& picture, std::span<const dark_place> dark,
+                        const craft_readings& craft);
+
+    /// The bay's doors `tick` ticks after they appear.
+    void doors(const content::image& doors, int tick);
+
+    /// Puts the picture on `r` at the top left.
+    void show(render::renderer& r) const;
+    /// The whole screen read from `pixels` further on, as a run of memory: the end of a row is the
+    /// start of the next, and the last row runs out into black.
+    static void shake(render::renderer& r, const core::layout_space& space, int pixels);
+
+private:
+    void put(const content::image& from, int cut_x, int cut_y, int w, int h, int x, int y,
+             int max_y);
+    void swap(int x, int y, int w, int h, std::uint8_t from, std::uint8_t to);
+    void fill(int x, int y, int w, int h, std::uint8_t colour);
+
+    cockpit_layout layout_;
+    int height_ = 0;
+    std::vector<std::uint8_t> picture_;
+};
+
+} // namespace starspeed::games::screens

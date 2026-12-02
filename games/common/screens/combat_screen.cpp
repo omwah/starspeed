@@ -96,6 +96,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
               assets_.weapons.get(), assets_.traits.revised_ai, assets_.options}),
       painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
       target_painter_(present::make_painter(assets_.player.presentation, *assets_.player.trig)),
+      compositor_(assets_.layout, assets_.cockpit != nullptr),
       picture_(static_cast<std::size_t>(screen_w) * (assets_.cockpit ? screen_h : view_h)) {
     world_.damage_unit = static_cast<std::int16_t>(assets_.damage_unit);
     if (assets_.approach_rules_given)
@@ -119,28 +120,16 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         // The display looks down on the target from a slant.
         const auto& t = *assets_.player.trig;
         target_view_.camera = space3d::rotation_zyx(t, 0, 0x1000, 0);
-        target_view_.window = {display_x,
-                               display_y,
-                               display_x + display_w - 1,
-                               display_y + display_h - 1,
-                               display_x + (display_w - 1) / 2,
-                               display_y + display_h / 2};
+        target_view_.window = display_window(assets_.layout);
     }
-    if (assets_.cockpit)
-        scene_view_.window = {window_x,
-                              window_y,
-                              window_x + window_w - 1,
-                              window_y + window_h - 1,
-                              (window_x + window_x + window_w - 1) / 2,
-                              (window_y + window_y + window_h - 1) / 2};
-    else
-        scene_view_.window = {0, 0, view_w - 1, view_h - 1, view_w / 2, view_h / 2};
+    scene_view_.window = scene_window();
     attitude_.orientation = flight::identity();
     radar_ = flight::radar(assets_.radar_tables);
+    radar_.set_field(assets_.layout.radar.w, assets_.layout.radar.h);
     if (assets_.cockpit) {
         panel_ = assets_.cockpit->pixels;
-        if (assets_.missile_panel && assets_.missile_panel->width == screen_w &&
-            assets_.missile_panel->height == screen_h)
+        if (assets_.missile_panel && assets_.missile_panel->width == assets_.layout.space.width &&
+            assets_.missile_panel->height == assets_.layout.space.height)
             missile_panel_ = assets_.missile_panel->pixels;
         else
             assets_.missile_panel.reset();
@@ -151,7 +140,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         std::array<flight::palette_cycle::colour, flight::palette_cycle::length> start;
         std::array<flight::palette_cycle::colour, flight::palette_cycle::loop> shades;
         for (int i = 0; i < flight::palette_cycle::length; ++i)
-            start[static_cast<std::size_t>(i)] = at(glow_first + i);
+            start[static_cast<std::size_t>(i)] = at(assets_.layout.glow_first + i);
         for (int i = 0; i < flight::palette_cycle::loop; ++i)
             shades[static_cast<std::size_t>(i)] =
                 at(assets_.glow_shades[static_cast<std::size_t>(i)] & 0xFF);
@@ -161,7 +150,7 @@ combat_screen::combat_screen(assets a, core::shared_rng chance)
         light_now_.assign(assets_.lights.size(), assets_.light_colours[0]);
     }
     if (!assets_.stars)
-        stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
+        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
     combat::spawn_player(world_);
     world_.system_number = assets_.system_number;
     world_.level = assets_.level;
@@ -615,11 +604,12 @@ void combat_screen::move_stars() {
     m.roll = static_cast<std::int16_t>(turned_roll_);
     m.speed = world_.objects[static_cast<std::size_t>(world_.viewpoint)].speed;
     m.frame_ticks = timing.rate;
+    const auto& l = assets_.layout;
+    m.field_width = l.star_field_w, m.field_height = l.star_field_h;
     if (world_.viewpoint == 0)
-        stars_.step(*assets_.math, rng_, assets_.star_tables, m, window_w - 1,
-                    window_h - 1);
+        stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.window.w - 1, l.window.h - 1);
     else
-        missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, screen_w - 1,
+        missile_stars_.step(*assets_.math, rng_, assets_.star_tables, m, l.space.width - 1,
                             view_height() - 1);
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
 }
@@ -685,7 +675,7 @@ screen_action combat_screen::update(screen_context& ctx) {
     if (back_from_room_) {
         back_from_room_ = false;
         // The view is set up afresh, with stars of its own.
-        stars_.scatter(rng_, assets_.star_tables, window_w, window_h);
+        stars_.scatter(rng_, assets_.star_tables, assets_.layout.window.w, assets_.layout.window.h);
         ctx.play(cues::stop);
         view_sound();
     }
@@ -1060,7 +1050,8 @@ void combat_screen::pod_frame() {
 
 void combat_screen::draw_cockpit_sight(render::renderer& r, int mx, int my, int eye, int range) {
     const bool unseen = !assets_.empty && assets_.traits.fought_unseen;
-    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, unseen), frames_);
+    draw_sight(r, {}, mx, my, sight_shows_box(world_.in_sight(eye).gap, range, unseen), frames_,
+               assets_.layout.sight_colour);
 }
 
 void combat_screen::refresh_lights() {
@@ -1094,19 +1085,17 @@ void combat_screen::refresh_lights() {
             if (state == now)
                 continue;
             const auto& rect = assets_.lights[light];
-            for (int y = rect.y; y < rect.y + rect.h && y < screen_h; ++y)
-                for (int x = rect.x; x < rect.x + rect.w && x < screen_w; ++x) {
-                    auto& pixel = panel_[static_cast<std::size_t>(y) * screen_w +
-                                         static_cast<std::size_t>(x)];
-                    if (pixel == now)
-                        pixel = colour;
-                }
+            compositor_.paint_light(panel_, rect.x, rect.y, rect.w, rect.h, now, colour);
             now = colour;
         }
     }
 }
 
 void combat_screen::draw_target_model() {
+    draw_target_model_into(compositor_.picture().data(), compositor_.width());
+}
+
+void combat_screen::draw_target_model_into(std::uint8_t* pixels, int stride) {
     if (target_ < 0)
         return;
     shown_target shown;
@@ -1129,7 +1118,7 @@ void combat_screen::draw_target_model() {
     model.animation = shown.animation;
     model.lit = shown.lit;
     model.plain = detail() < 2;
-    target_painter_->begin(target_view_, {picture_.data(), screen_w});
+    target_painter_->begin(target_view_, {pixels, stride});
     target_painter_->draw(model);
     target_painter_->end();
 }
@@ -1138,16 +1127,16 @@ void combat_screen::draw_target_hull(render::renderer& r) {
     if (target_ < 0)
         return;
     const auto& o = world_.objects[static_cast<std::size_t>(target_)];
-    draw_hull_bar(r, o.hull, o.damage_taken);
+    draw_hull_bar(r, o.hull, o.damage_taken, assets_.layout.hull_bar);
 }
 
 void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
     // The marks go on the field under the view: a pixel or a line at a time.
     class field final : public flight::radar_canvas {
     public:
-        field(render::renderer& target, int x0, int y0) : r_(target) {
+        field(render::renderer& target, int x0, int y0, int w, int h) : r_(target) {
             view_.origin_x = x0, view_.origin_y = y0;
-            view_.max_x = flight::radar::width - 1, view_.max_y = flight::radar::height - 1;
+            view_.max_x = w - 1, view_.max_y = h - 1;
         }
         void plot(int x, int y, int colour) override {
             r_.plot(view_, {static_cast<render::color_index>(colour), render::color_op::replace}, x,
@@ -1161,7 +1150,7 @@ void combat_screen::draw_radar(render::renderer& r, int eye, int x0, int y0) {
     private:
         render::renderer& r_;
         render::view view_;
-    } canvas(r, x0, y0);
+    } canvas(r, x0, y0, radar_.field_width(), radar_.field_height());
     radar_.draw_rings(canvas);
     const auto& me = world_.objects[static_cast<std::size_t>(eye)];
     const auto camera = flight::matrix_from_angles(*world_.env().math, me.heading,
@@ -1212,17 +1201,16 @@ std::optional<combat_screen::scene_eye> combat_screen::eye_now() const {
         // (While the escape pod makes its way home only the stars are in the view.)
         if (pod_phase_ >= 0 || world_.viewpoint == 0)
             return std::nullopt;
-        const int view_h = world_.viewpoint == 1 ? screen_h : missile_view_h;
-        return scene_eye{world_.viewpoint, &missile_attitude_,
-                         {0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2}};
+        const int view_h = view_height(), across = assets_.layout.space.width;
+        return scene_eye{world_.viewpoint,
+                         &missile_attitude_,
+                         {0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2}};
     }
     // (In the meeting on a journey only the stars are in the view.)
     if (passing_ != 0)
         return std::nullopt;
-    return scene_eye{0, &attitude_,
-                     assets_.cockpit
-                         ? space3d::view_window{window_x, window_y, window_x + window_w - 1, window_y + window_h - 1}
-                         : space3d::view_window{0, 0, view_w - 1, view_h - 1}};
+    const auto window = scene_window();
+    return scene_eye{0, &attitude_, {window.left, window.top, window.right, window.bottom}};
 }
 
 combat_screen::view_of_frame combat_screen::look_out(combat::world& world, const scene_eye& from, bool rays) {
@@ -1261,6 +1249,12 @@ void combat_screen::settle_view() {
 }
 
 void combat_screen::draw_objects(int eye, const flight::attitude& look, const space3d::view_window& window) {
+    draw_objects_into(compositor_.picture().data(), compositor_.width(), eye, look, window);
+}
+
+void combat_screen::draw_objects_into(std::uint8_t* pixels, int stride, int eye,
+                                      const flight::attitude& look,
+                                      const space3d::view_window& window) {
     const auto& t = *assets_.player.trig;
     scene_view_.camera = view_of(t, look);
     const bool plain = detail() < 2;
@@ -1275,7 +1269,7 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     const view_of_frame& view = settled ? view_ : unsettled;
     // (Coming out of the drive, everything is still that much further along the way in.)
     const int back = coming_in_ > 0 ? coming_in_distance(coming_in_) : 0;
-    painter_->begin(scene_view_, {picture_.data(), screen_w});
+    painter_->begin(scene_view_, {pixels, stride});
     for (auto item : view.seen) {
         item.y = w16(item.y + back);
         const auto& o = world_.objects[static_cast<std::size_t>(item.index)];
@@ -1316,15 +1310,15 @@ void combat_screen::draw_objects(int eye, const flight::attitude& look, const sp
     }
     painter_->end();
     // The beams go over everything in view, and a ray on what is flown over them.
-    auto* corner = picture_.data() + window.top * screen_w + window.left;
+    auto* corner = pixels + window.top * stride + window.left;
     const int max_x = window.right - window.left, max_y = window.bottom - window.top;
     for (const auto& beam : view.beams)
-        fill_shape(corner, screen_w, max_x, max_y, beam);
+        fill_shape(corner, stride, max_x, max_y, beam);
     if (view.ray)
-        fill_shape(corner, screen_w, max_x, max_y, *view.ray);
+        fill_shape(corner, stride, max_x, max_y, *view.ray);
     if (view.glare)
         for (int y = 0; y <= max_y; ++y)
-            std::fill_n(corner + y * screen_w, max_x + 1, std::uint8_t{0x10});
+            std::fill_n(corner + y * stride, max_x + 1, assets_.layout.glare_colour);
 }
 
 void combat_screen::fly_missile(int index) {
@@ -1346,7 +1340,7 @@ void combat_screen::fly_missile(int index) {
         flight::matrix_from_angles(*assets_.math, m.heading, m.pitch, m.roll);
     missile_throttle_.target = m.speed;
     fire_ready_ = false; // the fire key has to be let go and pressed again
-    missile_stars_.scatter(rng_, assets_.star_tables, screen_w, view_height());
+    missile_stars_.scatter(rng_, assets_.star_tables, assets_.layout.space.width, view_height());
     turned_yaw_ = turned_pitch_ = turned_roll_ = 0;
     view_sound();
 }
@@ -1392,7 +1386,26 @@ void combat_screen::next_view() {
 
 int combat_screen::view_height() const {
     // The turret sees over the whole screen; a craft over the top part with its instruments below.
-    return world_.viewpoint == 1 ? screen_h : missile_view_h;
+    return world_.viewpoint == 1 ? assets_.layout.space.height : assets_.layout.missile.view_h;
+}
+
+space3d::view_window combat_screen::scene_window() const {
+    const auto& l = assets_.layout;
+    if (!assets_.cockpit)
+        return {
+            0, 0, l.plain.view_w - 1, l.plain.view_h - 1, l.plain.view_w / 2, l.plain.view_h / 2};
+    const auto& w = l.window;
+    return {w.x,
+            w.y,
+            w.x + w.w - 1,
+            w.y + w.h - 1,
+            (w.x + w.x + w.w - 1) / 2,
+            (w.y + w.y + w.h - 1) / 2};
+}
+
+space3d::view_window combat_screen::display_window(const cockpit_layout& layout) {
+    const auto& d = layout.display;
+    return {d.x, d.y, d.x + d.w - 1, d.y + d.h - 1, d.x + (d.w - 1) / 2, d.y + d.h / 2};
 }
 
 screen_action combat_screen::open_page(screen_context& ctx, std::unique_ptr<screen> page) {
@@ -1441,6 +1454,251 @@ void combat_screen::fire_turret() {
 }
 
 void combat_screen::draw_missile_gauges() {
+    std::vector<cockpit_compositor::dark_place> dark;
+    for (const auto& bar : dark_bars(assets_.gauge_bars, ship_))
+        dark.push_back({bar.x, bar.y, bar.w, bar.h});
+    // The three instruments at the right: the missile's hull, speed and range.
+    const auto& m =
+        world_
+            .objects[static_cast<std::size_t>(flash_clock_ > 0 ? flash_object_ : world_.viewpoint)];
+    const int hull = m.hull != 0 ? m.hull : 1;
+    const int left = m.hull - (m.damage_taken >> 1);
+    cockpit_compositor::craft_readings craft;
+    craft.hull_rise = std::clamp(left * 32 / hull, 0, 0x7FFF);
+    craft.speed_rise = m.speed * 32 / 200;
+    // The blasters' charge, for a craft that has blasters.
+    craft.charge_rise = m.weapons != 0 ? blaster_charge_ >> 6 : 0;
+    compositor_.missile_gauges(*assets_.missile_panel, dark, craft);
+}
+
+void combat_screen::draw_missile_scene(screen_context& ctx) {
+    // The view from the missile: the whole width and the top rows, the panel's own instruments
+    // below, the ship among the things seen.
+    auto& r = ctx.renderer;
+    const auto& l = assets_.layout;
+    r.clear(0, 0);
+    // (The turret's view is the whole screen, with no panel.)
+    const bool turret = world_.viewpoint == 1;
+    const int view_h = turret ? l.space.height : l.missile.view_h;
+    const int across = l.space.width;
+    compositor_.start_missile_panel(missile_panel_, turret);
+    const bool flying = world_.viewpoint != 0;
+    // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
+    const bool leaving = pod_phase_ >= 0;
+    if (leaving) {
+        compositor_.streaking_stars(missile_stars_, 0, 0, across, view_h);
+    } else if (flying) {
+        compositor_.points(missile_stars_, view_h);
+        const space3d::view_window whole{
+            0, 0, across - 1, view_h - 1, (across - 1) / 2, (view_h - 1) / 2};
+        const auto cockpit_window = std::exchange(scene_view_.window, whole);
+        draw_objects(world_.viewpoint, missile_attitude_, whole);
+        scene_view_.window = cockpit_window;
+    }
+    if (!turret)
+        draw_missile_gauges();
+    compositor_.show(r);
+    if (!turret && !leaving && system_name_clock_ > 0 && ship_.last_hit >= 0 &&
+        ship_.last_hit < static_cast<int>(assets_.system_names.size()))
+        draw_system_name(r, {},
+                         assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
+                         assets_.system_names[static_cast<std::size_t>(ship_.last_hit)], l.missile);
+    if (flying) {
+        if (!leaving)
+            draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, world_.viewpoint, 800);
+        // (The target's brackets are drawn from the ship's own view only.)
+        draw_radar(r, world_.viewpoint, l.missile.radar_x, l.missile.radar_y);
+    } else {
+        // The missile has hit: the view is white-out.
+        r.fill_rect({}, {l.missile.flash_colour, render::color_op::replace},
+                    {0, 0, across, l.missile.view_h});
+    }
+}
+
+int combat_screen::slider_speed() const {
+    // (While the ship surges out of the bay the original leaves the slider where it was.)
+    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
+                         arrival_updates_ < (58 + 53) * 700000 / 182065;
+    return surging ? 0 : std::clamp<int>(world_.objects[0].speed, 0, slider_range);
+}
+
+instrument_readings combat_screen::instruments() const {
+    instrument_readings now;
+    now.ship = &ship_;
+    now.missiles = missiles_;
+    now.speed = slider_speed();
+    now.gun_wait = fire_clock_;
+    return now;
+}
+
+cockpit_compositor::panel_readings combat_screen::panel_readings() const {
+    cockpit_compositor::panel_readings now;
+    now.gun_wait = fire_clock_;
+    now.missiles = missiles_;
+    now.speed = slider_speed();
+    now.fuel = assets_.fuel ? assets_.fuel() : cockpit_compositor::full_tank;
+    return now;
+}
+
+void combat_screen::draw(screen_context& ctx) {
+    take_stars();
+    draw_scene(ctx);
+    if (assets_.cockpit && blink_.scroll() != 0)
+        shake_screen(ctx.renderer, blink_.scroll());
+}
+
+void combat_screen::shake_screen(render::renderer& r, int pixels) {
+    // The whole screen is read from a few pixels further on, as a run of memory: the end of a row
+    // is the start of the next, and the last row runs out into black.
+    cockpit_compositor::shake(r, assets_.layout.space, pixels);
+}
+
+void combat_screen::apply_palettes(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    fade_enemy_colours();
+    palette_.apply(r, palette_colours_, ctx.colors);
+    // The bay's doors bring their own colours with them until the refit line is down.
+    if (assets_.doors && assets_.doors->pal) {
+        if (arrival_updates_ * 182065LL / 700000 < 111)
+            r.set_palette(0, assets_.doors->pal->colors);
+        else if (!doors_colours_gone_) {
+            doors_colours_gone_ = true;
+            r.set_palette(0, std::span<const content::rgb>(palette_colours_.colors.data(), 256));
+        }
+    }
+    if (assets_.cockpit) {
+        std::array<content::rgb, flight::palette_cycle::length> glow;
+        for (std::size_t i = 0; i < glow.size(); ++i)
+            glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
+        r.set_palette(assets_.layout.glow_first, glow);
+        for (const int entry :
+             {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
+              flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
+            if (!blink_.has(entry))
+                continue;
+            const auto c = blink_.at(entry);
+            const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
+            r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
+        }
+    }
+}
+
+// The doors of the bay, closed over the view as the cockpit appears.
+void combat_screen::take_stars() {
+    if (!assets_.stars)
+        return;
+    stars_ = *assets_.stars;
+    assets_.stars.reset();
+}
+
+void combat_screen::draw_doors() {
+    if (assets_.doors && arrival_updates_ != 0)
+        compositor_.doors(*assets_.doors,
+                          static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));
+}
+
+void combat_screen::draw_scene(screen_context& ctx) {
+    auto& r = ctx.renderer;
+    const auto& l = assets_.layout;
+    // A page that was over this cockpit may have left colours of its own (the star chart colours
+    // its star in entries the enemy's ships use): the cockpit puts all of its colours back.
+    if (std::exchange(covered_, false))
+        palette_.restore(r);
+    apply_palettes(ctx);
+    if (assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0)) {
+        draw_missile_scene(ctx);
+        return;
+    }
+    r.clear(0, 0);
+    const auto& w = l.window;
+    if (assets_.cockpit) {
+        compositor_.compose_panel(panel_, *assets_.cockpit, panel_readings(),
+                                  assets_.light_colours);
+        // The stars, before the ships.
+        compositor_.streaking_stars(stars_, w.x, w.y, w.w, w.h);
+    } else
+        compositor_.clear();
+    // (In the meeting on a journey only the stars are in the view: the ships are known by the
+    // target's display.)
+    if (passing_ == 0)
+        draw_objects(0, attitude_, scene_window());
+    if (assets_.cockpit)
+        draw_target_model();
+    draw_doors();
+    compositor_.show(r);
+    // The sight.
+    // (While the bay's doors open and the refit line is up the sight and the radar are not yet
+    // drawn, nor are they while the spindrive runs.)
+    const bool leaving_bay =
+        !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
+    if (assets_.cockpit && (leaving_bay || driving())) {
+        // (nothing over the view or in the displays)
+    } else if (assets_.cockpit && passing_ > 0) {
+        draw_target_hull(r); // (no sight, bracket or radar)
+    } else if (assets_.cockpit) {
+        draw_cockpit_sight(r, w.x + (w.w + 1) / 2, w.y + (w.h + 1) / 2, 0, 0x960);
+        render::view window;
+        window.origin_x = w.x, window.origin_y = w.y;
+        window.max_x = w.w - 1, window.max_y = w.h - 1;
+        draw_target_bracket(r, window, w.w / 2, w.h / 2);
+        draw_radar(r, 0, l.radar.x, l.radar.y);
+        draw_target_hull(r);
+    } else if (!assets_.cockpit) {
+        const int cx = l.plain.view_w / 2, cy = l.plain.view_h / 2;
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx - 10, cy, cx - 4, cy);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx + 4, cy, cx + 10, cy);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy - 8, cx, cy - 3);
+        r.line({}, {palette_.highlight, render::color_op::replace}, cx, cy + 3, cx, cy + 8);
+    }
+
+    if (assets_.cockpit) {
+        // The cockpit shows its state in its instruments; a line goes in the bar under the view.
+        std::string line = banner_clock_ > 0 ? banner_ : std::string();
+        if (!line.empty()) {
+            // (Set in the small font, centred in the bar's width, as the original puts it up.)
+            const auto& font =
+                assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font;
+            render::text_style st;
+            st.fg = l.message.colour;
+            const int width = ctx.renderer.text_width(font, line);
+            ctx.renderer.draw_text({}, font, st, l.message.text_x + (l.message.clear.w - width) / 2,
+                                   l.message.text_y, line);
+        }
+        return;
+    }
+    const auto& me = world_.objects[0];
+    const auto& p = l.plain;
+    if (banner_clock_ > 0 && !banner_.empty())
+        draw_text(ctx, p.text_x, p.banner_y, banner_, palette_.highlight);
+    ui::draw_frame(r, {}, {0, p.view_h, p.view_w, l.space.height - p.view_h}, palette_.frame);
+    int enemies = 0;
+    for (int i = 2; i < world_.count; ++i) {
+        const auto& o = world_.objects[static_cast<std::size_t>(i)];
+        if (o.state() != 0 && is_enemy_ship(o) && !(o.owner & 0x80))
+            ++enemies;
+    }
+    draw_text(ctx, p.text_x, p.view_h + p.lines[0],
+              "SPEED " + std::to_string(me.speed) + "  SHIELD " +
+                  std::to_string(world_.shield_front) + "/" + std::to_string(world_.shield_back) +
+                  "  SYSTEMS " + std::to_string(ship_.fitted_count()) + "  " + assets_.enemy_name +
+                  " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
+              palette_.highlight);
+    draw_text(ctx, p.text_x, p.view_h + p.lines[1],
+              "MISSILES " + std::to_string(missiles_) + "  " + target_text(), palette_.text);
+    if (won_)
+        draw_text(ctx, p.text_x, p.view_h + p.lines[2],
+                  world_.phase == 3   ? "THE ENEMY HAS RETREATED  S SPINDRIVE  N NAVIGATE"
+                  : world_.phase == 4 ? "THE ALIENS HAVE DEPARTED  S SPINDRIVE  N NAVIGATE"
+                                      : "ALL ENEMY SHIPS DESTROYED  S SPINDRIVE  N NAVIGATE",
+                  palette_.text);
+    else
+        draw_text(ctx, p.text_x, p.view_h + p.lines[2],
+                  "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  N NAVIGATE", palette_.dim);
+}
+
+// ---- Temporary: the drawing as it was, to compare the new with frame by frame. ----
+
+void combat_screen::old_draw_missile_gauges() {
     const auto& pic = *assets_.missile_panel;
     // A piece of the picture put into `picture_` at (x, y), colour 0 clear, nothing below `max_y`.
     auto put = [&](int cut_x, int cut_y, int w, int h, int x, int y, int max_y) {
@@ -1493,7 +1751,7 @@ void combat_screen::draw_missile_gauges() {
         missile_gauge_base - charge_rise, missile_gauge_max_y);
 }
 
-void combat_screen::draw_missile_scene(screen_context& ctx) {
+void combat_screen::old_draw_missile_scene(screen_context& ctx) {
     // The view from the missile: the whole width and the top rows, the panel's own instruments
     // below, the ship among the things seen.
     auto& r = ctx.renderer;
@@ -1515,7 +1773,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     // (While the escape pod makes its way home only the stars are in its view: no ships, no sight.)
     const bool leaving = pod_phase_ >= 0;
     if (leaving) {
-        draw_streaking_stars(missile_stars_, 0, 0, screen_w, view_h);
+        old_draw_streaking_stars(missile_stars_, 0, 0, screen_w, view_h);
     } else if (flying) {
         for (int i = 0; i < flight::starfield::count; ++i) {
             const auto s = missile_stars_.at(i);
@@ -1526,11 +1784,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
         }
         const space3d::view_window whole{0, 0, screen_w - 1, view_h - 1, (screen_w - 1) / 2, (view_h - 1) / 2};
         const auto cockpit_window = std::exchange(scene_view_.window, whole);
-        draw_objects(world_.viewpoint, missile_attitude_, whole);
+        draw_objects_into(picture_.data(), screen_w, world_.viewpoint, missile_attitude_, whole);
         scene_view_.window = cockpit_window;
     }
     if (!turret)
-        draw_missile_gauges();
+        old_draw_missile_gauges();
     content::image shot;
     shot.width = screen_w;
     shot.height = screen_h;
@@ -1551,23 +1809,7 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     }
 }
 
-int combat_screen::slider_speed() const {
-    // (While the ship surges out of the bay the original leaves the slider where it was.)
-    const bool surging = assets_.doors && !assets_.arrival_banner.empty() &&
-                         arrival_updates_ < (58 + 53) * 700000 / 182065;
-    return surging ? 0 : std::clamp<int>(world_.objects[0].speed, 0, slider_range);
-}
-
-instrument_readings combat_screen::instruments() const {
-    instrument_readings now;
-    now.ship = &ship_;
-    now.missiles = missiles_;
-    now.speed = slider_speed();
-    now.gun_wait = fire_clock_;
-    return now;
-}
-
-void combat_screen::draw_ship_gauges() {
+void combat_screen::old_draw_ship_gauges() {
     const auto& cockpit = *assets_.cockpit;
     // A piece of the cockpit picture put into `picture_` at (x, y), colour 0 clear, nothing below
     // `max_y`.
@@ -1603,14 +1845,7 @@ void combat_screen::draw_ship_gauges() {
         (full_tank - fuel) * 0x26 / full_tank + slider_top, fuel_max_y);
 }
 
-void combat_screen::draw(screen_context& ctx) {
-    take_stars();
-    draw_scene(ctx);
-    if (assets_.cockpit && blink_.scroll() != 0)
-        shake_screen(ctx.renderer, blink_.scroll());
-}
-
-void combat_screen::shake_screen(render::renderer& r, int pixels) {
+void combat_screen::old_shake_screen(render::renderer& r, int pixels) {
     // The whole screen is read from a few pixels further on, as a run of memory: the end of a row
     // is the start of the next, and the last row runs out into black.
     const auto scratch = r.create_page();
@@ -1624,51 +1859,13 @@ void combat_screen::shake_screen(render::renderer& r, int pixels) {
     r.destroy_page(scratch);
 }
 
-void combat_screen::apply_palettes(screen_context& ctx) {
-    auto& r = ctx.renderer;
-    fade_enemy_colours();
-    palette_.apply(r, palette_colours_, ctx.colors);
-    // The bay's doors bring their own colours with them until the refit line is down.
-    if (assets_.doors && assets_.doors->pal) {
-        if (arrival_updates_ * 182065LL / 700000 < 111)
-            r.set_palette(0, assets_.doors->pal->colors);
-        else if (!doors_colours_gone_) {
-            doors_colours_gone_ = true;
-            r.set_palette(0, std::span<const content::rgb>(palette_colours_.colors.data(), 256));
-        }
-    }
-    if (assets_.cockpit) {
-        std::array<content::rgb, flight::palette_cycle::length> glow;
-        for (std::size_t i = 0; i < glow.size(); ++i)
-            glow[i] = {glow_.entries()[i][0], glow_.entries()[i][1], glow_.entries()[i][2]};
-        r.set_palette(glow_first, glow);
-        for (const int entry :
-             {flight::palette_blink::flash_entry, flight::palette_blink::pulse_entry,
-              flight::palette_blink::amber_entry, flight::palette_blink::blue_entry}) {
-            if (!blink_.has(entry))
-                continue;
-            const auto c = blink_.at(entry);
-            const content::rgb colour = content::palette::from_vga6(c[0], c[1], c[2]);
-            r.set_palette(entry, std::span<const content::rgb>(&colour, 1));
-        }
-    }
-}
-
-// The doors of the bay, closed over the view as the cockpit appears.
-void combat_screen::take_stars() {
-    if (!assets_.stars)
-        return;
-    stars_ = *assets_.stars;
-    assets_.stars.reset();
-}
-
-void combat_screen::draw_doors() {
+void combat_screen::old_draw_doors() {
     if (assets_.doors && arrival_updates_ != 0)
         draw_bay_doors(picture_, *assets_.doors, static_cast<int>((arrival_updates_ - 1) * 182065LL / 700000));
 }
 
-void combat_screen::draw_streaking_stars(const flight::starfield& stars, int left, int top, int width,
-                                         int height) {
+void combat_screen::old_draw_streaking_stars(const flight::starfield& stars, int left, int top,
+                                             int width, int height) {
     // (The middle of the view is one column and row short of the window's.)
     const int mx = (width - 1) / 2, my = (height - 1) / 2;
     const auto put = [&](int x, int y, int colour) {
@@ -1699,7 +1896,7 @@ void combat_screen::draw_streaking_stars(const flight::starfield& stars, int lef
     }
 }
 
-void combat_screen::draw_scene(screen_context& ctx) {
+void combat_screen::old_draw_scene(screen_context& ctx) {
     auto& r = ctx.renderer;
     // A page that was over this cockpit may have left colours of its own (the star chart colours its star in
     // entries the enemy's ships use): the cockpit puts all of its colours back.
@@ -1707,7 +1904,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
         palette_.restore(r);
     apply_palettes(ctx);
     if (assets_.cockpit && assets_.missile_panel && (world_.viewpoint != 0 || flash_clock_ > 0)) {
-        draw_missile_scene(ctx);
+        old_draw_missile_scene(ctx);
         return;
     }
     r.clear(0, 0);
@@ -1754,7 +1951,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
                 swap_colour(crosses_end - width, crosses_y + 6, width, 4, dark, lit);
             }
         }
-        draw_ship_gauges();
+        old_draw_ship_gauges();
         // And the line the target's hull bar goes on.
         std::fill_n(picture_.begin() + hull_bar_y * screen_w + hull_bar_clear_from,
                     hull_bar_clear_to - hull_bar_clear_from + 1, std::uint8_t{0});
@@ -1766,16 +1963,18 @@ void combat_screen::draw_scene(screen_context& ctx) {
         std::fill(picture_.begin(), picture_.end(), std::uint8_t{0});
     if (assets_.cockpit) {
         // The stars, before the ships.
-        draw_streaking_stars(stars_, window_x, window_y, window_w, window_h);
+        old_draw_streaking_stars(stars_, window_x, window_y, window_w, window_h);
     }
     // (In the meeting on a journey only the stars are in the view: the ships are known by the target's display.)
     if (passing_ == 0)
-        draw_objects(0, attitude_,
-                 assets_.cockpit ? space3d::view_window{window_x, window_y, window_x + window_w - 1, window_y + window_h - 1}
-                                 : space3d::view_window{0, 0, view_w - 1, view_h - 1});
+        draw_objects_into(picture_.data(), screen_w, 0, attitude_,
+                          assets_.cockpit
+                              ? space3d::view_window{window_x, window_y, window_x + window_w - 1,
+                                                     window_y + window_h - 1}
+                              : space3d::view_window{0, 0, view_w - 1, view_h - 1});
     if (assets_.cockpit)
-        draw_target_model();
-    draw_doors();
+        draw_target_model_into(picture_.data(), screen_w);
+    old_draw_doors();
     content::image shot;
     shot.width = screen_w;
     shot.height = assets_.cockpit ? screen_h : view_h;
@@ -1848,6 +2047,44 @@ void combat_screen::draw_scene(screen_context& ctx) {
     else
         draw_text(ctx, 8, view_h + 30, "SPACE GUN  K G D MISSILES  T TARGET  J JETTISON  N NAVIGATE",
                   palette_.dim);
+}
+
+void combat_screen::compare_draw_both(screen_context& old_ctx, screen_context& new_ctx) {
+    const bool covered = covered_, doors_gone = doors_colours_gone_;
+    const auto palette = palette_;
+    take_stars();
+    old_draw_scene(old_ctx);
+    if (assets_.cockpit && blink_.scroll() != 0)
+        old_shake_screen(old_ctx.renderer, blink_.scroll());
+    covered_ = covered, doors_colours_gone_ = doors_gone;
+    palette_ = palette;
+    draw(new_ctx);
+}
+
+combat_screen::compare_state combat_screen::compare_now() const {
+    compare_state now;
+    now.cockpit = assets_.cockpit != nullptr;
+    now.missile_scene = shows_missile_scene();
+    now.turret = world_.viewpoint == 1;
+    now.flash = flash_clock_ > 0;
+    now.pod = pod_phase_ >= 0;
+    now.passing = passing_ > 0;
+    now.driving = driving();
+    now.coming_in = coming_in_ > 0;
+    now.doors = assets_.doors && arrival_updates_ != 0;
+    now.leaving_bay = !assets_.arrival_banner.empty() && arrival_updates_ * 182065LL / 700000 < 111;
+    now.shake = assets_.cockpit && blink_.scroll() != 0;
+    now.banner = banner_clock_ > 0 && !banner_.empty();
+    now.target = target_ >= 0;
+    now.detail_low = detail() < 3;
+    now.many_missiles = missiles_ > 5;
+    now.no_missiles = missiles_ <= 0;
+    now.gun_waits = fire_clock_ > 0;
+    now.system_name = system_name_clock_ > 0;
+    now.glare = view_.glare;
+    now.ray = view_.ray.has_value();
+    now.beams = !view_.beams.empty();
+    return now;
 }
 
 } // namespace starspeed::games::screens
