@@ -36,7 +36,7 @@ def entries():
 def main():
     lines = ["# The pictures, scenes and fonts of the game: what makes each, and its hash.",
              "# Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.",
-             'area = "pictures"', 'dirs = ["pictures", "scenes", "fonts"]', ""]
+             'area = "pictures"', 'directories = ["pictures", "scenes", "fonts"]', ""]
     for path, gen, cmd, inputs, seed in entries():
         with open(os.path.join(GAME, path), "rb") as f:
             digest = hashlib.sha256(f.read()).hexdigest()
