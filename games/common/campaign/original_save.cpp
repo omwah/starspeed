@@ -192,8 +192,9 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
                 formats::set_sav_word(saved, f, k++, w);
         };
         const auto* hold = world_.try_get<survey::mining_hold>(player);
-        put(F::engine_class, {static_cast<std::uint16_t>(
-                                 hold ? hold->pods : survey::starting_pods)}); // (mining pods)
+        put(F::engine_class,
+            {static_cast<std::uint16_t>(hold ? hold->pods
+                                             : data().numbers.starting_pods)}); // (mining pods)
         put(F::stage, {16});
         put(F::unknown_e, {2});
         put(F::unknown_f, {3});

@@ -167,7 +167,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     for (const auto entity : world_.view<trade::ship_cargo>()) {
         a.fuel = [this, entity] {
             const auto* cargo = world_.valid(entity) ? world_.try_get<trade::ship_cargo>(entity) : nullptr;
-            return cargo ? cargo->fuel : 0;
+            return cargo ? gauge_fuel(cargo->fuel) : 0;
         };
         a.missiles = world_.get<trade::ship_cargo>(entity).missiles;
     }
@@ -405,7 +405,7 @@ void campaign::win_fight(entt::entity system, int species, int level, bool openi
     const bool base = level < 2;
     if (base && system != entt::null)
         for (const auto entity : world_.view<trade::ship_cargo>())
-            world_.get<trade::ship_cargo>(entity).fuel = trade::full_fuel;
+            world_.get<trade::ship_cargo>(entity).fuel = data().numbers.tank;
     if (system != entt::null && fight_takes_system(level, takes_no_system(species))) {
         auto seen = view();
         if (!world_event_service().spares_base(seen, species, system))

@@ -80,6 +80,12 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     if (table.contains("script") && (!stays_in_pack(out.script) || !out.script.ends_with(".lua")))
         return core::fail(core::errc::invalid,
                           "game.toml: 'script' must name a .lua file inside the pack");
+    if (const auto* own = table.get("own_rules")) {
+        const auto b = own->value_exact<bool>();
+        if (!b)
+            return core::fail(core::errc::invalid, "game.toml: 'own_rules' must be true or false");
+        out.own_rules = *b;
+    }
     if (const auto* mods = table.get("mods")) {
         const auto* list = mods->as_array();
         if (!list)
@@ -150,7 +156,7 @@ core::result<pack_manifest> read_pack_manifest(std::string_view text,
     for (const auto& [key, value] : table) {
         const std::string name(key.str());
         if (name == "id" || name == "name" || name == "api" || name == "module" ||
-            name == "display" || name == "script" || name == "mods")
+            name == "display" || name == "script" || name == "mods" || name == "own_rules")
             continue;
         if (!value.is_table())
             return core::fail(core::errc::invalid,

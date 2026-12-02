@@ -309,6 +309,31 @@ public:
     /// Its price rows take the place of the program's; give the data before a game is started or loaded.
     void use_game_data(const hooks::game_data& data);
     const hooks::game_data& data() const { return *data_; }
+    /// The services this game still has as the original games' rules (see `inherited_rules` in
+    /// `default_rules.h`).
+    std::vector<std::string> inherited_rules() const;
+    /// The mining hold of the ship `player`, made with the game's starting pods when it has none
+    /// yet.
+    survey::mining_hold& mining_hold_of(entt::entity player) {
+        if (auto* held = world_.try_get<survey::mining_hold>(player))
+            return *held;
+        return world_.emplace<survey::mining_hold>(
+            player, survey::mining_hold{data().numbers.starting_pods, {}});
+    }
+    /// What the fuel gauge shows for `fuel`: the original's scale is a tank of 500, so the game's
+    /// tank is stretched or shrunk to it.
+    int gauge_fuel(int fuel) const {
+        const int tank = data().numbers.tank;
+        return tank == trade::rule_numbers::original_tank || tank <= 0
+                   ? fuel
+                   : static_cast<int>(static_cast<long long>(fuel) *
+                                      trade::rule_numbers::original_tank / tank);
+    }
+    /// What a new ship carries: the game's starting goods, and as much fuel and as many craft as
+    /// its rule numbers say.
+    trade::ship_cargo fresh_cargo() const {
+        return trade::ship_cargo{starting_goods_, data().numbers.tank, data().numbers.craft_store};
+    }
     /// What a species charges and pays now (null: it has no row).
     const trade::price_row* price_row_of(int species) const {
         const int row = species - 2;

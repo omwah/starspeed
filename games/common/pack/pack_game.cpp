@@ -108,6 +108,7 @@ std::string module_of(const pack_manifest& manifest) {
 core::result<void> apply_pack_options(hooks::game_data& data, const pack_manifest& manifest) {
     data.program.conversations.clear();
     data.program.save_layout = 0;
+    data.program.own_rules = manifest.own_rules;
     if (!manifest.options.empty() && manifest.options != "{}")
         if (auto added = common::add_game_data(data, "game.json", manifest.options); !added)
             return core::fail(added.error().code, "game.toml: " + added.error().message);
@@ -148,6 +149,30 @@ core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
     return {};
 }
 
+core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& data) {
+    // (The pack is the lowest mount that has a game.toml; what mods mount over it is theirs, and
+    // cannot change a number.)
+    const auto manifests = files.read_layers(manifest_file);
+    if (!manifests || manifests->empty())
+        return core::fail(core::errc::not_found, "there is no pack here");
+    const auto& pack = manifests->front().origin;
+    if (const auto layers = files.read_layers(common::numbers_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::numbers_file, text); !added)
+                    return added;
+            }
+    if (data.program.own_rules && !data.numbers.complete())
+        return core::fail(core::errc::invalid,
+                          std::string(common::numbers_file) +
+                              ": a game with its own rules must give every number (tank, "
+                              "craft_store, component_places, "
+                              "resource_places and starting_pods)" +
+                              (data.numbers.given == 0 ? "; the pack has no such file" : ""));
+    return {};
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
@@ -167,6 +192,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         warnings; // (the launcher reads the cues for itself, and tells of these)
     if (auto cues = read_pack_cues(files, from.data, warnings); !cues)
         return std::unexpected(cues.error());
+    if (auto numbers = read_pack_numbers(files, from.data); !numbers)
+        return std::unexpected(numbers.error());
     auto content = read_pack_content(files);
     if (!content)
         return std::unexpected(content.error());

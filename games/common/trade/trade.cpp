@@ -63,8 +63,9 @@ void holdings::add(int item, std::int32_t delta) {
         resources[static_cast<std::size_t>(item - first_resource)] += delta;
 }
 
-session::session(const price_row& prices, const holdings& player, int fuel_level)
-    : prices_(prices), player_(player), fuel_(fuel_level) {}
+session::session(const price_row& prices, const holdings& player, int fuel_level,
+                 const trade::rule_numbers& numbers)
+    : prices_(prices), player_(player), fuel_(fuel_level), numbers_(numbers) {}
 
 int session::offered_units(int item) const {
     const auto& list = table(category_of(item)).offered;
@@ -95,7 +96,8 @@ bool session::species_sells(int item) const {
         return false;
     if (item == fuel_item) {
         const auto& list = components_.requested;
-        return fuel_ < full_fuel && std::find(list.begin(), list.end(), fuel_item) == list.end();
+        return fuel_ < numbers_.tank &&
+               std::find(list.begin(), list.end(), fuel_item) == list.end();
     }
     return true;
 }
@@ -109,8 +111,7 @@ status session::offer(int item) {
         return status::none_left;
     const category c = category_of(item);
     auto& list = table(c).offered;
-    if (static_cast<int>(list.size()) >=
-        (c == category::components ? max_component_slots : max_resource_slots))
+    if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
     list.push_back(item);
     return status::ok;
@@ -129,8 +130,7 @@ status session::request(int item) {
     }
     const category c = category_of(item);
     auto& list = table(c).requested;
-    if (static_cast<int>(list.size()) >=
-        (c == category::components ? max_component_slots : max_resource_slots))
+    if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
     list.push_back(item);
     return status::ok;
@@ -170,7 +170,7 @@ deal session::accept(category c) {
         player_.add(item, -1);
     for (int item : t.requested) {
         if (item == fuel_item) {
-            fuel_ = full_fuel;
+            fuel_ = numbers_.tank;
             d.refilled_fuel = true;
         } else {
             player_.add(item, +1);

@@ -18,7 +18,11 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,44 +30,110 @@ namespace starspeed::games::common {
 
 namespace {
 
-class original_travel_rules final : public hooks::travel_rules {
+inherited_rule_stop& stop_for_inherited_rule() {
+    static inherited_rule_stop stop = [](std::string_view service) {
+        std::fprintf(stderr,
+                     "error: the game has its own rules, but has not replaced the rule \"%.*s\" of "
+                     "the original games, "
+                     "and the game has reached it\n",
+                     static_cast<int>(service.size()), service.data());
+        std::abort();
+    };
+    return stop;
+}
+
+/// What every rule of the original games is: it knows its service's name, and in a game with its
+/// own rules reaching it stops the program.
+class original_rule {
 public:
-    int fuel_for(int length, int working_pairs) const override { return spindrive_fuel(length, working_pairs); }
-    std::vector<int> legs(int distance) const override { return journey_legs(distance); }
-    encounter roll_encounter(const encounter_world& world) override { return common::roll_encounter(world); }
+    original_rule(std::string_view service, bool own_rules)
+        : service_(service), own_rules_(own_rules) {}
+    virtual ~original_rule() = default;
+    /// The service this is the original's rule of.
+    std::string_view service() const { return service_; }
+
+protected:
+    /// Called first by every method of an original rule: stops the program in a game with its own
+    /// rules.
+    void reached() const {
+        if (own_rules_)
+            stop_for_inherited_rule()(service_);
+    }
+
+private:
+    std::string_view service_;
+    bool own_rules_;
+};
+
+class original_travel_rules final : public hooks::travel_rules, public original_rule {
+public:
+    explicit original_travel_rules(bool own_rules = false)
+        : original_rule("travel_rules", own_rules) {}
+    int fuel_for(int length, int working_pairs) const override {
+        reached();
+        return spindrive_fuel(length, working_pairs);
+    }
+    std::vector<int> legs(int distance) const override {
+        reached();
+        return journey_legs(distance);
+    }
+    encounter roll_encounter(const encounter_world& world) override {
+        reached();
+        return common::roll_encounter(world);
+    }
     bool attacks(int, hooks::species_number species, const attack_rule& rule, const hooks::standing_fn& standing,
                  const hooks::random15_fn& random) override {
+        reached();
         return species_attacks(rule, species, standing, random);
     }
 };
 
-class original_trade_rules final : public hooks::trade_rules {
+class original_trade_rules final : public hooks::trade_rules, public original_rule {
 public:
-    trade::price_row prices(hooks::species_number, const trade::price_row& standard) const override { return standard; }
-    bool acceptable(int offered, int requested) const override { return trade::deal_is_fair(offered, requested); }
+    explicit original_trade_rules(bool own_rules = false)
+        : original_rule("trade_rules", own_rules) {}
+    trade::price_row prices(hooks::species_number,
+                            const trade::price_row& standard) const override {
+        reached();
+        return standard;
+    }
+    bool acceptable(int offered, int requested) const override {
+        reached();
+        return trade::deal_is_fair(offered, requested);
+    }
 };
 
-class original_combat_rules final : public hooks::combat_rules {
+class original_combat_rules final : public hooks::combat_rules, public original_rule {
 public:
+    explicit original_combat_rules(bool own_rules = false)
+        : original_rule("combat_rules", own_rules) {}
     std::int16_t damage_unit(int cluster, std::int64_t score) const override {
+        reached();
         return combat::player_damage_unit(cluster, score);
     }
-    int hit_amount(hooks::species_number, int amount) const override { return amount; }
+    int hit_amount(hooks::species_number, int amount) const override {
+        reached();
+        return amount;
+    }
     int systems_hit(combat::ship_systems& ship, hooks::species_number, hooks::hit_effect effect,
                     int amount, core::rng& rng) const override {
+        reached();
         return ship.hit(effect, amount, rng);
     }
     hooks::approach_rules approach(hooks::species_number,
                                    const hooks::approach_rules& standard) const override {
+        reached();
         return standard;
     }
 };
 
-class original_fight_rules final : public hooks::fight_rules {
+class original_fight_rules final : public hooks::fight_rules, public original_rule {
 public:
-    explicit original_fight_rules(std::shared_ptr<const combat::species_makers> makers) : makers_(std::move(makers)) {}
+    original_fight_rules(std::shared_ptr<const combat::species_makers> makers, bool own_rules)
+        : original_rule("fight_rules", own_rules), makers_(std::move(makers)) {}
     std::shared_ptr<const combat::enemy_species>
     species(hooks::species_number number, const hooks::fight_data& data) const override {
+        reached();
         const auto* traits = data.traits ? data.traits(number) : nullptr;
         if (!traits || traits->fight.empty())
             return nullptr;
@@ -84,17 +154,23 @@ private:
     std::shared_ptr<const combat::species_makers> makers_;
 };
 
-class original_mining_rules final : public hooks::mining_rules {
+class original_mining_rules final : public hooks::mining_rules, public original_rule {
 public:
+    explicit original_mining_rules(bool own_rules = false)
+        : original_rule("mining_rules", own_rules) {}
     survey::mine_result mine(survey::mining_hold& hold, survey::mining_site& site,
                              trade::holdings* cargo) const override {
+        reached();
         return survey::mine_into(hold, site, cargo);
     }
 };
 
-class original_ending_rules final : public hooks::ending_rules {
+class original_ending_rules final : public hooks::ending_rules, public original_rule {
 public:
+    explicit original_ending_rules(bool own_rules = false)
+        : original_rule("ending_rules", own_rules) {}
     hooks::ending_outcome outcome(hooks::campaign_view& view) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_ending_outcome() : hooks::ending_outcome{};
     }
@@ -103,6 +179,7 @@ public:
     // ship then arrives at a system where a colony site, a deposit of the fifth kind, has been mined: the colony
     // ship meets it there.
     bool ends_at(const entt::registry& world, entt::entity system) const override {
+        reached();
         constexpr std::uint8_t mined_colony_site = 0x14;
         bool read = false;
         for (const auto p : world.view<variables>())
@@ -114,24 +191,28 @@ public:
 };
 
 /// The originals' flow: no opinion on any event, so the campaign goes where it always has.
-class original_game_flow final : public hooks::game_flow {
+class original_game_flow final : public hooks::game_flow, public original_rule {
 public:
+    explicit original_game_flow(bool own_rules = false) : original_rule("game_flow", own_rules) {}
     std::optional<hooks::flow_step> next(hooks::campaign_view&, const hooks::flow_event&) override {
+        reached();
         return std::nullopt;
     }
 };
 
-class original_species_rules final : public hooks::species_rules {
+class original_species_rules final : public hooks::species_rules, public original_rule {
 public:
-    explicit original_species_rules(std::shared_ptr<const hooks::species_handlers> handlers)
-        : handlers_(std::move(handlers)) {}
+    original_species_rules(std::shared_ptr<const hooks::species_handlers> handlers, bool own_rules)
+        : original_rule("species_rules", own_rules), handlers_(std::move(handlers)) {}
     void start(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        reached();
         species_bytes bytes(vars);
         for (const auto& s : view.data().species_list)
             for (const auto& [offset, value] : s.starting_record)
                 bytes.set(species_record(s.number, static_cast<unsigned>(offset)), value);
     }
     void take_stock(hooks::campaign_view& view, hooks::variable_map& vars) override {
+        reached();
         for (const auto& s : view.data().species_list)
             if (const auto* rule = handlers_->find_stock_rule(s.stock))
                 (*rule)(view, vars);
@@ -140,6 +221,7 @@ public:
     }
     void settle_tally(hooks::campaign_view&, hooks::variable_map& vars,
                       hooks::species_number species) override {
+        reached();
         species_bytes bytes(vars);
         settle_talk_tally(bytes, species);
     }
@@ -148,11 +230,12 @@ private:
     std::shared_ptr<const hooks::species_handlers> handlers_;
 };
 
-class original_talk_actions final : public hooks::talk_actions {
+class original_talk_actions final : public hooks::talk_actions, public original_rule {
 public:
-    explicit original_talk_actions(std::shared_ptr<const hooks::species_handlers> handlers)
-        : handlers_(std::move(handlers)) {}
+    original_talk_actions(std::shared_ptr<const hooks::species_handlers> handlers, bool own_rules)
+        : original_rule("talk_actions", own_rules), handlers_(std::move(handlers)) {}
     hooks::talk_result run(hooks::campaign_view& view, const hooks::talk_call& call) override {
+        reached();
         // (What the game registered is asked first; an action it does not handle is the common
         // one.)
         const auto& extra = handlers_->talk().actions;
@@ -164,6 +247,7 @@ public:
         return campaign ? campaign->original_talk_action(call) : hooks::talk_result{};
     }
     void opened(hooks::campaign_view& view, hooks::species_number species) override {
+        reached();
         const auto* const traits = view.traits(species);
         if (!traits || traits->contact_count != "by_score")
             return;
@@ -178,6 +262,7 @@ public:
     }
     std::function<std::string(int)> insert(hooks::campaign_view& view,
                                            hooks::species_number species) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         if (!campaign)
             return nullptr;
@@ -194,6 +279,7 @@ public:
     }
     bool world_input(hooks::campaign_view& view, const std::string& name,
                      std::int64_t& value) override {
+        reached();
         const auto& inputs = handlers_->talk().inputs;
         const auto it = inputs.find(name);
         if (it == inputs.end())
@@ -203,6 +289,7 @@ public:
     }
     std::vector<dialog::colour_run> recolour(hooks::campaign_view& view,
                                              hooks::species_number species) override {
+        reached();
         const auto& f = handlers_->talk().recolouring;
         return f ? f(view, species) : std::vector<dialog::colour_run>{};
     }
@@ -212,27 +299,30 @@ private:
 };
 
 /// Each cluster's story events are those its data names.
-class original_world_events final : public hooks::world_events {
+class original_world_events final : public hooks::world_events, public original_rule {
 public:
-    explicit original_world_events(std::shared_ptr<const hooks::species_handlers> handlers)
-        : handlers_(std::move(handlers)) {}
+    original_world_events(std::shared_ptr<const hooks::species_handlers> handlers, bool own_rules)
+        : original_rule("world_events", own_rules), handlers_(std::move(handlers)) {}
     void leg_flown(hooks::campaign_view& view, int time) override {
+        reached();
         for (const auto& cluster : view.data().clusters)
             if (cluster.number == view.cluster())
                 for (const auto& name : cluster.events)
                     if (const auto* event = handlers_->find_story_event(name))
                         (*event)(view, time);
     }
-    void arrived(hooks::campaign_view&, entt::entity) override {}
+    void arrived(hooks::campaign_view&, entt::entity) override { reached(); }
     bool fight_won(hooks::campaign_view& view, hooks::species_number species, int level) override {
+        reached();
         const auto* const sheet = handlers_->find_fight_sheet();
         return sheet && (*sheet)(view, species, level);
     }
     bool spares_base(hooks::campaign_view&, hooks::species_number, entt::entity) override {
+        reached();
         return false;
     }
-    void base_beaten(hooks::campaign_view&, entt::entity) override {}
-    void ship_lost(hooks::campaign_view&) override {}
+    void base_beaten(hooks::campaign_view&, entt::entity) override { reached(); }
+    void ship_lost(hooks::campaign_view&) override { reached(); }
 
 private:
     std::shared_ptr<const hooks::species_handlers> handlers_;
@@ -241,82 +331,132 @@ private:
 } // namespace
 
 namespace {
-class original_game_pages final : public hooks::game_pages {
+class original_game_pages final : public hooks::game_pages, public original_rule {
 public:
+    explicit original_game_pages(bool own_rules = false) : original_rule("game_pages", own_rules) {}
     std::unique_ptr<ui::screen> status_page(hooks::campaign_view& view) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_status_page() : nullptr;
     }
     std::unique_ptr<ui::screen> ending(hooks::campaign_view& view,
                                        const hooks::ending_outcome& outcome) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_ending(outcome) : nullptr;
     }
 };
-class original_menu_lines final : public hooks::menu_lines {
+class original_menu_lines final : public hooks::menu_lines, public original_rule {
 public:
+    explicit original_menu_lines(bool own_rules = false) : original_rule("menu_lines", own_rules) {}
     std::vector<hooks::menu_line> below(hooks::campaign_view& view,
                                         std::string_view menu) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_menu_lines(menu) : std::vector<hooks::menu_line>{};
     }
 };
 
-class original_page_keys final : public hooks::page_keys {
+class original_page_keys final : public hooks::page_keys, public original_rule {
 public:
+    explicit original_page_keys(bool own_rules = false) : original_rule("page_keys", own_rules) {}
     std::unique_ptr<ui::screen> pressed(hooks::campaign_view&, const input::input_state&) override {
+        reached();
         return nullptr;
     }
 };
 
-class original_port_pages final : public hooks::port_pages {
+class original_port_pages final : public hooks::port_pages, public original_rule {
 public:
+    explicit original_port_pages(bool own_rules = false) : original_rule("port_pages", own_rules) {}
     std::unique_ptr<ui::screen> title(hooks::campaign_view& view) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_title() : nullptr;
     }
     std::unique_ptr<ui::screen> pause_menu(hooks::campaign_view& view, pause_answer answer,
                                            bool practice, bool no_save) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_pause_menu(std::move(answer), practice, no_save)
                         : nullptr;
     }
     std::unique_ptr<ui::screen> settings(hooks::campaign_view& view) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_settings() : nullptr;
     }
     std::unique_ptr<ui::screen> file_dialog(hooks::campaign_view& view, bool saving,
                                             screen_sink sink) override {
+        reached();
         auto* const campaign = dynamic_cast<campaign_view_adapter*>(&view);
         return campaign ? campaign->original_file_dialog(saving, std::move(sink)) : nullptr;
     }
 };
 } // namespace
 
+inherited_rule_stop set_inherited_rule_stop(inherited_rule_stop stop) {
+    auto& current = stop_for_inherited_rule();
+    auto before = std::move(current);
+    current = std::move(stop);
+    return before;
+}
+
 void provide_default_rules(ext::context& context,
                            std::shared_ptr<const combat::species_makers> makers,
-                           std::shared_ptr<const hooks::species_handlers> handlers) {
+                           std::shared_ptr<const hooks::species_handlers> handlers,
+                           bool own_rules) {
     context.provide<present::presentation>(present::make_original_presentation());
-    context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>());
-    context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>());
-    context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>());
-    context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>());
-    context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>());
-    context.provide<hooks::game_pages>(std::make_unique<original_game_pages>());
-    context.provide<hooks::port_pages>(std::make_unique<original_port_pages>());
-    context.provide<hooks::menu_lines>(std::make_unique<original_menu_lines>());
-    context.provide<hooks::page_keys>(std::make_unique<original_page_keys>());
-    context.provide<hooks::fight_rules>(std::make_unique<original_fight_rules>(std::move(makers)));
-    context.provide<hooks::species_rules>(std::make_unique<original_species_rules>(handlers));
-    context.provide<hooks::game_flow>(std::make_unique<original_game_flow>());
-    context.provide<hooks::talk_actions>(std::make_unique<original_talk_actions>(handlers));
+    context.provide<hooks::travel_rules>(std::make_unique<original_travel_rules>(own_rules));
+    context.provide<hooks::trade_rules>(std::make_unique<original_trade_rules>(own_rules));
+    context.provide<hooks::combat_rules>(std::make_unique<original_combat_rules>(own_rules));
+    context.provide<hooks::mining_rules>(std::make_unique<original_mining_rules>(own_rules));
+    context.provide<hooks::ending_rules>(std::make_unique<original_ending_rules>(own_rules));
+    context.provide<hooks::game_pages>(std::make_unique<original_game_pages>(own_rules));
+    context.provide<hooks::port_pages>(std::make_unique<original_port_pages>(own_rules));
+    context.provide<hooks::menu_lines>(std::make_unique<original_menu_lines>(own_rules));
+    context.provide<hooks::page_keys>(std::make_unique<original_page_keys>(own_rules));
+    context.provide<hooks::fight_rules>(
+        std::make_unique<original_fight_rules>(std::move(makers), own_rules));
+    context.provide<hooks::species_rules>(
+        std::make_unique<original_species_rules>(handlers, own_rules));
+    context.provide<hooks::game_flow>(std::make_unique<original_game_flow>(own_rules));
+    context.provide<hooks::talk_actions>(
+        std::make_unique<original_talk_actions>(handlers, own_rules));
     context.provide<hooks::world_events>(
-        std::make_unique<original_world_events>(std::move(handlers)));
+        std::make_unique<original_world_events>(std::move(handlers), own_rules));
+}
+
+std::vector<std::string> inherited_rules(ext::registry& services) {
+    std::vector<std::string> names;
+    const auto look = [&]<class Service>() {
+        if (!services.has<Service>())
+            return;
+        const Service& head = *ext::service_ref<Service>(services);
+        if (const auto* const original = dynamic_cast<const original_rule*>(&head))
+            names.emplace_back(original->service());
+    };
+    look.operator()<hooks::travel_rules>();
+    look.operator()<hooks::trade_rules>();
+    look.operator()<hooks::combat_rules>();
+    look.operator()<hooks::fight_rules>();
+    look.operator()<hooks::mining_rules>();
+    look.operator()<hooks::ending_rules>();
+    look.operator()<hooks::game_flow>();
+    look.operator()<hooks::species_rules>();
+    look.operator()<hooks::talk_actions>();
+    look.operator()<hooks::world_events>();
+    look.operator()<hooks::game_pages>();
+    look.operator()<hooks::menu_lines>();
+    look.operator()<hooks::page_keys>();
+    look.operator()<hooks::port_pages>();
+    return names;
 }
 
 std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::context&)>& more,
                                              std::shared_ptr<hooks::species_handlers> handlers,
-                                             std::shared_ptr<const combat::species_makers> makers) {
+                                             std::shared_ptr<const combat::species_makers> makers,
+                                             bool own_rules) {
     if (!handlers) {
         handlers = std::make_shared<hooks::species_handlers>();
     }
@@ -326,7 +466,7 @@ std::shared_ptr<ext::registry> default_rules(const std::function<void(ext::conte
     context.as_mod("starspeed.common", [&](ext::context& c) {
         provide_default_rules(
             c, makers ? std::move(makers) : std::make_shared<const combat::species_makers>(),
-            handlers);
+            handlers, own_rules);
     });
     if (more)
         context.as_mod("starspeed.game", [&](ext::context& c) { more(c); });

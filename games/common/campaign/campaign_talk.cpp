@@ -218,9 +218,8 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             apply_system_changes(world_, world_.get<variables>(player).values);
         if (!data().program.talks_carry_ship_stores)
             return;
-        auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player,
-                                                               trade::ship_cargo{starting_goods_, trade::full_fuel});
-        auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
+        auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player, fresh_cargo());
+        auto& hold = mining_hold_of(player);
         auto& values = world_.get<variables>(player).values;
         const ship_stores stores{cargo, hold, player_ship_.spares, spare_cell_};
         if (after)
@@ -484,8 +483,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     if (action == "gift_resources") { // (one of each, into the hold)
         exchange_ship(true);
         for (const auto p : world_.view<player_tag>()) {
-            auto& cargo = world_.get_or_emplace<trade::ship_cargo>(
-                p, trade::ship_cargo{starting_goods_, trade::full_fuel});
+            auto& cargo = world_.get_or_emplace<trade::ship_cargo>(p, fresh_cargo());
             for (auto& held : cargo.goods.resources)
                 ++held;
         }
@@ -522,8 +520,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         return nullptr;
     const auto player = ensure_player(world_);
     if (!world_.all_of<trade::ship_cargo>(player))
-        world_.emplace<trade::ship_cargo>(player,
-                                          trade::ship_cargo{starting_goods_, trade::full_fuel});
+        world_.emplace<trade::ship_cargo>(player, fresh_cargo());
     const auto on_deal = [this, row](const trade::deal& deal) {
         publish(hooks::trade_completed{row + 2, deal.given, deal.received});
         if (trade::allows_another_reshuffle(row, deal.received))
@@ -563,13 +560,14 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
                 return room;
             };
         auto page = std::make_unique<screens::original_trade_screen>(
-            trade_page_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal,
-            known, row, engine);
+            trade_page_, screens::species_name(strings_, species), prices,
+            world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
         return page;
     }
     auto table = std::make_unique<screens::trade_screen>(
-        strings_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal);
+        strings_, screens::species_name(strings_, species), prices,
+        world_.get<trade::ship_cargo>(player), on_deal, data().numbers);
     table->set_deal_rule(judge);
     return table;
 }

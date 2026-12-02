@@ -320,7 +320,7 @@ TEST(pack, a_game_of_files_reaches_its_chart_and_asks_for_nothing_else) {
             read.path == "game.toml" || read.path == "cues.json" ||
             read.path.rfind("content/", 0) == 0 || read.path.rfind("clusters/", 0) == 0 ||
             read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0 ||
-            read.path.rfind("layouts/", 0) == 0;
+            read.path.rfind("layouts/", 0) == 0 || read.path == "rules/numbers.json";
         EXPECT_TRUE(own) << "asked for " << read.path;
     }
     EXPECT_FALSE(pack.reads.empty());
@@ -413,7 +413,8 @@ TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
     const auto game =
         nlohmann::json::parse(read_text(root + "/docs/modding/schemas/game.schema.json"));
     const auto game_keys = game.at("properties");
-    for (const char* key : {"id", "name", "api", "module", "display", "script", "mods"})
+    for (const char* key :
+         {"id", "name", "api", "module", "display", "script", "mods", "own_rules"})
         EXPECT_TRUE(game_keys.contains(key)) << key;
     const auto display = game_keys.at("display");
     EXPECT_FALSE(display.at("additionalProperties").get<bool>());

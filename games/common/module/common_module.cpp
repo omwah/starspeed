@@ -59,7 +59,7 @@ void load_module(hooks::mod_host& host) {
     host.provide<hooks::screen_catalog>(std::make_unique<no_screens>());
     host.provide<hooks::sound_setup>(std::make_unique<no_sound>());
     provide_default_rules(host.context(), host.species_maker_catalog(),
-                          host.species_handler_catalog());
+                          host.species_handler_catalog(), host.own_rules());
     for (const auto& layer : controls::flight_layers())
         host.register_flight_layer({std::string(layer.name), std::string(layer.summary), layer.make});
 }

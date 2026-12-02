@@ -39,6 +39,10 @@ struct pack_manifest {
     /// The mods the game bundles (`mods`): directories in the pack, each with a `mod.toml`, that
     /// are mounted and enabled at launch.
     std::vector<std::string> bundled_mods;
+    /// Whether the game has its own rules (`own_rules`): it then gives every number of
+    /// `rules/numbers.json`, and a rule of the original games that its modules do not replace stops
+    /// the program when it is reached.
+    bool own_rules = false;
     /// The options of the game (the tables of the file other than the reserved ones), as the JSON
     /// of a `game.json`.
     std::string options;
@@ -60,10 +64,11 @@ inline constexpr std::size_t most_bundled_mods = 16;
 bool stays_in_pack(std::string_view path);
 
 /// Reads the text of a `game.toml`. Its keys are `id`, `name`, `api` (which must be 1), `module`,
-/// `script` and `mods`, the table `display` (`width` and `height` from 160 to 7680, and
-/// `truecolour`), and the tables of the game's options, named as the tables of a `game.json` are.
-/// Anything else, or a missing `id`, `name` or `api`, is refused. `module` may name the common
-/// module or one of `game_modules` (the built-in modules the program lets a game run on).
+/// `script`, `mods` and `own_rules` (true or false), the table `display` (`width` and `height` from
+/// 160 to 7680, and `truecolour`), and the tables of the game's options, named as the tables of a
+/// `game.json` are. Anything else, or a missing `id`, `name` or `api`, is refused. `module` may
+/// name the common module or one of `game_modules` (the built-in modules the program lets a game
+/// run on).
 core::result<pack_manifest> read_pack_manifest(std::string_view text,
                                                std::span<const std::string_view> game_modules = {});
 

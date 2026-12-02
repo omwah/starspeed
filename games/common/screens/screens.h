@@ -927,7 +927,8 @@ public:
     /// @param on_deal called after each settled deal
     trade_screen(const content::string_table& strings, std::string species,
                  const trade::price_row& prices, trade::ship_cargo& cargo,
-                 std::function<void(const trade::deal&)> on_deal = nullptr);
+                 std::function<void(const trade::deal&)> on_deal = nullptr,
+                 const trade::rule_numbers& numbers = {});
 
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;

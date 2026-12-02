@@ -115,7 +115,7 @@ std::unique_ptr<ui::screen> status_page_for(campaign& g) {
     d.colonies = e.colony;
     d.two_columns = true;
     d.time = e.score;
-    d.pods = survey::starting_pods;
+    d.pods = g.data().numbers.starting_pods;
     for (const auto p : g.world().view<survey::mining_hold>())
         d.pods = g.world().get<survey::mining_hold>(p).pods;
     if (record_byte(0xF6))

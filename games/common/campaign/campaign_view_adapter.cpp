@@ -78,8 +78,7 @@ combat::ship_systems& campaign_view_adapter::player_ship() {
 
 trade::holdings& campaign_view_adapter::cargo() {
     return game_.world_
-        .get_or_emplace<trade::ship_cargo>(
-            ensure_player(game_.world_), trade::ship_cargo{game_.starting_goods_, trade::full_fuel})
+        .get_or_emplace<trade::ship_cargo>(ensure_player(game_.world_), game_.fresh_cargo())
         .goods;
 }
 

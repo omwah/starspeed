@@ -140,7 +140,8 @@ public:
                           const trade::price_row& prices, trade::ship_cargo& cargo,
                           std::function<void(const trade::deal&)> on_deal = nullptr,
                           std::function<std::vector<known_species>()> known = nullptr, int row = 0,
-                          std::function<std::unique_ptr<ui::screen>()> engine = nullptr);
+                          std::function<std::unique_ptr<ui::screen>()> engine = nullptr,
+                          const trade::rule_numbers& numbers = {});
 
     ui::screen_action update(ui::screen_context& ctx) override;
     void draw(ui::screen_context& ctx) override;

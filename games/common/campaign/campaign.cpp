@@ -329,6 +329,10 @@ void campaign::read_approach_lines() {
     combat_messages_[11] = approach->second_refusal;
 }
 
+std::vector<std::string> campaign::inherited_rules() const {
+    return common::inherited_rules(*services_);
+}
+
 void campaign::use_game_data(const hooks::game_data& data) {
     data_ = &data;
     read_approach_lines();

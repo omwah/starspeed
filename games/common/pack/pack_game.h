@@ -71,6 +71,12 @@ inline constexpr std::string_view cues_file = "cues.json";
 core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
                                   std::vector<std::string>& warnings);
 
+/// Gives `data` the numbers of the pack's own `rules/numbers.json` (the copy in the pack itself,
+/// not a mod's over it). A pack without one has the original games' numbers, unless it has
+/// `own_rules` (set in `data` by `apply_pack_options`): then it must give every number, and is
+/// refused naming the file if it does not.
+core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& data);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

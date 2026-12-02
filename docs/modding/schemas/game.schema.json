@@ -32,6 +32,10 @@
       "pattern": "^[^\\\\:/][^\\\\:]{0,198}\\.lua$",
       "maxLength": 200
     },
+    "own_rules": {
+      "description": "The game has its own rules (default false). It then gives every number of rules/numbers.json, and a rule of the original games that its modules do not replace stops the program, with an error naming it, when it is reached.",
+      "type": "boolean"
+    },
     "mods": {
       "description": "The mods the game bundles: directories inside the pack, each with a mod.toml, mounted and enabled at launch and listed as the game's.",
       "type": "array",

@@ -26,19 +26,19 @@ void campaign::give_gift(int part) {
         player_ship_ = combat::ship_systems::gifted(new_ship_.picks);
         auto& cargo = world_.get<trade::ship_cargo>(player);
         cargo.goods.components.fill(0);
-        cargo.fuel = trade::full_fuel;
+        cargo.fuel = data().numbers.tank;
     }
 }
 
 void campaign::visit_home() {
     const auto player = ensure_player(world_);
     auto& cargo = world_.get<trade::ship_cargo>(player);
-    auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
+    auto& hold = mining_hold_of(player);
     auto& vars = world_.get<variables>(player).values;
     home_refit_state state;
     state.armour = player_ship_.armour();
     state.since_home = static_cast<std::int16_t>(vars["time.since_home"]);   // (a signed word)
-    state = home_refit(state);
+    state = home_refit(state, data().numbers);
     cargo.fuel = state.fuel;
     cargo.missiles = state.missiles;
     hold.pods = state.pods;

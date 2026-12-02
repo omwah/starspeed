@@ -385,6 +385,36 @@ void read_program(const json& entry, hooks::program_data& program) {
     }
 }
 
+/// Sets the rule numbers the object gives (`rules/numbers.json`), and notes which they are.
+void read_numbers(const json& entry, trade::rule_numbers& numbers) {
+    fields_of(entry, "the file", {},
+              {"tank", "craft_store", "component_places", "resource_places", "starting_pods"});
+    if (entry.empty())
+        throw std::runtime_error("the file gives no number");
+    using trade::rule_numbers;
+    const struct {
+        const char* key;
+        int rule_numbers::* into;
+        int least, most;
+    } fields[] = {
+        {"tank", &rule_numbers::tank, 1, rule_numbers::largest},
+        {"craft_store", &rule_numbers::craft_store, 0, rule_numbers::largest},
+        {"component_places", &rule_numbers::component_places, 1,
+         rule_numbers::original_component_places},
+        {"resource_places", &rule_numbers::resource_places, 1,
+         rule_numbers::original_resource_places},
+        {"starting_pods", &rule_numbers::starting_pods, 0, rule_numbers::largest},
+    };
+    std::uint32_t bit = 1;
+    for (const auto& f : fields) {
+        if (entry.contains(f.key)) {
+            numbers.*f.into = whole(entry.at(f.key), f.key, f.least, f.most);
+            numbers.given |= bit;
+        }
+        bit <<= 1;
+    }
+}
+
 /// A cluster's number as a key of an object.
 int cluster_key(const std::string& key) {
     if (key.empty() || key.size() > 4 || key.front() == '0' || key.find_first_not_of("0123456789") != std::string::npos)
@@ -502,6 +532,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
     if (file == "cues.json" && !data.cues.takes_layers())
         throw std::runtime_error("a mod cannot replace a game's sounds by name yet (sound.json and "
                                  "mt32.json change how the drivers play them)");
+    if (file == numbers_file)
+        throw std::runtime_error("a mod cannot change the game's numbers");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -621,6 +653,10 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
                 changed.prices[name] = read_price_row(row);
+        } else if (file == numbers_file) {
+            if (json_text.size() > 4096)
+                throw std::runtime_error("the file is too long to be a list of numbers");
+            read_numbers(parsed, changed.numbers);
         } else if (file == "cues.json") {
             auto cues = audio::cue_map::parse(json_text);
             if (!cues)

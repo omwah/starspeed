@@ -5,6 +5,7 @@
 #include "games/common/combat/fight_options.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/hooks/traits.h"
+#include "games/common/trade/rule_numbers.h"
 #include "games/common/trade/trade.h"
 
 #include <cstdint>
@@ -71,6 +72,10 @@ struct program_data {
     bool stock_taken_everywhere = false; ///< a conversation's call to take stock is answered in
                                          ///< every cluster, not the first alone
     bool fight_counts_in_rows = false; ///< what is counted of a species' fights is kept in its row
+    /// A pack's game that has its own rules (`own_rules` in its `game.toml`): it must give every
+    /// rule number, and no rule of the original games is used unless the game's modules replace it;
+    /// reaching one stops the program.
+    bool own_rules = false;
     /// The variables the species' conversations keep that a saved game of the original holds in a
     /// field of its own, by the field (`byte_b`, `byte_e`, `byte_f`, `long_h`, `long_a`). A field
     /// left out is kept under a name of the program's.
@@ -91,6 +96,8 @@ struct game_data {
     audio::cue_map cues; ///< what each of the game's sounds is (`cues.json`)
     front_options front;
     program_data program;
+    trade::rule_numbers numbers; ///< the tank, the craft store, the table's places and the starting
+                                 ///< pods (`rules/numbers.json`)
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;

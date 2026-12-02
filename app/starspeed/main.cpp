@@ -581,6 +581,12 @@ int launch(int argc, char** argv) {
         }
         for (const auto& line : warnings)
             std::fprintf(stderr, "warning: %s\n", line.c_str());
+        // (The numbers of the game's rules, which a game with its own rules must give whole.)
+        if (auto numbers = games::pack::read_pack_numbers(files, (*host)->data_to_set());
+            !numbers) {
+            std::fprintf(stderr, "%s\n", numbers.error().message.c_str());
+            return 1;
+        }
     }
     if (auto loaded = (*host)->load_modules(games::builtin_modules(), *mods); !loaded) {
         std::fprintf(stderr, "%s\n", loaded.error().message.c_str());

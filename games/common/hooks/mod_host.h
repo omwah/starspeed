@@ -66,6 +66,11 @@ public:
     /// before. A file that cannot be read stops the loading of the modules.
     virtual core::result<void> add_data(std::string_view file, std::string_view json_text) = 0;
 
+    /// Whether the game has its own rules: every rule of the original games that the common module
+    /// provides then stops the program if it is reached, so the game's modules must replace each
+    /// one.
+    virtual bool own_rules() const { return false; }
+
     /// Installs a behaviour's default.
     template <class T> void provide(std::unique_ptr<T> impl) { context().provide<T>(std::move(impl)); }
 

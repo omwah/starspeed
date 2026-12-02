@@ -73,6 +73,7 @@ public:
     std::shared_ptr<const hooks::species_handlers> species_handler_catalog() const override {
         return handlers_;
     }
+    bool own_rules() const override { return data_.program.own_rules; }
     core::result<void> add_data(std::string_view file, std::string_view json_text) override {
         auto added = common::add_game_data(data_, file, json_text);
         if (!added && data_read_) // (the first failure is the one reported)

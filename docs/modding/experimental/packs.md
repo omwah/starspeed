@@ -12,6 +12,7 @@ A directory is a pack when it has a `game.toml`:
     module = "starspeed.common"   # optional: the common module, or a built-in module a game may name
     script = "game.lua"     # optional: the game's own Lua script
     mods = ["mods/extras"]  # optional: mods the game bundles
+    own_rules = false       # optional: the game has its own rules (see below)
 
     [program]               # the game's options, named as the tables of a game's own game.json are
     save_layout = 0
@@ -72,6 +73,28 @@ them with their versions, as it lists the player's mods. They load before the pl
 their dependencies and then of their ids; a bundled mod that needs a module the game does not run is left out
 and the launcher says so.
 
+## Rule numbers and own rules
+
+`rules/numbers.json` gives the sizes the program used to fix. A number the file leaves out is the original games'.
+
+| Key | What it sets | Original games | Range |
+|---|---|---|---|
+| `tank` | fuel in a full tank: the level a deal for fuel fills to, a species offers fuel only below it, and a new ship, a refit and a base won start with it; the cockpit's gauge shows the tank full whatever its size | 500 | 1 to 32767 |
+| `craft_store` | launched craft a new or refitted ship carries | 10 | 0 to 32767 |
+| `component_places`, `resource_places` | places a side has on the trade table for components and for resources (the trade page is laid out for 12 and 8, so these are at most that) | 12 and 8 | 1 to 12 and 1 to 8 |
+| `starting_pods` | mining pods a new ship has, and a refit fills | 3 | 0 to 32767 |
+
+The file is refused, naming it and the key, if it is not a JSON object, holds a key that is not in the table, a value that
+is not a whole number in its range, or no key at all. Only the pack's own file counts: a mod cannot change the numbers.
+
+`own_rules = true` in `game.toml` says the game has rules of its own. The launcher then refuses the game unless
+`rules/numbers.json` gives every one of the five numbers. Every rule of the original games that the program installs
+(travel, trading, combat, fights, mining, endings, the game's flow, the species' standings and talks, the world's
+events, and the pages: status, ending, port pages, menu lines and page keys) stops the program, with an error naming the
+rule and saying the game has not replaced it, as soon as the game reaches it. A module replaces a rule by decorating its
+service and never calling what it wraps; one that calls it reaches the original. `campaign::inherited_rules()` lists, by
+name, the rules a started game still has as the originals', which is empty once a game has replaced them all.
+
 ## What a pack's files hold
 
 | Path | What it is | Schema |
@@ -81,6 +104,7 @@ and the launcher says so.
 | `fonts/<name>.json` and the PNGs it names | the fonts kept under one name: a list, each with an `atlas` (a PNG in `fonts/`), cell sizes, `height`, `descender`, `spacing` and `fixed_width` or `widths`, and `detail` for a font [finer than a unit](drawing.md#fonts). A pixel is ink when its index (or grey value) is not 0, or its alpha is not 0 (so draw the glyphs on a clear
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
+| `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |

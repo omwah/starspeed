@@ -2,6 +2,7 @@
 
 #include "core/error.h"
 #include "core/rng.h"
+#include "games/common/trade/rule_numbers.h"
 
 #include <array>
 #include <cstdint>
@@ -21,14 +22,17 @@ constexpr int resource_count = 4;
 constexpr int item_count = 23;
 constexpr int currency_item = 17;
 
-/// The most items that may be on the table at once, per side and category.
-constexpr int max_component_slots = 12;
-constexpr int max_resource_slots = 8;
+/// The most items that may be on the table at once, per side and category, as the original has
+/// them. A game's rule numbers may give fewer (the arrays and the trade page are laid out for
+/// these).
+constexpr int max_component_slots = trade::rule_numbers::original_component_places;
+constexpr int max_resource_slots = trade::rule_numbers::original_resource_places;
 
-/// A full fuel tank. A species offers fuel only while the tank is below this.
-constexpr int full_fuel = 500;
-/// The missiles a new ship carries; one store serves every kind.
-constexpr int full_missiles = 10;
+/// A full fuel tank, as the original has it. A species offers fuel only while the tank is below the
+/// game's own (see `trade::rule_numbers`).
+constexpr int full_fuel = trade::rule_numbers::original_tank;
+/// The missiles a new ship carries, as the original has it; one store serves every kind.
+constexpr int full_missiles = trade::rule_numbers::original_craft_store;
 
 enum class category { components, resources };
 
@@ -100,7 +104,10 @@ using deal_rule = std::function<bool(int offered, int requested)>;
 /// changes in the player's holdings until a deal is accepted.
 class session {
 public:
-    session(const price_row& prices, const holdings& player, int fuel_level);
+    /// `numbers` are the game's: the tank a deal for fuel fills, and the places a side has on the
+    /// table.
+    session(const price_row& prices, const holdings& player, int fuel_level,
+            const trade::rule_numbers& numbers = {});
 
     const price_row& prices() const { return prices_; }
     /// The player's holdings as committed (before what is on the table).
@@ -141,10 +148,15 @@ private:
         return c == category::components ? components_ : resources_;
     }
     int offered_units(int item) const;
+    /// The places a side has on the table for the items of `c`.
+    int places(category c) const {
+        return c == category::components ? numbers_.component_places : numbers_.resource_places;
+    }
 
     price_row prices_;
     holdings player_;
     int fuel_;
+    trade::rule_numbers numbers_;
     side components_, resources_;
     deal_rule rule_;
 };

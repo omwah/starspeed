@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/numbers.json",
+  "description": "A pack's rule numbers: the sizes the program used to fix. Experimental. A number left out is the original games' (unless the game has own_rules, which needs every one). A key that is not here, or a value that is not a whole number in its range, is refused, naming the file and the key.",
+  "type": "object",
+  "minProperties": 1,
+  "properties": {
+    "tank": {
+      "description": "Fuel in a full tank (original games: 500). A species offers fuel only below this, and a deal for fuel fills the tank to it; a new ship, a refit and a won base start full.",
+      "type": "integer", "minimum": 1, "maximum": 32767
+    },
+    "craft_store": {
+      "description": "Launched craft (missiles) a new or refitted ship carries (original games: 10).",
+      "type": "integer", "minimum": 0, "maximum": 32767
+    },
+    "component_places": {
+      "description": "Places a side has on the trade table for ship components (original games: 12). At most 12: the trade page is laid out for that many.",
+      "type": "integer", "minimum": 1, "maximum": 12
+    },
+    "resource_places": {
+      "description": "Places a side has on the trade table for resources (original games: 8). At most 8: the trade page is laid out for that many.",
+      "type": "integer", "minimum": 1, "maximum": 8
+    },
+    "starting_pods": {
+      "description": "Mining pods a new ship has, and a refit fills (original games: 3).",
+      "type": "integer", "minimum": 0, "maximum": 32767
+    }
+  },
+  "additionalProperties": false
+}

@@ -416,9 +416,10 @@ const char* status_message(trade::status st) {
 
 trade_screen::trade_screen(const content::string_table& strings, std::string species,
                            const trade::price_row& prices, trade::ship_cargo& cargo,
-                           std::function<void(const trade::deal&)> on_deal)
+                           std::function<void(const trade::deal&)> on_deal,
+                           const trade::rule_numbers& numbers)
     : strings_(strings), species_(std::move(species)), cargo_(&cargo),
-      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)) {}
+      session_(prices, cargo.goods, cargo.fuel, numbers), on_deal_(std::move(on_deal)) {}
 
 std::string trade_screen::item_name(int item) const {
     return strings_.get("item.name." + std::to_string(item));

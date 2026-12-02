@@ -420,14 +420,14 @@ void trade_page::draw(render::renderer& r, const state& s) const {
 
 namespace starspeed::games::screens {
 
-original_trade_screen::original_trade_screen(std::shared_ptr<const trade_page> page, std::string species,
-                                             const trade::price_row& prices, trade::ship_cargo& cargo,
-                                             std::function<void(const trade::deal&)> on_deal,
-                                             std::function<std::vector<known_species>()> known, int row,
-                                             std::function<std::unique_ptr<ui::screen>()> engine)
+original_trade_screen::original_trade_screen(
+    std::shared_ptr<const trade_page> page, std::string species, const trade::price_row& prices,
+    trade::ship_cargo& cargo, std::function<void(const trade::deal&)> on_deal,
+    std::function<std::vector<known_species>()> known, int row,
+    std::function<std::unique_ptr<ui::screen>()> engine, const trade::rule_numbers& numbers)
     : page_(std::move(page)), species_(std::move(species)), cargo_(&cargo),
-      session_(prices, cargo.goods, cargo.fuel), on_deal_(std::move(on_deal)), known_(std::move(known)), row_(row),
-      engine_(std::move(engine)) {}
+      session_(prices, cargo.goods, cargo.fuel, numbers), on_deal_(std::move(on_deal)),
+      known_(std::move(known)), row_(row), engine_(std::move(engine)) {}
 
 namespace {
 bool deals_in_resources(const trade::price_row& p) {

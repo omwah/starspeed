@@ -157,8 +157,7 @@ std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {
     world_.clear();
     const auto systems = spawn_cluster(world_, **found);
     const auto player = ensure_player(world_, systems.empty() ? entt::null : systems.front());
-    world_.emplace_or_replace<trade::ship_cargo>(
-        player, trade::ship_cargo{starting_goods_, trade::full_fuel});
+    world_.emplace_or_replace<trade::ship_cargo>(player, fresh_cargo());
     // The relations a new game starts with: the third species stand at 12 (their second band) with
     // no contacts.
     auto& vars = world_.get<variables>(player).values;
@@ -233,7 +232,7 @@ screens::instrument_readings campaign::instruments() const {
     screens::instrument_readings now;
     now.ship = &player_ship_;
     for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
-        now.fuel = cargo.fuel, now.missiles = cargo.missiles;
+        now.fuel = gauge_fuel(cargo.fuel), now.missiles = cargo.missiles;
     if (const auto shown = cockpit_shown_.lock()) {
         const int fuel = now.fuel;
         now = (*shown)->instruments();
@@ -492,7 +491,7 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
             d.eliminated.push_back(screens::species_name(strings_, static_cast<int>(r) + 2));
     }
     d.time = state.score;
-    d.pods = survey::starting_pods; // (until the ship's hold says otherwise)
+    d.pods = data().numbers.starting_pods; // (until the ship's hold says otherwise)
     for (const auto e : world_.view<survey::mining_hold>())
         d.pods = world_.get<survey::mining_hold>(e).pods;
     for (const auto e : world_.view<variables>())
@@ -536,7 +535,7 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     const auto player = ensure_player(world_);
     auto& info = world_.get<star_system_info>(system);
     auto* deposits = world_.try_get<system_deposits>(system);
-    auto& hold = world_.get_or_emplace<survey::mining_hold>(player);
+    auto& hold = mining_hold_of(player);
     survey::mining_site site;
     site.is_current = world_.get<location>(player).system == system;
     site.minable = info.trailer[2] != 0;
