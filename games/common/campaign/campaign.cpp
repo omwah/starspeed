@@ -97,11 +97,12 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         if (!conversation)
             return fail(conversation.error().code,
                         graph + " conversation: " + conversation.error().message);
-        g->dialog_files_[species] = std::make_shared<const formats::dialog_bin>(std::move(*parsed));
-        g->talk_scenes_[species] = entry.value("pan", "");
-        g->talk_font_[species] = entry.value("font", species % 100 - 2);
-        g->talk_graph_[species] = graph;
-        g->conversations_[species] =
+        g->talks_part().dialog_files[species] =
+            std::make_shared<const formats::dialog_bin>(std::move(*parsed));
+        g->talks_part().talk_scenes[species] = entry.value("pan", "");
+        g->talks_part().talk_font[species] = entry.value("font", species % 100 - 2);
+        g->talks_part().talk_graph[species] = graph;
+        g->talks_part().conversations[species] =
             std::make_shared<const dialog::conversation>(std::move(*conversation));
     }
     // The ships' stats: the game's book, then a mod's `ship_stats.json` changes what it names.
@@ -186,7 +187,7 @@ void campaign::load_trade_page() {
 /// The tables of the translator display's panel (its places, the key moves between them).
 void campaign::load_talk_tables() {
     const auto& from = content_->translator();
-    talk_layout_ = from.layout;
+    talks_part().talk_layout = from.layout;
 }
 
 /// The engine room: its layout record, with the pictures and the font it names (a backdrop with its
@@ -249,16 +250,16 @@ void campaign::load_ship_assets() {
     mining_part().mine_words = screen_words.chart.mine_refusals;
     species_symbols_ = names.symbols;
     chart_text_ = screen_words.chart.labels;
-    teleported_words_ = screen_words.journey.teleported;
+    talks_part().teleported_words = screen_words.journey.teleported;
     travel_text_ = screen_words.journey.lines;
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
     trading().special_tables() = content_->trading().talk_tables;
     if (!names.emptied.name.empty())
-        emptied_.name = names.emptied.name;
+        talks_part().emptied.name = names.emptied.name;
     if (names.emptied.mark)
-        emptied_.header_byte = *names.emptied.mark;
-    talk_names_ = names.given_in_talks;
+        talks_part().emptied.header_byte = *names.emptied.mark;
+    talks_part().talk_names = names.given_in_talks;
     const auto& ending = content_->ending();
     ending_part().ending_presence = ending.presence;
     ending_part().ending_picture_name = ending.picture;

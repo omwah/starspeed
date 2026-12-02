@@ -165,11 +165,11 @@ void campaign::apply_event(const std::string& spec) {
             world_.get<location>(p).system = order[static_cast<std::size_t>(put.system)].second;
         ship_adrift_ = true;
         space_position_ = put.at;
-        teleported_ = true;
+        talks_part().teleported = true;
         break;
     }
     case 2:
-        give_up_systems(world_, argument, emptied_);
+        give_up_systems(world_, argument, talks_part().emptied);
         break;
     default:
         break; // (the others are not applied yet)

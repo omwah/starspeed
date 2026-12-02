@@ -155,26 +155,26 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
 // The original's translator display for a species: the terrain picture its system's record names, the
 // species' animation over it, the buttons' sprites and the two fonts.
 std::optional<screens::conversation_screen::translator> campaign::make_translator(int key, int kind) {
-    const auto scene = talk_scenes_.find(key);
-    if (scene == talk_scenes_.end() || scene->second.empty())
+    const auto scene = talks_part().talk_scenes.find(key);
+    if (scene == talks_part().talk_scenes.end() || scene->second.empty())
         return std::nullopt;
     const auto* terrain = strings_.find("terrain.picture." + std::to_string(2 * kind + 1));
     if (!terrain)
         return std::nullopt;
-    if (!talk_view_) {
+    if (!talks_part().talk_view) {
         auto fonts = content_->fonts("talk");
         const auto buttons = content_->picture("talk.buttons");
         if (!fonts || fonts->empty() || !buttons)
             return std::nullopt;
         screens::conversation_screen::translator t;
         t.buttons = buttons;
-        talk_fonts_ = std::move(*fonts);
-        t.text_font = talk_fonts_[0];
+        talks_part().talk_fonts = std::move(*fonts);
+        t.text_font = talks_part().talk_fonts[0];
         t.label_font = message_font_;
-        if (!talk_layout_)
+        if (!talks_part().talk_layout)
             return std::nullopt;
-        t.layout = *talk_layout_;
-        talk_view_ = std::move(t);
+        t.layout = *talks_part().talk_layout;
+        talks_part().talk_view = std::move(t);
     }
     auto pic = content_->picture(*terrain);
     const auto loaded = content_->animation(scene->second);
@@ -183,12 +183,15 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
     auto pan = std::make_shared<formats::pan_file>(*loaded);
     // (The animation's own colours take only the layout's first entries: the others stay the
     // terrain picture's.)
-    if (const int last = talk_view_->layout.scene_colours - 1;
+    if (const int last = talks_part().talk_view->layout.scene_colours - 1;
         pan->palette && pic->pal && pan->palette->last > last)
         pan->palette->last = last;
-    auto t = *talk_view_;
-    const auto font_at = talk_font_.find(key);
-    t.text_font = talk_fonts_[std::min<std::size_t>(static_cast<std::size_t>(std::max(font_at == talk_font_.end() ? key % 100 - 2 : font_at->second, 0)), talk_fonts_.size() - 1)];
+    auto t = *talks_part().talk_view;
+    const auto font_at = talks_part().talk_font.find(key);
+    t.text_font = talks_part().talk_fonts[std::min<std::size_t>(
+        static_cast<std::size_t>(
+            std::max(font_at == talks_part().talk_font.end() ? key % 100 - 2 : font_at->second, 0)),
+        talks_part().talk_fonts.size() - 1)];
     t.backdrop = std::move(pic);
     t.pan = std::move(pan);
     return t;
@@ -196,9 +199,9 @@ std::optional<screens::conversation_screen::translator> campaign::make_translato
 
 std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, bool flow_after) {
     const int key = current_cluster_ * 100 + species;
-    auto it = conversations_.find(key);
-    auto bin = dialog_files_.find(key);
-    if (it == conversations_.end() || bin == dialog_files_.end())
+    auto it = talks_part().conversations.find(key);
+    auto bin = talks_part().dialog_files.find(key);
+    if (it == talks_part().conversations.end() || bin == talks_part().dialog_files.end())
         return nullptr;
     const auto player = ensure_player(world_);
     {
@@ -231,7 +234,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     const auto name = screens::species_name(strings_, species);
     const auto at = world_.get<location>(player).system;
     const auto* const here = world_.valid(at) ? world_.try_get<star_system_info>(at) : nullptr;
-    const std::string graph_name = talk_graph_[key];
+    const std::string graph_name = talks_part().talk_graph[key];
     const auto time = world_.get<variables>(player).values["score.total"];
     publish(hooks::talk_opened{species, current_cluster_,
                                here ? hooks::system_index{here->index} : hooks::system_index{},
@@ -288,11 +291,11 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
             return follow_flow(event);
         });
     {
-        opening_graph_ = it->second;
+        talks_part().opening_graph = it->second;
         auto seen = view();
         if (auto words = talk_service().insert(seen, species))
             talk->set_insert(std::move(words));
-        opening_graph_.reset();
+        talks_part().opening_graph.reset();
     }
     // Each species has its own tune, and the first effect stops it when the conversation is left.
     const auto number = [&](std::string_view name) {
@@ -322,9 +325,9 @@ std::function<std::string(int)>
 campaign::original_talk_insert_for(hooks::species_number, std::function<std::string(int)> words) {
     // The nodes that name a species the talk has chosen (the graph says which, and where its place
     // is kept).
-    if (opening_graph_ && !opening_graph_->insert_species.empty()) {
+    if (talks_part().opening_graph && !talks_part().opening_graph->insert_species.empty()) {
         const auto player = ensure_player(world_);
-        return [this, player, graph = opening_graph_](int node) {
+        return [this, player, graph = talks_part().opening_graph](int node) {
             const auto found = graph->insert_species.find(node);
             if (found == graph->insert_species.end())
                 return std::string();
@@ -346,7 +349,7 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
                           &vars, [&sync](bool before_change) { sync(before_change); }};
     auto seen = view();
     const auto result = talk_service().run(seen, call);
-    if (!result.handled && unknown_actions_.insert(call.name).second)
+    if (!result.handled && talks_part().unknown_actions.insert(call.name).second)
         std::fprintf(stderr, "a conversation asks for an action nothing knows: %s\n",
                      call.name.c_str());
     return follow_up_screen(species, result);
@@ -429,8 +432,9 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         return {true, {}};
     }
     if (action.starts_with("abandon_system:")) {
-        emptied_system left = emptied_;
-        if (const auto name = talk_names_.find(action.substr(15)); name != talk_names_.end())
+        emptied_system left = talks_part().emptied;
+        if (const auto name = talks_part().talk_names.find(action.substr(15));
+            name != talks_part().talk_names.end())
             left.name = name->second;
         for (const auto p : world_.view<player_tag, location>()) {
             const auto at = world_.get<location>(p).system;
@@ -439,7 +443,7 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         }
         return {true, {}};
     }
-    if (rename_system(world_, action, talk_names_))
+    if (rename_system(world_, action, talks_part().talk_names))
         return {true, {}};
     if (action.starts_with("event:")) {
         apply_event(action.substr(6));

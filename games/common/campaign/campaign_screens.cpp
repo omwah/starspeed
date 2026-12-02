@@ -287,7 +287,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                     info.trailer[5] = 2;
             }
 
-            teleported_ = false;
+            talks_part().teleported = false;
             auto contact = make_conversation(species, info.kind, false);
             if (!contact)
                 return nullptr; // (no one answers the probe)
@@ -308,11 +308,11 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                         greeting_ = here->name;
                     // A talk can move the ship: it is then in empty space by another system (and Hyperspeed
                     // says so instead).
-                    if (std::exchange(teleported_, false)) {
+                    if (std::exchange(talks_part().teleported, false)) {
                         for (const auto e : world_.view<variables>())
                             world_.get<variables>(e).values["hostile"] = 0;
-                        if (!teleported_words_.empty())
-                            greeting_ = teleported_words_;
+                        if (!talks_part().teleported_words.empty())
+                            greeting_ = talks_part().teleported_words;
                         for (const auto p : world_.view<player_tag, location>())
                             return make_cockpit(world_.get<location>(p).system);
                     }

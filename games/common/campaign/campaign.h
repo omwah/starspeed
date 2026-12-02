@@ -388,7 +388,7 @@ public:
     /// keys change of them.
     void set_preferences(std::shared_ptr<preferences> kept);
     /// By key: the names this copy's talks give systems they empty or hand over (`rename_system`).
-    const std::map<std::string, std::string>& talk_names() const { return talk_names_; }
+    const std::map<std::string, std::string>& talk_names() const { return talks_part().talk_names; }
 
     /// What the status page of any game is drawn from (nothing if the game's pictures for it cannot
     /// be read).
@@ -493,7 +493,6 @@ private:
     /// `words`, which the species' own handler made (empty: nothing).
     std::function<std::string(int)> original_talk_insert_for(hooks::species_number species,
                                                              std::function<std::string(int)> words);
-    std::set<std::string> unknown_actions_; ///< actions no layer knew, each told of once
     std::array<std::int16_t, 3> ship_position() const;
     bool treaty_with(int species) const;
     bool takes_no_system(int species) const;
@@ -565,20 +564,6 @@ private:
     content::string_table strings_;
     entt::registry world_;
     save::component_serializers serializers_;
-    std::map<int, std::shared_ptr<const dialog::conversation>> conversations_; // by species number
-    std::map<int, std::string> talk_graph_; // each conversation's name in the list of them
-    std::shared_ptr<const dialog::conversation>
-        opening_graph_; // of the talk now opening, while it asks its words
-    std::optional<screens::conversation_screen::translator> talk_view_; ///< what every scene shares
-    std::vector<content::font> talk_fonts_; ///< the species' fonts: each species' words are set in
-                                            ///< the font of its number less two
-    std::optional<screens::talk_layout>
-        talk_layout_; ///< where the translator display puts its parts
-    std::map<int, int>
-        talk_font_; ///< which of the species' fonts sets their words (named per conversation)
-    std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
-    std::map<int, std::shared_ptr<const formats::dialog_bin>>
-        dialog_files_; // the species' dialogue file
     /// Where each of the 18 components is among the ship's three rows of eleven spares.
     std::array<std::size_t, trade::component_count> spare_cell_{};
     std::shared_ptr<const content::image> backdrop_;
@@ -695,8 +680,6 @@ private:
     screens::starmap_screen::assets::information load_chart_information();
     bool ship_adrift_ =
         false; ///< the ship is a little way off its system (as a new game starts it)
-    bool teleported_ = false;  ///< the talk now ending has moved the ship elsewhere
-    std::string teleported_words_; ///< what the cockpit then says, in a game that says it
     entt::entity journey_from_ = entt::null; ///< the system the last journey set out from (boxed on the chart)
     std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
     core::shared_rng rng_; ///< the game's one stream of random numbers: every screen is given it
@@ -706,9 +689,6 @@ private:
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
-    emptied_system emptied_;           ///< what a system a species gives up is left as
-    std::map<std::string, std::string>
-        talk_names_; ///< by key: the names talks give systems they empty or hand over
     std::string former_text_, new_text_; ///< the words of a taken system's name
     std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
