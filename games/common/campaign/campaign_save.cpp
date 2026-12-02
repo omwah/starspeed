@@ -134,9 +134,10 @@ nlohmann::json campaign::save_document() {
         doc["ship"] = std::move(ship);
     }
     // The price rows a talk (or an imported game) has changed, by row: what is charged, then what is paid.
-    if (first_prices_)
-        for (std::size_t row = 0; row < prices_.size() && row < first_prices_->size(); ++row) {
-            const auto &now = prices_[row], &first = (*first_prices_)[row];
+    if (trade_part().first_prices)
+        for (std::size_t row = 0;
+             row < trading().prices().size() && row < trade_part().first_prices->size(); ++row) {
+            const auto &now = trading().prices()[row], &first = (*trade_part().first_prices)[row];
             if (now.sells == first.sells && now.buys == first.buys)
                 continue;
             std::vector<int> bytes(now.sells.begin(), now.sells.end());
@@ -196,7 +197,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     }
     // (A save without them has the program's prices, which `forget_game` has put back.)
     if (const auto it = doc->find("prices"); it != doc->end() && it->is_object())
-        for (std::size_t row = 0; row < prices_.size(); ++row) {
+        for (std::size_t row = 0; row < trading().prices().size(); ++row) {
             const auto f = it->find(std::to_string(row));
             if (f == it->end() || !f->is_array() || f->size() != 2 * trade::item_count)
                 continue;
@@ -204,7 +205,7 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             for (const auto& v : *f)
                 bytes.push_back(static_cast<std::uint8_t>(v.get<int>()));
             if (auto parsed = trade::price_row::from_bytes(bytes))
-                prices_[row] = *parsed;
+                trading().prices()[row] = *parsed;
         }
     for (auto [entity, held] : world_.view<variables>().each())
         drop_system_changes(held.values);

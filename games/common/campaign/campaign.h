@@ -15,6 +15,7 @@
 #include "games/common/campaign/mining_subsystem.h"
 #include "games/common/campaign/ship_subsystem.h"
 #include "games/common/campaign/subsystem.h"
+#include "games/common/campaign/subsystem_services.h"
 #include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/talks_subsystem.h"
 #include "games/common/campaign/trade_subsystem.h"
@@ -145,7 +146,9 @@ public:
     /// A conversation's world change (the action `event:<spec>` of its graph).
     void apply_event(const std::string& spec);
     /// What the trading page is drawn from, by its layout record (null when the game has none).
-    const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
+    const screens::trade_page::assets* trade_page_assets() const {
+        return trade_part().trade_ui ? &*trade_part().trade_ui : nullptr;
+    }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
 
     /// The subsystems the campaign is made of, in the order they were registered.
@@ -352,13 +355,15 @@ public:
     /// What a new ship carries: the game's starting goods, and as much fuel and as many craft as
     /// its rule numbers say.
     trade::ship_cargo fresh_cargo() const {
-        return trade::ship_cargo{starting_goods_, data().numbers.tank, data().numbers.craft_store};
+        return trade::ship_cargo{trading().starting_goods(), data().numbers.tank,
+                                 data().numbers.craft_store};
     }
     /// What a species charges and pays now (null: it has no row).
     const trade::price_row* price_row_of(int species) const {
         const int row = species - 2;
-        return row < 0 || static_cast<std::size_t>(row) >= prices_.size() ? nullptr
-                                                                           : &prices_[static_cast<std::size_t>(row)];
+        return row < 0 || static_cast<std::size_t>(row) >= trading().prices().size()
+                   ? nullptr
+                   : &trading().prices()[static_cast<std::size_t>(row)];
     }
     /// The layers the settings choose from, which must outlive the campaign (before `set_preferences`; without
     /// this, the program's own).
@@ -406,6 +411,8 @@ private:
     mining_subsystem& mining_part() const { return subsystems_.get<mining_subsystem>(); }
     talks_subsystem& talks_part() const { return subsystems_.get<talks_subsystem>(); }
     ending_subsystem& ending_part() const { return subsystems_.get<ending_subsystem>(); }
+    /// What the subsystems ask of each other (see `subsystem_services.h`).
+    trade_access& trading() const { return trade_part(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
@@ -572,17 +579,11 @@ private:
     std::map<int, std::string> talk_scenes_;                                  ///< the species' animation file
     std::map<int, std::shared_ptr<const formats::dialog_bin>>
         dialog_files_; // the species' dialogue file
-    std::vector<trade::price_row>
-        prices_;                     ///< one per species, from the program file (species number - 2)
-    trade::holdings starting_goods_; ///< what a new game's ship carries
     /// Where each of the 18 components is among the ship's three rows of eleven spares.
     std::array<std::size_t, trade::component_count> spare_cell_{};
     std::shared_ptr<const content::image> backdrop_;
     /// What the ship viewer needs; empty if the models or palette are missing.
     std::optional<screens::ship_view_screen::assets> ship_assets_;
-    std::shared_ptr<const screens::trade_page> trade_page_; ///< (made when first needed)
-    std::optional<screens::trade_page::assets>
-        trade_ui_; ///< the trading page, when the game lays one out
     std::optional<screens::engine_room::assets> engine_ui_; ///< the engine room, if there is one
     std::shared_ptr<const screens::engine_room> engine_room_;
     /// "Airplane control" (the up and down steering turned round), switched in flight and kept from fight to fight.
@@ -705,8 +706,6 @@ private:
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
     std::array<std::int16_t, 3> space_position_{}; ///< where the ship is between systems
-    std::map<std::string, std::vector<std::uint8_t>> trade_tables_; ///< the talks' special offers and reshuffles
-    bool prices_reshuffled_ = false; ///< a talk that reshuffles prices only once has done so
     emptied_system emptied_;           ///< what a system a species gives up is left as
     std::map<std::string, std::string>
         talk_names_; ///< by key: the names talks give systems they empty or hand over
@@ -714,8 +713,6 @@ private:
     std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
-    std::optional<std::vector<trade::price_row>>
-        first_prices_; ///< the prices as the program has them
     int current_cluster_ = 1;
     /// The species a ship arriving at `system` finds there: none where the system is taken, or where its people
     /// have yet to be met (they stay out of sight until the probe finds them).

@@ -132,11 +132,11 @@ std::map<std::string, std::int64_t>* campaign::mod_variables() {
 }
 
 void campaign::forget_game() {
-    if (!first_prices_)
-        first_prices_ = prices_;
+    if (!trade_part().first_prices)
+        trade_part().first_prices = trading().prices();
     else
-        prices_ = *first_prices_;
-    prices_reshuffled_ = false;
+        trading().prices() = *trade_part().first_prices;
+    trading().prices_reshuffled() = false;
     player_ship_ = new_ship_;
     forced_meeting_ = 0; // (a meeting waiting in the game before is not this one's)
     journey_ = {};

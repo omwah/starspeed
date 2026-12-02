@@ -359,7 +359,8 @@ std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
     if (result.follow_up == "trade")
         return make_trade(species);
     if (result.follow_up.starts_with("trade_special:"))
-        return make_trade(species, trade_tables_["special." + result.follow_up.substr(14)]);
+        return make_trade(species,
+                          trading().special_tables()["special." + result.follow_up.substr(14)]);
     if (result.follow_up == "talk") {
         // (A conversation that hands over to a conversation would make a second one while the
         // first runs, and overwrite what the first keeps.)
@@ -492,10 +493,11 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
     }
     if (action.starts_with("reshuffle_prices:")) {
         const auto row = static_cast<std::size_t>(std::atoi(action.c_str() + 17));
-        if (!prices_reshuffled_ && row < prices_.size()) {
-            trade::reshuffle_prices(prices_[row], trade_tables_["reshuffle.items"],
-                                    trade_tables_["reshuffle.prices"], rng_);
-            prices_reshuffled_ = action.ends_with(":once");
+        if (!trading().prices_reshuffled() && row < trading().prices().size()) {
+            trade::reshuffle_prices(trading().prices()[row],
+                                    trading().special_tables()["reshuffle.items"],
+                                    trading().special_tables()["reshuffle.prices"], rng_);
+            trading().prices_reshuffled() = action.ends_with(":once");
         }
         return {true, {}};
     }
@@ -509,10 +511,11 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
 std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const std::uint8_t> special) {
     // A species' price row is indexed by its number less 2 (the first alien species is number 2).
     const int row = species - 2;
-    if (row < 0 || static_cast<std::size_t>(row) >= prices_.size())
+    if (row < 0 || static_cast<std::size_t>(row) >= trading().prices().size())
         return nullptr;
     const auto prices = trade::with_special_prices(
-        trade_service().prices(species, prices_[static_cast<std::size_t>(row)]), special);
+        trade_service().prices(species, trading().prices()[static_cast<std::size_t>(row)]),
+        special);
     const bool trades =
         std::any_of(prices.sells.begin(), prices.sells.end(), [](auto p) { return p != 0; }) ||
         std::any_of(prices.buys.begin(), prices.buys.end(), [](auto p) { return p != 0; });
@@ -524,7 +527,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     const auto on_deal = [this, row](const trade::deal& deal) {
         publish(hooks::trade_completed{row + 2, deal.given, deal.received});
         if (trade::allows_another_reshuffle(row, deal.received))
-            prices_reshuffled_ = false;
+            trading().prices_reshuffled() = false;
         auto& vars = world_.get<variables>(ensure_player(world_)).values;
         ++vars["trade.deals"];
         hold_into_spares();
@@ -533,9 +536,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         return trade_service().acceptable(offered, requested);
     };
     // The original's page when the program has it; otherwise the slice's own.
-    if (trade_ui_) {
-        if (!trade_page_)
-            trade_page_ = std::make_shared<const screens::trade_page>(*trade_ui_);
+    if (trade_part().trade_ui) {
+        if (!trade_part().trade_page)
+            trade_part().trade_page =
+                std::make_shared<const screens::trade_page>(*trade_part().trade_ui);
         // The species whose values the ship knows: those it has traded with (the original marks a species' record as
         // the page opens), and those a conversation has told it of.
         constexpr unsigned values_known = 12; // the byte of a species' record that says so
@@ -543,11 +547,13 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         auto known = [this, player]() {
             std::vector<screens::original_trade_screen::known_species> out;
             const auto& vars = world_.get<variables>(player).values;
-            for (std::size_t i = 0; i < prices_.size(); ++i) {
+            for (std::size_t i = 0; i < trading().prices().size(); ++i) {
                 const auto at = vars.find(species_field(static_cast<int>(i) + 2, values_known));
                 if (at != vars.end() && at->second != 0)
-                    out.push_back({static_cast<int>(i), screens::species_name(strings_, static_cast<int>(i) + 2),
-                                   trade_service().prices(static_cast<int>(i) + 2, prices_[i])});
+                    out.push_back(
+                        {static_cast<int>(i),
+                         screens::species_name(strings_, static_cast<int>(i) + 2),
+                         trade_service().prices(static_cast<int>(i) + 2, trading().prices()[i])});
             }
             return out;
         };
@@ -560,7 +566,7 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
                 return room;
             };
         auto page = std::make_unique<screens::original_trade_screen>(
-            trade_page_, screens::species_name(strings_, species), prices,
+            trade_part().trade_page, screens::species_name(strings_, species), prices,
             world_.get<trade::ship_cargo>(player), on_deal, known, row, engine, data().numbers);
         page->set_deal_rule(judge);
         return page;

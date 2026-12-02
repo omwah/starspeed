@@ -77,8 +77,9 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
         const auto table = args.texts.find("table"); // (one of the special tables a talk may open)
         if (table == args.texts.end())
             return make_trade(species);
-        const auto prices = trade_tables_.find("special." + table->second);
-        return prices == trade_tables_.end() ? nullptr : make_trade(species, prices->second);
+        const auto prices = trading().special_tables().find("special." + table->second);
+        return prices == trading().special_tables().end() ? nullptr
+                                                          : make_trade(species, prices->second);
     }
     if (name == "engine_room") {
         if (!cockpit_shown_.expired())

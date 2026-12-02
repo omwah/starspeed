@@ -58,8 +58,8 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
 
     // Trade: each species' price row, and the ship's starting cargo.
     const auto& trading = g->content_->trading();
-    g->prices_ = trading.prices;
-    g->starting_goods_ = trading.starting_goods;
+    g->trading().prices() = trading.prices;
+    g->trading().starting_goods() = trading.starting_goods;
     g->spare_cell_ = trading.spare_cells;
 
     // The body font: the second of the game's fonts.
@@ -180,7 +180,7 @@ void campaign::load_trade_page() {
                          a.layout.value_bar.marker_places.size());
         return;
     }
-    trade_ui_ = std::move(a);
+    trade_part().trade_ui = std::move(a);
 }
 
 /// The tables of the translator display's panel (its places, the key moves between them).
@@ -253,7 +253,7 @@ void campaign::load_ship_assets() {
     travel_text_ = screen_words.journey.lines;
     former_text_ = fight.former_name;
     new_text_ = fight.new_name;
-    trade_tables_ = content_->trading().talk_tables;
+    trading().special_tables() = content_->trading().talk_tables;
     if (!names.emptied.name.empty())
         emptied_.name = names.emptied.name;
     if (names.emptied.mark)
@@ -352,8 +352,8 @@ void campaign::use_game_data(const hooks::game_data& data) {
     for (const auto& species : data.species_list) {
         const auto row = data.prices.find(species.name);
         const auto at = static_cast<std::size_t>(species.number - 2);
-        if (row != data.prices.end() && at < prices_.size())
-            prices_[at] = row->second;
+        if (row != data.prices.end() && at < trading().prices().size())
+            trading().prices()[at] = row->second;
     }
 }
 

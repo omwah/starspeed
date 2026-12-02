@@ -1,6 +1,84 @@
 #pragma once
 // What one subsystem of the campaign asks of another. A subsystem does not reach into another's
 // state: the owner implements the interface here, and the campaign hands it to whoever asks. When
-// a game has no such subsystem the interface gives a declared answer (no ship: "nothing to take");
-// until a game may leave one out, every one of them is present.
-namespace starspeed::games::common {} // namespace starspeed::games::common
+// a game has no such subsystem the interface will give a declared answer (no ship: "nothing to
+// take"); until a game may leave one out, every one of them is present and answers as its owner
+// does.
+#include "games/common/campaign/travel.h"
+#include "games/common/combat/ship_systems.h"
+#include "games/common/screens/screens.h"
+#include "games/common/trade/trade.h"
+#include "games/common/ui/ui.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <entt/entt.hpp>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace starspeed::games::common {
+
+/// What the ship subsystem gives the others: the player's ship, as the last fight left it, and the
+/// new one an escape pod brings.
+class ship_access {
+public:
+    virtual ~ship_access() = default;
+    /// The ship the player flies.
+    virtual combat::ship_systems& player_ship() = 0;
+    /// A new ship, as the escape pod brings it.
+    virtual combat::ship_systems& escape_ship() = 0;
+};
+
+/// What the trade subsystem gives the others: each species' prices and the goods a new ship
+/// carries.
+class trade_access {
+public:
+    virtual ~trade_access() = default;
+    /// One row for each species (the species' number less two).
+    virtual std::vector<trade::price_row>& prices() = 0;
+    /// What a new game's ship carries.
+    virtual trade::holdings& starting_goods() = 0;
+    /// The special offers and reshuffles the talks name, by table.
+    virtual std::map<std::string, std::vector<std::uint8_t>>& special_tables() = 0;
+    /// Whether a talk that reshuffles prices only once has done so.
+    virtual bool& prices_reshuffled() = 0;
+};
+
+/// A journey in legs: where it is going, how far along, and which legs are left.
+struct journey_state {
+    bool active = false;
+    entt::entity to = entt::null;
+    std::vector<int> legs;
+    std::size_t next = 0;
+    journey_position at;
+};
+
+/// What the travel subsystem gives the others: where the ship is between systems, the journey it
+/// is on, and the rush of the drive the next cockpit begins with.
+class travel_access {
+public:
+    virtual ~travel_access() = default;
+    /// Where the ship is between systems.
+    virtual std::array<std::int16_t, 3>& space_position() = 0;
+    /// Whether the ship is a little way off its system (as a new game starts it).
+    virtual bool& ship_adrift() = 0;
+    /// The journey now under way.
+    virtual journey_state& journey() = 0;
+    /// How many frames the next cockpit made is to show the spindrive's rush for.
+    virtual int& drive_frames() = 0;
+    /// What follows the rush.
+    virtual std::shared_ptr<std::unique_ptr<ui::screen>>& drive_next() = 0;
+};
+
+/// What the fights subsystem gives the others: the cockpit there is, while there is one.
+class cockpit_access {
+public:
+    virtual ~cockpit_access() = default;
+    /// The cockpit shown (expired when none is).
+    virtual std::weak_ptr<screens::combat_screen* const>& cockpit_shown() = 0;
+};
+
+} // namespace starspeed::games::common

@@ -88,7 +88,7 @@ bool campaign::bring_pod_home() {
     // place of the days since the ship was last there.
     player_ship_ = new_ship_;
     auto& goods = world_.get<trade::ship_cargo>(player);
-    goods.goods.components = starting_goods_.components;
+    goods.goods.components = trading().starting_goods().components;
     world_.get<location>(player).system = home;
     auto& vars = world_.get<variables>(player).values;
     vars["score.total"] += 2000 - static_cast<std::int16_t>(vars["time.since_home"]);

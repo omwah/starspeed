@@ -169,10 +169,12 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
     for (std::size_t k = 0; k < player_ship_.flash.size(); ++k)
         formats::set_sav_word(saved, F::eight_words, k,
                               static_cast<std::uint16_t>(player_ship_.flash[k]));
-    for (std::size_t row = 0; row < prices_.size() && row < species_count; ++row) {
+    for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
         auto& b = saved.blocks[F::prices].bytes;
-        std::copy(prices_[row].sells.begin(), prices_[row].sells.end(), b.begin() + row * 46);
-        std::copy(prices_[row].buys.begin(), prices_[row].buys.end(), b.begin() + row * 46 + 23);
+        std::copy(trading().prices()[row].sells.begin(), trading().prices()[row].sells.end(),
+                  b.begin() + row * 46);
+        std::copy(trading().prices()[row].buys.begin(), trading().prices()[row].buys.end(),
+                  b.begin() + row * 46 + 23);
     }
     // The ship, in the groups the original keeps it in (with the spare byte after the third and
     // fourth).
@@ -364,11 +366,11 @@ campaign::import_original_save(const std::filesystem::path& file) {
     for (std::size_t k = 0; k < player_ship_.spares.size(); ++k)
         player_ship_.spares[k] = static_cast<std::int16_t>(saved->word(F::spares, k));
     // What each species charges and pays.
-    for (std::size_t row = 0; row < prices_.size() && row < species_count; ++row) {
+    for (std::size_t row = 0; row < trading().prices().size() && row < species_count; ++row) {
         const auto& b = saved->blocks[F::prices].bytes;
         if (auto parsed = trade::price_row::from_bytes(
                 std::span<const std::uint8_t>(b).subspan(row * 46, 46)))
-            prices_[row] = *parsed;
+            trading().prices()[row] = *parsed;
     }
     // The ship's place in space: at its system, or off it (between systems, or as a new game
     // starts).
