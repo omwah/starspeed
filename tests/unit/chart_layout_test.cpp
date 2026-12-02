@@ -1,0 +1,811 @@
+// The star chart laid out by its layout record: read from a pack's `layouts/chart.json`, every
+// element drawn where the record puts it, and the chart at 1280 by 720.
+#include "games/common/campaign/campaign.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/supply/chart_layout_json.h"
+#include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
+#include "unit/chart_rig.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <gtest/gtest.h>
+#include <map>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using screens::chart_layout;
+
+namespace {
+
+// ------------------------------------------------------------------ a renderer that notes its
+// calls
+
+/// One call made of the renderer, with the places it was given.
+struct call {
+    std::string kind;        ///< clear, palette, plot, line, fill, sprite, text
+    int vx = 0, vy = 0;      ///< the view's origin
+    std::array<int, 4> at{}; ///< x, y (and x1, y1 of a line, or the size of a rect or sprite)
+    int colour = 0;
+    std::string text;
+    friend bool operator==(const call&, const call&) = default;
+};
+
+std::ostream& operator<<(std::ostream& out, const call& c) {
+    return out << c.kind << " view " << c.vx << "," << c.vy << " at " << c.at[0] << "," << c.at[1]
+               << "," << c.at[2] << "," << c.at[3] << " colour " << c.colour << " '" << c.text
+               << "'";
+}
+
+/// An indexed renderer that notes each call made of it.
+class recording_renderer final : public render::renderer {
+public:
+    explicit recording_renderer(const core::layout_space& space) : below_(space) {}
+    std::vector<call> calls;
+
+    void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
+    render::page_id create_page() override { return below_.create_page(); }
+    void destroy_page(render::page_id page) override { below_.destroy_page(page); }
+    void clear(render::page_id page, render::color_index color) override {
+        calls.push_back({"clear", 0, 0, {}, color, {}});
+        below_.clear(page, color);
+    }
+    void show(render::page_id page) override { below_.show(page); }
+    void swap_with_screen(render::page_id page) override { below_.swap_with_screen(page); }
+    void set_palette(int first, std::span<const content::rgb> colors) override {
+        calls.push_back({"palette", 0, 0, {first, static_cast<int>(colors.size()), 0, 0}, 0, {}});
+        below_.set_palette(first, colors);
+    }
+    const content::palette& palette() const override { return below_.palette(); }
+    render::color_index get_pixel(render::page_id page, int x, int y) const override {
+        return below_.get_pixel(page, x, y);
+    }
+    void plot(const render::view& v, const render::pen& p, int x, int y) override {
+        calls.push_back({"plot", v.origin_x, v.origin_y, {x, y, 0, 0}, p.color, {}});
+        below_.plot(v, p, x, y);
+    }
+    void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
+              int y1) override {
+        calls.push_back({"line", v.origin_x, v.origin_y, {x0, y0, x1, y1}, p.color, {}});
+        below_.line(v, p, x0, y0, x1, y1);
+    }
+    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+                    std::span<const std::uint16_t> left,
+                    std::span<const std::uint16_t> right) override {
+        below_.fill_spans(v, color, y0, y1, left, right);
+    }
+    void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
+        calls.push_back({"fill", v.origin_x, v.origin_y, {r.x, r.y, r.w, r.h}, p.color, {}});
+        below_.fill_rect(v, p, r);
+    }
+    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
+                       render::color_index to) override {
+        below_.replace_color(v, r, from, to);
+    }
+    void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,
+                   int dx, int dy) override {
+        below_.copy_rect(src, sx, sy, w, h, dst, dx, dy);
+    }
+    std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
+                                            const content::image& sprite) override {
+        calls.push_back(
+            {"sprite", v.origin_x, v.origin_y, {x, y, sprite.width, sprite.height}, 0, {}});
+        return below_.draw_sprite(v, x, y, sprite);
+    }
+    std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
+                                                   int h, const content::image& sprite) override {
+        return below_.draw_sprite_scaled(v, x, y, w, h, sprite);
+    }
+    int draw_text(const render::view& v, const content::font& font, render::text_style& style,
+                  int x, int y, std::string_view text, unsigned clipping) override {
+        calls.push_back(
+            {"text", v.origin_x, v.origin_y, {x, y, 0, 0}, style.fg, std::string(text)});
+        return below_.draw_text(v, font, style, x, y, text, clipping);
+    }
+    int text_width(const content::font& font, std::string_view text) const override {
+        return below_.text_width(font, text);
+    }
+    content::image snapshot() override { return below_.snapshot(); }
+    const content::image& screen_image() override { return below_.screen_image(); }
+
+private:
+    render::indexed_renderer below_;
+};
+
+/// The calls `draw` makes of a recording renderer of the chart's space.
+std::vector<call> record(screens::starmap_screen& map, const content::font& font) {
+    recording_renderer r(map.layout());
+    r.begin_frame(map.layout());
+    const input::bindings keys;
+    input::input_state in(keys);
+    const ui::theme colours;
+    ui::screen_context ctx{r, in, font, colours};
+    ctx.layout = map.layout();
+    map.draw(ctx);
+    return std::move(r.calls);
+}
+
+// ------------------------------------------------------------------ the moved layout
+
+/// The original's layout with every element moved by an offset of its own (none a multiple of
+/// another), every size, step and colour changed, in a space of another size.
+chart_layout moved_layout() {
+    chart_layout l = screens::original_chart_layout();
+    l.space = {400, 260, core::layout_space::pixel_shape::tall};
+    l.cockpit = {13, 7};
+    l.view.x += 17, l.view.y += 11;
+    l.centre.x += 3, l.centre.y -= 5;
+    l.bar.x += 23, l.bar.y += 37, l.bar_width += 10, l.bar_colour = 0x12;
+    l.fuel_required = {{0x26 + 9, 0x62 + 41}, 0x33};
+    l.fuel_onboard = {{0xDB + 19, 0x62 + 29}, 0x34};
+    l.clear_colour = 0x0B;
+    l.course_colour = 0x91, l.track_colour = 0x17, l.ship_box = 0x22, l.start_box = 0x27,
+    l.chosen_box = 0x24;
+    l.box_half = 3;
+    auto& b = l.below;
+    b.at.x += 31, b.at.y += 47;
+    b.middle += 3, b.row_y += 2, b.star_gap += 4, b.planet_offset += 5, b.planet_step += 1,
+        b.span += 2, b.span_step += 1;
+    auto& i = l.information;
+    i.clear_colour = 0x0C, i.colour = 0x9D, i.shadow_colour = 0x83;
+    i.shadow = {2, 3};
+    i.picture.x += 7, i.picture.y += 13;
+    auto shift = [](chart_layout::point& p, int dx, int dy) { p.x += dx, p.y += dy; };
+    shift(i.star_kind.label, 5, 51);
+    shift(i.star_kind.value, 6, 53);
+    shift(i.base, 8, 57);
+    shift(i.planet_kind.label, 10, 59);
+    shift(i.planet_kind.value, 11, 61);
+    shift(i.temperature.label, 12, 67);
+    shift(i.temperature.value, 14, 71);
+    shift(i.atmosphere.label, 15, 73);
+    shift(i.atmosphere.value, 16, 79);
+    shift(i.deposit.label, 18, 83);
+    shift(i.deposit.value, 20, 89);
+    auto& p = l.plain;
+    shift(p.title, 5, 3);
+    shift(p.list, 7, 9);
+    shift(p.help, 9, 41);
+    p.list_bottom = 230, p.list_step = 11;
+    p.title_words = "CHART", p.help_words = "HELP", p.chosen_mark = "* ", p.other_mark = "- ";
+    l.key_turn += 333, l.key_zoom += 7, l.pointer_turn += 4, l.body_motion += 21;
+    return l;
+}
+
+/// The place a sphere of the below piece has its middle, as the layout says, for a system whose
+/// last planet is `last`: the star (`planet` -1) or a planet.
+chart_layout::point sphere_at(const chart_layout& l, int last, int planet) {
+    const auto& b = l.below;
+    const int span = last * b.span_step + b.span;
+    if (planet < 0)
+        return {b.middle - span - b.star_gap, b.row_y};
+    return {b.middle - span + planet * b.planet_step + b.planet_offset, b.row_y};
+}
+
+/// What the call of the original layout `o` becomes with the moved layout `m`, by the element it
+/// draws. `walk` keeps what the calls so far have said (which say of the information page, which
+/// line of a box).
+struct translator {
+    const chart_layout& o;
+    const chart_layout& m;
+    bool star_page = true;
+    int last_planet = 9;
+    std::map<int, int>
+        planet_of_colour; ///< the first shade of a planet's look -> its place in the row
+    bool informing = false;
+    int says = 0, sprites = 0, lines = 0, box_line = 0, lines_in_frame = 0;
+    chart_layout::point box_middle;
+
+    static chart_layout::point plus(chart_layout::point a, chart_layout::point b) {
+        return {a.x + b.x, a.y + b.y};
+    }
+    static chart_layout::point minus(chart_layout::point a, chart_layout::point b) {
+        return {a.x - b.x, a.y - b.y};
+    }
+
+    std::optional<call> operator()(call c) {
+        if (c.kind == "clear") {
+            c.colour = c.colour == o.clear_colour ? m.clear_colour : c.colour;
+        } else if (c.kind == "sprite") {
+            const auto shift = ++sprites == 1 ? minus(m.cockpit, o.cockpit)
+                                              : minus(m.information.picture, o.information.picture);
+            c.at[0] += shift.x, c.at[1] += shift.y;
+        } else if (c.kind == "fill") {
+            informing = true;
+            c.at = {m.view.x, m.view.y, m.view.width, m.view.height};
+            c.colour = m.information.clear_colour;
+        } else if (c.kind == "text" && informing) {
+            const auto& oi = o.information;
+            const auto& mi = m.information;
+            const std::vector<std::pair<chart_layout::point, chart_layout::point>> star{
+                {oi.star_kind.label, mi.star_kind.label},
+                {oi.star_kind.value, mi.star_kind.value},
+                {oi.base, mi.base}};
+            const std::vector<std::pair<chart_layout::point, chart_layout::point>> planet{
+                {oi.planet_kind.label, mi.planet_kind.label},
+                {oi.planet_kind.value, mi.planet_kind.value},
+                {oi.temperature.label, mi.temperature.label},
+                {oi.temperature.value, mi.temperature.value},
+                {oi.atmosphere.label, mi.atmosphere.label},
+                {oi.atmosphere.value, mi.atmosphere.value},
+                {oi.deposit.label, mi.deposit.label},
+                {oi.deposit.value, mi.deposit.value}};
+            const auto& places = star_page ? star : planet;
+            const auto which = static_cast<std::size_t>(says / 2);
+            const bool shadow = says % 2 == 0;
+            ++says;
+            if (which >= places.size())
+                return std::nullopt;
+            EXPECT_EQ((chart_layout::point{c.at[0], c.at[1]}),
+                      shadow ? plus(places[which].first, oi.shadow) : places[which].first)
+                << "say " << which;
+            const auto to = shadow ? plus(places[which].second, mi.shadow) : places[which].second;
+            c.at[0] = to.x, c.at[1] = to.y;
+            c.colour = shadow ? mi.shadow_colour : mi.colour;
+        } else if (c.kind == "text") {
+            if (c.text.rfind("FUEL REQUIRED ", 0) == 0) {
+                c.at[0] += m.fuel_required.at.x - o.fuel_required.at.x,
+                    c.at[1] += m.fuel_required.at.y - o.fuel_required.at.y;
+                c.colour = m.fuel_required.colour;
+            } else if (c.text.rfind("ONBOARD ", 0) == 0) {
+                c.at[0] += m.fuel_onboard.at.x - o.fuel_onboard.at.x,
+                    c.at[1] += m.fuel_onboard.at.y - o.fuel_onboard.at.y;
+                c.colour = m.fuel_onboard.colour;
+            } else { // the bar: centred in it
+                c.at[0] += m.bar.x - o.bar.x + (m.bar_width - o.bar_width) / 2,
+                    c.at[1] += m.bar.y - o.bar.y;
+                c.colour = m.bar_colour;
+            }
+        } else if (c.kind == "line") {
+            informing = false;
+            EXPECT_EQ(c.vx, o.view.x);
+            c.vx = m.view.x, c.vy = m.view.y;
+            const auto dc = minus(m.centre, o.centre);
+            const int at = lines++;
+            if (lines_in_frame == 14 && at < 2) { // the course, then the way come
+                c.colour = at == 0 ? m.course_colour : m.track_colour;
+                c.at = {c.at[0] + dc.x, c.at[1] + dc.y, c.at[2] + dc.x, c.at[3] + dc.y};
+            } else { // a box's sides, the first from its bottom left
+                if (box_line % 4 == 0)
+                    box_middle = {c.at[0] + o.box_half, c.at[1] - o.box_half};
+                const int box = box_line++ / 4;
+                c.colour = box == 0 ? m.ship_box : box == 1 ? m.start_box : m.chosen_box;
+                for (int k = 0; k < 4; k += 2) {
+                    const int sx = c.at[static_cast<std::size_t>(k)] - box_middle.x,
+                              sy = c.at[static_cast<std::size_t>(k + 1)] - box_middle.y;
+                    EXPECT_EQ(std::abs(sx), o.box_half);
+                    c.at[static_cast<std::size_t>(k)] =
+                        box_middle.x + dc.x + sx / o.box_half * m.box_half;
+                    c.at[static_cast<std::size_t>(k + 1)] =
+                        box_middle.y + dc.y + sy / o.box_half * m.box_half;
+                }
+            }
+        } else if (c.kind == "plot") {
+            informing = false;
+            if (c.vx == o.view.x && c.vy == o.view.y)
+                return std::nullopt; // (a star of the cluster: compared on its own)
+            EXPECT_EQ(c.vx, o.below.at.x);
+            c.vx = m.below.at.x, c.vy = m.below.at.y;
+            const int planet =
+                c.colour >= o.below.star_colours ? -1 : planet_of_colour.at(c.colour & 0xE0);
+            const auto shift =
+                minus(sphere_at(m, last_planet, planet), sphere_at(o, last_planet, planet));
+            c.at[0] += shift.x, c.at[1] += shift.y;
+        }
+        return c;
+    }
+};
+
+/// The stars of the cluster as plotted (relative to the view's middle), those that would show in
+/// both views.
+std::set<std::pair<int, int>> cluster_points(const std::vector<call>& calls, const chart_layout& l,
+                                             const chart_layout& a, const chart_layout& b) {
+    std::set<std::pair<int, int>> out;
+    for (const auto& c : calls) {
+        if (c.kind != "plot" || c.vx != l.view.x || c.vy != l.view.y)
+            continue;
+        const int x = c.at[0] - l.centre.x, y = c.at[1] - l.centre.y;
+        const bool in_both = x >= -std::min(a.centre.x, b.centre.x) &&
+                             y >= -std::min(a.centre.y, b.centre.y) &&
+                             x < std::min(a.view.width - a.centre.x, b.view.width - b.centre.x) &&
+                             y < std::min(a.view.height - a.centre.y, b.view.height - b.centre.y);
+        if (in_both)
+            out.insert({x, y});
+    }
+    return out;
+}
+
+/// Two charts of the rig, one laid out as the original and one by `moved`, driven alike.
+struct two_charts {
+    test::chart_rig rig[2];
+    session s[2]{session(test::chart_font(), ui::default_bindings()),
+                 session(test::chart_font(), ui::default_bindings())};
+    screens::starmap_screen* map[2]{};
+    explicit two_charts(const chart_layout& moved, bool plain = false) {
+        for (int i = 0; i < 2; ++i) {
+            auto chart = rig[i].chart(i == 0 ? screens::original_chart_layout() : moved, plain);
+            map[i] = chart.get();
+            s[i].screens().push(std::move(chart));
+        }
+    }
+    void ticks(int n) {
+        for (int k = 0; k < n; ++k)
+            for (auto& one : s)
+                one.tick();
+    }
+    void tap(const std::string& code) {
+        for (auto& one : s)
+            one.tap(code);
+    }
+};
+
+/// The calls of the two charts as they are now, and the check that each of the moved chart's is
+/// the original's moved as its element is.
+void expect_moved(two_charts& t, const chart_layout& moved, bool star_page, bool view,
+                  const char* what) {
+    const auto& o = screens::original_chart_layout();
+    const auto font = test::chart_font();
+    const auto a = record(*t.map[0], font);
+    const auto b = record(*t.map[1], font);
+    translator move{o, moved, star_page};
+    // The rig's home system: planets 1, 2, 3, 5 and 10 of classes 0, 1, 2, 3 and past the list.
+    move.planet_of_colour = {{0xA0, 0}, {0xC0, 1}, {0x40, 2}, {0x80, 2}, {0x60, 4}, {0x20, 9}};
+    move.lines_in_frame =
+        static_cast<int>(std::ranges::count_if(a, [](const call& c) { return c.kind == "line"; }));
+    std::vector<call> expected;
+    for (const auto& c : a)
+        if (auto e = move(c))
+            expected.push_back(*e);
+    std::vector<call> got;
+    for (const auto& c : b)
+        if (!(c.kind == "plot" && c.vx == moved.view.x && c.vy == moved.view.y))
+            got.push_back(c);
+    ASSERT_EQ(got.size(), expected.size()) << what;
+    for (std::size_t k = 0; k < got.size(); ++k)
+        ASSERT_EQ(got[k], expected[k]) << what << ", call " << k;
+    EXPECT_EQ(cluster_points(a, o, o, moved), cluster_points(b, moved, o, moved)) << what;
+    EXPECT_EQ(cluster_points(a, o, o, moved).empty(), !view) << what;
+}
+
+} // namespace
+
+// ------------------------------------------------------------------ every element at its new place
+
+TEST(chart_layout, every_element_is_drawn_where_a_moved_layout_puts_it) {
+    const auto moved = moved_layout();
+    two_charts t(moved);
+    EXPECT_EQ(t.map[1]->layout(), moved.space);
+    expect_moved(t, moved, true, false, "the wait for the data");
+    t.ticks(80);
+    expect_moved(t, moved, true, true, "the view");
+    // The ship on the way from the home system (still chosen): the course and the way come are
+    // drawn too.
+    for (auto& r : t.rig)
+        r.ship = {40, 30, 12};
+    t.ticks(4);
+    expect_moved(t, moved, true, true, "the course");
+    t.tap("key:s"); // a refusal in the bar
+    t.ticks(2);
+    expect_moved(t, moved, true, true, "a refusal");
+    t.tap("key:i");
+    t.ticks(2);
+    ASSERT_TRUE(t.map[1]->informing());
+    expect_moved(t, moved, true, false, "the star's information");
+    for (int body = 0; body < 3; ++body) {
+        t.tap("key:.");
+        t.ticks(2);
+        ASSERT_EQ(t.map[0]->body(), t.map[1]->body());
+        expect_moved(t, moved, false, false, "a planet's information");
+    }
+}
+
+TEST(chart_layout, the_plain_chart_is_drawn_where_a_moved_layout_puts_it) {
+    const auto moved = moved_layout();
+    test::chart_rig rig;
+    auto map = rig.chart(moved, true);
+    const auto font = test::chart_font();
+    const auto calls = record(*map, font);
+    std::vector<call> texts;
+    std::ranges::copy_if(calls, std::back_inserter(texts),
+                         [](const call& c) { return c.kind == "text"; });
+    ASSERT_EQ(texts.size(), rig.systems.size() + 2);
+    EXPECT_EQ(texts.front().text, "CHART");
+    EXPECT_EQ(texts.front().at[0], moved.plain.title.x);
+    EXPECT_EQ(texts.front().at[1], moved.plain.title.y);
+    for (std::size_t k = 1; k + 1 < texts.size(); ++k) {
+        EXPECT_EQ(texts[k].at[0], moved.plain.list.x);
+        EXPECT_EQ(texts[k].at[1],
+                  moved.plain.list.y + static_cast<int>(k - 1) * moved.plain.list_step);
+        EXPECT_EQ(texts[k].text.substr(0, 2), k == 1 ? "* " : "- ");
+    }
+    EXPECT_EQ(texts.back().text, "HELP");
+    EXPECT_EQ(texts.back().at[0], moved.plain.help.x);
+    EXPECT_EQ(texts.back().at[1], moved.plain.help.y);
+    // The list stops above its bottom.
+    auto shorter = moved;
+    shorter.plain.list_bottom = moved.plain.list.y + 2 * moved.plain.list_step;
+    auto cut = rig.chart(shorter, true);
+    const auto cut_calls = record(*cut, font);
+    EXPECT_EQ(std::ranges::count_if(cut_calls, [](const call& c) { return c.kind == "text"; }), 4);
+}
+
+TEST(chart_layout, the_keys_and_the_pointer_turn_the_view_by_the_layouts_steps) {
+    const auto& o = screens::original_chart_layout();
+    // (In the original's space, where a unit the pointer moves is a unit of steering.)
+    auto moved = o;
+    moved.key_turn += 333, moved.key_zoom += 7, moved.pointer_turn += 4, moved.body_motion += 21;
+    two_charts t(moved);
+    t.ticks(75);
+    // How the view turned (yaw, pitch, zoom) and how many times round the loop it went, while
+    // `act`.
+    auto turned = [&](int i, const std::function<void()>& act) {
+        const auto before = t.map[i]->camera();
+        const int loops = t.map[i]->loops();
+        act();
+        const auto after = t.map[i]->camera();
+        return std::array<int, 4>{static_cast<std::uint16_t>(after.yaw - before.yaw),
+                                  static_cast<std::uint16_t>(after.pitch - before.pitch),
+                                  after.zoom - before.zoom, t.map[i]->loops() - loops};
+    };
+    // A key held for seven ticks (two times round the loop), and seven more for it to be let go.
+    auto held = [&](int i, const char* key) {
+        test::hold(t.s[i], key, 7);
+        for (int k = 0; k < 7; ++k)
+            t.s[i].tick();
+    };
+    std::array<std::array<int, 4>, 2> by_key{}, by_zoom{}, by_pointer{};
+    for (int i = 0; i < 2; ++i) {
+        by_key[static_cast<std::size_t>(i)] = turned(i, [&] { held(i, "key:left"); });
+        by_zoom[static_cast<std::size_t>(i)] = turned(i, [&] { held(i, "key:z"); });
+        test::point(t.s[i], 100, 100);
+        t.s[i].tick();
+        t.s[i].tick();
+        t.s[i].tick();
+        t.s[i].tick();
+        by_pointer[static_cast<std::size_t>(i)] = turned(i, [&] {
+            test::point(t.s[i], 110, 103);
+            for (int k = 0; k < 7; ++k)
+                t.s[i].tick();
+        });
+    }
+    // The spin is the same in both; each time round with the key held turns by the layout's step.
+    const int spin = by_key[0][3] * 300;
+    ASSERT_EQ(by_key[0][3], by_key[1][3]);
+    const int turns = static_cast<std::uint16_t>(spin - by_key[0][0]) / o.key_turn;
+    EXPECT_GE(turns, 2);
+    EXPECT_EQ(static_cast<std::uint16_t>(spin - by_key[0][0]), turns * o.key_turn);
+    EXPECT_EQ(static_cast<std::uint16_t>(spin - by_key[1][0]), turns * moved.key_turn);
+    const int zooms = by_zoom[0][2] / o.key_zoom;
+    EXPECT_GE(zooms, 2);
+    EXPECT_EQ(by_zoom[0][2], zooms * o.key_zoom);
+    EXPECT_EQ(by_zoom[1][2], zooms * moved.key_zoom);
+    EXPECT_EQ(static_cast<std::uint16_t>(by_pointer[1][0] - by_pointer[0][0]),
+              10 * (moved.pointer_turn - o.pointer_turn));
+    EXPECT_EQ(by_pointer[1][1] - by_pointer[0][1], 3 * (moved.pointer_turn - o.pointer_turn));
+    // On the information page, a movement past the original's least, short of the moved one, steps
+    // only the original's.
+    t.tap("key:i");
+    t.ticks(2);
+    for (int i = 0; i < 2; ++i) {
+        test::point(t.s[i], 10, 100);
+        t.s[i].tick();
+        t.s[i].tick();
+        t.s[i].tick();
+        t.s[i].tick();
+    }
+    ASSERT_EQ(t.map[0]->body(), 0);
+    for (int i = 0; i < 2; ++i) {
+        test::point(t.s[i], 10 + o.body_motion + 5, 100);
+        for (int k = 0; k < 4; ++k)
+            t.s[i].tick();
+    }
+    EXPECT_NE(t.map[0]->body(), 0);
+    EXPECT_EQ(t.map[1]->body(), 0);
+}
+
+// ------------------------------------------------------------------ the record read from a file
+
+namespace {
+
+std::string read_text(const std::string& path) {
+    std::ifstream in(path);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+const std::string source_dir = STARSPEED_SOURCE_DIR;
+
+/// The original's layout with every place moved by (dx, dy), in a space of 1280 by 720.
+chart_layout shifted_original(int dx, int dy) {
+    auto l = screens::original_chart_layout();
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    auto shift = [&](chart_layout::point& p) { p.x += dx, p.y += dy; };
+    for (auto* p :
+         {&l.cockpit, &l.bar, &l.fuel_required.at, &l.fuel_onboard.at, &l.information.picture,
+          &l.information.star_kind.label, &l.information.star_kind.value, &l.information.base,
+          &l.information.planet_kind.label, &l.information.planet_kind.value,
+          &l.information.temperature.label, &l.information.temperature.value,
+          &l.information.atmosphere.label, &l.information.atmosphere.value,
+          &l.information.deposit.label, &l.information.deposit.value, &l.plain.title, &l.plain.list,
+          &l.plain.help})
+        shift(*p);
+    l.view.x += dx, l.view.y += dy;
+    l.below.at.x += dx, l.below.at.y += dy;
+    l.plain.list_bottom += dy;
+    return l;
+}
+
+chart_layout the_1280_layout() {
+    auto read = supply::read_chart_layout(
+        read_text(source_dir + "/tests/fixtures/layouts/chart_1280.json"), "layouts/chart.json");
+    EXPECT_TRUE(read) << read.error().message;
+    return read ? *read : chart_layout{};
+}
+
+} // namespace
+
+TEST(chart_layout, a_file_gives_every_field_and_keeps_the_originals_where_it_says_nothing) {
+    EXPECT_EQ(the_1280_layout(), shifted_original(480, 260));
+    auto empty = supply::read_chart_layout("{}", "layouts/chart.json");
+    ASSERT_TRUE(empty) << empty.error().message;
+    EXPECT_EQ(*empty, screens::original_chart_layout());
+    auto some = supply::read_chart_layout(
+        R"({"marks": {"course": 9}, "steps": {"pointer_turn": 30}})", "x.json");
+    ASSERT_TRUE(some) << some.error().message;
+    auto expected = screens::original_chart_layout();
+    expected.course_colour = 9, expected.pointer_turn = 30;
+    EXPECT_EQ(*some, expected);
+}
+
+TEST(chart_layout, a_file_with_an_unknown_key_a_wrong_kind_or_a_place_outside_is_refused_by_name) {
+    for (const auto& [text, place] : std::vector<std::pair<std::string, std::string>>{
+             {R"({"colour": 3})", "'colour'"},
+             {R"({"marks": {"course": 9, "curse": 1}})", "marks: there is nothing called 'curse'"},
+             {R"({"view": {"x": "left", "y": 1, "width": 2, "height": 2}})", "view: 'x'"},
+             {R"({"bar": {"colour": 256}})", "bar: 'colour' must be a whole number from 0 to 255"},
+             {R"({"below": {"planets": []}})", "below: 'planets'"},
+             {R"({"below": {"planets": [{"colours": 240, "radius": 3}]}})",
+              "below.planets.0: 'colours'"},
+             {R"({"below": {"x": 3}})", "below: 'y' is needed"},
+             {R"({"stars": [{"from": [1, 2], "to": [0, 0, 0]}]})", "stars.0: 'from'"},
+             {R"({"stars": [{"to": [0, 0, 0]}]})", "stars.0: 'from' is needed"},
+             {R"({"information": {"base": {"x": 1}, "shadow": {"x": 40}}})",
+              "information.shadow: 'x'"},
+             {R"({"plain": {"title": {"words": 5}}})", "plain.title: 'words'"},
+             {R"({"space": [200, 100]})", "bar: lies outside 200 by 100"},
+             {R"({"view": {"x": 100, "y": 1, "width": 256, "height": 106}})",
+              "view: does not lie within"},
+             {R"({"cockpit": {"x": 330, "y": 0}})", "cockpit: lies outside 320 by 200"},
+             {R"({"centre": {"x": 300, "y": 0}})", "centre: lies outside 256 by 106"},
+             {R"({"plain": {"list": {"bottom": 900}}})", "plain.list: 'bottom'"},
+             {R"([1])", "must be an object"},
+             {"not json", "is not JSON"}}) {
+        const auto read = supply::read_chart_layout(text, "layouts/chart.json");
+        ASSERT_FALSE(read) << text;
+        EXPECT_EQ(read.error().message.rfind("layouts/chart.json: ", 0), 0u)
+            << read.error().message;
+        EXPECT_NE(read.error().message.find(place), std::string::npos) << read.error().message;
+    }
+}
+
+TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
+    const auto schema = nlohmann::json::parse(
+        read_text(source_dir + "/docs/modding/schemas/chart_layout.schema.json"));
+    const auto example =
+        nlohmann::json::parse(read_text(source_dir + "/tests/fixtures/layouts/chart_1280.json"));
+    // Every key of the example (which gives every key the reader knows) has a place in the
+    // schema, and each object of the schema has no key the example lacks.
+    std::function<void(const nlohmann::json&, const nlohmann::json&, const std::string&)> walk =
+        [&](const nlohmann::json& value, const nlohmann::json& shape, const std::string& where) {
+            const nlohmann::json* s = &shape;
+            if (s->contains("$ref")) {
+                const auto ref = s->at("$ref").get<std::string>();
+                if (ref.rfind("#/", 0) != 0)
+                    return; // (another schema's: the space and the shape)
+                s = &schema.at("$defs").at(ref.substr(ref.rfind('/') + 1));
+            }
+            if (value.is_object()) {
+                ASSERT_TRUE(s->contains("properties")) << where;
+                EXPECT_EQ(s->at("additionalProperties"), false) << where;
+                for (const auto& [key, inner] : value.items()) {
+                    ASSERT_TRUE(s->at("properties").contains(key)) << where << "." << key;
+                    walk(inner, s->at("properties").at(key), where + "." + key);
+                }
+                const bool in_a_list = where.find("[]") != std::string::npos;
+                for (const auto& [key, inner] : s->at("properties").items())
+                    EXPECT_TRUE(value.contains(key) || in_a_list || key == "upper")
+                        << where << " lacks " << key;
+            } else if (value.is_array() && s->contains("items") && s->at("items").is_object()) {
+                for (const auto& item : value)
+                    walk(item, s->at("items"), where + "[]");
+            }
+        };
+    walk(example, schema, "");
+    for (const char* key : {"upper", "middle"}) // (given in some items of the lists only)
+        EXPECT_NE(example.dump().find(std::string("\"") + key + "\""), std::string::npos) << key;
+}
+
+TEST(chart_layout, a_pack_lays_its_chart_out_by_its_file_and_a_bad_file_stops_it) {
+    const auto dir = std::filesystem::temp_directory_path() / "starspeed_chart_layout_test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    auto mount = [&](vfs::vfs& files, const std::string& layout) {
+        auto own = vfs::directory_source::open(source_dir + "/tests/fixtures/pack");
+        ASSERT_TRUE(own);
+        files.mount("pack", std::move(*own));
+        if (layout.empty())
+            return;
+        auto extra = std::make_unique<vfs::memory_source>();
+        extra->add("layouts/chart.json", layout);
+        files.mount("pack.layouts", std::move(extra));
+    };
+    {
+        vfs::vfs files;
+        mount(files, read_text(source_dir + "/tests/fixtures/layouts/chart_1280.json"));
+        auto loaded = pack::load_pack(files, dir);
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        EXPECT_EQ(loaded->campaign->content_of_game().chart_layout(), shifted_original(480, 260));
+        const auto chart = loaded->campaign->begin_new_game(1);
+        ASSERT_TRUE(chart);
+        EXPECT_EQ(chart->name(), "chart");
+        EXPECT_EQ(chart->layout(),
+                  (core::layout_space{1280, 720, core::layout_space::pixel_shape::square}));
+    }
+    {
+        vfs::vfs files;
+        mount(files, R"({"view": {"wide": 3}})");
+        const auto loaded = pack::load_pack(files, dir);
+        ASSERT_FALSE(loaded);
+        EXPECT_NE(
+            loaded.error().message.find("layouts/chart.json: view: there is nothing called 'wide'"),
+            std::string::npos)
+            << loaded.error().message;
+    }
+    {
+        vfs::vfs files; // (a pack without the file has the original's)
+        mount(files, "");
+        auto loaded = pack::load_pack(files, dir);
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        EXPECT_EQ(loaded->campaign->content_of_game().chart_layout(),
+                  screens::original_chart_layout());
+    }
+}
+
+// ------------------------------------------------------------------ the chart at 1280 by 720
+
+namespace {
+
+/// A chart of the original layout and one of the 1280 by 720 layout, driven alike.
+struct small_and_wide {
+    chart_layout wide = the_1280_layout();
+    two_charts t{wide};
+};
+
+void draw_on(render::renderer& r, screens::starmap_screen& map, const content::font& font) {
+    r.begin_frame(map.layout());
+    const input::bindings keys;
+    input::input_state in(keys);
+    const ui::theme colours;
+    ui::screen_context ctx{r, in, font, colours};
+    ctx.layout = map.layout();
+    map.draw(ctx);
+}
+
+} // namespace
+
+TEST(chart_layout, at_1280_by_720_the_chart_is_the_originals_where_its_layout_puts_it) {
+    small_and_wide c;
+    auto& t = c.t;
+    const auto font = test::chart_font();
+    auto compare = [&](const char* what) {
+        render::indexed_renderer small;
+        draw_on(small, *t.map[0], font);
+        const auto original = small.screen_image();
+        render::indexed_renderer one(c.wide.space);
+        draw_on(one, *t.map[1], font);
+        const auto& at_one = one.screen_image();
+        ASSERT_EQ(at_one.width, 1280);
+        ASSERT_EQ(at_one.height, 720);
+        // The original's picture where the layout puts it, and nothing else.
+        for (int y = 0; y < 720; ++y)
+            for (int x = 0; x < 1280; ++x) {
+                const bool inside = x >= 480 && x < 800 && y >= 260 && y < 460;
+                const auto got = at_one.pixels[static_cast<std::size_t>(y * 1280 + x)];
+                const auto want =
+                    inside ? original.pixels[static_cast<std::size_t>((y - 260) * 320 + x - 480)]
+                           : 0;
+                ASSERT_EQ(got, want) << what << " at " << x << "," << y;
+            }
+        // Two pixels to a unit on the two-plane renderer: the index plane reduces to the same.
+        render::two_plane_renderer two(2, c.wide.space);
+        draw_on(two, *t.map[1], font);
+        const auto indices = two.indices(0);
+        ASSERT_EQ(indices.size(), std::size_t{2560} * 1440);
+        for (int y = 0; y < 720; ++y)
+            for (int x = 0; x < 1280; ++x)
+                ASSERT_EQ(indices[static_cast<std::size_t>(2 * y * 2560 + 2 * x)],
+                          at_one.pixels[static_cast<std::size_t>(y * 1280 + x)])
+                    << what << " at " << x << "," << y;
+        EXPECT_TRUE(two.palette().colors == one.palette().colors);
+    };
+    compare("the wait");
+    t.ticks(80);
+    compare("the view");
+    t.tap("key:i");
+    t.ticks(1);
+    compare("the star's information");
+    t.tap("key:.");
+    t.ticks(1);
+    compare("a planet's information");
+    // The session draws the chart's whole space.
+    EXPECT_EQ(t.s[1].draw().width, 1280);
+}
+
+TEST(chart_layout,
+     at_1280_by_720_the_pointer_steers_by_the_same_share_of_the_screen_and_the_keys_alike) {
+    small_and_wide c;
+    auto& t = c.t;
+    t.ticks(75);
+    auto ticks = [&](int i, int n) {
+        for (int k = 0; k < n; ++k)
+            t.s[i].tick();
+    };
+    // A movement across a tenth of the screen turns both views alike: 32 units of 320, 128 of 1280.
+    for (int i = 0; i < 2; ++i) {
+        const int per = i == 0 ? 1 : 4;
+        test::point(t.s[i], 100 * per, 100 * per);
+        ticks(i, 7);
+        test::point(t.s[i], 132 * per, 108 * per);
+        ticks(i, 7);
+    }
+    EXPECT_EQ(t.map[0]->camera().yaw, t.map[1]->camera().yaw);
+    EXPECT_EQ(t.map[0]->camera().pitch, t.map[1]->camera().pitch);
+    // Keys turn and zoom alike.
+    for (const char* key : {"key:left", "key:up", "key:z"})
+        for (auto& one : t.s)
+            test::hold(one, key, 7);
+    t.ticks(7);
+    EXPECT_EQ(t.map[0]->camera().yaw, t.map[1]->camera().yaw);
+    EXPECT_EQ(t.map[0]->camera().pitch, t.map[1]->camera().pitch);
+    EXPECT_EQ(t.map[0]->camera().zoom, t.map[1]->camera().zoom);
+    // On the information page, a sideways movement steps through the bodies by the same share.
+    t.tap("key:i");
+    for (int i = 0; i < 2; ++i) {
+        const int per = i == 0 ? 1 : 4;
+        test::point(t.s[i], 60 * per, 100 * per);
+        ticks(i, 7);
+        test::point(t.s[i], 105 * per, 100 * per);
+        ticks(i, 7);
+    }
+    EXPECT_EQ(t.map[0]->body(), 1);
+    EXPECT_EQ(t.map[1]->body(), 1);
+    // A movement of 45 units of 1280 is short of the step there.
+    test::point(t.s[1], 105 * 4 + 45, 400);
+    ticks(1, 7);
+    EXPECT_EQ(t.map[1]->body(), 1);
+}
+
+TEST(chart_layout, a_sphere_given_a_second_range_turns_to_it_past_the_middle_shade) {
+    const flight::flight_math math(space3d::computed_sine_table());
+    std::set<int> one, two;
+    for (int y = -8; y <= 8; ++y) {
+        screens::chart::sphere_shader plain(math, screens::chart::sphere_light, 8, 0x50);
+        screens::chart::sphere_shader split(math, screens::chart::sphere_light, 8, 0x50, 0x80);
+        for (int x = -8; x <= 8; ++x) {
+            one.insert(plain.colour(x, y) & 0xF0);
+            two.insert(split.colour(x, y) & 0xF0);
+        }
+    }
+    EXPECT_EQ(one, (std::set<int>{0x50, 0x60})); // one range of 32
+    EXPECT_EQ(two, (std::set<int>{0x50, 0x90})); // the bright half from the second
+}

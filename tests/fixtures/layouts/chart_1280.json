@@ -1,0 +1,53 @@
+{
+  "space": [1280, 720],
+  "shape": "square",
+  "cockpit": {"x": 480, "y": 260},
+  "view": {"x": 512, "y": 261, "width": 256, "height": 106},
+  "centre": {"x": 127, "y": 52},
+  "bar": {"x": 554, "y": 369, "width": 174, "colour": 2},
+  "fuel_required": {"x": 518, "y": 358, "colour": 7},
+  "fuel_onboard": {"x": 699, "y": 358, "colour": 7},
+  "clear_colour": 0,
+  "marks": {"course": 144, "track": 7, "ship": 2, "start": 7, "chosen": 4, "box_half": 2},
+  "below": {
+    "x": 517, "y": 383, "width": 246, "height": 77,
+    "middle": 122, "row_y": 33, "span": 10, "span_step": 8, "star_gap": 10,
+    "planet_step": 17, "planet_offset": 21,
+    "star_radius": 10, "star_colours": 224, "light": 24064,
+    "planets": [
+      {"colours": 160, "radius": 8},
+      {"colours": 192, "radius": 7},
+      {"colours": 80, "radius": 7, "upper": 128},
+      {"colours": 96, "radius": 8}
+    ],
+    "other_planet": {"colours": 32, "radius": 8}
+  },
+  "stars": [
+    {"from": [68, 0, 68], "to": [252, 252, 252]},
+    {"from": [0, 0, 80], "to": [255, 255, 255]},
+    {"from": [32, 32, 32], "middle": [144, 144, 144], "to": [255, 255, 255]},
+    {"from": [0, 72, 0], "to": [250, 255, 255]},
+    {"from": [80, 0, 0], "middle": [208, 160, 56], "to": [252, 252, 80]},
+    {"from": [80, 31, 0], "middle": [168, 112, 56], "to": [252, 252, 252]},
+    {"from": [64, 0, 0], "middle": [160, 84, 84], "to": [252, 252, 252]}
+  ],
+  "information": {
+    "clear_colour": 8, "colour": 156, "shadow_colour": 130,
+    "shadow": {"x": 1, "y": 1},
+    "picture": {"x": 609, "y": 290},
+    "star_kind": {"label": {"x": 600, "y": 310}, "value": {"x": 680, "y": 310}},
+    "base": {"x": 600, "y": 320},
+    "planet_kind": {"label": {"x": 580, "y": 290}, "value": {"x": 660, "y": 290}},
+    "temperature": {"label": {"x": 580, "y": 300}, "value": {"x": 660, "y": 300}},
+    "atmosphere": {"label": {"x": 580, "y": 310}, "value": {"x": 660, "y": 310}},
+    "deposit": {"label": {"x": 580, "y": 325}, "value": {"x": 660, "y": 325}}
+  },
+  "plain": {
+    "title": {"x": 488, "y": 266, "words": "STAR CHART"},
+    "list": {"x": 488, "y": 280, "bottom": 440, "step": 0},
+    "help": {"x": 488, "y": 448, "words": "COMMA PERIOD CHOOSE   S TRAVEL   ESC BACK"},
+    "chosen_mark": "> ",
+    "other_mark": "  "
+  },
+  "steps": {"key_turn": 2000, "key_zoom": 50, "pointer_turn": 15, "body_motion": 40}
+}
