@@ -23,10 +23,12 @@
 #include "games/common/hooks/front_end.h"
 #include "games/common/host/game_host.h"
 #include "games/common/preferences.h"
+#include "games/common/replay.h"
 #include "games/common/screens/engine_room.h"
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "hyperspeed_pack.h"
+#include "input/recording.h"
 #include "original_campaign.h"
 #include "temp_root.h"
 #include "test_presentations.h"
@@ -1069,6 +1071,76 @@ void passed_through(const char* marker) {
 }
 #endif
 
+/// A game loaded from `seed`, played for a number of ticks with the keys and pointer moves of a
+/// walk drawn at random from `walk_seed`, with a mark every hundred ticks. With a recording, plays
+/// that instead. @return the marks, and (when not replaying) the recording of what was given.
+std::vector<games::state_mark> played(const char* marker, bool hyperspeed, std::uint32_t seed,
+                                      std::uint32_t walk_seed, const input::recording* replay,
+                                      input::recording* made, bool no_input = false) {
+    const auto dir = starspeed::test::find_game_dir(marker);
+    vfs::vfs files;
+    auto source = vfs::directory_source::open(dir);
+    EXPECT_TRUE(source);
+    if (!source)
+        return {};
+    files.mount("game", std::move(*source));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_replay_") + (hyperspeed ? "2" : "1"));
+    fs::remove_all(saves);
+    started game;
+    start(game, files, hyperspeed, saves, seed);
+    if (!game.session)
+        return {};
+    games::headless_run run(*game.session, [&game] { return game.engine->state_hash(); });
+    if (replay) {
+        run.play(*replay);
+        return run.marks();
+    }
+    input::recorder recorder;
+    run.record_to(&recorder);
+    std::mt19937 random(walk_seed);
+    constexpr int ticks = 900;
+    for (int t = 0; t < ticks; ++t) {
+        if (t % 100 == 0)
+            run.mark("tick" + std::to_string(t));
+        if (!no_input && t % 3 == 0) {
+            const auto& key = keys[random() % keys.size()];
+            run.feed({input::input_event::kind::button, "key:" + key, true, 0, 0});
+            if (random() % 4 == 0)
+                run.feed({input::input_event::kind::pointer, "", false,
+                          static_cast<int>(random() % 320), static_cast<int>(random() % 200)});
+            if (!run.tick())
+                break;
+            run.feed({input::input_event::kind::button, "key:" + key, false, 0, 0});
+        } else if (!run.tick())
+            break;
+    }
+    run.mark("end");
+    if (made)
+        *made = recorder.finish(run.ticks());
+    return run.marks();
+}
+
+/// A walk recorded and played again gives the same hash at every mark (through the recording's
+/// text, as a file); a walk with other input does not.
+void replayed_walk(const char* marker, bool hyperspeed) {
+    if (starspeed::test::find_game_dir(marker).empty())
+        GTEST_SKIP() << "STARSPEED_DATA has no directory with " << marker;
+    input::recording made;
+    const auto live = played(marker, hyperspeed, 7, 3, nullptr, &made);
+    ASSERT_GE(live.size(), 9u);
+    const auto read = input::parse_recording(input::recording_text(made), "walk");
+    ASSERT_TRUE(read) << read.error().message;
+    const auto again = played(marker, hyperspeed, 7, 0, &*read, nullptr);
+    EXPECT_EQ(games::marks_text(again), games::marks_text(live));
+    // (Another walk of the same game, and no walk at all, end elsewhere.)
+    const auto other = played(marker, hyperspeed, 7, 4, nullptr, nullptr);
+    EXPECT_NE(games::marks_text(other), games::marks_text(live));
+    const auto idle = played(marker, hyperspeed, 7, 3, nullptr, nullptr, true);
+    EXPECT_NE(games::marks_text(idle), games::marks_text(live));
+    EXPECT_EQ(idle.front(), live.front()) << "the start is the same";
+}
+
 } // namespace
 
 TEST(walks, talks_of_the_first_game_go_the_same_hardly_drawn) { talked_hardly_drawn("lightspd.exe", false); }
@@ -1092,6 +1164,12 @@ TEST(walks, the_first_games_fight_chosen_in_a_talk_starts) {
 }
 TEST(walks, the_second_games_fight_chosen_in_a_talk_starts) {
     fight_chosen_in_a_talk_turns_the_aliens_hostile("HYPER.EXE", true, 3);
+}
+TEST(walks, a_recorded_walk_of_the_first_game_played_again_gives_the_same_hashes) {
+    replayed_walk("lightspd.exe", false);
+}
+TEST(walks, a_recorded_walk_of_the_second_game_played_again_gives_the_same_hashes) {
+    replayed_walk("HYPER.EXE", true);
 }
 TEST(walks, random_keys_through_the_first_game) { walks("lightspd.exe", false); }
 TEST(walks, random_keys_through_the_second_game) { walks("HYPER.EXE", true); }

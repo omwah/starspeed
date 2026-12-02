@@ -1,0 +1,225 @@
+#include "input/recording.h"
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace starspeed::input {
+
+using core::errc;
+using core::fail;
+
+namespace {
+
+/// Splits a line into words.
+std::vector<std::string_view> words_of(std::string_view line) {
+    std::vector<std::string_view> out;
+    std::size_t i = 0;
+    const auto blank = [&](char c) { return c == ' ' || c == '\t' || c == '\r'; };
+    while (i < line.size()) {
+        while (i < line.size() && blank(line[i]))
+            ++i;
+        const std::size_t from = i;
+        while (i < line.size() && !blank(line[i]))
+            ++i;
+        if (i > from)
+            out.push_back(line.substr(from, i - from));
+    }
+    return out;
+}
+
+bool whole_number(std::string_view word, long long& out) {
+    const auto* end = word.data() + word.size();
+    const auto r = std::from_chars(word.data(), end, out);
+    return r.ec == std::errc() && r.ptr == end;
+}
+
+/// An input's code: printable, lower case, with a colon, as the platform writes them
+/// ("key:space", "pad:dpad_up").
+bool valid_code(std::string_view code) {
+    if (code.size() < 3 || code.size() > 48 || code.find(':') == std::string_view::npos)
+        return false;
+    return std::all_of(code.begin(), code.end(),
+                       [](char c) { return c > ' ' && c < 0x7f && !(c >= 'A' && c <= 'Z'); });
+}
+
+} // namespace
+
+bool valid_mark_name(std::string_view name) {
+    return !name.empty() && name.size() <= max_recorded_name &&
+           std::all_of(name.begin(), name.end(), [](char c) {
+               return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '.' ||
+                      c == '-';
+           });
+}
+
+core::result<recording> parse_recording(std::string_view text, const std::string& what) {
+    if (text.size() > max_recording_bytes)
+        return fail(errc::invalid, what + ": the recording is too large");
+    recording out;
+    bool headed = false;
+    int line_number = 0;
+    std::size_t at = 0;
+    const auto bad = [&](const std::string& why) {
+        return fail(errc::bad_format, what + ":" + std::to_string(line_number) + ": " + why);
+    };
+    while (at <= text.size()) {
+        const auto next = text.find('\n', at);
+        const auto line =
+            text.substr(at, next == std::string_view::npos ? std::string_view::npos : next - at);
+        at = next == std::string_view::npos ? text.size() + 1 : next + 1;
+        ++line_number;
+        const auto w = words_of(line);
+        if (w.empty() || w[0].starts_with('#'))
+            continue;
+        if (!headed) {
+            if (w.size() != 2 || w[0] != "starspeed-input")
+                return bad("not a recording of input (the first line is `starspeed-input 1`)");
+            if (w[1] != "1")
+                return fail(errc::unsupported, what + ":" + std::to_string(line_number) +
+                                                   ": version " + std::string(w[1]) +
+                                                   " of the recording format is not known");
+            headed = true;
+            continue;
+        }
+        if (w[0] == "seed" || w[0] == "intro") {
+            long long n = 0;
+            if (w.size() != 2 || !whole_number(w[1], n))
+                return bad("`" + std::string(w[0]) + "` takes one whole number");
+            if (w[0] == "seed") {
+                if (n < 0 || n > 0xffffffffll)
+                    return bad("the seed is out of range (0 to 4294967295)");
+                out.seed = static_cast<std::uint32_t>(n);
+                out.has_seed = true;
+            } else {
+                if (n != 0 && n != 1)
+                    return bad("`intro` is 0 or 1");
+                out.intro = n == 1;
+                out.has_intro = true;
+            }
+            continue;
+        }
+        long long tick = 0;
+        if (!whole_number(w[0], tick) || tick < 0)
+            return bad("expected a tick number, `seed` or `intro`");
+        if (tick > static_cast<long long>(max_recording_tick))
+            return bad("the tick is past the limit of " + std::to_string(max_recording_tick));
+        if (w.size() < 2)
+            return bad("a step needs a kind after its tick");
+        const auto when = static_cast<std::uint64_t>(tick);
+        if (!out.steps.empty() && when < out.steps.back().tick)
+            return bad("steps must be in the order of their ticks");
+        if (when < out.end)
+            return bad("a step after the end of the run");
+        const std::string_view kind = w[1];
+        if (kind == "end") {
+            if (w.size() != 2)
+                return bad("`end` takes nothing after it");
+            out.end = when;
+            continue;
+        }
+        if (out.steps.size() >= max_recording_steps)
+            return bad("too many steps (the limit is " + std::to_string(max_recording_steps) + ")");
+        recorded_step step;
+        step.tick = when;
+        if (kind == "down" || kind == "up" || kind == "repeat") {
+            if (w.size() != 3)
+                return bad("`" + std::string(kind) + "` takes one input's code");
+            if (!valid_code(w[2]))
+                return bad("`" + std::string(w[2]) +
+                           "` is not an input's code (such as key:return)");
+            step.event.type = input_event::kind::button;
+            step.event.code = std::string(w[2]);
+            step.event.pressed = kind != "up";
+            step.event.repeat = kind == "repeat";
+        } else if (kind == "pointer" || kind == "stick") {
+            long long x = 0, y = 0;
+            if (w.size() != 4 || !whole_number(w[2], x) || !whole_number(w[3], y))
+                return bad("`" + std::string(kind) + "` takes two whole numbers");
+            const long long lo = kind == "stick" ? -128 : -65536,
+                            hi = kind == "stick" ? 127 : 65536;
+            if (x < lo || x > hi || y < lo || y > hi)
+                return bad("a " + std::string(kind) + " position must be from " +
+                           std::to_string(lo) + " to " + std::to_string(hi));
+            step.event.type =
+                kind == "stick" ? input_event::kind::stick : input_event::kind::pointer;
+            step.event.x = static_cast<int>(x);
+            step.event.y = static_cast<int>(y);
+        } else if (kind == "mark") {
+            if (w.size() != 3 || !valid_mark_name(w[2]))
+                return bad("`mark` takes a name of letters, digits, '_', '.' and '-' (up to " +
+                           std::to_string(max_recorded_name) + ")");
+            step.type = recorded_step::kind::mark;
+            step.mark = std::string(w[2]);
+        } else
+            return bad("`" + std::string(kind) +
+                       "` is not a step (down, up, repeat, pointer, stick, mark or end)");
+        out.steps.push_back(std::move(step));
+    }
+    if (!headed)
+        return fail(errc::bad_format, what + ": empty (the first line is `starspeed-input 1`)");
+    if (!out.steps.empty())
+        out.end = std::max(out.end, out.steps.back().tick);
+    return out;
+}
+
+std::string recording_text(const recording& r) {
+    std::string out = "starspeed-input 1\n";
+    if (r.has_seed)
+        out += "seed " + std::to_string(r.seed) + "\n";
+    if (r.has_intro)
+        out += std::string("intro ") + (r.intro ? "1" : "0") + "\n";
+    for (const auto& s : r.steps) {
+        out += std::to_string(s.tick) + ' ';
+        if (s.type == recorded_step::kind::mark) {
+            out += "mark " + s.mark;
+        } else {
+            switch (s.event.type) {
+            case input_event::kind::button:
+                out += std::string(!s.event.pressed ? "up "
+                                   : s.event.repeat ? "repeat "
+                                                    : "down ") +
+                       s.event.code;
+                break;
+            case input_event::kind::pointer:
+                out += "pointer " + std::to_string(s.event.x) + ' ' + std::to_string(s.event.y);
+                break;
+            case input_event::kind::stick:
+                out += "stick " + std::to_string(s.event.x) + ' ' + std::to_string(s.event.y);
+                break;
+            }
+        }
+        out += '\n';
+    }
+    out += std::to_string(r.end) + " end\n";
+    return out;
+}
+
+void recorder::note(std::uint64_t tick, const input_event& e) {
+    recorded_step s;
+    s.tick = tick;
+    s.event = e;
+    rec_.steps.push_back(std::move(s));
+}
+
+bool recorder::mark(std::uint64_t tick, const std::string& name) {
+    if (!valid_mark_name(name))
+        return false;
+    recorded_step s;
+    s.type = recorded_step::kind::mark;
+    s.tick = tick;
+    s.mark = name;
+    rec_.steps.push_back(std::move(s));
+    return true;
+}
+
+recording recorder::finish(std::uint64_t tick) const {
+    recording out = rec_;
+    out.end = std::max(tick, out.steps.empty() ? tick : out.steps.back().tick);
+    return out;
+}
+
+} // namespace starspeed::input

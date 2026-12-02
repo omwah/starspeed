@@ -235,6 +235,8 @@ so.
 
 A game made wholly of files, with no original, is a [pack](packs.md); its sounds are named in a `cues.json` ([sounds by name](sound.md)).
 
+A game is tested with [recorded input, replay, state hashes and a list of the files a run may read](testing.md).
+
 ## Changing a game's words
 
 A mod changes the words of a game by giving a file of the family under `content/`, holding only what it changes:

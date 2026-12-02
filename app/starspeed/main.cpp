@@ -2,6 +2,8 @@
 //
 //   starspeed --data <game-dir> [--save-dir <dir>] [--mods <dir>] [--scale N] [--settings <file>]
 //   starspeed --data <game-dir> --keys key:return,key:down --shot out.png     (no window)
+//   starspeed --data <game-dir> --record run.txt        (play, and write the input down)
+//   starspeed --data <game-dir> --replay run.txt [--hashes out.txt] [--shot out.png]   (no window)
 //
 // The headless form feeds the listed keys to the game, one per tick, and writes the final
 // screen as a PNG: useful for documentation and for checking a build on a machine with no display.
@@ -11,6 +13,7 @@
 #include "audio/mt32_synth.h"
 #include "audio/opl_synth.h"
 #include "audio/sound_switch.h"
+#include "core/fnv.h"
 #include "core/sim_clock.h"
 #include "ext/mod_discovery.h"
 #include "formats/modern/png.h"
@@ -25,7 +28,9 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/preferences.h"
 #include "games/common/present/presentation.h"
+#include "games/common/replay.h"
 #include "games/common/session.h"
+#include "input/recording.h"
 #include "settings/settings.h"
 #include "settings/settings_file.h"
 #include "sim/simulation.h"
@@ -69,6 +74,13 @@ struct options {
     bool intro = true;                   // the logos before the title (--no-intro: without)
     bool intro_asked = false;            // --intro: also in a headless run
     bool no_sound = false;               // --no-sound: no sound device is opened
+    fs::path record;                     // --record FILE: write the input of the run down
+    fs::path replay;                     // --replay FILE: play a recording, with no window
+    fs::path hashes;                     // --hashes FILE: with --replay, where the marks' hashes go
+    int mark_every = 0;                  // --mark-every N: with --record, a mark every N ticks
+    std::optional<std::uint32_t> seed;   // --seed N: the random stream's start
+    fs::path allow_files;                // --allow-files FILE: the files the run may read
+    fs::path trace_files; // --trace-files FILE: where the files asked for are written
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -105,6 +117,15 @@ int usage() {
         "                 [--no-intro | --intro]   (the logos at the start; not shown in a "
         "headless run unless asked)\n"
         "                 [--no-sound]             (open no sound device)\n"
+        "                 [--seed N]               (start the random stream here)\n"
+        "                 [--record FILE]          (write the run's input down; with --mark-every "
+        "N, "
+        "mark every N ticks)\n"
+        "                 [--allow-files FILE]     (the files the run may ask for; any other fails "
+        "the run)\n"
+        "                 [--trace-files FILE]     (write down every file asked for)\n"
+        "       starspeed --data <game-dir> --replay FILE [--hashes FILE] [--shot FILE.png]   "
+        "(headless)\n"
         "       starspeed --controls   (list the actions and their default keys, as Markdown)\n"
         "       starspeed --data <game-dir> --keys <code,code,...> --shot <file.png>   "
         "(headless)\n");
@@ -215,6 +236,26 @@ bool parse_args(int argc, char** argv, options& o) {
             o.intro_asked = true;
         else if (a == "--no-sound")
             o.no_sound = true;
+        else if (a == "--record" && (v = value()))
+            o.record = v;
+        else if (a == "--replay" && (v = value()))
+            o.replay = v;
+        else if (a == "--hashes" && (v = value()))
+            o.hashes = v;
+        else if (a == "--mark-every" && (v = value())) {
+            o.mark_every = std::atoi(v);
+            if (o.mark_every < 1)
+                return false;
+        } else if (a == "--seed" && (v = value())) {
+            char* end = nullptr;
+            const long long n = std::strtoll(v, &end, 10);
+            if (*v == '\0' || *end != '\0' || n < 0 || n > 0xffffffffll)
+                return false;
+            o.seed = static_cast<std::uint32_t>(n);
+        } else if (a == "--allow-files" && (v = value()))
+            o.allow_files = v;
+        else if (a == "--trace-files" && (v = value()))
+            o.trace_files = v;
         else if (a == "--flight-controls" && (v = value()))
             o.flight_controls = v;
         else if (a == "--scale" && (v = value()))
@@ -222,7 +263,62 @@ bool parse_args(int argc, char** argv, options& o) {
         else
             return false;
     }
+    // (Each way of running has its own options: a replay has no window and takes its input from
+    // the file; a recording is made of a game played in a window.)
+    if (!o.replay.empty() && (!o.record.empty() || !o.keys.empty()))
+        return false;
+    if (!o.record.empty() && (!o.shot.empty() || !o.keys.empty()))
+        return false;
+    if (!o.hashes.empty() && o.replay.empty())
+        return false;
+    if (o.mark_every > 0 && o.record.empty())
+        return false;
     return !o.data.empty();
+}
+
+/// The files a run is allowed to read, from a text file with one entry to a line (a file's path,
+/// or a folder's with a slash at its end; blank lines and lines that start with # are left out).
+std::optional<std::vector<std::string>> read_allowed_files(const fs::path& file) {
+    std::ifstream in(file);
+    if (!in)
+        return std::nullopt;
+    std::vector<std::string> out;
+    for (std::string line; std::getline(in, line);) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
+            line.pop_back();
+        const auto first = line.find_first_not_of(" \t");
+        if (first == std::string::npos || line[first] == '#')
+            continue;
+        out.push_back(line.substr(first));
+    }
+    return out;
+}
+
+/// Writes down the files a run asked for, one to a line: where each came from (`-` if nothing
+/// has it, `refused` if the allowed list did not name it), a tab, and its path.
+void write_file_trace(const fs::path& file, const std::vector<vfs::file_read>& trace) {
+    std::ofstream out(file);
+    for (const auto& r : trace)
+        out << (r.denied           ? "refused"
+                : r.origin.empty() ? "-"
+                                   : r.origin.c_str())
+            << '\t' << r.path << '\n';
+    if (!out)
+        std::fprintf(stderr, "cannot write %s\n", file.string().c_str());
+}
+
+/// Whether the run has asked for a file that its allowed list does not name (and says which, the
+/// first time).
+bool asked_for_refused_file(const vfs::vfs& files) {
+    static bool told = false;
+    if (files.refused().empty())
+        return false;
+    if (!told) {
+        told = true;
+        std::fprintf(stderr, "refused: the run asked for %s, which --allow-files does not name\n",
+                     files.refused().front().c_str());
+    }
+    return true;
 }
 
 int run_headless(games::session& session, const options& o) {
@@ -245,9 +341,60 @@ int run_headless(games::session& session, const options& o) {
     return 0;
 }
 
-} // namespace
+/// Plays a recording with no window: its input at its ticks, until its end. Writes the hashes taken
+/// at its marks to `--hashes` and the last picture to `--shot` when they are given.
+int run_replay(games::session& session, const games::headless_run::probe& state,
+               const input::recording& recording, const options& o, const vfs::vfs& files) {
+    games::headless_run run(session, state);
+    run.stop_when([&files] { return asked_for_refused_file(files); });
+    const bool finished = run.play(recording);
+    if (run.stopped())
+        return 3;
+    if (!finished)
+        std::fprintf(stderr, "the game ended at tick %llu, before the end of the recording\n",
+                     static_cast<unsigned long long>(run.ticks()));
+    std::printf("replayed %llu ticks, %zu marks, screen %s, state %s\n",
+                static_cast<unsigned long long>(run.ticks()), run.marks().size(),
+                run.screen_name().c_str(), core::hash_text(run.state_hash()).c_str());
+    if (!o.hashes.empty()) {
+        std::ofstream out(o.hashes);
+        out << games::marks_text(run.marks());
+        if (!out) {
+            std::fprintf(stderr, "cannot write %s\n", o.hashes.string().c_str());
+            return 1;
+        }
+    }
+    if (!o.shot.empty()) {
+        auto png = formats::encode_png(run.picture());
+        std::ofstream out(o.shot, std::ios::binary);
+        if (!png || !out.write(reinterpret_cast<const char*>(png->data()),
+                               static_cast<std::streamsize>(png->size()))) {
+            std::fprintf(stderr, "cannot write %s\n", o.shot.string().c_str());
+            return 1;
+        }
+    }
+    return finished ? 0 : 1;
+}
 
-int main(int argc, char** argv) {
+/// Set when a run asked for a file its allowed list does not name (the exit status is then 3).
+bool files_refused = false;
+
+/// Writes the trace of files asked for when the run ends, however it ends, and notes whether any
+/// was refused.
+struct file_audit {
+    const options& o;
+    const vfs::vfs& files;
+    const std::vector<vfs::file_read>& trace;
+    ~file_audit() {
+        if (!o.trace_files.empty())
+            write_file_trace(o.trace_files, trace);
+        if (!files.refused().empty())
+            files_refused = true;
+    }
+};
+
+/// The program: what `main` runs.
+int launch(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--controls") {
         std::fputs(games::ui::controls_markdown().c_str(), stdout);
         return 0;
@@ -255,6 +402,25 @@ int main(int argc, char** argv) {
     options o;
     if (!parse_args(argc, argv, o))
         return usage();
+    // A recording to replay is read before anything starts, so that a bad one stops the run early.
+    std::optional<input::recording> replaying;
+    if (!o.replay.empty()) {
+        std::ifstream in(o.replay, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+        if (!in && text.empty()) {
+            std::fprintf(stderr, "cannot read %s\n", o.replay.string().c_str());
+            return 1;
+        }
+        auto parsed = input::parse_recording(text, o.replay.string());
+        if (!parsed) {
+            std::fprintf(stderr, "%s\n", parsed.error().message.c_str());
+            return 1;
+        }
+        replaying = std::move(*parsed);
+    }
+    // (A run with no window changes no one's settings.)
+    const bool headless = !o.shot.empty() || replaying;
     const bool save_dir_given = !o.save_dir.empty();
     if (o.save_dir.empty())
         o.save_dir = default_save_dir();
@@ -282,7 +448,8 @@ int main(int argc, char** argv) {
     if (!o.flight_controls.empty())
         prefs.controls.flight = o.flight_controls;
     // (A run that only draws a picture changes no one's settings.)
-    const auto preferences = std::make_shared<games::preferences>(prefs, o.shot.empty() ? settings_path : fs::path());
+    const auto preferences =
+        std::make_shared<games::preferences>(prefs, headless ? fs::path() : settings_path);
 
     auto source = vfs::directory_source::open(o.data);
     if (!source) {
@@ -291,6 +458,20 @@ int main(int argc, char** argv) {
     }
     vfs::vfs files;
     files.mount("game", std::move(*source));
+    // What the run is asked to write down or limit about the files it reads. (The audit writes the
+    // trace as the run ends, however it ends.)
+    std::vector<vfs::file_read> file_trace;
+    const file_audit audit{o, files, file_trace};
+    if (!o.trace_files.empty())
+        files.log_reads(&file_trace);
+    if (!o.allow_files.empty()) {
+        const auto allowed = read_allowed_files(o.allow_files);
+        if (!allowed) {
+            std::fprintf(stderr, "cannot read %s\n", o.allow_files.string().c_str());
+            return 1;
+        }
+        files.allow_only(*allowed);
+    }
     // The player's mods: their files shadow the game's (see docs/modding). Which game it is decides
     // which of them load, so it is asked of the game's own files first (files that hold no game are
     // reported below). A pack (a directory with a game.toml) is a game of its own; anything else is
@@ -382,6 +563,14 @@ int main(int argc, char** argv) {
     else
         (*host)->no_campaign(loaded.error().message);
 
+    // Where the random stream starts: as asked, else as a recording to replay says, else by the
+    // clock.
+    const std::uint32_t random_seed =
+        o.seed ? *o.seed
+        : replaying && replaying->has_seed
+            ? replaying->seed
+            : static_cast<std::uint32_t>(
+                  std::chrono::steady_clock::now().time_since_epoch().count());
     // The campaign either game runs on (null: this copy of Hyperspeed lacks what it needs).
     auto* engine = (*host)->campaign();
     const ext::service_ref<games::hooks::front_end> front((*host)->services());
@@ -410,7 +599,7 @@ int main(int argc, char** argv) {
     if (engine)
         engine->set_preferences(preferences);
     if (engine)
-        (*host)->random().seed(static_cast<std::uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+        (*host)->random().seed(random_seed);
 
     if (!(*host)->flight_layers().find(prefs.controls.flight))
         std::fprintf(stderr, "warning: there is no flight control layer '%s'; the original's is used\n",
@@ -439,7 +628,9 @@ int main(int argc, char** argv) {
         session.set_page_keys(
             [engine](const input::input_state& in) { return engine->page_for_keys(in); });
     games::hooks::launch_request request;
-    request.intro = o.intro && (o.shot.empty() || o.intro_asked);
+    request.intro = o.intro && (!headless || o.intro_asked);
+    if (replaying && replaying->has_intro && !o.intro_asked)
+        request.intro = replaying->intro && o.intro;
     request.import_file = o.import_sav;
     request.ending = o.ending;
     request.species = o.fight_species;
@@ -453,6 +644,11 @@ int main(int argc, char** argv) {
     for (auto& screen : *screens)
         session.screens().push(std::move(screen));
 
+    if (asked_for_refused_file(files))
+        return 3;
+    if (replaying)
+        return run_replay(
+            session, [engine] { return engine ? engine->state_hash() : 0; }, *replaying, o, files);
     if (!o.shot.empty())
         return run_headless(session, o);
 
@@ -531,9 +727,20 @@ int main(int argc, char** argv) {
     sim::world world{core::sim_clock{prefs.simulation.tick_rate}};
     sim::schedule schedule;
     bool running = true;
+    // With --record, what the window gives the game is written down at the tick that sees it.
+    input::recorder recorder;
+    recorder.set_seed(random_seed);
+    recorder.set_intro(request.intro);
+    std::uint64_t ticks_done = 0;
     schedule.add("screens", [&](sim::world&) {
         running = session.tick();
         player.tick(); // (the device's driver steps here)
+        ++ticks_done;
+        if (!o.record.empty() && o.mark_every > 0 &&
+            ticks_done % static_cast<std::uint64_t>(o.mark_every) == 0)
+            recorder.mark(ticks_done, "tick" + std::to_string(ticks_done));
+        if (asked_for_refused_file(files))
+            running = false;
     });
     sim::simulation simulation(world, schedule, (*host)->events());
 
@@ -543,8 +750,11 @@ int main(int argc, char** argv) {
         pending.clear();
         if (!(*plat)->poll(pending))
             break;
-        for (const auto& e : pending)
+        for (const auto& e : pending) {
+            if (!o.record.empty())
+                recorder.note(ticks_done, e);
             session.feed(e);
+        }
         if (const auto place = session.take_pointer_place())
             (*plat)->place_pointer(place->first, place->second);
         (*plat)->set_mouse_captured(session.captures_mouse());
@@ -559,10 +769,25 @@ int main(int argc, char** argv) {
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
+    if (!o.record.empty()) {
+        std::ofstream out(o.record, std::ios::binary);
+        out << input::recording_text(recorder.finish(ticks_done));
+        if (!out) {
+            std::fprintf(stderr, "cannot write %s\n", o.record.string().c_str());
+            return 1;
+        }
+    }
     return 0;
 #else
     std::fprintf(stderr,
                  "this build has no window support (SDL3 was not found); use --keys and --shot\n");
     return 1;
 #endif
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    const int status = launch(argc, argv);
+    return files_refused ? 3 : status;
 }

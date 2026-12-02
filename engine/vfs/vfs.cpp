@@ -101,8 +101,49 @@ bool vfs::exists(std::string_view path) const {
     return !origin(path).empty();
 }
 
+void vfs::allow_only(const std::vector<std::string>& entries) {
+    limited_ = true;
+    files_allowed_.clear();
+    folders_allowed_.clear();
+    refused_.clear();
+    for (const auto& entry : entries) {
+        const bool folder = entry.ends_with('/') || entry.ends_with('\\');
+        auto p = normalise_path(entry);
+        if (p.empty())
+            continue;
+        if (folder)
+            folders_allowed_.push_back(p + '/');
+        else
+            files_allowed_.push_back(std::move(p));
+    }
+}
+
+void vfs::allow_all() {
+    limited_ = false;
+}
+
+bool vfs::allowed(std::string_view path) const {
+    if (!limited_)
+        return true;
+    const auto p = normalise_path(path);
+    if (std::find(files_allowed_.begin(), files_allowed_.end(), p) != files_allowed_.end())
+        return true;
+    return std::any_of(folders_allowed_.begin(), folders_allowed_.end(),
+                       [&](const std::string& folder) { return p.starts_with(folder); });
+}
+
+core::error vfs::refuse(const std::string& path) const {
+    refused_.push_back(path);
+    return {errc::invalid, "not on the list of files this run may read: " + path};
+}
+
 core::result<bytes> vfs::read(std::string_view path) const {
     const auto p = normalise_path(path);
+    if (!allowed(p)) {
+        if (log_)
+            log_->push_back({p, {}, true});
+        return std::unexpected(refuse(p));
+    }
     for (auto it = mounts_.rbegin(); it != mounts_.rend(); ++it) {
         if (!it->source->exists(p))
             continue;
@@ -117,6 +158,11 @@ core::result<bytes> vfs::read(std::string_view path) const {
 
 core::result<std::vector<file_layer>> vfs::read_layers(std::string_view path) const {
     const auto p = normalise_path(path);
+    if (!allowed(p)) {
+        if (log_)
+            log_->push_back({p, {}, true});
+        return std::unexpected(refuse(p));
+    }
     std::vector<file_layer> layers;
     if (log_ && !exists(p))
         log_->push_back({p, {}});

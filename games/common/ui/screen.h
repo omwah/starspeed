@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -115,6 +116,13 @@ public:
     bool empty() const { return screens_.empty(); }
     std::size_t size() const { return screens_.size(); }
     screen* top() const { return screens_.empty() ? nullptr : screens_.back().get(); }
+    /// The names of the screens from the bottom to the top (see `screen::name`).
+    std::vector<std::string> names() const {
+        std::vector<std::string> out;
+        for (const auto& s : screens_)
+            out.emplace_back(s->name());
+        return out;
+    }
 
     /// Updates the top screen and applies its request. @return false once the game should quit
     /// (a screen asked, or the last screen was popped).

@@ -14,6 +14,7 @@ starspeed_copy_runtime_dlls(starspeed_unit_tests)
 # The system view's layout record.
 target_sources(starspeed_unit_tests PRIVATE unit/system_view_test.cpp)
 target_sources(starspeed_unit_tests PRIVATE unit/chart_layout_test.cpp) # the chart's layout record
+target_sources(starspeed_unit_tests PRIVATE unit/recording_test.cpp unit/vfs_allow_test.cpp) # recorded input, replay and state hashes
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
@@ -48,6 +49,10 @@ target_link_libraries(starspeed_slice_tests PRIVATE starspeed::game_host starspe
 target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_include_directories(starspeed_slice_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 starspeed_copy_runtime_dlls(starspeed_slice_tests)
+# The launcher run as a program (its headless ways: replay, the list of files a run may read).
+target_sources(starspeed_slice_tests PRIVATE assets/launcher_test.cpp)
+target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_LAUNCHER="$<TARGET_FILE:starspeed>")
+add_dependencies(starspeed_slice_tests starspeed)
 if(TARGET starspeed::game_script)
   target_compile_definitions(starspeed_slice_tests PRIVATE STARSPEED_HAVE_LUA)
 endif()

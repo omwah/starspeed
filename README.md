@@ -104,6 +104,10 @@ viewer, Settings and Quit game.
 | `--import-sav FILE` | start from a saved game of the original (`*.SAV`) |
 | `--ending` | show the ending of a new game |
 | `--keys CODES --shot FILE.png` | no window: feed the keys (comma-separated codes such as `key:return`), one a tick, and write the last screen as a PNG; the opening is left out unless `--intro` is given, and no settings are written |
+| `--seed N` | start the random stream at N (by the clock without it) |
+| `--record FILE` | write the run's input down when the window closes (`--mark-every N` adds a mark every N ticks); see [testing](docs/modding/experimental/testing.md) |
+| `--replay FILE` | no window: play a recorded input; `--hashes FILE` writes the state's hash at each mark, `--shot FILE.png` the last picture |
+| `--allow-files FILE`, `--trace-files FILE` | limit a run to the files `FILE` lists (any other fails it, status 3), and write down every file it asked for |
 | `--controls` (alone) | print the actions and their default keys as Markdown |
 
 ### Controls

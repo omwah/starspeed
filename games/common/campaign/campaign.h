@@ -226,6 +226,12 @@ public:
     /// Saves to / loads from the quick-save file in the save directory.
     core::result<void> save_game();
     core::result<void> save_to(const std::filesystem::path& file);
+    /// A hash of the game's state as a save holds it (the world, the ship, prices, the mods' state
+    /// and the position of the random stream), without writing a file or telling the mods a save
+    /// is made. Two runs that did the same things hash alike; a different input leads to a
+    /// different hash wherever it changed what a save keeps. (What only a screen holds, such as a
+    /// fight in progress, is not in it.)
+    std::uint64_t state_hash();
     core::result<std::unique_ptr<ui::screen>> load_from(const std::filesystem::path& file);
     /// The saved games (names), newest first, as the file dialog lists them.
     std::vector<std::string> saved_names() const;
@@ -514,6 +520,8 @@ private:
     nlohmann::json absent_mod_states_ = nlohmann::json::object();
     /// The `mod_state` of the game as it is now.
     nlohmann::json mod_state_now();
+    /// What a save writes, as a document (the world, the ship, the prices and the mods' state).
+    nlohmann::json save_document();
     std::shared_ptr<preferences> preferences_;
     int controls_serial_ = 0; ///< changes with the choice of control layer
     std::shared_ptr<controls::flight_tuning> flight_tuning_ = std::make_shared<controls::flight_tuning>();

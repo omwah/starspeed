@@ -1,0 +1,95 @@
+# Recorded input, replay and the files a run may read
+
+*Experimental.* Tools for testing a game, whether it is one of the originals, a pack or a game with mods. They change
+nothing in a run that does not ask for them.
+
+## Recorded input
+
+A run's input can be written down and played again. The file is text, one step to a line:
+
+```
+starspeed-input 1
+seed 7
+intro 0
+3 down key:return
+4 up key:return
+9 repeat key:down
+12 pointer 160 100
+14 stick 0 -128
+20 mark first_menu
+30 end
+```
+
+- The first line names the format. `seed` is where the random stream starts and `intro` (0 or 1) is whether the logos
+  were shown; both are optional.
+- Every other line starts with a **tick**, counted from 0. A step at tick N is seen by the Nth tick. `down`, `up` and
+  `repeat` take an input's code (`key:space`, `pad:south`, `mouse:left`: see the [controls](../../controls.md));
+  `pointer` takes the pixels of the picture, `stick` how far a stick is pushed, a signed byte each way (-128 to 127).
+- `mark NAME` takes a hash of the state at that point (after the ticks before it have run). A name is letters,
+  digits, `_`, `.` and `-`, up to 64.
+- `N end` says the run lasts N ticks. Without it, it lasts until the last step.
+- Blank lines and lines that start with `#` are left out. Steps are in the order of their ticks.
+
+The reader refuses what it does not know, a number out of range, a name that is not in the form and steps out of order,
+and says which line. It is bounded: a file of up to 64 MB, 1,000,000 steps and 100,000,000 ticks.
+
+### On the command line
+
+| Option | Meaning |
+| --- | --- |
+| `--record FILE` | play in the window as usual, and write the input down when the window closes. `--mark-every N` also puts a mark every N ticks (named `tickN`). Not with `--shot` or `--keys` |
+| `--replay FILE` | no window: play the recording, each step at its tick, until its end, and print the screen and the state's hash. No settings are written. `--shot FILE.png` writes the last picture, and `--hashes FILE` the hash at every mark, one to a line (`NAME TICK HASH`). Not with `--keys` or `--record` |
+| `--seed N` | start the random stream at N. A run without it starts it by the clock (a recording keeps the seed it was made with, and a replay uses it) |
+
+A replay is made with the same options as the recording (`--data`, `--mods`, `--fight`, `--import-sav` and the like);
+they are not kept in the file, nor is the settings file, which should be named the same in both. The pointer is put where
+a screen asks for it before each tick, which a window does once a frame; a recording of a game that is played in the
+window can therefore differ at a pointer-placing screen from its replay, if the window runs several ticks a frame.
+
+### The hash of the state
+
+At a mark, a hash of the state is taken: the names of the screens on display, in order, and the campaign's state as a
+saved game keeps it (the world, the ship, the prices, the mods' state, and where the random stream stands), as a 64-bit
+FNV-1a hash written as sixteen hex digits. What only a screen holds, such as a fight in progress, is not in it (the
+screen's name is), and nor is the picture; a test can ask for a hash of the picture as well. Two runs that do the same
+at the same ticks give the same hashes; a different input gives a different one wherever it changed what a saved game
+keeps.
+
+### In a test
+
+`games::headless_run` (`games/common/replay.h`) drives a `games::session` in process with no window and no launcher: it
+feeds input at the current tick, ticks, takes marks, and reads the screen's name, the state's hash and the picture's.
+`record_to` writes down what is fed, and `play` plays a recording. With a campaign, give it
+`[&] { return campaign.state_hash(); }`. `stop_when` ends a run the moment something goes wrong.
+
+```cpp
+games::headless_run run(session, [&] { return campaign.state_hash(); });
+input::recorder recorder;
+run.record_to(&recorder);
+run.feed({input::input_event::kind::button, "key:return", true, 0, 0});
+run.run_ticks(2);
+run.mark("after_return");
+const auto recording = recorder.finish(run.ticks());
+// ... a second game, from the same seed:
+games::headless_run again(second_session, [&] { return second.state_hash(); });
+again.play(recording);
+assert(again.marks() == run.marks());
+```
+
+## The files a run may read
+
+The file system can write down every file a run asks for, found or not, and can limit a run to a list of them.
+
+| Option | Meaning |
+| --- | --- |
+| `--trace-files FILE` | when the run ends, write every request to `FILE`, one to a line: where the file came from (`game`, a mod's name, or `-` if nothing has it, or `refused`), a tab, and the file's path in lower case |
+| `--allow-files FILE` | the files the run may read: `FILE` has one entry to a line, a file's path or a folder's with a slash at its end (everything below it); blank lines and lines that start with `#` are left out; paths are not case-sensitive |
+
+A request for a file that is not on the list is refused with an error, written down, and fails the run: the launcher
+ends with status 3 as soon as the tick that made the request is done. A request counts whether or not the file exists, so
+a file a game tries and does without (an optional picture, say) has to be on the list too; a file that is on the list
+and absent is an ordinary absence. Asking whether a file exists does not count: only reading it.
+
+Used together, a run is first traced, then the traced files become its list: from then on a file nobody declared fails
+the run at its first request. In code, `vfs::allow_only(entries)` does the same, `vfs::refused()` lists what was
+refused and `vfs::allow_all()` removes the limit.

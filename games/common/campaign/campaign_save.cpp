@@ -1,3 +1,4 @@
+#include "core/fnv.h"
 #include "games/common/campaign/game_internal.h"
 #include "games/common/old_names.h"
 
@@ -71,6 +72,24 @@ nlohmann::json campaign::mod_state_now() {
 
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     publish(hooks::before_save{});
+    const auto doc = save_document();
+    std::error_code ec;
+    std::filesystem::create_directories(save_dir_, ec);
+    std::ofstream out(file, std::ios::binary);
+    out << save::to_text(doc);
+    if (!out)
+        return fail(errc::io, "cannot write " + file.string());
+    return {};
+}
+
+std::uint64_t campaign::state_hash() {
+    core::fnv1a hash;
+    hash.add(save::to_text(save_document()));
+    hash.add_number(rng_.state());
+    return hash.value();
+}
+
+nlohmann::json campaign::save_document() {
     save::save_header header;
     header.game = build_id_;
     header.tick = ticks_;
@@ -124,13 +143,7 @@ core::result<void> campaign::save_to(const std::filesystem::path& file) {
             bytes.insert(bytes.end(), now.buys.begin(), now.buys.end());
             doc["prices"][std::to_string(row)] = std::move(bytes);
         }
-    std::error_code ec;
-    std::filesystem::create_directories(save_dir_, ec);
-    std::ofstream out(file, std::ios::binary);
-    out << save::to_text(doc);
-    if (!out)
-        return fail(errc::io, "cannot write " + file.string());
-    return {};
+    return doc;
 }
 
 core::result<std::unique_ptr<ui::screen>> campaign::load_game() { return load_from(save_path()); }

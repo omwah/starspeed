@@ -69,6 +69,8 @@ struct file_layer {
 struct file_read {
     std::string path;   ///< as it is looked up (see `normalise_path`)
     std::string origin; ///< the mount that provided it; empty if none has it
+    bool denied =
+        false; ///< refused because the allowed list (see `vfs::allow_only`) does not name it
 };
 
 /// A stack of file sources. Sources mounted later take priority, so a mod's
@@ -91,6 +93,18 @@ public:
     /// or not: for tests and tools that must show what was used. Null stops it. `log` must last
     /// as long as it is written to.
     void log_reads(std::vector<file_read>* log) { log_ = log; }
+    /// From here on a file is read only if `entries` name it: an entry is a file's path, or a
+    /// folder's with a slash at its end (everything below it). Paths are compared as
+    /// `normalise_path` has them. Asking for any other file, found or not, is refused with an error
+    /// and written down in `refused`, so that a run can be failed at the first file nobody
+    /// declared. A file named but absent is an ordinary absence. An empty list allows nothing.
+    void allow_only(const std::vector<std::string>& entries);
+    /// Stops limiting what may be read.
+    void allow_all();
+    /// Whether `path` may be read now.
+    bool allowed(std::string_view path) const;
+    /// Every file refused since `allow_only`, in the order asked (each time it was asked).
+    const std::vector<std::string>& refused() const { return refused_; }
 
 private:
     struct mount_entry {
@@ -99,6 +113,13 @@ private:
     };
     std::vector<mount_entry> mounts_; // lowest priority first
     std::vector<file_read>* log_ = nullptr;
+    bool limited_ = false;
+    std::vector<std::string> files_allowed_,
+        folders_allowed_; ///< as normalised; folders end in '/'
+    mutable std::vector<std::string> refused_;
+
+    /// Notes a refused request.
+    core::error refuse(const std::string& path) const;
 };
 
 } // namespace starspeed::vfs
