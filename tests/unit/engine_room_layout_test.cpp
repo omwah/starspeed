@@ -14,6 +14,7 @@
 #include "games/common/ui/ui.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -833,7 +834,7 @@ TEST(engine_room_layout, the_reader_refuses_what_it_does_not_know_naming_the_fil
 namespace {
 
 std::filesystem::path fresh_dir(const char* name) {
-    const auto dir = std::filesystem::temp_directory_path() / name;
+    const auto dir = starspeed::test_files::temp_root() / name;
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;

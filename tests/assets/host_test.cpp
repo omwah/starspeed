@@ -19,6 +19,7 @@
 #include "games/common/session.h"
 #include "games/common/trade/trade_components.h"
 #include "games/common/ui/ui.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <chrono>
@@ -129,7 +130,7 @@ void holds_the_game(const char* marker, bool hyperspeed) {
     EXPECT_EQ(layers[0].name, "original");
     EXPECT_EQ(layers[1].name, "quick");
 
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_host_test";
     auto loaded = games::common::campaign::load(files, saves, (*host)->random());
     ASSERT_TRUE(loaded) << loaded.error().message;
     games::common::campaign* const campaign = loaded->get();
@@ -320,7 +321,7 @@ void pauses_through_the_services(const char* program, bool hyperspeed) {
             -> std::unique_ptr<games::hooks::menu_lines> {
             return std::make_unique<noted_line>(std::move(next), chosen);
         });
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_pages_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_pages_test";
     auto loaded = games::common::campaign::load(files, saves, (*host)->random());
     ASSERT_TRUE(loaded) << loaded.error().message;
     games::common::campaign* const game = (*host)->keep(std::move(*loaded));
@@ -367,7 +368,7 @@ void makes_every_screen_by_name(const char* program, bool hyperspeed) {
     auto host = games::host::game_host::open(files);
     ASSERT_TRUE(host) << host.error().message;
     ASSERT_TRUE((*host)->load_modules(games::builtin_modules(), ext::player_mods{}));
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_catalog_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_catalog_test";
     auto loaded = games::common::campaign::load(files, saves, (*host)->random());
     ASSERT_TRUE(loaded) << loaded.error().message;
     games::common::campaign* const game = (*host)->keep(std::move(*loaded));
@@ -470,7 +471,7 @@ void a_probe_tells_of_no_fight(const char* program) {
     ASSERT_TRUE(host) << host.error().message;
     const auto modules = (*host)->load_modules(games::builtin_modules(), ext::player_mods{});
     ASSERT_TRUE(modules) << modules.error().message;
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_probe_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_probe_test";
     auto loaded = games::common::campaign::load(files, saves, (*host)->random());
     ASSERT_TRUE(loaded) << loaded.error().message;
     games::common::campaign* const game = (*host)->keep(std::move(*loaded));
@@ -535,7 +536,7 @@ TEST(game_host, the_second_games_menu_comes_up_without_a_campaign) {
     const auto dir = starspeed::test::find_game_dir("HYPER.EXE");
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no directory with HYPER.EXE";
-    const auto copy = std::filesystem::temp_directory_path() / "starspeed_no_campaign_test";
+    const auto copy = starspeed::test_files::temp_root() / "starspeed_no_campaign_test";
     std::filesystem::remove_all(copy);
     std::filesystem::create_directories(copy);
     for (const auto& entry : std::filesystem::directory_iterator(dir)) {
@@ -646,7 +647,7 @@ TEST(game_host, the_example_data_mod_changes_journeys_prices_and_an_attack) {
                                                              : games::common::attack_rule::kind::chance);
         if (hyperspeed)
             continue;
-        const auto saves = std::filesystem::temp_directory_path() / "starspeed_host_mod_test";
+        const auto saves = starspeed::test_files::temp_root() / "starspeed_host_mod_test";
         auto campaign = games::common::campaign::load(files, saves, (*host)->random());
         ASSERT_TRUE(campaign) << campaign.error().message;
         ASSERT_NE((*campaign)->price_row_of(4), nullptr);
@@ -667,7 +668,7 @@ TEST(game_host, reads_the_data_files_of_a_mod_of_any_kind) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto root = std::filesystem::temp_directory_path() / "starspeed_host_kind_test";
+    const auto root = starspeed::test_files::temp_root() / "starspeed_host_kind_test";
     std::filesystem::remove_all(root);
     std::filesystem::create_directories(root);
     std::ofstream(root / "species.json") << R"({"species": [{"number": 4, "never_met_on_journeys": true}]})";
@@ -706,7 +707,7 @@ TEST(game_host, runs_a_mod_written_in_lua) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto root = std::filesystem::temp_directory_path() / "starspeed_host_lua_test";
+    const auto root = starspeed::test_files::temp_root() / "starspeed_host_lua_test";
     std::filesystem::remove_all(root);
     std::filesystem::create_directories(root);
     std::ofstream(root / "main.lua") << R"(
@@ -792,7 +793,7 @@ void keeps_a_journal(const char* marker) {
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
     const auto saves =
-        std::filesystem::temp_directory_path() / (std::string("starspeed_journal_") + marker);
+        starspeed::test_files::temp_root() / (std::string("starspeed_journal_") + marker);
     std::filesystem::remove_all(saves);
     std::filesystem::create_directories(saves);
     const auto mod_dir =
@@ -985,7 +986,7 @@ TEST(game_host, draws_models_through_the_presentation_in_force) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_presentation_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_presentation_test";
     std::vector<drawn> seen;
     const auto picture = [&](bool noted) {
         auto host = games::host::game_host::open(files);

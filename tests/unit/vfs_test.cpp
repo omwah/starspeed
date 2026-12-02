@@ -1,3 +1,4 @@
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <filesystem>
@@ -77,7 +78,7 @@ TEST(vfs, writes_down_the_files_asked_for) {
 
 TEST(directory_source, reads_real_files_case_insensitively) {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "starspeed_vfs_test";
+    const fs::path dir = starspeed::test_files::temp_root() / "starspeed_vfs_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "Sub");
     {

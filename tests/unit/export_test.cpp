@@ -6,6 +6,7 @@
 #include "formats/original/cluster.h"
 #include "import/exporter.h"
 #include "import/port_files.h"
+#include "temp_root.h"
 
 #include <bit>
 #include <cmath>
@@ -722,7 +723,7 @@ TEST(port_files, holds_the_graphs_of_the_dialogue_files_present) {
 
 TEST(export_pack, writes_to_a_directory) {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "starspeed_export_test";
+    const fs::path dir = starspeed::test_files::temp_root() / "starspeed_export_test";
     fs::remove_all(dir);
     const auto game = make_game();
     import::directory_writer out(dir);

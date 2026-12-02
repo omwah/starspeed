@@ -1,6 +1,7 @@
 #include "ext/context.h"
 #include "ext/load_order.h"
 #include "ext/mod_manifest.h"
+#include "temp_root.h"
 
 #include <gtest/gtest.h>
 
@@ -167,7 +168,7 @@ TEST(context, attributes_registrations_to_the_loading_mod) {
 TEST(player_mods, are_found_ordered_and_layered_whatever_their_kind) {
     namespace fs = std::filesystem;
     namespace ext = starspeed::ext;
-    const fs::path dir = fs::temp_directory_path() / "starspeed_player_mods_test";
+    const fs::path dir = starspeed::test_files::temp_root() / "starspeed_player_mods_test";
     fs::remove_all(dir);
     auto write = [&](const std::string& rel, const std::string& text) {
         fs::create_directories((dir / rel).parent_path());
@@ -231,7 +232,7 @@ TEST(mod_manifest, refuses_an_api_or_experimental_of_the_wrong_kind) {
 TEST(mod_discovery, refuses_a_mod_to_be_loaded_that_names_no_interface_the_program_has) {
     namespace fs = std::filesystem;
     namespace ext = starspeed::ext;
-    const auto dir = fs::temp_directory_path() / "starspeed_mod_api_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_mod_api_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "old");
     const auto write = [&](const std::string& lines) {
@@ -274,7 +275,7 @@ TEST(built_in_names, are_read_where_a_mod_names_what_it_needs) {
 TEST(built_in_names, leave_out_the_mods_that_are_for_another_game) {
     namespace fs = std::filesystem;
     namespace ext = starspeed::ext;
-    const auto dir = fs::temp_directory_path() / "starspeed_builtin_names_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_builtin_names_test";
     fs::remove_all(dir);
     const auto write = [&](const std::string& id, const std::string& lines) {
         fs::create_directories(dir / id);

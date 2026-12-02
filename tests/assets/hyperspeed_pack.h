@@ -4,6 +4,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/hyperspeed/front_screens.h"
 #include "games/hyperspeed/hyperspeed_rules.h"
+#include "temp_root.h"
 
 #include <filesystem>
 #include <memory>
@@ -14,7 +15,7 @@ class hyperspeed_pack {
 public:
     static core::result<std::unique_ptr<hyperspeed_pack>>
     load(const vfs::vfs& files,
-         const std::filesystem::path& save_dir = std::filesystem::temp_directory_path() /
+         const std::filesystem::path& save_dir = starspeed::test_files::temp_root() /
                                                  "starspeed-hyperspeed",
          core::shared_rng chance = {}) {
         auto pack = std::make_unique<hyperspeed_pack>();

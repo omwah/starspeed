@@ -12,6 +12,7 @@
 #include "games/common/ui/ui.h"
 #include "games/common/world/components.h"
 #include "render/indexed_renderer.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -397,7 +398,7 @@ TEST(system_view_layout, lays_out_a_page_of_1280_by_720_on_either_renderer) {
 }
 
 TEST(system_view_layout, a_packs_record_reaches_the_page_and_a_bad_one_stops_the_game) {
-    const auto saves = std::filesystem::temp_directory_path() / "starspeed_system_view_test";
+    const auto saves = starspeed::test_files::temp_root() / "starspeed_system_view_test";
     std::filesystem::remove_all(saves);
     for (const bool good : {true, false}) {
         vfs::vfs files;

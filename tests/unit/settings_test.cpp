@@ -1,10 +1,10 @@
 #include "settings/settings.h"
 #include "settings/settings_file.h"
-
-#include <gtest/gtest.h>
+#include "temp_root.h"
 
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iterator>
 
 using namespace starspeed::settings;
@@ -174,7 +174,7 @@ TEST(settings_file, other_ways_of_writing_a_table_are_changed_in_place_or_added_
 
 TEST(settings_file, it_is_made_when_first_changed_and_never_overwritten_when_it_does_not_parse) {
     namespace fs = std::filesystem;
-    const auto folder = fs::temp_directory_path() / "starspeed_settings_file_test";
+    const auto folder = starspeed::test_files::temp_root() / "starspeed_settings_file_test";
     fs::remove_all(folder);
     const auto file = folder / "starspeed" / "settings.toml";
     const settings before;

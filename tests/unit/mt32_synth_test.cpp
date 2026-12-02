@@ -1,10 +1,10 @@
-#include <gtest/gtest.h>
+#include "audio/mt32_roms.h"
+#include "audio/mt32_synth.h"
+#include "temp_root.h"
 
 #include <filesystem>
 #include <fstream>
-
-#include "audio/mt32_roms.h"
-#include "audio/mt32_synth.h"
+#include <gtest/gtest.h>
 
 using namespace starspeed::audio;
 namespace fs = std::filesystem;
@@ -54,7 +54,7 @@ TEST(mt32_roms, an_incomplete_set_is_none) {
 }
 
 TEST(mt32_roms, files_that_are_no_roms_are_passed_over) {
-    const auto dir = fs::temp_directory_path() / "starspeed_mt32_roms_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_mt32_roms_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "inner");
     std::ofstream(dir / "MT32_CONTROL.ROM") << std::string(65536, 'x');
@@ -66,7 +66,8 @@ TEST(mt32_roms, files_that_are_no_roms_are_passed_over) {
 
 TEST(mt32_roms, the_first_folder_with_a_set_is_used) {
     EXPECT_FALSE(find_mt32_roms(std::vector<fs::path>{}));
-    EXPECT_FALSE(find_mt32_roms(std::vector<fs::path>{"", fs::temp_directory_path() / "starspeed_no_such_folder"}));
+    EXPECT_FALSE(find_mt32_roms(std::vector<fs::path>{"", starspeed::test_files::temp_root() /
+                                                              "starspeed_no_such_folder"}));
 }
 
 TEST(mt32_synth, does_not_start_without_roms) {

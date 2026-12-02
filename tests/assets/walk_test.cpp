@@ -27,6 +27,7 @@
 #include "games/common/screens/screens.h"
 #include "games/common/session.h"
 #include "hyperspeed_pack.h"
+#include "temp_root.h"
 #include "test_presentations.h"
 #include "vfs/vfs.h"
 
@@ -330,7 +331,7 @@ void walks(const char* marker, bool hyperspeed) {
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
     const std::string game_name = hyperspeed ? "2" : "1";
-    const auto saves = fs::temp_directory_path() / ("starspeed_walk_" + game_name);
+    const auto saves = starspeed::test_files::temp_root() / ("starspeed_walk_" + game_name);
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 12);
     const char* list = std::getenv("STARSPEED_WALK_SAVES");
     const char* dump_to = std::getenv("STARSPEED_WALK_DUMP");
@@ -419,8 +420,8 @@ void drawn_larger(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves =
-        fs::temp_directory_path() / (std::string("starspeed_larger_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_larger_") + (hyperspeed ? "2" : "1"));
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 2);
     enum class from { menu, fight, ending };
     std::size_t models = 0;
@@ -527,7 +528,8 @@ void drawn_however_often(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_drawn_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_drawn_") + (hyperspeed ? "2" : "1"));
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 2);
     enum class from { menu, fight, other_fight, status };
     for (const auto start_at : {from::menu, from::fight, from::other_fight, from::status}) {
@@ -601,7 +603,8 @@ void fought_however_often_drawn(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_fought_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_fought_") + (hyperspeed ? "2" : "1"));
     int exploded = 0;
     for (int round = 0; round < 9; ++round) {
         // (single ships of two species, and the first one's carrier with its turrets)
@@ -699,7 +702,8 @@ void talked_hardly_drawn(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_talked_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_talked_") + (hyperspeed ? "2" : "1"));
     int talks = 0;
     for (int species = 5; species <= 6; ++species) { // (two whose talks reach long speeches)
         for (int way = 0; way < 12; ++way) { // (the answers differ from way to way)
@@ -760,7 +764,8 @@ void early_page_down(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_early_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_early_") + (hyperspeed ? "2" : "1"));
     // The words' window after Page Down at the given tick (never, for 0), the talk starting in the given state.
     const auto words = [&](const std::string& state, int at, std::vector<std::string>* states) {
         fs::remove_all(saves);
@@ -813,7 +818,8 @@ void fight_chosen_in_a_talk_turns_the_aliens_hostile(const char* marker, bool hy
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_hostile_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_hostile_") + (hyperspeed ? "2" : "1"));
     fs::remove_all(saves);
     started game;
     ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 3));
@@ -868,7 +874,8 @@ void lights_are_left_to_draw(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_lights_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_lights_") + (hyperspeed ? "2" : "1"));
     fs::remove_all(saves);
     started game;
     ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 7));
@@ -905,7 +912,8 @@ void fitted_without_drawing(const char* marker, bool hyperspeed) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_fitted_") + (hyperspeed ? "2" : "1"));
+    const auto saves = starspeed::test_files::temp_root() /
+                       (std::string("starspeed_fitted_") + (hyperspeed ? "2" : "1"));
     started game;
     ASSERT_NO_FATAL_FAILURE(start(game, files, hyperspeed, saves, 1));
     const auto* assets = game.engine->engine_room_assets();
@@ -1037,7 +1045,8 @@ void passed_through(const char* marker) {
     auto source = vfs::directory_source::open(dir);
     ASSERT_TRUE(source);
     files.mount("game", std::move(*source));
-    const auto saves = fs::temp_directory_path() / (std::string("starspeed_through_") + marker);
+    const auto saves =
+        starspeed::test_files::temp_root() / (std::string("starspeed_through_") + marker);
     const int first = from_env("STARSPEED_WALK_SEED", 1), count = from_env("STARSPEED_WALKS", 12);
     std::set<std::string> screens;
     for (int n = 0; n < count && !::testing::Test::HasFailure(); ++n) {

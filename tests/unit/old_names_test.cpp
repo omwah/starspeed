@@ -1,11 +1,11 @@
-#include "games/common/old_names.h"
-
 #include "ext/mod_discovery.h"
 #include "games/common/combat/ship_stats.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/old_names.h"
 #include "games/common/world/components.h"
 #include "games/common/world/world_save.h"
 #include "save/save.h"
+#include "temp_root.h"
 
 #include <filesystem>
 #include <fstream>
@@ -69,7 +69,7 @@ TEST(old_names, a_stats_change_naming_an_old_species_says_its_new_name) {
 
 TEST(old_names, a_mod_holding_a_renamed_file_is_refused) {
     namespace fs = std::filesystem;
-    const auto dir = fs::temp_directory_path() / "starspeed_old_names_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_old_names_test";
     fs::remove_all(dir);
     fs::create_directories(dir / "old" / "dialog");
     std::ofstream(dir / "old" / "mod.toml")

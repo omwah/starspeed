@@ -10,6 +10,7 @@
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/pack_manifest.h"
 #include "games/common/supply/content_source.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <filesystem>
@@ -108,7 +109,7 @@ TEST(game_in_code, reaches_its_chart_without_asking_for_an_original) {
     from.data.program.conversations.clear(); // (the game has no conversations)
     from.content = std::make_unique<code_content>();
     auto loaded = games::common::campaign::load_with(
-        files, std::filesystem::temp_directory_path() / "starspeed_in_code_test", std::move(from));
+        files, starspeed::test_files::temp_root() / "starspeed_in_code_test", std::move(from));
     ASSERT_TRUE(loaded) << loaded.error().message;
 
     const auto screen = (*loaded)->begin_new_game(1);
@@ -122,7 +123,7 @@ TEST(game_in_code, reaches_its_chart_without_asking_for_an_original) {
 
 TEST(game_in_code, has_no_saved_game_of_an_original_unless_it_says_so) {
     namespace fs = std::filesystem;
-    const auto dir = fs::temp_directory_path() / "starspeed_in_code_saves_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_in_code_saves_test";
     fs::remove_all(dir);
     fs::create_directories(dir);
     std::ofstream(dir / "OLD.SAV", std::ios::binary) << "not a saved game";
@@ -158,7 +159,7 @@ struct test_pack {
 };
 
 std::filesystem::path fresh_dir(const char* name) {
-    const auto dir = std::filesystem::temp_directory_path() / name;
+    const auto dir = starspeed::test_files::temp_root() / name;
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;

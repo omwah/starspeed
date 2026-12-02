@@ -27,6 +27,7 @@
 #include "menu_helpers.h"
 #include "shipped_species.h"
 #include "talk_action_coverage.h"
+#include "temp_root.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -357,7 +358,7 @@ TEST(hyperspeed_slice, a_saved_game_of_the_original_is_loaded_from_the_menu) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_load_slice_test";
+    const fs::path save_dir = starspeed::test_files::temp_root() / "starspeed_hs_load_slice_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
     vfs::vfs files;
@@ -557,7 +558,7 @@ TEST(hyperspeed_slice, a_game_in_each_cluster_is_saved_and_loaded_again) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_save_slice_test";
+    const fs::path save_dir = starspeed::test_files::temp_root() / "starspeed_hs_save_slice_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
     vfs::vfs files;
@@ -612,7 +613,7 @@ TEST(hyperspeed_slice, changed_prices_are_kept_by_a_saved_game) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_prices_slice_test";
+    const fs::path save_dir = starspeed::test_files::temp_root() / "starspeed_hs_prices_slice_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
     vfs::vfs files;
@@ -659,7 +660,7 @@ TEST(hyperspeed_slice, a_saved_game_tells_its_goal_and_names) {
     const auto dir = hyperspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Hyperspeed directory";
-    const fs::path save_dir = fs::temp_directory_path() / "starspeed_hs_about_slice_test";
+    const fs::path save_dir = starspeed::test_files::temp_root() / "starspeed_hs_about_slice_test";
     fs::remove_all(save_dir);
     fs::create_directories(save_dir);
     vfs::vfs files;

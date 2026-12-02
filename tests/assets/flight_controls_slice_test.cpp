@@ -1,26 +1,25 @@
 // A control layer other than the original's, driven by the test itself: it sets how fast the ship may turn; what else
 // it asks, the fight's rules still decide.
+#include "game_data.h"
 #include "games/common/campaign/campaign.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/preferences.h"
 #include "games/common/screens/cockpit_menu.h"
-#include "settings/settings_file.h"
 #include "games/common/session.h"
 #include "games/common/ui/ui.h"
+#include "settings/settings_file.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
-
-#include <gtest/gtest.h>
 
 #include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
 #include <iterator>
 #include <memory>
 #include <string>
-
-#include "game_data.h"
 
 namespace fs = std::filesystem;
 namespace games = starspeed::games;
@@ -67,7 +66,8 @@ TEST(lightspeed_slice, another_control_layer_may_turn_faster_and_is_bound_by_the
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_layer_slice_test");
+    auto game = games::common::campaign::load(files, starspeed::test_files::temp_root() /
+                                                         "starspeed_layer_slice_test");
     ASSERT_TRUE(game);
     auto wanted = std::make_shared<script>();
     game.value()->set_flight_controls([wanted] { return std::make_unique<scripted_controls>(wanted); });
@@ -154,7 +154,8 @@ TEST(lightspeed_slice, the_quick_layer_turns_the_ship_faster_and_leaves_it_alone
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_quick_slice_test");
+    auto game = games::common::campaign::load(files, starspeed::test_files::temp_root() /
+                                                         "starspeed_quick_slice_test");
     ASSERT_TRUE(game);
     game.value()->set_flight_controls(games::controls::find_flight_layer("quick"));
     games::session session(game.value()->font(), games::ui::default_bindings());
@@ -236,7 +237,8 @@ TEST(lightspeed_slice, what_the_toggle_keys_change_is_there_at_the_next_start) {
     const auto dir = lightspeed_dir();
     if (dir.empty())
         GTEST_SKIP() << "STARSPEED_DATA has no Lightspeed directory";
-    const auto file = fs::temp_directory_path() / "starspeed_toggle_slice_test" / "settings.toml";
+    const auto file =
+        starspeed::test_files::temp_root() / "starspeed_toggle_slice_test" / "settings.toml";
     fs::remove_all(file.parent_path());
     const auto run = [&](const auto& play) {
         vfs::vfs files;
@@ -293,7 +295,8 @@ TEST(lightspeed_slice, settings_follows_the_first_menus_own_lines_and_its_change
     auto src = vfs::directory_source::open(dir);
     ASSERT_TRUE(src);
     files.mount("game", std::move(*src));
-    auto game = games::common::campaign::load(files, fs::temp_directory_path() / "starspeed_settings_slice_test");
+    auto game = games::common::campaign::load(files, starspeed::test_files::temp_root() /
+                                                         "starspeed_settings_slice_test");
     ASSERT_TRUE(game);
     const auto kept = std::make_shared<games::preferences>(starspeed::settings::settings{});
     game.value()->set_preferences(kept);

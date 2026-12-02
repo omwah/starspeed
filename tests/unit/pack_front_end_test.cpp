@@ -17,6 +17,7 @@
 #include "games/common/session.h"
 #include "games/common/ui/quit_prompt.h"
 #include "games/common/ui/ui.h"
+#include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
@@ -138,7 +139,7 @@ struct pack_run {
 };
 
 std::filesystem::path fresh_dir(const char* name) {
-    const auto dir = std::filesystem::temp_directory_path() / name;
+    const auto dir = starspeed::test_files::temp_root() / name;
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     return dir;

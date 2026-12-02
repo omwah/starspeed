@@ -5,6 +5,7 @@
 #include "games/common/supply/chart_layout_json.h"
 #include "render/indexed_renderer.h"
 #include "render/two_plane_renderer.h"
+#include "temp_root.h"
 #include "unit/chart_rig.h"
 #include "vfs/vfs.h"
 
@@ -636,7 +637,7 @@ TEST(chart_layout, the_schema_names_every_key_the_reader_knows) {
 }
 
 TEST(chart_layout, a_pack_lays_its_chart_out_by_its_file_and_a_bad_file_stops_it) {
-    const auto dir = std::filesystem::temp_directory_path() / "starspeed_chart_layout_test";
+    const auto dir = starspeed::test_files::temp_root() / "starspeed_chart_layout_test";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);
     auto mount = [&](vfs::vfs& files, const std::string& layout) {

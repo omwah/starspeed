@@ -21,6 +21,7 @@
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
 #include "games/common/world/components.h"
+#include "temp_root.h"
 
 #include <deque>
 #include <filesystem>
@@ -84,7 +85,7 @@ private:
 class lua_mods : public ::testing::Test {
 protected:
     void SetUp() override {
-        root_ = fs::temp_directory_path() /
+        root_ = starspeed::test_files::temp_root() /
                 ("starspeed_lua_" +
                  std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
         fs::remove_all(root_);
