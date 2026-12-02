@@ -2,6 +2,7 @@
 // catalogue screen, and what each subsystem keeps.
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/subsystem.h"
+#include "games/common/campaign/subsystem_services.h"
 #include "games/common/pack/pack_game.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
@@ -133,4 +134,32 @@ TEST(campaign_subsystem, the_subsystems_own_the_screens_the_table_gives_them_and
         }
     for (const auto& [screen, owner] : games::common::screen_owners())
         EXPECT_EQ(owned.contains(std::string(screen)), owner != sn::campaign_core) << screen;
+}
+
+TEST(campaign_subsystem, each_subsystem_that_gives_a_service_is_the_one_that_keeps_what_it_gives) {
+    started_game g;
+    ASSERT_TRUE(g.game);
+    ASSERT_TRUE(g.game->begin_new_game(1));
+    auto* ship = dynamic_cast<games::common::ship_access*>(g.game->subsystem("ship"));
+    auto* trade = dynamic_cast<games::common::trade_access*>(g.game->subsystem("trade"));
+    auto* travel = dynamic_cast<games::common::travel_access*>(g.game->subsystem("travel"));
+    auto* fights = dynamic_cast<games::common::cockpit_access*>(g.game->subsystem("fights"));
+    ASSERT_NE(ship, nullptr);
+    ASSERT_NE(trade, nullptr);
+    ASSERT_NE(travel, nullptr);
+    ASSERT_NE(fights, nullptr);
+    // The campaign's own view of the ship is the one the subsystem keeps.
+    EXPECT_EQ(&g.game->player_ship(), &ship->player_ship());
+    EXPECT_NE(&ship->player_ship(), &ship->escape_ship());
+    // The prices the campaign reads are the rows the subsystem keeps (the first row is species
+    // 2's).
+    trade->prices().resize(1);
+    trade->prices().front().sells[0] = 7;
+    ASSERT_NE(g.game->price_row_of(2), nullptr);
+    EXPECT_EQ(g.game->price_row_of(2)->sells[0], 7);
+    EXPECT_EQ(g.game->price_row_of(3), nullptr);
+    // A new game has no journey under way.
+    EXPECT_FALSE(travel->journey().active);
+    // The subsystems that hold no service do not give one.
+    EXPECT_EQ(dynamic_cast<games::common::ship_access*>(g.game->subsystem("talks")), nullptr);
 }
