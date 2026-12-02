@@ -204,12 +204,12 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
     if (const auto it = doc->find("prices"); it != doc->end() && it->is_object())
         for (std::size_t row = 0; row < trading().prices().size(); ++row) {
             const auto f = it->find(std::to_string(row));
-            if (f == it->end() || !f->is_array() || f->size() != 2 * trade::item_count)
+            if (f == it->end() || !f->is_array() || f->size() != 2 * data().items->size())
                 continue;
             std::vector<std::uint8_t> bytes;
             for (const auto& v : *f)
                 bytes.push_back(static_cast<std::uint8_t>(v.get<int>()));
-            if (auto parsed = trade::price_row::from_bytes(bytes))
+            if (auto parsed = trade::price_row::from_bytes(bytes, *data().items))
                 trading().prices()[row] = *parsed;
         }
     for (auto [entity, held] : world_.view<variables>().each())

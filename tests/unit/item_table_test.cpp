@@ -7,11 +7,13 @@
 #include "games/common/trade/item_table.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
+#include "save/save.h"
 #include "temp_root.h"
 #include "vfs/vfs.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <entt/entt.hpp>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -385,4 +387,31 @@ TEST(item_trade, a_pack_with_its_own_rules_must_give_its_list_of_items) {
     const auto [wrong, unread] = read(true);
     ASSERT_FALSE(wrong);
     EXPECT_NE(wrong.error().message.find("rules/items.json"), std::string::npos);
+}
+
+TEST(item_trade, the_ships_cargo_is_saved_and_loaded_by_the_games_list_and_refused_by_another) {
+    const auto items = nine_shared();
+    save::component_serializers serializers;
+    trade::add_cargo_serializer(serializers, [items] { return items; });
+    entt::registry world;
+    const auto ship = world.create();
+    trade::ship_cargo cargo{trade::holdings(items), 77, 3};
+    cargo.goods.components = {4, 5, 6, 7};
+    cargo.goods.resources = {8, 9, 10, 11};
+    world.emplace<trade::ship_cargo>(ship, cargo);
+    const auto doc = save::write_save(world, serializers, {});
+
+    entt::registry again;
+    ASSERT_TRUE(save::read_save(doc, serializers, again));
+    const auto& back = again.get<trade::ship_cargo>(again.view<trade::ship_cargo>().front());
+    EXPECT_EQ(back.goods.components, cargo.goods.components);
+    EXPECT_EQ(back.goods.resources, cargo.goods.resources);
+    EXPECT_EQ(back.goods.items(), *items);
+    EXPECT_EQ(back.fuel, 77);
+
+    // The originals' list does not fit this save: it is refused, not tied to the wrong list.
+    save::component_serializers originals;
+    trade::add_cargo_serializer(originals);
+    entt::registry refused;
+    EXPECT_FALSE(save::read_save(doc, originals, refused));
 }

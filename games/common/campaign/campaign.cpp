@@ -154,7 +154,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->load_engine_room();
     g->load_talk_tables();
     g->serializers_ = world_serializers();
-    trade::add_cargo_serializer(g->serializers_);
+    trade::add_cargo_serializer(g->serializers_, [game = g.get()] { return game->data().items; });
     survey::add_mining_serializer(g->serializers_);
     return g;
 }
