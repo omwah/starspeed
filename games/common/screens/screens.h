@@ -131,8 +131,6 @@ public:
     core::layout_space layout() const override { return layout_.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
-    /// The page as it was drawn before it had a layout record (kept to compare the two).
-    void old_draw(screen_context& ctx);
 
 private:
     system_view_layout layout_ = original_system_view_layout();

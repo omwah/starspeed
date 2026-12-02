@@ -10,8 +10,6 @@ target_include_directories(starspeed_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_D
 target_compile_definitions(starspeed_unit_tests PRIVATE STARSPEED_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_link_libraries(starspeed_unit_tests PRIVATE starspeed::core starspeed::ext starspeed::vfs starspeed::content starspeed::sim starspeed::input starspeed::settings starspeed::formats starspeed::lodepng starspeed::import starspeed::port_files starspeed::render starspeed::game_animation starspeed::audio starspeed::game_world starspeed::game_ui starspeed::game_dialog starspeed::game_screens starspeed::game_session starspeed::game_trade starspeed::game_survey starspeed::game_space3d starspeed::game_flight starspeed::game_present starspeed::game_controls starspeed::game_combat starspeed::game_opening starspeed::game_hooks starspeed::game_campaign starspeed::game_hyperspeed starspeed::game_sequence starspeed::game_modules starspeed::game_host starspeed_platform_codes tomlplusplus::tomlplusplus GTest::gtest_main)
 starspeed_copy_runtime_dlls(starspeed_unit_tests)
-# The system view's layout record.
-target_sources(starspeed_unit_tests PRIVATE unit/system_view_compare_test.cpp)
 gtest_discover_tests(starspeed_unit_tests)
 if(TARGET starspeed::lua)
   target_sources(starspeed_unit_tests PRIVATE unit/lua_vm_test.cpp unit/lua_runtime_test.cpp)
