@@ -126,65 +126,47 @@ class pack_content final : public supply::content_source {
 public:
     explicit pack_content(const vfs::vfs& files) : files_(files) {}
 
+    /// Reads the words of the game the pack changes.
     core::result<void> read_words() {
-        // The trading page, when the pack lays it out.
-        if (files_.exists(screens::trade_page_record_file)) {
-            const auto file = files_.read(screens::trade_page_record_file);
-            if (!file)
-                return std::unexpected(file.error());
-            auto page =
-                screens::read_trade_page_record(text_of(*file), screens::trade_page_record_file);
-            if (!page)
-                return std::unexpected(page.error());
-            trade_.page = supply::trade_page_content{std::move(*page)};
-        }
         if (auto ok = supply::apply_word_changes(files_, fight_); !ok)
             return ok;
         if (auto ok = supply::apply_word_changes(files_, names_); !ok)
             return ok;
         return supply::apply_word_changes(files_, screens_);
     }
-    /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
-    core::result<void> read_talk_layout() {
-        auto talk = supply::read_talk_layout(files_);
-        if (!talk)
-            return std::unexpected(talk.error());
-        translator_.layout = std::move(*talk);
+    /// Reads the star chart's layout record, `layouts/chart.json`, if the pack gives one (the
+    /// original's otherwise).
+    core::result<void> read_chart_layout() {
+        const std::string path = "layouts/chart.json";
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto layout = supply::read_chart_layout(**text, path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        chart_layout_ = std::move(*layout);
         return {};
     }
-
-    /// Reads the system view's layout record, if the pack gives one.
-    core::result<void> read_system_view() {
-        const std::string path(supply::system_view_layout_path);
-        if (!files_.exists(path))
-            return {};
-        const auto file = files_.read(path);
-        if (!file)
-            return std::unexpected(file.error());
-        auto read = supply::read_system_view_layout(text_of(*file), path);
+    /// Reads the cockpit's layout record, `layouts/cockpit.json`, if the pack gives one.
+    core::result<void> read_cockpit_layout() {
+        const std::string path = "layouts/cockpit.json";
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = screens::read_cockpit_layout(**text, path);
         if (!read)
             return std::unexpected(read.error());
-        system_view_ = std::move(*read);
+        cockpit_layout_ = *read;
         return {};
     }
-    const screens::system_view_layout& system_view() const override {
-        return system_view_ ? *system_view_ : content_source::system_view();
-    }
-
-private:
-    std::optional<screens::system_view_layout> system_view_;
-
-public:
     /// The engine room's layout record, `layouts/engine_room.json`, when the pack has one: the
     /// pictures and the font it names must be the pack's.
-    core::result<void> read_engine_room() {
+    core::result<void> read_engine_room_layout() {
         const std::string path = "layouts/engine_room.json";
-        if (!files_.exists(path))
-            return {};
-        const auto file = files_.read(path);
-        if (!file)
-            return std::unexpected(file.error());
-        auto layout = screens::read_engine_room_layout(text_of(*file), path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto layout = screens::read_engine_room_layout(**text, path);
         if (!layout)
             return std::unexpected(layout.error());
         const auto& names = layout->pictures;
@@ -204,33 +186,61 @@ public:
         }
         return {};
     }
-    /// Reads the layout of the window pages, if the pack gives one.
-    core::result<void> read_window_pages() {
-        const std::string path(window_pages_file);
-        if (!files_.exists(path))
-            return {};
-        const auto text = files_.read(path);
-        if (!text)
-            return core::fail(text.error().code, path + ": " + text.error().message);
-        auto layout = read_window_pages_layout(std::string(text->begin(), text->end()), path);
-        if (!layout)
-            return std::unexpected(layout.error());
-        window_pages_ = std::move(*layout);
-        return {};
-    }
-    screens::window_pages_layout window_pages() const override { return window_pages_; }
-    /// The ending's layout record, `layouts/ending.json`, if the pack has one.
+    /// Reads the ending's layout record, `layouts/ending.json`, if the pack has one.
     core::result<void> read_ending_layout() {
         const std::string path = "layouts/ending.json";
-        if (!files_.exists(path))
-            return {};
-        const auto file = files_.read(path);
-        if (!file)
-            return std::unexpected(file.error());
-        auto layout = common::read_ending_layout(text_of(*file), path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto layout = common::read_ending_layout(**text, path);
         if (!layout)
             return std::unexpected(layout.error());
         ending_.layout = std::move(*layout);
+        return {};
+    }
+    /// Reads the system view's layout record, `layouts/system_view.json`, if the pack gives one.
+    core::result<void> read_system_view_layout() {
+        const std::string path(supply::system_view_layout_path);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto read = supply::read_system_view_layout(**text, path);
+        if (!read)
+            return std::unexpected(read.error());
+        system_view_ = std::move(*read);
+        return {};
+    }
+    /// Reads the translator's layout record, `layouts/talk.json`, if the pack gives one.
+    core::result<void> read_talk_layout() {
+        auto talk = supply::read_talk_layout(files_);
+        if (!talk)
+            return std::unexpected(talk.error());
+        translator_.layout = std::move(*talk);
+        return {};
+    }
+    /// Reads the trading page's record, `layouts/trade.json` (its layout and its words), if the
+    /// pack lays the page out.
+    core::result<void> read_trade_layout() {
+        const std::string path = screens::trade_page_record_file;
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto page = screens::read_trade_page_record(**text, path);
+        if (!page)
+            return std::unexpected(page.error());
+        trade_.page = supply::trade_page_content{std::move(*page)};
+        return {};
+    }
+    /// Reads the layout of the window pages, `layouts/window_pages.json`, if the pack gives one.
+    core::result<void> read_window_pages_layout() {
+        const std::string path(window_pages_file);
+        auto text = text_at(path);
+        if (!text || !*text)
+            return text ? core::result<void>{} : std::unexpected(text.error());
+        auto layout = pack::read_window_pages_layout(**text, path);
+        if (!layout)
+            return std::unexpected(layout.error());
+        window_pages_ = std::move(*layout);
         return {};
     }
 
@@ -245,42 +255,17 @@ public:
     const supply::trade_content& trading() const override { return trade_; }
     const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
     const supply::translator_content& translator() const override { return translator_; }
-
-    // The screens' layouts the pack gives in `layouts/<screen>.json` (the original's otherwise).
-    core::result<void> read_layouts() {
-        if (files_.exists("layouts/chart.json")) {
-            const auto file = files_.read("layouts/chart.json");
-            if (!file)
-                return std::unexpected(file.error());
-            auto layout = supply::read_chart_layout(text_of(*file), "layouts/chart.json");
-            if (!layout)
-                return std::unexpected(layout.error());
-            chart_layout_ = std::move(*layout);
-        }
-        return {};
-    }
     const screens::chart_layout& chart_layout() const override {
         return chart_layout_ ? *chart_layout_ : screens::original_chart_layout();
     }
-    // The cockpit's layout record, `layouts/cockpit.json` (none: the pack has no cockpit of its
-    // own).
+    /// The cockpit's layout record (none: the pack has no cockpit of its own).
     std::optional<screens::cockpit_layout> cockpit_layout() const override {
         return cockpit_layout_;
     }
-    core::result<void> read_cockpit_layout() {
-        const std::string path = "layouts/cockpit.json";
-        if (!files_.exists(path))
-            return {};
-        const auto file = files_.read(path);
-        if (!file)
-            return core::fail(file.error().code, path + ": " + file.error().message);
-        auto read = screens::read_cockpit_layout(text_of(*file), path);
-        if (!read)
-            return std::unexpected(read.error());
-        cockpit_layout_ = *read;
-        return {};
+    const screens::system_view_layout& system_view() const override {
+        return system_view_ ? *system_view_ : content_source::system_view();
     }
-    std::optional<screens::cockpit_layout> cockpit_layout_;
+    screens::window_pages_layout window_pages() const override { return window_pages_; }
 
     std::shared_ptr<const content::image> picture(std::string_view name) const override {
         if (!safe(name))
@@ -381,6 +366,16 @@ public:
     std::optional<std::vector<std::string>> ending_words() const override { return std::nullopt; }
 
 private:
+    /// The text of the file at `path`: none if the pack has no such file, a failure naming it if
+    /// it is there but cannot be read.
+    core::result<std::optional<std::string>> text_at(const std::string& path) const {
+        if (!files_.exists(path))
+            return std::optional<std::string>{};
+        const auto file = files_.read(path);
+        if (!file)
+            return core::fail(file.error().code, path + ": " + file.error().message);
+        return std::optional<std::string>(text_of(*file));
+    }
     /// A name that is one plain path part: letters, digits, '.', '-' and '_'.
     static bool safe(std::string_view name) {
         return !name.empty() && name.size() <= 64 && name.front() != '.' &&
@@ -403,6 +398,8 @@ private:
     std::optional<supply::engine_room_content> room_;
     supply::translator_content translator_;
     std::optional<screens::chart_layout> chart_layout_;
+    std::optional<screens::cockpit_layout> cockpit_layout_;
+    std::optional<screens::system_view_layout> system_view_;
     screens::window_pages_layout window_pages_;
 };
 
@@ -410,22 +407,15 @@ private:
 
 core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files) {
     auto content = std::make_unique<pack_content>(files);
-    if (auto ok = content->read_words(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_system_view(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_engine_room(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_layouts(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_cockpit_layout(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_window_pages(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_ending_layout(); !ok)
-        return std::unexpected(ok.error());
-    if (auto ok = content->read_talk_layout(); !ok)
-        return std::unexpected(ok.error());
+    // (The words, then each screen's layout record by its file's name.)
+    for (const auto read :
+         {&pack_content::read_words, &pack_content::read_chart_layout,
+          &pack_content::read_cockpit_layout, &pack_content::read_engine_room_layout,
+          &pack_content::read_ending_layout, &pack_content::read_system_view_layout,
+          &pack_content::read_talk_layout, &pack_content::read_trade_layout,
+          &pack_content::read_window_pages_layout})
+        if (auto ok = ((*content).*read)(); !ok)
+            return std::unexpected(ok.error());
     return content;
 }
 
