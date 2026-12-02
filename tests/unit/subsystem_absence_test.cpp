@@ -346,10 +346,12 @@ TEST(subsystem_absence, a_game_without_trade_has_no_starting_goods_though_its_fi
                        {"id": "fuel", "family": "parts", "kind": "tank"},
                        {"id": "ice", "family": "goods", "kind": "carried"}]})"},
         {"content/starting_goods.json", R"({"ice": 3})"}};
-    shape_game with("starspeed_absence_goods_with", manifest_with({"chart", "trade", "talks"}), files);
+    shape_game with("starspeed_absence_goods_with", manifest_with({"chart", "trade", "talks"}),
+                    files);
     ASSERT_NE(with.game(), nullptr) << with.loaded.error().message;
-    EXPECT_GT(carried(with.game()->subsystems().get<games::common::trade_subsystem>().starting_goods()),
-              0);
+    EXPECT_GT(
+        carried(with.game()->subsystems().get<games::common::trade_subsystem>().starting_goods()),
+        0);
     shape_game without("starspeed_absence_goods_without", manifest_with({"chart", "talks"}), files);
     ASSERT_NE(without.game(), nullptr) << without.loaded.error().message;
     auto& trade = without.game()->subsystems().get<games::common::trade_subsystem>();

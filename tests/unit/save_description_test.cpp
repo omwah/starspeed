@@ -191,8 +191,9 @@ TEST(save_description, a_count_or_a_price_of_an_item_the_game_has_not_is_refused
     // (A count is a whole number from 0 up: it is not cut to fit.)
     EXPECT_NE(refused([&](json& d) { cargo(d)["resources"]["ice"] = -1; }).find("ice"),
               std::string::npos);
-    EXPECT_NE(refused([&](json& d) { cargo(d)["components"]["coil"] = 4294967296ull; }).find("coil"),
-              std::string::npos);
+    EXPECT_NE(
+        refused([&](json& d) { cargo(d)["components"]["coil"] = 4294967296ull; }).find("coil"),
+        std::string::npos);
     EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["sells"]["gem"] = 1; }).find("gem"),
               std::string::npos);
     EXPECT_NE(refused([&](json& d) { d["prices"]["0"]["buys"]["coil"] = 256; }).find("coil"),

@@ -270,7 +270,8 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     };
     a.no_save_in_battle = dialog_words_.size() > 3 ? dialog_words_[3] : std::string();
     if (!may_save_on("cockpit"))
-        a.not_saved_here = !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
+        a.not_saved_here =
+            !data().saving.refusal.empty() ? data().saving.refusal : a.no_save_in_battle;
     a.probe_launched = probe_launched_text_;
     // The probe's answer: a ship in a fight (or adrift) has no system in reach to read.
     a.probe_reply = [this] { return probe_no_reply_text_; };

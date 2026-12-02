@@ -1,7 +1,7 @@
 #pragma once
 // A part of the saved game that a module keeps. A C++ module registers a named section with the
-// `save_sections` service; the campaign writes each section under its name in the saved game (with the
-// section's version) and gives it back what it wrote when the game is loaded. Not settled yet.
+// `save_sections` service; the campaign writes each section under its name in the saved game (with
+// the section's version) and gives it back what it wrote when the game is loaded. Not settled yet.
 #include <algorithm>
 #include <cstddef>
 #include <memory>
@@ -37,8 +37,8 @@ public:
     virtual section_missing when_missing() const { return section_missing::defaults; }
     /// What the section keeps now, as JSON.
     virtual nlohmann::json write() const = 0;
-    /// Takes what a saved game of `version` held. Returns nothing if it was read; otherwise why not,
-    /// and the load is refused naming the section and the words.
+    /// Takes what a saved game of `version` held. Returns nothing if it was read; otherwise why
+    /// not, and the load is refused naming the section and the words.
     virtual std::string read(const nlohmann::json& data, int version) = 0;
     /// Puts the section as it is in a new game (also used for a missing section that defaults).
     virtual void reset() = 0;

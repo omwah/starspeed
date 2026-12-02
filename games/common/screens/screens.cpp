@@ -847,7 +847,8 @@ screen_action conversation_screen::update(screen_context& ctx) {
         picked_ = -1;
     }
     // (A line whose conditions have stopped holding is not taken, and is not heard being taken.)
-    if (chosen >= 0 && !runner_.still_holds(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen))) {
+    if (chosen >= 0 &&
+        !runner_.still_holds(option_count_ == 0 ? 0 : static_cast<std::size_t>(chosen))) {
         rebuild_menu();
         tell_words();
         chosen = -1;

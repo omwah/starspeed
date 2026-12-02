@@ -39,9 +39,9 @@ struct save_points {
 };
 
 /// Sets `out` from the object of a `rules/saving.json`: `checkpoints` (1 to 32 plain names, no name
-/// twice), and optionally `inside` (an object from a page's name to a checkpoint) and `refusal` (the
-/// words the pause menu gives where the game may not be saved). Throws `std::runtime_error` naming the place if it is not one; `out` is then as it
-/// was.
+/// twice), and optionally `inside` (an object from a page's name to a checkpoint) and `refusal`
+/// (the words the pause menu gives where the game may not be saved). Throws `std::runtime_error`
+/// naming the place if it is not one; `out` is then as it was.
 void read_save_points(const nlohmann::json& file, save_points& out);
 
 } // namespace starspeed::games::hooks
