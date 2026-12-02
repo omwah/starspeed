@@ -1,0 +1,478 @@
+// The system view laid out by its layout record: the record's reader, a pack's record reaching the
+// page, every element moved, and the page in a space of 1280 by 720.
+#include "games/common/campaign/campaign.h"
+#include "games/common/pack/pack_content.h"
+#include "games/common/pack/pack_game.h"
+#include "games/common/present/mesh_painter.h"
+#include "games/common/present/presentation.h"
+#include "games/common/screens/screens.h"
+#include "games/common/screens/system_view_layout.h"
+#include "games/common/session.h"
+#include "games/common/supply/system_view_layout_json.h"
+#include "games/common/ui/ui.h"
+#include "games/common/world/components.h"
+#include "render/indexed_renderer.h"
+#include "vfs/vfs.h"
+
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace starspeed;
+using namespace starspeed::games;
+using layout = screens::system_view_layout;
+
+namespace {
+
+/// A font whose every glyph has ink in its top-left pixel.
+content::font test_font() {
+    content::font f;
+    f.first_char = 32;
+    f.glyph_count = 95;
+    f.height = 5;
+    f.descender = 1;
+    f.spacing = 1;
+    f.fixed_width = 4;
+    f.row_bytes = 1;
+    for (int c = 0; c < 95; ++c)
+        f.glyphs.push_back(std::vector<std::uint8_t>(6, 0xF0));
+    return f;
+}
+
+/// What a drawing call was asked for.
+struct call {
+    enum class what { clear, line, rect, text } kind;
+    int x = 0, y = 0, x1 = 0, y1 = 0;
+    render::color_index colour = 0;
+    std::string text;
+};
+
+/// A renderer that notes the calls it is asked for, and draws them on an indexed renderer.
+class recording_renderer final : public render::renderer {
+public:
+    std::vector<call> calls;
+
+    void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
+    render::page_id create_page() override { return below_.create_page(); }
+    void destroy_page(render::page_id page) override { below_.destroy_page(page); }
+    void clear(render::page_id page, render::color_index color) override {
+        calls.push_back({call::what::clear, 0, 0, 0, 0, color, {}});
+        below_.clear(page, color);
+    }
+    void show(render::page_id page) override { below_.show(page); }
+    void swap_with_screen(render::page_id page) override { below_.swap_with_screen(page); }
+    void set_palette(int first, std::span<const content::rgb> colors) override {
+        below_.set_palette(first, colors);
+    }
+    const content::palette& palette() const override { return below_.palette(); }
+    render::color_index get_pixel(render::page_id page, int x, int y) const override {
+        return below_.get_pixel(page, x, y);
+    }
+    void plot(const render::view& v, const render::pen& p, int x, int y) override {
+        below_.plot(v, p, x, y);
+    }
+    void line(const render::view& v, const render::pen& p, int x0, int y0, int x1,
+              int y1) override {
+        calls.push_back({call::what::line, x0, y0, x1, y1, p.color, {}});
+        below_.line(v, p, x0, y0, x1, y1);
+    }
+    void fill_spans(const render::view& v, render::color_index color, int y0, int y1,
+                    std::span<const std::uint16_t> left,
+                    std::span<const std::uint16_t> right) override {
+        below_.fill_spans(v, color, y0, y1, left, right);
+    }
+    void fill_rect(const render::view& v, const render::pen& p, const render::rect& r) override {
+        calls.push_back({call::what::rect, r.x, r.y, r.w, r.h, p.color, {}});
+        below_.fill_rect(v, p, r);
+    }
+    void replace_color(const render::view& v, const render::rect& r, render::color_index from,
+                       render::color_index to) override {
+        below_.replace_color(v, r, from, to);
+    }
+    void copy_rect(const render::view& src, int sx, int sy, int w, int h, const render::view& dst,
+                   int dx, int dy) override {
+        below_.copy_rect(src, sx, sy, w, h, dst, dx, dy);
+    }
+    std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
+                                            const content::image& sprite) override {
+        return below_.draw_sprite(v, x, y, sprite);
+    }
+    std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
+                                                   int h, const content::image& sprite) override {
+        return below_.draw_sprite_scaled(v, x, y, w, h, sprite);
+    }
+    int draw_text(const render::view& v, const content::font& font, render::text_style& style,
+                  int x, int y, std::string_view text, unsigned clipping) override {
+        calls.push_back({call::what::text, x, y, 0, 0, style.fg, std::string(text)});
+        return below_.draw_text(v, font, style, x, y, text, clipping);
+    }
+    int text_width(const content::font& font, std::string_view text) const override {
+        return below_.text_width(font, text);
+    }
+    const content::image& screen_image() override { return below_.screen_image(); }
+    content::image snapshot() override { return below_.snapshot(); }
+
+    /// The text call whose words start with `start` (the `nth` such).
+    const call* text(std::string_view start, int nth = 0) const {
+        for (const auto& c : calls)
+            if (c.kind == call::what::text && c.text.starts_with(start) && nth-- == 0)
+                return &c;
+        return nullptr;
+    }
+
+private:
+    render::indexed_renderer below_;
+};
+
+/// A cluster of one system with deposits in `slots`, and another, with the ship at the first.
+struct world_of_one {
+    entt::registry world;
+    content::string_table strings;
+    std::vector<entt::entity> systems;
+    explicit world_of_one(std::vector<std::pair<int, int>> slots) {
+        strings.set("species.name.3", "FEL");
+        content::cluster cl;
+        content::star_system s;
+        s.name = "HERE";
+        s.x = 1, s.y = 2, s.z = 3;
+        s.species = 5;
+        s.trailer = {0, 0, 0, 0, 0, 2};
+        s.deposits.fill(0xFF);
+        for (const auto& [slot, byte] : slots)
+            s.deposits[static_cast<std::size_t>(slot)] = static_cast<std::uint8_t>(byte);
+        content::star_system t = s;
+        t.name = "THERE";
+        cl.systems = {s, t};
+        systems = spawn_cluster(world, cl);
+        ensure_player(world, systems[0]);
+    }
+    std::unique_ptr<screens::system_screen> page() {
+        const auto none = []() -> std::unique_ptr<ui::screen> { return nullptr; };
+        return std::make_unique<screens::system_screen>(
+            screens::environment{world, strings}, systems[0],
+            [](int) -> std::unique_ptr<ui::screen> { return nullptr; }, nullptr, none, none);
+    }
+};
+
+/// Every element of the original's record moved, each by an offset of its own.
+layout moved_layout() {
+    layout l = screens::original_system_view_layout();
+    l.title = {13, 250, 19};
+    l.frame = {17, 31, 283, 107};
+    l.owner = {23, 33};
+    l.status = {31, 42};
+    l.position = {25, 61};
+    l.deposits_heading = {37, 71};
+    l.deposits = {{41, 83}, 3, 97, 11};
+    l.nothing = {29, 91};
+    l.message = {43, 139};
+    l.menu = {{53, 157}, 131, 13};
+    l.colours = {3, 4, 5, 6, 7, 8};
+    return l;
+}
+
+/// Checks a text call is at (x, y) in `colour`.
+void expect_text(const recording_renderer& r, std::string_view start, int x, int y,
+                 render::color_index colour, int nth = 0) {
+    const auto* c = r.text(start, nth);
+    ASSERT_NE(c, nullptr) << start;
+    EXPECT_EQ(c->x, x) << start;
+    EXPECT_EQ(c->y, y) << start;
+    EXPECT_EQ(c->colour, colour) << start;
+}
+
+/// Whether the frame `f` was drawn, its four sides, in `colour`.
+bool frame_drawn(const recording_renderer& r, const render::rect& f, render::color_index colour) {
+    const int right = f.x + f.w - 1, bottom = f.y + f.h - 1;
+    const std::vector<std::array<int, 4>> sides{{f.x, f.y, right, f.y},
+                                                {f.x, bottom, right, bottom},
+                                                {f.x, f.y, f.x, bottom},
+                                                {right, f.y, right, bottom}};
+    return std::ranges::all_of(sides, [&](const std::array<int, 4>& s) {
+        return std::ranges::any_of(r.calls, [&](const call& c) {
+            return c.kind == call::what::line && c.x == s[0] && c.y == s[1] && c.x1 == s[2] &&
+                   c.y1 == s[3] && c.colour == colour;
+        });
+    });
+}
+
+core::result<layout> read(std::string_view text) {
+    return supply::read_system_view_layout(text, "layouts/system_view.json");
+}
+
+} // namespace
+
+TEST(system_view_layout, reads_every_field_and_keeps_the_originals_for_the_rest) {
+    const auto empty = read("{}");
+    ASSERT_TRUE(empty) << empty.error().message;
+    EXPECT_EQ(empty->frame, screens::original_system_view_layout().frame);
+    EXPECT_EQ(empty->menu, screens::original_system_view_layout().menu);
+    EXPECT_EQ(empty->space, core::layout_space{});
+
+    const auto full = read(R"({"space": [1280, 720], "shape": "square",
+        "title": {"x": 13, "width": 250, "y": 19},
+        "frame": {"x": 17, "y": 31, "width": 283, "height": 107},
+        "owner": {"x": 23, "y": 33}, "status": {"x": 31, "y": 42}, "position": {"x": 25, "y": 61},
+        "deposits_heading": {"x": 37, "y": 71},
+        "deposits": {"x": 41, "y": 83, "columns": 3, "across": 97, "down": 11},
+        "nothing": {"x": 29, "y": 91}, "message": {"x": 43, "y": 139},
+        "menu": {"x": 53, "y": 157, "width": 131, "step": 13},
+        "colours": {"background": 3, "text": 4, "dim": 5, "highlight": 6, "highlight_text": 7,
+                    "frame": 8}})");
+    ASSERT_TRUE(full) << full.error().message;
+    auto want = moved_layout();
+    want.space = {1280, 720, core::layout_space::pixel_shape::square};
+    EXPECT_EQ(full->space, want.space);
+    EXPECT_EQ(full->title, want.title);
+    EXPECT_EQ(full->frame, want.frame);
+    EXPECT_EQ(full->owner, want.owner);
+    EXPECT_EQ(full->status, want.status);
+    EXPECT_EQ(full->position, want.position);
+    EXPECT_EQ(full->deposits_heading, want.deposits_heading);
+    EXPECT_EQ(full->deposits, want.deposits);
+    EXPECT_EQ(full->nothing, want.nothing);
+    EXPECT_EQ(full->message, want.message);
+    EXPECT_EQ(full->menu, want.menu);
+    EXPECT_EQ(full->colours, want.colours);
+}
+
+TEST(system_view_layout, refuses_what_it_does_not_know_naming_the_file_and_the_place) {
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {"[]", "must be an object"},
+        {"not json", "is not JSON"},
+        {R"({"where": 1})", "there is nothing called 'where'"},
+        {R"({"owner": {"x": 1, "z": 2}})", "'owner': there is nothing called 'z'"},
+        {R"({"owner": {"x": "1"}})", "'owner': 'x' must be a whole number"},
+        {R"({"owner": {"x": -1}})", "'owner': 'x' must be a whole number from 0"},
+        {R"({"owner": {"x": 320}})", "'owner': lies outside the space (320 by 200)"},
+        {R"({"menu": {"y": 4097}})", "'menu': 'y' must be a whole number from 0 to 4096"},
+        {R"({"menu": {"x": 250}})", "'menu': goes beyond the space"},
+        {R"({"frame": {"width": 0}})", "'frame': 'width' must be a whole number from 1"},
+        {R"({"frame": {"x": 30}})", "'frame': goes beyond the space"},
+        {R"({"title": {"x": 1}})", "'title': goes beyond the space"},
+        {R"({"deposits": {"columns": 0}})",
+         "'deposits': 'columns' must be a whole number from 1 to 11"},
+        {R"({"deposits": {"across": 400}})", "'deposits': goes beyond the space"},
+        {R"({"colours": {"text": 256}})", "'colours': 'text' must be a whole number from 0 to 255"},
+        {R"({"colours": {"ink": 2}})", "'colours': there is nothing called 'ink'"},
+        {R"({"space": [8, 8]})", "'space' must be two whole numbers from 16 to 4096"},
+        {R"({"space": [100, 100]})", "'title': goes beyond the space (100 by 100)"},
+        {R"({"shape": "round"})", "'shape' must be"},
+    };
+    for (const auto& [text, said] : cases) {
+        const auto r = read(text);
+        ASSERT_FALSE(r) << text;
+        EXPECT_NE(r.error().message.find("layouts/system_view.json"), std::string::npos)
+            << r.error().message;
+        EXPECT_NE(r.error().message.find(said), std::string::npos)
+            << text << " said: " << r.error().message;
+    }
+}
+
+TEST(system_view_layout, draws_every_element_where_a_moved_record_puts_it) {
+    for (const bool with_deposits : {true, false}) {
+        world_of_one w(
+            with_deposits
+                ? std::vector<std::pair<int, int>>{{0, 1}, {2, 0x12}, {3, 3}, {5, 4}, {9, 0}}
+                : std::vector<std::pair<int, int>>{});
+        session s{test_font(), ui::default_bindings()};
+        const auto l = moved_layout();
+        auto made = w.page();
+        made->set_layout(l);
+        auto* page = made.get();
+        s.screens().push(std::move(made));
+        if (with_deposits)
+            s.tap("key:return"); // (the cursor starts on MINE: a deposit is mined, and said)
+        recording_renderer r;
+        input::bindings b = ui::default_bindings();
+        input::input_state in(b);
+        ui::theme theme;
+        const auto font = test_font();
+        ui::screen_context ctx{r, in, font, theme, 9};
+        page->draw(ctx);
+
+        ASSERT_FALSE(r.calls.empty());
+        EXPECT_EQ(r.calls.front().kind, call::what::clear);
+        EXPECT_EQ(r.calls.front().colour, 3);
+        const int name_w = r.text_width(font, "HERE");
+        expect_text(r, "HERE", 13 + (250 - name_w) / 2, 19, 6);
+        EXPECT_TRUE(frame_drawn(r, l.frame, 8));
+        expect_text(r, "OWNER: ", 23, 33, 4);
+        expect_text(r, "STATUS: ", 31, 42, 4);
+        expect_text(r, "POSITION: ", 25, 61, 5);
+        expect_text(r, "DEPOSITS:", 37, 71, 4);
+        if (with_deposits) {
+            for (int k = 0; k < 5; ++k)
+                expect_text(r, "TYPE ", 41 + (k % 3) * 97, 83 + (k / 3) * 11, 4, k);
+            EXPECT_EQ(r.text("NOTHING"), nullptr);
+            expect_text(r, "MINED TYPE 1", 43, 139, 6);
+        } else {
+            expect_text(r, "NOTHING", 29, 91, 5);
+            EXPECT_EQ(r.text("MINED"), nullptr);
+        }
+        // The menu: its lines `step` apart, the chosen one (MINE) on the bar, those not open dim.
+        const std::vector<std::string> lines{"TALK TO ", "TRADE WITH ", "MINE A DEPOSIT",
+                                             "FLY",      "VIEW SHIP",   "LEAVE"};
+        for (int i = 0; i < 6; ++i)
+            expect_text(r, lines[static_cast<std::size_t>(i)], 53, 157 + 13 * i,
+                        i == 2  ? 7
+                        : i < 2 ? 5
+                                : 4,
+                        0);
+        EXPECT_TRUE(std::ranges::any_of(r.calls, [](const call& c) {
+            return c.kind == call::what::rect && c.x == 51 && c.y == 157 + 26 - 1 && c.x1 == 131 &&
+                   c.y1 == 13 && c.colour == 6;
+        })) << "the menu's bar";
+        // In the frame too: the owner's first letter, the frame's corner and the menu's bar.
+        EXPECT_EQ(r.get_pixel(0, 23, 33), 4);
+        EXPECT_EQ(r.get_pixel(0, 17, 31), 8);
+        EXPECT_EQ(r.get_pixel(0, 51, 182), 6);
+        // The keys work as before: down to the last line, and Return leaves.
+        for (int i = 0; i < 3; ++i)
+            s.tap("key:down");
+        s.tap("key:return");
+        EXPECT_TRUE(s.screens().empty());
+    }
+}
+
+namespace {
+
+/// The original's layout, each place and size four times larger, in a 1280 by 720 space.
+layout wide_layout() {
+    layout l;
+    l.space = {1280, 720, core::layout_space::pixel_shape::square};
+    l.title = {0, 1280, 32};
+    l.frame = {48, 80, 1184, 480};
+    l.owner = {80, 112};
+    l.status = {80, 152};
+    l.position = {80, 192};
+    l.deposits_heading = {80, 248};
+    l.deposits = {{104, 288}, 2, 560, 36};
+    l.nothing = {104, 288};
+    l.message = {80, 528};
+    l.menu = {{1000, 600}, 200, 18};
+    return l;
+}
+
+} // namespace
+
+TEST(system_view_layout, lays_out_a_page_of_1280_by_720_on_either_renderer) {
+    for (const int per_unit : {1, 2}) {
+        auto drawing = per_unit == 1 ? present::make_original_presentation()
+                                     : present::make_truecolour_presentation(2, {}, nullptr);
+        world_of_one w({{4, 2}});
+        session s{test_font(), ui::default_bindings(), {}, drawing.get()};
+        auto made = w.page();
+        made->set_layout(wide_layout());
+        s.screens().push(std::move(made));
+        EXPECT_EQ(s.screens().layout().width, 1280);
+        s.tap("key:return"); // (mines the deposit)
+        const auto& shown = s.draw();
+        EXPECT_EQ(shown.width, 1280 * per_unit);
+        EXPECT_EQ(shown.height, 720 * per_unit);
+        const ui::theme t;
+        auto& r = s.renderer();
+        EXPECT_EQ(r.get_pixel(0, 48, 80), t.frame);
+        EXPECT_EQ(r.get_pixel(0, 1231, 559), t.frame);
+        EXPECT_EQ(r.get_pixel(0, 80, 112), t.text);       // (the owner)
+        EXPECT_EQ(r.get_pixel(0, 104, 288), t.text);      // (the deposit)
+        EXPECT_EQ(r.get_pixel(0, 80, 528), t.highlight);  // (what mining said)
+        EXPECT_EQ(r.get_pixel(0, 998, 635), t.highlight); // (the bar on MINE, the third line)
+        EXPECT_EQ(r.get_pixel(0, 1000, 636), t.highlight_text);
+        EXPECT_EQ(r.get_pixel(0, 1000, 690), t.text); // (LEAVE)
+        // The keys move through the menu and leave as at 320 by 200.
+        for (int i = 0; i < 3; ++i)
+            s.tap("key:down");
+        s.tap("key:return");
+        EXPECT_TRUE(s.screens().empty()) << per_unit;
+    }
+}
+
+TEST(system_view_layout, a_packs_record_reaches_the_page_and_a_bad_one_stops_the_game) {
+    const auto saves = std::filesystem::temp_directory_path() / "starspeed_system_view_test";
+    std::filesystem::remove_all(saves);
+    for (const bool good : {true, false}) {
+        vfs::vfs files;
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        ASSERT_TRUE(source);
+        files.mount("pack", std::move(*source));
+        auto more = std::make_unique<vfs::memory_source>();
+        more->add("layouts/system_view.json",
+                  good
+                      ? std::string_view(R"({"space": [1280, 720], "menu": {"x": 1000, "y": 600}})")
+                      : std::string_view(R"({"menu": {"x": 1000}})"));
+        files.mount("mod:layout", std::move(more));
+        auto loaded = pack::load_pack(files, saves);
+        if (!good) {
+            ASSERT_FALSE(loaded);
+            EXPECT_NE(loaded.error().message.find("layouts/system_view.json: 'menu'"),
+                      std::string::npos)
+                << loaded.error().message;
+            continue;
+        }
+        ASSERT_TRUE(loaded) << loaded.error().message;
+        auto& game = *loaded->campaign;
+        EXPECT_EQ(game.content_of_game().system_view().menu.at.x, 1000);
+        ASSERT_TRUE(game.begin_new_game(1));
+        const auto page = game.make_page_here();
+        auto* view = dynamic_cast<screens::system_screen*>(page.get());
+        ASSERT_NE(view, nullptr);
+        EXPECT_EQ(view->layout().width, 1280);
+        EXPECT_EQ(view->layout_record().menu.at, (layout::place{1000, 600}));
+        EXPECT_EQ(view->layout_record().frame, screens::original_system_view_layout().frame);
+    }
+    // A pack without the file has the original's.
+    vfs::vfs plain;
+    auto source =
+        vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+    ASSERT_TRUE(source);
+    plain.mount("pack", std::move(*source));
+    const auto content = pack::read_pack_content(plain);
+    ASSERT_TRUE(content) << content.error().message;
+    EXPECT_EQ((*content)->system_view().menu, screens::original_system_view_layout().menu);
+    EXPECT_EQ((*content)->system_view().space, core::layout_space{});
+}
+
+TEST(system_view_layout, the_schema_names_every_key_the_reader_knows) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/system_view_layout.schema.json");
+    ASSERT_TRUE(in);
+    const auto schema = nlohmann::json::parse(in);
+    const auto& top = schema.at("properties");
+    EXPECT_EQ(top.size(), 13u);
+    const auto keys = [&](const char* part) {
+        std::vector<std::string> out;
+        for (const auto& [key, value] : top.at(part).at("properties").items())
+            out.push_back(key);
+        return out;
+    };
+    EXPECT_EQ(keys("title"), (std::vector<std::string>{"width", "x", "y"}));
+    EXPECT_EQ(keys("frame"), (std::vector<std::string>{"height", "width", "x", "y"}));
+    EXPECT_EQ(keys("deposits"), (std::vector<std::string>{"across", "columns", "down", "x", "y"}));
+    EXPECT_EQ(keys("menu"), (std::vector<std::string>{"step", "width", "x", "y"}));
+    EXPECT_EQ(keys("colours"), (std::vector<std::string>{"background", "dim", "frame", "highlight",
+                                                         "highlight_text", "text"}));
+    // Each key the schema names is one the reader takes (and the reader refuses any other).
+    for (const auto& [key, value] : top.items()) {
+        if (key == "space" || key == "shape")
+            continue;
+        const auto& props = value.contains("properties")
+                                ? value.at("properties")
+                                : schema.at("$defs").at("place").at("properties");
+        nlohmann::json one = nlohmann::json::object();
+        for (const auto& [field, kind] : props.items())
+            one[field] = field == "width" || field == "height" || field == "columns" ? 1 : 0;
+        const auto r = read(nlohmann::json{{key, one}}.dump());
+        EXPECT_TRUE(r) << key << ": " << (r ? "" : r.error().message);
+    }
+    EXPECT_TRUE(read(R"({"space": [640, 400], "shape": "square"})"));
+}

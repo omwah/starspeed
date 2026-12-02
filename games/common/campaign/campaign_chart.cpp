@@ -552,6 +552,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
         return mining_service().mine(hold, site, cargo);
     });
     page->set_mined([this, system](int type) { tell_mined(system, type); });
+    if (content_)
+        page->set_layout(content_->system_view());
     return page;
 }
 

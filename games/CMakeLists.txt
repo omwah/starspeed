@@ -85,6 +85,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/campaign/named_screens.cpp
     common/supply/original_content.cpp
     common/supply/words_json.cpp
+    common/supply/system_view_layout_json.cpp
     common/pack/pack_manifest.cpp
     common/pack/pack_game.cpp
     common/pack/pack_content.cpp
@@ -96,6 +97,7 @@ target_include_directories(starspeed_game_campaign PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_survey starspeed::game_dialog_data starspeed::game_sound_data starspeed::game_animation starspeed::game_screens starspeed::game_session starspeed::import
                       starspeed::formats starspeed::vfs starspeed::save starspeed::audio starspeed::game_hooks)
 target_link_libraries(starspeed_game_campaign PRIVATE nlohmann_json::nlohmann_json tomlplusplus::tomlplusplus)
+target_link_libraries(starspeed_game_campaign PUBLIC starspeed::game_sequence) # (the layout records read with its JSON helpers)
 
 # What code outside the campaign sees of it (headers).
 add_library(starspeed_game_hooks INTERFACE)

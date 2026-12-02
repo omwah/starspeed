@@ -2,6 +2,7 @@
 
 #include "formats/modern/png_read.h"
 #include "games/common/pack/font_atlas.h"
+#include "games/common/supply/system_view_layout_json.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -119,6 +120,28 @@ public:
         return supply::apply_word_changes(files_, screens_);
     }
 
+    /// Reads the system view's layout record, if the pack gives one.
+    core::result<void> read_system_view() {
+        const std::string path(supply::system_view_layout_path);
+        if (!files_.exists(path))
+            return {};
+        const auto file = files_.read(path);
+        if (!file)
+            return std::unexpected(file.error());
+        auto read = supply::read_system_view_layout(text_of(*file), path);
+        if (!read)
+            return std::unexpected(read.error());
+        system_view_ = std::move(*read);
+        return {};
+    }
+    const screens::system_view_layout& system_view() const override {
+        return system_view_ ? *system_view_ : content_source::system_view();
+    }
+
+private:
+    std::optional<screens::system_view_layout> system_view_;
+
+public:
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
     const supply::fight_words& fight() const override { return fight_; }
@@ -258,6 +281,8 @@ private:
 core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files) {
     auto content = std::make_unique<pack_content>(files);
     if (auto ok = content->read_words(); !ok)
+        return std::unexpected(ok.error());
+    if (auto ok = content->read_system_view(); !ok)
         return std::unexpected(ok.error());
     return content;
 }

@@ -9,6 +9,7 @@
 #include "formats/original/model.h"
 #include "formats/original/pan.h"
 #include "formats/original/pic.h"
+#include "games/common/screens/system_view_layout.h"
 #include "games/common/supply/cockpit_content.h"
 #include "games/common/supply/ending_content.h"
 #include "games/common/supply/fight_words.h"
@@ -70,6 +71,12 @@ public:
     virtual std::optional<std::vector<std::string>> text_pages(std::string_view name) const = 0;
     /// The words of the endings that are kept apart from the others.
     virtual std::optional<std::vector<std::string>> ending_words() const = 0;
+
+    /// The system view's layout record: the original games' unless the content gives its own.
+    virtual const screens::system_view_layout& system_view() const {
+        static const auto original = screens::original_system_view_layout();
+        return original;
+    }
 };
 
 } // namespace starspeed::games::supply

@@ -1,0 +1,165 @@
+#include "games/common/supply/system_view_layout_json.h"
+
+#include "games/common/sequence/front_json.h"
+
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace starspeed::games::supply {
+
+namespace {
+
+using json = nlohmann::json;
+using layout = screens::system_view_layout;
+
+/// The largest number a place or a size may have (a space is at most this across).
+constexpr int most = 4096;
+
+/// Reads one part of the record, then checks it lies inside the space.
+class record_reader {
+public:
+    explicit record_reader(const std::string& file) : in_(file) {}
+
+    sequence::json_reader& in() { return in_; }
+
+    /// Reads `{"x", "y"}` at `key` into `out`.
+    bool place(const json& from, std::string_view key, layout::place& out) {
+        const auto at = from.find(key);
+        if (at == from.end())
+            return true;
+        const std::string where = quoted(key);
+        return in_.keys(*at, {"x", "y"}, where) && in_.number(*at, "x", 0, most, out.x, where) &&
+               in_.number(*at, "y", 0, most, out.y, where);
+    }
+
+    /// Reads `{"x", "width", "y"}` at `title`.
+    bool title(const json& from, layout::centred_line& out) {
+        const auto at = from.find("title");
+        if (at == from.end())
+            return true;
+        return in_.keys(*at, {"x", "width", "y"}, "'title'") &&
+               in_.number(*at, "x", 0, most, out.x, "'title'") &&
+               in_.number(*at, "width", 1, most, out.width, "'title'") &&
+               in_.number(*at, "y", 0, most, out.y, "'title'");
+    }
+
+    /// Reads `{"x", "y", "width", "height"}` at `frame`.
+    bool frame(const json& from, render::rect& out) {
+        const auto at = from.find("frame");
+        if (at == from.end())
+            return true;
+        return in_.keys(*at, {"x", "y", "width", "height"}, "'frame'") &&
+               in_.number(*at, "x", 0, most, out.x, "'frame'") &&
+               in_.number(*at, "y", 0, most, out.y, "'frame'") &&
+               in_.number(*at, "width", 1, most, out.w, "'frame'") &&
+               in_.number(*at, "height", 1, most, out.h, "'frame'");
+    }
+
+    /// Reads `{"x", "y", "columns", "across", "down"}` at `deposits`.
+    bool deposits(const json& from, layout::deposit_grid& out) {
+        const auto at = from.find("deposits");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'deposits'";
+        return in_.keys(*at, {"x", "y", "columns", "across", "down"}, w) &&
+               in_.number(*at, "x", 0, most, out.first.x, w) &&
+               in_.number(*at, "y", 0, most, out.first.y, w) &&
+               in_.number(*at, "columns", 1, 11, out.columns, w) &&
+               in_.number(*at, "across", 0, most, out.across, w) &&
+               in_.number(*at, "down", 0, most, out.down, w);
+    }
+
+    /// Reads `{"x", "y", "width", "step"}` at `menu`.
+    bool menu(const json& from, layout::menu_lines& out) {
+        const auto at = from.find("menu");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'menu'";
+        return in_.keys(*at, {"x", "y", "width", "step"}, w) &&
+               in_.number(*at, "x", 0, most, out.at.x, w) &&
+               in_.number(*at, "y", 0, most, out.at.y, w) &&
+               in_.number(*at, "width", 1, most, out.width, w) &&
+               in_.number(*at, "step", 0, most, out.step, w);
+    }
+
+    /// Reads the palette entries at `colours`.
+    bool colours(const json& from, layout::colour_roles& out) {
+        const auto at = from.find("colours");
+        if (at == from.end())
+            return true;
+        const std::string_view w = "'colours'";
+        if (!in_.keys(*at, {"background", "text", "dim", "highlight", "highlight_text", "frame"},
+                      w))
+            return false;
+        const auto entry = [&](std::string_view key, std::optional<render::color_index>& role) {
+            if (!at->contains(key))
+                return true;
+            int value = 0;
+            if (!in_.number(*at, key, 0, 255, value, w))
+                return false;
+            role = static_cast<render::color_index>(value);
+            return true;
+        };
+        return entry("background", out.background) && entry("text", out.text) &&
+               entry("dim", out.dim) && entry("highlight", out.highlight) &&
+               entry("highlight_text", out.highlight_text) && entry("frame", out.frame);
+    }
+
+    /// Whether everything placed lies inside the space.
+    bool fits(const layout& l) {
+        const int w = l.space.width, h = l.space.height;
+        const auto inside = [&](const layout::place& p, std::string_view key) {
+            return p.x < w && p.y < h ||
+                   in_.fail(quoted(key), "lies outside the space (" + std::to_string(w) + " by " +
+                                             std::to_string(h) + ")");
+        };
+        const auto within = [&](bool ok, std::string_view key) {
+            return ok || in_.fail(quoted(key), "goes beyond the space (" + std::to_string(w) +
+                                                   " by " + std::to_string(h) + ")");
+        };
+        return within(l.title.x + l.title.width <= w && l.title.y < h, "title") &&
+               within(l.frame.x + l.frame.w <= w && l.frame.y + l.frame.h <= h, "frame") &&
+               inside(l.owner, "owner") && inside(l.status, "status") &&
+               inside(l.position, "position") && inside(l.deposits_heading, "deposits_heading") &&
+               inside(l.deposits.first, "deposits") &&
+               within(l.deposits.across < w && l.deposits.down < h, "deposits") &&
+               inside(l.nothing, "nothing") && inside(l.message, "message") &&
+               inside(l.menu.at, "menu") &&
+               within(l.menu.at.x + l.menu.width <= w && l.menu.step < h, "menu");
+    }
+
+private:
+    static std::string quoted(std::string_view key) { return "'" + std::string(key) + "'"; }
+
+    sequence::json_reader in_;
+};
+
+} // namespace
+
+core::result<screens::system_view_layout> read_system_view_layout(std::string_view text,
+                                                                  const std::string& file) {
+    const auto doc = json::parse(text, nullptr, false);
+    record_reader r(file);
+    auto& in = r.in();
+    if (doc.is_discarded())
+        return core::fail(core::errc::invalid, file + ": is not JSON");
+    layout l = screens::original_system_view_layout();
+    const bool ok =
+        in.keys(doc,
+                {"space", "shape", "title", "frame", "owner", "status", "position",
+                 "deposits_heading", "deposits", "nothing", "message", "menu", "colours"},
+                "") &&
+        in.space(doc, l.space, "") && r.title(doc, l.title) && r.frame(doc, l.frame) &&
+        r.place(doc, "owner", l.owner) && r.place(doc, "status", l.status) &&
+        r.place(doc, "position", l.position) &&
+        r.place(doc, "deposits_heading", l.deposits_heading) && r.deposits(doc, l.deposits) &&
+        r.place(doc, "nothing", l.nothing) && r.place(doc, "message", l.message) &&
+        r.menu(doc, l.menu) && r.colours(doc, l.colours) && r.fits(l);
+    if (!ok)
+        return std::unexpected(in.error());
+    return l;
+}
+
+} // namespace starspeed::games::supply

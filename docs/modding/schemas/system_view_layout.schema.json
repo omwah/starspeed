@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "system_view_layout",
+  "description": "Where the system view puts what it shows, in layouts/system_view.json of a pack. Every key may be left out: what is left out is the original games'. Places are in units of the space, and must lie inside it. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {"$ref": "sequence.schema.json#/$defs/space"},
+    "shape": {"$ref": "sequence.schema.json#/$defs/shape"},
+    "title": {
+      "description": "The system's name, centred across `width` units from `x` (default 0, 320, 8).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "y": {"$ref": "#/$defs/coordinate"}
+      }
+    },
+    "frame": {
+      "description": "The frame round the system's facts (default 12, 20, 296, 120).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "height": {"$ref": "#/$defs/size"}
+      }
+    },
+    "owner": {"description": "The owner's line (default 20, 28).", "$ref": "#/$defs/place"},
+    "status": {"description": "The status line (default 20, 38).", "$ref": "#/$defs/place"},
+    "position": {"description": "The position line (default 20, 48).", "$ref": "#/$defs/place"},
+    "deposits_heading": {"description": "The deposits' heading (default 20, 62).", "$ref": "#/$defs/place"},
+    "deposits": {
+      "description": "The list of deposits: the first at x, y, then `columns` to a row, `across` units apart, the rows `down` apart (default 26, 72, 2, 140, 9).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "columns": {"type": "integer", "minimum": 1, "maximum": 11},
+        "across": {"$ref": "#/$defs/coordinate"},
+        "down": {"$ref": "#/$defs/coordinate"}
+      }
+    },
+    "nothing": {"description": "What is written when there are no deposits (default 26, 72).", "$ref": "#/$defs/place"},
+    "message": {"description": "What mining said (default 20, 132).", "$ref": "#/$defs/place"},
+    "menu": {
+      "description": "The menu: the first line's words at x, y, each line `width` across (its bar starts two units left of the words and one up), `step` apart (0: the font's line height; default 30, 150, 120, 0).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"},
+        "width": {"$ref": "#/$defs/size"},
+        "step": {"$ref": "#/$defs/coordinate"}
+      }
+    },
+    "colours": {
+      "description": "Palette entries by what they colour; one left out is the toolkit's own.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "text": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "dim": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "highlight": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "highlight_text": {"$ref": "sequence.schema.json#/$defs/colour"},
+        "frame": {"$ref": "sequence.schema.json#/$defs/colour"}
+      }
+    }
+  },
+  "$defs": {
+    "coordinate": {"type": "integer", "minimum": 0, "maximum": 4096},
+    "size": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {"$ref": "#/$defs/coordinate"},
+        "y": {"$ref": "#/$defs/coordinate"}
+      }
+    }
+  }
+}
