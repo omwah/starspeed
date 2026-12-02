@@ -95,7 +95,7 @@ struct fight_numbers {
     int blaster_cost = 0x155; ///< charge a volley takes
     int blaster_full = 0x800; ///< the most charge there is
     int blaster_rise = 5;     ///< charge gained each tick
-    int spin_rate = 0x80;           ///< the turn of the first of the nine spinning angles each tick
+    int spin_rate = 0x80;     ///< the turn of the first of the nine spinning angles each tick
 
     friend bool operator==(const fight_numbers&, const fight_numbers&) = default;
 
