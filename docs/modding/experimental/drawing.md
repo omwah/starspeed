@@ -32,12 +32,6 @@ A game chooses it in its manifest: [`truecolour` under `[display]`](packs.md#the
 frame is then the reference picture's size, and each screen is drawn at the whole pixels to a unit that fill it, so
 screens in spaces of different sizes (960 by 540 units at 2 pixels, 1920 by 1080 at 1) all show as a full frame.
 
-## Choosing the truecolour presentation
-
-A game chooses it in its manifest: [`truecolour` under `[display]`](packs.md#the-window-and-the-picture-display). The
-frame is then the reference picture's size, and each screen is drawn at the whole pixels to a unit that fill it, so
-screens in spaces of different sizes (960 by 540 units at 2 pixels, 1920 by 1080 at 1) all show as a full frame.
-
 ## Fonts
 
 A font's `detail` (1 by default) is how many of its own pixels make a unit, each way. A font of 1 is drawn as the

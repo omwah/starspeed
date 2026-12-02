@@ -409,6 +409,23 @@ TEST(pack, the_schemas_name_the_keys_the_test_packs_files_use) {
     for (const char* key : {"atlas", "first_char", "glyphs", "cell_width", "cell_height", "height",
                             "descender", "spacing", "fixed_width", "widths"})
         EXPECT_TRUE(font_keys.contains(key)) << key;
+    // game.toml: the keys the manifest reader knows, and the bounds of the display table.
+    const auto game =
+        nlohmann::json::parse(read_text(root + "/docs/modding/schemas/game.schema.json"));
+    const auto game_keys = game.at("properties");
+    for (const char* key : {"id", "name", "api", "module", "display", "script", "mods"})
+        EXPECT_TRUE(game_keys.contains(key)) << key;
+    const auto display = game_keys.at("display");
+    EXPECT_FALSE(display.at("additionalProperties").get<bool>());
+    for (const char* key : {"width", "height"}) {
+        EXPECT_EQ(display.at("properties").at(key).at("minimum").get<int>(),
+                  games::pack::pack_display::smallest);
+        EXPECT_EQ(display.at("properties").at(key).at("maximum").get<int>(),
+                  games::pack::pack_display::largest);
+    }
+    EXPECT_TRUE(display.at("properties").contains("truecolour"));
+    EXPECT_EQ(game_keys.at("mods").at("maxItems").get<std::size_t>(),
+              games::pack::most_bundled_mods);
 }
 
 TEST(pack, a_picture_keeps_its_indices_so_that_one_palette_entry_changes_only_its_own_pixels) {

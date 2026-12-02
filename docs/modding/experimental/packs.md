@@ -50,35 +50,6 @@ Window size), and the pack's screens are drawn a pixel to a unit as theirs are. 
 
 The original games take none of this: their pictures are the same at every window size.
 
-## The window and the picture: `[display]`
-
-A pack may say how it is shown, in a table of `game.toml`:
-
-    [display]
-    width = 1920         # the reference picture, in pixels: 160 to 7680 (default 320)
-    height = 1080        # 160 to 7680 (default 200)
-    truecolour = true    # draw in true colour at that picture's size (default false)
-
-Without `[display]` the window is the original games': a multiple of 320 by 200 (`--scale`, or Settings, Display,
-Window size), and the pack's screens are drawn a pixel to a unit as theirs are. With it:
-
-- **The window** shows the reference picture whole, scaled up or down to fit and letterboxed with bars where the
-  window's shape is not the picture's, so any window size and shape works. Its size is a percent of the reference
-  picture (`video.window_percent` in the settings, 25 to 400; half until the player chooses, so a 1920 by 1080 game
-  opens as 960 by 540). Settings, Display, Window size steps through 25, 50, 75, 100, 125, 150, 200, 300 and 400
-  percent, up to the largest the display holds. `--scale` and the original games' multiples play no part.
-- **`truecolour`** gives the game the truecolour presentation, [drawn as that page says](drawing.md), whose frame is
-  `width` by `height` pixels. Each screen is drawn at the whole number of pixels to a unit that fills the frame: a
-  screen laid out in a space of 960 by 540 units is drawn 2 pixels to a unit, one in 1920 by 1080 at 1, so both fill
-  a frame of 1920 by 1080 and screens of the two sizes may follow one another. (A space that does not divide the
-  frame evenly is drawn at the whole pixels that fit, and shows bars round it. The pixels to a unit never go above
-  16.) Places, sizes and the pointer are in each screen's own units. A mod may not replace the presentation of a game
-  that names this; the game's own choice stands.
-- Without `truecolour` the picture stays the original games' indexed one, shown in the window of this size: the game
-  picks what it draws, and the window follows.
-
-The original games take none of this: their pictures are the same at every window size.
-
 ## A game's own module, script and mods
 
 `module` names the module the game runs on besides the common one. `starspeed.common` (the default) brings the
