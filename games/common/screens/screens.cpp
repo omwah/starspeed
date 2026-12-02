@@ -250,6 +250,58 @@ screen_action system_screen::update(screen_context& ctx) {
 
 void system_screen::draw(screen_context& ctx) {
     auto& r = ctx.renderer;
+    const auto& L = layout_;
+    const auto& s = env_.world.get<star_system_info>(system_);
+    const auto& occ = env_.world.get<system_deposits>(system_);
+    // The toolkit's colours, with those the record gives in their place.
+    ui::theme c = ctx.colors;
+    const auto take = [](render::color_index& role, std::optional<render::color_index> given) {
+        if (given)
+            role = *given;
+    };
+    take(c.background, L.colours.background);
+    take(c.text, L.colours.text);
+    take(c.dim, L.colours.dim);
+    take(c.highlight, L.colours.highlight);
+    take(c.highlight_text, L.colours.highlight_text);
+    take(c.frame, L.colours.frame);
+    const auto at = [&](const system_view_layout::place& p, std::string_view text,
+                        render::color_index colour) { draw_text(ctx, p.x, p.y, text, colour); };
+
+    r.clear(0, c.background);
+    const int name_w = r.text_width(ctx.font, s.name);
+    draw_text(ctx, std::max(L.title.x, L.title.x + (L.title.width - name_w) / 2), L.title.y, s.name,
+              c.highlight);
+    ui::draw_frame(r, {}, L.frame, c.frame);
+    at(L.owner, "OWNER: " + species_name(env_.strings, s.species), c.text);
+    at(L.status, std::string("STATUS: ") + kind_label(s.kind), c.text);
+    at(L.position,
+       "POSITION: " + std::to_string(s.x) + ", " + std::to_string(s.y) + ", " + std::to_string(s.z),
+       c.dim);
+    at(L.deposits_heading, "DEPOSITS:", c.text);
+    const auto& grid = L.deposits;
+    const int columns = std::max(1, grid.columns);
+    int row = 0;
+    for (std::size_t i = 0; i < occ.slots.size(); ++i) {
+        if (occ.slots[i] == 0xFF)
+            continue;
+        draw_text(ctx, grid.first.x + (row % columns) * grid.across,
+                  grid.first.y + (row / columns) * grid.down,
+                  "TYPE " + std::to_string(occ.slots[i] & 0xF) +
+                      ((occ.slots[i] & 0x10) ? " (MINED)" : ""),
+                  c.text);
+        ++row;
+    }
+    if (row == 0)
+        at(L.nothing, "NOTHING", c.dim);
+    if (!status_.empty())
+        at(L.message, status_, c.highlight);
+    menu_.draw(r, {}, ctx.font, c, L.menu.at.x, L.menu.at.y, L.menu.width,
+               L.menu.step > 0 ? L.menu.step : ctx.line_height);
+}
+
+void system_screen::old_draw(screen_context& ctx) {
+    auto& r = ctx.renderer;
     const auto& s = env_.world.get<star_system_info>(system_);
     const auto& occ = env_.world.get<system_deposits>(system_);
     r.clear(0, ctx.colors.background);

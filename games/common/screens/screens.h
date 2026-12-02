@@ -20,6 +20,7 @@
 #include "games/common/screens/animated_scene.h"
 #include "games/common/screens/fight_view.h"
 #include "games/common/screens/instruments.h"
+#include "games/common/screens/system_view_layout.h"
 #include "games/common/survey/survey.h"
 #include "games/common/trade/trade.h"
 #include "games/common/trade/trade_components.h"
@@ -122,11 +123,19 @@ public:
     void set_miner(miner by) { miner_ = std::move(by); }
     /// Called when a deposit of this type has been mined here.
     void set_mined(std::function<void(int type)> mined) { mined_ = std::move(mined); }
+    /// Lays the page out by `layout` (the original games' by default).
+    void set_layout(const system_view_layout& layout) { layout_ = layout; }
+    const system_view_layout& layout_record() const { return layout_; }
 
+    /// The space of its layout record.
+    core::layout_space layout() const override { return layout_.space; }
     screen_action update(screen_context& ctx) override;
     void draw(screen_context& ctx) override;
+    /// The page as it was drawn before it had a layout record (kept to compare the two).
+    void old_draw(screen_context& ctx);
 
 private:
+    system_view_layout layout_ = original_system_view_layout();
     environment env_;
     entt::entity system_;
     talk_factory talk_;
