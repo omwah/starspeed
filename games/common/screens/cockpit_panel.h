@@ -48,14 +48,12 @@ public:
     /// The picture with the lights as last refreshed and the meter, the missiles and the gauges as
     /// `readings` has them, the view and the bar under it cleared.
     const std::vector<std::uint8_t>& compose(const instrument_readings& readings);
-    /// (Temporary: the composition as it was, to compare with.)
-    const std::vector<std::uint8_t>& old_compose(const instrument_readings& readings);
     /// Sets the glow's and the blinking colours in the renderer's palette.
     void apply_colours(render::renderer& r) const;
 
 private:
     assets assets_;
-    std::vector<std::uint8_t> panel_, picture_, light_now_;
+    std::vector<std::uint8_t> panel_, light_now_;
     cockpit_compositor compositor_;
     flight::palette_cycle glow_;
     flight::palette_blink blink_;

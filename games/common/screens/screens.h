@@ -649,18 +649,6 @@ public:
     space3d::view_window scene_window() const;
     /// The window the target's display is drawn in.
     static space3d::view_window display_window(const cockpit_layout& layout);
-    /// (Temporary: the drawing as it was on `old_ctx` and as it is now on `new_ctx`, from the same
-    /// state.)
-    void compare_draw_both(screen_context& old_ctx, screen_context& new_ctx);
-    /// (Temporary: what the drawing turns on now.)
-    struct compare_state {
-        bool cockpit = false, missile_scene = false, turret = false, flash = false, pod = false,
-             passing = false, driving = false, coming_in = false, doors = false,
-             leaving_bay = false, shake = false, banner = false, target = false, detail_low = false,
-             many_missiles = false, no_missiles = false, gun_waits = false, system_name = false,
-             glare = false, ray = false, beams = false;
-    };
-    compare_state compare_now() const;
     int target() const { return target_; }
     /// The spindrive's rush is on (the stars streaming past, no orders taken).
     bool driving() const { return drive_left_ > 0; }
@@ -732,15 +720,6 @@ private:
     void draw_target_bracket(render::renderer& r, const render::view& window, int cx, int cy);
     /// What the panel's instruments show now.
     cockpit_compositor::panel_readings panel_readings() const;
-    // (Temporary: the drawing as it was.)
-    void old_draw_ship_gauges();
-    void old_draw_missile_gauges();
-    void old_draw_missile_scene(screen_context& ctx);
-    void old_shake_screen(render::renderer& r, int pixels);
-    void old_draw_doors();
-    void old_draw_streaking_stars(const flight::starfield& stars, int left, int top, int width,
-                                  int height);
-    void old_draw_scene(screen_context& ctx);
     void draw_scene(screen_context& ctx);
     void apply_palettes(screen_context& ctx);
     void draw_missile_scene(screen_context& ctx);
@@ -910,7 +889,6 @@ private:
     present::view3d target_view_; ///< how the chosen target is looked at in the display
     std::unique_ptr<present::model_painter> target_painter_;
     cockpit_compositor compositor_; ///< puts the cockpit's picture together
-    std::vector<std::uint8_t> picture_;
     std::vector<flight::turn_rates> pending_;
 };
 
