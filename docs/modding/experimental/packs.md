@@ -88,12 +88,17 @@ The file is refused, naming it and the key, if it is not a JSON object, holds a 
 is not a whole number in its range, or no key at all. Only the pack's own file counts: a mod cannot change the numbers.
 
 `own_rules = true` in `game.toml` says the game has rules of its own. The launcher then refuses the game unless
-`rules/numbers.json` gives every one of the five numbers `rules/items.json` gives its list of items, and `rules/species_fields.json` and `rules/systems.json` exist. Every rule of the original games that the program installs
+`rules/numbers.json` gives every one of the five numbers, `rules/items.json` gives its list of items, and `rules/species_fields.json` and `rules/systems.json` exist. Every rule of the original games that the program installs
 (travel, trading, combat, fights, mining, endings, the game's flow, the species' standings and talks, the world's
 events, and the pages: status, ending, port pages, menu lines and page keys) stops the program, with an error naming the
 rule and saying the game has not replaced it, as soon as the game reaches it. A module replaces a rule by decorating its
 service and never calling what it wraps; one that calls it reaches the original. `campaign::inherited_rules()` lists, by
 name, the rules a started game still has as the originals', which is empty once a game has replaced them all.
+
+The launcher also refuses a game with `own_rules = true` whose own `layouts/talk.json` does not give the translator's
+`choices` and `buttons` (the places of its panel; see [the conversation's layout](layouts-talk.md)), or whose own
+`layouts/ending.json` declares an outcome that is not an object with a `name` (the endings are declared by name; see
+[the ending's layout](layouts-ending.md)).
 
 ## Species and their fields
 
@@ -146,9 +151,10 @@ The ship's mining hold keeps one stock for each kind. The file is read only from
 change it; a file that is not an object, has a key that is not in the table, a bad name or number, or a `min` above a
 `max` is refused, naming the file and the place. With `own_rules = true` the launcher also refuses a game that gives
 no such file.
+
 ## Fight numbers
 
-`rules/fight.json` gives the numbers a fight is made of that the program used to fix: how the player's ship and the craft it
+*Experimental.* `rules/fight.json` gives the numbers a fight is made of that the program used to fix: how the player's ship and the craft it
 launches are made (sizes, hulls, speeds, turn rates, how far under the ship they leave from), the escape pod and the probe,
 the main gun, the cannon and the blasters (damage, speed, size, how long a bolt lives, how far it is aimed), what a
 collision costs, how far a craft may stray, how far a ship sees and flees, the warning before an attack, the demand's
@@ -164,7 +170,7 @@ number of it; a game that gives none is listed by `campaign::inherited_rules()` 
 
 ## Fight shape
 
-`rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to 64; the original
+*Experimental.* `rules/fight_shape.json` gives the shape of a fight: `objects`, the places in the table of objects (3 to 64; the original
 games' is 30, the first two are always the player's, and the third is read by the species' fights; the Lua `fight.size` reports it), and `launch_types`, one to three
 kinds of launched craft, each with `damage`, `parts`, `guidance` and `speed`, in the order of the keys that choose them. A
 part the file leaves out is the original games'. A species' own set-ups still place their ships by index, so a table
