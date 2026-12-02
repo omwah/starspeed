@@ -85,11 +85,13 @@ void cockpit_compositor::compose_panel(std::span<const std::uint8_t> panel,
     const int crosses_end = l.crosses.x + l.crosses.w;
     swap(l.crosses.x, l.crosses.y, l.crosses.w, l.crosses.h, lit, dark);
     if (const int carried = readings.missiles; carried > 0) {
+        // (A row is as wide as its missiles, which the box of the crosses may exceed.)
+        const int row = 4 * l.missiles_per_row;
         int w = std::min(carried, 2 * l.missiles_per_row) * 4;
         if (carried > l.missiles_per_row) {
-            w -= l.crosses.w;
+            w -= row;
             swap(crosses_end - w, l.crosses.y, w, 4, dark, lit);
-            w = l.crosses.w;
+            w = row;
         }
         swap(crosses_end - w, l.crosses.y + 6, w, 4, dark, lit);
     }

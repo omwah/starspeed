@@ -963,6 +963,23 @@ TEST(cockpit_layout, the_crosses_show_the_missiles_in_rows_of_the_size_the_layou
     }
 }
 
+TEST(cockpit_layout, a_box_of_crosses_wider_than_its_rows_lights_rows_as_wide_as_their_missiles) {
+    auto l = games::screens::original_cockpit_layout();
+    l.missiles_per_row = 5;
+    l.crosses = {288, 10, 32, 10}; // (wider than the 20 units the five missiles of a row need)
+    cockpit_compositor c(l);
+    std::vector<std::uint8_t> panel(320 * 200, 73);
+    content::image picture;
+    picture.width = 320, picture.height = 200, picture.pixels = panel;
+    // Seven missiles: the lower row full (20 units, at the right end), two in the upper row.
+    c.compose_panel(panel, picture, {.gun_wait = 0, .missiles = 7, .speed = 0, .fuel = 500},
+                    {73, 168, 174, 13});
+    for (int x = 288; x < 320; ++x) {
+        EXPECT_EQ(c.at(x, 17), x >= 300 ? 174 : 73) << x;
+        EXPECT_EQ(c.at(x, 11), x >= 312 ? 174 : 73) << x;
+    }
+}
+
 TEST(cockpit_layout, more_missiles_than_the_rows_hold_light_nothing_beside_the_crosses) {
     // (A store larger than a game's two rows can show: the crosses fill and stop at their edges.)
     auto l = games::screens::original_cockpit_layout();
