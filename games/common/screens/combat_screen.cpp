@@ -279,7 +279,7 @@ void combat_screen::go_to_origin() {
 }
 
 bool combat_screen::drive_trap_springs() {
-    const auto said = assets_.on_drive_trap ? assets_.on_drive_trap(ship_) : std::string();
+    const auto said = assets_.on_drive_trap ? assets_.on_drive_trap(*ship_) : std::string();
     if (said.empty())
         return false;
     banner_ = said;
@@ -305,7 +305,7 @@ void combat_screen::end_fight() {
     if (assets_.on_outcome && !settled_)
         assets_.on_outcome(ended_as());
     if (assets_.on_end)
-        assets_.on_end(ship_, missiles_, won_ && !settled_);
+        assets_.on_end(*ship_, missiles_, won_ && !settled_);
     settled_ = settled_ || won_;
 }
 
@@ -332,7 +332,7 @@ void combat_screen::probe_arrives() {
 }
 
 void combat_screen::apply_engines() {
-    const int power = ship_.power_capacity();
+    const int power = ship_->power_capacity();
     if (power == engines_)
         return;
     engines_ = power;
@@ -446,30 +446,32 @@ void combat_screen::frame() {
         world_.clear_lights(); // (nothing thinks in the pod's frames)
         pod_frame();
     } else {
-    world_.shield_front = ship_.shield_front();
-    world_.shield_back = ship_.shield_back();
-    world_.fifth_group_third = ship_.fitted_at(4, 2);
-    // (the word the original tests is the ship's speed: the enemy warns only a ship that moves.)
-    world_.approach.power = world_.objects[0].speed != 0;
-    world_.approach_step();
-    world_.advance_beat();
-    world_.move_all();
+        world_.shield_front = ship_->shield_front();
+        world_.shield_back = ship_->shield_back();
+        // (A ship of another shape has no such place.)
+        world_.fifth_group_third = ship_.systems() ? ship_.systems()->fitted_at(4, 2) : 0;
+        // (the word the original tests is the ship's speed: the enemy warns only a ship that
+        // moves.)
+        world_.approach.power = world_.objects[0].speed != 0;
+        world_.approach_step();
+        world_.advance_beat();
+        world_.move_all();
 
-    // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
-    combat::senses senses;
-    senses.player_firing = world_.alarm_frames != 0;
-    senses.may_dodge = world_.fired_now;
-    world_.enemy_ai = [this, senses](combat::world& w, int i) {
-        assets_.species->think(w, i, senses);
-    };
-    world_.think_all();
-    world_.end_frame();
-    // When the target is gone (or its place has gone to something else) the next is chosen.
-    if (target_ >= 0) {
-        const auto& o = world_.objects[static_cast<std::size_t>(target_)];
-        if (o.state() == 0 || o.owner == 1 || o.category <= 2)
-            choose_next_target();
-    }
+        // What the enemy ships notice: the main gun alarms them (the cannon and missiles do not).
+        combat::senses senses;
+        senses.player_firing = world_.alarm_frames != 0;
+        senses.may_dodge = world_.fired_now;
+        world_.enemy_ai = [this, senses](combat::world& w, int i) {
+            assets_.species->think(w, i, senses);
+        };
+        world_.think_all();
+        world_.end_frame();
+        // When the target is gone (or its place has gone to something else) the next is chosen.
+        if (target_ >= 0) {
+            const auto& o = world_.objects[static_cast<std::size_t>(target_)];
+            if (o.state() == 0 || o.owner == 1 || o.category <= 2)
+                choose_next_target();
+        }
 
     if (system_name_clock_ > 0)
         --system_name_clock_;
@@ -501,7 +503,7 @@ void combat_screen::frame() {
             blink_.shake(flash_ticks);
             break;
         case combat::event::kind::rammed:
-            ship_.break_panel(rng_);
+            ship_->break_panel(rng_);
             blink_.shake(shake_ticks);
             break;
         case combat::event::kind::systems_hit:
@@ -520,8 +522,8 @@ void combat_screen::frame() {
                 const auto effect =
                     assets_.empty ? combat::hit_effect::breaks : assets_.traits.hits;
                 const int left = assets_.systems_hit
-                                     ? assets_.systems_hit(ship_, by, effect, amount, rng_)
-                                     : ship_.hit(effect, amount, rng_);
+                                     ? assets_.systems_hit(*ship_, by, effect, amount, rng_)
+                                     : ship_->hit(effect, amount, rng_);
                 world_.absorbed += amount - left;
             }
             system_name_clock_ = 3 * timing.rate;
@@ -531,7 +533,7 @@ void combat_screen::frame() {
             banner_clock_ = banner_seconds * 15;
             break;
         case combat::event::kind::surrendered:
-            ship_.jettison(e.value, rng_);
+            ship_->jettison(e.value, rng_);
             banner_ = std::to_string(e.value) + assets_.messages[7];
             banner_clock_ = banner_seconds * 15;
             won_ = true;
@@ -539,7 +541,7 @@ void combat_screen::frame() {
             ends_with_banner_ = true;
             break;
         case combat::event::kind::loot:
-            ship_.add_spare(e.value, 1);
+            ship_->add_spare(e.value, 1);
             break;
         case combat::event::kind::cleared:
             won_ = true;
@@ -805,7 +807,7 @@ screen_action combat_screen::step(screen_context& ctx) {
             return open_over(std::move(page));
     if (asked.engine_room && !practice_ && assets_.on_engine_room && pod_phase_ < 0 &&
         world_.viewpoint < 2) {
-        if (auto room = assets_.on_engine_room(ship_)) {
+        if (auto room = assets_.on_engine_room(*ship_)) {
             palette_.restore(ctx.renderer);
             ctx.play(cues::engine_room);
             back_from_room_ = true;
@@ -823,7 +825,8 @@ screen_action combat_screen::step(screen_context& ctx) {
         const bool emergency = asked.emergency_spindrive;
         if (drive_trap_springs())
             return screen_action::none();
-        auto refusal = assets_.emergency_refusal ? assets_.emergency_refusal(ship_) : std::string();
+        auto refusal =
+            assets_.emergency_refusal ? assets_.emergency_refusal(*ship_) : std::string();
         if (refusal.empty() && !emergency && world_.phase == 2)
             refusal = assets_.spindrive_in_fight;
         if (!refusal.empty()) {
@@ -832,8 +835,9 @@ screen_action combat_screen::step(screen_context& ctx) {
         } else {
             palette_.restore(ctx.renderer);
             end_fight();
-            auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
-                                  : assets_.on_spindrive(ship_, missiles_);
+            auto next =
+                emergency ? assets_.on_emergency(world_.phase == 2, *ship_, missiles_, rng_, *this)
+                          : assets_.on_spindrive(*ship_, missiles_);
             if (next)
                 return screen_action::replace(std::move(next));
             if (!drive_hits_.empty())
@@ -850,8 +854,9 @@ screen_action combat_screen::step(screen_context& ctx) {
             return screen_action::none();
         palette_.restore(ctx.renderer);
         end_fight();
-        auto next = emergency ? assets_.on_emergency(world_.phase == 2, ship_, missiles_, rng_, *this)
-                              : assets_.on_spindrive(ship_, missiles_);
+        auto next = emergency
+                        ? assets_.on_emergency(world_.phase == 2, *ship_, missiles_, rng_, *this)
+                        : assets_.on_spindrive(*ship_, missiles_);
         if (next)
             return screen_action::replace(std::move(next));
         if (!drive_hits_.empty())
@@ -871,7 +876,7 @@ screen_action combat_screen::step(screen_context& ctx) {
         return screen_action::replace(std::move(probe_next_));
     }
     if (asked.navigate && !practice_ && assets_.on_navigate && pod_phase_ < 0) {
-        auto nav = assets_.on_navigate(ship_, world_.phase == 2);
+        auto nav = assets_.on_navigate(*ship_, world_.phase == 2);
         departure_ = nav.departure;
         if (nav.chart)
             return open_over(std::move(nav.chart));
@@ -960,8 +965,8 @@ screen_action combat_screen::step(screen_context& ctx) {
     const bool firing = asked.fire && fire_ready_;
     if (firing && flown == 0 && fire_clock_ == 0) {
         if (world_.weapon_chosen(3))
-            world_.fire_main_gun(ship_.main_gun_damage());
-        fire_clock_ = ship_.main_gun_delay();
+            world_.fire_main_gun(ship_->main_gun_damage());
+        fire_clock_ = ship_->main_gun_delay();
     }
     // (Whatever is flown, a shot is a shot at them: a species that will not be fought is asked first.)
     if (firing && flown != 0 && world_.weapon_chosen(3) && blaster_clock_ == 0) {
@@ -1044,7 +1049,9 @@ void combat_screen::refresh_lights() {
     // Each fitted item has a light on the panels: dark when nothing is fitted there, dim when it is
     // fitted but not working, bright when it works, and another colour once it has been hit. A
     // light is painted by replacing the colour it has now.
-    if (panel_.empty() || assets_.lights.size() != 55)
+    // (The lights are the original ship's: a ship of another shape has none to show.)
+    const auto* const original = ship_.systems();
+    if (panel_.empty() || assets_.lights.size() != 55 || !original)
         return;
     struct group {
         int count;
@@ -1060,7 +1067,7 @@ void combat_screen::refresh_lights() {
     for (const auto& g : groups) {
         for (int i = 0; i < g.count; ++i, ++light) {
             const auto at = [&](std::uint16_t base) {
-                return ship_.at(static_cast<std::uint16_t>(base + i));
+                return original->at(static_cast<std::uint16_t>(base + i));
             };
             const int state = (at(g.fitted) != 0) + static_cast<std::int8_t>(at(g.stamp)) * 2;
             const int item = static_cast<std::int8_t>(at(g.working));
@@ -1413,20 +1420,24 @@ void combat_screen::fire_turret() {
     // The turret's barrels: how many are fitted says how a volley goes (one barrel after another,
     // two at a time, or all four), and a barrel that has run out of shots does not fire. Each is
     // a bolt of the cannon from the turret, meeting the line of fire where the sights see.
-    const int mode = ship_.at(0x4E);
+    const auto* const original = ship_.systems();
+    if (!original) // (the turret's barrels are the original ship's fittings)
+        return;
+    const int mode = original->at(0x4E);
     std::array<int, 4> barrel{-1, -1, -1, -1};
     for (int k = 0, n = 0; k < 4; ++k)
-        if (ship_.at(static_cast<std::uint16_t>(79 + k)) != 0)
+        if (original->at(static_cast<std::uint16_t>(79 + k)) != 0)
             barrel[static_cast<std::size_t>(n++)] = k;
     const auto shoot = [&](int slot) {
         const int k = barrel[static_cast<std::size_t>(slot)];
         if (k < 0 || turret_heat_[static_cast<std::size_t>(k)] <= 0)
             return;
         // A radiator keeps the barrel cool.
-        if (ship_.at(static_cast<std::uint16_t>(74 + k)) == 0)
+        if (original->at(static_cast<std::uint16_t>(74 + k)) == 0)
             --turret_heat_[static_cast<std::size_t>(k)];
         // (A barrel of the second grade and up fires a heavier bolt, where the rule is on.)
-        const bool heavy = assets_.options.heavy_cannon_from_fitting && ship_.at(static_cast<std::uint16_t>(66 + k)) >= 2;
+        const bool heavy = assets_.options.heavy_cannon_from_fitting &&
+                           original->at(static_cast<std::uint16_t>(66 + k)) >= 2;
         world_.fire_cannon(
             1, slot, std::min<int>(world_.in_sight(1).reach, assets_.numbers.bolt_range), heavy);
     };
@@ -1444,8 +1455,9 @@ void combat_screen::fire_turret() {
 
 void combat_screen::draw_missile_gauges() {
     std::vector<cockpit_compositor::dark_place> dark;
-    for (const auto& bar : dark_bars(assets_.gauge_bars, ship_))
-        dark.push_back({bar.x, bar.y, bar.w, bar.h});
+    if (const auto* const original = ship_.systems())
+        for (const auto& bar : dark_bars(assets_.gauge_bars, *original))
+            dark.push_back({bar.x, bar.y, bar.w, bar.h});
     // The three instruments at the right: the missile's hull, speed and range.
     const auto& m =
         world_
@@ -1487,11 +1499,11 @@ void combat_screen::draw_missile_scene(screen_context& ctx) {
     if (!turret)
         draw_missile_gauges();
     compositor_.show(r);
-    if (!turret && !leaving && system_name_clock_ > 0 && ship_.last_hit >= 0 &&
-        ship_.last_hit < static_cast<int>(assets_.system_names.size()))
-        draw_system_name(r, {},
-                         assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
-                         assets_.system_names[static_cast<std::size_t>(ship_.last_hit)], l.missile);
+    if (!turret && !leaving && system_name_clock_ > 0 && ship_->last_hit() >= 0 &&
+        ship_->last_hit() < static_cast<int>(assets_.system_names.size()))
+        draw_system_name(
+            r, {}, assets_.message_font.glyphs.empty() ? ctx.font : assets_.message_font,
+            assets_.system_names[static_cast<std::size_t>(ship_->last_hit())], l.missile);
     if (flying) {
         if (!leaving)
             draw_cockpit_sight(r, (across + 1) / 2, (view_h + 1) / 2, world_.viewpoint,
@@ -1515,7 +1527,8 @@ int combat_screen::slider_speed() const {
 
 instrument_readings combat_screen::instruments() const {
     instrument_readings now;
-    now.ship = &ship_;
+    now.ship = ship_.systems();
+    now.model = &*ship_;
     now.missiles = missiles_;
     now.speed = slider_speed();
     now.gun_wait = fire_clock_;
@@ -1670,7 +1683,7 @@ void combat_screen::draw_scene(screen_context& ctx) {
     draw_text(ctx, p.text_x, p.view_h + p.lines[0],
               "SPEED " + std::to_string(me.speed) + "  SHIELD " +
                   std::to_string(world_.shield_front) + "/" + std::to_string(world_.shield_back) +
-                  "  SYSTEMS " + std::to_string(ship_.fitted_count()) + "  " + assets_.enemy_name +
+                  "  SYSTEMS " + std::to_string(ship_->fitted_count()) + "  " + assets_.enemy_name +
                   " " + std::to_string(enemies) + "  SCORE " + std::to_string(world_.score),
               palette_.highlight);
     draw_text(ctx, p.text_x, p.view_h + p.lines[1],

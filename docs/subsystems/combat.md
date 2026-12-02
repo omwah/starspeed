@@ -183,6 +183,17 @@ sight starts the approach, and the treaty is the one in the species' record.
 
 ## The player's ship and what hits do to it
 
+The rest of the program holds the ship through `combat::ship_model` (`combat/ship_model.h`), which answers what the
+fittings give, what a hit does, what a demand takes and what a talk takes or restores. `original_ship_model` holds
+the ship described below and answers by its routines unchanged (same results, same random draws in the same order;
+`systems()` gives the ship itself to what reads it by place: the engine room, the cockpit's lights and the saved game of
+an original). `declared_ship_model` holds a ship of a game's own shape (`rules/ship.json`, see the
+[pack notes](../modding/experimental/packs.md#the-ship)) and asks the game's `ship_rules` service for the arithmetic. The
+campaign's ship subsystem owns the player's ship and the new one an escape pod brings; the cockpit holds a copy
+(`ship_holder`) and gives it back when the fight ends. The engine room, the cockpit's lights and its dark bars, the
+turret's barrels and the saved game of an original are of the original games' ship only for now: a ship of another shape
+has none of them.
+
 The ship is a set of fitted items in five groups (`combat::ship_systems`), kept as the original keeps
 them: for each group what is fitted, what is working (an item needs the things it hangs on; clean-up
 clears the rest), and when each item was last hit; eleven counts of items by kind; three rows of spare

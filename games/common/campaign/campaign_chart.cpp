@@ -186,7 +186,7 @@ void campaign::forget_game() {
     else
         trading().prices() = *trade_part().first_prices;
     trading().prices_reshuffled() = false;
-    ships().player_ship() = ships().escape_ship();
+    ships().player_model() = ships().escape_model();
     travel_part().forced_meeting = 0; // (a meeting waiting in the game before is not this one's)
     travelling().journey() = {};
     travel_part().journey_from = entt::null;
@@ -281,7 +281,8 @@ std::unique_ptr<ui::screen> campaign::make_loaded_cockpit() {
 
 screens::instrument_readings campaign::instruments() const {
     screens::instrument_readings now;
-    now.ship = &ships().player_ship();
+    now.ship = ships().player_model().systems();
+    now.model = &*ships().player_model();
     for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
         now.fuel = gauge_fuel(cargo.fuel), now.missiles = cargo.missiles;
     if (const auto shown = cockpits().cockpit_shown().lock()) {
@@ -320,7 +321,9 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
     chart->set_travel([this](entt::entity to, std::string& refusal) { return travel_to(to, refusal); });
     chart->set_mine([this](entt::entity system, int body) { return mine_from_chart(system, body); });
     chart->set_fuel_cost([this](entt::entity to) {
-        return travel_service().fuel_for(journey_distance(to), instruments().ship->working_in_fourth_group());
+        const auto shown = instruments();
+        return fuel_for_leg(shown.model ? *shown.model : *ships().player_model(),
+                            journey_distance(to));
     });
     chart->set_state([this] {
         screens::starmap_screen::state s;
@@ -445,8 +448,7 @@ std::string campaign::journey_line(entt::entity to) const {
     for (const auto e : world_.view<trade::ship_cargo>())
         fuel = world_.get<trade::ship_cargo>(e).fuel;
     return "FUEL " + std::to_string(fuel) + "  COST " +
-           std::to_string(travel_service().fuel_for(
-               journey_distance(to), ships().player_ship().working_in_fourth_group()));
+           std::to_string(fuel_for_leg(*ships().player_model(), journey_distance(to)));
 }
 
 std::vector<std::string> campaign::status_words() const {
@@ -665,7 +667,7 @@ bool campaign::treaty_with(int species) const {
 
 std::unique_ptr<ui::screen> campaign::travel_to(entt::entity to, std::string& refusal) {
     const auto player = ensure_player(world_);
-    if (auto sprung = spring_drive_trap(ships().player_ship()); !sprung.empty()) {
+    if (auto sprung = spring_drive_trap(*ships().player_model()); !sprung.empty()) {
         spares_into_hold();
         refusal = std::move(sprung);
         return nullptr;
@@ -714,9 +716,11 @@ void campaign::aim_at_chosen_system() {
         travelling().journey().to = systems[static_cast<std::size_t>(kept->second) - 1];
 }
 
-std::string campaign::emergency_refusal(const combat::ship_systems& ship) const {
-    if (ship.at(0x76) == 0) {
-        const bool none_spare = ship.spares[9] == 0 && ship.spares[20] == 0 && ship.spares[31] == 0;
+std::string campaign::emergency_refusal(const combat::ship_model& ship) const {
+    // (The navigator is a fitting of the original games' ship; another ship has none to ask for.)
+    if (const auto* const original = ship.systems(); original && original->at(0x76) == 0) {
+        const bool none_spare =
+            original->spares[9] == 0 && original->spares[20] == 0 && original->spares[31] == 0;
         return travel_words(none_spare ? 11 : 10);
     }
     const auto here = ship_position();
@@ -759,18 +763,25 @@ std::string campaign::attack_words(int species) const {
     return travel_words(unknown_attacking_words);
 }
 
-std::string campaign::spring_drive_trap(combat::ship_systems& ship) {
+int campaign::fuel_for_leg(const combat::ship_model& ship, int length) const {
+    if (const auto own = ship.fuel_for(length))
+        return *own;
+    return travel_service().fuel_for(length, ship.drive_working());
+}
+
+std::string campaign::spring_drive_trap(combat::ship_model& ship) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
     if (vars[world_var::drive_trapped] == 0)
         return {};
     vars[world_var::drive_trapped] = 0;
-    ship.damage(trap_harm, rng_);
+    ship.hit(combat::hit_effect::breaks, trap_harm, rng_);
     return travel_words(trap_words);
 }
 
 // Out of the fight on the drive: on to the chosen system.
-std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems& ship, int missiles) {
-    ships().player_ship() = ship;
+std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_model& ship,
+                                                      int missiles) {
+    ships().player_model() = combat::ship_holder(ship.clone());
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -780,7 +791,7 @@ std::unique_ptr<ui::screen> campaign::plain_spindrive(const combat::ship_systems
 }
 
 // On at a price: ten hits of one point each on the ship, then on to the chosen system.
-std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat::ship_systems& ship,
+std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat::ship_model& ship,
                                                           int missiles, core::rng& rng,
                                                           screens::combat_screen& cockpit) {
     auto& vars = world_.get<variables>(ensure_player(world_)).values;
@@ -790,11 +801,12 @@ std::unique_ptr<ui::screen> campaign::emergency_spindrive(bool in_battle, combat
     std::vector<screens::combat_screen::drive_hit> hits;
     int lost = 0;
     for (int i = 0; i < 10; ++i) {
-        const bool broke = ship.damage(1, rng) == 0;
+        const bool broke = ship.hit(combat::hit_effect::breaks, 1, rng) == 0;
         lost += broke;
-        hits.push_back({std::to_string(lost) + travel_words(16), broke, ship});
+        hits.push_back(
+            {std::to_string(lost) + travel_words(16), broke, combat::ship_holder(ship.clone())});
     }
-    ships().player_ship() = ship;
+    ships().player_model() = combat::ship_holder(ship.clone());
     spares_into_hold();
     for (const auto entity : world_.view<trade::ship_cargo>())
         world_.get<trade::ship_cargo>(entity).missiles = missiles;
@@ -840,7 +852,6 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
     auto& vars = world_.get<variables>(player).values;
     const auto& target = world_.get<star_system_info>(travelling().journey().to);
     const std::array<std::int16_t, 3> destination{target.x, target.y, target.z};
-    const int working = ships().player_ship().working_in_fourth_group();
     const int stages =
         static_cast<int>(travelling().journey().legs.size()) - 1; // (the last is the remainder)
     while (travelling().journey().active) {
@@ -853,7 +864,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             world_event_service().leg_flown(seen, leg);
         }
         publish(hooks::leg_flown{leg});
-        const int burn = travel_service().fuel_for(leg, working);
+        const int burn = fuel_for_leg(*ships().player_model(), leg);
         if (burn > cargo.fuel) {
             // Dry in the middle of nowhere: the tanks are empty and the ship stays where it is.
             cargo.fuel = 0;

@@ -8,6 +8,7 @@
 #include "games/common/campaign/campaign.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
+#include "games/common/campaign/subsystem_services.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_shape.h"
@@ -781,6 +782,90 @@ TEST(ship_shape, a_pack_gives_its_ship_after_its_items) {
     ASSERT_FALSE(refused);
     EXPECT_NE(refused.error().message.find("rules/ship.json"), std::string::npos);
     EXPECT_NE(refused.error().message.find("gone"), std::string::npos);
+}
+
+/// The fixture game, started, with a ship of its own shape given by its data.
+struct own_ship_game {
+    vfs::vfs files;
+    std::unique_ptr<games::common::campaign> game;
+    hooks::game_data data = game_with(ship_text);
+    explicit own_ship_game(const char* name) {
+        auto source =
+            vfs::directory_source::open(std::string(STARSPEED_SOURCE_DIR) + "/tests/fixtures/pack");
+        EXPECT_TRUE(source);
+        files.mount("pack", std::move(*source));
+        const auto dir = starspeed::test_files::temp_root() / name;
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+        auto loaded = games::pack::load_pack(files, dir);
+        EXPECT_TRUE(loaded) << (loaded ? "" : loaded.error().message);
+        if (loaded)
+            game = std::move(loaded->campaign);
+        game->use_game_data(data);
+    }
+    games::common::ship_access& ships() {
+        return *dynamic_cast<games::common::ship_access*>(game->subsystem("ship"));
+    }
+};
+
+TEST(ship_model, a_campaign_of_a_game_with_its_own_ship_flies_it) {
+    own_ship_game g("starspeed_own_ship_campaign_test");
+    ASSERT_NE(g.game, nullptr);
+    auto& ships = g.ships();
+    ASSERT_NE(ships.player_model().declared(), nullptr);
+    ASSERT_NE(ships.escape_model().declared(), nullptr);
+    EXPECT_EQ(ships.player_model().systems(), nullptr);
+    EXPECT_THROW(ships.player_ship(), std::logic_error);
+    EXPECT_EQ(g.game->player_model().bay_count(), 3);
+    EXPECT_EQ(ships.player_model()->fitted_count(), 8);
+    // (The player's ship and the escape pod's new one are two ships.)
+    EXPECT_NE(ships.player_model().declared(), ships.escape_model().declared());
+    // A hit goes by the game's combat rules to the ship's own, with the arithmetic of its ship
+    // rules.
+    auto& rules = *ext::service_ref<hooks::combat_rules>(g.game->services());
+    core::msc_lcg rng(21);
+    const int before = ships.player_model()->fitted_count();
+    EXPECT_EQ(rules.ship_hit(*ships.player_model(), 3, combat::hit_effect::breaks, 2, rng), 0);
+    EXPECT_EQ(ships.player_model()->fitted_count(), before - 2);
+    EXPECT_EQ(ships.escape_model()->fitted_count(), before);
+    // The drive's working parts are the ship rules' to count.
+    EXPECT_EQ(ships.player_model()->drive_working(),
+              ships.player_model().declared()->working_in(2));
+}
+
+TEST(ship_model, the_ship_of_a_game_with_its_own_ship_is_saved_by_item_and_read_back) {
+    own_ship_game g("starspeed_own_ship_save_test");
+    ASSERT_NE(g.game, nullptr);
+    auto& ships = g.ships();
+    core::msc_lcg rng(5);
+    ships.player_model()->hit(combat::hit_effect::breaks, 3, rng);
+    ships.player_model()->add_spare(3, 4);
+    const auto written = combat::write_ship(*ships.player_model().declared());
+    const auto file =
+        starspeed::test_files::temp_root() / "starspeed_own_ship_save_test" / "saved.json";
+    const auto saved = g.game->save_to(file);
+    ASSERT_TRUE(saved) << saved.error().message;
+    // The saved ship is a list of the ids of items, and no block of bytes.
+    std::ifstream in(file);
+    const auto doc = nlohmann::json::parse(in);
+    ASSERT_TRUE(doc.contains("ship"));
+    EXPECT_TRUE(doc.at("ship").contains("declared"));
+    EXPECT_FALSE(doc.at("ship").contains("raw"));
+    EXPECT_EQ(doc.at("ship").at("declared").at("fitted").size(), 3u);
+    // Change the ship, then read the game back: it is the ship as it was saved.
+    ships.player_model() = ships.escape_model();
+    EXPECT_NE(combat::write_ship(*ships.player_model().declared()), written);
+    const auto loaded = g.game->load_from(file);
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    EXPECT_EQ(combat::write_ship(*ships.player_model().declared()), written);
+    // A saved game with a part where the socket does not take it is refused.
+    auto bad = doc;
+    bad["ship"]["declared"]["fitted"][2][0] = "lens";
+    const auto bad_file = file.parent_path() / "bad.json";
+    std::ofstream(bad_file) << bad.dump();
+    EXPECT_FALSE(g.game->load_from(bad_file));
+    // (And the saved game of an original cannot be made of this ship.)
+    EXPECT_FALSE(g.game->export_original_save(file.parent_path() / "ship.sav"));
 }
 
 } // namespace

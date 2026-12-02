@@ -148,7 +148,7 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
     }
     a.messages = fights_part().combat_messages;
     a.message_font = message_font_;
-    a.ship = ships().player_ship();
+    a.ship = ships().player_model();
     if (!fights_part().cockpit)
         fights_part().cockpit = load_cockpit();
     a.cockpit = fights_part().cockpit;
@@ -202,15 +202,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 return std::string();
         return ship_part().pod_home_text;
     };
-    a.emergency_refusal = [this](const combat::ship_systems& ship) {
+    a.emergency_refusal = [this](const combat::ship_model& ship) {
         aim_at_chosen_system(); // (the cockpit's drive keys go where the chart's cursor was left)
         return emergency_refusal(ship);
     };
-    a.on_emergency = [this](bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng,
+    a.on_emergency = [this](bool in_battle, combat::ship_model& ship, int missiles, core::rng& rng,
                             screens::combat_screen& cockpit) {
         return emergency_spindrive(in_battle, ship, missiles, rng, cockpit);
     };
-    a.on_drive_trap = [this](combat::ship_systems& ship) { return spring_drive_trap(ship); };
+    a.on_drive_trap = [this](combat::ship_model& ship) { return spring_drive_trap(ship); };
     a.empty = empty;
     const auto* approached = data().traits(empty ? 0 : rules->number());
     a.approach_rules_given = combat_service().approach(
@@ -219,9 +219,9 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                                          : combat::fight_traits{},
                               data().rules.refusal_halts_throttle));
     a.hit_amount = [this](int by, int amount) { return combat_service().hit_amount(by, amount); };
-    a.systems_hit = [this](combat::ship_systems& ship, int by, combat::hit_effect effect,
-                           int amount, core::rng& rng) {
-        return combat_service().systems_hit(ship, by, effect, amount, rng);
+    a.systems_hit = [this](combat::ship_model& ship, int by, combat::hit_effect effect, int amount,
+                           core::rng& rng) {
+        return combat_service().ship_hit(ship, by, effect, amount, rng);
     };
     for (const auto e : world_.view<variables>())
         a.damage_unit = combat_service().damage_unit(current_cluster_, world_.get<variables>(e).get("score.total"));
@@ -252,10 +252,10 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
         };
     a.detail_text = detail_text_;
     a.frame_rate_text = frame_rate_text_;
-    a.on_engine_room = [this](combat::ship_systems& ship) {
+    a.on_engine_room = [this](combat::ship_model& ship) {
         return make_engine_room(ship, [this, &ship] {
-            ships().player_ship() =
-                ship; // (a game saved from this cockpit has the ship as it now is)
+            ships().player_model() = combat::ship_holder(
+                ship.clone()); // (a game saved from this cockpit has the ship as it now is)
             spares_into_hold();
         });
     };
@@ -343,16 +343,16 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                 });
         };
     }
-    a.on_navigate = [this](const combat::ship_systems& ship, bool fighting) {
+    a.on_navigate = [this](const combat::ship_model& ship, bool fighting) {
         return navigate_from_fight(ship, fighting);
     };
-    a.on_spindrive = [this](const combat::ship_systems& ship, int missiles) {
+    a.on_spindrive = [this](const combat::ship_model& ship, int missiles) {
         return plain_spindrive(ship, missiles);
     };
     a.spindrive_in_fight = travel_words(14);
-    a.on_end = [this, system, species, level, opening](const combat::ship_systems& ship,
-                                                       int missiles, bool won) {
-        ships().player_ship() = ship;
+    a.on_end = [this, system, species, level, opening](const combat::ship_model& ship, int missiles,
+                                                       bool won) {
+        ships().player_model() = combat::ship_holder(ship.clone());
         spares_into_hold(); // (what was picked up and lost)
         // What is left in the store goes with the ship.
         for (const auto entity : world_.view<trade::ship_cargo>())
@@ -385,14 +385,15 @@ std::unique_ptr<ui::screen> campaign::make_combat(int species, int level, bool a
                     apply_outcome(bytes, vars, species, effect, &data().layout);
                 }
     };
-    a.on_end = [then = std::move(a.on_end), over](const combat::ship_systems& ship, int missiles, bool won) {
+    a.on_end = [then = std::move(a.on_end), over](const combat::ship_model& ship, int missiles,
+                                                  bool won) {
         then(ship, missiles, won);
         over(won);
     };
     if (!empty && !opening) {
         // Left by going back where it began, the fight's end is told to the game's flow.
         auto won_it = std::make_shared<bool>(false);
-        a.on_end = [then = std::move(a.on_end), won_it](const combat::ship_systems& ship,
+        a.on_end = [then = std::move(a.on_end), won_it](const combat::ship_model& ship,
                                                         int missiles, bool won) {
             then(ship, missiles, won);
             *won_it = won;
@@ -592,7 +593,8 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
                     a.backdrop->pal->colors[static_cast<std::size_t>(i)];
         a.font = font_;
         a.star_tables = fights_part().star_tables;
-        a.instruments.ship = &ships().escape_ship();
+        a.instruments.ship = ships().escape_model().systems();
+        a.instruments.model = &*ships().escape_model();
         return true;
     }
     if (!fights_part().cockpit)
@@ -613,7 +615,10 @@ bool campaign::menu_assets(screens::cockpit_menu_screen::assets& a) {
     a.font = font_;
     a.star_tables = fights_part().star_tables;
     a.instruments.ship =
-        &ships().escape_ship(); // (a menu over a cockpit shows that cockpit's readings instead)
+        ships()
+            .escape_model()
+            .systems(); // (a menu over a cockpit shows that cockpit's readings instead)
+    a.instruments.model = &*ships().escape_model();
     return true;
 }
 
@@ -762,7 +767,7 @@ std::unique_ptr<ui::screen> campaign::make_cockpit(entt::entity system) {
 
 std::unique_ptr<ui::screen> campaign::make_practice(int species) {
     // (A new ship, as the original's practice gives, and the hardest of the species' fights.)
-    ships().player_ship() = ships().escape_ship();
+    ships().player_model() = ships().escape_model();
     auto fight = make_combat(species, 3);
     if (!fight)
         return nullptr;

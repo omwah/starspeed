@@ -5,6 +5,7 @@
 // take"); until a game may leave one out, every one of them is present and answers as its owner
 // does.
 #include "games/common/campaign/travel.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/screens/screens.h"
 #include "games/common/trade/trade.h"
@@ -16,6 +17,7 @@
 #include <entt/entt.hpp>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -26,10 +28,21 @@ namespace starspeed::games::common {
 class ship_access {
 public:
     virtual ~ship_access() = default;
-    /// The ship the player flies.
-    virtual combat::ship_systems& player_ship() = 0;
+    /// The ship the player flies, whatever its shape.
+    virtual combat::ship_holder& player_model() = 0;
     /// A new ship, as the escape pod brings it.
-    virtual combat::ship_systems& escape_ship() = 0;
+    virtual combat::ship_holder& escape_model() = 0;
+    /// The same ships as the original games' (the engine room, the saved game and the status page
+    /// read their bytes). Throws `std::logic_error` for a game whose ship is of its own shape.
+    combat::ship_systems& player_ship() { return original_of(player_model()); }
+    combat::ship_systems& escape_ship() { return original_of(escape_model()); }
+
+private:
+    static combat::ship_systems& original_of(combat::ship_holder& ship) {
+        if (auto* const original = ship.systems())
+            return *original;
+        throw std::logic_error("the game's ship is not the original games' ship");
+    }
 };
 
 /// What the trade subsystem gives the others: each species' prices and the goods a new ship

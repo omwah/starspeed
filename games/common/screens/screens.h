@@ -7,6 +7,7 @@
 #include "games/common/audio/cue_names.h"
 #include "games/common/combat/enemy_species.h"
 #include "games/common/combat/fight_outcome.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/combat/world.h"
 #include "games/common/controls/flight_controls.h"
@@ -506,7 +507,7 @@ public:
     struct drive_hit {
         std::string line;
         bool broke = false;
-        combat::ship_systems ship;
+        combat::ship_holder ship;
     };
     /// Shows `hits` one after another over this cockpit, the world standing still, then goes on to the
     /// screen `after` makes.
@@ -546,7 +547,7 @@ public:
         /// What the enemy species' wreckage can give (an item of the ship's spares each, 0xFF: none).
         std::array<std::uint8_t, 8> salvage{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
         /// The player's ship as it goes into the fight.
-        combat::ship_systems ship;
+        combat::ship_holder ship;
         /// The cockpit's picture (the whole 320 x 200 screen with its own palette). Without it the
         /// fight is drawn on a plain field with text under it.
         std::shared_ptr<const content::image> cockpit;
@@ -560,7 +561,7 @@ public:
         /// How much of a species' hit reaches the ship (empty: all of it).
         std::function<int(int species, int amount)> hit_amount;
         /// Applies that to the ship's systems and returns what found nothing to break (empty: `ship_systems::hit`).
-        std::function<int(combat::ship_systems&, int species, combat::hit_effect effect, int amount,
+        std::function<int(combat::ship_model&, int species, combat::hit_effect effect, int amount,
                           core::rng&)>
             systems_hit;
         /// The picture a missile is flown from: the same size as the cockpit's, with a wide view
@@ -593,7 +594,7 @@ public:
         std::array<std::uint8_t, 4> light_colours{73, 168, 174, 13};
         /// Called when the player leaves the fight, with the ship as the fight left it, the
         /// missiles in the store, and whether the fight was won (the enemy gone, not fled from).
-        std::function<void(const combat::ship_systems&, int missiles, bool won)> on_end;
+        std::function<void(const combat::ship_model&, int missiles, bool won)> on_end;
         /// Called as the fight ends (just before `on_end`) with how it ended: won, paid off (a
         /// demand met), or lost (left, fled from, or given up).
         std::function<void(combat::fight_end)> on_outcome;
@@ -628,17 +629,20 @@ public:
         std::function<std::string()> pod_refusal;
         /// The emergency spindrive: why the ship cannot use it (empty if it can), and what it does
         /// (damages the ship, which it is given to change) and the screen it leads to.
-        std::function<std::string(const combat::ship_systems&)> emergency_refusal;
-        std::function<std::unique_ptr<screen>(bool in_battle, combat::ship_systems&, int missiles, core::rng&, combat_screen&)>
-            on_emergency; ///< returns the next screen, or null having asked this cockpit to show the hits
+        std::function<std::string(const combat::ship_model&)> emergency_refusal;
+        std::function<std::unique_ptr<screen>(bool in_battle, combat::ship_model&, int missiles,
+                                              core::rng&, combat_screen&)>
+            on_emergency; ///< returns the next screen, or null having asked this cockpit to show
+                          ///< the hits
         /// The plain spindrive out of a fight (no damage): the ship it leaves with and the missiles in
         /// the store; and what it says when the enemy is still fighting.
-        std::function<std::unique_ptr<screen>(const combat::ship_systems&, int missiles)> on_spindrive;
+        std::function<std::unique_ptr<screen>(const combat::ship_model&, int missiles)>
+            on_spindrive;
         std::string spindrive_in_fight;
         /// Asked before the drive goes: a tampered one harms the ship and says so instead (empty: it goes).
-        std::function<std::string(combat::ship_systems&)> on_drive_trap;
+        std::function<std::string(combat::ship_model&)> on_drive_trap;
         /// The engine room over the ship as it is in this cockpit (null: none).
-        std::function<std::unique_ptr<screen>(combat::ship_systems&)> on_engine_room;
+        std::function<std::unique_ptr<screen>(combat::ship_model&)> on_engine_room;
         /// Whether up and down steer the other way round; shared by the fights of a game (null: this one's own).
         std::shared_ptr<bool> airplane_control;
         /// The control layer of the cockpit (empty: the original's).
@@ -677,7 +681,7 @@ public:
             std::unique_ptr<screen> chart;
             std::shared_ptr<int> departure;
         };
-        std::function<navigation(const combat::ship_systems&, bool fighting)> on_navigate;
+        std::function<navigation(const combat::ship_model&, bool fighting)> on_navigate;
         /// Where everything of the cockpit is, and the space it is drawn in (its pictures are that
         /// size).
         cockpit_layout layout = original_cockpit_layout();
@@ -743,7 +747,10 @@ public:
     const flight::starfield& stars() const { return stars_; }
     /// How many game frames the fight has run.
     int frames() const { return frames_; }
-    const combat::ship_systems& ship() const { return ship_; }
+    /// The ship of the original games, as the fight holds it (a ship of another shape has none).
+    const combat::ship_systems& ship() const { return *ship_.systems(); }
+    /// The ship, whatever shape it is.
+    const combat::ship_model& ship_model() const { return *ship_; }
     int hits_taken() const { return hits_; }
     bool won() const { return won_; }
     /// The line the fight shows under the view (the end of it says what became of the enemy).
@@ -868,7 +875,7 @@ private:
     assets::pause_request::choice chosen_ = assets::pause_request::choice::none; ///< what it asked on closing
     int controls_serial_ = 0;
     bool practice_ = false; ///< a practice fight: Escape leaves it, and the cockpit's other pages are shut
-    combat::ship_systems ship_;
+    combat::ship_holder ship_;
     std::string banner_;
     int banner_clock_ = 0; ///< frames left to show `banner_`
     int target_ = -1;      ///< index of the chosen enemy ship, or -1

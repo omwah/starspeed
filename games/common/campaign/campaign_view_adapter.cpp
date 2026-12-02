@@ -76,6 +76,10 @@ combat::ship_systems& campaign_view_adapter::player_ship() {
     return game_.ships().player_ship();
 }
 
+combat::ship_model& campaign_view_adapter::player_model() {
+    return *game_.ships().player_model();
+}
+
 trade::holdings& campaign_view_adapter::cargo() {
     return game_.world_
         .get_or_emplace<trade::ship_cargo>(ensure_player(game_.world_), game_.fresh_cargo())

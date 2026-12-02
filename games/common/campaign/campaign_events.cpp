@@ -23,7 +23,7 @@ void campaign::give_gift(int part) {
         visit_home();
     } else if (part == 2) {
         // The gifted ship: every slot fitted, nothing in the hold.
-        ships().player_ship() = combat::ship_systems::gifted(ships().escape_ship().picks);
+        ships().player_model() = combat::ship_holder(ships().escape_model()->gifted());
         auto& cargo = world_.get<trade::ship_cargo>(player);
         std::ranges::fill(cargo.goods.components, 0);
         cargo.fuel = data().numbers.tank;
@@ -36,7 +36,7 @@ void campaign::visit_home() {
     auto& hold = mining_hold_of(player);
     auto& vars = world_.get<variables>(player).values;
     home_refit_state state;
-    state.armour = ships().player_ship().armour();
+    state.armour = ships().player_model()->plating();
     state.since_home = static_cast<std::int16_t>(vars["time.since_home"]);   // (a signed word)
     {
         auto seen = view();
@@ -45,7 +45,7 @@ void campaign::visit_home() {
     cargo.fuel = state.fuel;
     cargo.missiles = state.missiles;
     hold.pods = state.pods;
-    ships().player_ship().armour() = static_cast<std::int16_t>(state.armour);
+    ships().player_model()->set_plating(state.armour);
     spares_into_hold();
     vars["time.since_home"] = state.since_home;
 }
@@ -53,16 +53,18 @@ void campaign::visit_home() {
 // The star chart over a fight (Navigate): S there is the spindrive and Alt and S the emergency one,
 // each refused for the reasons the original gives; the destination chosen is the ship's.
 
-screens::combat_screen::assets::navigation campaign::navigate_from_fight(
-    const combat::ship_systems& ship, bool fighting) {
+screens::combat_screen::assets::navigation
+campaign::navigate_from_fight(const combat::ship_model& ship, bool fighting) {
     auto go = std::make_shared<int>(0);
+    // (What the cockpit's ship was as the chart opened: the refusals are about that ship.)
+    const auto kept = std::make_shared<const combat::ship_holder>(ship.clone());
     auto chart = make_chart();
     auto* map = static_cast<screens::starmap_screen*>(chart.get());
-    const auto asking = [this, ship, fighting, go](bool emergency) {
-        return [this, ship, fighting, go,
+    const auto asking = [this, kept, fighting, go](bool emergency) {
+        return [this, kept, fighting, go,
                 emergency](entt::entity to, std::string& refusal) -> std::unique_ptr<ui::screen> {
             travelling().journey().to = to;
-            auto why = emergency_refusal(ship);
+            auto why = emergency_refusal(**kept);
             if (why.empty() && !emergency && fighting)
                 why = travel_words(14);
             if (!why.empty()) {
@@ -96,7 +98,7 @@ bool campaign::bring_pod_home() {
         trip = world_event_service().pod(seen);
     }
     if (trip.replaces_ship)
-        ships().player_ship() = ships().escape_ship();
+        ships().player_model() = ships().escape_model();
     if (trip.restocks) {
         auto& goods = world_.get<trade::ship_cargo>(player);
         goods.goods.components = trading().starting_goods().components;
@@ -111,7 +113,7 @@ bool campaign::bring_pod_home() {
     }
     hold_into_spares();
     visit_home();
-    ships().player_ship().armour() = static_cast<std::int16_t>(trip.armour);
+    ships().player_model()->set_plating(trip.armour);
     spares_into_hold();
     publish(hooks::system_reached{{world_.get<star_system_info>(home).index}});
     return true;
@@ -140,12 +142,12 @@ void campaign::apply_event(const std::string& spec) {
     };
     switch (number) {
     case 0:
-        ships().player_ship().break_panel(rng_);
+        ships().player_model()->break_panel(rng_);
         if (auto* v = player_vars())
-            v->values[world_var::panels_broken] = ships().player_ship().panels_broken;
+            v->values[world_var::panels_broken] = ships().player_model()->panels_broken();
         break;
     case 1:
-        ships().player_ship().mend_panels();
+        ships().player_model()->mend_panels();
         if (auto* v = player_vars()) {
             v->values[world_var::panels_broken] = 0;
             v->values[data().talk.panels_mended_var] = 1;
@@ -157,7 +159,7 @@ void campaign::apply_event(const std::string& spec) {
         break;
     case 6:
         if (current_cluster_ == stripping_cluster)
-            ships().player_ship().strip(rng_);
+            ships().player_model()->strip(rng_);
         else if (auto* v = player_vars())
             ++v->values[world_var::goal_raise];
         break;

@@ -237,6 +237,8 @@ public:
     ship_model* operator->() const { return model_.get(); }
     /// The original games' ship held (null for a game's own shape).
     ship_systems* systems() const { return model_->systems(); }
+    /// The ship of a game's own shape held (null for the original games').
+    declared_ship* declared() const { return model_->declared(); }
 
 private:
     std::unique_ptr<ship_model> model_;

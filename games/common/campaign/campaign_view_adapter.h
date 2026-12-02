@@ -27,6 +27,7 @@ public:
     int live_worlds(hooks::species_number species) const override;
     bool treaty_with(hooks::species_number species) const override;
     combat::ship_systems& player_ship() override;
+    combat::ship_model& player_model() override;
     trade::holdings& cargo() override;
     core::rng& random() override;
     const content::string_table& strings() const override;

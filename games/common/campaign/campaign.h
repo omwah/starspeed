@@ -139,6 +139,8 @@ public:
     int resource_goal();
     const std::vector<int>& status_divisors() const { return ending_part().status_divisors; }
     const combat::ship_systems& player_ship() const { return ships().player_ship(); }
+    /// The player's ship, whatever its shape.
+    const combat::ship_model& player_model() const { return *ships().player_model(); }
     /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
     /// at rest.
     screens::instrument_readings instruments() const;
@@ -546,15 +548,18 @@ private:
     std::unique_ptr<ui::screen> travel_to(entt::entity to, std::string& refusal);
     std::unique_ptr<ui::screen> fly_on();
     void begin_journey(entt::entity to);
-    std::string emergency_refusal(const combat::ship_systems& ship) const;
+    std::string emergency_refusal(const combat::ship_model& ship) const;
+    /// The fuel a leg of this length takes a ship: its own rules say, or else the travel rules do,
+    /// by the working parts of its drive.
+    int fuel_for_leg(const combat::ship_model& ship, int length) const;
     /// Makes the system the chart's cursor was left on the drive's destination.
     void aim_at_chosen_system();
     /// A drive a talk has tampered with, asked for: it does not go, `ship` takes its harm, and what is said
     /// is returned (empty: nothing is wrong with it).
-    std::string spring_drive_trap(combat::ship_systems& ship);
-    std::unique_ptr<ui::screen> plain_spindrive(const combat::ship_systems& ship, int missiles);
+    std::string spring_drive_trap(combat::ship_model& ship);
+    std::unique_ptr<ui::screen> plain_spindrive(const combat::ship_model& ship, int missiles);
     /// (The ten hits are shown over `cockpit`, so no screen is returned.)
-    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_systems& ship,
+    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_model& ship,
                                                     int missiles, core::rng& rng,
                                                     screens::combat_screen& cockpit);
     /// The first two parts of a species' gift (1: the home visit's refit, 2: the gifted ship with
@@ -567,7 +572,7 @@ private:
     std::vector<std::uint8_t> species_symbols_; ///< the header byte of each species' systems
     /// The escape pod: a new ship at the home base, at the cost of time. Returns what to say, or
     /// empty if the ship is not stranded.
-    screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_systems& ship,
+    screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_model& ship,
                                                                    bool fighting);
     std::string travel_words(std::size_t index) const;
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
@@ -577,6 +582,8 @@ private:
                                                   bool flow_after = true);
     std::optional<screens::conversation_screen::translator> make_translator(int key, int kind);
     void load_ship_assets();
+    /// Gives the player a ship of the game's own shape when the game declares one.
+    void fit_ship_to_game();
     void fill_world_inputs(const dialog::conversation& conversation,
                            std::map<std::string, std::int64_t>& vars);
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
@@ -626,7 +633,8 @@ private:
     void load_trade_page();
     void load_engine_room();
     /// The engine room over `ship`; null when the program has no engine room. `on_leave` runs as it is left.
-    std::unique_ptr<ui::screen> make_engine_room(combat::ship_systems& ship, std::function<void()> on_leave);
+    std::unique_ptr<ui::screen> make_engine_room(combat::ship_model& ship,
+                                                 std::function<void()> on_leave);
     /// The components in the hold and the engine room's spares of those items are one thing (in the original,
     /// the same words): whichever of the two has just changed is copied to the other.
     void hold_into_spares();

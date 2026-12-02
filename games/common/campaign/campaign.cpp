@@ -56,7 +56,70 @@ void fit_trade_to_items(trade_access& trading, const hooks::game_data& data) {
         trading.starting_goods() = trade::holdings(data.items);
 }
 
+/// A game's own ship asks the `ship_rules` service of whatever registry the campaign has when it is
+/// asked: the campaign may be given other services after its ships are made.
+class service_ship_rules final : public combat::ship_rules {
+public:
+    explicit service_ship_rules(std::function<const combat::ship_rules&()> service)
+        : service_(std::move(service)) {}
+    int gun_delay(const combat::declared_ship& ship) const override {
+        return service_().gun_delay(ship);
+    }
+    int gun_damage(const combat::declared_ship& ship) const override {
+        return service_().gun_damage(ship);
+    }
+    int power_capacity(const combat::declared_ship& ship) const override {
+        return service_().power_capacity(ship);
+    }
+    int shield_front(const combat::declared_ship& ship) const override {
+        return service_().shield_front(ship);
+    }
+    int shield_back(const combat::declared_ship& ship) const override {
+        return service_().shield_back(ship);
+    }
+    int drive_working(const combat::declared_ship& ship) const override {
+        return service_().drive_working(ship);
+    }
+    int fuel_for(const combat::declared_ship& ship, int length) const override {
+        return service_().fuel_for(ship, length);
+    }
+    int hit(combat::declared_ship& ship, combat::hit_effect effect, int amount,
+            core::rng& rng) const override {
+        return service_().hit(ship, effect, amount, rng);
+    }
+    int demand(combat::declared_ship& ship, int count, core::rng& rng) const override {
+        return service_().demand(ship, count, rng);
+    }
+    void strip(combat::declared_ship& ship, core::rng& rng) const override {
+        service_().strip(ship, rng);
+    }
+    void surrender(combat::declared_ship& ship) const override { service_().surrender(ship); }
+    void restore(combat::declared_ship& ship, int bay) const override {
+        service_().restore(ship, bay);
+    }
+
+private:
+    std::function<const combat::ship_rules&()> service_;
+};
+
 } // namespace
+
+void campaign::fit_ship_to_game() {
+    // A game that gives its own ship flies it, new, and a new ship is the same ship: the player's
+    // and the escape pod's. A game that gives none keeps the original games' ship.
+    const auto layout = data().ship_layout;
+    if (!layout)
+        return;
+    auto& part = ship_part();
+    if (!part.declared_rules)
+        part.declared_rules =
+            std::make_unique<service_ship_rules>([this]() -> const combat::ship_rules& {
+                return *ext::service_ref<hooks::ship_rules>(*services_);
+            });
+    part.player_model() = combat::ship_holder(
+        std::make_unique<combat::declared_ship_model>(layout, *part.declared_rules));
+    part.escape_model() = part.player_model();
+}
 
 core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& files,
                                                             const std::filesystem::path& save_dir,
@@ -240,6 +303,7 @@ void campaign::load_engine_room() {
 /// Missing pieces just leave the ship viewer out.
 void campaign::load_ship_assets() {
     const auto& tables = content_->ships();
+    fit_ship_to_game();
     // (The file dialog's words are wanted without the ship's tables too: a game that lays its
     // window pages out without the cockpit has the dialog.)
     dialog_words_ = content_->screens().file_dialog;
@@ -331,8 +395,8 @@ void campaign::load_ship_assets() {
     fights_part().combat_messages[9] = fight.fleet_gone;
     fights_part().combat_messages[10] = fight.fleet_destroyed;
     fights_part().salvage_table = fight.salvage;
-    if (tables.new_ship)
-        ships().player_ship() = ships().escape_ship() = *tables.new_ship;
+    if (tables.new_ship && !data().ship_layout)
+        ships().player_model() = ships().escape_model() = combat::ship_holder(*tables.new_ship);
     if (!tables.angles->trig)
         return;
     const auto models = content_->model_set("ships");
@@ -396,6 +460,7 @@ std::vector<std::string> campaign::inherited_rules() const {
 void campaign::use_game_data(const hooks::game_data& data) {
     data_ = &data;
     fit_trade_to_items(trading(), data);
+    fit_ship_to_game();
     read_approach_lines();
     for (const auto& species : data.species_list) {
         const auto row = data.prices.find(species.name);

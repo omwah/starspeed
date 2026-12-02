@@ -65,6 +65,13 @@ void campaign::fill_world_inputs(const dialog::conversation& conversation,
             }
             continue;
         }
+        // (What the ship carries unfitted, in the original games' tables: another ship has none of
+        // them.)
+        if ((name == "ship.parts" || name == "ship.kept" || name == "ship.cleared") &&
+            !ships().player_model().systems()) {
+            vars[name] = 0;
+            continue;
+        }
         if (name == "ship.parts") {
             // How many of the ship's armour and engine parts are carried and not fitted (the original counts
             // the third table's twelve and the fifth's thirteen places, the latter running past its seven).
@@ -220,7 +227,7 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
     fill_world_inputs(*it->second, world_.get<variables>(player).values);
     // What the ramming has broken on the ship's panels (the conversations speak of it).
     world_.get<variables>(player).values[world_var::panels_broken] =
-        ships().player_ship().panels_broken;
+        ships().player_model()->panels_broken();
     // Hyperspeed's talks read and change what the ship carries (its tank, hold, spares and pods) as variables.
     auto mirror = std::make_shared<ship_mirror>();
     const auto sync = [this, mirror, player](bool after) {
@@ -231,11 +238,33 @@ std::unique_ptr<ui::screen> campaign::make_conversation(int species, int kind, b
         auto& cargo = world_.get_or_emplace<trade::ship_cargo>(player, fresh_cargo());
         auto& hold = mining_hold_of(player);
         auto& values = world_.get<variables>(player).values;
-        const ship_stores stores{cargo, hold, ships().player_ship().spares, ship_part().spare_cell};
+        if (auto* const original = ships().player_model().systems()) {
+            const ship_stores stores{cargo, hold, original->spares, ship_part().spare_cell};
+            if (after)
+                mirror->store(values, stores);
+            else
+                mirror->load(values, stores);
+            return;
+        }
+        // A ship of the game's own shape keeps its spares by item; the mirror reads them through
+        // a row of cells, the fitted items in their order.
+        auto& ship = *ships().player_model().declared();
+        std::array<std::int16_t, combat::ship_systems::spare_cells> cells{};
+        std::array<std::size_t, trade::component_count> places{};
+        const auto& items = *data().items;
+        const auto fitted = std::min({items.fitted_count(), cells.size(), places.size()});
+        for (std::size_t i = 0; i < fitted; ++i) {
+            places[i] = i;
+            cells[i] = static_cast<std::int16_t>(
+                ship.spares[static_cast<std::size_t>(items.fitted_item(i))]);
+        }
+        const ship_stores stores{cargo, hold, cells, places};
         if (after)
             mirror->store(values, stores);
         else
             mirror->load(values, stores);
+        for (std::size_t i = 0; i < fitted; ++i)
+            ship.spares[static_cast<std::size_t>(items.fitted_item(i))] = cells[i];
     };
     sync(false);
     const auto name = screens::species_name(strings_, species);
@@ -421,18 +450,18 @@ hooks::talk_result campaign::original_talk_action(int species, const std::string
         action.starts_with("ship_strip:")) {
         exchange_ship(true);
         if (action == "ship_renew")
-            ships().player_ship() = ships().escape_ship();
+            ships().player_model() = ships().escape_model();
         else if (action == "ship_remove_four")
-            ships().player_ship().surrender_set();
+            ships().player_model()->surrender();
         else if (action.starts_with("ship_take:")) { // (the group and the slot, joined by '.')
             const auto dot = action.find('.');
             if (dot != std::string::npos)
-                ships().player_ship().take(std::atoi(action.c_str() + 10),
-                                           std::atoi(action.c_str() + dot + 1));
+                ships().player_model()->take(std::atoi(action.c_str() + 10),
+                                             std::atoi(action.c_str() + dot + 1));
         } else if (action.starts_with("ship_strip:"))
-            ships().player_ship().strip_group(std::atoi(action.c_str() + 11));
+            ships().player_model()->strip_bay(std::atoi(action.c_str() + 11));
         else
-            ships().player_ship().restore(std::atoi(action.c_str() + 13));
+            ships().player_model()->restore(std::atoi(action.c_str() + 13));
         // The components in the hold are spares of the engine room: they follow what became of
         // those.
         if (action == "ship_renew" || action == "ship_remove_four")
@@ -573,7 +602,8 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (ship_part().engine_ui)
             engine = [this]() -> std::unique_ptr<ui::screen> {
-                auto room = make_engine_room(ships().player_ship(), [this] { spares_into_hold(); });
+                auto room =
+                    make_engine_room(*ships().player_model(), [this] { spares_into_hold(); });
                 if (room) // (the hold moves into the spares only for a room that opens)
                     hold_into_spares();
                 return room;
@@ -591,14 +621,15 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
     return table;
 }
 
-std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& ship,
+std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_model& ship,
                                                        std::function<void()> on_leave) {
-    if (!ship_part().engine_ui)
+    // (The engine room is laid out for the original games' ship: another ship has none yet.)
+    if (!ship_part().engine_ui || !ship.systems())
         return nullptr;
     if (!ship_part().engine_room)
         ship_part().engine_room =
             std::make_shared<const screens::engine_room>(*ship_part().engine_ui);
-    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, ship,
+    return std::make_unique<screens::engine_room_screen>(ship_part().engine_room, *ship.systems(),
                                                          std::move(on_leave));
 }
 
@@ -609,12 +640,25 @@ void campaign::give_components(int species, int count) {
         return;
     hold_into_spares();
     for (int i = 0; i < count; ++i)
-        ships().player_ship().add_spare(
+        ships().player_model()->add_spare(
             fights_part().salvage_table[at + (rng_.next15() & (kinds - 1))], 1);
     spares_into_hold();
 }
 
 void campaign::hold_into_spares() {
+    if (auto* const ship = ships().player_model().declared()) {
+        // (One store of loose parts for a ship of the game's own shape: the hold's counts are the
+        // spares.)
+        const auto& items = *data().items;
+        for (const auto p : world_.view<player_tag>())
+            if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
+                for (std::size_t slot = 0;
+                     slot < cargo->goods.components.size() && slot < items.fitted_count(); ++slot)
+                    ship->spares[static_cast<std::size_t>(items.fitted_item(slot))] =
+                        std::clamp(static_cast<int>(cargo->goods.components[slot]), 0,
+                                   combat::ship_shape::most_count);
+        return;
+    }
     for (const auto p : world_.view<player_tag>())
         if (const auto* cargo = world_.try_get<trade::ship_cargo>(p))
             for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)
@@ -623,6 +667,16 @@ void campaign::hold_into_spares() {
 }
 
 void campaign::spares_into_hold() {
+    if (const auto* const ship = ships().player_model().declared()) {
+        const auto& items = *data().items;
+        for (const auto p : world_.view<player_tag>())
+            if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
+                for (std::size_t slot = 0;
+                     slot < cargo->goods.components.size() && slot < items.fitted_count(); ++slot)
+                    cargo->goods.components[slot] =
+                        ship->spares[static_cast<std::size_t>(items.fitted_item(slot))];
+        return;
+    }
     for (const auto p : world_.view<player_tag>())
         if (auto* cargo = world_.try_get<trade::ship_cargo>(p))
             for (std::size_t item = 0; item < cargo->goods.components.size(); ++item)

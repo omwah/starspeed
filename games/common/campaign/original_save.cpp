@@ -106,7 +106,7 @@ std::string kept_byte(std::size_t block, std::size_t byte) {
 
 core::result<void> campaign::export_original_save(const std::filesystem::path& file) {
     using F = formats::original_save;
-    if (!has_original_saves())
+    if (!has_original_saves() || !ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
     if (std::filesystem::exists(file))
         return fail(errc::invalid, "a saved game of the original is not written over");
@@ -262,7 +262,7 @@ core::result<void> campaign::export_original_save(const std::filesystem::path& f
 
 core::result<std::unique_ptr<ui::screen>>
 campaign::import_original_save(const std::filesystem::path& file) {
-    if (!has_original_saves())
+    if (!has_original_saves() || !ships().player_model().systems())
         return fail(errc::unsupported, "this game has no saved game of an original");
     std::ifstream in(file, std::ios::binary);
     if (!in)

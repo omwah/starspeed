@@ -1,6 +1,7 @@
 #pragma once
 #include "content/tables.h"
 #include "core/rng.h"
+#include "games/common/combat/ship_model.h"
 #include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/ids.h"
 #include "games/common/trade/trade.h"
@@ -45,6 +46,11 @@ public:
     virtual bool treaty_with(species_number species) const = 0;
     /// The player's ship as the last fight left it.
     virtual combat::ship_systems& player_ship() = 0;
+    /// The same ship, whatever its shape (a game of its own shape's modules ask this one; the
+    /// answer for a view that has no ship is a failure).
+    virtual combat::ship_model& player_model() {
+        throw std::logic_error("this view has no ship model");
+    }
     virtual trade::holdings& cargo() = 0;
 
     /// The game's one stream of random numbers.

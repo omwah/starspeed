@@ -24,8 +24,8 @@ public:
     std::string_view name() const override { return subsystem_name; }
 
     // The service the others use (see `ship_access`).
-    combat::ship_systems& player_ship() override { return player_ship_; }
-    combat::ship_systems& escape_ship() override { return new_ship_; }
+    combat::ship_holder& player_model() override { return player_ship_; }
+    combat::ship_holder& escape_model() override { return new_ship_; }
 
     // What it keeps.
     /// What the ship viewer needs; empty if the models or palette are missing.
@@ -36,6 +36,9 @@ public:
     std::array<std::size_t, trade::component_count> spare_cell{};
     std::array<std::string, 6> system_names;
     std::array<std::uint8_t, 29> gauge_bars{};
+    /// What answers a game's own ship's questions of arithmetic: the game's `ship_rules` service,
+    /// asked each time (null while the ship is the original games').
+    std::unique_ptr<combat::ship_rules> declared_rules;
     std::string pod_home_text; ///< what the pod key says when there is no home base to go to
     /// The ship viewer's list: each species' ships with the distance each comes to, and the eye's
     /// slant.
@@ -43,8 +46,8 @@ public:
     std::uint16_t viewer_pitch = 0;
 
 private:
-    combat::ship_systems player_ship_; ///< the ship as the last fight left it
-    combat::ship_systems new_ship_;    ///< a new Trailblazer, as the escape pod brings
+    combat::ship_holder player_ship_; ///< the ship as the last fight left it
+    combat::ship_holder new_ship_;    ///< a new ship, as the escape pod brings
 };
 
 } // namespace starspeed::games::common

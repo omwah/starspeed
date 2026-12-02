@@ -124,14 +124,19 @@ nlohmann::json campaign::save_document() {
             if (in_file_order[i] == travel_part().journey_from)
                 from = static_cast<int>(i);
         nlohmann::json ship;
-        ship["raw"] =
-            std::vector<int>(ships().player_ship().raw.begin(), ships().player_ship().raw.end());
-        ship["kinds"] = std::vector<int>(ships().player_ship().kind_counts.begin(),
-                                         ships().player_ship().kind_counts.end());
-        ship["spares"] = std::vector<int>(ships().player_ship().spares.begin(),
-                                          ships().player_ship().spares.end());
-        ship["flash"] = std::vector<int>(ships().player_ship().flash.begin(),
-                                         ships().player_ship().flash.end());
+        if (const auto* const own = ships().player_model().declared()) {
+            // (A ship of the game's own shape is saved by the ids of its items, not by place.)
+            ship["declared"] = nlohmann::json::parse(combat::write_ship(*own));
+        } else {
+            ship["raw"] = std::vector<int>(ships().player_ship().raw.begin(),
+                                           ships().player_ship().raw.end());
+            ship["kinds"] = std::vector<int>(ships().player_ship().kind_counts.begin(),
+                                             ships().player_ship().kind_counts.end());
+            ship["spares"] = std::vector<int>(ships().player_ship().spares.begin(),
+                                              ships().player_ship().spares.end());
+            ship["flash"] = std::vector<int>(ships().player_ship().flash.begin(),
+                                             ships().player_ship().flash.end());
+        }
         ship["space"] = std::vector<int>(travelling().space_position().begin(),
                                          travelling().space_position().end());
         ship["adrift"] = travelling().ship_adrift();
@@ -189,10 +194,21 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 for (std::size_t i = 0; i < out.size(); ++i)
                     out[i] = static_cast<std::remove_reference_t<decltype(out[i])>>((*f)[i].template get<int>());
         };
-        fill("raw", ships().player_ship().raw);
-        fill("kinds", ships().player_ship().kind_counts);
-        fill("spares", ships().player_ship().spares);
-        fill("flash", ships().player_ship().flash);
+        if (auto* const own = ships().player_model().declared()) {
+            const auto saved = it->find("declared");
+            auto read = saved == it->end()
+                            ? core::result<combat::declared_ship>(fail(
+                                  errc::invalid, "the saved game has no ship of this game's shape"))
+                            : combat::read_ship(own->layout, saved->dump());
+            if (!read)
+                return fail(errc::invalid, read.error().message);
+            *own = std::move(*read);
+        } else {
+            fill("raw", ships().player_ship().raw);
+            fill("kinds", ships().player_ship().kind_counts);
+            fill("spares", ships().player_ship().spares);
+            fill("flash", ships().player_ship().flash);
+        }
         fill("space", travelling().space_position());
         travelling().ship_adrift() = it->value("adrift", false);
         const int from = it->value("from", -1);
