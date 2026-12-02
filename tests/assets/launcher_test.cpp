@@ -28,9 +28,13 @@ std::string quoted(const fs::path& p) {
 
 /// Runs the launcher with `arguments` and gives its exit status (-1 if it did not run).
 int launch(const std::string& arguments) {
-    const std::string command = quoted(STARSPEED_LAUNCHER) + " " + arguments + " > " +
-                                quoted(starspeed::test_files::temp_root() / "launcher_out.txt") +
-                                " 2>&1";
+    std::string command = quoted(STARSPEED_LAUNCHER) + " " + arguments + " > " +
+                          quoted(starspeed::test_files::temp_root() / "launcher_out.txt") +
+                          " 2>&1";
+#ifdef _WIN32
+    // cmd.exe /c strips the first and the last quote of a command that starts with one.
+    command = "\"" + command + "\"";
+#endif
     const int status = std::system(command.c_str());
 #ifdef _WIN32
     return status;
