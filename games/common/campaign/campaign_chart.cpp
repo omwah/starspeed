@@ -180,6 +180,42 @@ std::map<std::string, std::int64_t>* campaign::mod_variables() {
                                             : &world_.get<variables>(*players.begin()).values;
 }
 
+std::optional<campaign::socket_look> campaign::look_at_socket(std::string_view bay,
+                                                              int index) const {
+    if (!has_subsystem(subsystem_names::ship))
+        return std::nullopt;
+    const auto* const ship = ships().player_model()->declared();
+    if (!ship || !ship->layout || index < 0)
+        return std::nullopt;
+    const auto& layout = *ship->layout;
+    for (std::size_t b = 0; b < layout.bays.size(); ++b) {
+        if (layout.bays[b].name != bay)
+            continue;
+        if (static_cast<std::size_t>(index) >= ship->bays[b].size())
+            return std::nullopt;
+        const auto& socket = ship->bays[b][static_cast<std::size_t>(index)];
+        socket_look look;
+        if (socket.part >= 0 && static_cast<std::size_t>(socket.part) < layout.item_ids.size())
+            look.part = layout.item_ids[static_cast<std::size_t>(socket.part)];
+        look.working = socket.working;
+        look.hit = socket.hit;
+        return look;
+    }
+    return std::nullopt;
+}
+
+std::optional<long long> campaign::hold_count_of(std::string_view item) const {
+    if (!has_subsystem(subsystem_names::trade))
+        return std::nullopt;
+    const auto number = data().items->find(std::string(item));
+    if (number < 0)
+        return std::nullopt;
+    const auto players = world_.view<player_tag, trade::ship_cargo>();
+    if (players.begin() == players.end())
+        return std::nullopt;
+    return world_.get<trade::ship_cargo>(*players.begin()).goods.count(number);
+}
+
 void campaign::forget_game() {
     if (!trade_part().first_prices)
         trade_part().first_prices = trading().prices();

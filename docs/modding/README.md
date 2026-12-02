@@ -198,6 +198,8 @@ strings, is not counted, so a mod that does enough of it can still hold up the g
 | `action(name, function)` | handles a conversation's action of the mod's own; in the main script only |
 | `override(rule, function)` | lays the function over one of the game's rules; in the main script only |
 | `on(event, function)` | calls the function when the event happens; in the main script only, at most 16 to an event |
+| `ship.socket(bay, n)` | what the declared ship holds in socket `n` (from 1) of the bay of that name: a table of `part` (an item's id; missing if empty), `working` and `hit`; nil if there is no such socket, or the game's ship is not a declared one. Read only |
+| `hold.count(item)` | how many of the item (by its id) the hold carries; an error for an id the game has no item of. Read only |
 | `register_action(name, codes, where)` | adds an action to the player's keys; in the main script only, at most 32 |
 
 The game's variables are there once a game is being played, so a mod reads them in its handlers, not as it loads.
@@ -256,6 +258,13 @@ override, with the same tables.
 `action(name, fn)` handles an action of the mod's own, named `mod.<id>.<action>`, that a conversation asks for. `fn(call)` is
 given `species`, `name` and `arg`, and answers `handled` and `follow_up` as above; with `handled = false` the action
 passes on to the rules underneath.
+
+An action may also answer `{open = "<screen>"}`, a request to the game's flow to open that screen of its catalogue
+(1 to 32 of `a-z`, `0-9` and `_`; not `talk`). It is the same as answering `handled = true` with that name as
+`follow_up`: the game says on the error stream if the screen cannot be made, and carries on without it. The two forms
+may not be mixed. A conversation graph's list line is taken only if its conditions still hold when it is chosen: a
+mod that changed what they read after the line was shown has the choice refused, with none of its effects applied,
+and the lines shown made again. These are additions to `api = 1`.
 
 ### How ships fight
 

@@ -126,6 +126,19 @@ protected:
             return std::make_unique<listening_host>(c, actions_);
         };
         sources.variables = [this] { return playing_ ? &vars_ : nullptr; };
+        sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
+            const auto it = hold_.find(std::string(item));
+            return playing_ && it != hold_.end() ? std::optional<long long>(it->second)
+                                                 : std::nullopt;
+        };
+        sources.ship_socket = [](std::string_view bay,
+                                 int index) -> std::optional<lua_sources::socket_view> {
+            if (bay == "engine" && index == 0)
+                return lua_sources::socket_view{"drive", true, false};
+            if (bay == "engine" && index == 1)
+                return lua_sources::socket_view{"", false, true};
+            return std::nullopt;
+        };
         sources.data = &data_;
         sources.game_module = "starspeed.some-game";
         sources.log = [this](std::string_view mod, std::string_view line) {
@@ -160,6 +173,7 @@ protected:
     hooks::game_data data_;
     starspeed::games::ui::action_registry actions_;
     hooks::variable_map vars_;
+    std::map<std::string, long long> hold_; ///< what `ss.hold.count` sees, by item id
     bool playing_ = true;
     std::vector<std::string> log_;
 };
@@ -222,6 +236,32 @@ TEST_F(lua_mods, read_any_variable_and_write_their_own) {
     EXPECT_NE(log_[2].find("'race.2.standing' is now 'species.2.standing'"), std::string::npos)
         << log_[2];
     EXPECT_EQ(log_[3], "m: true\ttrue");
+}
+
+TEST_F(lua_mods, read_the_ships_sockets_and_the_hold_but_not_change_them) {
+    hold_["ore"] = 12;
+    ASSERT_TRUE(load_one(R"(
+        local ss = starspeed
+        ss.on("game_loaded", function()
+            local a, b = ss.ship.socket("engine", 1), ss.ship.socket("engine", 2)
+            print(a.part, a.working, a.hit, b.part, b.working, b.hit)
+            print(ss.ship.socket("engine", 3), ss.ship.socket("hold", 1), ss.ship.socket("engine", 0))
+            print(ss.hold.count("ore"))
+            print((select(2, pcall(ss.hold.count, "gold"))))
+            print(pcall(ss.ship.socket, "engine", "x") == false, ss.ship.set == nil, ss.hold.add == nil)
+        end))"));
+    publish(hooks::game_loaded{});
+    ASSERT_EQ(log_.size(), 5u);
+    EXPECT_EQ(log_[0], "m: drive\ttrue\tfalse\tnil\tfalse\ttrue");
+    EXPECT_EQ(log_[1], "m: nil\tnil\tnil");
+    EXPECT_EQ(log_[2], "m: 12");
+    EXPECT_NE(log_[3].find("gold"), std::string::npos) << log_[3];
+    EXPECT_EQ(log_[4], "m: true\ttrue\ttrue");
+    // With no game being played there is nothing to count.
+    log_.clear();
+    playing_ = false;
+    publish(hooks::game_loaded{});
+    EXPECT_FALSE(log_.empty());
 }
 
 TEST_F(lua_mods, have_no_variables_without_a_game) {
@@ -1662,6 +1702,30 @@ TEST_F(lua_rules, keep_the_follow_up_arguments_of_the_layer_beneath) {
     EXPECT_EQ(changed.follow_args.number("table", -1), -1);
 }
 
+TEST_F(lua_rules, an_action_may_ask_the_flow_to_open_a_screen) {
+    playing_ = true;
+    ASSERT_TRUE(load_one(R"(
+        starspeed.action("mod.m.go", function(call)
+            if call.arg == "bad" then return {open = "Not A Screen"} end
+            if call.arg == "talk" then return {open = "talk"} end
+            if call.arg == "num" then return {open = 5} end
+            return {open = "system_page"}
+        end))"));
+    const auto opened = act("mod.m.go", "ok");
+    EXPECT_TRUE(opened.handled);
+    EXPECT_EQ(opened.follow_up, "system_page");
+    EXPECT_FALSE(switched_off());
+    EXPECT_FALSE(act("mod.m.go", "bad").handled);
+    EXPECT_TRUE(switched_off());
+    modules_ = {};
+    ASSERT_TRUE(load_one(R"(
+        starspeed.action("mod.m.go", function(call)
+            return {open = call.arg}
+        end))"));
+    EXPECT_FALSE(act("mod.m.go", "talk").handled);
+    EXPECT_TRUE(switched_off());
+}
+
 TEST_F(lua_rules, include_actions_a_mod_names_for_itself) {
     playing_ = true;
     ASSERT_TRUE(load_one(R"(
@@ -2117,8 +2181,8 @@ TEST_F(lua_mods, are_given_the_functions_the_modding_guide_lists_and_no_others) 
     ASSERT_TRUE(load_one(R"(
         for name in pairs(starspeed.game) do assert(({module = 1, api = 1, clusters = 1, species_list = 1})[name], name) end
         for name, value in pairs(starspeed) do
-            if name == "vars" then
-                for inner in pairs(value) do print("vars." .. inner) end
+            if name == "vars" or name == "ship" or name == "hold" then
+                for inner in pairs(value) do print(name .. "." .. inner) end
             else
                 print(name)
             end

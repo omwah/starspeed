@@ -444,6 +444,15 @@ public:
     }
     /// The world's named integers, for a mod to read and write (null: no game is being played).
     std::map<std::string, std::int64_t>* mod_variables();
+    /// What a socket of the declared ship holds, for a script: the fitted item's id (empty: none),
+    /// whether it works and whether a hit knocked it out. Nothing without such a socket.
+    struct socket_look {
+        std::string part;
+        bool working = false, hit = false;
+    };
+    std::optional<socket_look> look_at_socket(std::string_view bay, int index) const;
+    /// How many of an item (by id) the hold carries; nothing if the game has no such item.
+    std::optional<long long> hold_count_of(std::string_view item) const;
     /// A mod's page over the game being played (null if it cannot be drawn).
     std::unique_ptr<ui::screen> make_mod_page(screens::page_source source);
     /// The page this tick's keys ask for, over a cockpit or a chart (null: none).

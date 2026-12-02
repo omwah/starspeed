@@ -288,6 +288,38 @@ void lua_mod_loader::give_functions(lua_mod& mod, const std::shared_ptr<lua_page
         lua_pushinteger(l, it == values.end() ? 0 : it->second);
         return 1;
     });
+    // Read-only views of the declared ship and the hold. A socket is named by its bay and its place
+    // in the bay from 1: `ss.ship.socket("engine", 1)`; it answers a table of `part` (an item's id,
+    // or nil), `working` and `hit`, or nil if there is no such socket.
+    mod.define("ship.socket", [this](lua_State* l) {
+        const char* const bay = luaL_checkstring(l, 1);
+        const lua_Integer index = luaL_checkinteger(l, 2);
+        const auto socket = sources_.ship_socket && index >= 1 && index <= 1024
+                                ? sources_.ship_socket(bay, static_cast<int>(index) - 1)
+                                : std::nullopt;
+        if (!socket) {
+            lua_pushnil(l);
+            return 1;
+        }
+        lua_createtable(l, 0, 3);
+        if (!socket->part.empty()) {
+            lua_pushstring(l, socket->part.c_str());
+            lua_setfield(l, -2, "part");
+        }
+        lua_pushboolean(l, socket->working);
+        lua_setfield(l, -2, "working");
+        lua_pushboolean(l, socket->hit);
+        lua_setfield(l, -2, "hit");
+        return 1;
+    });
+    mod.define("hold.count", [this](lua_State* l) {
+        const char* const item = luaL_checkstring(l, 1);
+        const auto count = sources_.hold_count ? sources_.hold_count(item) : std::nullopt;
+        if (!count)
+            luaL_error(l, "no game is being played, or the game has no item '%s'", item);
+        lua_pushinteger(l, *count);
+        return 1;
+    });
     mod.define("vars.set", [id = mod.id(), variables, name_of](lua_State* l) {
         const std::string name = own_variable(l, id, name_of(l));
         const lua_Integer value = luaL_checkinteger(l, 2);

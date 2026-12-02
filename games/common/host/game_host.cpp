@@ -151,6 +151,18 @@ core::result<void> game_host::load_modules(std::span<const builtin_module> table
                                              *actions_, data_, data_read_);
     };
     sources.variables = [this] { return campaign_ ? campaign_->mod_variables() : nullptr; };
+    sources.ship_socket = [this](std::string_view bay,
+                                 int index) -> std::optional<script::lua_sources::socket_view> {
+        if (!campaign_)
+            return std::nullopt;
+        const auto look = campaign_->look_at_socket(bay, index);
+        if (!look)
+            return std::nullopt;
+        return script::lua_sources::socket_view{look->part, look->working, look->hit};
+    };
+    sources.hold_count = [this](std::string_view item) -> std::optional<long long> {
+        return campaign_ ? campaign_->hold_count_of(item) : std::nullopt;
+    };
     sources.data = &data_;
     sources.game_module = game_module_;
     const auto lua = std::make_shared<script::lua_mod_loader>(std::move(sources), mods.mods);

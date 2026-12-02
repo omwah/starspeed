@@ -673,6 +673,21 @@ bool conversation_runner::choose(std::size_t n) {
     const std::size_t shown = current_->list.empty() ? 0 : lines_.size();
     if (n >= shown + current_->choices.size())
         return false;
+    // A line is taken only if its conditions still hold: a script may have changed what they read
+    // since the line was shown. If not, the lines shown are made again and nothing is applied.
+    if (n < shown) {
+        const auto& line = current_->list[lines_[n]];
+        const bool still = std::all_of(line.when.begin(), line.when.end(),
+                                       [&](const condition& w) { return holds(w, *variables_); });
+        if (!still) {
+            lines_.clear();
+            for (std::size_t i = 0; i < current_->list.size(); ++i)
+                if (std::all_of(current_->list[i].when.begin(), current_->list[i].when.end(),
+                                [&](const condition& w) { return holds(w, *variables_); }))
+                    lines_.push_back(i);
+            return false;
+        }
+    }
     const conv_choice& ch = n < shown ? current_->list[lines_[n]].choice : current_->choices[n - shown];
     for (const auto& e : ch.effects)
         apply(e, *variables_);

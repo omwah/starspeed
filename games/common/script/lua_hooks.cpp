@@ -566,7 +566,37 @@ public:
         }
         points::talk_action_result answer;
         std::string why;
-        if (!read_value(l, answer, why))
+        // `{open = "<screen>"}` asks the flow to open a screen of the game's catalogue; the game
+        // checks that it exists and can be made when it comes to it.
+        bool opens = false;
+        if (lua_istable(l, -1)) {
+            lua_getfield(l, -1, "open");
+            if (!lua_isnil(l, -1)) {
+                opens = true;
+                std::size_t size = 0;
+                const char* const text =
+                    lua_type(l, -1) == LUA_TSTRING ? lua_tolstring(l, -1, &size) : nullptr;
+                const std::string_view screen =
+                    text ? std::string_view(text, size) : std::string_view();
+                const bool plain =
+                    !screen.empty() && screen.size() <= 32 &&
+                    std::ranges::all_of(screen, [](char c) {
+                        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                    });
+                if (!plain)
+                    why = "open is not the plain name of a screen";
+                else if (screen == "talk")
+                    why = "open may not name the conversation";
+                else {
+                    answer.handled = true;
+                    answer.follow_up = std::string(screen);
+                }
+            }
+            lua_pop(l, 1);
+        }
+        if (opens) {
+            // (answered above)
+        } else if (!read_value(l, answer, why))
             why = "its answer " + why;
         else if (!is_follow_up(answer.follow_up))
             why = "follow_up is not \"\", \"trade\", \"trade_special:<table>\" or \"ending\"";

@@ -377,6 +377,30 @@ TEST(dialog_conversation, builds_a_list_from_the_lines_that_hold) {
     EXPECT_TRUE(both.finished());
 }
 
+TEST(dialog_conversation,
+     a_line_whose_conditions_no_longer_hold_is_refused_and_its_effects_not_applied) {
+    const auto parsed = parse_conversation(json::parse(R"({
+      "bin": "x.bin",
+      "start": [ { "state": "ask" } ],
+      "states": {
+        "ask": { "node": 0,
+                 "list": [ { "text": 2, "when": [ { "var": "ok", "op": "==", "value": 1 } ],
+                             "effects": [ { "var": "paid", "add": 1 } ], "target": "done" } ],
+                 "choices": [ { "target": "$end" } ] },
+        "done": { "node": 1, "choices": [ { "target": "$end" } ] }
+      }
+    })"));
+    ASSERT_TRUE(parsed) << parsed.error().message;
+    std::map<std::string, std::int64_t> vars{{"ok", 1}};
+    conversation_runner r(*parsed, vars);
+    ASSERT_EQ(r.lines().size(), 1u);
+    vars["ok"] = 0; // (a script changed it after the line was shown)
+    EXPECT_FALSE(r.choose(0));
+    EXPECT_EQ(vars.count("paid"), 0u);
+    EXPECT_TRUE(r.lines().empty());
+    EXPECT_EQ(r.current()->id, "ask");
+}
+
 // The Humans' variables are found by their name; here they are numbered as the game numbers them.
 const starspeed::games::common::species_vars humans([](std::string_view) { return 20; });
 

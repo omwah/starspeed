@@ -45,6 +45,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,6 +61,17 @@ struct lua_sources {
     std::function<std::unique_ptr<hooks::mod_host>(ext::context&)> make_host;
     /// The world's named integers, at the time of a call (null: no game is being played).
     std::function<hooks::variable_map*()> variables;
+    /// What a socket of the declared ship holds (`ss.ship.socket`): the id of the item fitted
+    /// (empty: none), whether it works and whether a hit knocked it out. Nothing if there is no
+    /// such socket or no declared ship.
+    struct socket_view {
+        std::string part;
+        bool working = false, hit = false;
+    };
+    std::function<std::optional<socket_view>(std::string_view bay, int index)> ship_socket;
+    /// How many of an item the hold carries (`ss.hold.count`); nothing if the game has no such item
+    /// or no game is being played.
+    std::function<std::optional<long long>(std::string_view item)> hold_count;
     const hooks::game_data* data = nullptr; ///< the game's data, which `ss.game` shows
     std::string game_module;                ///< the id of the game's module
     /// Writes a line of a mod's (none given: to the error output).
