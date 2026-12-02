@@ -33,7 +33,24 @@ name, and the campaign goes on as if the flow had given no answer.
 An action of a conversation hands over to a screen with `talk_result::follow_up`. Besides `trade`,
 `trade_special:<table>` and `ending`, it may now be any name of the catalogue; `follow_args` holds what the screen is
 asked for, and the species spoken to is given as `species` unless it says otherwise. A name that cannot be made is
-refused as above, and the conversation goes on.
+refused as above, and the conversation goes on. The `ending` follow-up takes an `outcome` in `follow_args`: the name of
+one of the outcomes the game's [ending layout](layouts-ending.md#the-outcomes) declares, so that a talk can end the game
+in a way of its own. The screen `ending` is asked for the same way (`outcome`).
+
+## The home visit and the pod
+
+A game's `world_events` (a C++ module's service) has two steps beside `ship_lost`, each of which a module may replace;
+by default each is what the original games do.
+
+- `home_visit(view, arriving)` is asked when the ship comes home (or a species' gift refits it): it is given the ship's
+  fuel, missiles, mining pods, armour and the days since it was last home, and answers the same after the visit. The
+  original's answer fills the tank, the craft store and the pods from the game's numbers and turns each fifty days away
+  into one point of armour, up to fifteen.
+- `pod(view)` is asked when the escape pod brings the player home, before `ship_lost` is told. It answers a `pod_trip`:
+  whether the ship is replaced by the new one (`replaces_ship`), whether the hold is given the starting goods
+  (`restocks`), the `days` the trip adds to the expedition's time (2,000, less the days since the ship was last home),
+  and the armour the new ship has once home (15). A game whose loss ends it gives `replaces_ship` and `restocks` false,
+  no days, and ends the game from `ship_lost` (or from a flow's answer to the `ship_lost` event).
 
 ## Writing one
 

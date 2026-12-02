@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -234,6 +236,47 @@ core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& da
     return {};
 }
 
+core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::game_data& data) {
+    if (!data.program.own_rules)
+        return {};
+    const auto manifests = files.read_layers(manifest_file);
+    if (!manifests || manifests->empty())
+        return core::fail(core::errc::not_found, "there is no pack here");
+    const auto& pack = manifests->front().origin;
+    // (What the pack's own copy of a record says; a mod's copy over it is its own business.)
+    const auto own_copy = [&](const char* path) -> std::optional<nlohmann::json> {
+        const auto layers = files.read_layers(path);
+        if (!layers)
+            return std::nullopt;
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                auto in =
+                    nlohmann::json::parse(layer.data.begin(), layer.data.end(), nullptr, false);
+                if (!in.is_discarded())
+                    return in;
+            }
+        return std::nullopt;
+    };
+    // The translator's number of places is the pack's own, not the original panel's.
+    if (const auto talk = own_copy("layouts/talk.json"); talk && talk->is_object())
+        for (const char* key : {"choices", "buttons"})
+            if (!talk->contains(key))
+                return core::fail(core::errc::invalid,
+                                  std::string("layouts/talk.json: a game with its own rules must "
+                                              "give '") +
+                                      key + "' (the places of the translator's panel)");
+    // Its endings are declared by name, not the original's three by number.
+    if (const auto ending = own_copy("layouts/ending.json"); ending && ending->is_object())
+        if (const auto at = ending->find("outcomes"); at != ending->end() && at->is_array())
+            for (std::size_t i = 0; i < at->size(); ++i)
+                if (!(*at)[i].is_object() || !(*at)[i].contains("name"))
+                    return core::fail(core::errc::invalid,
+                                      "layouts/ending.json: outcome " + std::to_string(i) +
+                                          ": a game with its own rules must declare each outcome "
+                                          "as an object with a 'name'");
+    return {};
+}
+
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,
                                     core::shared_rng chance) {
     auto manifest = read_manifest(files);
@@ -259,6 +302,8 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(fields.error());
     if (auto systems = read_pack_systems(files, from.data); !systems)
         return std::unexpected(systems.error());
+    if (auto descriptions = read_pack_descriptions(files, from.data); !descriptions)
+        return std::unexpected(descriptions.error());
     auto content = read_pack_content(files, from.data.items->size());
     if (!content)
         return std::unexpected(content.error());

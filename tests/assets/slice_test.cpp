@@ -1679,6 +1679,12 @@ TEST(lightspeed_slice, starts_from_a_saved_game_of_the_original) {
         EXPECT_TRUE(starspeed::testing::has_words(page, {25, 0xFC03E1018F3E7138ull})) << page;
         EXPECT_NE(page.find("Didinium"), std::string::npos) << page;
     }
+    { // An outcome the layout declares is asked for by name; one it does not declare is refused.
+        auto named = game.value()->make_ending("supremacy");
+        ASSERT_NE(named, nullptr);
+        EXPECT_NE(dynamic_cast<games::common::ending_screen*>(named.get()), nullptr);
+        EXPECT_EQ(game.value()->make_ending("no_such_outcome"), nullptr);
+    }
     {   // A treaty signed in a species' conversation (the Cicis' graph writes the byte of its record).
         game.value()->world().get<games::variables>(player).values["species.3.treaty"] = 1;
         auto ending = game.value()->make_ending();

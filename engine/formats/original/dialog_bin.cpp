@@ -46,7 +46,21 @@ std::vector<std::string> dialog_bin::options(std::size_t n) const {
     return out;
 }
 
-core::result<dialog_bin> parse_dialog_bin(core::byte_view file) {
+core::result<void> check_dialog_limits(const dialog_bin& bin, dialog_limits limits) {
+    for (std::size_t i = 0; i < bin.nodes.size(); ++i) {
+        const auto& n = bin.nodes[i];
+        if (n.left_count > limits.left || n.right_count > limits.right)
+            return fail(errc::bad_format, "dialogue: node " + std::to_string(i) + " has " +
+                                              std::to_string(n.left_count) + " choices and " +
+                                              std::to_string(n.right_count) +
+                                              " buttons, and the screen has places for " +
+                                              std::to_string(limits.left) + " and " +
+                                              std::to_string(limits.right));
+    }
+    return {};
+}
+
+core::result<dialog_bin> parse_dialog_bin(core::byte_view file, dialog_limits limits) {
     core::byte_reader r(file);
     const std::size_t count = r.u16();
     if (!r.ok())
@@ -98,6 +112,8 @@ core::result<dialog_bin> parse_dialog_bin(core::byte_view file) {
         if (auto c = check(n.prose, "the prose"); !c)
             return std::unexpected(c.error());
     }
+    if (auto c = check_dialog_limits(bin, limits); !c)
+        return std::unexpected(c.error());
     return bin;
 }
 

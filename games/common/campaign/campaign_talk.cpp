@@ -364,8 +364,10 @@ std::unique_ptr<ui::screen> campaign::talk_action(int species, const std::string
 
 std::unique_ptr<ui::screen> campaign::follow_up_screen(int species,
                                                        const hooks::talk_result& result) {
-    if (result.follow_up == "ending")
-        return make_ending();
+    if (result.follow_up == "ending") {
+        const auto named = result.follow_args.texts.find("outcome");
+        return make_ending(named == result.follow_args.texts.end() ? std::string() : named->second);
+    }
     if (result.follow_up == "trade")
         return make_trade(species);
     if (result.follow_up.starts_with("trade_special:"))

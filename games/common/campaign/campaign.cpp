@@ -109,6 +109,16 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         auto& parsed = *said;
         if (!parsed)
             return fail(parsed.error().code, file + ": " + parsed.error().message);
+        // The words may have no more choices than the translator has places for. (The originals'
+        // files have nodes with a third button that no place shows, so the buttons are not
+        // counted against the places.)
+        if (const auto& panel = g->content_->translator().layout) {
+            formats::dialog_limits limits;
+            limits.left = static_cast<std::size_t>(panel->choice_count);
+            const auto fits = formats::check_dialog_limits(*parsed, limits);
+            if (!fits)
+                return fail(fits.error().code, file + ": " + fits.error().message);
+        }
         auto conversation = dialog::parse_conversation(
             nlohmann::json::parse(dialog_text(files, graph), nullptr, false));
         if (!conversation)

@@ -200,10 +200,13 @@ void ending_screen::begin_fades() {
     phase_ = phase::fades;
     // The fades the outcome runs, in two passes.
     const auto& l = assets_.layout;
-    const auto v = static_cast<std::size_t>(std::clamp(assets_.variant, 0, 2));
+    const auto v = static_cast<std::size_t>(
+        std::clamp(assets_.variant, 0, std::max(0, static_cast<int>(l.outcomes.size()) - 1)));
     for (std::size_t p = 0; p < 2; ++p) {
         pass_[p].clear();
-        for (const int g : l.outcomes[v][p]) {
+        if (v >= l.outcomes.size())
+            continue;
+        for (const int g : l.outcomes[v].passes[p]) {
             if (g < 0 || static_cast<std::size_t>(g) >= l.fades.size())
                 continue;
             running r{};

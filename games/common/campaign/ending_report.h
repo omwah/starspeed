@@ -37,6 +37,9 @@ struct ending_outcome {
     int resources = 0;      ///< 0 just enough, 1 plenty, 2 prosperity and wealth
     int danger = 0;         ///< 0 still perilous, 1 little danger, 2 completely safe
     int colonists_lost = 0; ///< the percentage lost on the way
+    /// The layout's outcome this is, by name; empty to take the layout's outcome numbered
+    /// `variant`. A game whose rules do not keep the original's record gives a name alone.
+    std::string name;
 };
 /// The first game's outcome of an expedition (`random` as `colonists_lost` takes it).
 ending_outcome outcome_of(const ending_state& s, int random);

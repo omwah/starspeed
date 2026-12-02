@@ -38,7 +38,10 @@ void campaign::visit_home() {
     home_refit_state state;
     state.armour = ships().player_ship().armour();
     state.since_home = static_cast<std::int16_t>(vars["time.since_home"]);   // (a signed word)
-    state = home_refit(state, data().numbers);
+    {
+        auto seen = view();
+        state = world_event_service().home_visit(seen, state);
+    }
     cargo.fuel = state.fuel;
     cargo.missiles = state.missiles;
     hold.pods = state.pods;
@@ -84,14 +87,23 @@ bool campaign::bring_pod_home() {
             home = e;
     if (home == entt::null)
         return false;
-    // A new Trailblazer waits at the home base; the pod's trip costs two thousand days, which take the
-    // place of the days since the ship was last there.
-    ships().player_ship() = ships().escape_ship();
-    auto& goods = world_.get<trade::ship_cargo>(player);
-    goods.goods.components = trading().starting_goods().components;
+    // As the original has it, a new ship waits at the home base with the starting goods; the pod's
+    // trip costs two thousand days, which take the place of the days since the ship was last there.
+    // The game's rules may change any of it.
+    hooks::pod_trip trip;
+    {
+        auto seen = view();
+        trip = world_event_service().pod(seen);
+    }
+    if (trip.replaces_ship)
+        ships().player_ship() = ships().escape_ship();
+    if (trip.restocks) {
+        auto& goods = world_.get<trade::ship_cargo>(player);
+        goods.goods.components = trading().starting_goods().components;
+    }
     world_.get<location>(player).system = home;
     auto& vars = world_.get<variables>(player).values;
-    vars["score.total"] += 2000 - static_cast<std::int16_t>(vars["time.since_home"]);
+    vars["score.total"] += trip.days - static_cast<std::int16_t>(vars["time.since_home"]);
     vars["time.since_home"] = 0;
     {
         auto seen = view();
@@ -99,7 +111,7 @@ bool campaign::bring_pod_home() {
     }
     hold_into_spares();
     visit_home();
-    ships().player_ship().armour() = combat::ship_systems::new_ship_armour;
+    ships().player_ship().armour() = static_cast<std::int16_t>(trip.armour);
     spares_into_hold();
     publish(hooks::system_reached{{world_.get<star_system_info>(home).index}});
     return true;

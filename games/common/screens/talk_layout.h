@@ -7,14 +7,24 @@
 #include "render/renderer.h"
 
 #include <array>
+#include <cstddef>
 #include <vector>
 
 namespace starspeed::games::screens {
 
 struct talk_layout {
-    /// The number of the panel's places: 1 and 2 scroll the words up and down, 3 to 8 are the
-    /// choices of the left-hand list (two columns), 9 and 10 the right-hand buttons.
-    static constexpr int place_count = 10;
+    /// The panel of the original games: 1 and 2 scroll the words up and down, 3 to 8 are the
+    /// choices of the left-hand list (two columns), 9 and 10 the right-hand buttons. A layout
+    /// gives its own number of choices and buttons (`choice_count`, `button_count`); these are
+    /// what it has when it gives none.
+    static constexpr int scroll_count = 2;
+    static constexpr int original_choices = 6;
+    static constexpr int original_buttons = 2;
+    static constexpr int place_count = scroll_count + original_choices + original_buttons;
+    /// The most choices and buttons a layout may give: a node of the dialogue file has six slots
+    /// for the left-hand list and three for the buttons.
+    static constexpr int most_choices = 6;
+    static constexpr int most_buttons = 3;
     /// The ways a key moves the pointer, in the order of a place's moves.
     enum direction { up, down, right, left };
 
@@ -56,7 +66,7 @@ struct talk_layout {
     };
     /// Where each key leads from each place, for one arrangement of the panel: the place's number
     /// (1 to 10), or 0 for nowhere.
-    using moves_of_arrangement = std::array<std::array<int, 4>, place_count>;
+    using moves_of_arrangement = std::vector<std::array<int, 4>>;
 
     core::layout_space space;
 
@@ -67,11 +77,15 @@ struct talk_layout {
     int scene_colours = 256;
     std::vector<terrain_colours> terrains;
 
-    // The panel's places and the keys' moves between them.
-    std::array<place, place_count> places{};
+    // The panel's places and the keys' moves between them. The places are numbered from 1: the
+    // two scrolls, then the choices, then the buttons.
+    int choice_count = original_choices; ///< the places of the left-hand list
+    int button_count = original_buttons; ///< the places of the right-hand buttons
+    std::vector<place> places = std::vector<place>(place_count);
     /// Where in a place a key's move looks for the place it lands in (from the place's corner).
     point probe;
-    /// The arrangement of a node's choices, by left-hand count times three plus right-hand count.
+    /// The arrangement of a node's choices, by left-hand count times (the buttons plus one) plus
+    /// right-hand count.
     std::vector<int> arrangements;
     /// The keys' moves, by arrangement.
     std::vector<moves_of_arrangement> moves;
@@ -103,6 +117,16 @@ struct talk_layout {
     point lit_inset; ///< the flash's area within a place, from its left and top
     int choice_colour = 0, choice_flash = 0, arrow_colour = 0, arrow_flash = 0;
     swap more_above, more_below;
+
+    /// How many places the panel has.
+    int total_places() const { return scroll_count + choice_count + button_count; }
+    /// The number of the first choice's place, and of the first button's.
+    int first_choice() const { return scroll_count + 1; }
+    int first_button() const { return scroll_count + choice_count + 1; }
+    /// The arrangement's index in `arrangements` for a node of `left` choices and `right` buttons.
+    std::size_t arrangement_index(int left, int right) const {
+        return static_cast<std::size_t>(right + left * (button_count + 1));
+    }
 
     friend bool operator==(const talk_layout&, const talk_layout&) = default;
 };

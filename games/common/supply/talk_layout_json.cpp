@@ -151,8 +151,11 @@ bool read_terrains(layout_reader& r, const json& in, layout& out) {
 
 bool read_places(layout_reader& r, const json& in, layout& out) {
     const auto at = in.find("places");
-    if (at == in.end() || !at->is_array() || at->size() != layout::place_count)
-        return r.base().fail("'places'", "must be a list of 10 places");
+    const auto total = static_cast<std::size_t>(out.total_places());
+    if (at == in.end() || !at->is_array() || at->size() != total)
+        return r.base().fail("'places'", "must be a list of " + std::to_string(total) +
+                                             " places (two scrolls, the choices, the buttons)");
+    out.places.assign(total, {});
     for (std::size_t i = 0; i < out.places.size(); ++i) {
         const std::string where = "place " + std::to_string(i + 1);
         auto& p = out.places[i];
@@ -172,22 +175,26 @@ bool read_moves(layout_reader& r, const json& in, layout& out) {
     const auto moves = in.find("moves");
     if (moves == in.end() || !moves->is_array() || moves->empty() || moves->size() > 64)
         return r.base().fail("'moves'", "must be a list of 1 to 64 arrangements");
+    const auto places = static_cast<std::size_t>(out.total_places());
     out.moves.resize(moves->size());
     for (std::size_t a = 0; a < moves->size(); ++a) {
         const std::string where = "arrangement " + std::to_string(a);
         const auto& list = (*moves)[a];
-        if (!list.is_array() || list.size() != layout::place_count)
-            return r.base().fail(where, "must be a list of the moves from each of the 10 places");
-        for (std::size_t p = 0; p < layout::place_count; ++p)
-            if (!r.list(list[p], 4, 0, layout::place_count, out.moves[a][p].data(),
+        if (!list.is_array() || list.size() != places)
+            return r.base().fail(where, "must be a list of the moves from each of the " +
+                                            std::to_string(places) + " places");
+        out.moves[a].assign(places, {});
+        for (std::size_t p = 0; p < places; ++p)
+            if (!r.list(list[p], 4, 0, static_cast<int>(places), out.moves[a][p].data(),
                         where + ": place " + std::to_string(p + 1)))
                 return false;
     }
     const auto at = in.find("arrangements");
-    // (a node has up to six choices on the left and two on the right)
-    constexpr std::size_t counts = 7 * 3;
+    // (a node has up to the choices on the left and up to the buttons on the right)
+    const auto counts = static_cast<std::size_t>((out.choice_count + 1) * (out.button_count + 1));
     if (at == in.end() || !at->is_array() || at->empty() || at->size() > counts)
-        return r.base().fail("'arrangements'", "must be a list of 1 to 21 arrangements' numbers");
+        return r.base().fail("'arrangements'", "must be a list of 1 to " + std::to_string(counts) +
+                                                   " arrangements' numbers");
     out.arrangements.resize(at->size());
     return r.list(*at, at->size(), 0, static_cast<int>(out.moves.size()) - 1,
                   out.arrangements.data(), "'arrangements'");
@@ -267,6 +274,11 @@ json talk_layout_to_json(const layout& l) {
         out["terrains"].push_back(
             {{"terrain", t.terrain}, {"flickers", t.flickers}, {"turns", turns}});
     }
+    // (the original panel's counts are left out, as a record that does not give them has them)
+    if (l.choice_count != layout::original_choices)
+        out["choices"] = l.choice_count;
+    if (l.button_count != layout::original_buttons)
+        out["buttons"] = l.button_count;
     out["places"] = json::array();
     for (const auto& p : l.places)
         out["places"].push_back({{"left", p.left},
@@ -327,17 +339,20 @@ core::result<layout> talk_layout_from_json(const json& in, const std::string& fi
     const bool ok =
         base.keys(
             in,
-            {"space",        "shape",         "scene",         "clear_colour",   "scene_colours",
-             "terrains",     "places",        "probe",         "arrangements",   "moves",
-             "sprites",      "bar",           "button_area",   "scroll_up_at",   "scroll_down_at",
-             "window",       "window_colour", "text_x",        "text_depth",     "centred_width",
-             "text_colour",  "left_label",    "right_label_x", "right_label_dy", "shadow",
-             "label_colour", "label_shadow",  "lit_inset",     "choice_colour",  "choice_flash",
-             "arrow_colour", "arrow_flash",   "more_above",    "more_below"},
+            {"space",          "shape",          "scene",        "clear_colour",  "scene_colours",
+             "terrains",       "places",         "probe",        "arrangements",  "moves",
+             "sprites",        "choices",        "buttons",      "bar",           "button_area",
+             "scroll_up_at",   "scroll_down_at", "window",       "window_colour", "text_x",
+             "text_depth",     "centred_width",  "text_colour",  "left_label",    "right_label_x",
+             "right_label_dy", "shadow",         "label_colour", "label_shadow",  "lit_inset",
+             "choice_colour",  "choice_flash",   "arrow_colour", "arrow_flash",   "more_above",
+             "more_below"},
             "") &&
         base.space(in, out.space, "") && r.point(in, "scene", out.scene, "") &&
         base.number(in, "clear_colour", 0, colours, out.clear_colour, "") &&
         base.number(in, "scene_colours", 0, 256, out.scene_colours, "") &&
+        base.number(in, "choices", 1, layout::most_choices, out.choice_count, "") &&
+        base.number(in, "buttons", 1, layout::most_buttons, out.button_count, "") &&
         read_terrains(r, in, out) && read_places(r, in, out) &&
         r.point(in, "probe", out.probe, "") && read_moves(r, in, out) && read_sprites(r, in, out) &&
         r.fill(in, "bar", out.bar, "") && r.fill(in, "button_area", out.button_area, "") &&

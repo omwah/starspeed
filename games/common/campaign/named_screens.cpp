@@ -89,8 +89,10 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
             hold_into_spares();
         return room;
     }
-    if (name == "ending")
-        return make_ending();
+    if (name == "ending") {
+        const auto named = args.texts.find("outcome");
+        return make_ending(named == args.texts.end() ? std::string() : named->second);
+    }
     if (name == "status_page")
         return make_status_page();
     if (name == "development_title")

@@ -3,6 +3,7 @@
 // switch that makes a game give them all and answer for every rule of its own.
 #include "ext/registry.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/campaign_view_adapter.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/home_refit.h"
@@ -12,6 +13,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/world_events.h"
 #include "games/common/host/game_host.h"
 #include "games/common/module/builtin_module.h"
 #include "games/common/pack/pack_game.h"
@@ -448,6 +450,11 @@ struct own_world final : hooks::world_events {
     }
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
     void ship_lost(hooks::campaign_view&) override {}
+    hooks::home_refit_state home_visit(hooks::campaign_view&,
+                                       hooks::home_refit_state arriving) override {
+        return arriving;
+    }
+    hooks::pod_trip pod(hooks::campaign_view&) override { return {}; }
 };
 struct own_pages final : hooks::game_pages {
     std::unique_ptr<ui::screen> status_page(hooks::campaign_view&) override { return nullptr; }
@@ -685,4 +692,167 @@ TEST(rule_numbers, the_schemas_name_the_keys_and_bounds_the_reader_has) {
     }
     const auto game = read("/docs/modding/schemas/game.schema.json");
     EXPECT_TRUE(game.at("properties").contains("own_rules"));
+}
+
+// ------------------------------------------------------------------- the home visit and the pod
+
+namespace {
+
+/// World events that change what a visit home does and what the pod's trip is, and note that the
+/// ship was lost.
+class own_home final : public games::hooks::world_events_forward {
+public:
+    own_home(std::unique_ptr<games::hooks::world_events> next, int& lost)
+        : world_events_forward(std::move(next)), lost_(lost) {}
+    games::hooks::home_refit_state home_visit(games::hooks::campaign_view&,
+                                              games::hooks::home_refit_state arriving) override {
+        arriving.fuel = 77, arriving.missiles = 3, arriving.pods = 2;
+        arriving.armour += 1; // (and not the days away)
+        arriving.since_home = 0;
+        return arriving;
+    }
+    games::hooks::pod_trip pod(games::hooks::campaign_view&) override {
+        games::hooks::pod_trip trip;
+        trip.replaces_ship = false, trip.restocks = false, trip.days = 0, trip.armour = 4;
+        return trip;
+    }
+    void ship_lost(games::hooks::campaign_view& view) override {
+        ++lost_;
+        world_events_forward::ship_lost(view);
+    }
+
+private:
+    int& lost_;
+};
+
+/// A game of the test pack with the services of the original games, the world events wrapped by
+/// `own_home` if asked.
+struct homed_game {
+    numbered_game g{all_numbers};
+    int lost = 0;
+    entt::entity player = entt::null;
+    explicit homed_game(bool own) {
+        const auto services = games::common::default_rules([&](ext::context& context) {
+            if (own)
+                context.decorate<games::hooks::world_events>(
+                    [this](std::unique_ptr<games::hooks::world_events> next) {
+                        return std::unique_ptr<games::hooks::world_events>(
+                            std::make_unique<own_home>(std::move(next), lost));
+                    });
+        });
+        g.game->use_own_services(services);
+        EXPECT_TRUE(g.game->begin_new_game(1));
+        player = g.game->world().view<games::player_tag>().front();
+    }
+    trade::ship_cargo& cargo() { return g.game->world().get<trade::ship_cargo>(player); }
+    auto& vars() { return g.game->world().get<games::variables>(player).values; }
+};
+
+} // namespace
+
+TEST(world_events, the_originals_pod_and_home_visit_are_todays_constants) {
+    const games::hooks::pod_trip trip;
+    EXPECT_TRUE(trip.replaces_ship);
+    EXPECT_TRUE(trip.restocks);
+    EXPECT_EQ(trip.days, 2000);
+    EXPECT_EQ(trip.armour, 15);
+    EXPECT_EQ(trip.armour, games::combat::ship_systems::new_ship_armour);
+    // The originals' step answers the refit the program always made.
+    homed_game game(false);
+    games::hooks::home_refit_state arriving;
+    arriving.fuel = 1, arriving.missiles = 1, arriving.pods = 9, arriving.armour = 2;
+    arriving.since_home = 120;
+    auto seen = games::common::campaign_view_adapter(*game.g.game);
+    auto& rules = *ext::service_ref<games::hooks::world_events>(game.g.game->services());
+    const auto done = rules.home_visit(seen, arriving);
+    const auto today = games::common::home_refit(arriving, game.g.game->data().numbers);
+    EXPECT_EQ(done.fuel, today.fuel);
+    EXPECT_EQ(done.missiles, today.missiles);
+    EXPECT_EQ(done.pods, today.pods);
+    EXPECT_EQ(done.armour, today.armour);
+    EXPECT_EQ(done.since_home, 0);
+    EXPECT_EQ(rules.pod(seen), trip);
+}
+
+TEST(world_events, a_visit_home_is_what_the_games_step_makes_of_the_ship) {
+    homed_game plain(false);
+    plain.cargo().fuel = 5;
+    plain.vars()["time.since_home"] = 120;
+    const int armour = plain.g.game->player_ship().armour();
+    plain.g.game->visit_home();
+    EXPECT_EQ(plain.cargo().fuel, 360); // (the game's tank)
+    EXPECT_EQ(plain.g.game->player_ship().armour(), armour + 2);
+    EXPECT_EQ(plain.vars()["time.since_home"], 0);
+
+    homed_game own(true);
+    own.cargo().fuel = 5;
+    own.vars()["time.since_home"] = 120;
+    const int own_armour = own.g.game->player_ship().armour();
+    own.g.game->visit_home();
+    EXPECT_EQ(own.cargo().fuel, 77);
+    EXPECT_EQ(own.cargo().missiles, 3);
+    EXPECT_EQ(own.g.game->mining_hold_of(own.player).pods, 2);
+    EXPECT_EQ(own.g.game->player_ship().armour(), own_armour + 1);
+}
+
+TEST(world_events, the_pod_takes_the_ship_and_goods_and_days_the_games_step_gives) {
+    // As the originals have it: a new ship, the starting goods, the days, armour fifteen.
+    homed_game plain(false);
+    plain.vars()["time.since_home"] = 120;
+    plain.vars()["score.total"] = 10;
+    ASSERT_TRUE(plain.g.game->bring_pod_home());
+    EXPECT_EQ(plain.vars()["score.total"], 10 + 2000 - 120);
+    EXPECT_EQ(plain.g.game->player_ship().armour(), 15);
+
+    // A game whose step keeps the ship and the goods, takes no days, and has its own armour; its
+    // ship_lost is told, as in the originals.
+    homed_game own(true);
+    own.vars()["time.since_home"] = 120;
+    own.vars()["score.total"] = 10;
+    ASSERT_TRUE(own.g.game->bring_pod_home());
+    EXPECT_EQ(own.vars()["score.total"], 10 - 120);
+    EXPECT_EQ(own.g.game->player_ship().armour(), 4);
+    EXPECT_EQ(own.lost, 1);
+}
+
+TEST(own_rules, a_game_must_give_its_translators_places_and_declare_its_endings) {
+    const auto dir = fresh_dir("starspeed_own_rules_descriptions_test");
+    std::filesystem::create_directories(dir / "layouts");
+    std::ofstream(dir / "game.toml") << "id = \"p\"\nname = \"P\"\napi = 1\nown_rules = true\n";
+    const auto check = [&](bool own) {
+        vfs::vfs files;
+        auto source = vfs::directory_source::open(dir.string());
+        EXPECT_TRUE(source);
+        files.mount("pack", std::move(*source));
+        games::hooks::game_data data;
+        data.program.own_rules = own;
+        return games::pack::read_pack_descriptions(files, data);
+    };
+    const auto said = [](const core::result<void>& r) {
+        return r ? std::string() : r.error().message;
+    };
+    // No record: nothing is asked (the screen it lays out is withheld).
+    EXPECT_TRUE(check(true));
+    // The translator's places: both counts are the game's to give.
+    std::ofstream(dir / "layouts" / "talk.json") << R"({"places": []})";
+    EXPECT_NE(
+        said(check(true)).find("layouts/talk.json: a game with its own rules must give 'choices'"),
+        std::string::npos)
+        << said(check(true));
+    EXPECT_TRUE(check(false)) << "a game without the switch has the originals' panel";
+    std::ofstream(dir / "layouts" / "talk.json") << R"({"choices": 5})";
+    EXPECT_NE(said(check(true)).find("'buttons'"), std::string::npos) << said(check(true));
+    std::ofstream(dir / "layouts" / "talk.json") << R"({"choices": 5, "buttons": 2})";
+    EXPECT_TRUE(check(true));
+    // The ending's outcomes: each declared as an object, with a name.
+    std::ofstream(dir / "layouts" / "ending.json") << R"({"outcomes": [[[0], [0]]]})";
+    EXPECT_NE(said(check(true)).find("layouts/ending.json: outcome 0"), std::string::npos)
+        << said(check(true));
+    EXPECT_TRUE(check(false));
+    std::ofstream(dir / "layouts" / "ending.json")
+        << R"({"outcomes": [{"name": "a", "passes": [[0], [0]]}, {"passes": [[0], [0]]}]})";
+    EXPECT_NE(said(check(true)).find("outcome 1"), std::string::npos) << said(check(true));
+    std::ofstream(dir / "layouts" / "ending.json")
+        << R"({"outcomes": [{"name": "a", "passes": [[0], [0]]}]})";
+    EXPECT_TRUE(check(true));
 }

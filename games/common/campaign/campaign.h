@@ -123,7 +123,8 @@ public:
     }
     std::uint64_t ticks() const { return ticks_; }
     /// Builds the ending's screen for a page (the game's pages decide the page).
-    std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
+    std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant,
+                                                   const std::string& scene = {});
     int current_cluster() const { return current_cluster_; }
     const std::vector<std::uint8_t>& ending_presence() const {
         return ending_part().ending_presence;
@@ -218,10 +219,18 @@ public:
     /// the expedition went is read from the world (the resources in the hold, the score, the
     /// species whose systems are gone, the treaty with the species the ending names). Null if the
     /// game's files lack what it needs.
-    std::unique_ptr<ui::screen> make_ending();
+    /// The ending for the rules' outcome, or for the outcome the layout declares as `outcome_name`.
+    std::unique_ptr<ui::screen> make_ending(const std::string& outcome_name = {});
     /// The same for a given account of the expedition.
     std::unique_ptr<ui::screen> make_ending(const ending_state& state);
 
+    /// A visit to the home base: what the game's world events make of the ship as it arrives (the
+    /// original's: the tanks, the missiles and the mining pods are filled and the armour reserve
+    /// grows with the time since the last visit).
+    void visit_home();
+    /// The pod's work (what the game's world events say it is: in the original a new ship at the
+    /// home base, for the time it takes); false if there is no home.
+    bool bring_pod_home();
     /// What a won fight against a system's base does to the system: it is taken (its flag set,
     /// no longer a home or colony), its name is marked as a former one, and the ship's tanks are filled.
     void take_system(entt::entity system, int species);
@@ -433,6 +442,9 @@ private:
     std::unique_ptr<ui::screen> original_status_page();
     std::unique_ptr<ui::screen> ending_screen_of(const ending_state& state,
                                                  const ending_outcome& outcome);
+    /// The page the original's sentence plan makes for the outcome, over the ending's scene.
+    std::unique_ptr<ui::screen> ending_screen_of_words(const ending_state& state,
+                                                       const ending_outcome& outcome);
     hooks::game_pages& pages_service() const {
         return *ext::service_ref<hooks::game_pages>(*services_);
     }
@@ -524,11 +536,9 @@ private:
     std::string spring_drive_trap(combat::ship_systems& ship);
     std::unique_ptr<ui::screen> plain_spindrive(const combat::ship_systems& ship, int missiles);
     /// (The ten hits are shown over `cockpit`, so no screen is returned.)
-    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_systems& ship, int missiles, core::rng& rng,
+    std::unique_ptr<ui::screen> emergency_spindrive(bool in_battle, combat::ship_systems& ship,
+                                                    int missiles, core::rng& rng,
                                                     screens::combat_screen& cockpit);
-    /// A visit to the home base: the tanks, the missiles and the mining pods are filled and the
-    /// armour reserve grows with the time since the last visit.
-    void visit_home();
     /// The first two parts of a species' gift (1: the home visit's refit, 2: the gifted ship with
     /// an empty hold); a game gives the third.
     void give_gift(int part);
@@ -541,8 +551,6 @@ private:
     /// empty if the ship is not stranded.
     screens::combat_screen::assets::navigation navigate_from_fight(const combat::ship_systems& ship,
                                                                    bool fighting);
-    /// The pod's work (a new ship at the home base, for the time it takes); false if there is no home.
-    bool bring_pod_home();
     std::string travel_words(std::size_t index) const;
     /// `kind` is the system's record byte that chooses the scene's terrain (1 a colony, 2 a home
     /// world). `flow_after`: whether the end of the talk is told to the game's flow, which may name

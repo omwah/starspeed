@@ -323,6 +323,15 @@ public:
     }
     void base_beaten(hooks::campaign_view&, entt::entity) override { reached(); }
     void ship_lost(hooks::campaign_view&) override { reached(); }
+    hooks::home_refit_state home_visit(hooks::campaign_view& view,
+                                       hooks::home_refit_state arriving) override {
+        reached();
+        return home_refit(arriving, view.data().numbers);
+    }
+    hooks::pod_trip pod(hooks::campaign_view&) override {
+        reached();
+        return {};
+    }
 
 private:
     std::shared_ptr<const hooks::species_handlers> handlers_;

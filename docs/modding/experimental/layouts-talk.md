@@ -17,12 +17,19 @@ The panel has ten places. 1 and 2 scroll the words up and down; 3 to 8 are the c
 are the right-hand buttons. A node shows as many of 3 to 8 as it has left-hand choices and as many of 9 and 10 as it
 has right-hand ones; a place it does not use cannot be pointed at.
 
+A layout may give another number of places: `choices` (1 to 6, default 6) and `buttons` (1 to 3, default 2). There are
+then two scrolls, the choices, and the buttons, numbered in that order (a panel of 5 choices and 2 buttons has nine
+places, the buttons being 8 and 9). A node of the dialogue file has room for six choices on the left, so a game's
+dialogue may have no node with more choices than the layout has places for: such a file stops the game, naming the node.
+A game with `own_rules` must give both counts.
+
 | Key | What it is |
 |---|---|
-| `places` | the ten places, in order: `left`, `right`, `top` and `bottom` (the pointer is on the place when it is strictly between them) and `corner`, where its button is drawn |
+| `choices`, `buttons` | the number of left-hand and right-hand places (the original panel's 6 and 2 when left out) |
+| `places` | the places (2 + `choices` + `buttons`), in order: `left`, `right`, `top` and `bottom` (the pointer is on the place when it is strictly between them) and `corner`, where its button is drawn |
 | `probe` | where a key's move looks, from the corner of the place it leads to, for the place it lands on |
-| `arrangements` | for a node with `l` choices on the left and `r` on the right, the arrangement at `l * 3 + r` (up to 21 numbers) |
-| `moves` | for each arrangement, for each of the ten places, where up, down, right and left lead: a place's number, or 0 for nowhere |
+| `arrangements` | for a node with `l` choices on the left and `r` on the right, the arrangement at `l * (buttons + 1) + r` (that is `l * 3 + r` for two buttons; at most `(choices + 1) * (buttons + 1)` numbers) |
+| `moves` | for each arrangement, for each of the places, where up, down, right and left lead: a place's number, or 0 for nowhere |
 
 A click takes the place under the pointer; the arrow keys move along `moves`; Return takes the place the pointer is on.
 

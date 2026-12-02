@@ -24,7 +24,8 @@ their program, and one made-up fade, run by every outcome, stands for them here:
      "planet": {"cut": [40, 0, 238, 198], "x": 40, "start": 125, "stop": 1, "gone": -200},
      "glow": [64, 95],
      "fades": [{"from": [0, 0, 0], "to": [63, 40, 0], "colours": [64, 79]}],
-     "outcomes": [[[0], [0]], [[0], [0]], [[0], [0]]]}
+     "outcomes": [{"name": "foothold", "passes": [[0], [0]]}, {"name": "safe_haven", "passes": [[0], [0]]},
+                  {"name": "supremacy", "passes": [[0], [0]]}]}
 
 | Key | What it says |
 |---|---|
@@ -39,7 +40,27 @@ their program, and one made-up fade, run by every outcome, stands for them here:
 | `planet` | the planet's part of the ending's picture (`cut`: x, y, width, height; it must lie in the picture), its `x`, and its top as it comes in (`start`), where it stops (`stop`, above `start`) and where it is gone (`gone`, above `stop`) |
 | `glow` | the first and last palette entries that start black as the planet comes in, for its glow to grow from |
 | `fades` | the colour fades (1 to 64): while one runs, the last entry of its `colours` goes from `from` to `to` in 64 steps, and the entries between its first and last are a gradient |
-| `outcomes` | for each of the three outcomes, the fades its first pass runs together, then its second, by their place in `fades` (at most 16 a pass) |
+| `outcomes` | the outcomes the game can end in, 1 to 16 (see below); each runs the fades of its first pass together, then its second, by their place in `fades` (at most 16 a pass) |
+
+### The outcomes
+
+An outcome is two lists of fades (the original games' three are written so), or an object:
+
+    {"name": "stranded", "passes": [[0], [1]],
+     "paragraphs": ["The ship is lost.", "You are home, and it is over."], "prompt": "Press a key",
+     "scene": "stranded"}
+
+`passes` is needed. `name` (a plain name, unique) is what a game's rules or a talk ask the outcome by: the rules'
+`ending_outcome` carries `name` (an outcome with no name is asked for by its number, `variant`, kept within the list),
+and a talk that ends the game says `{"follow_up": "ending", "follow_args": {"outcome": "stranded"}}` to name one. A
+name the record does not declare is refused when it is asked for, and the ending is not shown. `paragraphs` (1 to 32,
+of at most 1000 bytes) is the page of its words, and `prompt` the line that asks for a key; an outcome without them has
+the page the game's rules make for it (the original games', their sentence plan). `scene` is the animation it plays
+instead of the ending's own; without it the ending's own plays. The original games declare `foothold`, `safe_haven`
+and `supremacy`.
+
+A game with `own_rules` must declare each outcome as an object with a `name`: it may not inherit the original games'
+three, which are numbered.
 
 Every key is needed but `shape` and `stars.spread`. A key the record does not have, a value of another kind or out
 of range, a planet that does not rise, or an outcome that names a fade not in the list stops the launcher, which names

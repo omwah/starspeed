@@ -59,9 +59,26 @@ ending_state campaign::ending_state_of_world() const {
     return state;
 }
 
-std::unique_ptr<ui::screen> campaign::make_ending() {
+std::unique_ptr<ui::screen> campaign::make_ending(const std::string& outcome_name) {
     auto seen = view();
-    return pages_service().ending(seen, ending_service().outcome(seen));
+    auto outcome = ending_service().outcome(seen);
+    if (!outcome_name.empty())
+        outcome.name = outcome_name; // (a talk that ends the game says how)
+    // An outcome the layout declares by name is shown from its declaration; the game's pages are
+    // asked for the others.
+    if (!outcome.name.empty()) {
+        if (!ending_part().layout ||
+            ending_part().layout->outcome_index(outcome.name, outcome.variant) < 0) {
+            if (refused_screens_.insert("ending:" + outcome.name).second)
+                std::fprintf(stderr,
+                             "the ending is asked for an outcome the layout does not "
+                             "declare: %s\n",
+                             outcome.name.c_str());
+            return nullptr;
+        }
+        return ending_screen_of(ending_state_of_world(), outcome);
+    }
+    return pages_service().ending(seen, outcome);
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
@@ -70,6 +87,30 @@ std::unique_ptr<ui::screen> campaign::make_ending(const ending_state& state) {
 
 std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state,
                                                        const ending_outcome& outcome) {
+    // The outcome the layout declares, if it gives its own page and scene, is shown from that.
+    if (ending_part().layout) {
+        const auto at = ending_part().layout->outcome_index(outcome.name, outcome.variant);
+        if (at < 0)
+            return nullptr;
+        const auto& declared = ending_part().layout->outcomes[static_cast<std::size_t>(at)];
+        if (!declared.paragraphs.empty()) {
+            ending_page page;
+            page.paragraphs = declared.paragraphs;
+            page.prompt = declared.prompt;
+            return make_ending_screen(std::move(page), at, declared.scene);
+        }
+        if (!outcome.name.empty()) {
+            // (A named outcome with no words of its own has the original's page for its place.)
+            auto named = outcome;
+            named.variant = at;
+            return ending_screen_of_words(state, named);
+        }
+    }
+    return ending_screen_of_words(state, outcome);
+}
+
+std::unique_ptr<ui::screen> campaign::ending_screen_of_words(const ending_state& state,
+                                                             const ending_outcome& outcome) {
     auto file = content_->ending_words();
     if (!file)
         return nullptr;
@@ -81,7 +122,8 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
     return make_ending_screen(make_ending_page(state, words, outcome), outcome.variant);
 }
 
-std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
+std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant,
+                                                         const std::string& scene) {
     if (!fights_part().flight_math || !ending_part().layout ||
         ending_part().ending_picture_name.empty() ||
         ending_part().ending_program_words.size() < ending_words::program_count)
@@ -91,7 +133,13 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     const auto parts = ending_parts_of(*content_);
     if (!parts)
         return nullptr;
-    const auto& pan = parts->scene;
+    auto pan = parts->scene;
+    if (!scene.empty()) { // (the outcome's own animation)
+        const auto own = content_->animation(scene);
+        if (!own)
+            return nullptr;
+        pan = std::make_shared<formats::pan_file>(*own);
+    }
     const auto& pic = parts->picture;
     const auto* const fonts = &parts->fonts;
     const auto& cut = layout.planet;

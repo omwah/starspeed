@@ -26,8 +26,9 @@ common::ending_layout original_ending_layout(std::vector<common::ending_fade> fa
     l.glow_first = 0x40, l.glow_last = 0x5F;
     l.fades = std::move(fades);
     // The fades each outcome runs: first three or four at once, then three.
-    l.outcomes = {
-        {{{{9, 11, 7}, {10, 12, 8}}}, {{{3, 5, 1}, {4, 6, 2}}}, {{{3, 5, 1, 0}, {4, 6, 2}}}}};
+    l.outcomes = {{"foothold", {{{9, 11, 7}, {10, 12, 8}}}, {}, {}, {}},
+                  {"safe_haven", {{{3, 5, 1}, {4, 6, 2}}}, {}, {}, {}},
+                  {"supremacy", {{{3, 5, 1, 0}, {4, 6, 2}}}, {}, {}, {}}};
     return l;
 }
 

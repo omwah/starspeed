@@ -80,7 +80,7 @@ conversation_screen::cycled_colours(const std::array<content::rgb, 256>& base) c
 // The place of the panel a point is in (its number, 1..10), or none; as the original finds it, a
 // place beyond what the node offers is none.
 int conversation_screen::place_at(int x, int y) const {
-    for (int id = 1; id <= talk_layout::place_count; ++id) {
+    for (int id = 1; id <= tr_->layout.total_places(); ++id) {
         const auto& p = place_numbered(id);
         if (p.left < x && x < p.right && p.top < y && y < p.bottom)
             return place_usable(id) ? id : no_place;
@@ -103,7 +103,9 @@ bool conversation_screen::place_usable(int place) const {
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return false;
     const auto n = shown_node(static_cast<std::size_t>(node));
-    return place < 9 ? place <= n.left_count + 2 : place <= right_count_of(n) + 8;
+    const auto& l = tr_->layout;
+    return place < l.first_button() ? place <= n.left_count + talk_layout::scroll_count
+                                    : place <= right_count_of(n) + l.first_button() - 1;
 }
 
 // Where the pointer starts in a node: the place the state's entry number names.
@@ -112,9 +114,10 @@ int conversation_screen::start_place() const {
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || !runner_.current())
         return no_place;
     const auto n = shown_node(static_cast<std::size_t>(node));
-    const int index =
-        (n.left_count == 0 ? 7 : 1) + runner_.entry(); // (the place's number less one)
-    if (index < 0 || index >= talk_layout::place_count)
+    // (the place's number less one: for no left-hand choices, the entry counts from two places
+    // before the buttons)
+    const int index = (n.left_count == 0 ? tr_->layout.first_button() - 2 : 1) + runner_.entry();
+    if (index < 0 || index >= tr_->layout.total_places())
         return no_place;
     const auto& p = place_numbered(index + 1);
     const auto& probe = tr_->layout.probe;
@@ -122,7 +125,7 @@ int conversation_screen::start_place() const {
 }
 
 int conversation_screen::first_place() const {
-    for (const int id : {3, 9, 1})
+    for (const int id : {tr_->layout.first_choice(), tr_->layout.first_button(), 1})
         if (place_usable(id))
             return id;
     return no_place;
@@ -134,13 +137,13 @@ void conversation_screen::move_place(int direction) {
     const int node = runner_.node();
     if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size())
         return;
-    if (place_ < 1 || place_ > talk_layout::place_count) {
+    const auto& l = tr_->layout;
+    if (place_ < 1 || place_ > l.total_places()) {
         place_ = first_place();
         return;
     }
-    const auto& l = tr_->layout;
     const auto n = shown_node(static_cast<std::size_t>(node));
-    const auto arrangement_at = static_cast<std::size_t>(right_count_of(n) + n.left_count * 3);
+    const auto arrangement_at = l.arrangement_index(n.left_count, right_count_of(n));
     if (arrangement_at >= l.arrangements.size())
         return;
     const auto arrangement = static_cast<std::size_t>(l.arrangements[arrangement_at]);
@@ -148,7 +151,7 @@ void conversation_screen::move_place(int direction) {
         return;
     const int to = l.moves[arrangement][static_cast<std::size_t>(place_ - 1)]
                           [static_cast<std::size_t>(direction)];
-    if (to < 1 || to > talk_layout::place_count)
+    if (to < 1 || to > l.total_places())
         return;
     const auto& p = place_numbered(to);
     if (const int found = place_at(p.corner.x + l.probe.x, p.corner.y + l.probe.y);
@@ -158,10 +161,13 @@ void conversation_screen::move_place(int direction) {
 
 int conversation_screen::choice_of(int place) const {
     const int node = runner_.node();
-    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() || place < 3 || place > 10)
+    const auto& l = tr_->layout;
+    if (node < 0 || static_cast<std::size_t>(node) >= bin_->nodes.size() ||
+        place < l.first_choice() || place > l.total_places())
         return -1;
     const auto n = shown_node(static_cast<std::size_t>(node));
-    return place < 9 ? place - 3 : n.left_count + (place - 9);
+    return place < l.first_button() ? place - l.first_choice()
+                                    : n.left_count + (place - l.first_button());
 }
 
 int conversation_screen::lines_of_text() const {
@@ -273,14 +279,14 @@ void conversation_screen::draw_translator(screen_context& ctx) {
         r.draw_text({}, tr_->label_font, shadow, x + l.shadow.x, y + l.shadow.y, text);
         r.draw_text({}, tr_->label_font, lit, x, y, text);
     };
-    for (int e = 0; e < n.left_count && e < 6; ++e) {
-        const auto& at = place_numbered(3 + e);
+    for (int e = 0; e < n.left_count && e < l.choice_count; ++e) {
+        const auto& at = place_numbered(l.first_choice() + e);
         r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.button);
         label(at.corner.x + l.left_label.x, at.corner.y + l.left_label.y,
               inserted(bin_->text_at(n.left[static_cast<std::size_t>(e)])));
     }
-    for (int e = 0; e < right_count_of(n) && e < 2; ++e) {
-        const auto& at = place_numbered(9 + e);
+    for (int e = 0; e < right_count_of(n) && e < l.button_count; ++e) {
+        const auto& at = place_numbered(l.first_button() + e);
         r.draw_sprite({}, at.corner.x, at.corner.y, sprites_.button);
         label(l.right_label_x, at.corner.y + l.right_label_dy,
               inserted(bin_->text_at(n.right[static_cast<std::size_t>(e)])));
@@ -289,7 +295,7 @@ void conversation_screen::draw_translator(screen_context& ctx) {
     // The place the pointer is on is lit, and the lit part flashes (the scroll buttons only when
     // the words can be scrolled that way).
     const bool red = elapsed >= red_since_ && elapsed < red_since_ + 2;
-    if (place_ >= 1 && place_ <= talk_layout::place_count && (rel >= first_toggle_ || lit_) &&
+    if (place_ >= 1 && place_ <= l.total_places() && (rel >= first_toggle_ || lit_) &&
         !(taken_ >= 0 && elapsed >= dark_from()) && scroll_dir_ == 0) {
         const auto& at = place_numbered(place_);
         r.draw_sprite({}, at.corner.x, at.corner.y,

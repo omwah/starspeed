@@ -56,8 +56,19 @@ struct dialog_bin {
     }
 };
 
-/// Parses and validates a dialogue file: exact size, counts within range, and every offset in use
-/// inside the pool.
-core::result<dialog_bin> parse_dialog_bin(core::byte_view file);
+/// How many options a node may have: the places the screen that shows the dialogue has for them.
+/// The file's own limits are six on the left and three on the right; a screen with fewer places
+/// gives smaller ones. (The original's files have nodes with a third button.)
+struct dialog_limits {
+    std::size_t left = 6;
+    std::size_t right = 3;
+};
+
+/// Parses and validates a dialogue file: exact size, counts within range (`limits`, and never more
+/// than the file has room for), and every offset in use inside the pool.
+core::result<dialog_bin> parse_dialog_bin(core::byte_view file, dialog_limits limits = {});
+
+/// Whether every node of `bin` is within `limits`; the error names the node.
+core::result<void> check_dialog_limits(const dialog_bin& bin, dialog_limits limits);
 
 } // namespace starspeed::formats

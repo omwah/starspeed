@@ -604,8 +604,10 @@ formats::dialog_node conversation_screen::shown_node(std::size_t n) const {
         return node;
     node.left.fill(formats::no_text);
     node.left_count = 0;
+    const std::size_t most =
+        tr_ ? static_cast<std::size_t>(tr_->layout.choice_count) : node.left.size();
     for (const auto line : runner_.lines()) {
-        if (node.left_count >= node.left.size())
+        if (node.left_count >= std::min(most, node.left.size()))
             break;
         node.left[node.left_count++] = bin_->offset_of(st->list[line].text);
     }

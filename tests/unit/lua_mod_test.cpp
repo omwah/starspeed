@@ -1340,6 +1340,11 @@ public:
     }
     void base_beaten(hooks::campaign_view&, entt::entity) override {}
     void ship_lost(hooks::campaign_view&) override {}
+    hooks::home_refit_state home_visit(hooks::campaign_view&,
+                                       hooks::home_refit_state arriving) override {
+        return arriving;
+    }
+    hooks::pod_trip pod(hooks::campaign_view&) override { return {}; }
 
 private:
     asked_rules& a_;

@@ -36,7 +36,8 @@ public:
         content::font title_font;                       ///< the closing title's
         std::shared_ptr<const formats::pan_file> closing_scene; ///< (none for most endings)
         ending_page page;
-        int variant = 0;                  ///< 0..2 as `ending_variant`
+        int variant =
+            0; ///< the place in the layout's outcomes (0..2 as `ending_variant` for the originals)
         bool signed_colour_steps = false; ///< (the second game's gradients divide with the sign)
         ending_layout layout;             ///< where everything goes, the colours and the fades
         std::shared_ptr<const flight::flight_math> math;

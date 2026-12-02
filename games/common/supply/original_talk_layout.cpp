@@ -94,7 +94,8 @@ std::optional<screens::talk_layout> original_talk_layout(const core::byte_vector
     // table, and goes nowhere.)
     const std::size_t count = (moves.size() / 4 - 1) / places + 1;
     l.moves.resize(count);
-    for (std::size_t a = 0; a < count; ++a)
+    for (std::size_t a = 0; a < count; ++a) {
+        l.moves[a].assign(places, {});
         for (int p = 1; p <= places; ++p)
             for (int d = 0; d < 4; ++d) {
                 const auto at =
@@ -103,6 +104,7 @@ std::optional<screens::talk_layout> original_talk_layout(const core::byte_vector
                 l.moves[a][static_cast<std::size_t>(p - 1)][static_cast<std::size_t>(d)] =
                     to <= places ? to : 0;
             }
+    }
     return l;
 }
 

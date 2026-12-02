@@ -5,6 +5,7 @@
 #include "core/layout.h"
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +19,21 @@ struct ending_fade {
     int first = 0, last = 0;
 
     friend bool operator==(const ending_fade&, const ending_fade&) = default;
+};
+
+/// One way the game can end, as the layout declares it. The fades are what every outcome has; the
+/// rest is optional: a name to ask for it by, the words of its page and the scene it plays. An
+/// outcome with no words has the page the game's rules make for it (the original games'
+/// sentence plan), and one with no scene plays the ending's own.
+struct ending_outcome_record {
+    std::string name; ///< what a rule or a talk names it by (may be empty)
+    std::array<std::vector<int>, 2>
+        passes; ///< the fades its two passes run (by their place in `fades`)
+    std::vector<std::string> paragraphs; ///< its page, a paragraph to each (none: the game's rules)
+    std::string prompt;                  ///< the line that asks for a key, with the page
+    std::string scene;                   ///< the animation it plays (empty: the ending's own)
+
+    friend bool operator==(const ending_outcome_record&, const ending_outcome_record&) = default;
 };
 
 /// Everything the ending places, in the units of its own space. A game's content gives it (the
@@ -61,15 +77,23 @@ struct ending_layout {
     planet_path planet;
     int glow_first = 0, glow_last = 0; ///< the colours that start black as the planet comes in
     std::vector<ending_fade> fades;    ///< the colour fades
-    /// For each of the three outcomes, the fades its two passes run (by their place in `fades`).
-    std::array<std::array<std::vector<int>, 2>, 3> outcomes;
+    /// The outcomes the game can end in, in the order a rule numbers them (the original games'
+    /// three, "foothold", "safe haven" and "supremacy", have two passes each).
+    std::vector<ending_outcome_record> outcomes;
+    /// The most outcomes a record may declare.
+    static constexpr std::size_t most_outcomes = 16;
+
+    /// The place in `outcomes` of the outcome called `name`, or, for no name, of number `variant`
+    /// (kept within the list); -1 if there is none.
+    int outcome_index(std::string_view name, int variant) const;
 
     friend bool operator==(const ending_layout&, const ending_layout&) = default;
 };
 
 /// Reads a layout record from its JSON (`file` names it in what is said of a mistake). Every key
-/// is needed but `shape` and `stars.spread`; a key it does not know, a value of the wrong kind or
-/// out of range is refused, naming the file and the place.
+/// is needed but `shape` and `stars.spread`; an outcome is two lists of fades, or an object with
+/// `passes` and, if it has them, `name`, `paragraphs`, `prompt` and `scene`; a key it does not
+/// know, a value of the wrong kind or out of range is refused, naming the file and the place.
 core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file);
 
 } // namespace starspeed::games::common

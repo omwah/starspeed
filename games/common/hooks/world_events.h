@@ -1,4 +1,6 @@
 #pragma once
+#include "games/common/campaign/home_refit.h"
+#include "games/common/combat/ship_systems.h"
 #include "games/common/hooks/campaign_view.h"
 #include "games/common/hooks/ids.h"
 
@@ -7,6 +9,20 @@
 #include <utility>
 
 namespace starspeed::games::hooks {
+
+using common::home_refit_state;
+
+/// What the escape pod's trip does. The defaults are the original games': a new ship waits at the
+/// home base with the starting goods, the trip takes two thousand days (which take the place of the
+/// days since the ship was last at home) and the new ship's armour is fifteen. A game whose loss
+/// ends the game gives `replaces_ship` false and `restocks` false and ends it from `ship_lost`.
+struct pod_trip {
+    bool replaces_ship = true; ///< a new ship, as the escape ship's fitting says
+    bool restocks = true;      ///< the hold holds the starting goods
+    int days = 2000;           ///< what the trip adds to the score's time (0 for none)
+    int armour = combat::ship_systems::new_ship_armour; ///< the new ship's armour once home
+    friend bool operator==(const pod_trip&, const pod_trip&) = default;
+};
 
 /// The world's own events: what happens as time passes, on arriving at a system and after a fight
 /// is won. The campaign asks the service; the common module provides what both games run, and a
@@ -28,6 +44,11 @@ public:
     virtual void base_beaten(campaign_view& view, entt::entity system) = 0;
     /// The ship has been left behind: the escape pod has brought the player home.
     virtual void ship_lost(campaign_view& view) = 0;
+    /// A visit to the home base: given the ship's state as it arrives, answers what it is when the
+    /// visit is done (what is refilled, and how the days away become armour). Draws nothing.
+    virtual home_refit_state home_visit(campaign_view& view, home_refit_state arriving) = 0;
+    /// What the pod's trip does, asked before `ship_lost` is told. Draws nothing.
+    virtual pod_trip pod(campaign_view& view) = 0;
 };
 
 /// The base of a decorator: whatever is not overridden is asked of the rules underneath.
@@ -50,6 +71,10 @@ public:
         next_->base_beaten(view, system);
     }
     void ship_lost(campaign_view& view) override { next_->ship_lost(view); }
+    home_refit_state home_visit(campaign_view& view, home_refit_state arriving) override {
+        return next_->home_visit(view, arriving);
+    }
+    pod_trip pod(campaign_view& view) override { return next_->pod(view); }
 
 protected:
     /// The rules underneath.

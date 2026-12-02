@@ -91,6 +91,13 @@ core::result<void> read_pack_species_fields(const vfs::vfs& files, hooks::game_d
 /// then it must give one, and is refused naming the file if it does not.
 core::result<void> read_pack_systems(const vfs::vfs& files, hooks::game_data& data);
 
+/// For a pack with `own_rules`: checks that the descriptions it keeps in records are its own and
+/// not the original games' by default: a `layouts/talk.json` gives `choices` and `buttons`, and
+/// each outcome of a `layouts/ending.json` is an object with a `name`. A record the pack does not
+/// have is not asked for (the screen it lays out is withheld). Refused naming the file and the
+/// place.
+core::result<void> read_pack_descriptions(const vfs::vfs& files, const hooks::game_data& data);
+
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over
 /// it) and starts its game, saving to `save_dir`.
 core::result<loaded_pack> load_pack(const vfs::vfs& files, const std::filesystem::path& save_dir,

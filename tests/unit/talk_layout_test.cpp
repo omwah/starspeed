@@ -154,7 +154,7 @@ layout base_layout() {
     }
     l.probe = {3, 2};
     l.arrangements.assign(21, 0);
-    layout::moves_of_arrangement moves{};
+    layout::moves_of_arrangement moves(10);
     for (int p = 1; p <= 10; ++p) {
         auto& m = moves[static_cast<std::size_t>(p - 1)];
         m = {p > 1 ? p - 1 : 0, p < 10 ? p + 1 : 0, p + 3 <= 10 ? p + 3 : 0, p > 3 ? p - 3 : 0};
@@ -798,4 +798,169 @@ TEST(talk_layout, a_pack_gives_its_layout_in_its_layouts_folder) {
         EXPECT_NE(content.error().message.find("layouts/talk.json: is not JSON"),
                   std::string::npos);
     }
+}
+
+// ------------------------------------------------------------------- other numbers of places
+
+namespace {
+
+/// The test layout with five choices and two buttons: nine places (two scrolls, the choices 3 to
+/// 7, the buttons 8 and 9), keys that lead from the last choice shown to the first button.
+layout nine_place_layout() {
+    auto l = base_layout();
+    l.choice_count = 5;
+    l.places.erase(l.places.begin() + 7); // (the old sixth choice's)
+    std::vector<std::array<int, 4>> moves(9);
+    for (int p = 1; p <= 9; ++p)
+        moves[static_cast<std::size_t>(p - 1)] = {p > 1 ? p - 1 : 0, p < 9 ? p + 1 : 0,
+                                                  p == 5 ? 8 : 0, p == 8 ? 5 : 0};
+    l.moves = {moves};
+    l.arrangements.assign(18, 0); // ((5 + 1) * (2 + 1) arrangements of a node's choices)
+    return l;
+}
+
+} // namespace
+
+TEST(talk_layout, the_originals_panel_is_todays_ten_places) {
+    core::byte_vector regions(154, 1), arrangements(20, 3), moves(840, 2);
+    const auto original = supply::original_talk_layout(regions, arrangements, moves);
+    ASSERT_TRUE(original);
+    EXPECT_EQ(original->choice_count, 6);
+    EXPECT_EQ(original->button_count, 2);
+    EXPECT_EQ(original->total_places(), 10);
+    EXPECT_EQ(original->places.size(), 10u);
+    EXPECT_EQ(original->first_choice(), 3);
+    EXPECT_EQ(original->first_button(), 9);
+    for (const auto& arrangement : original->moves)
+        EXPECT_EQ(arrangement.size(), 10u);
+    // The arrangement of a node is its left count times three plus its right count, as ever.
+    for (int left = 0; left <= 6; ++left)
+        for (int right = 0; right <= 2; ++right)
+            EXPECT_EQ(original->arrangement_index(left, right),
+                      static_cast<std::size_t>(left * 3 + right));
+    // (the originals' record gives neither count in its JSON)
+    const auto json = supply::talk_layout_to_json(*original);
+    EXPECT_FALSE(json.contains("choices"));
+    EXPECT_FALSE(json.contains("buttons"));
+}
+
+TEST(talk_layout, a_panel_of_five_choices_and_two_buttons_has_nine_places) {
+    const auto l = nine_place_layout();
+    EXPECT_EQ(l.total_places(), 9);
+    EXPECT_EQ(l.first_button(), 8);
+    EXPECT_EQ(l.arrangement_index(3, 2), 11u); // (three times three, and two)
+    talk_run run(l, false, 1);
+    run.tick(8);
+    // The node has three choices and two buttons: places 3 to 5, and the buttons at 8 and 9.
+    run.point_at_place(8);
+    EXPECT_TRUE(run.until([&] { return run.lit(8); }));
+    // Keys lead along this layout's moves: right from 5 to the first button.
+    run.point_at_place(5);
+    EXPECT_TRUE(run.until([&] { return run.lit(5); }));
+    run.s->tap("key:right");
+    EXPECT_TRUE(run.until([&] { return run.lit(8); }));
+    // The first button is the node's fourth option: a click on it takes the fourth choice
+    // ("reply"); the second button is the fifth, which ends the talk.
+    run.click();
+    run.tick(30);
+    EXPECT_EQ(run.talk->runner().current()->id, "reply");
+    // (the reply has one button, the first; a click on it goes back)
+    run.point_at_place(8);
+    run.click();
+    run.tick(30);
+    EXPECT_EQ(run.talk->runner().current()->id, "menu");
+}
+
+TEST(talk_layout, a_layout_with_other_counts_reads_and_writes_its_json) {
+    const auto l = nine_place_layout();
+    auto json = supply::talk_layout_to_json(l);
+    EXPECT_EQ(json.at("choices"), 5);
+    EXPECT_FALSE(json.contains("buttons")); // (two is the original's)
+    EXPECT_EQ(json.at("places").size(), 9u);
+    const auto back = supply::talk_layout_from_json(json, "layouts/talk.json");
+    ASSERT_TRUE(back) << back.error().message;
+    EXPECT_TRUE(*back == l);
+    EXPECT_EQ(back->choice_count, 5);
+    auto three = l;
+    three.button_count = 3;
+    three.places.push_back(three.places.back());
+    for (auto& arrangement : three.moves)
+        arrangement.push_back({0, 0, 0, 0});
+    three.arrangements.assign(24, 0);
+    const auto again = supply::talk_layout_from_json(supply::talk_layout_to_json(three), "x.json");
+    ASSERT_TRUE(again) << again.error().message;
+    EXPECT_TRUE(*again == three);
+}
+
+TEST(talk_layout, the_reader_holds_the_places_to_the_counts_it_is_given) {
+    const auto good = supply::talk_layout_to_json(nine_place_layout());
+    const auto said = [&](const std::function<void(nlohmann::json&)>& change) {
+        auto in = good;
+        change(in);
+        const auto read = supply::talk_layout_from_json(in, "layouts/talk.json");
+        return read ? std::string() : read.error().message;
+    };
+    const auto has = [](const std::string& text, const char* part) {
+        return text.find(part) != std::string::npos;
+    };
+    EXPECT_EQ(said([](auto&) {}), "");
+    // Ten places for nine, nine for ten.
+    EXPECT_TRUE(has(said([](auto& j) { j["places"].push_back(j["places"][0]); }),
+                    "'places': must be a list of 9 places"));
+    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 6; }), "'places': must be a list of 10"));
+    // The counts are bounded: a node of the dialogue file has six choices and three buttons.
+    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 7; }),
+                    "'choices' must be a whole number from 1 to 6"));
+    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = 0; }),
+                    "'choices' must be a whole number from 1 to 6"));
+    EXPECT_TRUE(has(said([](auto& j) { j["buttons"] = 4; }),
+                    "'buttons' must be a whole number from 1 to 3"));
+    EXPECT_TRUE(has(said([](auto& j) { j["choices"] = "five"; }), "'choices' must be a whole"));
+    // The moves go to places of this panel, and each arrangement has a move for every place.
+    EXPECT_TRUE(has(said([](auto& j) { j["moves"][0][0] = {0, 0, 0, 10}; }),
+                    "each must be a whole number from 0 to 9"));
+    EXPECT_TRUE(has(said([](auto& j) { j["moves"][0].push_back({0, 0, 0, 0}); }),
+                    "must be a list of the moves from each of the 9 places"));
+    // At most (choices + 1) * (buttons + 1) arrangements are ever asked for.
+    EXPECT_TRUE(has(said([](auto& j) { j["arrangements"] = std::vector<int>(19, 0); }),
+                    "must be a list of 1 to 18 arrangements"));
+    EXPECT_EQ(said([](auto& j) { j["arrangements"] = std::vector<int>(18, 0); }), "");
+    // The schema gives both counts.
+    const auto schema = nlohmann::json::parse(read_text(
+        std::string(STARSPEED_SOURCE_DIR) + "/docs/modding/schemas/talk_layout.schema.json"));
+    EXPECT_TRUE(schema.at("properties").contains("choices"));
+    EXPECT_TRUE(schema.at("properties").contains("buttons"));
+}
+
+TEST(talk_layout, the_dialogue_reader_takes_its_choices_from_the_layouts_places) {
+    // A node of six choices on the left and two buttons: whole for the original's panel...
+    const auto six = [] {
+        formats::dialog_bin bin;
+        formats::dialog_node node;
+        node.left_count = 6, node.right_count = 2;
+        bin.nodes = {node};
+        return bin;
+    }();
+    EXPECT_TRUE(formats::check_dialog_limits(six, {6, 3}));
+    // ...and refused, naming the node, for a panel of five choices.
+    const auto refused = formats::check_dialog_limits(six, {5, 3});
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("node 0 has 6 choices and 2 buttons"), std::string::npos)
+        << refused.error().message;
+    EXPECT_FALSE(formats::check_dialog_limits(six, {6, 1}));
+    // The file's own bytes are held to the same limits when they are parsed.
+    std::vector<std::uint8_t> file;
+    const auto put = [&](int v) {
+        file.push_back(static_cast<std::uint8_t>(v)),
+            file.push_back(static_cast<std::uint8_t>(v >> 8));
+    };
+    put(1);
+    for (int i = 0; i < 6; ++i)
+        put(0);
+    put(0xFFFF), put(0xFFFF), put(0), put(6), put(0);
+    put(1);
+    file.push_back('x'), file.push_back(0);
+    EXPECT_TRUE(formats::parse_dialog_bin(file));
+    EXPECT_TRUE(formats::parse_dialog_bin(file, {6, 3}));
+    EXPECT_FALSE(formats::parse_dialog_bin(file, {5, 3}));
 }

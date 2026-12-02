@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <functional>
 #include <gtest/gtest.h>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -116,7 +117,8 @@ std::vector<common::ending_fade> test_fades() {
 /// The originals' record, with the test's fades.
 ending_layout original() {
     auto l = supply::original_ending_layout(test_fades());
-    l.outcomes = {{{{{0}, {1}}}, {{{0}, {1}}}, {{{0}, {1}}}}};
+    for (auto& outcome : l.outcomes)
+        outcome.passes = {std::vector<int>{0}, std::vector<int>{1}};
     return l;
 }
 
@@ -201,7 +203,11 @@ TEST(ending_layout, the_originals_record_is_their_own_layout) {
     EXPECT_EQ(l.planet.cut_x, 0x28);
     EXPECT_EQ(l.planet.width, 0xEE);
     EXPECT_EQ(l.fades, test_fades());
-    EXPECT_EQ(l.outcomes[2][0], (std::vector<int>{3, 5, 1, 0}));
+    EXPECT_EQ(l.outcomes[2].passes[0], (std::vector<int>{3, 5, 1, 0}));
+    ASSERT_EQ(l.outcomes.size(), 3u);
+    EXPECT_EQ(l.outcomes[0].name, "foothold");
+    EXPECT_EQ(l.outcomes[1].name, "safe_haven");
+    EXPECT_EQ(l.outcomes[2].name, "supremacy");
 }
 
 TEST(ending_layout, every_thing_is_drawn_where_a_moved_record_puts_it) {
@@ -304,7 +310,9 @@ TEST(ending_layout, every_thing_is_drawn_where_a_moved_record_puts_it) {
 
 TEST(ending_layout, the_fades_and_the_outcomes_come_from_the_record) {
     auto l = original();
-    l.outcomes = {{{{{1}, {}}}, {{{0}, {}}}, {{{0, 1}, {}}}}};
+    l.outcomes[0].passes = {std::vector<int>{1}, std::vector<int>{}};
+    l.outcomes[1].passes = {std::vector<int>{0}, std::vector<int>{}};
+    l.outcomes[2].passes = {std::vector<int>{0, 1}, std::vector<int>{}};
     for (int variant = 0; variant < 3; ++variant) {
         auto a = assets_for(l);
         a.variant = variant;
@@ -417,7 +425,10 @@ nlohmann::json original_json() {
              {{"cut", {40, 0, 238, 198}}, {"x", 40}, {"start", 125}, {"stop", 1}, {"gone", -200}}},
             {"glow", {64, 95}},
             {"fades", fades},
-            {"outcomes", {{{0}, {1}}, {{0}, {1}}, {{0}, {1}}}}};
+            {"outcomes",
+             {{{"name", "foothold"}, {"passes", {{0}, {1}}}},
+              {{"name", "safe_haven"}, {"passes", {{0}, {1}}}},
+              {{"name", "supremacy"}, {"passes", {{0}, {1}}}}}}};
 }
 
 } // namespace
@@ -453,9 +464,9 @@ TEST(ending_layout, a_bad_record_is_refused_naming_the_file_and_the_place) {
          "fade 1: 'to' must be 3 whole numbers from 0 to 63"},
         {"/fades/0/colours", nlohmann::json::array({50, 40}),
          "fade 0: 'colours' must be its first"},
-        {"/outcomes/2/1", nlohmann::json::array({2}),
+        {"/outcomes/2/passes/1", nlohmann::json::array({2}),
          "outcome 2: a pass names a fade by its place in 'fades', from 0 to 1"},
-        {"/outcomes/1", nlohmann::json::array({nlohmann::json::array()}),
+        {"/outcomes/1/passes", nlohmann::json::array({nlohmann::json::array()}),
          "outcome 1: must be two lists"},
         {"/fonts", "../talk", "'fonts' must be a plain name"},
     };
@@ -660,4 +671,131 @@ TEST(ending_layout, the_catalogue_offers_the_ending_only_if_it_could_be_made) {
     ASSERT_TRUE(parts) << parts.error().message;
     EXPECT_EQ(parts->fonts.size(), 9u);
     EXPECT_EQ(parts->picture->width, 320);
+}
+
+// ------------------------------------------------------------------- outcomes declared by name
+
+TEST(ending_layout, the_originals_declare_their_three_outcomes_by_name) {
+    const auto l = supply::original_ending_layout(test_fades());
+    ASSERT_EQ(l.outcomes.size(), 3u);
+    const std::array<const char*, 3> names{"foothold", "safe_haven", "supremacy"};
+    for (std::size_t i = 0; i < 3; ++i) {
+        EXPECT_EQ(l.outcomes[i].name, names[i]);
+        EXPECT_TRUE(l.outcomes[i].paragraphs.empty()) << "the page is the game's rules'";
+        EXPECT_TRUE(l.outcomes[i].scene.empty()) << "the scene is the ending's own";
+        EXPECT_EQ(l.outcome_index(names[i], 0), static_cast<int>(i));
+    }
+    // Two passes each, the fades the original runs: first three or four at once, then three.
+    EXPECT_EQ(l.outcomes[0].passes[0], (std::vector<int>{9, 11, 7}));
+    EXPECT_EQ(l.outcomes[0].passes[1], (std::vector<int>{10, 12, 8}));
+    EXPECT_EQ(l.outcomes[1].passes[0], (std::vector<int>{3, 5, 1}));
+    EXPECT_EQ(l.outcomes[1].passes[1], (std::vector<int>{4, 6, 2}));
+    EXPECT_EQ(l.outcomes[2].passes[0], (std::vector<int>{3, 5, 1, 0}));
+    EXPECT_EQ(l.outcomes[2].passes[1], (std::vector<int>{4, 6, 2}));
+}
+
+TEST(ending_layout, an_outcome_is_found_by_name_or_by_its_number_kept_within_the_list) {
+    auto l = original();
+    EXPECT_EQ(l.outcome_index("safe_haven", 0), 1); // (a name beats the number)
+    EXPECT_EQ(l.outcome_index("", 2), 2);
+    EXPECT_EQ(l.outcome_index("", 7), 2) << "past the list is its last";
+    EXPECT_EQ(l.outcome_index("", -3), 0);
+    EXPECT_EQ(l.outcome_index("no_such", 0), -1);
+    l.outcomes.clear();
+    EXPECT_EQ(l.outcome_index("", 0), -1);
+}
+
+TEST(ending_layout, a_record_declares_any_number_of_outcomes_with_their_own_words_and_scene) {
+    auto in = original_json();
+    in["outcomes"] = nlohmann::json::array(
+        {{{"name", "stranded"},
+          {"passes", {{0}, {1}}},
+          {"paragraphs", {"WE ARE HERE.", "WE STAY."}},
+          {"prompt", "PRESS A KEY"},
+          {"scene", "stranded_scene"}},
+         {{"name", "home"}, {"passes", {{1}, {0}}}},
+         nlohmann::json::array({nlohmann::json::array({0, 1}), nlohmann::json::array()}),
+         {{"passes", nlohmann::json::array({nlohmann::json::array(), nlohmann::json::array()})}}});
+    const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+    ASSERT_TRUE(read) << read.error().message;
+    ASSERT_EQ(read->outcomes.size(), 4u);
+    EXPECT_EQ(read->outcomes[0].name, "stranded");
+    EXPECT_EQ(read->outcomes[0].paragraphs, (std::vector<std::string>{"WE ARE HERE.", "WE STAY."}));
+    EXPECT_EQ(read->outcomes[0].prompt, "PRESS A KEY");
+    EXPECT_EQ(read->outcomes[0].scene, "stranded_scene");
+    EXPECT_EQ(read->outcomes[1].passes[0], (std::vector<int>{1}));
+    EXPECT_EQ(read->outcomes[2].name, "");
+    EXPECT_EQ(read->outcomes[2].passes[0], (std::vector<int>{0, 1}));
+    EXPECT_EQ(read->outcome_index("home", 0), 1);
+    EXPECT_EQ(read->outcome_index("stranded", 3), 0);
+    // One outcome is enough; sixteen are the most.
+    in["outcomes"] = nlohmann::json::array({{{"name", "only"}, {"passes", {{0}, {0}}}}});
+    EXPECT_TRUE(common::read_ending_layout(in.dump(), "layouts/ending.json"));
+    in["outcomes"] = nlohmann::json::array();
+    for (int i = 0; i < 16; ++i)
+        in["outcomes"].push_back({{"name", "o" + std::to_string(i)}, {"passes", {{0}, {0}}}});
+    EXPECT_TRUE(common::read_ending_layout(in.dump(), "layouts/ending.json"));
+    in["outcomes"].push_back({{"name", "o16"}, {"passes", {{0}, {0}}}});
+    EXPECT_FALSE(common::read_ending_layout(in.dump(), "layouts/ending.json"));
+}
+
+TEST(ending_layout, a_declared_outcome_that_is_wrong_is_refused_naming_the_file_and_the_place) {
+    const auto refused = [](const std::function<void(nlohmann::json&)>& change) {
+        auto in = original_json();
+        in["outcomes"] = nlohmann::json::array(
+            {{{"name", "a"}, {"passes", {{0}, {1}}}}, {{"name", "b"}, {"passes", {{0}, {1}}}}});
+        change(in["outcomes"]);
+        const auto read = common::read_ending_layout(in.dump(), "layouts/ending.json");
+        return read ? std::string() : read.error().message;
+    };
+    const auto has = [](const std::string& text, const char* part) {
+        return text.find(part) != std::string::npos;
+    };
+    EXPECT_TRUE(has(refused([](auto& o) { o[1]["name"] = "a"; }),
+                    "layouts/ending.json: outcome 1: the name 'a' is given twice"));
+    EXPECT_TRUE(
+        has(refused([](auto& o) { o[1]["name"] = "no spaces"; }), "'name' must be a plain name"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["colour"] = 3; }),
+                    "outcome 0: there is nothing called 'colour'"));
+    EXPECT_TRUE(
+        has(refused([](auto& o) { o[0].erase("passes"); }), "outcome 0: 'passes' is needed"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["paragraphs"] = nlohmann::json::array(); }),
+                    "'paragraphs' must be a list of 1 to 32 paragraphs"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["paragraphs"] = {1}; }),
+                    "a paragraph must be words of at most 1000 bytes"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["paragraphs"] = {std::string(1001, 'A')}; }),
+                    "a paragraph must be words of at most 1000 bytes"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["prompt"] = "PRESS"; }),
+                    "outcome 0: 'prompt' goes with 'paragraphs'"));
+    EXPECT_TRUE(
+        has(refused([](auto& o) { o[0]["scene"] = "../x"; }), "'scene' must be a plain name"));
+    EXPECT_TRUE(has(refused([](auto& o) { o[0]["passes"] = {{9}, {0}}; }),
+                    "outcome 0: a pass names a fade by its place in 'fades', from 0 to 1"));
+    EXPECT_TRUE(has(refused([](auto& o) { o = nlohmann::json::array(); }),
+                    "'outcomes' must be a list of 1 to 16 outcomes"));
+}
+
+TEST(ending_layout, an_outcome_past_the_originals_three_runs_its_own_fades) {
+    // Four outcomes; the fourth turns the glow only blue, and an outcome past the list is the last.
+    auto l = original();
+    l.outcomes.push_back({"fourth", {std::vector<int>{1}, std::vector<int>{}}, {}, {}, {}});
+    l.outcomes[0].passes = {std::vector<int>{0}, std::vector<int>{}};
+    for (const int variant : {3, 9}) {
+        auto a = assets_for(l);
+        a.variant = variant;
+        a.page.closing_title.clear();
+        auto made = std::make_unique<ending_screen>(std::move(a), core::shared_rng(3));
+        auto* screen = made.get();
+        games::session session{block_font(), games::ui::default_bindings()};
+        session.screens().push(std::make_unique<ending_screen>(assets_for(l), core::shared_rng(1)));
+        session.screens().push(std::move(made));
+        for (int i = 0; i < 20000 && screen->current() != phase::hold; ++i)
+            if (screen->current() == phase::page_wait)
+                session.tap("key:return");
+            else
+                session.tick();
+        ASSERT_EQ(screen->current(), phase::hold) << variant;
+        EXPECT_EQ(screen->colour(50)[0], 40) << variant << ": the red fade is not run";
+        EXPECT_GT(screen->colour(63)[2], 50) << variant << ": the blue one is";
+    }
 }

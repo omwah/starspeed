@@ -2,6 +2,7 @@
 
 #include "games/common/sequence/front_json.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <initializer_list>
@@ -165,30 +166,73 @@ private:
         return true;
     }
 
+    /// The two passes of an outcome, `list` being the two lists of fades.
+    bool passes(const json& list, const std::string& where, int count, ending_outcome_record& out) {
+        if (!list.is_array() || list.size() != 2)
+            return in_.fail(where, "must be two lists of fades (the first pass, then the second)");
+        for (std::size_t p = 0; p < 2; ++p) {
+            const auto& pass = list[p];
+            if (!pass.is_array() || pass.size() > 16)
+                return in_.fail(where, "a pass must be a list of at most 16 fades");
+            for (const auto& fade : pass) {
+                if (!whole_between(fade, 0, count - 1))
+                    return in_.fail(where,
+                                    "a pass names a fade by its place in 'fades', from 0 to " +
+                                        std::to_string(count - 1));
+                out.passes[p].push_back(fade.get<int>());
+            }
+        }
+        return true;
+    }
+
+    /// The words of an outcome's page: at most 32 paragraphs of at most 1000 bytes.
+    bool paragraphs(const json& in, const std::string& where, ending_outcome_record& out) {
+        const auto at = in.find("paragraphs");
+        if (at == in.end())
+            return true;
+        if (!at->is_array() || at->empty() || at->size() > 32)
+            return in_.fail(where, "'paragraphs' must be a list of 1 to 32 paragraphs");
+        for (const auto& p : *at) {
+            if (!p.is_string() || p.get_ref<const std::string&>().size() > 1000)
+                return in_.fail(where, "a paragraph must be words of at most 1000 bytes");
+            out.paragraphs.push_back(p.get<std::string>());
+        }
+        return true;
+    }
+
     bool outcomes(const json& top, ending_layout& out) {
         if (!needs(top, {"outcomes"}, ""))
             return false;
         const auto& list = top.at("outcomes");
         const auto count = static_cast<int>(out.fades.size());
-        if (!list.is_array() || list.size() != out.outcomes.size())
-            return in_.fail("", "'outcomes' must be three outcomes, each two lists of fades");
+        if (!list.is_array() || list.empty() || list.size() > ending_layout::most_outcomes)
+            return in_.fail("",
+                            "'outcomes' must be a list of 1 to " +
+                                std::to_string(ending_layout::most_outcomes) +
+                                " outcomes, each two lists of fades or an object with 'passes'");
+        out.outcomes.resize(list.size());
         for (std::size_t o = 0; o < list.size(); ++o) {
             const std::string where = "outcome " + std::to_string(o);
-            if (!list[o].is_array() || list[o].size() != 2)
-                return in_.fail(where,
-                                "must be two lists of fades (the first pass, then the second)");
-            for (std::size_t p = 0; p < 2; ++p) {
-                const auto& pass = list[o][p];
-                if (!pass.is_array() || pass.size() > 16)
-                    return in_.fail(where, "a pass must be a list of at most 16 fades");
-                for (const auto& fade : pass) {
-                    if (!whole_between(fade, 0, count - 1))
-                        return in_.fail(where,
-                                        "a pass names a fade by its place in 'fades', from 0 to " +
-                                            std::to_string(count - 1));
-                    out.outcomes[o][p].push_back(fade.get<int>());
-                }
+            auto& made = out.outcomes[o];
+            if (list[o].is_array()) {
+                if (!passes(list[o], where, count, made))
+                    return false;
+                continue;
             }
+            if (!in_.keys(list[o], {"name", "passes", "paragraphs", "prompt", "scene"}, where) ||
+                !needs(list[o], {"passes"}, where) ||
+                !passes(list[o].at("passes"), where, count, made) ||
+                !in_.words(list[o], "name", made.name, where, false, true) ||
+                !in_.words(list[o], "prompt", made.prompt, where) ||
+                !in_.words(list[o], "scene", made.scene, where, false, true) ||
+                !paragraphs(list[o], where, made))
+                return false;
+            if (!made.name.empty())
+                for (std::size_t other = 0; other < o; ++other)
+                    if (out.outcomes[other].name == made.name)
+                        return in_.fail(where, "the name '" + made.name + "' is given twice");
+            if (made.paragraphs.empty() && !made.prompt.empty())
+                return in_.fail(where, "'prompt' goes with 'paragraphs'");
         }
         return true;
     }
@@ -197,6 +241,17 @@ private:
 };
 
 } // namespace
+
+int ending_layout::outcome_index(std::string_view name, int variant) const {
+    if (outcomes.empty())
+        return -1;
+    if (name.empty())
+        return std::clamp(variant, 0, static_cast<int>(outcomes.size()) - 1);
+    for (std::size_t i = 0; i < outcomes.size(); ++i)
+        if (outcomes[i].name == name)
+            return static_cast<int>(i);
+    return -1;
+}
 
 core::result<ending_layout> read_ending_layout(std::string_view text, const std::string& file) {
     const auto top = json::parse(text, nullptr, false);
