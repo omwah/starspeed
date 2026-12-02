@@ -409,7 +409,7 @@ int two_plane_renderer::draw_text(const view& given, const content::font& font, 
                                   int x, int y, std::string_view text, unsigned clipping) {
     const view v = sized(given);
     auto& pg = page(v.page);
-    if (font.detail > 1)
+    if (font.needs_fine_text())
         return raster::fine_text(
             v, font, style, x, y, text, clipping, k_, pg.units_w, pg.units_h,
             [&](int px, int py, color_index c) { put_pixel(pg, px, py, {c, color_op::replace}); });

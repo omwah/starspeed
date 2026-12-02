@@ -273,7 +273,7 @@ int indexed_renderer::draw_text(const view& given, const content::font& font, te
                                 int x, int y, std::string_view text, unsigned clipping) {
     const view v = sized(given);
     auto& pg = page(v.page);
-    if (font.detail > 1)
+    if (font.needs_fine_text())
         return raster::fine_text(
             v, font, style, x, y, text, clipping, 1, pg.width, pg.height,
             [&](int px, int py, color_index c) { put(pg, px, py, {c, color_op::replace}); });

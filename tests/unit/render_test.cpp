@@ -1,6 +1,8 @@
 #include "render/indexed_renderer.h"
+#include "render/two_plane_renderer.h"
 
 #include <gtest/gtest.h>
+#include <vector>
 
 using namespace starspeed;
 using namespace starspeed::render;
@@ -351,4 +353,56 @@ TEST(renderer, has_the_size_of_the_space_it_draws_for_and_views_reach_the_whole_
     EXPECT_EQ(r.pixels(small).size(), 64000u);
     EXPECT_FALSE(r.draw_sprite({}, 320, 0, make_sprite(1, 1, {7})));
     EXPECT_FALSE(r.draw_sprite({}, 0, 200, make_sprite(1, 1, {7})));
+}
+
+namespace {
+
+/// A font of one glyph, 'A', 20 columns wide and 2 rows high, ink in its last column and its first.
+content::font wide_font() {
+    content::font f;
+    f.first_char = 'A';
+    f.glyph_count = 1;
+    f.height = 2;
+    f.row_bytes = 3;
+    f.fixed_width = 20;
+    f.glyphs.push_back({0x80, 0x00, 0x10, 0x80, 0x00, 0x10}); // columns 0 and 19, both rows
+    return f;
+}
+
+} // namespace
+
+TEST(renderer_text, a_glyph_wider_than_sixteen_columns_is_drawn_whole_on_the_indexed_page) {
+    indexed_renderer r;
+    text_style st;
+    st.fg = 9;
+    const int end = r.draw_text({}, wide_font(), st, 4, 3, "A");
+    EXPECT_EQ(end, 24);
+    EXPECT_EQ(r.get_pixel(0, 4, 3), 9);
+    EXPECT_EQ(r.get_pixel(0, 4 + 19, 3), 9) << "the last column is past the driver's two bytes";
+    EXPECT_EQ(r.get_pixel(0, 4 + 19, 4), 9);
+    EXPECT_EQ(r.get_pixel(0, 4 + 10, 3), 0);
+}
+
+TEST(renderer_text, a_glyph_wider_than_sixteen_columns_is_drawn_whole_in_the_two_plane_renderer) {
+    two_plane_renderer r(2);
+    r.set_palette(0, std::vector<content::rgb>(256, content::rgb{10, 20, 30}));
+    text_style st;
+    st.fg = 9;
+    r.draw_text({}, wide_font(), st, 4, 3, "A");
+    const auto planes = r.planes(0);
+    const auto at = [&](int ux, int uy) {
+        return planes.index[static_cast<std::size_t>(uy * 2 * planes.width + ux * 2)];
+    };
+    EXPECT_EQ(at(4, 3), 9);
+    EXPECT_EQ(at(4 + 19, 3), 9);
+    EXPECT_EQ(at(4 + 10, 3), 0);
+}
+
+TEST(renderer_text, a_font_of_sixteen_columns_or_fewer_keeps_the_drivers_routine) {
+    content::font f = wide_font();
+    EXPECT_TRUE(f.needs_fine_text());
+    f.row_bytes = 2;
+    EXPECT_FALSE(f.needs_fine_text());
+    f.detail = 2;
+    EXPECT_TRUE(f.needs_fine_text());
 }

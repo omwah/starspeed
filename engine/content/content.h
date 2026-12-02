@@ -77,6 +77,10 @@ struct font {
 
     /// Rows above the baseline and below it, in the font's own pixels.
     int rows() const { return height + descender; }
+    /// Whether the original driver's text routine cannot draw this font: it reads two bytes of a
+    /// glyph's row, so a glyph wider than 16 columns (a font of a game's own) is drawn by the finer
+    /// routine, which reads the whole row.
+    bool needs_fine_text() const { return detail > 1 || row_bytes > 2; }
     /// The units `pixels` of the font take up (all of the last unit touched counts).
     int units(int pixels) const { return detail <= 1 ? pixels : (pixels + detail - 1) / detail; }
     /// The rows in units of the screen's space: what a line of it takes.
