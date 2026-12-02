@@ -79,8 +79,10 @@ std::unique_ptr<ui::screen> campaign::make_named(std::string_view name,
     if (name == "engine_room") {
         if (!cockpit_shown_.expired())
             return nullptr; // (a cockpit has the ship in hand, and opens its own engine room)
-        hold_into_spares(); // (as the trade page does before it opens the room)
-        return make_engine_room(player_ship_, [this] { spares_into_hold(); });
+        auto room = make_engine_room(player_ship_, [this] { spares_into_hold(); });
+        if (room) // (as the trade page does before it opens the room; nothing moves without one)
+            hold_into_spares();
+        return room;
     }
     if (name == "ending")
         return make_ending();

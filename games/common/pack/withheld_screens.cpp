@@ -1,5 +1,7 @@
 #include "games/common/pack/withheld_screens.h"
 
+#include "games/common/campaign/screen_parts.h"
+
 #include <algorithm>
 #include <array>
 #include <string>
@@ -86,11 +88,10 @@ bool content_makes(const supply::content_source& content, std::string_view name)
     }
     if (name == "trade") // (its layout, and the species' prices)
         return content.trading().page.has_value() && !content.trading().prices.empty();
-    if (name == "engine_room")
-        return content.engine_room().has_value();
-    if (name == "ending") // (its picture and layout record, its words and its scene)
-        return !content.ending().picture.empty() && content.ending().layout.has_value() &&
-               content.ending_words().has_value() && content.animation("ending") != nullptr;
+    if (name == "engine_room") // (its record, and the pictures and the font it names, as made)
+        return common::engine_room_parts(content).has_value();
+    if (name == "ending") // (its words, and its record and what that names, as made)
+        return content.ending_words().has_value() && common::ending_parts_of(content).has_value();
     return true;
 }
 

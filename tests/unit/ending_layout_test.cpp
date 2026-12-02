@@ -3,6 +3,8 @@
 // strictly.
 #include "games/common/campaign/ending_layout.h"
 #include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/ending_text.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/withheld_screens.h"
 #include "games/common/session.h"
@@ -15,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -554,6 +557,9 @@ namespace {
 class ending_parts final : public supply::content_source {
 public:
     bool picture_ = true, layout_ = true, words_ = true, scene_ = true;
+    int fonts_ = 9;           ///< how many fonts the record's fonts are (the original asks for 9)
+    int picture_width_ = 320; ///< the picture's width (the planet is cut from it)
+    std::size_t program_words_ = common::ending_words::program_count;
 
     const content::string_table& strings() const override { return strings_; }
     const supply::cockpit_content& cockpit() const override { return cockpit_; }
@@ -564,14 +570,20 @@ public:
     const supply::ending_content& ending() const override {
         ending_.picture = picture_ ? "planet" : "";
         ending_.layout = layout_ ? std::optional(original()) : std::nullopt;
+        ending_.words.assign(program_words_, "WORD");
         return ending_;
     }
     const supply::ship_tables& ships() const override { return ships_; }
     const supply::trade_content& trading() const override { return trade_; }
     const std::optional<supply::engine_room_content>& engine_room() const override { return room_; }
     const supply::translator_content& translator() const override { return translator_; }
-    std::shared_ptr<const content::image> picture(std::string_view) const override {
-        return nullptr;
+    std::shared_ptr<const content::image> picture(std::string_view name) const override {
+        if (name != "planet")
+            return nullptr;
+        auto image = std::make_shared<content::image>();
+        image->width = picture_width_, image->height = 200;
+        image->pixels.assign(static_cast<std::size_t>(picture_width_) * 200, std::uint8_t{1});
+        return image;
     }
     std::shared_ptr<const formats::pan_file> animation(std::string_view name) const override {
         return scene_ && name == "ending" ? scene_at(0, 0) : nullptr;
@@ -584,7 +596,7 @@ public:
         return std::nullopt;
     }
     core::result<std::vector<content::font>> fonts(std::string_view) const override {
-        return core::fail(core::errc::not_found, "none");
+        return std::vector<content::font>(static_cast<std::size_t>(fonts_));
     }
     std::optional<core::result<content::cluster>> cluster(int) const override {
         return std::nullopt;
@@ -625,4 +637,26 @@ TEST(ending_layout, the_catalogue_offers_the_ending_with_its_record_picture_word
         some.*part = false;
         EXPECT_FALSE(pack::content_makes(some, "ending"));
     }
+}
+
+TEST(ending_layout, the_catalogue_offers_the_ending_only_if_it_could_be_made) {
+    // What the ending is made with refuses: fonts too few for the record's text and title
+    // fonts, a picture the planet's cut runs out of, and fewer words than the program has.
+    const auto& l = original();
+    ending_parts few_fonts;
+    few_fonts.fonts_ = std::max(l.text_font, l.title_font);
+    EXPECT_FALSE(pack::content_makes(few_fonts, "ending"));
+    EXPECT_FALSE(common::ending_parts_of(few_fonts));
+    ending_parts narrow;
+    narrow.picture_width_ = l.planet.cut_x + l.planet.width - 1;
+    EXPECT_FALSE(pack::content_makes(narrow, "ending"));
+    EXPECT_FALSE(common::ending_parts_of(narrow));
+    ending_parts few_words;
+    few_words.program_words_ = common::ending_words::program_count - 1;
+    EXPECT_FALSE(pack::content_makes(few_words, "ending"));
+    const ending_parts all;
+    const auto parts = common::ending_parts_of(all);
+    ASSERT_TRUE(parts) << parts.error().message;
+    EXPECT_EQ(parts->fonts.size(), 9u);
+    EXPECT_EQ(parts->picture->width, 320);
 }

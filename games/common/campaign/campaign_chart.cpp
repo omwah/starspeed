@@ -1,4 +1,5 @@
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/campaign/species_ratings.h"
 #include "games/common/world/species_ids.h"
 
@@ -84,15 +85,14 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
         ending_program_words_.size() < ending_words::program_count)
         return nullptr;
     const auto& layout = *ending_layout_;
-    const auto pan = content_->animation("ending");
-    const auto pic = content_->picture(ending_picture_name_);
-    const auto fonts = content_->fonts(layout.fonts);
-    const auto& cut = layout.planet;
-    // (The planet is cut from the picture: the cut must lie in it.)
-    if (!pan || !pic || !fonts ||
-        fonts->size() <= static_cast<std::size_t>(std::max(layout.text_font, layout.title_font)) ||
-        cut.cut_x + cut.width > pic->width || cut.cut_y + cut.height > pic->height)
+    // (What the catalogue looks at before it offers the ending.)
+    const auto parts = ending_parts_of(*content_);
+    if (!parts)
         return nullptr;
+    const auto& pan = parts->scene;
+    const auto& pic = parts->picture;
+    const auto* const fonts = &parts->fonts;
+    const auto& cut = layout.planet;
     ending_screen::assets a;
     a.scene = pan;
     // (The picture carries the upper colours; the scene's animation has the lower.)

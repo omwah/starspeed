@@ -3,6 +3,7 @@
 // record and is offered the room.
 #include "formats/modern/png.h"
 #include "games/common/campaign/campaign.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_game.h"
 #include "games/common/pack/withheld_screens.h"
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -1125,4 +1127,67 @@ TEST(engine_room_layout, a_cut_larger_than_its_sheet_is_no_larger_than_the_sheet
     EXPECT_EQ(piece.pixels[2], 8);
     EXPECT_EQ(piece.pixels[3], 0);
     EXPECT_EQ(piece.pixels[8], 0);
+}
+
+TEST(engine_room_layout, a_pack_whose_room_would_not_load_stops_naming_what_is_wrong) {
+    // A backdrop without colours of its own, a sheet that does not decode, a font index past the
+    // font's end.
+    const auto read = [](const std::function<void(nlohmann::json&, vfs::memory_source&)>& change) {
+        auto j = to_json(plain_layout());
+        auto more = std::make_unique<vfs::memory_source>();
+        change(j, *more);
+        auto files = room_files(j.dump());
+        for (const auto& path : more->list())
+            files->add(path, *more->read(path));
+        pack_files pack(std::move(files));
+        const auto content = games::pack::read_pack_content(pack.files);
+        return content ? std::string() : content.error().message;
+    };
+    EXPECT_EQ(read([](nlohmann::json&, vfs::memory_source& m) {
+                  m.add("pictures/room.png", png(320, 200, false));
+              }),
+              "layouts/engine_room.json: the backdrop 'room' has no colours of its own");
+    EXPECT_EQ(read([](nlohmann::json&, vfs::memory_source& m) {
+                  m.add("pictures/parts.png", core::byte_vector{1, 2, 3});
+              }),
+              "layouts/engine_room.json: the picture 'parts' is not there or cannot be read");
+    EXPECT_EQ(read([](nlohmann::json& j, vfs::memory_source&) { j["font"]["index"] = 7; }),
+              "layouts/engine_room.json: the font 'body' has no font 7");
+    EXPECT_EQ(read([](nlohmann::json&, vfs::memory_source&) {}), "");
+}
+
+TEST(engine_room_layout, the_catalogue_offers_the_room_only_while_what_it_is_made_from_loads) {
+    pack_files with(room_files(to_json(plain_layout()).dump()));
+    const auto content = games::pack::read_pack_content(with.files);
+    ASSERT_TRUE(content) << content.error().message;
+    EXPECT_TRUE(games::pack::content_makes(**content, "engine_room"));
+    EXPECT_TRUE(games::common::engine_room_parts(**content));
+    // A sheet that no longer decodes (put over the pack's own): the room is not offered.
+    auto broken = std::make_unique<vfs::memory_source>();
+    broken->add("pictures/marks.png", core::byte_vector{9, 9, 9});
+    with.files.mount("broken", std::move(broken));
+    EXPECT_FALSE(games::pack::content_makes(**content, "engine_room"));
+    const auto parts = games::common::engine_room_parts(**content);
+    ASSERT_FALSE(parts);
+    EXPECT_EQ(parts.error().message, "the picture 'marks' is not there or cannot be read");
+}
+
+TEST(engine_room_layout, a_room_that_cannot_be_made_leaves_the_hold_and_the_spares_as_they_were) {
+    pack_files without(nullptr);
+    auto loaded = games::pack::load_pack(without.files, fresh_dir("starspeed_engine_room_hold"));
+    ASSERT_TRUE(loaded) << loaded.error().message;
+    auto& game = *loaded->campaign;
+    ASSERT_TRUE(game.begin_new_game(1));
+    auto& world = game.world();
+    games::trade::ship_cargo* cargo = nullptr;
+    for (const auto p : world.view<games::player_tag>())
+        cargo = world.try_get<games::trade::ship_cargo>(p);
+    ASSERT_NE(cargo, nullptr);
+    for (std::size_t i = 0; i < cargo->goods.components.size(); ++i)
+        cargo->goods.components[i] = static_cast<int>(i + 3);
+    const auto hold = cargo->goods.components;
+    const auto spares = game.player_ship().spares;
+    EXPECT_EQ(game.make_named("engine_room", {}), nullptr);
+    EXPECT_EQ(cargo->goods.components, hold);
+    EXPECT_EQ(game.player_ship().spares, spares);
 }

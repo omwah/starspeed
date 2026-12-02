@@ -700,8 +700,10 @@ std::unique_ptr<ui::screen> campaign::make_trade(int species, std::span<const st
         std::function<std::unique_ptr<ui::screen>()> engine;
         if (engine_ui_)
             engine = [this]() -> std::unique_ptr<ui::screen> {
-                hold_into_spares();
-                return make_engine_room(player_ship_, [this] { spares_into_hold(); });
+                auto room = make_engine_room(player_ship_, [this] { spares_into_hold(); });
+                if (room) // (the hold moves into the spares only for a room that opens)
+                    hold_into_spares();
+                return room;
             };
         auto page = std::make_unique<screens::original_trade_screen>(
             trade_page_, screens::species_name(strings_, species), prices, world_.get<trade::ship_cargo>(player), on_deal,

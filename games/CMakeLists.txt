@@ -85,6 +85,7 @@ add_library(starspeed_game_campaign STATIC common/campaign/campaign.cpp common/c
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp common/supply/original_ending_layout.cpp
     common/campaign/named_screens.cpp
+    common/campaign/screen_parts.cpp
     common/supply/original_content.cpp
     common/supply/original_engine_room.cpp
     common/supply/original_trade_layout.cpp

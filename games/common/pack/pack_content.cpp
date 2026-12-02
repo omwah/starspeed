@@ -1,6 +1,7 @@
 #include "games/common/pack/pack_content.h"
 
 #include "formats/modern/png_read.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/pack/font_atlas.h"
 #include "games/common/pack/window_layout_json.h"
 #include "games/common/screens/cockpit_layout_json.h"
@@ -195,6 +196,12 @@ public:
             return std::unexpected(bad(path, "there is no font '" + layout->text_font.name +
                                                  "' (fonts/" + layout->text_font.name + ".json)"));
         room_ = supply::engine_room_content{std::move(*layout)};
+        // (What the room is made from must load as well as be there: a picture that does not
+        // decode, a backdrop without colours or a font index past the font's end stop the pack.)
+        if (auto parts = common::engine_room_parts(*this); !parts) {
+            room_.reset();
+            return std::unexpected(bad(path, parts.error().message));
+        }
         return {};
     }
     /// Reads the layout of the window pages, if the pack gives one.

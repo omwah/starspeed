@@ -1,5 +1,6 @@
 #include "games/common/campaign/game_data_files.h"
 #include "games/common/campaign/game_internal.h"
+#include "games/common/campaign/screen_parts.h"
 #include "games/common/combat/moonchi.h"
 #include "games/common/combat/trajan.h"
 #include "games/common/combat/vitagen.h"
@@ -175,25 +176,12 @@ void campaign::load_talk_tables() {
 /// The engine room: its layout record, with the pictures and the font it names (a backdrop with its
 /// own colours is needed). The room is left out when one of them is not there.
 void campaign::load_engine_room() {
-    const auto& from = content_->engine_room();
-    if (!from)
+    auto parts = engine_room_parts(*content_);
+    if (!parts)
         return;
-    const auto load_picture = [&](const std::string& name) {
-        return name.empty() ? nullptr : content_->picture(name);
-    };
-    screens::engine_room::assets a;
-    static_cast<screens::engine_room_layout&>(a) = from->layout;
-    a.backdrop = load_picture(a.pictures.backdrop);
-    a.sheet_a = load_picture(a.pictures.sheet_a);
-    a.sheet_b = load_picture(a.pictures.sheet_b);
-    if (!a.backdrop || !a.sheet_a || !a.sheet_b || !a.backdrop->pal)
-        return;
-    const auto fonts = content_->fonts(a.text_font.name);
-    if (!fonts || a.text_font.index < 0 ||
-        static_cast<std::size_t>(a.text_font.index) >= fonts->size())
-        return;
-    a.font = (*fonts)[static_cast<std::size_t>(a.text_font.index)];
-    a.palette = ship_assets_ ? ship_assets_->palette : *a.backdrop->pal;
+    auto& a = *parts;
+    if (ship_assets_)
+        a.palette = ship_assets_->palette;
     for (int i = a.backdrop->pal_first; i <= a.backdrop->pal_last && i < 256; ++i)
         a.palette.colors[static_cast<std::size_t>(i)] =
             a.backdrop->pal->colors[static_cast<std::size_t>(i)];
