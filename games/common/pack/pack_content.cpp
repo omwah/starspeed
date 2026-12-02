@@ -254,9 +254,11 @@ public:
     }
     core::result<void> read_cockpit_layout() {
         const std::string path = "layouts/cockpit.json";
+        if (!files_.exists(path))
+            return {};
         const auto file = files_.read(path);
         if (!file)
-            return {};
+            return core::fail(file.error().code, path + ": " + file.error().message);
         auto read = screens::read_cockpit_layout(text_of(*file), path);
         if (!read)
             return std::unexpected(read.error());

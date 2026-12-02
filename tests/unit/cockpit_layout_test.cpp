@@ -808,3 +808,25 @@ TEST(cockpit_layout, the_crosses_of_many_missiles_light_nothing_outside_the_pict
     EXPECT_EQ(c.at(25, 2), 73);
     EXPECT_EQ(c.at(319, 0), 73);
 }
+
+namespace {
+
+/// A pack whose files are all there but none of which can be read.
+class unreadable_source final : public vfs::file_source {
+public:
+    bool exists(const std::string& path) const override { return path == "layouts/cockpit.json"; }
+    core::result<vfs::bytes> read(const std::string&) const override {
+        return core::fail(core::errc::io, "the disk would not give it");
+    }
+    std::vector<std::string> list() const override { return {"layouts/cockpit.json"}; }
+};
+
+} // namespace
+
+TEST(cockpit_layout, a_record_that_is_there_but_cannot_be_read_stops_the_pack_naming_it) {
+    vfs::vfs files;
+    files.mount("pack", std::make_unique<unreadable_source>());
+    const auto read = games::pack::read_pack_content(files);
+    ASSERT_FALSE(read);
+    EXPECT_EQ(read.error().message, "layouts/cockpit.json: the disk would not give it");
+}
