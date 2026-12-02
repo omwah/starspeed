@@ -1,24 +1,28 @@
 #include "games/common/trade/trade.h"
 
 #include <algorithm>
+#include <string>
 
 namespace starspeed::games::trade {
 
 using core::errc;
 using core::fail;
 
-core::result<price_row> price_row::from_bytes(std::span<const std::uint8_t> row) {
-    if (row.size() != 2 * item_count)
-        return fail(errc::bad_format, "trade: a price row is 46 bytes");
-    price_row r;
-    std::copy_n(row.begin(), item_count, r.sells.begin());
-    std::copy_n(row.begin() + item_count, item_count, r.buys.begin());
+core::result<price_row> price_row::from_bytes(std::span<const std::uint8_t> row,
+                                              const item_table& items) {
+    const auto n = static_cast<std::ptrdiff_t>(items.size());
+    if (static_cast<std::ptrdiff_t>(row.size()) != 2 * n)
+        return fail(errc::bad_format, "trade: a price row is " + std::to_string(2 * n) + " bytes");
+    price_row r(items.size());
+    std::copy_n(row.begin(), n, r.sells.begin());
+    std::copy_n(row.begin() + n, n, r.buys.begin());
     return r;
 }
 
 price_row with_special_prices(price_row row, std::span<const std::uint8_t> bytes) {
-    for (std::size_t i = 0; i < bytes.size() && i < 2 * static_cast<std::size_t>(item_count); ++i)
-        (i < item_count ? row.sells[i] : row.buys[i - item_count]) = bytes[i];
+    const std::size_t n = row.sells.size();
+    for (std::size_t i = 0; i < bytes.size() && i < 2 * n && row.buys.size() == n; ++i)
+        (i < n ? row.sells[i] : row.buys[i - n]) = bytes[i];
     return row;
 }
 
@@ -29,7 +33,9 @@ bool allows_another_reshuffle(int row, std::span<const int> received) {
 
 void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::span<const std::uint8_t> prices,
                       core::rng& rng) {
-    if (items.size() < 10 || prices.size() < 8)
+    // (It is the original games' talks that draw them, of their 23 items.)
+    if (items.size() < 10 || prices.size() < 8 || row.sells.size() != item_count ||
+        row.buys.size() != item_count)
         return;
     for (std::size_t i = 0; i < 19; ++i)
         row.sells[i] = 0;
@@ -48,27 +54,40 @@ void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::
     row.sells[sold] = prices[static_cast<std::size_t>(rng.next15() % 8)];
 }
 
+holdings::holdings(std::shared_ptr<const item_table> items)
+    : components(items->fitted_count()), resources(items->carried_count()),
+      items_(std::move(items)) {}
+
 std::int32_t holdings::count(int item) const {
-    if (item >= 0 && item < component_count)
-        return components[static_cast<std::size_t>(item)];
-    if (item >= first_resource && item < item_count)
-        return resources[static_cast<std::size_t>(item - first_resource)];
-    return 0;
+    const int slot = items_->slot_of(item);
+    if (slot < 0)
+        return 0;
+    const auto at = static_cast<std::size_t>(slot);
+    if (items_->at(item).kind == item_kind::fitted)
+        return at < components.size() ? components[at] : 0;
+    return at < resources.size() ? resources[at] : 0;
 }
 
 void holdings::add(int item, std::int32_t delta) {
-    if (item >= 0 && item < component_count)
-        components[static_cast<std::size_t>(item)] += delta;
-    else if (item >= first_resource && item < item_count)
-        resources[static_cast<std::size_t>(item - first_resource)] += delta;
+    const int slot = items_->slot_of(item);
+    if (slot < 0)
+        return;
+    const auto at = static_cast<std::size_t>(slot);
+    auto& list = items_->at(item).kind == item_kind::fitted ? components : resources;
+    if (at < list.size())
+        list[at] += delta;
 }
 
 session::session(const price_row& prices, const holdings& player, int fuel_level,
                  const trade::rule_numbers& numbers)
-    : prices_(prices), player_(player), fuel_(fuel_level), numbers_(numbers) {}
+    : prices_(prices), player_(player), fuel_(fuel_level), numbers_(numbers) {
+    // (A row of another length than the list is read as not trading what it has no place for.)
+    prices_.sells.resize(player_.items().size());
+    prices_.buys.resize(player_.items().size());
+}
 
 int session::offered_units(int item) const {
-    const auto& list = table(category_of(item)).offered;
+    const auto& list = table(items().category_of(item)).offered;
     return static_cast<int>(std::count(list.begin(), list.end(), item));
 }
 
@@ -81,35 +100,34 @@ void session::set_holdings(const holdings& player) {
 }
 
 int session::available(int item) const {
-    if (item < 0 || item >= item_count || item == fuel_item)
+    if (!items().valid(item) || items().is_tank(item))
         return 0;
     return std::max(0, player_.count(item) - offered_units(item));
 }
 
 bool session::species_buys(int item) const {
-    return item >= 0 && item < item_count && item != fuel_item &&
+    return items().valid(item) && !items().is_tank(item) &&
            prices_.buys[static_cast<std::size_t>(item)] != 0;
 }
 
 bool session::species_sells(int item) const {
-    if (item < 0 || item >= item_count || prices_.sells[static_cast<std::size_t>(item)] == 0)
+    if (!items().valid(item) || prices_.sells[static_cast<std::size_t>(item)] == 0)
         return false;
-    if (item == fuel_item) {
+    if (items().is_tank(item)) {
         const auto& list = components_.requested;
-        return fuel_ < numbers_.tank &&
-               std::find(list.begin(), list.end(), fuel_item) == list.end();
+        return fuel_ < numbers_.tank && std::find(list.begin(), list.end(), item) == list.end();
     }
     return true;
 }
 
 status session::offer(int item) {
-    if (item < 0 || item >= item_count || item == fuel_item)
+    if (!items().valid(item) || items().is_tank(item))
         return status::invalid_item;
     if (!species_buys(item))
         return status::not_traded;
     if (available(item) <= 0)
         return status::none_left;
-    const category c = category_of(item);
+    const category c = items().category_of(item);
     auto& list = table(c).offered;
     if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
@@ -118,9 +136,9 @@ status session::offer(int item) {
 }
 
 status session::request(int item) {
-    if (item < 0 || item >= item_count)
+    if (!items().valid(item))
         return status::invalid_item;
-    if (item == fuel_item) {
+    if (items().is_tank(item)) {
         if (prices_.sells[static_cast<std::size_t>(item)] == 0)
             return status::not_traded;
         if (!species_sells(item))
@@ -128,7 +146,7 @@ status session::request(int item) {
     } else if (!species_sells(item)) {
         return status::not_traded;
     }
-    const category c = category_of(item);
+    const category c = items().category_of(item);
     auto& list = table(c).requested;
     if (static_cast<int>(list.size()) >= places(c))
         return status::table_full;
@@ -169,7 +187,7 @@ deal session::accept(category c) {
     for (int item : t.offered)
         player_.add(item, -1);
     for (int item : t.requested) {
-        if (item == fuel_item) {
+        if (items().is_tank(item)) {
             fuel_ = numbers_.tank;
             d.refilled_fuel = true;
         } else {

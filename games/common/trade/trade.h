@@ -2,19 +2,24 @@
 
 #include "core/error.h"
 #include "core/rng.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/trade/rule_numbers.h"
 
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
 
 namespace starspeed::games::trade {
 
-/// Items are numbered as the original does: 0..17 ship components, 18 fuel, 19..22 resources.
-/// Item 17 is bought by every species and is in effect the currency.
+/// The original games' list of items (`item_table::original()`), as constants: 0..17 ship
+/// components, 18 fuel, 19..22 resources. Item 17 is bought by every species and is in effect the
+/// currency. A game with a list of its own (`rules/items.json`) is sized by that list instead; the
+/// code that serves any game asks the table, and only what is the originals' own (their saved
+/// games, their talks' price tables) uses these.
 constexpr int component_count = 18;
 constexpr int fuel_item = 18;
 constexpr int first_resource = 19;
@@ -34,19 +39,28 @@ constexpr int full_fuel = trade::rule_numbers::original_tank;
 /// The missiles a new ship carries, as the original has it; one store serves every kind.
 constexpr int full_missiles = trade::rule_numbers::original_craft_store;
 
-enum class category { components, resources };
-
+/// Which table of a deal an item of the original games' list is on.
 constexpr category category_of(int item) {
     return item >= first_resource ? category::resources : category::components;
 }
 
-/// What one species sells and buys. Both are per-item prices; zero means "not traded".
+/// What one species sells and buys. Both are per-item prices, one for each item of the game's list
+/// (the original games' 23 unless a game has a list of its own); zero means "not traded".
 struct price_row {
-    std::array<std::uint8_t, item_count> sells{}; ///< what the species charges for its own item
-    std::array<std::uint8_t, item_count> buys{};  ///< what the species pays for the player's item
+    std::vector<std::uint8_t> sells; ///< what the species charges for its own item
+    std::vector<std::uint8_t> buys;  ///< what the species pays for the player's item
 
-    /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices.
-    static core::result<price_row> from_bytes(std::span<const std::uint8_t> row);
+    /// A row of the original games' 23 items, all not traded.
+    price_row() : sells(item_count), buys(item_count) {}
+    /// A row of `items` items, all not traded.
+    explicit price_row(std::size_t items) : sells(items), buys(items) {}
+    price_row(std::vector<std::uint8_t> sold, std::vector<std::uint8_t> bought)
+        : sells(std::move(sold)), buys(std::move(bought)) {}
+
+    /// Reads the original's 46-byte row: 23 sell prices, then 23 buy prices; or, for a game's own
+    /// list, a row of twice its length.
+    static core::result<price_row> from_bytes(std::span<const std::uint8_t> row,
+                                              const item_table& items = *item_table::original());
 };
 
 /// A talk's special offer: the species' row with its first bytes (the sell prices, or the whole row) replaced.
@@ -64,13 +78,27 @@ void reshuffle_prices(price_row& row, std::span<const std::uint8_t> items, std::
 inline constexpr int reshuffled_row = 13;
 bool allows_another_reshuffle(int row, std::span<const int> received);
 
-/// What the player owns.
+/// What the player owns: a count for each fitted item of the game's list (the original games' 18
+/// components) and each carried one (their 4 resources), in the order of the list.
 struct holdings {
-    std::array<std::int32_t, component_count> components{};
-    std::array<std::int32_t, resource_count> resources{};
+    std::vector<std::int32_t> components;
+    std::vector<std::int32_t> resources;
 
+    /// Nothing, of the original games' list.
+    holdings() : holdings(item_table::original()) {}
+    /// Nothing, of this list.
+    explicit holdings(std::shared_ptr<const item_table> items);
+
+    /// The list the counts are of.
+    const item_table& items() const { return *items_; }
+    const std::shared_ptr<const item_table>& shared_items() const { return items_; }
+
+    /// How many of an item (0 for the tank's contents or no item), and a change in the count.
     std::int32_t count(int item) const;
     void add(int item, std::int32_t delta);
+
+private:
+    std::shared_ptr<const item_table> items_;
 };
 
 enum class status {
@@ -148,6 +176,7 @@ private:
         return c == category::components ? components_ : resources_;
     }
     int offered_units(int item) const;
+    const item_table& items() const { return player_.items(); }
     /// The places a side has on the table for the items of `c`.
     int places(category c) const {
         return c == category::components ? numbers_.component_places : numbers_.resource_places;

@@ -18,7 +18,7 @@ void add_cargo_serializer(save::component_serializers& serializers) {
             ship_cargo c;
             const auto comps = j.at("components").get<std::vector<std::int32_t>>();
             const auto res = j.at("resources").get<std::vector<std::int32_t>>();
-            if (comps.size() != component_count || res.size() != resource_count)
+            if (comps.size() != c.goods.components.size() || res.size() != c.goods.resources.size())
                 throw std::runtime_error("cargo arrays have the wrong length");
             std::copy(comps.begin(), comps.end(), c.goods.components.begin());
             std::copy(res.begin(), res.end(), c.goods.resources.begin());
