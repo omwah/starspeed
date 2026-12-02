@@ -17,9 +17,10 @@
 
 namespace starspeed::games::screens {
 
-/// The trading page of the original: a full screen with the player's items on the left, the species' on
-/// the right, the table between them with the value bar under it, and the buttons below. This draws it
-/// from the trade model; where each piece goes is the original's own (read from its tables).
+/// The trading page of the original: a full screen with the player's items on the left, the
+/// species' on the right, the table between them with the value bar under it, and the buttons
+/// below. This draws it from the trade model; where each piece goes, what it is cut from and its
+/// colours are its layout record's.
 class trade_page {
 public:
     using cut = trade_page_cut;
@@ -98,8 +99,6 @@ public:
     /// The page's palette (the picture's own colours over the game's).
     const content::palette& palette() const { return assets_.palette; }
     void draw(render::renderer& r, const state& s) const;
-    /// TEMPORARY: the page as drawn before its layout record, for the comparison test.
-    void old_draw(render::renderer& r, const state& s) const;
 
     /// The items the lists show, in order.
     static std::vector<int> left_items(const trade::session& s);
@@ -120,18 +119,6 @@ private:
     /// A button's picture and its words (in their shadow, then over it).
     void draw_button(render::renderer& r, const button& b, const content::image& picture,
                      const std::string& words) const;
-    // TEMPORARY: the drawing before the layout record.
-    content::image old_button_, old_marked_button_, old_blinked_button_, old_marker_, old_bar_;
-    const content::image& old_marked(const state& s) const {
-        return s.box_alternate ? old_blinked_button_ : old_marked_button_;
-    }
-    void old_draw_lists(render::renderer& r, const state& s) const;
-    void old_draw_value_bar(render::renderer& r, const state& s, trade::category c) const;
-    void old_draw_resources(render::renderer& r, const state& s) const;
-    void old_draw_values(render::renderer& r, const state& s) const;
-    void old_draw_table(render::renderer& r, const state& s) const;
-    void old_draw_mark(render::renderer& r, const cut& at, bool alternate) const;
-    void old_draw_caption(render::renderer& r, const std::string& caption) const;
 };
 
 /// The trading page as a screen: the original's, played with the pointer (click an item to put it on the
@@ -143,17 +130,6 @@ public:
     std::string_view name() const override { return "trade"; }
     /// The page's space, as its layout says.
     core::layout_space layout() const override { return page_->data().layout.space; }
-    /// TEMPORARY: draw the page as it was drawn before its layout record.
-    static inline bool old_drawing = false;
-    /// TEMPORARY: the hit tests as they were before the layout record, and the new ones.
-    int old_row_at(const std::vector<trade_page::cut>& slots, int x, int y) const;
-    int old_resource_row_at(const std::vector<trade_page::place>& slots, int x, int y) const;
-    int row_at_for_test(const std::vector<trade_page::cut>& slots, int x, int y) const {
-        return row_at(slots, x, y);
-    }
-    int resource_row_at_for_test(const std::vector<trade_page::place>& slots, int x, int y) const {
-        return resource_row_at(slots, x, y);
-    }
     /// A species the ship has traded with, for the values view's "next" and "previous".
     struct known_species {
         int row = 0;
