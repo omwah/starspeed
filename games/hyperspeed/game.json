@@ -15,7 +15,9 @@
     "signed_ending_colours": true
   },
   "program": {"conversations": "hs_species", "hit_box_table": 2914, "save_layout": 3,
-              "talks_carry_ship_stores": true, "stock_taken_everywhere": true, "fight_counts_in_rows": true},
+              "talks_carry_ship_stores": true, "stock_taken_everywhere": true, "fight_counts_in_rows": true,
+              "saved_variables": {"byte_b": "fel_stage", "byte_e": "cicis_stage", "byte_f": "brood_stage",
+                                  "long_h": "fel.last_contact", "long_a": "jot.last_contact"}},
   "front": {"own_door_colours": true, "silent_viewer_end": true, "menu_star_rush": false},
   "talk": {
     "panels_mended_var": "row.9.8"

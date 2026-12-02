@@ -353,13 +353,26 @@ void read_front(const json& entry, hooks::front_options& front) {
 void read_program(const json& entry, hooks::program_data& program) {
     fields_of(entry, "\"program\"", {},
               {"conversations", "hit_box_table", "save_layout", "talks_carry_ship_stores",
-               "stock_taken_everywhere", "fight_counts_in_rows"});
+               "stock_taken_everywhere", "fight_counts_in_rows", "saved_variables"});
     for (const auto& [key, into] :
          {std::pair{"talks_carry_ship_stores", &program.talks_carry_ship_stores},
           std::pair{"stock_taken_everywhere", &program.stock_taken_everywhere},
           std::pair{"fight_counts_in_rows", &program.fight_counts_in_rows}})
         if (entry.contains(key))
             *into = true_or_false(entry.at(key), key);
+    if (entry.contains("saved_variables")) {
+        const auto& names = entry.at("saved_variables");
+        if (!names.is_object())
+            throw std::runtime_error("\"saved_variables\" must be an object of variable names");
+        for (const auto& [field, name] : names.items()) {
+            if (field != "byte_b" && field != "byte_e" && field != "byte_f" && field != "long_h" &&
+                field != "long_a")
+                throw std::runtime_error("\"saved_variables\" has no field \"" + field + "\"");
+            if (!name.is_string() || name.get<std::string>().empty())
+                throw std::runtime_error("\"saved_variables\" must name each variable");
+            program.saved_variables[field] = name.get<std::string>();
+        }
+    }
     if (entry.contains("conversations"))
         program.conversations = name_of(entry.at("conversations"), "conversations");
     if (entry.contains("hit_box_table"))

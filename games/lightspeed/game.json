@@ -1,4 +1,6 @@
 {
   "rules": {},
+  "program": {"saved_variables": {"byte_b": "fel_stage", "byte_e": "cicis_stage", "byte_f": "brood_stage",
+                                  "long_h": "fel.last_contact", "long_a": "jot.last_contact"}},
   "fights": {"cockpit": "brood", "opening": {"species": "monad", "level": 3}, "development": ["brood", "cicisbeo"]}
 }

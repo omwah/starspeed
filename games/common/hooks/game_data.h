@@ -71,6 +71,10 @@ struct program_data {
     bool stock_taken_everywhere = false; ///< a conversation's call to take stock is answered in
                                          ///< every cluster, not the first alone
     bool fight_counts_in_rows = false; ///< what is counted of a species' fights is kept in its row
+    /// The variables the species' conversations keep that a saved game of the original holds in a
+    /// field of its own, by the field (`byte_b`, `byte_e`, `byte_f`, `long_h`, `long_a`). A field
+    /// left out is kept under a name of the program's.
+    std::map<std::string, std::string> saved_variables;
 };
 
 /// A game's data, as its module gives it. Not settled; it will hold more.

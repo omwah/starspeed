@@ -11,4 +11,3 @@ games/common/screens/screens.cpp           # "HUMAN" is the word for the player'
 games/common/campaign/campaign_events.cpp  # the first two clusters' events, as member functions of the campaign
 games/common/campaign/campaign.h           # the state those two keep (the names the originals' words give)
 games/common/campaign/campaign.cpp         # (the same, as it is read)
-games/common/campaign/original_save.cpp    # the original's saved game layout, by the variables it keeps
