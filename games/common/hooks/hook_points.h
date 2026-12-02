@@ -97,14 +97,13 @@ struct nothing {
     template <class Self, class Field> static void fields(Self&, Field&&) {}
 };
 
-/// How many items a species trades: its prices are one for each.
-inline constexpr std::size_t priced_items = 23;
-
 /// `trade.prices`: what a species charges for its items and pays for the ship's (0: not traded).
+/// The lists have one price for each item of the game's list of items (23 for the original games),
+/// and the answer must be as long.
 struct trade_prices_args {
     species_number species = no_species;
-    std::array<std::uint8_t, priced_items> sells{}; ///< the game's own
-    std::array<std::uint8_t, priced_items> buys{};
+    std::vector<std::uint8_t> sells; ///< the game's own
+    std::vector<std::uint8_t> buys;
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("species", s.species);
         f("sells", s.sells);
@@ -112,8 +111,8 @@ struct trade_prices_args {
     }
 };
 struct trade_prices_result {
-    std::array<std::uint8_t, priced_items> sells{};
-    std::array<std::uint8_t, priced_items> buys{};
+    std::vector<std::uint8_t> sells;
+    std::vector<std::uint8_t> buys;
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("sells", s.sells);
         f("buys", s.buys);
@@ -172,7 +171,8 @@ struct mining_mine_args {
     int deposit = 0xFF; ///< the chosen deposit's byte (255: none)
     int pods = 0;
     std::array<int, 5> stock{}; ///< ore taken so far, by kind
-    std::array<int, 4> cargo{}; ///< the resources in the hold
+    std::vector<int> cargo; ///< the carried goods in the hold: one count for each carried item of
+                            ///< the game's list (4 for the original games)
     bool in_view = true, is_current = true, minable = true;
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("deposit", s.deposit);
@@ -189,7 +189,7 @@ struct mining_mine_result {
     int deposit = 0xFF;
     int pods = 0;
     std::array<int, 5> stock{};
-    std::array<int, 4> cargo{};
+    std::vector<int> cargo; ///< as long as the argument's
     template <class Self, class Field> static void fields(Self& s, Field&& f) {
         f("result", s.result);
         f("deposit", s.deposit);

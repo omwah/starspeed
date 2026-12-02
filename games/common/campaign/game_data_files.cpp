@@ -276,19 +276,76 @@ void fields_of(const json& object, const char* what, std::initializer_list<const
             throw std::runtime_error("the field \"" + key + "\" of " + what + " is not read");
 }
 
-trade::price_row read_price_row(const json& entry) {
+/// A species' prices: for each of the game's items a price, as a list of the list's length or an
+/// object keyed by the items' ids (an item left out is not traded).
+trade::price_row read_price_row(const json& entry, const trade::item_table& items) {
     fields_of(entry, "a species' prices", {"sells", "buys"});
-    trade::price_row row;
+    trade::price_row row(items.size());
     for (const auto& [field, into] : {std::pair{"sells", &row.sells}, std::pair{"buys", &row.buys}}) {
         const auto& list = entry.at(field);
+        // (A deal adds prices as signed bytes, as the original does: past 127 a price would count
+        // against itself.)
+        if (list.is_object()) {
+            for (const auto& [id, price] : list.items()) {
+                const int item = items.find(id);
+                if (item < 0)
+                    throw std::runtime_error(std::string("\"") + field + "\" has no item '" + id +
+                                             "'");
+                (*into)[static_cast<std::size_t>(item)] =
+                    static_cast<std::uint8_t>(whole(price, id, 0, 127));
+            }
+            continue;
+        }
         if (!list.is_array() || list.size() != into->size())
-            throw std::runtime_error(std::string("\"") + field + "\" must list " + std::to_string(into->size()) +
-                                     " prices");
+            throw std::runtime_error(std::string("\"") + field + "\" must list " +
+                                     std::to_string(into->size()) +
+                                     " prices, or give the price of each item by its id");
         for (std::size_t i = 0; i < into->size(); ++i)
-            // (A deal adds prices as signed bytes, as the original does: past 127 a price would count against itself.)
             (*into)[i] = static_cast<std::uint8_t>(whole(list[i], field, 0, 127));
     }
     return row;
+}
+
+/// The list of items the object gives (`rules/items.json`).
+std::shared_ptr<const trade::item_table> read_items(const json& entry) {
+    fields_of(entry, "the file", {"items"});
+    const auto& list = entry.at("items");
+    if (!list.is_array() || list.empty() || list.size() > trade::item_table::largest)
+        throw std::runtime_error("\"items\" must list 1 to " +
+                                 std::to_string(trade::item_table::largest) + " items");
+    std::vector<trade::item> items;
+    for (const auto& one : list) {
+        fields_of(one, "an item", {"id", "family", "kind"}, {"name", "currency"});
+        trade::item it;
+        const auto text = [&](const char* key, std::size_t longest) {
+            const auto& v = one.at(key);
+            if (!v.is_string() || v.get<std::string>().size() > longest)
+                throw std::runtime_error(std::string("\"") + key +
+                                         "\" of an item must be a string of at most " +
+                                         std::to_string(longest) + " characters");
+            return v.get<std::string>();
+        };
+        it.id = text("id", trade::item_table::longest_id);
+        it.family = text("family", trade::item_table::longest_id);
+        if (one.contains("name")) {
+            it.name = text("name", trade::item_table::longest_name);
+            if (std::any_of(it.name.begin(), it.name.end(),
+                            [](unsigned char c) { return c < 0x20 || c == 0x7F; }))
+                throw std::runtime_error("\"name\" of an item has a control character");
+        }
+        static constexpr std::pair<const char*, trade::item_kind> kinds[] = {
+            {"fitted", trade::item_kind::fitted},
+            {"carried", trade::item_kind::carried},
+            {"tank", trade::item_kind::tank}};
+        it.kind = one_of(one.at("kind"), "kind", kinds);
+        if (one.contains("currency"))
+            it.currency = true_or_false(one.at("currency"), "currency");
+        items.push_back(std::move(it));
+    }
+    auto made = trade::item_table::make(std::move(items));
+    if (!made)
+        throw std::runtime_error(made.error().message);
+    return std::make_shared<const trade::item_table>(std::move(*made));
 }
 
 /// Sets the rules the object names; the others stay as they are.
@@ -535,6 +592,8 @@ void check_mod_entries(const hooks::game_data& data, std::string_view file, cons
                                  "mt32.json change how the drivers play them)");
     if (file == numbers_file)
         throw std::runtime_error("a mod cannot change the game's numbers");
+    if (file == items_file)
+        throw std::runtime_error("a mod cannot change the game's items");
     if (!parsed.is_object() || file == "game.json")
         return; // (reading it says what is wrong; every rule it can name is read)
     if (file == prices_file) {
@@ -653,7 +712,14 @@ core::result<void> add_game_data(hooks::game_data& data, std::string_view file, 
             if (!parsed.at("species").is_object())
                 throw std::runtime_error("\"species\" must be an object");
             for (const auto& [name, row] : parsed.at("species").items())
-                changed.prices[name] = read_price_row(row);
+                changed.prices[name] = read_price_row(row, *changed.items);
+        } else if (file == items_file) {
+            if (json_text.size() > 65536)
+                throw std::runtime_error("the file is too long to be a list of items");
+            if (!changed.prices.empty())
+                throw std::runtime_error("the items must be given before any prices");
+            changed.items = read_items(parsed);
+            changed.gave_items = true;
         } else if (file == numbers_file) {
             if (json_text.size() > 4096)
                 throw std::runtime_error("the file is too long to be a list of numbers");

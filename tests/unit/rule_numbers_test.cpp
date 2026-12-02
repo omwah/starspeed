@@ -334,8 +334,10 @@ TEST(own_rules, a_game_must_give_every_number_or_is_refused_naming_the_file) {
     // A file with some of them: refused.
     std::ofstream(numbers) << R"({"tank": 360, "craft_store": 6})";
     EXPECT_FALSE(read());
-    // All of them: read.
+    // All of them: read, with the game's list of items.
     std::ofstream(numbers) << all_numbers;
+    std::ofstream(dir / "rules" / "items.json")
+        << R"({"items": [{"id": "a", "family": "f", "kind": "fitted"}]})";
     EXPECT_TRUE(read());
     // A game without own_rules needs none.
     std::filesystem::remove(numbers);

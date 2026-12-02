@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rules/items.json",
+  "description": "A pack's list of items: what the game trades in. Experimental. The number of an item (in a price row, a holding or a deal) is its place in the list. A game that gives no list has the original games' 23 items. A key that is not here, a value of the wrong kind, a repeated id, a second tank item or a second currency is refused, naming the file and the place.",
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "description": "The items, in order: 1 to 64.",
+      "type": "array", "minItems": 1, "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["id", "family", "kind"],
+        "properties": {
+          "id": {
+            "description": "A plain name, unique in the list: 1 to 32 of a-z, 0-9 and _. Prices and Lua name an item by it.",
+            "type": "string", "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "family": {
+            "description": "The family the item is shown in, a plain name. A table of the trading page is one family.",
+            "type": "string", "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "kind": {
+            "description": "How the ship holds it: fitted (a part of the ship, counted among the components), carried (goods in the hold, counted among the resources) or tank (the contents of the fuel tank: bought to fill it, never held or offered). At most one item is the tank's.",
+            "enum": ["fitted", "carried", "tank"]
+          },
+          "name": {
+            "description": "The words the item is shown with (up to 64 characters, no control characters). Optional: the trading page's own words are used otherwise.",
+            "type": "string", "maxLength": 64
+          },
+          "currency": {
+            "description": "Whether every species buys the item, so that it is in effect the money (default false). At most one item is, and not the tank's.",
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

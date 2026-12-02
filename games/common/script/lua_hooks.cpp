@@ -280,11 +280,23 @@ public:
         : trade_rules_forward(std::move(next)), layer_(std::move(l)) {}
     trade::price_row prices(hooks::species_number species,
                             const trade::price_row& standard) const override {
-        static_assert(points::priced_items == trade::item_count);
+        // (A price for each item of the game's list: the length of the row it is given.)
+        const std::size_t items = standard.sells.size();
         const auto answer = layer_->ask<points::trade_prices_result, points::trade_prices_args>(
-            {species, standard.sells, standard.buys}, [this](const auto& a) {
+            {species, standard.sells, standard.buys},
+            [this](const auto& a) {
                 const auto row = base().prices(a.species, {a.sells, a.buys});
                 return points::trade_prices_result{row.sells, row.buys};
+            },
+            [items](const points::trade_prices_result& r) -> std::string {
+                return r.sells.size() == items && r.buys.size() == items
+                           ? ""
+                           : "sells and buys must each list " + std::to_string(items) + " prices";
+            },
+            [items](const points::trade_prices_args& a) -> std::string {
+                return a.sells.size() == items && a.buys.size() == items
+                           ? ""
+                           : "sells and buys must each list " + std::to_string(items) + " prices";
             });
         return {answer.sells, answer.buys};
     }
@@ -369,12 +381,19 @@ public:
                              trade::holdings* cargo) const override {
         static_assert(std::tuple_size_v<decltype(points::mining_mine_args::stock)> ==
                       survey::deposit_type_count);
-        static_assert(std::tuple_size_v<decltype(points::mining_mine_args::cargo)> ==
-                      trade::resource_count);
+        // (One count for each carried item of the game's list: the length of the hold's.)
+        const trade::holdings none;
+        const std::size_t carried = (cargo ? *cargo : none).resources.size();
         points::mining_mine_args args{site.deposit, hold.pods,       hold.stock,  {},
                                       site.in_view, site.is_current, site.minable};
+        args.cargo.assign(carried, 0);
         if (cargo)
             std::copy(cargo->resources.begin(), cargo->resources.end(), args.cargo.begin());
+        const auto cargo_wrong = [carried](const std::vector<int>& list) -> std::string {
+            return list.size() == carried
+                       ? ""
+                       : "cargo must list " + std::to_string(carried) + " counts";
+        };
         // (Where no deposit is chosen there is nowhere to put a mined one.)
         const bool chosen = site.deposit != survey::no_deposit;
         const auto write = [&](int deposit, int pods, const auto& stock, const auto& resources) {
@@ -394,7 +413,7 @@ public:
                 survey::mining_hold given_hold{a.pods, a.stock};
                 survey::mining_site given_site{a.in_view, a.is_current, a.minable,
                                                static_cast<std::uint8_t>(a.deposit)};
-                trade::holdings held = cargo ? *cargo : trade::holdings{};
+                trade::holdings held = cargo ? *cargo : none;
                 std::copy(a.cargo.begin(), a.cargo.end(), held.resources.begin());
                 const auto came = base().mine(given_hold, given_site, cargo ? &held : nullptr);
                 // (What the layer below did is done.)
@@ -405,7 +424,7 @@ public:
                     given_hold.pods,
                     given_hold.stock,
                     {}};
-                std::copy(held.resources.begin(), held.resources.end(), out.cargo.begin());
+                out.cargo.assign(held.resources.begin(), held.resources.end());
                 return out;
             },
             [&](const points::mining_mine_result& r) -> std::string {
@@ -414,11 +433,15 @@ public:
                     return "result is not one that mining comes to";
                 if (r.result == mining_words[0] && !chosen)
                     return "result is \"mined\" where no deposit was chosen";
+                if (const auto wrong = cargo_wrong(r.cargo); !wrong.empty())
+                    return wrong;
                 return in_range(r.deposit, r.pods, r.stock)
                            ? ""
                            : "deposit, pods or stock is out of range";
             },
             [&](const points::mining_mine_args& a) -> std::string {
+                if (const auto wrong = cargo_wrong(a.cargo); !wrong.empty())
+                    return wrong;
                 return in_range(a.deposit, a.pods, a.stock)
                            ? ""
                            : "deposit, pods or stock is out of range";

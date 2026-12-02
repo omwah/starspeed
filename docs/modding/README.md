@@ -111,6 +111,9 @@ files are read and shown, and changing them is rarely of use). What else the fil
 
     {"species": {"didin": {"sells": [0, ...], "buys": [0, ...]}}}
 
+A game with a [list of items of its own](experimental/items.md) has one price for each of its items instead of 23, and
+may give a row as an object keyed by the items' ids (`"sells": {"hull": 3}`: an item left out is not traded).
+
 ## Example
 
 Each example has a README in its directory that says how to try it. `busy-space` is for Lightspeed and is left out
@@ -224,11 +227,11 @@ override, with the same tables.
 | `travel.legs` | `distance` | `legs`: the stretches' lengths, at least one, each 0 to 32767 |
 | `travel.roll_encounter` | `cluster`, `position` (three numbers), `systems` (each `x`, `y`, `z`, `species`, `lives`), `treaties` (species), `forced` | `species` (-1 for no one), `level` (0 to 3; 2 near a base), `forced` |
 | `travel.attacks` | `cluster`, `species` | `attacks`: true or false |
-| `trade.prices` | `species`, `sells`, `buys` (23 prices each, 0: not traded) | `sells`, `buys`, 0 to 255 |
+| `trade.prices` | `species`, `sells`, `buys` (one price for each item: 23 in the original games, 0: not traded) | `sells`, `buys`, 0 to 255 |
 | `trade.acceptable` | `offered`, `requested` (what each is worth) | `acceptable` |
 | `combat.damage_unit` | `cluster`, `score` (the expedition's time) | `unit`: the damage that breaks one point of the ship, 1 to 32767 |
 | `combat.hit_amount` | `species` (0: no enemy), `amount` | `amount`: what reaches the ship's systems |
-| `mining.mine` | `deposit` (the chosen deposit's byte, 255 none), `pods`, `stock` (5, by kind), `cargo` (the 4 resources in the hold), `in_view`, `is_current`, `minable` | `result` (`"mined"`, `"not_in_view"`, `"not_here"`, `"no_pods"`, `"not_minable"`, `"no_deposit"`, `"already_mined"`), `deposit`, `pods`, `stock`, `cargo` |
+| `mining.mine` | `deposit` (the chosen deposit's byte, 255 none), `pods`, `stock` (5, by kind), `cargo` (the carried goods in the hold: 4 in the original games), `in_view`, `is_current`, `minable` | `result` (`"mined"`, `"not_in_view"`, `"not_here"`, `"no_pods"`, `"not_minable"`, `"no_deposit"`, `"already_mined"`), `deposit`, `pods`, `stock`, `cargo` |
 | `ending.ends_at` | `system` (its place in the cluster's file) | `ends` |
 | `talk.action` | `species`, `name`, `arg` | `handled`, `follow_up` (`""`, `"trade"`, `"trade_special:<table>"` or `"ending"`) |
 | `talk.insert` | `species`, `node` | `text`: what stands for `%s` in the node's words; asked only where the game has a word to put there |

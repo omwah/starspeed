@@ -1,0 +1,54 @@
+# The list of items
+
+*Experimental.* A game says what it trades in with `rules/items.json` ([schema](../schemas/items.schema.json)).
+Without the file a game has the original games' list of 23 items. A pack with `own_rules = true` in its `game.toml`
+must give the file.
+
+```json
+{"items": [
+  {"id": "hull",  "family": "parts", "kind": "fitted", "name": "Hull plate"},
+  {"id": "coin",  "family": "parts", "kind": "fitted", "currency": true},
+  {"id": "fuel",  "family": "parts", "kind": "tank"},
+  {"id": "ore",   "family": "goods", "kind": "carried"}
+]}
+```
+
+| Key | What it is |
+|---|---|
+| `id` | a plain name, unique in the list (1 to 32 of `a-z`, `0-9`, `_`). Prices and rules name an item by it |
+| `family` | the family the item is shown in, a plain name. A table of the trading page is one family |
+| `kind` | `fitted` (a part of the ship: the ship's components), `carried` (goods in the hold: its resources) or `tank` (the contents of the fuel tank) |
+| `name` | optional: the words the item is shown with (up to 64 characters) |
+| `currency` | optional, default false: every species buys it, so it is in effect the money |
+
+**The number of an item** is its place in the list, counted from 0. A price row has one price for each item and a
+holding one count for each `fitted` item and each `carried` one, in the order of the list. The list has 1 to 64 items,
+at most one `tank` and at most one `currency` (not the tank's).
+
+**The tank.** Asking a species for the `tank` item fills the tank to the game's tank number (`tank` in
+`rules/numbers.json`); a species offers it only while the tank is below that, and only once to a table. The tank's
+contents is never held or offered. A game with no `tank` item has no fuel to ask for.
+
+**The tables of a deal.** The `fitted` and `tank` items are on the components table, the `carried` ones on the
+resources table; each side has the places the rule numbers give.
+
+## What follows the list
+
+* `prices.json`: each row has one price for each item, as a list of the list's length or as an object keyed by the
+  items' ids (`{"hull": 3}`; an item left out is not traded). The file must come after the items (a pack's list is read
+  first; a mod cannot give or change items).
+* The Lua rules `trade.prices` (`sells`, `buys`) and `mining.mine` (`cargo`) have lists as long as the list of items:
+  as many prices as items, as many counts as `carried` items. An answer of another length stops the mod, as a value out
+  of range does.
+* [The trading page's record](layouts-trade.md) gives a picture and a name for each item.
+
+## What is refused
+
+A key the reader does not know, a value of the wrong kind, an id or family that is not plain, a repeated id, a second
+`tank` or `currency`, more than 64 items, or text of more than 64 KiB stops the launcher, naming `rules/items.json`
+and the place. A mod that gives the file is refused.
+
+## What the original games keep
+
+Their list is the one the program always had, and their saved games keep their form: eighteen component counts, four
+resource counts and rows of 23 + 23 prices.

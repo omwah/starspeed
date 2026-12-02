@@ -6,11 +6,13 @@
 #include "games/common/pack/pack_module.h"
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/presentation.h"
+#include "games/common/screens/trade_page_record.h"
 
 #include <algorithm>
 #include <filesystem>
 #include <iterator>
 #include <memory>
+#include <string>
 #include <system_error>
 #include <utility>
 
@@ -170,6 +172,18 @@ core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& da
                               "craft_store, component_places, "
                               "resource_places and starting_pods)" +
                               (data.numbers.given == 0 ? "; the pack has no such file" : ""));
+    // (The items come before any prices, which a pack gives only through a mod's file.)
+    if (const auto layers = files.read_layers(common::items_file); layers)
+        for (const auto& layer : *layers)
+            if (layer.origin == pack) {
+                const std::string text(layer.data.begin(), layer.data.end());
+                if (auto added = common::add_game_data(data, common::items_file, text); !added)
+                    return added;
+            }
+    if (data.program.own_rules && !data.gave_items)
+        return core::fail(core::errc::invalid,
+                          std::string(common::items_file) +
+                              ": a game with its own rules must give its list of items");
     return {};
 }
 
@@ -194,9 +208,15 @@ core::result<loaded_pack> load_pack(const vfs::vfs& files, pack_manifest manifes
         return std::unexpected(cues.error());
     if (auto numbers = read_pack_numbers(files, from.data); !numbers)
         return std::unexpected(numbers.error());
-    auto content = read_pack_content(files);
+    auto content = read_pack_content(files, from.data.items->size());
     if (!content)
         return std::unexpected(content.error());
+    if (const auto& page = (*content)->trading().page)
+        if (const auto problem =
+                screens::trade_page_items_problem(page->page.layout, *from.data.items);
+            !problem.empty())
+            return core::fail(core::errc::invalid,
+                              std::string(screens::trade_page_record_file) + ": " + problem);
     from.content = std::move(*content);
     auto campaign =
         common::campaign::load_with(files, save_dir, std::move(from), std::move(chance));

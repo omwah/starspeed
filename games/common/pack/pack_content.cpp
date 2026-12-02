@@ -127,7 +127,9 @@ core::result<content::star_system> read_system(const json& in, const std::string
 /// A content source that answers from the files of a pack.
 class pack_content final : public supply::content_source {
 public:
-    explicit pack_content(const vfs::vfs& files) : files_(files) {}
+    explicit pack_content(const vfs::vfs& files,
+                          std::size_t items = trade::item_table::original()->size())
+        : files_(files), items_(items) {}
 
     /// Reads the words of the game the pack changes.
     core::result<void> read_words() {
@@ -228,7 +230,7 @@ public:
         auto text = text_at(path);
         if (!text || !*text)
             return text ? core::result<void>{} : std::unexpected(text.error());
-        auto page = screens::read_trade_page_record(**text, path);
+        auto page = screens::read_trade_page_record(**text, path, items_);
         if (!page)
             return std::unexpected(page.error());
         trade_.page = supply::trade_page_content{std::move(*page)};
@@ -404,16 +406,20 @@ private:
     std::optional<screens::cockpit_layout> cockpit_layout_;
     std::optional<screens::system_view_layout> system_view_;
     screens::window_pages_layout window_pages_;
+    std::size_t items_; ///< how many items the game has (the trading page's record gives a picture
+                        ///< and a name for each)
 };
 
 } // namespace
 
-std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files) {
-    return std::make_unique<pack_content>(files);
+std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files,
+                                                          std::size_t items) {
+    return std::make_unique<pack_content>(files, items);
 }
 
-core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files) {
-    auto content = std::make_unique<pack_content>(files);
+core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files,
+                                                                        std::size_t items) {
+    auto content = std::make_unique<pack_content>(files, items);
     // (The words, then each screen's layout record by its file's name.)
     for (const auto read :
          {&pack_content::read_words, &pack_content::read_chart_layout,

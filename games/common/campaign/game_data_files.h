@@ -23,6 +23,11 @@ inline constexpr std::string_view prices_file = "prices.json";
 /// A pack's game gives it at this path.
 inline constexpr std::string_view numbers_file = "rules/numbers.json";
 
+/// The data file of a game's list of items (an id, a family, a name and a kind each), which no
+/// module of the program ships: a game without one has the original games' 23 items. A pack's game
+/// gives it at this path.
+inline constexpr std::string_view items_file = "rules/items.json";
+
 /// The data files each game's module ships.
 inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
     "species.json", "clusters.json", "encounters.json", "game.json", "cues.json"};
@@ -30,8 +35,9 @@ inline constexpr std::array<std::string_view, 5> shipped_game_data_files{
 /// Adds a data file of this name to `data`. A species or cluster entry changes the fields it gives
 /// of the one with its number; a cluster's encounters and a species' prices are replaced whole;
 /// `game.json` changes the rules it names; `rules/numbers.json` sets the numbers it gives;
-/// `cues.json` is the whole list of the game's sounds. Fails, changing nothing, on a name that is
-/// no data file, text that is not of the file's form, or a field that is not read.
+/// `rules/items.json` gives the list of items (before any prices); `cues.json` is the whole list of
+/// the game's sounds. Fails, changing nothing, on a name that is no data file, text that is not of
+/// the file's form, or a field that is not read.
 core::result<void> add_game_data(hooks::game_data& data, std::string_view file, std::string_view json_text);
 
 /// The parts of a mod's data file whose form is not settled yet, as words for the mod's maker

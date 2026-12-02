@@ -88,7 +88,7 @@ The file is refused, naming it and the key, if it is not a JSON object, holds a 
 is not a whole number in its range, or no key at all. Only the pack's own file counts: a mod cannot change the numbers.
 
 `own_rules = true` in `game.toml` says the game has rules of its own. The launcher then refuses the game unless
-`rules/numbers.json` gives every one of the five numbers. Every rule of the original games that the program installs
+`rules/numbers.json` gives every one of the five numbers and `rules/items.json` gives its list of items. Every rule of the original games that the program installs
 (travel, trading, combat, fights, mining, endings, the game's flow, the species' standings and talks, the world's
 events, and the pages: status, ending, port pages, menu lines and page keys) stops the program, with an error naming the
 rule and saying the game has not replaced it, as soon as the game reaches it. A module replaces a rule by decorating its
@@ -105,6 +105,7 @@ name, the rules a started game still has as the originals', which is empty once 
   background in a colour picture) | [fonts](../schemas/fonts.schema.json) |
 | `pictures/<name>.png` | a picture | |
 | `rules/numbers.json` | the numbers of the game's rules the program used to fix: `tank`, `craft_store`, `component_places`, `resource_places`, `starting_pods`; see [rule numbers](#rule-numbers-and-own-rules) | [rule numbers](../schemas/rule_numbers.schema.json) |
+| `rules/items.json` | the items the game trades in: an id, a family, a kind and optionally a name and the currency flag each; see [the list of items](items.md) | [items](../schemas/items.schema.json) |
 | `cues.json` | the game's sounds by name: which recording, MIDI file or SoundFont each plays, looping, priority and volume | [sounds by name](sound.md) |
 | any path `cues.json` names | the recordings (WAV, OGG, FLAC, MP3), MIDI files and SoundFont it plays (`audio/` and `music/` are good places) | |
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |

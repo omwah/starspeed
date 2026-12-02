@@ -74,7 +74,8 @@ core::result<void> read_pack_cues(const vfs::vfs& files, hooks::game_data& data,
 /// Gives `data` the numbers of the pack's own `rules/numbers.json` (the copy in the pack itself,
 /// not a mod's over it). A pack without one has the original games' numbers, unless it has
 /// `own_rules` (set in `data` by `apply_pack_options`): then it must give every number, and is
-/// refused naming the file if it does not.
+/// refused naming the file if it does not. It also gives `data` the list of items of the pack's own
+/// `rules/items.json`, which a game with `own_rules` must give too.
 core::result<void> read_pack_numbers(const vfs::vfs& files, hooks::game_data& data);
 
 /// Reads the pack in `files` (which must outlive the result, and hold the pack, with any mods over

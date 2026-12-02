@@ -3,8 +3,10 @@
 
 #include "core/error.h"
 #include "games/common/supply/content_source.h"
+#include "games/common/trade/item_table.h"
 #include "vfs/vfs.h"
 
+#include <cstddef>
 #include <memory>
 
 namespace starspeed::games::pack {
@@ -36,11 +38,13 @@ namespace starspeed::games::pack {
 ///    in the cockpit's window, see `read_window_pages_layout`).
 ///
 /// What a pack does not give is left out, and so are the screens that need it.
-core::result<std::unique_ptr<supply::content_source>> read_pack_content(const vfs::vfs& files);
+core::result<std::unique_ptr<supply::content_source>>
+read_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
 
 /// The content of the pack in `files` with none of the words or layout records read yet: what is
 /// read on asking (clusters, fonts and pictures) can be asked for, one file at a time, which is
 /// how a tool judges the files a failed `read_pack_content` never reached.
-std::unique_ptr<supply::content_source> open_pack_content(const vfs::vfs& files);
+std::unique_ptr<supply::content_source>
+open_pack_content(const vfs::vfs& files, std::size_t items = trade::item_table::original()->size());
 
 } // namespace starspeed::games::pack

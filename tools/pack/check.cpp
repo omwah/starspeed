@@ -6,6 +6,7 @@
 #include "formats/modern/png_read.h"
 #include "games/builtin_modules.h"
 #include "games/common/dialog/dialog.h"
+#include "games/common/hooks/game_data.h"
 #include "games/common/pack/pack_content.h"
 #include "games/common/pack/pack_front_end.h"
 #include "games/common/pack/pack_game.h"
@@ -247,8 +248,12 @@ private:
     /// Opens the pack's content two ways: the whole of it as the game reads it, and one file at a
     /// time (so that a file after the first that is wrong is still looked at).
     void open_content() {
-        lazy_ = gp::open_pack_content(files_);
-        auto whole = gp::read_pack_content(files_);
+        // (How many items the game has, for the trading page's record; what is wrong with its
+        // numbers or its list is told by starting the game.)
+        games::hooks::game_data data;
+        (void)gp::read_pack_numbers(files_, data);
+        lazy_ = gp::open_pack_content(files_, data.items->size());
+        auto whole = gp::read_pack_content(files_, data.items->size());
         if (!whole)
             add_error("(pack)", whole.error());
         else

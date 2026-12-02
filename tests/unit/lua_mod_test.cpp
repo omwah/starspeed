@@ -20,10 +20,12 @@
 #include "games/common/script/lua_hooks.h"
 #include "games/common/script/lua_mod_loader.h"
 #include "games/common/script/lua_species.h"
+#include "games/common/trade/item_table.h"
 #include "games/common/world/components.h"
 #include "games/originals/combat/original_species.h"
 #include "temp_root.h"
 
+#include <algorithm>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -1516,6 +1518,83 @@ TEST_F(lua_rules, write_back_what_mining_comes_to) {
     }
     EXPECT_TRUE(switched_off());
     EXPECT_EQ(stream_.state(), 5u);
+}
+
+/// A game's list of six items: two fitted, the tank's contents and three carried.
+std::shared_ptr<const trade::item_table> six_items() {
+    auto made = trade::item_table::make({{"a", "f", "", trade::item_kind::fitted, false},
+                                         {"b", "f", "", trade::item_kind::fitted, false},
+                                         {"fuel", "f", "", trade::item_kind::tank, false},
+                                         {"c", "g", "", trade::item_kind::carried, false},
+                                         {"d", "g", "", trade::item_kind::carried, false},
+                                         {"e", "g", "", trade::item_kind::carried, false}});
+    return std::make_shared<const trade::item_table>(std::move(*made));
+}
+
+TEST_F(lua_rules, lists_of_prices_and_cargo_are_as_long_as_the_games_list_of_items) {
+    playing_ = true;
+    ASSERT_TRUE(load_one(R"(
+        local ss = starspeed
+        ss.override("trade.prices", function(base, a)
+            ss.vars.add("seen_prices", #a.sells + #a.buys)
+            a.sells[6] = 9
+            return a
+        end)
+        ss.override("mining.mine", function(base, a)
+            ss.vars.add("seen_cargo", #a.cargo)
+            return {result = "mined", deposit = a.deposit, pods = a.pods, stock = a.stock, cargo = {4, 5, 6}}
+        end))"));
+    trade::price_row row(6);
+    row.sells[0] = 1;
+    const auto answer = rule<hooks::trade_rules>().prices(hooks::species_number{2}, row);
+    EXPECT_EQ(vars_["mod.m.seen_prices"], 12);
+    EXPECT_EQ(answer.sells, (std::vector<std::uint8_t>{1, 0, 0, 0, 0, 9}));
+    EXPECT_EQ(answer.buys.size(), 6u);
+    cargo_ = trade::holdings(six_items());
+    site_.deposit = 1;
+    EXPECT_EQ(mine(), survey::mine_result::mined);
+    EXPECT_EQ(vars_["mod.m.seen_cargo"], 3);
+    EXPECT_EQ(cargo_.resources, (std::vector<std::int32_t>{4, 5, 6}));
+    EXPECT_FALSE(switched_off());
+}
+
+TEST_F(lua_rules, a_list_of_the_wrong_length_for_the_games_items_stops_the_mod) {
+    const std::pair<const char*, const char*> cases[] = {
+        {"'trade.prices', function(_, a) a.buys[7] = 1 return a end", "must each list 6 prices"},
+        {"'trade.prices', function(_, a) a.sells = {1, 2} return a end", "must each list 6 prices"},
+        {"'mining.mine', function(_, a) return {result = 'mined', deposit = a.deposit, pods = "
+         "a.pods, "
+         "stock = a.stock, cargo = {1, 2}} end",
+         "cargo must list 3 counts"},
+        {"'mining.mine', function(base, a) a.cargo = {1} return base(a) end",
+         "cargo must list 3 counts"},
+    };
+    std::vector<ext::found_mod> mods;
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const std::string id = "w" + std::to_string(i);
+        file(id, "main.lua", std::string("starspeed.override(") + cases[i].first + ")");
+        mods.push_back(found(id));
+    }
+    ASSERT_TRUE(load(mods));
+    // (Each answer that will not do is asked again underneath: the standard row, the program's own
+    // mining.)
+    trade::price_row row(6);
+    row.sells[2] = 3;
+    const auto answer = rule<hooks::trade_rules>().prices(hooks::species_number{2}, row);
+    EXPECT_EQ(answer.sells, row.sells);
+    EXPECT_EQ(answer.buys, row.buys);
+    cargo_ = trade::holdings(six_items());
+    site_.deposit = 1;
+    hold_ = {};
+    hold_.pods = 2;
+    EXPECT_EQ(mine(), survey::mine_result::mined);
+    EXPECT_EQ(hold_.pods, 1);
+    EXPECT_EQ(cargo_.resources.size(), 3u);
+    ASSERT_EQ(log_.size(), std::size(cases));
+    for (std::size_t i = 0; i < std::size(cases); ++i)
+        EXPECT_TRUE(std::any_of(log_.begin(), log_.end(), [&](const std::string& line) {
+            return line.find(cases[i].second) != std::string::npos;
+        })) << cases[i].second;
 }
 
 TEST_F(lua_rules, are_asked_underneath_when_the_answer_will_not_do) {

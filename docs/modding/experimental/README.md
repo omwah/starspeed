@@ -224,6 +224,7 @@ The layout records a game's content may give, one page each:
 - [the system view](layouts-system_view.md) (`layouts/system_view.json`)
 - [the conversation](layouts-talk.md) (`layouts/talk.json`)
 - [the trading page](layouts-trade.md) (`layouts/trade.json`)
+- [the list of items](items.md) (`rules/items.json`)
 - [the window pages](layouts-window-pages.md) (`layouts/window_pages.json`)
 
 What a game's own words, pictures and tables are called is the game's business; the names the screens ask for are

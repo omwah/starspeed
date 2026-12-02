@@ -42,6 +42,22 @@ campaign::campaign() {
     subsystems_.attach_all(*this);
 }
 
+namespace {
+
+/// Gives the trade subsystem's price rows and starting goods the length of a game's own list of
+/// items (a game that gives none has the program's, which they have already).
+void fit_trade_to_items(trade_access& trading, const hooks::game_data& data) {
+    if (!data.gave_items)
+        return;
+    for (auto& row : trading.prices())
+        if (row.sells.size() != data.items->size() || row.buys.size() != data.items->size())
+            row = trade::price_row(data.items->size());
+    if (trading.starting_goods().items() != *data.items)
+        trading.starting_goods() = trade::holdings(data.items);
+}
+
+} // namespace
+
 core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& files,
                                                             const std::filesystem::path& save_dir,
                                                             start from, core::shared_rng chance) {
@@ -61,6 +77,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->trading().prices() = trading.prices;
     g->trading().starting_goods() = trading.starting_goods;
     g->ship_part().spare_cell = trading.spare_cells;
+    fit_trade_to_items(g->trading(), g->own_data_);
 
     // The body font: the second of the game's fonts.
     auto fonts = g->content_->fonts("body");
@@ -175,8 +192,9 @@ void campaign::load_trade_page() {
     }
     a.label_font = *label_font;
     a.button_font = *button_font;
-    if (a.labels.size() < 12 || a.layout.value_bar.marker_places.size() < 13 ||
-        a.value_labels.size() < 4) {
+    if (a.labels.size() < 2 * a.layout.page_buttons() ||
+        a.layout.value_bar.marker_places.size() < 3 ||
+        (a.layout.values_view && a.value_labels.size() < 4)) {
         if (std::getenv("STARSPEED_DEBUG"))
             std::fprintf(stderr, "trade page: %zu labels, %zu places\n", a.labels.size(),
                          a.layout.value_bar.marker_places.size());
@@ -353,6 +371,7 @@ std::vector<std::string> campaign::inherited_rules() const {
 
 void campaign::use_game_data(const hooks::game_data& data) {
     data_ = &data;
+    fit_trade_to_items(trading(), data);
     read_approach_lines();
     for (const auto& species : data.species_list) {
         const auto row = data.prices.find(species.name);

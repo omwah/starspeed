@@ -131,7 +131,7 @@ struct pack_run {
                 read.path.rfind("content/", 0) == 0 || read.path.rfind("clusters/", 0) == 0 ||
                 read.path.rfind("fonts/", 0) == 0 || read.path.rfind("pictures/", 0) == 0 ||
                 read.path.rfind("sequences/", 0) == 0 || read.path.rfind("layouts/", 0) == 0 ||
-                read.path == "rules/numbers.json";
+                read.path == "rules/numbers.json" || read.path == "rules/items.json";
             EXPECT_TRUE(own) << "asked for " << read.path;
         }
     }

@@ -25,7 +25,7 @@ void campaign::give_gift(int part) {
         // The gifted ship: every slot fitted, nothing in the hold.
         ships().player_ship() = combat::ship_systems::gifted(ships().escape_ship().picks);
         auto& cargo = world_.get<trade::ship_cargo>(player);
-        cargo.goods.components.fill(0);
+        std::ranges::fill(cargo.goods.components, 0);
         cargo.fuel = data().numbers.tank;
     }
 }

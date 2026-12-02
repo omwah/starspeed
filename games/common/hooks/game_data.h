@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -98,6 +99,10 @@ struct game_data {
     program_data program;
     trade::rule_numbers numbers; ///< the tank, the craft store, the table's places and the starting
                                  ///< pods (`rules/numbers.json`)
+    /// The items the game trades in (`rules/items.json`); the original games' list where it gives
+    /// none. The price rows are one price long for each, and so are the holdings.
+    std::shared_ptr<const trade::item_table> items = trade::item_table::original();
+    bool gave_items = false; ///< whether the game gave a list of its own
 
     /// The price rows the data gives, by the species' name; a species without one trades at the program's.
     std::map<std::string, trade::price_row> prices;
