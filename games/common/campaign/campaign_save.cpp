@@ -94,6 +94,11 @@ nlohmann::json campaign::mod_state_now() {
 core::result<void> campaign::save_to(const std::filesystem::path& file) {
     publish(hooks::before_save{});
     const auto doc = save_document();
+    if (doc.contains("sections"))
+        for (const auto& [name, held] : doc.at("sections").items())
+            if (held.dump().size() > hooks::save_section::largest_text)
+                return fail(errc::invalid,
+                            "the module's section '" + name + "' is too big to save");
     std::error_code ec;
     std::filesystem::create_directories(save_dir_, ec);
     std::ofstream out(file, std::ios::binary);
@@ -121,6 +126,11 @@ nlohmann::json campaign::save_document() {
     // it was saved for, so that another game's saved game is refused by name and not misread.
     if (const auto parts = subsystems_.names(); has_own_description(data(), parts.size()))
         doc[description_key] = describe_game(data(), parts);
+    // What the modules keep, by section name, each with the version that wrote it.
+    if (const auto* const sections = module_sections(); sections && !sections->all().empty())
+        for (const auto& section : sections->all())
+            doc["sections"][std::string(section->name())] = {{"version", section->version()},
+                                                             {"data", section->write()}};
     if (pending_resume_) {
         // Where the game resumes: the screen, and what it is made with (the system by its place in
         // the file).
@@ -270,6 +280,42 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
             return fail(errc::invalid, message);
         }
     }
+    // The sections the modules keep: each one's version is one it can read, and one it cannot do
+    // without is there. A section nobody registered is dropped with a warning.
+    if (const auto* const sections = module_sections()) {
+        const nlohmann::json none = nlohmann::json::object();
+        const auto& held =
+            doc->is_object() && doc->contains("sections") && doc->at("sections").is_object()
+                ? doc->at("sections")
+                : none;
+        for (const auto& section : sections->all()) {
+            const std::string name(section->name());
+            const auto it = held.find(name);
+            if (it == held.end()) {
+                if (section->when_missing() == hooks::section_missing::refuse)
+                    return fail(errc::invalid, "the saved game has no section '" + name +
+                                                   "', which this game cannot do without");
+                continue;
+            }
+            if (!it->is_object() || !it->contains("version") ||
+                !it->at("version").is_number_integer() || !it->contains("data"))
+                return fail(errc::invalid, "the saved game's section '" + name +
+                                               "' is not an object of a version and data");
+            const auto version = it->at("version").get<long long>();
+            if (version < 1 || version > section->version())
+                return fail(errc::invalid, "the saved game's section '" + name +
+                                               "' is of version " + std::to_string(version) +
+                                               ", and this game reads up to " +
+                                               std::to_string(section->version()));
+        }
+        for (const auto& [name, value] : held.items())
+            if (std::ranges::none_of(sections->all(),
+                                     [&](const auto& s) { return s->name() == name; }))
+                std::fprintf(stderr,
+                             "warning: the saved game has a section '%s' that no module keeps; it "
+                             "is dropped\n",
+                             name.c_str());
+    }
     // Where the game resumes, if it says (a game that declared no places has no checkpoints to
     // name).
     std::optional<resume_point> resume;
@@ -380,6 +426,25 @@ core::result<std::unique_ptr<ui::screen>> campaign::load_from(const std::filesys
                 trading().prices()[row] = *parsed;
         }
     drop_left_out_components();
+    if (const auto* const sections = module_sections()) {
+        // (`forget_game` has put every section as a new game has it; those the saved game holds are
+        // read.)
+        for (const auto& section : sections->all()) {
+            const auto held = doc->contains("sections")
+                                  ? doc->at("sections").find(std::string(section->name()))
+                                  : doc->end();
+            if (!doc->contains("sections") || held == doc->at("sections").end())
+                continue;
+            if (const auto why = section->read(held->at("data"), held->at("version").get<int>());
+                !why.empty()) {
+                for (const auto& each : sections->all())
+                    each->reset();
+                return fail(errc::invalid, "the saved game's section '" +
+                                               std::string(section->name()) +
+                                               "' cannot be read: " + why);
+            }
+        }
+    }
     for (auto [entity, held] : world_.view<variables>().each())
         drop_system_changes(held.values);
     if (const auto it = doc->find("mod_state"); it != doc->end() && it->is_object())

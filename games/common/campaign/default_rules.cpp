@@ -12,6 +12,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/page_keys.h"
 #include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/save_sections.h"
 #include "games/common/hooks/traits.h"
 #include "games/common/present/presentation.h"
 #include "games/common/world/components.h"
@@ -491,6 +492,8 @@ void provide_default_rules(ext::context& context,
     context.provide<hooks::species_rules>(
         std::make_unique<original_species_rules>(handlers, own_rules));
     context.provide<hooks::game_flow>(std::make_unique<original_game_flow>(own_rules));
+    // (The sections a module's own state is saved in: none to begin with.)
+    context.provide<hooks::save_sections>(std::make_unique<hooks::save_section_list>());
     context.provide<hooks::talk_actions>(
         std::make_unique<original_talk_actions>(handlers, own_rules));
     context.provide<hooks::world_events>(

@@ -31,6 +31,7 @@
 #include "games/common/hooks/menu_lines.h"
 #include "games/common/hooks/mod_states.h"
 #include "games/common/hooks/port_pages.h"
+#include "games/common/hooks/save_sections.h"
 #include "games/common/hooks/screen_catalog.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/chart_screen.h"
@@ -173,6 +174,12 @@ public:
     /// The name of the subsystem the game leaves out that owns the screen `name` (empty: the
     /// screen's owner is there, or it is not a screen of the catalogue).
     std::string_view screen_left_out_by(std::string_view name) const;
+    /// The sections of the saved game that modules keep (null: the campaign has no services yet).
+    hooks::save_sections* module_sections() const {
+        return services_ && services_->has<hooks::save_sections>()
+                   ? &*ext::service_ref<hooks::save_sections>(*services_)
+                   : nullptr;
+    }
     /// Drops what a loaded game kept of the subsystems the game leaves out.
     void drop_left_out_components();
     /// Whether the game has the subsystem (all eight unless it leaves some out).

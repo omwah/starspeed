@@ -197,6 +197,9 @@ void campaign::forget_game() {
     absent_mod_states_ = nlohmann::json::object();
     if (mod_states_)
         mod_states_->new_game();
+    if (const auto* const sections = module_sections())
+        for (const auto& section : sections->all())
+            section->reset();
 }
 
 std::unique_ptr<ui::screen> campaign::start_new_game(int cluster_index) {

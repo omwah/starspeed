@@ -96,3 +96,36 @@ refused when it starts, naming the file and the screen. Only the pack's own file
   A `resume` that names a screen that is not a checkpoint of this game, or whose entries are not whole numbers,
   short words and a place in the cluster, refuses the load, naming the place. A saved game of a game that gave no file
   is never given a `resume`.
+
+## A module's own section
+
+A C++ module that keeps state of its own registers a section with the `save_sections` service
+(`games/common/hooks/save_sections.h`), once, as the game is set up:
+
+```cpp
+class tally final : public hooks::save_section {
+public:
+    std::string_view name() const override { return "tally.count"; }   // 1 to 48 of a-z, 0-9, _ and .
+    int version() const override { return 2; }                         // 1 to 1000
+    nlohmann::json write() const override { return {{"count", count_}}; }
+    std::string read(const nlohmann::json& data, int version) override { ...; return {}; }  // or why not
+    void reset() override { count_ = 0; }
+    int count_ = 0;
+};
+ext::service_ref<hooks::save_sections>(services)->add(std::make_shared<tally>());
+```
+
+The saved game then holds `"sections": {"tally.count": {"version": 2, "data": {...}}}`. A game with no section has no
+`sections` key, and its saved game is as it was. The rules:
+
+| When | What happens |
+|---|---|
+| a new game, or a game is about to be loaded | every section is `reset()` |
+| the saved game has the section | `read(data, version)` is given what was written and the version that wrote it. An empty answer means it was read; any words refuse the load, naming the section and the words (and every section is reset) |
+| the saved game has it in a version above the section's, or below 1 | the load is refused, naming the section and the version |
+| the saved game lacks it | `when_missing()` decides: `defaults` (the default: the section stays reset and the load goes on) or `refuse` (the load is refused, naming the section) |
+| the saved game has a section no module registered | it is dropped with a warning on the error stream, and not written again |
+| a section writes more than 1 MiB | the save is refused, naming the section |
+
+A game may register at most 16 sections. A name that is not plain, is taken, or a version outside 1 to 1000 is refused
+by `add`, which answers why. A section is part of the game's `state_hash`.
