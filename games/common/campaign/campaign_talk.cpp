@@ -603,11 +603,12 @@ std::unique_ptr<ui::screen> campaign::make_engine_room(combat::ship_systems& shi
 void campaign::give_components(int species, int count) {
     constexpr std::size_t kinds = 8; // a species' row of the salvage table
     const auto at = static_cast<std::size_t>(species - 2) * kinds;
-    if (!is_alien(species) || at + kinds > salvage_table_.size())
+    if (!is_alien(species) || at + kinds > fights_part().salvage_table.size())
         return;
     hold_into_spares();
     for (int i = 0; i < count; ++i)
-        ships().player_ship().add_spare(salvage_table_[at + (rng_.next15() & (kinds - 1))], 1);
+        ships().player_ship().add_spare(
+            fights_part().salvage_table[at + (rng_.next15() & (kinds - 1))], 1);
     spares_into_hold();
 }
 

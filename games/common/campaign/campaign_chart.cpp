@@ -82,7 +82,8 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
-    if (!flight_math_ || !ending_part().layout || ending_part().ending_picture_name.empty() ||
+    if (!fights_part().flight_math || !ending_part().layout ||
+        ending_part().ending_picture_name.empty() ||
         ending_part().ending_program_words.size() < ending_words::program_count)
         return nullptr;
     const auto& layout = *ending_part().layout;
@@ -120,8 +121,8 @@ std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int v
     a.variant = variant;
     a.signed_colour_steps = data().rules.signed_ending_colours;
     a.layout = layout;
-    a.math = flight_math_;
-    a.star_tables = star_tables_;
+    a.math = fights_part().flight_math;
+    a.star_tables = fights_part().star_tables;
     return std::make_unique<ending_screen>(std::move(a), rng_);
 }
 
@@ -141,7 +142,7 @@ void campaign::forget_game() {
     travel_part().forced_meeting = 0; // (a meeting waiting in the game before is not this one's)
     travelling().journey() = {};
     travel_part().journey_from = entt::null;
-    greeting_.clear();
+    fights_part().greeting.clear();
     travelling().drive_frames() = 0;
     travelling().drive_next().reset();
     leaving_bay_ = false;
@@ -208,9 +209,9 @@ std::unique_ptr<ui::screen> campaign::begin_new_game(int cluster_index) {
 }
 
 std::unique_ptr<ui::screen> campaign::begin_new_game_from(const screens::cockpit_menu_screen& menu, int cluster_index) {
-    carried_stars_ = menu.stars();
+    fights_part().carried_stars = menu.stars();
     auto game = begin_new_game(cluster_index);
-    carried_stars_.reset();
+    fights_part().carried_stars.reset();
     return game;
 }
 
@@ -235,7 +236,7 @@ screens::instrument_readings campaign::instruments() const {
     now.ship = &ships().player_ship();
     for (const auto [e, cargo] : world_.view<const trade::ship_cargo>().each())
         now.fuel = gauge_fuel(cargo.fuel), now.missiles = cargo.missiles;
-    if (const auto shown = cockpit_shown_.lock()) {
+    if (const auto shown = cockpits().cockpit_shown().lock()) {
         const int fuel = now.fuel;
         now = (*shown)->instruments();
         now.fuel = fuel;
@@ -289,21 +290,21 @@ std::unique_ptr<ui::screen> campaign::make_chart() {
         s.instruments = instruments();
         return s;
     });
-    if (!cockpit_)
-        cockpit_ = load_cockpit();
+    if (!fights_part().cockpit)
+        fights_part().cockpit = load_cockpit();
     if (!chart_part().chart_palette)
         load_chart_palette();
-    if (chart_part().chart_palette && ship_part().ship_assets && flight_math_) {
-        if (cockpit_ && chart_part().chart_text.size() >= 4) {
+    if (chart_part().chart_palette && ship_part().ship_assets && fights_part().flight_math) {
+        if (fights_part().cockpit && chart_part().chart_text.size() >= 4) {
             screens::starmap_screen::assets a;
-            a.cockpit.picture = cockpit_;
+            a.cockpit.picture = fights_part().cockpit;
             a.cockpit.layout = cockpit_layout_in_use();
-            a.cockpit.lights = lights_;
+            a.cockpit.lights = fights_part().lights;
             for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
-                a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
-            a.cockpit.blink_tables = blink_tables_;
+                a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
+            a.cockpit.blink_tables = fights_part().blink_tables;
             a.palette = *chart_part().chart_palette;
-            a.math = flight_math_;
+            a.math = fights_part().flight_math;
             a.font = message_font_;
             a.fuel_required = chart_part().chart_text[0];
             a.fuel_onboard = chart_part().chart_text[1];
@@ -352,15 +353,15 @@ void campaign::load_chart_palette() {
 }
 
 std::optional<content::palette> campaign::load_named_palette(const std::string& wanted) {
-    if (!ship_part().ship_assets || !cockpit_)
+    if (!ship_part().ship_assets || !fights_part().cockpit)
         return std::nullopt;
     const auto named = content_->colours(wanted);
     if (!named)
         return std::nullopt;
     content::palette colours = ship_part().ship_assets->palette;
-    if (cockpit_->pal)
+    if (fights_part().cockpit->pal)
         for (std::size_t i = 0; i < 192; ++i)
-            colours.colors[i] = cockpit_->pal->colors[i];
+            colours.colors[i] = fights_part().cockpit->pal->colors[i];
     for (int i = named->first; i <= named->last && i < 256; ++i)
         colours.colors[static_cast<std::size_t>(i)] =
             named->colors.colors[static_cast<std::size_t>(i)];
@@ -434,23 +435,24 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
 }
 
 std::optional<screens::status_screen::assets> campaign::status_assets() {
-    if (!flight_math_ || !ship_part().ship_assets || ending_part().status_words.size() < 20)
+    if (!fights_part().flight_math || !ship_part().ship_assets ||
+        ending_part().status_words.size() < 20)
         return std::nullopt;
-    if (!cockpit_)
-        cockpit_ = load_cockpit();
+    if (!fights_part().cockpit)
+        fights_part().cockpit = load_cockpit();
     if (!ending_part().status_palette)
         ending_part().status_palette = load_named_palette("ships");
-    if (!cockpit_ || !ending_part().status_palette)
+    if (!fights_part().cockpit || !ending_part().status_palette)
         return std::nullopt;
     screens::status_screen::assets a;
-    a.cockpit.picture = cockpit_;
+    a.cockpit.picture = fights_part().cockpit;
     a.cockpit.layout = cockpit_layout_in_use();
-    a.cockpit.lights = lights_;
+    a.cockpit.lights = fights_part().lights;
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
-        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
-    a.cockpit.blink_tables = blink_tables_;
+        a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(fights_part().glow_shades[i]);
+    a.cockpit.blink_tables = fights_part().blink_tables;
     a.palette = *ending_part().status_palette;
-    a.math = flight_math_;
+    a.math = fights_part().flight_math;
     a.font = message_font_;
     a.words = status_words();
     // (Drawn over the cockpit: a layout that is not keeps the original's places.)
@@ -849,7 +851,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             // off unless there is a treaty; the original shows them on arrival).
             const int seen = species_in_sight(travelling().journey().to);
             if (seen != 1)
-                greeting_ = arrival_words(travelling().journey().to);
+                fights_part().greeting = arrival_words(travelling().journey().to);
             if (seen >= 2)
                 if (auto near =
                         make_combat(seen, fleet_level(target), true, travelling().journey().to))
@@ -857,7 +859,7 @@ std::unique_ptr<ui::screen> campaign::fly_on() {
             if (target.species != player_species)
                 if (auto cockpit = make_cockpit(travelling().journey().to))
                     return out_of_drive(std::move(cockpit));
-            greeting_.clear();
+            fights_part().greeting.clear();
             return make_system_screen(travelling().journey().to);
         }
         travelling().journey().at = journey_step(travelling().journey().at, destination, stages, k);

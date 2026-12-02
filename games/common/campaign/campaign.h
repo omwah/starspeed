@@ -142,7 +142,7 @@ public:
     /// at rest.
     screens::instrument_readings instruments() const;
     /// The collision boxes of every model (null when the game's files gave none).
-    const combat::hit_boxes* hit_boxes() const { return hit_boxes_.get(); }
+    const combat::hit_boxes* hit_boxes() const { return fights_part().hit_boxes.get(); }
     /// A conversation's world change (the action `event:<spec>` of its graph).
     void apply_event(const std::string& spec);
     /// What the trading page is drawn from, by its layout record (null when the game has none).
@@ -243,7 +243,9 @@ public:
     /// lack what the fight needs.
     /// With `empty` the ship is in open space with no enemy (the cockpit of a ship adrift).
     /// The lines the approach to a fight puts up (see `combat::world::message`).
-    const std::array<std::string, 12>& combat_messages() const { return combat_messages_; }
+    const std::array<std::string, 12>& combat_messages() const {
+        return fights_part().combat_messages;
+    }
     /// The spindrive's rush (the cockpit with the stars streaming past) for `frames` game frames,
     /// then `next`. (With the cockpit's assets missing, `next` itself.)
     std::unique_ptr<ui::screen> drive_view(std::unique_ptr<ui::screen> next, int frames);
@@ -417,6 +419,7 @@ private:
     trade_access& trading() const { return trade_part(); }
     travel_access& travelling() const { return travel_part(); }
     ship_access& ships() const { return ship_part(); }
+    cockpit_access& cockpits() const { return fights_part(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
@@ -556,7 +559,6 @@ private:
         subsystems_; ///< the parts of the campaign (see `subsystem.h`), registered in `campaign()`
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
-    std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block
     std::string build_id_;
     content::font font_;
     content::font
@@ -605,26 +607,11 @@ private:
     void hold_into_spares();
     void spares_into_hold();
     void load_talk_tables();
-    std::shared_ptr<const flight::flight_math> flight_math_;
-    std::shared_ptr<const combat::hit_boxes> hit_boxes_;
-    std::shared_ptr<const formats::model_catalog> shield_box_;
-    bool fights_ =
-        false; ///< the numbers the first species fights by are there, so a fight can be made
-    combat::stats_book
-        ship_stats_; ///< the game's book of the species' ships, with mods' changes over it
-    std::map<std::string, core::byte_vector>
-        species_files_; ///< the numbers species are built from, by maker
-    std::array<std::string, 12> combat_messages_;
     void read_approach_lines();
-    std::vector<std::uint8_t> salvage_table_;       ///< eight items for each species, from species 2
-    std::shared_ptr<const content::image> cockpit_; ///< the fight's cockpit picture
-    std::string cockpit_name_, bracket_picture_name_;
     std::string refit_text_, doors_picture_name_; ///< the line said when the refit ends, and the picture of the bay's doors (Hyperspeed)
     bool leaving_bay_ = false; ///< the next cockpit is the one the ship leaves the bay into
 
     std::vector<std::string> intro_pictures_; ///< the pictures the game opens with
-    flight::starfield::tables star_tables_;
-    flight::radar::tables radar_tables_;
     std::vector<cluster_choice> cluster_choices_{{"Hyades", 1}, {"Cerberus", 2}};
     /// The ship viewer's parade of the original's lists; false if its data is not there.
     bool ship_parade(screens::ship_view_screen::parade& p);
@@ -635,34 +622,25 @@ private:
     std::optional<screens::ship_view_screen::fleet> load_fleet(int species, int level) const;
     /// The colours of the fleet whose files' name is `stem`.
     std::optional<content::palette> fleet_palette(std::string_view stem) const;
-    flight::palette_blink::tables blink_tables_;
-    std::shared_ptr<const content::image> missile_panel_; ///< the picture a missile is flown from
-    std::array<int, 6> glow_shades_{163, 163, 164, 165, 165, 164}; ///< palette entries
 
-    std::vector<screens::combat_screen::assets::light_rect> lights_;
-    std::shared_ptr<const content::image> bracket_; ///< the target bracket, cut from a picture
     std::shared_ptr<const content::image> load_cockpit();
     /// The cockpit's layout: the content's record, or the original games' cockpit.
     screens::cockpit_layout cockpit_layout_in_use() const;
     void load_chart_palette();
     std::shared_ptr<const content::image> load_bracket();
-    std::weak_ptr<screens::combat_screen* const> cockpit_shown_; ///< the cockpit there is, while there is one
     std::shared_ptr<const content::image>
         backdrop_picture_; ///< the title picture, without its alien
     std::shared_ptr<const formats::pan_file> backdrop_pan_;
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
-    std::shared_ptr<const combat::weapon_stats> weapon_stats_;
     /// What the chart's information key needs, read from the program's data and the pictures.
     screens::starmap_screen::assets::information load_chart_information();
-    std::shared_ptr<const flight::starfield> carried_stars_; ///< for the next cockpit made (see `begin_new_game_from`)
     core::shared_rng rng_; ///< the game's one stream of random numbers: every screen is given it
     std::shared_ptr<ext::registry> own_services_ = default_rules();
     ext::registry* services_ = own_services_.get(); ///< where the rules are asked for
     ext::event_bus* events_ = nullptr;              ///< where what happens is told of
     hooks::game_data own_data_;
     const hooks::game_data* data_ = &own_data_;
-    std::string former_text_, new_text_; ///< the words of a taken system's name
     std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
@@ -680,7 +658,6 @@ private:
     std::string arrival_words(entt::entity system) const;
     /// What is said as `species` falls on the ship in the drive.
     std::string attack_words(int species) const;
-    std::string greeting_; ///< said by the next cockpit made
     std::uint64_t ticks_ = 0;
 };
 

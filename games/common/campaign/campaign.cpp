@@ -51,7 +51,7 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
     g->save_dir_ = save_dir;
     g->build_id_ = std::move(from.build_id);
     g->own_data_ = std::move(from.data);
-    g->hit_box_table_ = g->own_data_.program.hit_box_table;
+    g->fights_part().hit_box_table = g->own_data_.program.hit_box_table;
     const std::string conversations = g->own_data_.program.conversations;
     g->content_ = std::move(from.content);
     g->strings_ = g->content_->strings();
@@ -110,16 +110,17 @@ core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& file
         auto read = combat::stats_book::from_text(book);
         if (!read)
             return std::unexpected(read.error());
-        g->ship_stats_ = std::move(*read);
+        g->fights_part().ship_stats = std::move(*read);
     }
     if (files.exists("ship_stats.json")) {
         auto bytes = files.read("ship_stats.json");
         if (!bytes)
             return std::unexpected(bytes.error());
-        auto changed = g->ship_stats_.with({reinterpret_cast<const char*>(bytes->data()), bytes->size()});
+        auto changed = g->fights_part().ship_stats.with(
+            {reinterpret_cast<const char*>(bytes->data()), bytes->size()});
         if (!changed)
             return std::unexpected(changed.error());
-        g->ship_stats_ = std::move(*changed);
+        g->fights_part().ship_stats = std::move(*changed);
     }
     g->load_ship_assets();
     g->load_trade_page();
@@ -215,17 +216,18 @@ void campaign::load_ship_assets() {
     if (!tables.angles)
         return;
     if (tables.flight_math)
-        flight_math_ = tables.flight_math;
+        fights_part().flight_math = tables.flight_math;
     if (tables.shield_box)
-        shield_box_ = tables.shield_box;
+        fights_part().shield_box = tables.shield_box;
     if (const auto& boxes = tables.hit_boxes)
-        hit_boxes_ = std::make_shared<const combat::hit_boxes>(
-            boxes->bytes, boxes->base, static_cast<std::uint16_t>(boxes->base + hit_box_table_));
+        fights_part().hit_boxes = std::make_shared<const combat::hit_boxes>(
+            boxes->bytes, boxes->base,
+            static_cast<std::uint16_t>(boxes->base + fights_part().hit_box_table));
     if (tables.weapons)
-        weapon_stats_ = tables.weapons;
+        fights_part().weapon_stats = tables.weapons;
     // The numbers species are built from (their makers build them when a fight is made).
-    species_files_ = tables.species.data;
-    fights_ = tables.species.fights;
+    fights_part().species_files = tables.species.data;
+    fights_part().fight_ready = tables.species.fights;
     backdrop_animation_ = content_->opening().backdrop_animation;
     intro_pictures_ = content_->opening().pictures;
     const auto& names = content_->names();
@@ -252,8 +254,8 @@ void campaign::load_ship_assets() {
     chart_part().chart_text = screen_words.chart.labels;
     talks_part().teleported_words = screen_words.journey.teleported;
     travel_part().travel_text = screen_words.journey.lines;
-    former_text_ = fight.former_name;
-    new_text_ = fight.new_name;
+    fights_part().former_text = fight.former_name;
+    fights_part().new_text = fight.new_name;
     trading().special_tables() = content_->trading().talk_tables;
     if (!names.emptied.name.empty())
         talks_part().emptied.name = names.emptied.name;
@@ -266,35 +268,36 @@ void campaign::load_ship_assets() {
     ending_part().ending_program_words = ending.words;
     ending_part().layout = ending.layout;
     const auto& cockpit = content_->cockpit();
-    cockpit_name_ = cockpit.picture;
+    fights_part().cockpit_name = cockpit.picture;
     ship_part().viewer_species = tables.viewer.species;
     ship_part().viewer_pitch = tables.viewer.pitch;
     if (cockpit.stars)
-        star_tables_ = *cockpit.stars;
-    lights_ = cockpit.lights;
+        fights_part().star_tables = *cockpit.stars;
+    fights_part().lights = cockpit.lights;
     for (std::size_t i = 0; i < ship_part().gauge_bars.size() && i < cockpit.gauge_bars.size(); ++i)
         ship_part().gauge_bars[i] = static_cast<std::uint8_t>(cockpit.gauge_bars[i]);
     for (std::size_t i = 0; i < ship_part().system_names.size() && i < cockpit.system_names.size();
          ++i)
         ship_part().system_names[i] = cockpit.system_names[i];
-    for (std::size_t i = 0; i < glow_shades_.size() && i < cockpit.glow_shades.size(); ++i)
-        glow_shades_[i] = cockpit.glow_shades[i];
+    for (std::size_t i = 0; i < fights_part().glow_shades.size() && i < cockpit.glow_shades.size();
+         ++i)
+        fights_part().glow_shades[i] = cockpit.glow_shades[i];
     if (cockpit.blink)
-        blink_tables_ = *cockpit.blink;
+        fights_part().blink_tables = *cockpit.blink;
     if (cockpit.radar)
-        radar_tables_ = *cockpit.radar;
-    bracket_picture_name_ = cockpit.bracket_picture;
+        fights_part().radar_tables = *cockpit.radar;
+    fights_part().bracket_picture_name = cockpit.bracket_picture;
     refit_text_ = screen_words.refit.done;
     doors_picture_name_ = screen_words.refit.doors_picture;
     read_approach_lines();
-    combat_messages_[4] = fight.demand.refused;
-    combat_messages_[5] = fight.demand.first_half;
-    combat_messages_[6] = fight.demand.second_half;
-    combat_messages_[7] = fight.demand.met;
-    combat_messages_[8] = fight.surrender;
-    combat_messages_[9] = fight.fleet_gone;
-    combat_messages_[10] = fight.fleet_destroyed;
-    salvage_table_ = fight.salvage;
+    fights_part().combat_messages[4] = fight.demand.refused;
+    fights_part().combat_messages[5] = fight.demand.first_half;
+    fights_part().combat_messages[6] = fight.demand.second_half;
+    fights_part().combat_messages[7] = fight.demand.met;
+    fights_part().combat_messages[8] = fight.surrender;
+    fights_part().combat_messages[9] = fight.fleet_gone;
+    fights_part().combat_messages[10] = fight.fleet_destroyed;
+    fights_part().salvage_table = fight.salvage;
     if (tables.new_ship)
         ships().player_ship() = ships().escape_ship() = *tables.new_ship;
     if (!tables.angles->trig)
@@ -340,8 +343,8 @@ void campaign::read_approach_lines() {
     if (!approach)
         return;
     for (std::size_t i = 0; i < approach->lines.size(); ++i)
-        combat_messages_[i] = approach->lines[i];
-    combat_messages_[11] = approach->second_refusal;
+        fights_part().combat_messages[i] = approach->lines[i];
+    fights_part().combat_messages[11] = approach->second_refusal;
 }
 
 std::vector<std::string> campaign::inherited_rules() const {

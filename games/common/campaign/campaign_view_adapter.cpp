@@ -151,7 +151,7 @@ const std::vector<std::uint8_t>& campaign_view_adapter::species_symbols() const 
 }
 
 const std::string& campaign_view_adapter::former_text() const {
-    return game_.former_text_;
+    return game_.fights_part().former_text;
 }
 
 int campaign_view_adapter::species_in_sight(entt::entity system) const {

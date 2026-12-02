@@ -97,11 +97,12 @@ std::unique_ptr<ui::screen> campaign::make_cluster_ship_view(int cluster) {
         return nullptr;
     // The ships of the species the original's lists leave out are shown in the colours a fight draws them in: below
     // the fleet's own, the cockpit's.
-    if (!cockpit_)
-        cockpit_ = load_cockpit();
-    if (cockpit_ && cockpit_->pal)
-        p.load = [listed = ship_part().viewer_species.size(), load = p.load, cockpit = cockpit_,
-                  blink = blink_tables_](std::size_t at) {
+    if (!fights_part().cockpit)
+        fights_part().cockpit = load_cockpit();
+    if (fights_part().cockpit && fights_part().cockpit->pal)
+        p.load = [listed = ship_part().viewer_species.size(), load = p.load,
+                  cockpit = fights_part().cockpit,
+                  blink = fights_part().blink_tables](std::size_t at) {
             auto fleet = load(at);
             if (fleet && at >= listed) {
                 for (std::size_t i = 0; i < 192; ++i)
