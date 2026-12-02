@@ -1,0 +1,54 @@
+"""Writes ledger/pictures.toml: every picture, scene and font the game ships, with the script that
+makes it, the command, what it is made from and its SHA-256. Usage: pictures_ledger.py (no
+arguments; it finds the game's directory from its own place). Standard library only."""
+import hashlib
+import os
+
+GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BLENDER = "blender --background --factory-startup --python "
+ROOMS = BLENDER + "tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+ICONS = BLENDER + "tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+ROOM_INPUTS = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py",
+               "tools/palette.json"]
+SHEET_INPUTS = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+FONT_INPUTS = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+
+
+def entries():
+    out = [("tools/palette.json", "tools/palette.py", "python3 tools/palette.py", [], None)]
+    for n in ("cockpit", "hornet_panel", "trade_back", "room_back", "frame", "ending", "ending_scene"):
+        out.append(("pictures/%s.png" % n, "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(n.encode())))
+    out.append(("pictures/title.png", "tools/pictures.py", ROOMS,
+                ROOM_INPUTS + ["tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"], sum(b"title")))
+    for n in ("trade_sheet", "room_parts", "room_marks", "talk_buttons", "cockpit_sheet", "stars_sheet", "planets_sheet"):
+        out.append(("pictures/%s.png" % n, "tools/sheets.py", ICONS, SHEET_INPUTS, 1))
+    out.append(("pictures/sheets.cuts.json", "tools/sheets.py", ICONS, SHEET_INPUTS, None))
+    for terrain, speaker in (("lectern", "vellid"), ("anvil", "orrow"), ("shepherd", "sesh"), ("bridge", "warden")):
+        for n in (terrain, speaker):
+            for ext in ("png", "json"):
+                out.append(("scenes/%s.%s" % (n, ext), "tools/pictures.py", ROOMS, ROOM_INPUTS, sum(terrain.encode())))
+    for n in ("body.json", "talk.json", "body_small.png", "body_large.png", "talk_vellid.png", "talk_orrow.png",
+              "talk_sesh.png", "talk_warden.png"):
+        out.append(("fonts/" + n, "tools/font.py", "python3 tools/font.py fonts", FONT_INPUTS, None))
+    return out
+
+
+def main():
+    lines = ["# The pictures, scenes and fonts of the game: what makes each, and its hash.",
+             "# Written by tools/pictures_ledger.py; checked by tools/check_ledger_pictures.py pictures.",
+             'area = "pictures"', 'dirs = ["pictures", "scenes", "fonts"]', ""]
+    for path, gen, cmd, inputs, seed in entries():
+        with open(os.path.join(GAME, path), "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()
+        lines += ["[[file]]", 'path = "%s"' % path, 'generator = "%s"' % gen, 'command = "%s"' % cmd,
+                  "inputs = [%s]" % ", ".join('"%s"' % i for i in inputs)]
+        if seed is not None:
+            lines.append("seed = %d" % seed)
+        lines += ['sha256 = "%s"' % digest, 'licence = "CC0-1.0"', ""]
+    os.makedirs(os.path.join(GAME, "ledger"), exist_ok=True)
+    with open(os.path.join(GAME, "ledger", "pictures.toml"), "w") as f:
+        f.write("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

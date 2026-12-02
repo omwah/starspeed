@@ -1,0 +1,363 @@
+# The pictures, scenes and fonts of the game: what makes each, and its hash.
+# Written by tools/pictures_ledger.py; checked by tools/check_ledger.py pictures.
+area = "pictures"
+dirs = ["pictures", "scenes", "fonts"]
+
+[[file]]
+path = "tools/palette.json"
+generator = "tools/palette.py"
+command = "python3 tools/palette.py"
+inputs = []
+sha256 = "82be6c0aa9c793e892b76d052154be21e2146b9525b42f08575497d36d6c6a9e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/cockpit.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "dce1aea4862477bab733cb7b2abf8e7d913c56cb8565c41c4fe82cd78166f64e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/hornet_panel.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1279
+sha256 = "7fd31ea42e628513dd9a2ed6dede9f1fa576356e83965b5c3657a0d282112a8a"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_back.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1024
+sha256 = "431792ec79c2e05df6b409400137a7017b5d5bba588a8e14598c9813a2f17143"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_back.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 941
+sha256 = "b64ef57460adc7289a546a8c95b02843f0ef5dd1f95f81f7bcd6a8a25125fbaf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/frame.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 523
+sha256 = "871e7298de180298f10f536d3a525f62b26e73027e02e6f6fe9220d118c826f1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ending.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 629
+sha256 = "a96545359eec1d54efdc3a807bfc760817ad730be18c3630c0247f8b19799306"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/ending_scene.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1250
+sha256 = "df6b1afde2a1c0014f58fa6131b0d8fb48e68f0e488c26325c188e71cc2fb271"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/title.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json", "tools/font.py", "tools/strokes/base.json", "tools/strokes/faces.json"]
+seed = 546
+sha256 = "c7a3e5f0eefafe9057c8af088eb5f9172fe0865485beb9bb83fffd438ac5ec8b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/trade_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "812a25bbae0437ca583de39934154180c7045bfa6bfaab48a80ebbcc13166eff"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_parts.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "2ac3a9d034ab548b00a7d7d3eb1042afd36fb9f262e8215d5163902c398b7ea0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/room_marks.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "3d56869ec4f2b1cd02fde4513e14e2fe18100962a851ba9ca18eafeebd54fe73"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/talk_buttons.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "b016e237d03e7dad9e865b6f751ad57570e396fa23713c7153c570cfeca57e94"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/cockpit_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "e4d3aeb661990f9b0a9bb1276147c885ff51c565b5768c046094461f11d73ff2"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/stars_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "52bbbe539d0883d46c8a44b05872338b68b95e9b7c242cb32000832b3d19019e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/planets_sheet.png"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 1
+sha256 = "4472fd8707151f61ba7405fd88a71c2388ade9535fd18dccd3bcc9f56d1361b6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "pictures/sheets.cuts.json"
+generator = "tools/sheets.py"
+command = "blender --background --factory-startup --python tools/icons.py -- tools/build && python3 tools/sheets.py tools/build ."
+inputs = ["tools/icons.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+sha256 = "d46c13988853b8b51b6d9e086fa1aff6c924d12108eb87eab1d6f5b756c58794"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/lectern.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "f7291639ba5dce34b4d0612d8896ee6e4656cb15ab29cf2f79bc0dc7c10d50cf"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/lectern.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "7f1918c8ee21ea7a1454a00e62bc7340a6792b537d11a2a605d271c869946d64"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/vellid.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "7708ce7ef72556c5b63c230aaa5a75611640b325c72fd593f6629537cf97e54e"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/vellid.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 749
+sha256 = "09e6d4ddb6d3c72c993bf9ead11c9b160a07ab0783bfda9e66e6a149e4b31a98"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/anvil.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "93fb378046313166bdb97244d18b5fc27c200feb5a87b5c17363883a1406b1bd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/anvil.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "4628aeb87a9a1041fcd1a5a486ba634d074bc405f701879f3e7d2af01424cbe8"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "3cf5c86f5428c3407076671bdd3110416ebb42c004ae51f226b2ea9839b6eb15"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/orrow.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 538
+sha256 = "debf40d659d8e757af53e246a4b5500d81749c9007bb9d1195ee56cb4f2c8ee0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/shepherd.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "b8c3674e61a7543cbd1aeb0479d0b24c36f2263ff33ea08269ba72ca0f212dfd"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/shepherd.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "5989ef194c5b1fe009e501e2ad93b17dbed1614513fe6374c1bf68d9d39e2311"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "f394cd4b877d108cb50f6d6ec7143debcdb5cc4ef9d1074e7eb2c4ca814dfe4f"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/sesh.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 851
+sha256 = "cd747060ae8efac13832df9d201fc3505c332fe95f45bdfb593872106c3eff32"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/bridge.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "fd29b29e2ace20d85e189e86a6a4c735ee46403d0e4e5b3f52b37919cd8857ee"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/bridge.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "829c1be58102a3221bfd482882df9f91c3db0fe4c2ccab7f481b8f5d930e4dc1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/warden.png"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "3d9c1c094cb37d7e7be744d86241fdf224abcb0ef3b2124a8e4215571ec0ea3b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "scenes/warden.json"
+generator = "tools/pictures.py"
+command = "blender --background --factory-startup --python tools/rooms.py -- all tools/build && python3 tools/pictures.py tools/build ."
+inputs = ["tools/rooms.py", "tools/views.py", "tools/blend.py", "tools/places.py", "tools/quantise.py", "tools/palette.json"]
+seed = 621
+sha256 = "f8b919b86bebfe004d9784031a13b601bc751233a520f9bc588dad666800eea6"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body.json"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "efbd37018f4ac909d828e40b188e8c56b7056ebf51ece844087c7b6d7a4197d1"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk.json"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c2c7cf11555998efaf8c22418964183c251622ebe4f7bc7cd9c1a0036667d382"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_small.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "07271b9e21887a27fefbd4e8e81f074e06821e928dd77ca35a34745995dfda31"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/body_large.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c5d387f5f332d0edc88126adb0a7b9eab081639cd4743e146cb40ee9825e4bd0"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_vellid.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "e80040bfd919ef4fcc2538387fd11b1d2b46745b7ba44a1ab29df39905637298"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_orrow.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "c93011911d2e603adc72e8c337f816ca1038c9464be52ceb6a85222c3a40376b"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_sesh.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "f64fa7206b119f8d2bd852d4fbceb2e74ac125223b7332b82a48a7306d11a554"
+licence = "CC0-1.0"
+
+[[file]]
+path = "fonts/talk_warden.png"
+generator = "tools/font.py"
+command = "python3 tools/font.py fonts"
+inputs = ["tools/strokes/base.json", "tools/strokes/faces.json", "tools/quantise.py", "tools/palette.json"]
+sha256 = "841bcfd19e6603e77f2a3fad8fc3dc50b986df58fd2d9edb496fdf27b9041c2b"
+licence = "CC0-1.0"

@@ -1,0 +1,134 @@
+# Pictures, scenes and fonts: how they are made
+
+Everything here is made by the scripts beside this file, from nothing but their own code, the stroke lists in
+`strokes/` and the palette. It is all dedicated to the public domain (CC0 1.0). Paths below are from the game's
+directory. Renders go to `tools/build/`, which is not kept.
+
+## Rebuilding
+
+    python3 tools/palette.py                                   # tools/palette.json
+    python3 tools/font.py fonts                                # fonts/*.png, fonts/body.json, fonts/talk.json
+    blender --background --factory-startup --python "$PWD/tools/rooms.py" -- all "$PWD/tools/build"
+    blender --background --factory-startup --python "$PWD/tools/icons.py" -- "$PWD/tools/build"
+    python3 tools/pictures.py tools/build .                    # pictures/*.png (the eight), scenes/*
+    python3 tools/sheets.py tools/build .                      # the seven sheets, pictures/sheets.cuts.json
+    python3 tools/pictures_ledger.py                           # ledger/pictures.toml
+    python3 tools/check_ledger_pictures.py pictures
+    python3 tools/check_fit.py fonts                           # the long labels against their places
+    python3 tools/preview_pictures.py . <some directory>                # contact sheets and mock-ups, to look at
+
+Blender wants absolute paths for its script and its output. `rooms.py` takes one name, several with commas, or
+`all`, and `--quick 2` for a fast look at half size; `icons.py` takes `--only name,name` (`stars`, `planets`).
+The fonts, the palette and the drawn pieces of the sheets come out the same on every run. The rendered pictures
+are the same on one machine and one Blender (5.3, Cycles on the processor, fixed seeds, six threads); another
+processor or version may differ in a few pixels, so the ledger's hashes of the rendered pictures are of this
+build's renders.
+
+## The palette (`tools/palette.json`)
+
+One palette for every indexed picture: entry 0 is clear, 1 to 224 are the game's colours, 225 to 239 are left
+black and unused, 240 to 255 are the toolkit's and never written. Every PNG carries the same 240 entries, 8 bits
+to a pixel, so pictures laid over each other agree. The ramps run dark to light:
+
+| Entries | Ramp | Used for |
+|---|---|---|
+| 1-16 | `grey` | neutral; 1 is the opaque black of every well |
+| 17-32 | `steel` | hulls, panels, buttons |
+| 33-48 | `paint` | the tug's worn paint |
+| 49-63 | `dust` | the Shoal's dust and night |
+| 64-95 | `glow` | 32 shades from black through ember to pale gold: the ending's `glow` range, the sail, lamps |
+| 96-111 | `vellid` | 112-127 `orrow`, 128-143 `sesh`, 144-159 `warden`: a ramp for each speaker |
+| 160-175 | `signal` | the interface's cyan: lit buttons, gauges |
+| 176-183 | `shimmer_warm` | a loop of 8, cycled on the terrains (turn it with `way` 1) |
+| 184-191 | `shimmer_cool` | a loop of 8, cycled on the terrains (`way` -1) |
+| 192-207 | `ice` | ice, glass, cold light |
+| 208-215 | `go` | 216-223 `stop`: lamps and warnings; 224 `mark`: the yellow of the chosen thing |
+
+Only the four terrains use 176 to 191, and only where their light should move; no other picture names them, so
+they may be turned freely while a terrain is shown. `quantise.py` maps a colour picture onto the palette (nearest
+in Oklab with an ordered dither of the lightness) and holds the PNG writer every tool uses. `pngquant` and
+`optipng` are not run: they would drop or reorder palette entries.
+
+## Sizes and which screen each is for
+
+| File | Pixels | Screen and space |
+|---|---|---|
+| `pictures/cockpit.png` | 960 x 540 | cockpit and chart, 960 x 540 units |
+| `pictures/hornet_panel.png` | 960 x 540 | the launched craft's panel |
+| `pictures/title.png`, `frame.png` | 960 x 540 | title and menus; the window pages' backdrop |
+| `pictures/trade_back.png`, `room_back.png` | 1920 x 1080 | trade page, engine room (1920 x 1080 units) |
+| `pictures/ending_scene.png` | 1920 x 1080 | the ending's scene, clear where the stars show |
+| `pictures/ending.png` | 1200 x 1080 | the ark's sail (the layout's "planet"); cut `[0, 0, 1200, 1080]` |
+| `scenes/<terrain>.png` | 1920 x 680 | a conversation's terrain: `lectern`, `anvil`, `shepherd`, `bridge` |
+| `scenes/<speaker>.png` | 2560 x 640 | four frames of 640 x 640, side by side: `vellid`, `orrow`, `sesh`, `warden` |
+
+`scenes/<speaker>.json` gives the frames' rectangles, where a frame goes over the terrain (`at`, in the
+conversation's 1920 x 1080 space), the loop and its pace, and names the terrain; `scenes/<terrain>.json` gives the
+picture's size and the two runs of colours to turn. These two forms are this game's own: the engine has no reader
+for them yet.
+
+## Where the wells are (`tools/places.py`, copied into `pictures/sheets.cuts.json` as `places`)
+
+The panels are reliefs whose wells are sunk exactly where the layouts put things, and the picture tools then make
+each well plain black (entry 1) so that what is drawn there is read against one colour. Layout records should take
+these rectangles from `places`. Choices made where the design left room:
+
+- **Cockpit.** The view's window is clear (entry 0). The hull bar's well is `[300, 385, 360, 7]`. The throttle's
+  well is at x 28 and the tank's beside it at x 60 (28 wide, with room for its line at x 86). Their pieces are cut
+  from the right pillar, drawn there as a twin lever and bar: the throttle's from `[936, 384]` (24 x 120), the
+  tank's from x 922 (12 wide), same row. The lance light's well holds a dim red lens.
+- **Hornet panel.** View 330 rows; radar `[430, 424]`; the gauges' room `[720, 420, 100, 80]`; the three pieces
+  (charge, speed, hull: 30 x 72) lie under the radar's field at x 432, 464 and 496, y 426; `piece_base` 496; the
+  system's name at `[130, 452, 200, 16]`.
+- **Trade.** Lists `[40, 96, 260, 306]` and `[660, 96, 260, 306]`, nine rows of 34; the pans `[330, 110, 140,
+  270]` and `[490, 110, 140, 270]`; the value bar `[330, 400, 300, 16]`; five buttons from x 150, 130 apart, at
+  y 456; arrows 28 x 20 over and under each list at x 156 and x 776, y 70 and y 408; caption `[280, 506, 400,
+  20]`; the title's bed `[280, 14, 400, 56]`.
+- **Engine room.** Bays 170 wide from x 30; sockets 40 x 40, two across at 41 and 89 into the bay, rows from y 96,
+  48 apart (8, 6, 6, 4 and 4 sockets); eight lights of 16 x 16 at x 112 + 100 n, y 40; ten spare cells of 40 x 32
+  at x 890 from y 60, 36 apart; the names' and listing's bed `[30, 438, 850, 96]`.
+- **Window pages.** The window `[180, 80, 600, 380]` is plain black inside its frame.
+- **Conversation.** A speaker's frame is 320 x 320 units at `[320, 10]` of the scene.
+
+## The sheets (`pictures/sheets.cuts.json`)
+
+`sheets.<name>.cuts` gives every piece by name as `[x, y, width, height]`; `order` (or `items`) the order to number
+them in. Sheets of the 1920 x 1080 screens are in pixels of that screen; the cockpit's sheet and the stars and
+planets are in 960 x 540 units.
+
+- `trade_sheet` (1024 x 640): the 21 items at 96 x 96, in the order of the design's table (`items`, with
+  `item_names`); `button`, `marked_button`, `blinked_button` (192 x 72); four arrows (56 x 40); `marker`; `bar`.
+  The design's layout speaks of 23 icons; the game has 21 items, so there are 21.
+- `room_parts` (800 x 336): the nine parts at 80 x 80, the five that move (spin coil, thrust bell, lance emitter,
+  lance lens, cell stack) as `.still`, `.f0`, `.f1`, `.f2` (`lists`), the four that do not as one picture
+  (`fixed`); ten spares at 80 x 64 (`spares`: the nine parts, then plating); `light_off`, `light_on`.
+- `room_marks` (480 x 160): `ghost.<part>` for each of the nine (the outline of an empty socket), `knocked_out`,
+  `lit` and `hit` (80 x 80).
+- `talk_buttons` (640 x 320): `button`, `button_lit` (600 x 48), `small_button`, `small_button_lit` (288 x 48),
+  `scroll_up`, `scroll_down` and their `_lit` (56 x 64); `colours` names the entries a lit place may flash.
+- `cockpit_sheet` (128 x 64): `bracket` (32 x 32), `lance_ready`, `lance_charging` (36 x 60), four lamps, `cross`.
+- `stars_sheet` (1120 x 160): the seven suns in the cluster's order, 160 x 160 each. `planets_sheet` (960 x 320):
+  twelve planets, 160 x 160 each.
+
+`palette` in the same file suggests entries for text, the mark and its alternate, shadows and the glow range.
+
+## The fonts
+
+`tools/strokes/base.json` is the skeleton of the 95 printable letters, drawn for this game: each glyph an advance
+and strokes on a grid (baseline 0, small letters 4, capitals 6, tails -2). `tools/strokes/faces.json` says how each
+font draws it: size, pen, lean, rounding. `font.py` rasterises with no smoothing (a pixel is ink or not) into
+atlases of 16 cells across, with proportional `widths`.
+
+| Font | Atlas | For | Detail | Line |
+|---|---|---|---|---|
+| `body` 0 | `body_small.png` | screens laid out in 960 x 540 (cockpit, chart, system page, menus) | 2 | 33 pixels, 16.5 units |
+| `body` 1 | `body_large.png` | screens laid out in 1920 x 1080 (trade, engine room, labels) | 1 | 35 pixels |
+| `talk` 0 | `talk_vellid.png` | Vellid (species 2): a slanted flat pen | 1 | 42 |
+| `talk` 1 | `talk_orrow.png` | Orrow (3): a square pen, no curves | 1 | 43 |
+| `talk` 2 | `talk_sesh.png` | Sesh (4): a rippled line, leaning back | 1 | 45 |
+| `talk` 3 | `talk_warden.png` | Warden (5): a plain round pen | 1 | 42 |
+
+The talk faces are in the order of the species' numbers (face = species - 2). A font of detail 2 shown on a screen
+with one pixel to a unit is drawn coarser, which is why `body` has a second entry of detail 1 for the 1920 x 1080
+screens: a record there should name `body` index 1. `check_fit.py` measures the design's choices, item names,
+zone names, buttons, messages and file prompts against their places.

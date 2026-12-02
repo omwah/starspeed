@@ -1,0 +1,1641 @@
+{
+ "about": "Cuts are [x, y, width, height] in each sheet's own pixels. 'places' are the panels' wells in units of a 960 x 540 screen: double them for the screens laid out in 1920 x 1080.",
+ "sheets": {
+  "trade_sheet": {
+   "size": [
+    1024,
+    640
+   ],
+   "cuts": {
+    "spin_coil": [
+     0,
+     0,
+     96,
+     96
+    ],
+    "thrust_bell": [
+     96,
+     0,
+     96,
+     96
+    ],
+    "lance_emitter": [
+     192,
+     0,
+     96,
+     96
+    ],
+    "lance_lens": [
+     288,
+     0,
+     96,
+     96
+    ],
+    "fore_screen": [
+     384,
+     0,
+     96,
+     96
+    ],
+    "aft_screen": [
+     480,
+     0,
+     96,
+     96
+    ],
+    "cell_stack": [
+     576,
+     0,
+     96,
+     96
+    ],
+    "star_compass": [
+     672,
+     0,
+     96,
+     96
+    ],
+    "range_eye": [
+     0,
+     96,
+     96,
+     96
+    ],
+    "gnat": [
+     96,
+     96,
+     96,
+     96
+    ],
+    "hornet": [
+     192,
+     96,
+     96,
+     96
+    ],
+    "maul": [
+     288,
+     96,
+     96,
+     96
+    ],
+    "scoop_pod": [
+     384,
+     96,
+     96,
+     96
+    ],
+    "hail_buoy": [
+     480,
+     96,
+     96,
+     96
+    ],
+    "plating": [
+     576,
+     96,
+     96,
+     96
+    ],
+    "berth_chit": [
+     672,
+     96,
+     96,
+     96
+    ],
+    "fuel": [
+     0,
+     192,
+     96,
+     96
+    ],
+    "tide_chart": [
+     96,
+     192,
+     96,
+     96
+    ],
+    "keel_weld": [
+     192,
+     192,
+     96,
+     96
+    ],
+    "wake_line": [
+     288,
+     192,
+     96,
+     96
+    ],
+    "ballast_ice": [
+     384,
+     192,
+     96,
+     96
+    ],
+    "button": [
+     0,
+     288,
+     192,
+     72
+    ],
+    "marked_button": [
+     192,
+     288,
+     192,
+     72
+    ],
+    "blinked_button": [
+     384,
+     288,
+     192,
+     72
+    ],
+    "arrow_up": [
+     576,
+     288,
+     56,
+     40
+    ],
+    "arrow_down": [
+     632,
+     288,
+     56,
+     40
+    ],
+    "arrow_up_marked": [
+     688,
+     288,
+     56,
+     40
+    ],
+    "arrow_down_marked": [
+     744,
+     288,
+     56,
+     40
+    ],
+    "marker": [
+     808,
+     288,
+     24,
+     40
+    ],
+    "bar": [
+     1004,
+     0,
+     16,
+     612
+    ]
+   },
+   "items": [
+    "spin_coil",
+    "thrust_bell",
+    "lance_emitter",
+    "lance_lens",
+    "fore_screen",
+    "aft_screen",
+    "cell_stack",
+    "star_compass",
+    "range_eye",
+    "gnat",
+    "hornet",
+    "maul",
+    "scoop_pod",
+    "hail_buoy",
+    "plating",
+    "berth_chit",
+    "fuel",
+    "tide_chart",
+    "keel_weld",
+    "wake_line",
+    "ballast_ice"
+   ],
+   "item_names": [
+    "Spin coil",
+    "Thrust bell",
+    "Lance emitter",
+    "Lance lens",
+    "Fore screen",
+    "Aft screen",
+    "Cell stack",
+    "Star compass",
+    "Range eye",
+    "Gnat",
+    "Hornet",
+    "Maul",
+    "Scoop pod",
+    "Hail buoy",
+    "Plating",
+    "Berth chit",
+    "Fuel",
+    "Tide chart",
+    "Keel weld",
+    "Wake line",
+    "Ballast ice"
+   ],
+   "blink_area": [
+    4,
+    4,
+    184,
+    64
+   ],
+   "bar_inside": [
+    2,
+    2,
+    12,
+    608
+   ],
+   "drawn_in": "pixels of a 1920 x 1080 screen"
+  },
+  "room_parts": {
+   "size": [
+    800,
+    336
+   ],
+   "cuts": {
+    "spin_coil.still": [
+     0,
+     0,
+     80,
+     80
+    ],
+    "spin_coil.f0": [
+     80,
+     0,
+     80,
+     80
+    ],
+    "spin_coil.f1": [
+     160,
+     0,
+     80,
+     80
+    ],
+    "spin_coil.f2": [
+     240,
+     0,
+     80,
+     80
+    ],
+    "thrust_bell.still": [
+     320,
+     0,
+     80,
+     80
+    ],
+    "thrust_bell.f0": [
+     400,
+     0,
+     80,
+     80
+    ],
+    "thrust_bell.f1": [
+     480,
+     0,
+     80,
+     80
+    ],
+    "thrust_bell.f2": [
+     560,
+     0,
+     80,
+     80
+    ],
+    "lance_emitter.still": [
+     640,
+     0,
+     80,
+     80
+    ],
+    "lance_emitter.f0": [
+     720,
+     0,
+     80,
+     80
+    ],
+    "lance_emitter.f1": [
+     0,
+     80,
+     80,
+     80
+    ],
+    "lance_emitter.f2": [
+     80,
+     80,
+     80,
+     80
+    ],
+    "lance_lens.still": [
+     160,
+     80,
+     80,
+     80
+    ],
+    "lance_lens.f0": [
+     240,
+     80,
+     80,
+     80
+    ],
+    "lance_lens.f1": [
+     320,
+     80,
+     80,
+     80
+    ],
+    "lance_lens.f2": [
+     400,
+     80,
+     80,
+     80
+    ],
+    "fore_screen": [
+     480,
+     80,
+     80,
+     80
+    ],
+    "aft_screen": [
+     560,
+     80,
+     80,
+     80
+    ],
+    "cell_stack.still": [
+     640,
+     80,
+     80,
+     80
+    ],
+    "cell_stack.f0": [
+     720,
+     80,
+     80,
+     80
+    ],
+    "cell_stack.f1": [
+     0,
+     160,
+     80,
+     80
+    ],
+    "cell_stack.f2": [
+     80,
+     160,
+     80,
+     80
+    ],
+    "star_compass": [
+     160,
+     160,
+     80,
+     80
+    ],
+    "range_eye": [
+     240,
+     160,
+     80,
+     80
+    ],
+    "spare.spin_coil": [
+     0,
+     240,
+     80,
+     64
+    ],
+    "spare.thrust_bell": [
+     80,
+     240,
+     80,
+     64
+    ],
+    "spare.lance_emitter": [
+     160,
+     240,
+     80,
+     64
+    ],
+    "spare.lance_lens": [
+     240,
+     240,
+     80,
+     64
+    ],
+    "spare.fore_screen": [
+     320,
+     240,
+     80,
+     64
+    ],
+    "spare.aft_screen": [
+     400,
+     240,
+     80,
+     64
+    ],
+    "spare.cell_stack": [
+     480,
+     240,
+     80,
+     64
+    ],
+    "spare.star_compass": [
+     560,
+     240,
+     80,
+     64
+    ],
+    "spare.range_eye": [
+     640,
+     240,
+     80,
+     64
+    ],
+    "spare.plating": [
+     720,
+     240,
+     80,
+     64
+    ],
+    "light_off": [
+     0,
+     304,
+     32,
+     32
+    ],
+    "light_on": [
+     32,
+     304,
+     32,
+     32
+    ]
+   },
+   "order": [
+    "spin_coil.still",
+    "spin_coil.f0",
+    "spin_coil.f1",
+    "spin_coil.f2",
+    "thrust_bell.still",
+    "thrust_bell.f0",
+    "thrust_bell.f1",
+    "thrust_bell.f2",
+    "lance_emitter.still",
+    "lance_emitter.f0",
+    "lance_emitter.f1",
+    "lance_emitter.f2",
+    "lance_lens.still",
+    "lance_lens.f0",
+    "lance_lens.f1",
+    "lance_lens.f2",
+    "fore_screen",
+    "aft_screen",
+    "cell_stack.still",
+    "cell_stack.f0",
+    "cell_stack.f1",
+    "cell_stack.f2",
+    "star_compass",
+    "range_eye",
+    "spare.spin_coil",
+    "spare.thrust_bell",
+    "spare.lance_emitter",
+    "spare.lance_lens",
+    "spare.fore_screen",
+    "spare.aft_screen",
+    "spare.cell_stack",
+    "spare.star_compass",
+    "spare.range_eye",
+    "spare.plating",
+    "light_off",
+    "light_on"
+   ],
+   "lists": {
+    "spin_coil": {
+     "still": "spin_coil.still",
+     "frames": [
+      "spin_coil.f0",
+      "spin_coil.f1",
+      "spin_coil.f2"
+     ]
+    },
+    "thrust_bell": {
+     "still": "thrust_bell.still",
+     "frames": [
+      "thrust_bell.f0",
+      "thrust_bell.f1",
+      "thrust_bell.f2"
+     ]
+    },
+    "lance_emitter": {
+     "still": "lance_emitter.still",
+     "frames": [
+      "lance_emitter.f0",
+      "lance_emitter.f1",
+      "lance_emitter.f2"
+     ]
+    },
+    "lance_lens": {
+     "still": "lance_lens.still",
+     "frames": [
+      "lance_lens.f0",
+      "lance_lens.f1",
+      "lance_lens.f2"
+     ]
+    },
+    "cell_stack": {
+     "still": "cell_stack.still",
+     "frames": [
+      "cell_stack.f0",
+      "cell_stack.f1",
+      "cell_stack.f2"
+     ]
+    }
+   },
+   "fixed": {
+    "fore_screen": "fore_screen",
+    "aft_screen": "aft_screen",
+    "star_compass": "star_compass",
+    "range_eye": "range_eye"
+   },
+   "spares": [
+    "spare.spin_coil",
+    "spare.thrust_bell",
+    "spare.lance_emitter",
+    "spare.lance_lens",
+    "spare.fore_screen",
+    "spare.aft_screen",
+    "spare.cell_stack",
+    "spare.star_compass",
+    "spare.range_eye",
+    "spare.plating"
+   ],
+   "drawn_in": "pixels of a 1920 x 1080 screen"
+  },
+  "room_marks": {
+   "size": [
+    480,
+    160
+   ],
+   "cuts": {
+    "ghost.spin_coil": [
+     0,
+     0,
+     80,
+     80
+    ],
+    "ghost.thrust_bell": [
+     80,
+     0,
+     80,
+     80
+    ],
+    "ghost.lance_emitter": [
+     160,
+     0,
+     80,
+     80
+    ],
+    "ghost.lance_lens": [
+     240,
+     0,
+     80,
+     80
+    ],
+    "ghost.fore_screen": [
+     320,
+     0,
+     80,
+     80
+    ],
+    "ghost.aft_screen": [
+     400,
+     0,
+     80,
+     80
+    ],
+    "ghost.cell_stack": [
+     0,
+     80,
+     80,
+     80
+    ],
+    "ghost.star_compass": [
+     80,
+     80,
+     80,
+     80
+    ],
+    "ghost.range_eye": [
+     160,
+     80,
+     80,
+     80
+    ],
+    "knocked_out": [
+     240,
+     80,
+     80,
+     80
+    ],
+    "lit": [
+     320,
+     80,
+     80,
+     80
+    ],
+    "hit": [
+     400,
+     80,
+     80,
+     80
+    ]
+   },
+   "order": [
+    "ghost.spin_coil",
+    "ghost.thrust_bell",
+    "ghost.lance_emitter",
+    "ghost.lance_lens",
+    "ghost.fore_screen",
+    "ghost.aft_screen",
+    "ghost.cell_stack",
+    "ghost.star_compass",
+    "ghost.range_eye",
+    "knocked_out",
+    "lit",
+    "hit"
+   ],
+   "drawn_in": "pixels of a 1920 x 1080 screen"
+  },
+  "talk_buttons": {
+   "size": [
+    640,
+    320
+   ],
+   "cuts": {
+    "button": [
+     0,
+     0,
+     600,
+     48
+    ],
+    "button_lit": [
+     0,
+     48,
+     600,
+     48
+    ],
+    "small_button": [
+     0,
+     96,
+     288,
+     48
+    ],
+    "small_button_lit": [
+     288,
+     96,
+     288,
+     48
+    ],
+    "scroll_up": [
+     0,
+     144,
+     56,
+     64
+    ],
+    "scroll_up_lit": [
+     56,
+     144,
+     56,
+     64
+    ],
+    "scroll_down": [
+     112,
+     144,
+     56,
+     64
+    ],
+    "scroll_down_lit": [
+     168,
+     144,
+     56,
+     64
+    ]
+   },
+   "colours": {
+    "choice_colour": 165,
+    "choice_flash": 168,
+    "arrow_colour": 30,
+    "arrow_flash": 224,
+    "face": 22
+   },
+   "drawn_in": "pixels of a 1920 x 1080 screen"
+  },
+  "cockpit_sheet": {
+   "size": [
+    128,
+    64
+   ],
+   "cuts": {
+    "bracket": [
+     0,
+     0,
+     32,
+     32
+    ],
+    "lance_ready": [
+     32,
+     0,
+     36,
+     60
+    ],
+    "lance_charging": [
+     68,
+     0,
+     36,
+     60
+    ],
+    "lamp_on": [
+     104,
+     0,
+     8,
+     8
+    ],
+    "lamp_off": [
+     112,
+     0,
+     8,
+     8
+    ],
+    "lamp_warn": [
+     104,
+     8,
+     8,
+     8
+    ],
+    "lamp_note": [
+     112,
+     8,
+     8,
+     8
+    ],
+    "cross": [
+     104,
+     16,
+     4,
+     4
+    ]
+   },
+   "drawn_in": "units of a 960 x 540 screen"
+  },
+  "stars_sheet": {
+   "size": [
+    1120,
+    160
+   ],
+   "cuts": {
+    "harbour": [
+     0,
+     0,
+     160,
+     160
+    ],
+    "margin": [
+     160,
+     0,
+     160,
+     160
+    ],
+    "lectern": [
+     320,
+     0,
+     160,
+     160
+    ],
+    "anvil": [
+     480,
+     0,
+     160,
+     160
+    ],
+    "slag": [
+     640,
+     0,
+     160,
+     160
+    ],
+    "shepherd": [
+     800,
+     0,
+     160,
+     160
+    ],
+    "lowwater": [
+     960,
+     0,
+     160,
+     160
+    ]
+   },
+   "order": [
+    "harbour",
+    "margin",
+    "lectern",
+    "anvil",
+    "slag",
+    "shepherd",
+    "lowwater"
+   ],
+   "drawn_in": "units of a 960 x 540 screen"
+  },
+  "planets_sheet": {
+   "size": [
+    960,
+    320
+   ],
+   "cuts": {
+    "planet0": [
+     0,
+     0,
+     160,
+     160
+    ],
+    "planet1": [
+     160,
+     0,
+     160,
+     160
+    ],
+    "planet2": [
+     320,
+     0,
+     160,
+     160
+    ],
+    "planet3": [
+     480,
+     0,
+     160,
+     160
+    ],
+    "planet4": [
+     640,
+     0,
+     160,
+     160
+    ],
+    "planet5": [
+     800,
+     0,
+     160,
+     160
+    ],
+    "planet6": [
+     0,
+     160,
+     160,
+     160
+    ],
+    "planet7": [
+     160,
+     160,
+     160,
+     160
+    ],
+    "planet8": [
+     320,
+     160,
+     160,
+     160
+    ],
+    "planet9": [
+     480,
+     160,
+     160,
+     160
+    ],
+    "planet10": [
+     640,
+     160,
+     160,
+     160
+    ],
+    "planet11": [
+     800,
+     160,
+     160,
+     160
+    ]
+   },
+   "order": [
+    "planet0",
+    "planet1",
+    "planet2",
+    "planet3",
+    "planet4",
+    "planet5",
+    "planet6",
+    "planet7",
+    "planet8",
+    "planet9",
+    "planet10",
+    "planet11"
+   ],
+   "drawn_in": "units of a 960 x 540 screen"
+  }
+ },
+ "places": {
+  "space": [
+   960,
+   540
+  ],
+  "cockpit": {
+   "window": [
+    64,
+    12,
+    832,
+    330
+   ],
+   "message": [
+    180,
+    352,
+    600,
+    18
+   ],
+   "hull_bar": [
+    300,
+    385,
+    360,
+    7
+   ],
+   "display": [
+    300,
+    404,
+    100,
+    75
+   ],
+   "radar": [
+    560,
+    404,
+    100,
+    75
+   ],
+   "meter": [
+    884,
+    380,
+    36,
+    60
+   ],
+   "crosses": [
+    420,
+    492,
+    120,
+    20
+   ],
+   "slider": [
+    28,
+    380,
+    24,
+    120
+   ],
+   "fuel": [
+    60,
+    380,
+    28,
+    120
+   ],
+   "pieces": [
+    922,
+    384,
+    38,
+    120
+   ],
+   "fuel_piece": [
+    922,
+    384,
+    12,
+    120
+   ],
+   "slider_piece": [
+    936,
+    384,
+    24,
+    120
+   ]
+  },
+  "hornet_panel": {
+   "view_h": 330,
+   "radar": [
+    430,
+    424,
+    100,
+    75
+   ],
+   "gauges": [
+    720,
+    420,
+    100,
+    80
+   ],
+   "system_name": [
+    130,
+    452,
+    200,
+    16
+   ],
+   "piece": [
+    30,
+    72
+   ],
+   "piece_cuts": [
+    [
+     432,
+     426
+    ],
+    [
+     464,
+     426
+    ],
+    [
+     496,
+     426
+    ]
+   ],
+   "piece_base": 496
+  },
+  "trade": {
+   "title": [
+    280,
+    14,
+    400,
+    56
+   ],
+   "left_list": [
+    40,
+    96,
+    260,
+    306
+   ],
+   "right_list": [
+    660,
+    96,
+    260,
+    306
+   ],
+   "rows": 9,
+   "row_step": 34,
+   "offer": [
+    330,
+    110,
+    140,
+    270
+   ],
+   "request": [
+    490,
+    110,
+    140,
+    270
+   ],
+   "table_line_x": 480,
+   "value_bar": [
+    330,
+    400,
+    300,
+    16
+   ],
+   "marker_places": 9,
+   "marker_step": 34,
+   "marker_first_x": 336,
+   "marker_y": 396,
+   "button_shelf": [
+    130,
+    446,
+    656,
+    56
+   ],
+   "buttons": [
+    [
+     150,
+     456,
+     96,
+     36
+    ],
+    [
+     280,
+     456,
+     96,
+     36
+    ],
+    [
+     410,
+     456,
+     96,
+     36
+    ],
+    [
+     540,
+     456,
+     96,
+     36
+    ],
+    [
+     670,
+     456,
+     96,
+     36
+    ]
+   ],
+   "arrows": [
+    [
+     156,
+     70,
+     28,
+     20
+    ],
+    [
+     156,
+     408,
+     28,
+     20
+    ],
+    [
+     776,
+     70,
+     28,
+     20
+    ],
+    [
+     776,
+     408,
+     28,
+     20
+    ]
+   ],
+   "caption": [
+    280,
+    506,
+    400,
+    20
+   ]
+  },
+  "engine_room": {
+   "zones": [
+    [
+     30,
+     60,
+     170,
+     360
+    ],
+    [
+     200,
+     60,
+     170,
+     360
+    ],
+    [
+     370,
+     60,
+     170,
+     360
+    ],
+    [
+     540,
+     60,
+     170,
+     360
+    ],
+    [
+     710,
+     60,
+     170,
+     360
+    ]
+   ],
+   "zone_names": [
+    "DRIVE",
+    "LANCE",
+    "SCREENS",
+    "POWER",
+    "EYES"
+   ],
+   "bay_sockets": [
+    8,
+    6,
+    6,
+    4,
+    4
+   ],
+   "sockets": [
+    [
+     [
+      71,
+      96
+     ],
+     [
+      119,
+      96
+     ],
+     [
+      71,
+      144
+     ],
+     [
+      119,
+      144
+     ],
+     [
+      71,
+      192
+     ],
+     [
+      119,
+      192
+     ],
+     [
+      71,
+      240
+     ],
+     [
+      119,
+      240
+     ]
+    ],
+    [
+     [
+      241,
+      96
+     ],
+     [
+      289,
+      96
+     ],
+     [
+      241,
+      144
+     ],
+     [
+      289,
+      144
+     ],
+     [
+      241,
+      192
+     ],
+     [
+      289,
+      192
+     ]
+    ],
+    [
+     [
+      411,
+      96
+     ],
+     [
+      459,
+      96
+     ],
+     [
+      411,
+      144
+     ],
+     [
+      459,
+      144
+     ],
+     [
+      411,
+      192
+     ],
+     [
+      459,
+      192
+     ]
+    ],
+    [
+     [
+      581,
+      96
+     ],
+     [
+      629,
+      96
+     ],
+     [
+      581,
+      144
+     ],
+     [
+      629,
+      144
+     ]
+    ],
+    [
+     [
+      751,
+      96
+     ],
+     [
+      799,
+      96
+     ],
+     [
+      751,
+      144
+     ],
+     [
+      799,
+      144
+     ]
+    ]
+   ],
+   "lights": [
+    [
+     112,
+     40
+    ],
+    [
+     212,
+     40
+    ],
+    [
+     312,
+     40
+    ],
+    [
+     412,
+     40
+    ],
+    [
+     512,
+     40
+    ],
+    [
+     612,
+     40
+    ],
+    [
+     712,
+     40
+    ],
+    [
+     812,
+     40
+    ]
+   ],
+   "light_size": [
+    16,
+    16
+   ],
+   "spares": [
+    890,
+    60,
+    40,
+    356
+   ],
+   "spare_cells": [
+    [
+     890,
+     60
+    ],
+    [
+     890,
+     96
+    ],
+    [
+     890,
+     132
+    ],
+    [
+     890,
+     168
+    ],
+    [
+     890,
+     204
+    ],
+    [
+     890,
+     240
+    ],
+    [
+     890,
+     276
+    ],
+    [
+     890,
+     312
+    ],
+    [
+     890,
+     348
+    ],
+    [
+     890,
+     384
+    ]
+   ],
+   "text_bed": [
+    30,
+    438,
+    850,
+    96
+   ],
+   "zone_name": [
+    30,
+    440,
+    850
+   ],
+   "listing": [
+    330,
+    470,
+    20
+   ]
+  },
+  "window_pages": {
+   "window": [
+    180,
+    80,
+    600,
+    380
+   ]
+  },
+  "talk": {
+   "scene": [
+    0,
+    0,
+    960,
+    340
+   ],
+   "window": [
+    40,
+    356,
+    540,
+    160
+   ],
+   "scroll": [
+    [
+     588,
+     356,
+     28,
+     32
+    ],
+    [
+     588,
+     484,
+     28,
+     32
+    ]
+   ],
+   "choices": [
+    [
+     640,
+     356,
+     300,
+     24
+    ],
+    [
+     640,
+     382,
+     300,
+     24
+    ],
+    [
+     640,
+     408,
+     300,
+     24
+    ],
+    [
+     640,
+     434,
+     300,
+     24
+    ],
+    [
+     640,
+     460,
+     300,
+     24
+    ]
+   ],
+   "buttons": [
+    [
+     640,
+     492,
+     144,
+     24
+    ],
+    [
+     796,
+     492,
+     144,
+     24
+    ]
+   ],
+   "figure": [
+    320,
+    10,
+    320,
+    320
+   ]
+  },
+  "ending": {
+   "sail_cut": [
+    0,
+    0,
+    600,
+    540
+   ],
+   "page": [
+    160,
+    110,
+    640
+   ],
+   "narration": [
+    160,
+    400,
+    640
+   ]
+  }
+ },
+ "palette": {
+  "clear": 0,
+  "black": 1,
+  "ramps": {
+   "grey": [
+    1,
+    16
+   ],
+   "steel": [
+    17,
+    16
+   ],
+   "paint": [
+    33,
+    16
+   ],
+   "dust": [
+    49,
+    15
+   ],
+   "glow": [
+    64,
+    32
+   ],
+   "vellid": [
+    96,
+    16
+   ],
+   "orrow": [
+    112,
+    16
+   ],
+   "sesh": [
+    128,
+    16
+   ],
+   "warden": [
+    144,
+    16
+   ],
+   "signal": [
+    160,
+    16
+   ],
+   "shimmer_warm": [
+    176,
+    8
+   ],
+   "shimmer_cool": [
+    184,
+    8
+   ],
+   "ice": [
+    192,
+    16
+   ],
+   "go": [
+    208,
+    8
+   ],
+   "stop": [
+    216,
+    8
+   ],
+   "mark": [
+    224,
+    1
+   ]
+  },
+  "text": 14,
+  "text_dim": 9,
+  "highlight": 224,
+  "mark": 224,
+  "mark_alternate": 171,
+  "shadow": 1,
+  "glow": [
+   64,
+   95
+  ]
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "kind": "terrain",
+ "picture": "bridge.png",
+ "system": "Harbour",
+ "space": [
+  1920,
+  1080
+ ],
+ "at": [
+  0,
+  0
+ ],
+ "size": [
+  1920,
+  680
+ ],
+ "turns": [
+  {
+   "first": 176,
+   "count": 8,
+   "way": 1
+  },
+  {
+   "first": 184,
+   "count": 8,
+   "way": -1
+  }
+ ]
+}

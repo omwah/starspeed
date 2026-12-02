@@ -1,0 +1,227 @@
+"""Turns the rooms Blender rendered (tools/rooms.py) into the game's indexed pictures and scenes.
+
+    pictures.py <renders dir> <game dir> [name ...]
+
+Writes <game dir>/pictures/{cockpit,hornet_panel,trade_back,room_back,frame,title,ending,
+ending_scene}.png and <game dir>/scenes/<terrain>.png, <speaker>.png and their .json. Every
+picture carries the shared palette; wells the layouts draw in are made plain, the cockpit's and
+the hornet's moving pieces are drawn where places.py says they are cut from, and a terrain's
+glowing parts are written in the two cycled runs so that turning them makes the light move.
+Needs numpy, scipy and Pillow.
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from scipy.ndimage import gaussian_filter
+
+import font
+import places
+import quantise as Q
+
+P = Q.pal()
+BLACK = P["ramps"]["grey"][0]  # the darkest grey: opaque black (entry 0 is clear)
+
+
+def ramp(name, step):
+    first, count = P["ramps"][name]
+    return first + max(0, min(count - 1, step))
+
+
+def fill(idx, rect, value, k=1):
+    x, y, w, h = (int(v * k) for v in rect)
+    idx[y:y + h, x:x + w] = value
+
+
+def bloom(rgb, threshold=0.72, amount=0.9):
+    bright = np.clip(rgb - threshold, 0, None)
+    out = rgb.copy()
+    for sigma, gain in ((6, 0.9), (22, 0.7), (60, 0.5)):
+        out += amount * gain * np.stack([gaussian_filter(bright[..., c], sigma) for c in range(3)], axis=-1)
+    return np.clip(out, 0, 1)
+
+
+def load(src, name, size=None):
+    return Q.read_rgba(os.path.join(src, name + ".png"), size)
+
+
+def bar_piece(w, h, name, lo, hi, cap=None):
+    """A gauge's piece: a column of the ramp, brightest at its top, with a cap."""
+    out = np.zeros((h, w), dtype=np.uint8)
+    for y in range(h):
+        out[y, :] = ramp(name, int(round(hi - (hi - lo) * y / max(1, h - 1))))
+    out[:, 0] = ramp(name, lo)
+    out[:, -1] = ramp(name, lo)
+    out[np.arange(h) % 6 == 5, :] = ramp(name, max(0, lo - 2))
+    if cap is not None:
+        out[:3, :] = cap
+    return out
+
+
+def lever_piece(w, h):
+    """The throttle's piece: a grip on a stem."""
+    out = np.full((h, w), BLACK, dtype=np.uint8)
+    out[:, w // 2 - 3:w // 2 + 3] = ramp("steel", 7)
+    out[:, w // 2 - 3] = ramp("steel", 11)
+    out[:, w // 2 + 2] = ramp("steel", 4)
+    for y in range(14):
+        out[y, 1:w - 1] = ramp("paint", 13 - abs(y - 4))
+    out[0, 1:w - 1] = ramp("paint", 15)
+    out[13, 1:w - 1] = ramp("paint", 3)
+    out[4:10:2, 5:w - 5] = ramp("paint", 4)
+    return out
+
+
+def cockpit(src, game):
+    L = places.COCKPIT
+    rgba = load(src, "cockpit", (960, 540))
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    fill(idx, L["window"], 0)
+    for key in ("message", "hull_bar", "display", "radar", "crosses", "slider", "fuel", "pieces"):
+        fill(idx, L[key], BLACK)
+    x, y, w, h = L["meter"]
+    lens = bar_piece(w, h, "stop", 1, 3)
+    idx[y:y + h, x:x + w] = lens
+    x, y, w, h = L["slider_piece"]
+    idx[y:y + h, x:x + w] = lever_piece(w, h)
+    x, y, w, h = L["fuel_piece"]
+    idx[y:y + h, x:x + w] = bar_piece(w, h, "signal", 6, 12, cap=ramp("signal", 15))
+    Q.write_indexed(os.path.join(game, "pictures", "cockpit.png"), idx, P)
+
+
+def hornet_panel(src, game):
+    L = places.HORNET
+    rgba = load(src, "hornet_panel", (960, 540))
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    idx[:L["view_h"], :] = 0
+    for key in ("radar", "gauges", "system_name"):
+        fill(idx, L[key], BLACK)
+    w, h = L["piece"]
+    for (x, y), name in zip(L["piece_cuts"], ("signal", "go", "stop")):
+        idx[y:y + h, x:x + w] = bar_piece(w, h, name, 2, 6 if name != "signal" else 12, cap=ramp(name, 7))
+    Q.write_indexed(os.path.join(game, "pictures", "hornet_panel.png"), idx, P)
+
+
+def trade_back(src, game):
+    L = places.TRADE
+    rgba = load(src, "trade_back")
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    for key in ("left_list", "right_list", "offer", "request", "value_bar", "caption", "title"):
+        fill(idx, L[key], BLACK, 2)
+    Q.write_indexed(os.path.join(game, "pictures", "trade_back.png"), idx, P)
+
+
+def room_back(src, game):
+    L = places.ROOM
+    rgba = load(src, "room_back")
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    for bay in L["sockets"]:
+        for x, y in bay:
+            fill(idx, (x, y, 40, 40), BLACK, 2)
+    for x, y in L["spare_cells"]:
+        fill(idx, (x, y, 40, 32), BLACK, 2)
+    fill(idx, L["text_bed"], BLACK, 2)
+    Q.write_indexed(os.path.join(game, "pictures", "room_back.png"), idx, P)
+
+
+def frame(src, game):
+    rgba = load(src, "frame", (960, 540))
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    fill(idx, places.FRAME["window"], BLACK)
+    Q.write_indexed(os.path.join(game, "pictures", "frame.png"), idx, P)
+
+
+def title(src, game):
+    rgba = load(src, "title", (960, 540))
+    rgb = bloom(rgba[..., :3], 0.6, 1.0)
+    # the game's name, in its own letters
+    face = dict(font.faces()["talk"][0])
+    face["gap"] = 1.6
+    word = font.lettering("THE LONG EBB", face, 3.2)
+    h, w = word.shape
+    x0, y0 = (960 - w) // 2, 34
+    shade = gaussian_filter(word, 5)
+    for c in range(3):
+        rgb[y0:y0 + h, x0:x0 + w, c] *= 1 - 0.75 * np.clip(shade * 1.6, 0, 1)
+    glow = gaussian_filter(word, 2.5)
+    tint = np.array(P["colours"][ramp("glow", 16)]) / 255.0
+    rgb[y0:y0 + h, x0:x0 + w] += glow[..., None] * tint * 0.6
+    idx = Q.quantise(np.clip(rgb, 0, 1), dither=0.035, p=P)
+    rows = np.linspace(0, 1, h)[:, None] * np.ones((1, w))
+    letter = (ramp("glow", 30) - np.round(rows * 9)).astype(np.uint8)
+    part = idx[y0:y0 + h, x0:x0 + w]
+    part[word > 0.5] = letter[word > 0.5]
+    Q.write_indexed(os.path.join(game, "pictures", "title.png"), idx, P)
+
+
+def ending_scene(src, game):
+    rgba = load(src, "ending_scene")
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    idx[rgba[..., 3] < 0.5] = 0
+    Q.write_indexed(os.path.join(game, "pictures", "ending_scene.png"), idx, P)
+
+
+def ending(src, game):
+    rgba = load(src, "ending")
+    allowed = Q.entries(P, ["glow", "steel", "grey", "paint"])
+    idx = Q.quantise(rgba[..., :3], allowed, dither=0.03, p=P)
+    idx[rgba[..., 3] < 0.5] = 0
+    Q.write_indexed(os.path.join(game, "pictures", "ending.png"), idx, P)
+
+
+TERRAINS = {"lectern": ("vellid", "Vellid", 2, "Lectern"), "anvil": ("orrow", "Orrow", 3, "Anvil"),
+            "shepherd": ("sesh", "Sesh", 4, "Shepherd"), "bridge": ("warden", "Warden", 5, "Harbour")}
+
+
+def terrain(src, game, name):
+    speaker, spoken, species, system = TERRAINS[name]
+    rgba = load(src, name)
+    idx = Q.quantise(rgba[..., :3], dither=0.03, p=P)
+    sh = load(src, name + ".shimmer")
+    covered = sh[..., 2] > 0.5
+    step = np.minimum((sh[..., 0] * 8).astype(np.int32), 7)
+    warm = sh[..., 1] > 0.5
+    first_w, first_c = P["ramps"]["shimmer_warm"][0], P["ramps"]["shimmer_cool"][0]
+    idx[covered & warm] = (first_w + step)[covered & warm]
+    idx[covered & ~warm] = (first_c + step)[covered & ~warm]
+    Q.write_indexed(os.path.join(game, "scenes", name + ".png"), idx, P, clear=False)
+    with open(os.path.join(game, "scenes", name + ".json"), "w") as f:
+        json.dump({"kind": "terrain", "picture": name + ".png", "system": system, "space": [1920, 1080],
+                   "at": [0, 0], "size": [1920, 680],
+                   "turns": [{"first": first_w, "count": 8, "way": 1}, {"first": first_c, "count": 8, "way": -1}]},
+                  f, indent=1)
+        f.write("\n")
+    # the speaker: four frames side by side
+    fx, fy, fw, fh = (v * 2 for v in places.TALK["figure"])
+    strip = np.zeros((fh, fw * 4), dtype=np.uint8)
+    for k in range(4):
+        fr = load(src, "%s.%d" % (speaker, k))
+        assert fr.shape[:2] == (fh, fw), fr.shape
+        part = Q.quantise(fr[..., :3], dither=0.03, p=P)
+        part[fr[..., 3] < 0.5] = 0
+        strip[:, k * fw:(k + 1) * fw] = part
+    Q.write_indexed(os.path.join(game, "scenes", speaker + ".png"), strip, P)
+    with open(os.path.join(game, "scenes", speaker + ".json"), "w") as f:
+        json.dump({"kind": "speaker", "speaker": spoken, "species": species, "picture": speaker + ".png",
+                   "terrain": name, "space": [1920, 1080], "at": [fx, fy], "frame_size": [fw, fh],
+                   "frames": [[k * fw, 0, fw, fh] for k in range(4)], "loop": [0, 1, 2, 3], "ticks_a_frame": 18},
+                  f, indent=1)
+        f.write("\n")
+
+
+MAKERS = {"cockpit": cockpit, "hornet_panel": hornet_panel, "trade_back": trade_back, "room_back": room_back,
+          "frame": frame, "title": title, "ending_scene": ending_scene, "ending": ending}
+for _t in TERRAINS:
+    MAKERS[_t] = (lambda src, game, t=_t: terrain(src, game, t))
+
+
+def main():
+    src, game = sys.argv[1], sys.argv[2]
+    for name in sys.argv[3:] or list(MAKERS):
+        MAKERS[name](src, game)
+        print(name)
+
+
+if __name__ == "__main__":
+    main()
