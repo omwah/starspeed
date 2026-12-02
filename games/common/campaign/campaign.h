@@ -9,7 +9,6 @@
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/ending_screen.h"
 #include "games/common/campaign/ending_text.h"
-#include "games/common/campaign/old_ending_screen.h"
 #include "games/common/campaign/talk_events.h"
 #include "games/common/campaign/travel.h"
 #include "games/common/combat/automata.h"
@@ -114,9 +113,6 @@ public:
     std::uint64_t ticks() const { return ticks_; }
     /// Builds the ending's screen for a page (the game's pages decide the page).
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
-    /// (Temporary: the ending as it was before its layout record, for the frame comparison.)
-    static bool old_ending_for_test;
-    std::unique_ptr<ui::screen> old_make_ending_screen(ending_page page, int variant);
     int current_cluster() const { return current_cluster_; }
     const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
     const std::vector<std::string>& fourth_cluster_names() const { return fourth_names_; }
