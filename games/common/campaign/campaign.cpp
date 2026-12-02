@@ -29,6 +29,19 @@ campaign::load(const vfs::vfs& files, const std::filesystem::path& save_dir, cor
                      std::move(chance));
 }
 
+/// Registers the campaign's subsystems in their fixed order and attaches each.
+campaign::campaign() {
+    subsystems_.add(std::make_unique<chart_subsystem>());
+    subsystems_.add(std::make_unique<travel_subsystem>());
+    subsystems_.add(std::make_unique<ship_subsystem>());
+    subsystems_.add(std::make_unique<fights_subsystem>());
+    subsystems_.add(std::make_unique<trade_subsystem>());
+    subsystems_.add(std::make_unique<mining_subsystem>());
+    subsystems_.add(std::make_unique<talks_subsystem>());
+    subsystems_.add(std::make_unique<ending_subsystem>());
+    subsystems_.attach_all(*this);
+}
+
 core::result<std::unique_ptr<campaign>> campaign::load_with(const vfs::vfs& files,
                                                             const std::filesystem::path& save_dir,
                                                             start from, core::shared_rng chance) {

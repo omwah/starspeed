@@ -6,11 +6,20 @@
 #include "core/rng.h"
 #include "ext/event_bus.h"
 #include "games/common/campaign/campaign_view_adapter.h"
+#include "games/common/campaign/chart_subsystem.h"
 #include "games/common/campaign/default_rules.h"
 #include "games/common/campaign/ending_screen.h"
+#include "games/common/campaign/ending_subsystem.h"
 #include "games/common/campaign/ending_text.h"
+#include "games/common/campaign/fights_subsystem.h"
+#include "games/common/campaign/mining_subsystem.h"
+#include "games/common/campaign/ship_subsystem.h"
+#include "games/common/campaign/subsystem.h"
 #include "games/common/campaign/talk_events.h"
+#include "games/common/campaign/talks_subsystem.h"
+#include "games/common/campaign/trade_subsystem.h"
 #include "games/common/campaign/travel.h"
+#include "games/common/campaign/travel_subsystem.h"
 #include "games/common/combat/species_makers.h"
 #include "games/common/controls/catalog.h"
 #include "games/common/dialog/dialog.h"
@@ -132,6 +141,11 @@ public:
     /// What the trading page is drawn from, by its layout record (null when the game has none).
     const screens::trade_page::assets* trade_page_assets() const { return trade_ui_ ? &*trade_ui_ : nullptr; }
     const screens::engine_room::assets* engine_room_assets() const { return engine_ui_ ? &*engine_ui_ : nullptr; }
+
+    /// The subsystems the campaign is made of, in the order they were registered.
+    const subsystem_registry& subsystems() const { return subsystems_; }
+    /// The subsystem called `name` (null if the campaign has none).
+    campaign_subsystem* subsystem(std::string_view name) const { return subsystems_.find(name); }
 
     /// The files the game was started from.
     const vfs::vfs& files() const { return *files_; }
@@ -375,7 +389,17 @@ public:
     }
 
 private:
-    campaign() = default;
+    campaign();
+    /// The campaign's subsystems, each by its type (they are all there until a game may leave some
+    /// out).
+    chart_subsystem& chart_part() const { return subsystems_.get<chart_subsystem>(); }
+    travel_subsystem& travel_part() const { return subsystems_.get<travel_subsystem>(); }
+    ship_subsystem& ship_part() const { return subsystems_.get<ship_subsystem>(); }
+    fights_subsystem& fights_part() const { return subsystems_.get<fights_subsystem>(); }
+    trade_subsystem& trade_part() const { return subsystems_.get<trade_subsystem>(); }
+    mining_subsystem& mining_part() const { return subsystems_.get<mining_subsystem>(); }
+    talks_subsystem& talks_part() const { return subsystems_.get<talks_subsystem>(); }
+    ending_subsystem& ending_part() const { return subsystems_.get<ending_subsystem>(); }
     bool menu_assets(screens::cockpit_menu_screen::assets& a);
     std::unique_ptr<ui::screen> make_options_menu();
     /// The Settings pages (null without the player's settings: see `set_preferences`).
@@ -522,6 +546,8 @@ private:
     std::unique_ptr<ui::screen> make_trade(int species, std::span<const std::uint8_t> special = {});
     std::unique_ptr<ui::screen> make_flight();
 
+    subsystem_registry
+        subsystems_; ///< the parts of the campaign (see `subsystem.h`), registered in `campaign()`
     const vfs::vfs* files_ = nullptr;
     std::filesystem::path save_dir_;
     std::uint16_t hit_box_table_ = 0; ///< where the collision boxes' table of box lists is in its block

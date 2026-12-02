@@ -108,6 +108,17 @@ places among the world's variables (`common::register_world_fields`). The two or
 when a species of the originals is named in `games/common`, `engine` or `app` (the few files it allows are listed,
 with a reason each, in `tools/lint/original_species_allowed.txt`).
 
+The campaign is cut into subsystems (`games/common/campaign/subsystem.h`): `chart`, `travel`, `ship`, `fights`,
+`trade`, `mining`, `talks` and `ending`. A subsystem is a `campaign_subsystem`: it has a name, the names of the
+subsystems it needs (`fights` needs `ship`, `mining` needs `trade`), the catalogue screens it owns, and an `attach`
+the campaign calls once as it registers it, in that fixed order, in a `subsystem_registry`. What a subsystem keeps
+(its state, loaded data and pictures) is its own and the campaign reaches it through the registry; what is left in
+the campaign is the core: the world of systems and speakers, the variables, the clock, the game's flow, saving, the
+menus, pause and settings. A subsystem does not reach into another's state: what one asks of another it asks through
+the small interfaces of `subsystem_services.h` (the ship, the hold and prices, the journey, the cockpit), which the
+owner implements. `screen_owners()` is the table that gives each screen of the catalogue to one subsystem or to the
+core, and a test checks it against `campaign::screen_names()`. Every subsystem is always present today.
+
 How a game is drawn is a service too (`games/common/present`), for modules built into the program: it makes the
 renderer the screens draw with and the painters of their 3D models. The program's own is the originals' 320x200 picture
 of palette indices and their software renderer.

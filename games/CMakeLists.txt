@@ -82,7 +82,7 @@ starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp "games/c
   starspeed::games::common::embedded_game_data ${shipped_game_data_specs})
 starspeed_embed_text(${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp "games/common/supply/embedded_ship_stats.h"
   starspeed::games::supply::embedded_ship_stats ship_stats=${CMAKE_CURRENT_SOURCE_DIR}/originals/combat/ship_stats.json)
-add_library(starspeed_game_campaign STATIC ${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp
+add_library(starspeed_game_campaign STATIC common/campaign/subsystem.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_ship_stats.cpp common/campaign/campaign.cpp common/campaign/campaign_screens.cpp common/campaign/campaign_chart.cpp common/campaign/campaign_events.cpp common/campaign/campaign_talk.cpp common/campaign/campaign_view_adapter.cpp common/campaign/ship_mirror.cpp common/campaign/campaign_save.cpp
     common/campaign/original_save.cpp common/campaign/talk_events.cpp common/campaign/ending_report.cpp common/campaign/conquest.cpp common/campaign/travel.cpp common/campaign/default_rules.cpp common/campaign/game_data_files.cpp ${CMAKE_CURRENT_BINARY_DIR}/embedded_game_data.cpp common/campaign/species.cpp common/campaign/ending_text.cpp
     common/campaign/ending_screen.cpp common/campaign/settings_menu.cpp
     common/campaign/ending_layout.cpp common/supply/original_ending_layout.cpp
