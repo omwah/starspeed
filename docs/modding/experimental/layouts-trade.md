@@ -1,0 +1,66 @@
+# The trading page's layout
+
+*Experimental.* The trading page draws and hit-tests everything from a layout record: where each piece goes, what
+it is cut from, its colours and its words. The original games' record is their own values, so they look and play as
+they always have. A [pack](packs.md) gives its own in `layouts/trade.json`
+([schema](../schemas/trade_layout.schema.json)).
+
+The page is laid out in a space of its own (`"space": [across, down]`, from 16 to 4096 each, `"shape": "tall"` or
+`"square"`): every place in the file is in its units, and so is the pointer. A record made for 1280 by 720 works
+as one made for 320 by 200 does; how many pixels a unit takes is the window's business.
+
+## What the record holds
+
+| Key | What it is |
+|---|---|
+| `space`, `shape` | the page's size in units, and the shape of a unit |
+| `pictures` | `sheet` and `backdrop`, pictures of the pack (`pictures/<name>.png`). The page takes its colours from the backdrop (or the sheet, if the backdrop has none) |
+| `fonts` | `labels` and `buttons`: a font of the pack by `name` (`fonts/<name>.json`) and `index` among those kept under it |
+| `colours` | palette entries: `background`, `text`, `scroll_bar`, `shadow`, `button_text`, `mark`, `mark_alternate`, `panel`, `value_even`, `value_short`, `value_over` |
+| `pieces` | rectangles of the sheet: `button`, `marked_button`, `marker`, `bar` (a list's scroll bar), `blink_area` and, if the pack wants it, `blinked_button` |
+| `items` | `cuts`, the items' pictures as rectangles of the sheet, and `pictures`, which cut each of the 23 items has |
+| `page` | the components page (below) |
+| `value_bar` | the bar under the table: what it clears, its frame, the marker's 13 `marker_places` across and its `marker_y`, and the marker's `light` |
+| `resources` | the resources page: what it clears, its panel, title and lines, its lists' rows (`left`, `right`), its table (`offer`, `request`), the `text` of a row from its place, and its click areas (`hits`) |
+| `values` | the values view: what it clears, its lines, its four centred words, the places of its entries for components and for resources, and an entry's `picture` and `number` from its place |
+| `words` | the page's words: titles, the buttons' words, the values view's words, the formats of the lists' rows and the items' names |
+
+A rectangle is `[x, y, width, height]`; corners, or a line's two ends, are `[x0, y0, x1, y1]`; a place is `[x, y]`.
+Words that are centred are `{"x", "y", "width"}`: centred across `width` from `x`, their top at `y`.
+
+**The components page** (`page`) has the backdrop's place, the title's and the species' name's, the lines under
+them (`heading_lines`), the rows each list shows (`rows`), each list's column (`left_list`, `right_list`: what is
+cleared under its rows, where its scroll bar's picture goes and the inside of the bar, filled from its top as far as
+the list is seen), each list's rows by their corners (`left_rows`, `right_rows`, at least `rows` of them), a row's
+words from its corner (`list_text`), the table's places (`offer`, `request`) and the line between them
+(`table_line`), the ten `buttons` (the page's six, then the left list's up and down arrows and the right list's), the
+moves of the mark between the buttons by the arrow keys (`button_moves`), where a button's picture, words and their
+shadow go from its corner (`button_face`), the box round the resting row from its corner (`mark`), and the `caption`
+(the name of what the mark rests on).
+
+A click is inside a row or button when it is inside its corners, not on them. The resources page's `hits` are its six
+buttons' areas, then each row of its left list, then of its right (6 + 2 x `resources.rows`); the mark is drawn round
+a row's area. Where a page has no `hits`, a row is the `hit` area (`[width, height]`) from its place.
+
+## Blinking
+
+The mark on the resting row blinks between `mark` and `mark_alternate`. The marked button blinks with it: the
+original does this by swapping the two colours inside the button (`blink_area`), which works for a sheet of palette
+entries. A sheet of RGBA art has no palette entries to swap, so it draws the button in its other colour too and names
+it as `blinked_button`, which is then drawn instead.
+
+## What is fixed
+
+The page's model is the rules': 23 items in two families (18 components and fuel, 4 resources), 13 places of the
+value marker, six buttons and four scroll arrows. Which button does what is the rules' too.
+
+## What is refused
+
+A key the reader does not know, a value of the wrong kind, a number out of its range (places from -4096 to 4096,
+sizes from 0 to 4096, colours from 0 to 255), a list of the wrong length or a name that is not plain stops the
+launcher, which names the file and the place in it (`layouts/trade.json: page.left_rows[2][0]: must be a whole number
+from -4096 to 4096`). Every key is needed except `shape`, `pieces.blinked_button`, a font's `index` and a button's
+`number`.
+
+A pack's catalogue offers its trading page only when it has a layout and the species' prices, which a pack cannot give
+yet.

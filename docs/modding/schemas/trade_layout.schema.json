@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "trade layout",
+  "description": "A pack's trading page, in layouts/trade.json: where everything on it goes, what it is cut from, its colours and its words. Places are in the units of its space. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar", "resources", "values", "words"],
+  "properties": {
+    "space": {
+      "description": "The page's size in units: [across, down].",
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {"type": "integer", "minimum": 16, "maximum": 4096}
+    },
+    "shape": {"description": "The shape of a unit (default tall).", "enum": ["tall", "square"]},
+    "pictures": {
+      "type": "object", "additionalProperties": false, "required": ["sheet", "backdrop"],
+      "properties": {
+        "sheet": {"description": "pictures/<sheet>.png: what the buttons, marker, scroll bar and items are cut from.", "$ref": "#/$defs/name"},
+        "backdrop": {"description": "pictures/<backdrop>.png: the page's picture. The page's colours are its own (or the sheet's, if it has none).", "$ref": "#/$defs/name"}
+      }
+    },
+    "fonts": {
+      "type": "object", "additionalProperties": false, "required": ["labels", "buttons"],
+      "properties": {
+        "labels": {"description": "The words of the lists, the table, the values and the caption.", "$ref": "#/$defs/font"},
+        "buttons": {"description": "The buttons' words.", "$ref": "#/$defs/font"}
+      }
+    },
+    "colours": {
+      "description": "Palette entries.",
+      "type": "object", "additionalProperties": false,
+      "required": ["background", "text", "scroll_bar", "shadow", "button_text", "mark", "mark_alternate", "panel", "value_even", "value_short", "value_over"],
+      "properties": {
+        "background": {"description": "What the page and its parts are cleared to.", "$ref": "#/$defs/colour"},
+        "text": {"description": "Words, lines and the value bar's frame.", "$ref": "#/$defs/colour"},
+        "scroll_bar": {"description": "The filled part of a list's scroll bar.", "$ref": "#/$defs/colour"},
+        "shadow": {"description": "The shadow of a button's words.", "$ref": "#/$defs/colour"},
+        "button_text": {"description": "A button's words.", "$ref": "#/$defs/colour"},
+        "mark": {"description": "The box round the resting row; inside the marked button it is swapped with mark_alternate for the blink.", "$ref": "#/$defs/colour"},
+        "mark_alternate": {"description": "The colour the mark blinks to.", "$ref": "#/$defs/colour"},
+        "panel": {"description": "The panel under the buttons of the resources page and the values view.", "$ref": "#/$defs/colour"},
+        "value_even": {"description": "The value marker's light when both sides are worth the same.", "$ref": "#/$defs/colour"},
+        "value_short": {"description": "Its light when the offer is worth less than what is asked.", "$ref": "#/$defs/colour"},
+        "value_over": {"description": "Its light when the offer is worth more.", "$ref": "#/$defs/colour"}
+      }
+    },
+    "pieces": {
+      "description": "Rectangles of the sheet.",
+      "type": "object", "additionalProperties": false,
+      "required": ["button", "marked_button", "blink_area", "marker", "bar"],
+      "properties": {
+        "button": {"$ref": "#/$defs/rect"},
+        "marked_button": {"$ref": "#/$defs/rect"},
+        "blinked_button": {"description": "The marked button in its other colour (for a sheet of RGBA art). Without it, it is the marked button with the two mark colours swapped inside blink_area.", "$ref": "#/$defs/rect"},
+        "blink_area": {"description": "Inside the marked button, from its corner.", "$ref": "#/$defs/rect"},
+        "marker": {"description": "The value bar's marker.", "$ref": "#/$defs/rect"},
+        "bar": {"description": "A list's scroll bar.", "$ref": "#/$defs/rect"}
+      }
+    },
+    "items": {
+      "type": "object", "additionalProperties": false, "required": ["cuts", "pictures"],
+      "properties": {
+        "cuts": {"description": "The items' pictures, as rectangles of the sheet.", "type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/rect"}},
+        "pictures": {"description": "Which of the cuts each of the 23 items has.", "type": "array", "minItems": 23, "maxItems": 23, "items": {"type": "integer", "minimum": 0, "maximum": 255}}
+      }
+    },
+    "page": {
+      "description": "The components page.",
+      "type": "object", "additionalProperties": false,
+      "required": ["backdrop", "title", "species", "heading_lines", "rows", "left_list", "right_list", "left_rows", "right_rows", "list_text", "offer", "request", "table_line", "buttons", "button_moves", "button_face", "mark", "caption"],
+      "properties": {
+        "backdrop": {"description": "Where the backdrop's corner goes.", "$ref": "#/$defs/place"},
+        "title": {"$ref": "#/$defs/place"},
+        "species": {"description": "The species' name.", "$ref": "#/$defs/place"},
+        "heading_lines": {"$ref": "#/$defs/lines"},
+        "rows": {"description": "The rows each list shows.", "type": "integer", "minimum": 1, "maximum": 32},
+        "left_list": {"$ref": "#/$defs/column"},
+        "right_list": {"$ref": "#/$defs/column"},
+        "left_rows": {"description": "The player's list: each row's corners; a click inside one (not on its edge) takes it.", "$ref": "#/$defs/corners_list"},
+        "right_rows": {"description": "The species' list.", "$ref": "#/$defs/corners_list"},
+        "list_text": {"description": "A row's words, from its corner.", "$ref": "#/$defs/place"},
+        "offer": {"description": "The table's places for what is offered.", "$ref": "#/$defs/places"},
+        "request": {"description": "The table's places for what is asked for.", "$ref": "#/$defs/places"},
+        "table_line": {"$ref": "#/$defs/corners"},
+        "buttons": {"description": "The page's six buttons, then the scroll arrows: the left list's up and down, the right list's up and down.", "type": "array", "minItems": 10, "maxItems": 10, "items": {"$ref": "#/$defs/button"}},
+        "button_moves": {"description": "Where the arrow keys move the mark: for pages of 2 to 6 buttons, for each of six buttons, up, down, right and left; the button (from 1), or 0 to stay.", "type": "array", "maxItems": 120, "items": {"type": "integer", "minimum": 0, "maximum": 6}},
+        "button_face": {
+          "description": "From a button's corner: its picture, its words, and their shadow from the words.",
+          "type": "object", "additionalProperties": false, "required": ["picture", "words", "shadow"],
+          "properties": {"picture": {"$ref": "#/$defs/place"}, "words": {"$ref": "#/$defs/place"}, "shadow": {"$ref": "#/$defs/place"}}
+        },
+        "mark": {"description": "The box round the resting row: its corners from the row's corner.", "$ref": "#/$defs/corners"},
+        "caption": {"description": "The name of the item the mark rests on.", "$ref": "#/$defs/centred"}
+      }
+    },
+    "value_bar": {
+      "type": "object", "additionalProperties": false, "required": ["clear", "frame", "marker_y", "marker_places", "light"],
+      "properties": {
+        "clear": {"$ref": "#/$defs/rect"},
+        "frame": {"description": "Its four sides, by their corners.", "$ref": "#/$defs/corners"},
+        "marker_y": {"$ref": "#/$defs/coordinate"},
+        "marker_places": {"description": "The marker's 13 places across, from the offer worth most more to worth most less.", "type": "array", "minItems": 13, "maxItems": 13, "items": {"$ref": "#/$defs/coordinate"}},
+        "light": {"description": "The marker's light: x from the marker's place, then y, width and height.", "$ref": "#/$defs/rect"}
+      }
+    },
+    "resources": {
+      "description": "The resources page, over the components page.",
+      "type": "object", "additionalProperties": false,
+      "required": ["clear", "panel", "title", "species", "lines", "left_clear", "right_clear", "text", "rows", "hit", "left", "right", "offer", "request", "hits"],
+      "properties": {
+        "clear": {"$ref": "#/$defs/rect"},
+        "panel": {"$ref": "#/$defs/rect"},
+        "title": {"$ref": "#/$defs/place"},
+        "species": {"$ref": "#/$defs/place"},
+        "lines": {"$ref": "#/$defs/lines"},
+        "left_clear": {"$ref": "#/$defs/rect"},
+        "right_clear": {"$ref": "#/$defs/rect"},
+        "text": {"description": "A row's number, from its place.", "$ref": "#/$defs/place"},
+        "rows": {"description": "The rows of each list.", "type": "integer", "minimum": 1, "maximum": 16},
+        "hit": {"description": "A row's area [width, height] from its place, used where there are no hits.", "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 4096}},
+        "left": {"$ref": "#/$defs/places"},
+        "right": {"$ref": "#/$defs/places"},
+        "offer": {"$ref": "#/$defs/places"},
+        "request": {"$ref": "#/$defs/places"},
+        "hits": {"description": "The click areas: the six buttons', then each row of the left list, then of the right (6 + 2 x rows); the mark is drawn round a row's.", "type": "array", "minItems": 8, "maxItems": 38, "items": {"$ref": "#/$defs/button"}}
+      }
+    },
+    "values": {
+      "description": "The values view, over either page.",
+      "type": "object", "additionalProperties": false,
+      "required": ["name_clear", "clear", "panel", "inner_clear", "lines", "inner_lines", "heading", "other", "valued", "offered", "picture", "number", "component_valued", "component_offered", "resource_valued", "resource_offered"],
+      "properties": {
+        "name_clear": {"description": "Where the caption is cleared.", "$ref": "#/$defs/rect"},
+        "clear": {"$ref": "#/$defs/rect"},
+        "panel": {"$ref": "#/$defs/rect"},
+        "inner_clear": {"$ref": "#/$defs/rect"},
+        "lines": {"$ref": "#/$defs/lines"},
+        "inner_lines": {"$ref": "#/$defs/lines"},
+        "heading": {"$ref": "#/$defs/centred"},
+        "other": {"$ref": "#/$defs/centred"},
+        "valued": {"$ref": "#/$defs/centred"},
+        "offered": {"$ref": "#/$defs/centred"},
+        "picture": {"description": "An entry's picture, from its place.", "$ref": "#/$defs/place"},
+        "number": {"description": "An entry's number, from its place.", "$ref": "#/$defs/place"},
+        "component_valued": {"$ref": "#/$defs/places"},
+        "component_offered": {"$ref": "#/$defs/places"},
+        "resource_valued": {"$ref": "#/$defs/places"},
+        "resource_offered": {"$ref": "#/$defs/places"}
+      }
+    },
+    "words": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "resource_title", "buttons", "resource_buttons", "value_buttons", "value_trade", "value_resources", "value_other", "value_valued", "value_offered", "count", "price", "resource_count", "items"],
+      "properties": {
+        "title": {"$ref": "#/$defs/words"},
+        "resource_title": {"$ref": "#/$defs/words"},
+        "buttons": {"description": "Six for a species without resources, then six for one with them.", "type": "array", "minItems": 12, "maxItems": 12, "items": {"$ref": "#/$defs/words"}},
+        "resource_buttons": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
+        "value_buttons": {"description": "Next, previous, back (components), back (resources).", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/words"}},
+        "value_trade": {"description": "After the species' name, over the values of its components.", "$ref": "#/$defs/words"},
+        "value_resources": {"description": "After the species' name, over the values of its resources.", "$ref": "#/$defs/words"},
+        "value_other": {"$ref": "#/$defs/words"},
+        "value_valued": {"$ref": "#/$defs/words"},
+        "value_offered": {"$ref": "#/$defs/words"},
+        "count": {"description": "A row of the player's list: %d the count, then %d the price (%2d and %02d pad).", "$ref": "#/$defs/words"},
+        "price": {"description": "A row of the species' list: %d the price.", "$ref": "#/$defs/words"},
+        "resource_count": {"$ref": "#/$defs/words"},
+        "items": {"description": "The 23 items' names, for the caption.", "type": "array", "minItems": 23, "maxItems": 23, "items": {"$ref": "#/$defs/words"}}
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$"},
+    "words": {"type": "string", "maxLength": 256},
+    "colour": {"type": "integer", "minimum": 0, "maximum": 255},
+    "coordinate": {"type": "integer", "minimum": -4096, "maximum": 4096},
+    "place": {"description": "[x, y]", "type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/coordinate"}},
+    "places": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/place"}},
+    "rect": {
+      "description": "[x, y, width, height]",
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "prefixItems": [{"$ref": "#/$defs/coordinate"}, {"$ref": "#/$defs/coordinate"}, {"type": "integer", "minimum": 0, "maximum": 4096}, {"type": "integer", "minimum": 0, "maximum": 4096}]
+    },
+    "corners": {"description": "[x0, y0, x1, y1]: two corners, or a line's ends", "type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/coordinate"}},
+    "corners_list": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/corners"}},
+    "lines": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/corners"}},
+    "centred": {
+      "description": "Words centred across width from x, their top at y.",
+      "type": "object", "additionalProperties": false, "required": ["x", "y", "width"],
+      "properties": {"x": {"$ref": "#/$defs/coordinate"}, "y": {"$ref": "#/$defs/coordinate"}, "width": {"type": "integer", "minimum": 0, "maximum": 4096}}
+    },
+    "column": {
+      "description": "A list's column: what is cleared under its rows, where its scroll bar's picture goes, and the inside of the scroll bar, filled from its top as far as the list is shown.",
+      "type": "object", "additionalProperties": false, "required": ["clear", "bar", "scroll"],
+      "properties": {"clear": {"$ref": "#/$defs/rect"}, "bar": {"$ref": "#/$defs/place"}, "scroll": {"$ref": "#/$defs/rect"}}
+    },
+    "button": {
+      "description": "A click area by its corners (a click inside it, not on its edge).",
+      "type": "object", "additionalProperties": false, "required": ["area"],
+      "properties": {"area": {"$ref": "#/$defs/corners"}, "number": {"type": "integer", "minimum": 0, "maximum": 255}}
+    },
+    "font": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": {"name": {"description": "fonts/<name>.json", "$ref": "#/$defs/name"}, "index": {"description": "Which of its fonts (default 0).", "type": "integer", "minimum": 0, "maximum": 15}}
+    }
+  }
+}

@@ -1,0 +1,447 @@
+#include "games/common/screens/trade_page_record.h"
+
+#include "games/common/trade/trade.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace starspeed::games::screens {
+
+namespace {
+
+using nlohmann::json;
+
+/// The farthest a place may be from the space's corner, either way, and the largest size.
+constexpr int coordinate_limit = 4096;
+/// The most entries a list of places may have.
+constexpr std::size_t max_places = 64;
+/// The most bytes a word may have.
+constexpr std::size_t max_word = 256;
+/// The buttons a page has: its six, then the lists' four scroll arrows.
+constexpr std::size_t page_buttons = 10;
+/// The places of the value marker (the rules' 13).
+constexpr std::size_t marker_places = 13;
+/// The resources page's buttons before its rows' click areas.
+constexpr std::size_t resource_buttons = 6;
+/// The entries of the table of the mark's moves between the buttons: for pages of 2 to 6
+/// buttons, six buttons of four ways each.
+constexpr std::size_t button_move_entries = 5 * 6 * 4;
+
+/// Reads the parts of a record, keeping the first fault it finds and the place it was found at.
+class record_reader {
+public:
+    explicit record_reader(std::string file) : file_(std::move(file)) {}
+
+    bool failed() const { return fault_.has_value(); }
+    core::error fault() const { return {core::errc::invalid, file_ + ": " + *fault_}; }
+
+    /// Notes a fault at `at` (only the first is kept); returns false.
+    bool refuse(const std::string& at, const std::string& why) {
+        if (!fault_)
+            fault_ = (at.empty() ? "" : at + ": ") + why;
+        return false;
+    }
+
+    /// Whether `in` is an object with all the keys of `required`, and no others than those and
+    /// `optional`.
+    bool object(const json& in, const std::string& at, std::initializer_list<const char*> required,
+                std::initializer_list<const char*> optional = {}) {
+        if (failed())
+            return false;
+        if (!in.is_object())
+            return refuse(at, "must be an object");
+        for (const auto& [key, value] : in.items()) {
+            const auto named = [&](const char* k) { return key == k; };
+            if (std::ranges::none_of(required, named) && std::ranges::none_of(optional, named))
+                return refuse(at, "there is nothing called '" + key + "'");
+        }
+        for (const char* key : required)
+            if (!in.contains(key))
+                return refuse(at, std::string("'") + key + "' is missing");
+        return true;
+    }
+
+    /// A whole number from `low` to `high`.
+    int number(const json& in, const std::string& at, int low, int high) {
+        if (failed())
+            return 0;
+        if (!in.is_number_integer() || in.get<long long>() < low || in.get<long long>() > high) {
+            refuse(at, "must be a whole number from " + std::to_string(low) + " to " +
+                           std::to_string(high));
+            return 0;
+        }
+        return in.get<int>();
+    }
+    int coordinate(const json& in, const std::string& at) {
+        return number(in, at, -coordinate_limit, coordinate_limit);
+    }
+    int size(const json& in, const std::string& at) { return number(in, at, 0, coordinate_limit); }
+    int colour(const json& in, const std::string& at) { return number(in, at, 0, 255); }
+
+    /// Words of at most `max_word` bytes; a picture's or font's name must be plain.
+    std::string words(const json& in, const std::string& at, bool name = false) {
+        if (failed())
+            return {};
+        if (!in.is_string() || in.get<std::string>().size() > max_word)
+            return refuse(at, "must be words of at most " + std::to_string(max_word) + " bytes"),
+                   std::string{};
+        auto out = in.get<std::string>();
+        const bool plain = !out.empty() && out.size() <= 64 && out.front() != '.' &&
+                           std::ranges::all_of(out, [](char c) {
+                               return std::isalnum(static_cast<unsigned char>(c)) || c == '.' ||
+                                      c == '-' || c == '_';
+                           });
+        if (name && !plain)
+            return refuse(at, "must be a plain name: letters, digits, '.', '-' and '_'"),
+                   std::string{};
+        return out;
+    }
+
+    /// A list of `low` to `high` entries, each read by `each`.
+    template <class T>
+    std::vector<T> list(const json& in, const std::string& at, std::size_t low, std::size_t high,
+                        const std::function<T(const json&, const std::string&)>& each) {
+        std::vector<T> out;
+        if (failed())
+            return out;
+        if (!in.is_array() || in.size() < low || in.size() > high)
+            return refuse(at, low == high ? "must be a list of " + std::to_string(low)
+                                          : "must be a list of " + std::to_string(low) + " to " +
+                                                std::to_string(high)),
+                   out;
+        for (std::size_t i = 0; i < in.size() && !failed(); ++i)
+            out.push_back(each(in[i], at + "[" + std::to_string(i) + "]"));
+        return out;
+    }
+    /// `n` whole numbers read by `one`.
+    std::vector<int> numbers(const json& in, const std::string& at, std::size_t n,
+                             int (record_reader::*one)(const json&, const std::string&)) {
+        return list<int>(in, at, n, n, [&](const json& v, const std::string& where) {
+            return (this->*one)(v, where);
+        });
+    }
+
+    /// `[x, y]`.
+    trade_page_place place(const json& in, const std::string& at) {
+        const auto v = numbers(in, at, 2, &record_reader::coordinate);
+        return failed() ? trade_page_place{} : trade_page_place{v[0], v[1]};
+    }
+    /// `[width, height]`.
+    trade_page_place extent(const json& in, const std::string& at) {
+        const auto v = numbers(in, at, 2, &record_reader::size);
+        return failed() ? trade_page_place{} : trade_page_place{v[0], v[1]};
+    }
+    /// `[x, y, width, height]`.
+    render::rect rect(const json& in, const std::string& at) {
+        if (failed())
+            return {};
+        if (!in.is_array() || in.size() != 4)
+            return refuse(at, "must be [x, y, width, height]"), render::rect{};
+        return {coordinate(in[0], at + "[0]"), coordinate(in[1], at + "[1]"),
+                size(in[2], at + "[2]"), size(in[3], at + "[3]")};
+    }
+    /// `[x0, y0, x1, y1]`: two corners, or a line's two ends.
+    trade_page_cut corners(const json& in, const std::string& at) {
+        const auto v = numbers(in, at, 4, &record_reader::coordinate);
+        return failed() ? trade_page_cut{} : trade_page_cut{v[0], v[1], v[2], v[3]};
+    }
+    trade_page_layout::segment segment(const json& in, const std::string& at) {
+        const auto c = corners(in, at);
+        return {c.x0, c.y0, c.x1, c.y1};
+    }
+    /// `{x, y, width}`: words centred across a width.
+    trade_page_layout::centred centred(const json& in, const std::string& at) {
+        if (!object(in, at, {"x", "y", "width"}))
+            return {};
+        return {coordinate(in.at("x"), at + ".x"), coordinate(in.at("y"), at + ".y"),
+                size(in.at("width"), at + ".width")};
+    }
+    /// `{area: [x0, y0, x1, y1], number}`: a click area.
+    trade_page_button button(const json& in, const std::string& at) {
+        if (!object(in, at, {"area"}, {"number"}))
+            return {};
+        trade_page_button out{corners(in.at("area"), at + ".area"), 0};
+        if (in.contains("number"))
+            out.number = number(in.at("number"), at + ".number", 0, 255);
+        return out;
+    }
+
+    std::vector<trade_page_place> places(const json& in, const std::string& at,
+                                         std::size_t low = 0) {
+        return list<trade_page_place>(
+            in, at, low, max_places,
+            [this](const json& v, const std::string& w) { return place(v, w); });
+    }
+    std::vector<trade_page_layout::segment> segments(const json& in, const std::string& at) {
+        return list<trade_page_layout::segment>(
+            in, at, 0, max_places,
+            [this](const json& v, const std::string& w) { return segment(v, w); });
+    }
+    std::vector<trade_page_cut> rows(const json& in, const std::string& at, std::size_t low) {
+        return list<trade_page_cut>(
+            in, at, low, max_places,
+            [this](const json& v, const std::string& w) { return corners(v, w); });
+    }
+    std::vector<std::string> word_list(const json& in, const std::string& at, std::size_t n) {
+        return list<std::string>(
+            in, at, n, n, [this](const json& v, const std::string& w) { return words(v, w); });
+    }
+
+private:
+    std::string file_;
+    std::optional<std::string> fault_;
+};
+
+/// The page's space: `[width, height]` and its shape.
+void read_space(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto across =
+        r.list<int>(in.at("space"), "space", 2, 2, [&](const json& v, const std::string& at) {
+            return r.number(v, at, 16, coordinate_limit);
+        });
+    if (r.failed())
+        return;
+    l.space.width = across[0], l.space.height = across[1];
+    if (in.contains("shape")) {
+        const auto shape = r.words(in.at("shape"), "shape");
+        if (shape == "square")
+            l.space.shape = core::layout_space::pixel_shape::square;
+        else if (shape != "tall")
+            r.refuse("shape", "must be \"tall\" or \"square\"");
+    }
+}
+
+void read_fonts_and_colours(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& p = in.at("pictures");
+    if (r.object(p, "pictures", {"sheet", "backdrop"})) {
+        l.sheet = r.words(p.at("sheet"), "pictures.sheet", true);
+        l.backdrop = r.words(p.at("backdrop"), "pictures.backdrop", true);
+    }
+    const auto& f = in.at("fonts");
+    if (r.object(f, "fonts", {"labels", "buttons"}))
+        for (const auto& [key, into] :
+             {std::pair{"labels", &l.label_font}, std::pair{"buttons", &l.button_font}}) {
+            const std::string at = std::string("fonts.") + key;
+            if (r.object(f.at(key), at, {"name"}, {"index"})) {
+                into->name = r.words(f.at(key).at("name"), at + ".name", true);
+                into->index = f.at(key).contains("index")
+                                  ? r.number(f.at(key).at("index"), at + ".index", 0, 15)
+                                  : 0;
+            }
+        }
+    const auto& c = in.at("colours");
+    auto& k = l.colours;
+    const std::initializer_list<std::pair<const char*, int*>> colours{
+        {"background", &k.background},         {"text", &k.text},
+        {"scroll_bar", &k.scroll_bar},         {"shadow", &k.shadow},
+        {"button_text", &k.button_text},       {"mark", &k.mark},
+        {"mark_alternate", &k.mark_alternate}, {"panel", &k.panel},
+        {"value_even", &k.value_even},         {"value_short", &k.value_short},
+        {"value_over", &k.value_over}};
+    if (r.object(c, "colours",
+                 {"background", "text", "scroll_bar", "shadow", "button_text", "mark",
+                  "mark_alternate", "panel", "value_even", "value_short", "value_over"}))
+        for (const auto& [key, into] : colours)
+            *into = r.colour(c.at(key), std::string("colours.") + key);
+}
+
+void read_pieces(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& p = in.at("pieces");
+    if (!r.object(p, "pieces", {"button", "marked_button", "blink_area", "marker", "bar"},
+                  {"blinked_button"}))
+        return;
+    l.pieces.button = r.rect(p.at("button"), "pieces.button");
+    l.pieces.marked_button = r.rect(p.at("marked_button"), "pieces.marked_button");
+    l.pieces.blink_area = r.rect(p.at("blink_area"), "pieces.blink_area");
+    l.pieces.marker = r.rect(p.at("marker"), "pieces.marker");
+    l.pieces.bar = r.rect(p.at("bar"), "pieces.bar");
+    if (p.contains("blinked_button"))
+        l.pieces.blinked_button = r.rect(p.at("blinked_button"), "pieces.blinked_button");
+    const auto& items = in.at("items");
+    if (!r.object(items, "items", {"cuts", "pictures"}))
+        return;
+    l.item_cuts =
+        r.list<render::rect>(items.at("cuts"), "items.cuts", 1, 256,
+                             [&](const json& v, const std::string& at) { return r.rect(v, at); });
+    const int last = static_cast<int>(l.item_cuts.size()) - 1;
+    l.item_picture = r.list<int>(items.at("pictures"), "items.pictures", trade::item_count,
+                                 trade::item_count, [&](const json& v, const std::string& at) {
+                                     return r.number(v, at, 0, std::max(last, 0));
+                                 });
+}
+
+trade_page_layout::list_column read_column(record_reader& r, const json& in,
+                                           const std::string& at) {
+    trade_page_layout::list_column out;
+    if (!r.object(in, at, {"clear", "bar", "scroll"}))
+        return out;
+    out.clear = r.rect(in.at("clear"), at + ".clear");
+    out.bar_at = r.place(in.at("bar"), at + ".bar");
+    out.scroll = r.rect(in.at("scroll"), at + ".scroll");
+    return out;
+}
+
+void read_page(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& p = in.at("page");
+    if (!r.object(p, "page",
+                  {"backdrop", "title", "species", "heading_lines", "rows", "left_list",
+                   "right_list", "left_rows", "right_rows", "list_text", "offer", "request",
+                   "table_line", "buttons", "button_moves", "button_face", "mark", "caption"}))
+        return;
+    l.backdrop_at = r.place(p.at("backdrop"), "page.backdrop");
+    l.title = r.place(p.at("title"), "page.title");
+    l.species = r.place(p.at("species"), "page.species");
+    l.heading_lines = r.segments(p.at("heading_lines"), "page.heading_lines");
+    l.list_rows = r.number(p.at("rows"), "page.rows", 1, 32);
+    l.left_list = read_column(r, p.at("left_list"), "page.left_list");
+    l.right_list = read_column(r, p.at("right_list"), "page.right_list");
+    const auto rows = static_cast<std::size_t>(std::max(l.list_rows, 1));
+    l.left_slots = r.rows(p.at("left_rows"), "page.left_rows", rows);
+    l.right_slots = r.rows(p.at("right_rows"), "page.right_rows", rows);
+    l.list_text = r.place(p.at("list_text"), "page.list_text");
+    l.offer_slots = r.places(p.at("offer"), "page.offer");
+    l.request_slots = r.places(p.at("request"), "page.request");
+    l.table_line = r.segment(p.at("table_line"), "page.table_line");
+    l.buttons = r.list<trade_page_button>(
+        p.at("buttons"), "page.buttons", page_buttons, page_buttons,
+        [&](const json& v, const std::string& at) { return r.button(v, at); });
+    l.button_moves =
+        r.list<std::uint8_t>(p.at("button_moves"), "page.button_moves", 0, button_move_entries,
+                             [&](const json& v, const std::string& at) {
+                                 return static_cast<std::uint8_t>(r.number(v, at, 0, 6));
+                             });
+    const auto& face = p.at("button_face");
+    if (r.object(face, "page.button_face", {"picture", "words", "shadow"})) {
+        l.face.picture = r.place(face.at("picture"), "page.button_face.picture");
+        l.face.words = r.place(face.at("words"), "page.button_face.words");
+        l.face.shadow = r.place(face.at("shadow"), "page.button_face.shadow");
+    }
+    l.mark = r.corners(p.at("mark"), "page.mark");
+    l.caption = r.centred(p.at("caption"), "page.caption");
+}
+
+void read_value_bar(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& b = in.at("value_bar");
+    if (!r.object(b, "value_bar", {"clear", "frame", "marker_y", "marker_places", "light"}))
+        return;
+    l.value_bar.clear = r.rect(b.at("clear"), "value_bar.clear");
+    l.value_bar.frame = r.corners(b.at("frame"), "value_bar.frame");
+    l.value_bar.marker_y = r.coordinate(b.at("marker_y"), "value_bar.marker_y");
+    l.value_bar.marker_places = r.numbers(b.at("marker_places"), "value_bar.marker_places",
+                                          marker_places, &record_reader::coordinate);
+    l.value_bar.light = r.rect(b.at("light"), "value_bar.light");
+}
+
+void read_resources(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& p = in.at("resources");
+    auto& out = l.resources;
+    if (!r.object(p, "resources",
+                  {"clear", "panel", "title", "species", "lines", "left_clear", "right_clear",
+                   "text", "rows", "hit", "left", "right", "offer", "request", "hits"}))
+        return;
+    out.clear = r.rect(p.at("clear"), "resources.clear");
+    out.panel = r.rect(p.at("panel"), "resources.panel");
+    out.title = r.place(p.at("title"), "resources.title");
+    out.species = r.place(p.at("species"), "resources.species");
+    out.lines = r.segments(p.at("lines"), "resources.lines");
+    out.left_clear = r.rect(p.at("left_clear"), "resources.left_clear");
+    out.right_clear = r.rect(p.at("right_clear"), "resources.right_clear");
+    out.text = r.place(p.at("text"), "resources.text");
+    out.rows = r.number(p.at("rows"), "resources.rows", 1, 16);
+    out.hit = r.extent(p.at("hit"), "resources.hit");
+    out.left_slots = r.places(p.at("left"), "resources.left");
+    out.right_slots = r.places(p.at("right"), "resources.right");
+    out.offer_slots = r.places(p.at("offer"), "resources.offer");
+    out.request_slots = r.places(p.at("request"), "resources.request");
+    const auto areas = resource_buttons + 2 * static_cast<std::size_t>(std::max(out.rows, 1));
+    out.hits = r.list<trade_page_button>(
+        p.at("hits"), "resources.hits", areas, areas,
+        [&](const json& v, const std::string& at) { return r.button(v, at); });
+}
+
+void read_values(record_reader& r, const json& in, trade_page_layout& l) {
+    const auto& p = in.at("values");
+    auto& out = l.values;
+    if (!r.object(p, "values",
+                  {"name_clear", "clear", "panel", "inner_clear", "lines", "inner_lines", "heading",
+                   "other", "valued", "offered", "picture", "number", "component_valued",
+                   "component_offered", "resource_valued", "resource_offered"}))
+        return;
+    out.name_clear = r.rect(p.at("name_clear"), "values.name_clear");
+    out.clear = r.rect(p.at("clear"), "values.clear");
+    out.panel = r.rect(p.at("panel"), "values.panel");
+    out.inner_clear = r.rect(p.at("inner_clear"), "values.inner_clear");
+    out.lines = r.segments(p.at("lines"), "values.lines");
+    out.inner_lines = r.segments(p.at("inner_lines"), "values.inner_lines");
+    out.heading = r.centred(p.at("heading"), "values.heading");
+    out.other = r.centred(p.at("other"), "values.other");
+    out.valued = r.centred(p.at("valued"), "values.valued");
+    out.offered = r.centred(p.at("offered"), "values.offered");
+    out.picture = r.place(p.at("picture"), "values.picture");
+    out.number = r.place(p.at("number"), "values.number");
+    out.component_valued = r.places(p.at("component_valued"), "values.component_valued");
+    out.component_offered = r.places(p.at("component_offered"), "values.component_offered");
+    out.resource_valued = r.places(p.at("resource_valued"), "values.resource_valued");
+    out.resource_offered = r.places(p.at("resource_offered"), "values.resource_offered");
+}
+
+void read_words(record_reader& r, const json& in, trade_page::assets& a) {
+    const auto& w = in.at("words");
+    if (!r.object(w, "words",
+                  {"title", "resource_title", "buttons", "resource_buttons", "value_buttons",
+                   "value_trade", "value_resources", "value_other", "value_valued", "value_offered",
+                   "count", "price", "resource_count", "items"}))
+        return;
+    a.title = r.words(w.at("title"), "words.title");
+    a.resource_title = r.words(w.at("resource_title"), "words.resource_title");
+    a.labels = r.word_list(w.at("buttons"), "words.buttons", 12);
+    a.resource_labels = r.word_list(w.at("resource_buttons"), "words.resource_buttons", 4);
+    a.value_labels = r.word_list(w.at("value_buttons"), "words.value_buttons", 4);
+    a.value_trade_words = r.words(w.at("value_trade"), "words.value_trade");
+    a.value_resource_words = r.words(w.at("value_resources"), "words.value_resources");
+    a.value_other = r.words(w.at("value_other"), "words.value_other");
+    a.value_valued = r.words(w.at("value_valued"), "words.value_valued");
+    a.value_offered = r.words(w.at("value_offered"), "words.value_offered");
+    a.count_format = r.words(w.at("count"), "words.count");
+    a.price_format = r.words(w.at("price"), "words.price");
+    a.resource_count_format = r.words(w.at("resource_count"), "words.resource_count");
+    a.item_names = r.word_list(w.at("items"), "words.items", trade::item_count);
+}
+
+} // namespace
+
+core::result<trade_page::assets> read_trade_page_record(std::string_view text,
+                                                        const std::string& file) {
+    const auto in = json::parse(text, nullptr, false);
+    record_reader r(file);
+    trade_page::assets out;
+    if (in.is_discarded())
+        return core::fail(core::errc::invalid, file + ": is not JSON");
+    if (!r.object(in, "",
+                  {"space", "pictures", "fonts", "colours", "pieces", "items", "page", "value_bar",
+                   "resources", "values", "words"},
+                  {"shape"}))
+        return std::unexpected(r.fault());
+    auto& l = out.layout;
+    read_space(r, in, l);
+    read_fonts_and_colours(r, in, l);
+    read_pieces(r, in, l);
+    read_page(r, in, l);
+    read_value_bar(r, in, l);
+    read_resources(r, in, l);
+    read_values(r, in, l);
+    read_words(r, in, out);
+    if (r.failed())
+        return std::unexpected(r.fault());
+    return out;
+}
+
+} // namespace starspeed::games::screens

@@ -72,8 +72,8 @@ bool content_makes(const supply::content_source& content, std::string_view name)
         return content.has_models("title");
     if (name == "talk")
         return !content.translator().regions.empty();
-    if (name == "trade")
-        return content.trading().page.has_value();
+    if (name == "trade") // (its layout, and the species' prices)
+        return content.trading().page.has_value() && !content.trading().prices.empty();
     if (name == "engine_room")
         return content.engine_room().has_value();
     if (name == "ending")

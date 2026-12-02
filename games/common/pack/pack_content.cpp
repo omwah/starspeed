@@ -4,6 +4,7 @@
 #include "games/common/pack/font_atlas.h"
 #include "games/common/supply/chart_layout_json.h"
 #include "games/common/supply/system_view_layout_json.h"
+#include "games/common/screens/trade_page_record.h"
 #include "games/common/supply/words_json.h"
 
 #include <algorithm>
@@ -114,6 +115,17 @@ public:
     explicit pack_content(const vfs::vfs& files) : files_(files) {}
 
     core::result<void> read_words() {
+        // The trading page, when the pack lays it out.
+        if (files_.exists(screens::trade_page_record_file)) {
+            const auto file = files_.read(screens::trade_page_record_file);
+            if (!file)
+                return std::unexpected(file.error());
+            auto page =
+                screens::read_trade_page_record(text_of(*file), screens::trade_page_record_file);
+            if (!page)
+                return std::unexpected(page.error());
+            trade_.page = supply::trade_page_content{std::move(*page)};
+        }
         if (auto ok = supply::apply_word_changes(files_, fight_); !ok)
             return ok;
         if (auto ok = supply::apply_word_changes(files_, names_); !ok)
