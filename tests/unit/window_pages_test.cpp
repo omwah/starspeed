@@ -1,5 +1,6 @@
 // The pages drawn in the cockpit's window and the quit prompt: what their layout record moves.
 #include "games/common/flight/flight_math.h"
+#include "games/common/pack/window_layout_json.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/cockpit_menu.h"
 #include "games/common/screens/file_dialog.h"
@@ -13,9 +14,11 @@
 
 #include <algorithm>
 #include <array>
+#include <fstream>
 #include <functional>
 #include <gtest/gtest.h>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
 #include <vector>
@@ -980,4 +983,65 @@ TEST(window_pages, the_status_page_laid_out_at_1280_by_720_draws_at_one_and_two_
         return page;
     });
     EXPECT_TRUE(run.same_picture());
+}
+
+TEST(window_pages, the_schema_names_every_key_the_reader_knows_with_the_originals_values) {
+    std::ifstream in(std::string(STARSPEED_SOURCE_DIR) +
+                     "/docs/modding/schemas/window_pages.schema.json");
+    ASSERT_TRUE(in);
+    const auto schema = nlohmann::json::parse(in);
+    const auto& top = schema.at("properties");
+    for (const char* key : {"space", "shape", "window", "backdrop", "clear"})
+        EXPECT_TRUE(top.contains(key)) << key;
+    const screens::window_pages_layout original;
+    for (const auto& [part, keys] : pack::window_pages_keys()) {
+        ASSERT_TRUE(top.contains(part)) << part;
+        const auto& properties = top.at(part).at("properties");
+        EXPECT_EQ(properties.size(), keys.size()) << part;
+        for (const auto& key : keys) {
+            ASSERT_TRUE(properties.contains(key)) << part << "." << key;
+            // The value the schema gives as the default is read as the original's own.
+            nlohmann::json one;
+            one[part][key] = properties.at(key).at("default");
+            const auto read = pack::read_window_pages_layout(one.dump(), "test.json");
+            ASSERT_TRUE(read) << read.error().message;
+            EXPECT_TRUE(*read == original) << part << "." << key;
+        }
+    }
+    nlohmann::json window;
+    window["window"] = top.at("window").at("default");
+    window["clear"] = top.at("clear").at("default");
+    const auto read = pack::read_window_pages_layout(window.dump(), "test.json");
+    ASSERT_TRUE(read);
+    EXPECT_TRUE(*read == original);
+}
+
+TEST(window_pages, a_layout_read_puts_every_value_where_it_says) {
+    const auto read = pack::read_window_pages_layout(
+        R"({"space": [640, 360], "shape": "square", "window": [10, 20, 300, 200], "backdrop": "sky", "clear": 5,
+            "menu": {"first_y": 77, "faint": [1, 2, 3]}, "file_dialog": {"list": [4, 6], "rows": 3},
+            "status_page": {"icons": [[1, 2], [3, 4], [5, 6], [7, 8]], "time_rule": [9, 10, 11],
+                            "congratulation_y": [1, 2, 3, 4, 5], "ramp_to": [200, 100, 50]},
+            "mod_page": {"shades": [[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 4, 4]], "rows": 5},
+            "quit_prompt": {"side": 30}})",
+        "layouts/window_pages.json");
+    ASSERT_TRUE(read) << read.error().message;
+    EXPECT_EQ(read->space, (core::layout_space{640, 360, core::layout_space::pixel_shape::square}));
+    EXPECT_EQ(read->window, (render::rect{10, 20, 300, 200}));
+    EXPECT_EQ(read->backdrop, "sky");
+    EXPECT_FALSE(read->over_cockpit());
+    EXPECT_EQ(read->clear, 5);
+    EXPECT_EQ(read->menu.first_y, 77);
+    EXPECT_EQ(read->menu.faint, (screens::layout_level{1, 2, 3}));
+    EXPECT_EQ(read->dialog.list, (screens::layout_point{4, 6}));
+    EXPECT_EQ(read->dialog.rows, 3);
+    EXPECT_EQ(read->status.icons[3], (screens::layout_point{7, 8}));
+    EXPECT_EQ(read->status.time_rule, (screens::layout_rule{9, 10, 11}));
+    EXPECT_EQ(read->status.congratulation_y[4], 5);
+    EXPECT_EQ(read->status.ramp_to, (std::array<int, 3>{200, 100, 50}));
+    EXPECT_EQ(read->page.shades[2], (screens::layout_level{3, 3, 3}));
+    EXPECT_EQ(read->page.rows, 5);
+    EXPECT_EQ(read->prompt.side, 30);
+    EXPECT_EQ(read->menu.title_y, screens::menu_layout{}.title_y)
+        << "what is left out is the original's";
 }

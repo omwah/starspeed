@@ -7,6 +7,8 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace starspeed::games::pack {
 
@@ -18,5 +20,9 @@ inline constexpr std::string_view window_pages_file = "layouts/window_pages.json
 /// is refused, naming `file` and the place in it.
 core::result<screens::window_pages_layout> read_window_pages_layout(std::string_view text,
                                                                     const std::string& file);
+
+/// The parts of the JSON form that hold values of their own ("menu", "file_dialog", ...), each with
+/// the keys it knows.
+std::vector<std::pair<std::string, std::vector<std::string>>> window_pages_keys();
 
 } // namespace starspeed::games::pack

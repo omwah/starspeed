@@ -234,6 +234,23 @@ std::vector<field> prompt_fields(ui::prompt_layout& q) {
 
 } // namespace
 
+std::vector<std::pair<std::string, std::vector<std::string>>> window_pages_keys() {
+    screens::window_pages_layout l;
+    std::vector<std::pair<std::string, std::vector<std::string>>> out;
+    const auto add = [&out](std::string name, const std::vector<field>& fields) {
+        std::vector<std::string> keys;
+        for (const auto& f : fields)
+            keys.emplace_back(f.key);
+        out.emplace_back(std::move(name), std::move(keys));
+    };
+    add("menu", menu_fields(l.menu));
+    add("file_dialog", dialog_fields(l.dialog));
+    add("status_page", status_fields(l.status));
+    add("mod_page", page_fields(l.page));
+    add("quit_prompt", prompt_fields(l.prompt));
+    return out;
+}
+
 core::result<screens::window_pages_layout> read_window_pages_layout(std::string_view text,
                                                                     const std::string& file) {
     sequence::json_reader read(file);

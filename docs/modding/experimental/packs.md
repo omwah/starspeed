@@ -32,6 +32,7 @@ folder of its own (`packs/<id>` in the saves directory).
 | `menus.json` | the menus: their pages, what is on them, and what each line does | [menus](../schemas/menus.schema.json) |
 | `sequences/<name>.json` | a sequence: timed steps of pictures, words, sounds, waits and keys (`title` is played as the game starts) | [sequence](../schemas/sequence.schema.json) |
 | `layouts/cockpit.json` | the cockpit's layout: its space, the view's window, the instruments, the radar, the missile's panel ([the cockpit's layout](layouts-cockpit.md)) | [cockpit layout](../schemas/cockpit_layout.schema.json) |
+| `layouts/window_pages.json` | where the pages drawn in the cockpit's window (the menus, Settings, the file dialog, Pause, the status page, mods' pages) and the quit question put what they show, in a space of their own; see [the window pages' layout](layouts-window-pages.md) | [window pages](../schemas/window_pages.schema.json) |
 
 What a pack does not give is left out, and so are the screens that need it: see
 [what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens). The smallest pack that
@@ -69,8 +70,8 @@ page reports the page's name, as the screen of a sequence reports `sequence.<nam
 | Action | What choosing the line does |
 |---|---|
 | `new_game` | a new game, in `cluster` (default 1); the line cannot be chosen if the pack has no such cluster |
-| `load_game` | the list of saved games (laid out as the page, the newest 32), one of which is loaded; the line cannot be chosen while there are none |
-| `settings` | the program's settings; only in a game whose content has the cockpit, which they are drawn in (a pack's has none yet, so a pack's line is refused) |
+| `load_game` | the program's file dialog, where the game can draw it (it has the cockpit, or a [layout of the window pages](layouts-window-pages.md) and the dialog's words); else the list of saved games (laid out as the page, the newest 32); one of them is loaded; the line cannot be chosen while there are none |
+| `settings` | the program's settings; only in a game that can draw them: one whose content has the cockpit, or that gives a [layout of the window pages](layouts-window-pages.md) not over it (a line is refused otherwise) |
 | `menu` | the page named `page`, over this one |
 | `back` | back to the page under this one |
 | `sequence` | the sequence named `sequence` (`sequences/<sequence>.json`), over this page |
@@ -80,10 +81,11 @@ page reports the page's name, as the screen of a sequence reports `sequence.<nam
 Leaving a game (Escape on the chart) goes back to the page it was started from. Mods may add lines under a pack's
 pages (the program adds none of its own there: a pack's lines are its own).
 
-**What a pack cannot do yet.** A pack's game is played on its chart only: it has no cockpit, so no journey, no pause
-menu and no way to save from inside it. Its list of saved games holds what was saved some other way (a mod, or a
-pack's later version). Alt-Q asks whether to end the program from anywhere. These come with the pages laid out by data
-(the cockpit-window pages: Pause, Settings, the file dialog).
+**What a pack cannot do yet.** A pack's game is played on its chart only: it has no cockpit, so no journey, and the
+chart has no way to pause or to save from inside the game. With a [layout of the window pages](layouts-window-pages.md),
+a pack has the program's Settings and its file dialog (from its menus), and the program can make its Pause; what it
+loads was saved some other way (a mod, or a pack's later version). Alt-Q asks whether to end the program from anywhere,
+in the frame the layout gives the question.
 
 A sequence's steps are objects of one kind each:
 
@@ -103,7 +105,8 @@ A sequence shows at most 4096 pictures and pieces of words at once; past that th
 picture or words each time round must have a `clear` in it, or a `wait` (of at least a tick) or an `input`: one that
 has none is refused. The files are checked as the game starts: a
 key that is not known, a value of the wrong kind or out of range, a label given twice, a jump to none, or a page,
-picture or sequence that is not there, a screen a menu cannot open, or the settings where they cannot be drawn, stops
+picture or sequence that is not there, a screen a menu cannot open, the settings where they cannot be drawn, or a
+layout that is wrong, stops
 the launcher, which names the file and the place in it.
 
 ### Screens a pack cannot show

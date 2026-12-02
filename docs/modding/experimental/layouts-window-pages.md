@@ -1,0 +1,57 @@
+# Layouts: the window pages and the quit question
+
+*Experimental.* The pages the program draws in the cockpit's window are the first menus, the practice menus, Pause,
+Settings, the file dialog (save and load), the status page and mods' pages. Where each puts what it shows, and where
+the question asked before the game ends puts its frame, is a layout. Lightspeed and Hyperspeed have their own built
+in (the originals' places). A [pack](packs.md) gives its own in `layouts/window_pages.json`
+([schema](../schemas/window_pages.schema.json)).
+
+Every value the file leaves out keeps the originals' own, which the schema gives as each one's `default`. So a file
+can move one thing:
+
+    {"menu": {"first_y": 48}}
+
+or lay the pages out in a space of their own, with no cockpit behind them:
+
+    {"space": [1280, 720], "shape": "square",
+     "window": [100, 60, 1000, 560],
+     "backdrop": "frame", "clear": 241,
+     "menu": {"text_x": 200, "text_w": 880, "title_y": 100, "rule_y": 130, "rule_centre": 640,
+              "first_y": 180, "line_step": 40, "lines_a_page": 8, "green": 250, "white": 252},
+     "file_dialog": {"list": [40, 100], "column_step": 240, "row_step": 30, "green": 250, "white": 252},
+     "quit_prompt": {"margin": 20, "side": 30}}
+
+## The whole of it
+
+| Key | What it is |
+|---|---|
+| `space`, `shape` | the pages' space, as a menu page's ([packs](packs.md#the-front-end-a-title-menus-and-sequences)): places are in its units, and the pointer is told in them |
+| `window` | the view the pages are drawn in: left, top, width and height, inside the space |
+| `backdrop` | `"cockpit"` (the default), the name of a picture (`pictures/<name>.png`, drawn at the space's top left corner with its colours), or `""` for nothing |
+| `clear` | the colour behind everything when there is no cockpit |
+| `menu` | the menus: the band the lines are centred in (`text_x`, `text_w`), the title, the line under it, the first choice and the step to the next, how many choices a page shows, how much higher everything stands with one line more, where the words asking for a key stand, how many letters a line of the Settings holds, and the colours |
+| `file_dialog` | the dialog: the title, the prompt, the name typed, the list of files (its first place, rows and columns, steps), what went wrong, the longest name, and the colours; places are from the window's corner |
+| `status_page` | the status page: the planet and its colours, each resource's pile of icons and its words, the lists of species (and the two columns), the time, the cargo, the rating and the rows of the page that congratulates; the planet and the icons are from the window's corner |
+| `mod_page` | [mods' pages](README.md#pages): the rows' left, the title and its line, the first row, the grid's cells, the rows shown, the arrow heads and how far beside them a click takes them, and the colours of the words |
+| `quit_prompt` | the frame of the question: the room above and below the letters (`margin`) and beside them (`side`); it is drawn about the middle of the screen it is over |
+
+The schema says each key's kind and range. Colours are palette entries; the fainter lines and the colours of a mod's
+words are put in entries the picture leaves free, looked for downwards from `faint_from` and `shades_from`.
+
+## Rules
+
+- A layout over the cockpit (`"backdrop": "cockpit"`) has the cockpit's space, 320 by 200.
+- A layout with no cockpit draws its pages over its backdrop and `clear` colour, in its own space, with the colours
+  of its backdrop picture, and the toolkit's own in 240 to 255.
+- A key that is not known, a value of the wrong kind or out of its range, or a window outside the space stops the
+  launcher, which names the file and the place in it.
+
+## What a layout gives a pack
+
+A pack has no cockpit. With a layout of its own that is not over the cockpit (and its
+[file dialog's words](packs.md#what-a-packs-files-hold) in `content/screen_words.json`, eleven lines as a game's
+`file_dialog` has them), its menus may have a `settings` line, and its `load_game` line opens the program's file
+dialog (laid out by the pack) rather than a list. The program's Pause can be made for it too, though a pack's game is
+still played on its chart, which has no way to pause yet. The first menus of the originals, the practice menus, the
+ship viewer and the status page still need the cockpit (see
+[what a game's content gives the screens](README.md#what-a-games-content-gives-the-screens)).

@@ -197,7 +197,7 @@ Content a game does not give is left out, and so is what needs it, except the bo
 | The ending | the ending's words, scene, picture, presence table and fades; the talk font | no ending |
 | The opening and the credits | the ship models of the title, a logo, the title's scenes, the bay's doors and the credits' words | the first menu directly |
 | The ship viewer | the cockpit's picture and the ship models and colours (it is drawn in the cockpit); the lists of ships to show | no viewer |
-| The first menus, Pause, Settings and the file dialog | the cockpit's picture and the ship models (they are drawn in the cockpit); the menu pages' words | no menus |
+| The first menus, Pause, Settings and the file dialog | the cockpit's picture and the ship models (they are drawn in the cockpit); the menu pages' words. Pause, Settings and the file dialog (with its words) are drawn without the cockpit by a [layout of the window pages](layouts-window-pages.md) that is not over it | no menus |
 
 A pack's catalogue of screens leaves out the names whose content it lacks, by these rules: `chart` and
 `system_page` need cluster 1; `cockpit`, `practice_fight`, `docking`, `main_menu`, `alien_menu`,

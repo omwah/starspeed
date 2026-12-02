@@ -1,0 +1,1040 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "window_pages",
+  "description": "The layout of the pages drawn in the cockpit's window (the menus, Pause, Settings, the file dialog, the status page and mods' pages) and of the quit question, in a pack's layouts/window_pages.json. Every value left out keeps the original games' (given here as the default). Places are in units of the space. Experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "space": {
+      "$ref": "sequence.schema.json#/$defs/space"
+    },
+    "shape": {
+      "$ref": "sequence.schema.json#/$defs/shape"
+    },
+    "window": {
+      "description": "The view the pages are drawn in: left, top, width, height; inside the space.",
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4096
+      },
+      "default": [
+        32,
+        1,
+        256,
+        106
+      ]
+    },
+    "backdrop": {
+      "description": "What is behind the pages: \"cockpit\" (the default; then the space is 320 by 200), the plain name of a picture (pictures/<name>.png, at the space's top left corner, with its colours), or \"\" for nothing.",
+      "type": "string"
+    },
+    "clear": {
+      "description": "The colour behind everything, without the cockpit.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255,
+      "default": 0
+    },
+    "menu": {
+      "description": "The menus: the first menus, the practice menus, Pause and Settings.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text_x": {
+          "description": "The left of the band the lines are centred in and answer the pointer in.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 32
+        },
+        "text_w": {
+          "description": "The band's width.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 264
+        },
+        "title_y": {
+          "description": "The top of the title.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 24
+        },
+        "rule_y": {
+          "description": "The line under the title.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 35
+        },
+        "rule_centre": {
+          "description": "The middle of that line.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 163
+        },
+        "rule_letter": {
+          "description": "What each letter of the title makes the line longer by.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64,
+          "default": 5
+        },
+        "rule_extra": {
+          "description": "What is added at either end of the line.",
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64,
+          "default": 2
+        },
+        "first_y": {
+          "description": "The top of the first choice.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 40
+        },
+        "line_step": {
+          "description": "From one choice to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 10
+        },
+        "lines_a_page": {
+          "description": "The choices shown at once.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 6
+        },
+        "raised": {
+          "description": "How much higher everything stands with a line more than a page.",
+          "type": "integer",
+          "minimum": -256,
+          "maximum": 256,
+          "default": 9
+        },
+        "capture_line": {
+          "description": "The line, from the first, of the words asking for a key.",
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64,
+          "default": 1
+        },
+        "capture_escape_line": {
+          "description": "The line of the words saying Escape cancels.",
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64,
+          "default": 3
+        },
+        "line_room": {
+          "description": "The letters a line of the Settings holds.",
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 512,
+          "default": 42
+        },
+        "green": {
+          "description": "The colour of the words.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 19
+        },
+        "white": {
+          "description": "The colour of the chosen line.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 15
+        },
+        "faint": {
+          "description": "The colour (red, green, blue, each 0 to 63) of a line not to be had.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "default": [
+            0,
+            26,
+            0
+          ]
+        },
+        "faint_from": {
+          "description": "The colours looked through, down from this one, for one the picture leaves free for the faint lines.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 191
+        }
+      }
+    },
+    "file_dialog": {
+      "description": "The save and load dialog. Places are from the window's top left corner.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title_y": {
+          "description": "The title's top, from the window's.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 2
+        },
+        "title_w": {
+          "description": "The width the title is centred in, from the window's left.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 256
+        },
+        "prompt": {
+          "description": "Where the prompt stands in the window.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            10,
+            8
+          ]
+        },
+        "typed_x": {
+          "description": "Where the name typed starts, on the prompt's row.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 74
+        },
+        "list": {
+          "description": "Where the first file stands in the window.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            10,
+            24
+          ]
+        },
+        "rows": {
+          "description": "Files down a column.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 10
+        },
+        "columns": {
+          "description": "Columns of files (rows times columns are listed).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 4
+        },
+        "column_step": {
+          "description": "From one column to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 64
+        },
+        "row_step": {
+          "description": "From one row to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 8
+        },
+        "error": {
+          "description": "Where what went wrong is said.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            20,
+            16
+          ]
+        },
+        "longest_name": {
+          "description": "The letters a name typed may have.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255,
+          "default": 44
+        },
+        "fill": {
+          "description": "The colour the window is cleared to.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 0
+        },
+        "green": {
+          "description": "The colour of the words.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 2
+        },
+        "white": {
+          "description": "The colour of the chosen file and of the name typed.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 15
+        },
+        "red": {
+          "description": "The colour of what went wrong.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 4
+        }
+      }
+    },
+    "status_page": {
+      "description": "The status page. The planet and the icons are from the window's corner; the words and lines are in the space.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": {
+          "description": "The window's colour.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 8
+        },
+        "shadow": {
+          "description": "The colour of the words' and lines' shadow.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 130
+        },
+        "fore": {
+          "description": "The colour of the words and lines.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 156
+        },
+        "shadow_offset": {
+          "description": "Where the shadow is from the words.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -64,
+            "maximum": 64
+          },
+          "default": [
+            1,
+            1
+          ]
+        },
+        "planet": {
+          "description": "The middle of the planets settled, from the window's corner.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            127,
+            60
+          ]
+        },
+        "planet_radius": {
+          "description": "Its radius.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048,
+          "default": 29
+        },
+        "empty_offset": {
+          "description": "With no planet settled: the bright circle, from its shadow.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -64,
+            "maximum": 64
+          },
+          "default": [
+            -1,
+            -1
+          ]
+        },
+        "planet_light": {
+          "description": "The angle the planet is lit from.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "default": 20224
+        },
+        "planet_colour": {
+          "description": "The first of the 32 colours of the planet's ramp.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 224,
+          "default": 96
+        },
+        "ramp_from": {
+          "description": "The ramp's first colour (red, green, blue).",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "default": [
+            0,
+            72,
+            0
+          ]
+        },
+        "ramp_to": {
+          "description": "The ramp's last colour.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "default": [
+            250,
+            255,
+            255
+          ]
+        },
+        "empty_words": {
+          "description": "With no planet settled: the three lines that say so.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": -4096,
+              "maximum": 4096
+            }
+          },
+          "default": [
+            [
+              156,
+              50
+            ],
+            [
+              148,
+              56
+            ],
+            [
+              148,
+              62
+            ]
+          ]
+        },
+        "colonies_words": {
+          "description": "How many planets are settled.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            144,
+            93
+          ]
+        },
+        "icons": {
+          "description": "The four resources' piles of icons, from the window's corner.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": -4096,
+              "maximum": 4096
+            }
+          },
+          "default": [
+            [
+              159,
+              81
+            ],
+            [
+              50,
+              81
+            ],
+            [
+              159,
+              32
+            ],
+            [
+              50,
+              32
+            ]
+          ]
+        },
+        "found_words": {
+          "description": "What has been found of each.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "integer",
+              "minimum": -4096,
+              "maximum": 4096
+            }
+          },
+          "default": [
+            [
+              191,
+              101
+            ],
+            [
+              82,
+              101
+            ],
+            [
+              191,
+              52
+            ],
+            [
+              82,
+              52
+            ]
+          ]
+        },
+        "icon_step": {
+          "description": "From one icon of a pile to the next.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -64,
+            "maximum": 64
+          },
+          "default": [
+            2,
+            -2
+          ]
+        },
+        "icons_most": {
+          "description": "The most icons a pile has.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 10
+        },
+        "treaties": {
+          "description": "The heading over the species with treaties.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            42,
+            9
+          ]
+        },
+        "treaties_rule": {
+          "description": "The line under it: from, to, and its row.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            42,
+            70,
+            15
+          ]
+        },
+        "treaties_x": {
+          "description": "The band the names are centred in.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 33
+        },
+        "treaties_w": {
+          "description": "Its width.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 48
+        },
+        "eliminated": {
+          "description": "The heading over the species gone.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            247,
+            9
+          ]
+        },
+        "eliminated_rule": {
+          "description": "The line under it.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            247,
+            281,
+            15
+          ]
+        },
+        "eliminated_x": {
+          "description": "The band the names are centred in.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 243
+        },
+        "eliminated_w": {
+          "description": "Its width.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 44
+        },
+        "names_y": {
+          "description": "The first name of both lists.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 17
+        },
+        "names_step": {
+          "description": "From one name to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 6
+        },
+        "second_column_x": {
+          "description": "With more gone than a column holds (in a game that sets them in two): the second column's band.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 265
+        },
+        "column_w": {
+          "description": "The width of each of the two columns.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "default": 20
+        },
+        "column_rows": {
+          "description": "The names a column holds.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 8
+        },
+        "time": {
+          "description": "The heading over the time taken.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            258,
+            65
+          ]
+        },
+        "time_rule": {
+          "description": "The line under it.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            258,
+            272,
+            71
+          ]
+        },
+        "months": {
+          "description": "The months taken.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            245,
+            73
+          ]
+        },
+        "months_long_x": {
+          "description": "Where they start from a thousand months on.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 240
+        },
+        "cargo": {
+          "description": "The heading over the cargo.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            46,
+            65
+          ]
+        },
+        "cargo_rule": {
+          "description": "The line under it.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            46,
+            64,
+            71
+          ]
+        },
+        "pods": {
+          "description": "The mining pods left.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            34,
+            73
+          ]
+        },
+        "carried": {
+          "description": "The first line of what else is carried.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            34,
+            79
+          ]
+        },
+        "carried_step": {
+          "description": "From one line of it to the next.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 6
+        },
+        "rating": {
+          "description": "The heading over the rating.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            125,
+            8
+          ]
+        },
+        "rating_value": {
+          "description": "The rating.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            153,
+            14
+          ]
+        },
+        "congratulation_y": {
+          "description": "The rows of the page that congratulates (each centred across the window).",
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "integer",
+            "minimum": -4096,
+            "maximum": 4096
+          },
+          "default": [
+            26,
+            38,
+            46,
+            54,
+            62
+          ]
+        }
+      }
+    },
+    "mod_page": {
+      "description": "A mod's pages.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "view_x": {
+          "description": "The left of the rows.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 40
+        },
+        "title_y": {
+          "description": "The top of the title.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 5
+        },
+        "rule_y": {
+          "description": "The line under the title.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 14
+        },
+        "first_y": {
+          "description": "The top of the first row.",
+          "type": "integer",
+          "minimum": -4096,
+          "maximum": 4096,
+          "default": 18
+        },
+        "rule_extra": {
+          "description": "How far the line reaches beyond the title, either way.",
+          "type": "integer",
+          "minimum": -64,
+          "maximum": 64,
+          "default": 2
+        },
+        "cell_width": {
+          "description": "The width of a cell of the grid.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 6
+        },
+        "row_height": {
+          "description": "The height of a row.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256,
+          "default": 9
+        },
+        "columns": {
+          "description": "Cells across.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512,
+          "default": 40
+        },
+        "rows": {
+          "description": "Rows below the title.",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 256,
+          "default": 9
+        },
+        "arrow_gap": {
+          "description": "From the rows' right end to the middle of the arrow heads.",
+          "type": "integer",
+          "minimum": -256,
+          "maximum": 256,
+          "default": 3
+        },
+        "arrow_reach": {
+          "description": "How far beside a head's middle a click takes it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64,
+          "default": 4
+        },
+        "green": {
+          "description": "The colour of green words.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 19
+        },
+        "white": {
+          "description": "The colour of white words and of the chosen line.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 15
+        },
+        "shades": {
+          "description": "The colours (0 to 63 each) of red, yellow, blue and grey words.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            }
+          },
+          "default": [
+            [
+              63,
+              16,
+              16
+            ],
+            [
+              63,
+              63,
+              16
+            ],
+            [
+              24,
+              32,
+              63
+            ],
+            [
+              32,
+              32,
+              32
+            ]
+          ]
+        },
+        "shades_from": {
+          "description": "The colours looked through, down from this one, for those the picture leaves free.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255,
+          "default": 191
+        }
+      }
+    },
+    "quit_prompt": {
+      "description": "The question asked before the game ends, drawn about the middle of the space of the screen it is over.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "margin": {
+          "description": "From the frame's outside to the letters, above and below.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256,
+          "default": 7
+        },
+        "side": {
+          "description": "More room on each side than the letters take.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256,
+          "default": 8
+        }
+      }
+    }
+  }
+}
