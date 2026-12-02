@@ -46,7 +46,8 @@ ending_state campaign::ending_state_of_world() const {
     for (std::size_t r = 0; r < 17; ++r) {
         // (Which species live in the cluster is a table of the program: a byte for each cluster.)
         const std::size_t at = r * 3 + static_cast<std::size_t>(current_cluster_);
-        state.in_cluster[r] = ending_presence_.size() <= at || ending_presence_[at] != 0;
+        state.in_cluster[r] =
+            ending_part().ending_presence.size() <= at || ending_part().ending_presence[at] != 0;
         state.destroyed[r] = systems_left[r] == 0;
         state.signed_treaty[r] = treaty[r];
     }
@@ -74,17 +75,17 @@ std::unique_ptr<ui::screen> campaign::ending_screen_of(const ending_state& state
         return nullptr;
     ending_words words;
     words.file = std::move(*file);
-    words.program = ending_program_words_;
+    words.program = ending_part().ending_program_words;
     if (!words.complete())
         return nullptr;
     return make_ending_screen(make_ending_page(state, words, outcome), outcome.variant);
 }
 
 std::unique_ptr<ui::screen> campaign::make_ending_screen(ending_page page, int variant) {
-    if (!flight_math_ || !ending_layout_ || ending_picture_name_.empty() ||
-        ending_program_words_.size() < ending_words::program_count)
+    if (!flight_math_ || !ending_part().layout || ending_part().ending_picture_name.empty() ||
+        ending_part().ending_program_words.size() < ending_words::program_count)
         return nullptr;
-    const auto& layout = *ending_layout_;
+    const auto& layout = *ending_part().layout;
     // (What the catalogue looks at before it offers the ending.)
     const auto parts = ending_parts_of(*content_);
     if (!parts)
@@ -395,7 +396,7 @@ std::string campaign::journey_line(entt::entity to) const {
 }
 
 std::vector<std::string> campaign::status_words() const {
-    auto words = status_words_;
+    auto words = ending_part().status_words;
     // (The two lines are put at the end, so that the rest keeps the first game's order.)
     if (words.size() >= 22 && data().rules.status_words_rotated)
         std::rotate(words.begin() + 17, words.begin() + 19, words.begin() + 22);
@@ -431,13 +432,13 @@ std::unique_ptr<ui::screen> campaign::make_status_page() {
 }
 
 std::optional<screens::status_screen::assets> campaign::status_assets() {
-    if (!flight_math_ || !ship_assets_ || status_words_.size() < 20)
+    if (!flight_math_ || !ship_assets_ || ending_part().status_words.size() < 20)
         return std::nullopt;
     if (!cockpit_)
         cockpit_ = load_cockpit();
-    if (!status_palette_)
-        status_palette_ = load_named_palette("ships");
-    if (!cockpit_ || !status_palette_)
+    if (!ending_part().status_palette)
+        ending_part().status_palette = load_named_palette("ships");
+    if (!cockpit_ || !ending_part().status_palette)
         return std::nullopt;
     screens::status_screen::assets a;
     a.cockpit.picture = cockpit_;
@@ -446,7 +447,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     for (std::size_t i = 0; i < a.cockpit.glow_shades.size(); ++i)
         a.cockpit.glow_shades[i] = static_cast<std::uint16_t>(glow_shades_[i]);
     a.cockpit.blink_tables = blink_tables_;
-    a.palette = *status_palette_;
+    a.palette = *ending_part().status_palette;
     a.math = flight_math_;
     a.font = message_font_;
     a.words = status_words();
@@ -454,7 +455,7 @@ std::optional<screens::status_screen::assets> campaign::status_assets() {
     if (auto layout = content_->window_pages(); layout.over_cockpit())
         a.layout = std::move(layout);
     // The four resources' icons: pieces of a picture, 19 x 17, in the order of the page's counts.
-    if (const auto picture = content_->picture(status_picture_name_)) {
+    if (const auto picture = content_->picture(ending_part().status_picture_name)) {
         constexpr std::array<std::array<int, 2>, 4> at{
             {{1, 1}, {1, 0x13}, {0x15, 1}, {0x15, 0x13}}};
         for (std::size_t i = 0; i < 4; ++i) {
@@ -508,10 +509,11 @@ std::unique_ptr<ui::screen> campaign::original_status_page() {
 
 int campaign::resource_goal() {
     // (A game whose program has no such table keeps the first game's goals.)
-    if (!data().rules.resource_goals_by_cluster || status_goals_.empty())
+    if (!data().rules.resource_goals_by_cluster || ending_part().status_goals.empty())
         return current_cluster_ == 2 ? 10 : 5;
     const auto cluster = static_cast<std::size_t>(current_cluster_);
-    int goal = cluster < status_goals_.size() ? status_goals_[cluster] : 0;
+    int goal =
+        cluster < ending_part().status_goals.size() ? ending_part().status_goals[cluster] : 0;
     if (current_cluster_ == raised_cluster)
         for (const auto p : world_.view<variables>())
             goal += static_cast<int>(world_.get<variables>(p).get(world_var::goal_raise));
@@ -522,7 +524,7 @@ void campaign::congratulate_if_met(screens::status_screen::data& page) {
     if (page.colonies == 0 || page.goal <= 0 ||
         !std::all_of(page.found.begin(), page.found.end(), [&](int n) { return n >= page.goal; }))
         return;
-    page.congratulation = congratulation_;
+    page.congratulation = ending_part().congratulation;
     page.congratulated = [this] {
         for (const auto p : world_.view<variables>())
             world_.get<variables>(p).values[world_var::congratulated] = 1;

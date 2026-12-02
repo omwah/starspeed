@@ -13,8 +13,9 @@ std::vector<int> campaign::cluster_species(int cluster) const {
     // (A row for each species from the second on: a byte for no cluster, then one for each cluster.)
     const std::size_t row = data().clusters.size() + 1;
     const auto at = static_cast<std::size_t>(cluster);
-    for (std::size_t r = 0; cluster > 0 && at < row && r * row + at < ending_presence_.size(); ++r)
-        if (ending_presence_[r * row + at] != 0)
+    for (std::size_t r = 0;
+         cluster > 0 && at < row && r * row + at < ending_part().ending_presence.size(); ++r)
+        if (ending_part().ending_presence[r * row + at] != 0)
             species_list.push_back(static_cast<int>(r) + 2);
     return species_list;
 }

@@ -117,19 +117,25 @@ public:
     entt::registry& world() { return world_; }
     const entt::registry& world() const { return world_; }
     // What a game's pages read of the campaign's state.
-    const std::vector<std::string>& ending_program_words() const { return ending_program_words_; }
+    const std::vector<std::string>& ending_program_words() const {
+        return ending_part().ending_program_words;
+    }
     std::uint64_t ticks() const { return ticks_; }
     /// Builds the ending's screen for a page (the game's pages decide the page).
     std::unique_ptr<ui::screen> make_ending_screen(ending_page page, int variant);
     int current_cluster() const { return current_cluster_; }
-    const std::vector<std::uint8_t>& ending_presence() const { return ending_presence_; }
-    const std::vector<std::string>& fourth_cluster_names() const { return fourth_names_; }
+    const std::vector<std::uint8_t>& ending_presence() const {
+        return ending_part().ending_presence;
+    }
+    const std::vector<std::string>& fourth_cluster_names() const {
+        return ending_part().fourth_names;
+    }
     /// The status page's words, in the order the pages read them.
     std::vector<std::string> status_words() const;
-    const std::vector<std::string>& congratulation() const { return congratulation_; }
+    const std::vector<std::string>& congratulation() const { return ending_part().congratulation; }
     /// How many of each resource the cluster being played asks for.
     int resource_goal();
-    const std::vector<int>& status_divisors() const { return status_divisors_; }
+    const std::vector<int>& status_divisors() const { return ending_part().status_divisors; }
     const combat::ship_systems& player_ship() const { return player_ship_; }
     /// What the instruments in the cockpit's frame read: those of the cockpit there is, else those of the ship
     /// at rest.
@@ -486,15 +492,10 @@ private:
     bool takes_no_system(int species) const;
     std::unique_ptr<ui::screen> make_system_screen(entt::entity system);
     std::optional<content::palette> load_named_palette(const std::string& member);
-    std::optional<content::palette> status_palette_;
-    std::vector<std::string> status_words_;
-    std::vector<std::string> fourth_names_; ///< Hyperspeed: the worlds the fourth cluster's fights are told apart by
-    std::vector<std::string> congratulation_; ///< Hyperspeed's page for a cluster ready for its colony
-    std::vector<int> status_goals_, status_divisors_; ///< Hyperspeed: by cluster (the status page)
     std::vector<std::string> dialog_words_; ///< the file dialog's words
     std::vector<std::string> menu_words_; ///< the cockpit menus' title and choices
-    std::vector<std::vector<std::string>> word_pages_; ///< the pages of words drawn in the cockpit (credits first)
-    std::string status_picture_name_;
+    std::vector<std::vector<std::string>>
+        word_pages_; ///< the pages of words drawn in the cockpit (credits first)
     std::string mine_from_chart(entt::entity system, int body);
     /// Sets the ship off for a system (burning fuel and taking time leg by leg) and returns the
     /// screen it leads to, or null with a `refusal`, or null if the ship is already there.
@@ -681,7 +682,6 @@ private:
     std::string backdrop_animation_; ///< the animation file drawn over the title backdrop ///< see
                                      ///< `combat_screen::assets::messages`
     std::shared_ptr<const combat::weapon_stats> weapon_stats_;
-    std::vector<std::uint8_t> ending_presence_; ///< which species live in which cluster (3 bytes a species)
     std::vector<std::string> travel_text_; ///< the words of a journey
     struct {
         bool active = false;
@@ -711,13 +711,11 @@ private:
     std::map<std::string, std::string>
         talk_names_; ///< by key: the names talks give systems they empty or hand over
     std::string former_text_, new_text_; ///< the words of a taken system's name
-    std::string ending_picture_name_;
     std::unique_ptr<const supply::content_source> content_;
     /// Forgets what a game played before has left outside the world, before another is started or loaded.
     void forget_game();
-    std::optional<std::vector<trade::price_row>> first_prices_; ///< the prices as the program has them
-    std::vector<std::string> ending_program_words_;
-    std::optional<ending_layout> ending_layout_; ///< where the ending puts what it shows
+    std::optional<std::vector<trade::price_row>>
+        first_prices_; ///< the prices as the program has them
     int current_cluster_ = 1;
     /// The species a ship arriving at `system` finds there: none where the system is taken, or where its people
     /// have yet to be met (they stay out of sight until the probe finds them).
