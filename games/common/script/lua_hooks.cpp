@@ -416,9 +416,10 @@ public:
             args,
             [&](const points::mining_mine_args& a) {
                 survey::mining_hold given_hold{a.pods, {a.stock.begin(), a.stock.end()}};
-                survey::mining_site given_site{a.in_view, a.is_current, a.minable,
-                                               static_cast<std::uint8_t>(a.deposit),
-                                               site.yields_to_hold};
+                survey::mining_site given_site{
+                    a.in_view,           a.is_current,
+                    a.minable,           static_cast<std::uint8_t>(a.deposit),
+                    site.yields_to_hold, site.yields_item};
                 trade::holdings held = cargo ? *cargo : none;
                 std::copy(a.cargo.begin(), a.cargo.end(), held.resources.begin());
                 const auto came = base().mine(given_hold, given_site, cargo ? &held : nullptr);

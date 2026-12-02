@@ -32,10 +32,13 @@ mine_result mine(mining_hold& hold, mining_site& site) {
 
 mine_result mine_into(mining_hold& hold, mining_site& site, trade::holdings* cargo) {
     const auto result = mine(hold, site);
-    if (result == mine_result::mined && cargo && site.yields_to_hold)
+    if (result == mine_result::mined && cargo && site.yields_to_hold) {
         if (const int type = deposit_type(site.deposit);
             type >= 0 && static_cast<std::size_t>(type) < cargo->resources.size())
             ++cargo->resources[static_cast<std::size_t>(type)];
+    } else if (result == mine_result::mined && cargo && site.yields_item >= 0) {
+        cargo->add(site.yields_item, 1);
+    }
     return result;
 }
 

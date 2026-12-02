@@ -357,6 +357,24 @@ public:
             player, survey::mining_hold{data().numbers.starting_pods,
                                         std::vector<int>(data().systems.kinds.size())});
     }
+    /// What one pod of each kind of deposit gives the hold, by kind: an item's number, or -1 for
+    /// nothing (a kind that yields nothing, or an id the game's list lacks).
+    std::vector<int> deposit_yields() const {
+        std::vector<int> out;
+        for (const auto& kind : data().systems.kinds)
+            out.push_back(kind.yields.empty() ? -1 : data().items->find(kind.yields));
+        return out;
+    }
+    /// A deposit's site as the game's own kinds have it: a game that declared its layout gives
+    /// the kind's item, not the original's resource of that number.
+    void give_site_its_yield(survey::mining_site& site) const {
+        if (!data().systems.declared)
+            return;
+        site.yields_to_hold = false;
+        const auto yields = deposit_yields();
+        const auto type = static_cast<std::size_t>(survey::deposit_type(site.deposit));
+        site.yields_item = type < yields.size() ? yields[type] : -1;
+    }
     /// What the fuel gauge shows for `fuel`: the original's scale is a tank of 500, so the game's
     /// tank is stretched or shrunk to it.
     int gauge_fuel(int fuel) const {

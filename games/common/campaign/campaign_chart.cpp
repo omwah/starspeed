@@ -600,6 +600,7 @@ std::string campaign::mine_from_chart(entt::entity system, int body) {
     site.minable = info.trailer[2] != 0;
     site.deposit = deposits ? static_cast<std::uint8_t>(screens::starmap_screen::deposit_of(deposits->slots, body))
                             : survey::no_deposit;
+    give_site_its_yield(site);
     auto* cargo = world_.try_get<trade::ship_cargo>(player);
     switch (mining_service().mine(hold, site, cargo ? &cargo->goods : nullptr)) {
     case survey::mine_result::mined:
@@ -632,6 +633,8 @@ std::unique_ptr<ui::screen> campaign::make_system_screen(entt::entity system) {
             return make_combat(species, fleet_level(info), false, at);
         });
     page->set_starting_pods(data().numbers.starting_pods);
+    if (data().systems.declared)
+        page->set_deposit_yields(deposit_yields());
     page->set_miner([this](survey::mining_hold& hold, survey::mining_site& site, trade::holdings* cargo) {
         return mining_service().mine(hold, site, cargo);
     });

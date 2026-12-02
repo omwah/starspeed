@@ -126,6 +126,13 @@ public:
     void set_miner(miner by) { miner_ = std::move(by); }
     /// The pods a ship that has mined nothing yet has (the game's own; the original games' three).
     void set_starting_pods(int pods) { starting_pods_ = pods; }
+    /// The game's own kinds of deposit: what one pod of each gives the hold (an item's number, or
+    /// -1 for nothing). Without this the screen has the original games' five kinds, which yield
+    /// the hold's resources of the same number.
+    void set_deposit_yields(std::vector<int> items) {
+        deposit_yields_ = std::move(items);
+        own_kinds_ = true;
+    }
     /// Called when a deposit of this type has been mined here.
     void set_mined(std::function<void(int type)> mined) { mined_ = std::move(mined); }
     /// Lays the page out by `layout` (the original games' by default).
@@ -147,6 +154,8 @@ private:
     fight_factory fight_;
     miner miner_;
     int starting_pods_ = survey::starting_pods;
+    std::vector<int> deposit_yields_;
+    bool own_kinds_ = false;
     std::function<void(int type)> mined_;
     bool talked_ = false; ///< a conversation was opened from here (its end may open hostilities)
     ui::menu menu_;

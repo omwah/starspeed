@@ -166,6 +166,8 @@ void system_screen::mine_next_deposit() {
     if (!kept) {
         survey::mining_hold fresh;
         fresh.pods = starting_pods_;
+        if (own_kinds_)
+            fresh.stock.assign(deposit_yields_.size(), 0);
         kept = &env_.world.emplace<survey::mining_hold>(who, std::move(fresh));
     }
     auto& hold = *kept;
@@ -180,6 +182,11 @@ void system_screen::mine_next_deposit() {
     }
     survey::mining_site site{
         true, true, true, slot < deposits.slots.size() ? deposits.slots[slot] : survey::no_deposit};
+    if (own_kinds_) {
+        site.yields_to_hold = false;
+        const auto type = static_cast<std::size_t>(survey::deposit_type(site.deposit));
+        site.yields_item = type < deposit_yields_.size() ? deposit_yields_[type] : -1;
+    }
     auto* cargo = env_.world.try_get<trade::ship_cargo>(who);
     auto* const goods = cargo ? &cargo->goods : nullptr;
     const auto result = miner_ ? miner_(hold, site, goods) : survey::mine_into(hold, site, goods);

@@ -42,6 +42,9 @@ struct mining_site {
     /// (as in the original games). A game of its own, whose kinds yield items by id, turns this
     /// off.
     bool yields_to_hold = true;
+    /// With `yields_to_hold` off: the number of the item one pod of this deposit gives the hold
+    /// (-1: nothing). A game of its own names it by the kind's `yields`.
+    int yields_item = -1;
 };
 
 enum class mine_result {

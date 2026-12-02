@@ -669,3 +669,33 @@ TEST(system_view_layout, reads_the_places_of_the_pointer_and_refuses_what_is_wro
             << text << ": " << r.error().message;
     }
 }
+
+TEST(system_view_mining,
+     a_game_with_its_own_kinds_gets_what_the_kind_yields_and_a_stock_of_its_kinds) {
+    using trade_kind = games::trade::item_kind;
+    auto made = games::trade::item_table::make({{"plate", "parts", "", trade_kind::fitted, false},
+                                                {"ore", "goods", "", trade_kind::carried, false},
+                                                {"gas", "goods", "", trade_kind::carried, false}});
+    ASSERT_TRUE(made);
+    const auto items = std::make_shared<const games::trade::item_table>(std::move(*made));
+    // Slot 0 holds a deposit of kind 0 (yields nothing); slot 1 one of kind 1 (yields the gas).
+    world_of_one w{{{0, 0}, {1, 1}}};
+    const auto player = ensure_player(w.world, w.systems[0]);
+    w.world.emplace<games::trade::ship_cargo>(
+        player, games::trade::ship_cargo{games::trade::holdings(items)});
+    session s(test_font(), ui::default_bindings(), content::font{}, nullptr);
+    auto page = w.page();
+    page->set_starting_pods(2);
+    page->set_deposit_yields({-1, items->find("gas"), -1});
+    s.screens().push(std::move(page));
+    s.tick();
+    s.tap("key:return"); // kind 0: mined, yields nothing
+    const auto& hold = w.world.get<games::survey::mining_hold>(player);
+    EXPECT_EQ(hold.stock.size(), 3u);
+    EXPECT_EQ(hold.pods, 1);
+    const auto& goods = w.world.get<games::trade::ship_cargo>(player).goods;
+    EXPECT_EQ(goods.resources, (std::vector<std::int32_t>{0, 0}));
+    s.tap("key:return"); // kind 1: one gas
+    EXPECT_EQ(goods.resources, (std::vector<std::int32_t>{0, 1}));
+    EXPECT_EQ(hold.stock, (std::vector<int>{1, 1, 0}));
+}
