@@ -9,6 +9,7 @@
 #include "games/common/present/mesh_painter.h"
 #include "games/common/present/presentation.h"
 #include "games/common/screens/engine_room.h"
+#include "games/common/screens/picture_slice.h"
 #include "games/common/session.h"
 #include "games/common/supply/original_engine_room.h"
 #include "games/common/ui/ui.h"
@@ -220,6 +221,7 @@ struct drawn {
 class recording_renderer final : public render::renderer {
 public:
     std::vector<drawn> seen;
+    std::vector<content::image> pictures; ///< every picture drawn, as it was given
 
     void begin_frame(const core::layout_space& space) override { below_.begin_frame(space); }
     render::page_id create_page() override { return below_.create_page(); }
@@ -263,6 +265,7 @@ public:
     std::optional<render::rect> draw_sprite(const render::view& v, int x, int y,
                                             const content::image& sprite) override {
         seen.push_back({'p', x, y, sprite.width, sprite.height, {}});
+        pictures.push_back(sprite);
         return below_.draw_sprite(v, x, y, sprite);
     }
     std::optional<render::rect> draw_sprite_scaled(const render::view& v, int x, int y, int w,
@@ -1067,4 +1070,59 @@ TEST(engine_room_layout, the_originals_record_is_made_from_their_tables) {
     auto broken = tables();
     put_word(broken.frames, 0x0C + 2, 9);
     EXPECT_FALSE(games::supply::original_engine_room_layout(broken));
+}
+
+TEST(engine_room_layout, a_sheet_of_full_colour_pixels_is_cut_with_its_four_bytes_a_pixel) {
+    // Sheet a in full colour: pixel (x, y) is the bytes x, y, x + y, 255.
+    const auto l = plain_layout();
+    auto a = loaded(l);
+    auto rgba = std::make_shared<content::image>();
+    rgba->format = content::pixel_format::rgba8;
+    rgba->width = 400, rgba->height = 4;
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 400; ++x)
+            for (const int b : {x & 0xFF, y, (x + y) & 0xFF, 255})
+                rgba->pixels.push_back(static_cast<std::uint8_t>(b));
+    a.sheet_a = rgba;
+    const sc::engine_room room(std::move(a));
+    auto ship = ship_in(0);
+    auto an = room.start();
+    recording_renderer r;
+    room.draw(r, ship, an, -100, -100);
+    int checked = 0;
+    for (const auto& p : r.pictures) {
+        if (p.format != content::pixel_format::rgba8)
+            continue;
+        ASSERT_TRUE(p.valid());
+        // Which cut it is: its width says (3 + i), its place on the sheet follows.
+        const int i = p.width - 3;
+        ASSERT_GE(i, 0);
+        ASSERT_LT(i, a_pictures);
+        const auto& c = l.cuts_a[static_cast<std::size_t>(i)];
+        for (int y = 0; y < p.height; ++y)
+            for (int x = 0; x < p.width; ++x) {
+                const auto at = static_cast<std::size_t>((y * p.width + x) * 4);
+                EXPECT_EQ(p.pixels[at], (c.x + x) & 0xFF);
+                EXPECT_EQ(p.pixels[at + 1], c.y + y);
+                EXPECT_EQ(p.pixels[at + 3], 255);
+            }
+        ++checked;
+    }
+    EXPECT_GT(checked, 0) << "pieces of sheet a were drawn";
+}
+
+TEST(engine_room_layout, a_cut_larger_than_its_sheet_is_no_larger_than_the_sheet) {
+    content::image small;
+    small.width = 4, small.height = 3;
+    for (int i = 0; i < 12; ++i)
+        small.pixels.push_back(static_cast<std::uint8_t>(i + 1));
+    const auto piece = sc::slice_of(small, 1, 1, 4096, 4096);
+    EXPECT_EQ(piece.width, 4);
+    EXPECT_EQ(piece.height, 3);
+    EXPECT_EQ(piece.pixels.size(), 12u);
+    // What lies on the sheet is cut; what lies past it is clear.
+    EXPECT_EQ(piece.pixels[0], 6);
+    EXPECT_EQ(piece.pixels[2], 8);
+    EXPECT_EQ(piece.pixels[3], 0);
+    EXPECT_EQ(piece.pixels[8], 0);
 }

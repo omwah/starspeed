@@ -1,5 +1,7 @@
 #include "games/common/screens/engine_room.h"
 
+#include "games/common/screens/picture_slice.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <string>
@@ -7,20 +9,6 @@
 namespace starspeed::games::screens {
 
 namespace {
-
-content::image slice(const content::image& from, int x, int y, int w, int h) {
-    content::image out;
-    out.width = std::max(w, 0), out.height = std::max(h, 0);
-    out.pixels.assign(static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height), 0);
-    for (int j = 0; j < out.height; ++j)
-        for (int i = 0; i < out.width; ++i) {
-            const int sx = x + i, sy = y + j;
-            if (sx >= 0 && sx < from.width && sy >= 0 && sy < from.height)
-                out.pixels[static_cast<std::size_t>(j * out.width + i)] =
-                    from.pixels[static_cast<std::size_t>(sy * from.width + sx)];
-        }
-    return out;
-}
 
 /// Whether the point is inside the box (both corners are).
 bool inside(const engine_room_layout::box& b, int x, int y) {
@@ -31,10 +19,10 @@ bool inside(const engine_room_layout::box& b, int x, int y) {
 
 engine_room::engine_room(assets a) : assets_(std::move(a)) {
     for (const auto& c : assets_.cuts_a)
-        a_.push_back(assets_.sheet_a ? slice(*assets_.sheet_a, c.x, c.y, c.w, c.h)
+        a_.push_back(assets_.sheet_a ? slice_of(*assets_.sheet_a, c.x, c.y, c.w, c.h)
                                      : content::image{});
     for (const auto& c : assets_.cuts_b)
-        b_.push_back(assets_.sheet_b ? slice(*assets_.sheet_b, c.x, c.y, c.w, c.h)
+        b_.push_back(assets_.sheet_b ? slice_of(*assets_.sheet_b, c.x, c.y, c.w, c.h)
                                      : content::image{});
 }
 

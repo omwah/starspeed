@@ -1,6 +1,7 @@
 #include "games/common/screens/trade_page.h"
 
 #include "games/common/audio/cue_names.h"
+#include "games/common/screens/picture_slice.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,28 +27,9 @@ render::pen pen_of(int colour) {
     return {static_cast<render::color_index>(colour), render::color_op::replace};
 }
 
-/// A piece of a picture (of either kind); what lies outside the picture is left clear.
-content::image slice(const content::image& from, int x, int y, int w, int h) {
-    content::image out;
-    out.format = from.format;
-    const auto bytes = static_cast<std::size_t>(from.bytes_per_pixel());
-    out.width = std::max(w, 0), out.height = std::max(h, 0);
-    out.pixels.assign(
-        static_cast<std::size_t>(out.width) * static_cast<std::size_t>(out.height) * bytes, 0);
-    for (int j = 0; j < out.height; ++j)
-        for (int i = 0; i < out.width; ++i) {
-            const int sx = x + i, sy = y + j;
-            if (sx >= 0 && sx < from.width && sy >= 0 && sy < from.height)
-                for (std::size_t b = 0; b < bytes; ++b)
-                    out.pixels[static_cast<std::size_t>(j * out.width + i) * bytes + b] =
-                        from.pixels[static_cast<std::size_t>(sy * from.width + sx) * bytes + b];
-        }
-    return out;
-}
-
 /// A piece of a picture, cut by a rectangle.
 content::image slice(const content::image& from, const render::rect& r) {
-    return slice(from, r.x, r.y, r.w, r.h);
+    return slice_of(from, r.x, r.y, r.w, r.h);
 }
 
 /// The original's formats take up to two numbers: "%d", "%2d", "%02d" among other words.
