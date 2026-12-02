@@ -53,10 +53,12 @@ bundled_mod_dirs(const std::filesystem::path& pack_dir, const pack_manifest& man
         if (error || !fs::is_directory(real, error) || !is_under(root, real))
             return core::fail(core::errc::not_found, "game.toml: 'mods' names '" + name +
                                                          "', which is not a directory of the pack");
-        if (!fs::is_regular_file(real / "mod.toml", error))
+        // (A mod.toml that is a link out of the pack is no file of the pack.)
+        const auto toml = fs::canonical(real / "mod.toml", error);
+        if (error || !fs::is_regular_file(toml, error) || !is_under(root, toml))
             return core::fail(core::errc::not_found,
                               "game.toml: the mod '" + name + "' has no mod.toml");
-        out.push_back(dir);
+        out.push_back(real);
     }
     return out;
 }
@@ -66,10 +68,12 @@ core::result<std::optional<ext::found_mod>> own_script_mod(const std::filesystem
     namespace fs = std::filesystem;
     if (manifest.script.empty())
         return std::optional<ext::found_mod>{};
-    std::error_code error;
-    const auto file = fs::canonical(pack_dir / fs::path(manifest.script), error);
-    const auto root = fs::canonical(pack_dir, error);
-    if (error || !fs::is_regular_file(file, error) || !is_under(root, file))
+    // (Each call has its own error code, so that the first failure is not cleared by the next.)
+    std::error_code file_error, root_error, kind_error;
+    const auto file = fs::canonical(pack_dir / fs::path(manifest.script), file_error);
+    const auto root = fs::canonical(pack_dir, root_error);
+    if (file_error || root_error || !fs::is_regular_file(file, kind_error) || kind_error ||
+        !is_under(root, file))
         return core::fail(core::errc::not_found, "game.toml: 'script' names '" + manifest.script +
                                                      "', which is not a file of the pack");
     ext::found_mod mod;

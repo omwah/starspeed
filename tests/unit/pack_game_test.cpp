@@ -182,6 +182,22 @@ TEST(pack_game, a_bundled_mod_that_is_missing_or_a_script_that_is_missing_is_ref
     EXPECT_FALSE(none->has_value());
 }
 
+TEST(pack_game, a_mod_toml_that_is_a_link_out_of_the_pack_is_refused) {
+    const auto dir = test_files::temp_root() / "pack_game_link";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "pack" / "mods" / "linked");
+    std::ofstream(dir / "outside.toml") << "id = \"x\"\n";
+    std::error_code error;
+    fs::create_symlink(dir / "outside.toml", dir / "pack" / "mods" / "linked" / "mod.toml", error);
+    if (error)
+        GTEST_SKIP() << "no symbolic links here";
+    games::pack::pack_manifest manifest;
+    manifest.bundled_mods = {"mods/linked"};
+    const auto refused = games::pack::bundled_mod_dirs(dir / "pack", manifest);
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().message.find("mod.toml"), std::string::npos);
+}
+
 TEST(pack_game, a_bundled_mod_with_a_broken_manifest_is_refused_naming_it) {
     const auto dir = test_files::temp_root() / "pack_game_broken";
     fs::remove_all(dir);
